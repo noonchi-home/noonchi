@@ -182,6 +182,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
   afterEach(() => {
     load.mockRestore();
     vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
     Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
   });
