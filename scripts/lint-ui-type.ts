@@ -23,6 +23,26 @@ export const USER_SIZES = [
     where: "마스코트 말풍선 카드 글(Item size say: 굵게·가운데)",
      
   },
+  {
+    part: "components/ui/button.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
+    where: "설정 1~3단계 이전·다음 단추(Button size setup)",  
+  },
+  {
+    part: "components/ui/alert.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
+    where: "설정 1~3단계 알림 줄·안내 칸(Alert size setup)",  
+  },
+  {
+    part: "components/ui/status.tsx", line: /^\s*setup\s*:/, size: "text-sm", px: 14,
+    where: "설정 1~3단계 상태 칩(Status size setup)",  
+  },
+  {
+    part: "components/ui/card.tsx", line: /size === "lg" && "text-headline"/, size: "text-headline", px: 22,
+    where: "설정 1~3단계 말풍선 제목(CardTitle size lg, headline 토큰)",  
+  },
+  {
+    part: "components/ui/radio-group.tsx", line: /size === "lg" && "text-body(?:-sm)?"/, size: "text-body", px: 15,
+    where: "설정 1~3단계 고르기 카드 이름 body·설명 body-sm(RadioCard size lg)",  
+  },
 ] as const;
 const userSize = (file: string, lineText: string, size: string) =>
   USER_SIZES.some((u) => file.replaceAll("\\", "/").endsWith(u.part) && u.line.test(lineText) && u.size === size);
