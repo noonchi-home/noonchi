@@ -217,7 +217,7 @@ export function Dashboard() {
     <DashboardScreen
       index={stepIndex(plan)} plan={plan} step={currentStep(plan)} robotKnown={dash.eye !== null} connected={online} map={map} mapReady={mapReady}
       phone={phone} boxes={boxes} frame={dash.boxes?.observe.frame ?? null} observation={observation} action={action} say={dash.say ?? ""}
-      facing={facingOf(plan)} hub={hub} 
+      facing={facingOf(plan)} hub={hub}  
     />
   );
 }
