@@ -24,24 +24,56 @@ export const USER_SIZES = [
      
   },
   {
-    part: "components/ui/button.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
+    part: "components/ui/button.tsx", line: /^\s*setup\s*:/, size: "text-lg", px: 18,
     where: "설정 1~3단계 이전·다음 단추(Button size setup)",  
   },
   {
-    part: "components/ui/alert.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
+    part: "components/ui/button.tsx", line: /^\s*"setup-sm"\s*:/, size: "text-base", px: 16,
+    where: "설정 1~3단계 방 단추·모두 추가·모두 빼기·다시 불러오기(Button size setup-sm)",  
+  },
+  {
+    part: "components/ui/alert.tsx", line: /^\s*setup\s*:/, size: "text-lg", px: 18,
     where: "설정 1~3단계 알림 줄·안내 칸(Alert size setup)",  
   },
   {
-    part: "components/ui/status.tsx", line: /^\s*setup\s*:/, size: "text-sm", px: 14,
+    part: "components/ui/status.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
     where: "설정 1~3단계 상태 칩(Status size setup)",  
   },
   {
-    part: "components/ui/card.tsx", line: /size === "lg" && "text-headline"/, size: "text-headline", px: 22,
-    where: "설정 1~3단계 말풍선 제목(CardTitle size lg, headline 토큰)",  
+    part: "components/ui/item.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
+    where: "설정 1~3단계 검색 결과 줄·ThinQ 짝 줄(Item size setup)",  
   },
   {
-    part: "components/ui/radio-group.tsx", line: /size === "lg" && "text-body(?:-sm)?"/, size: "text-body", px: 15,
-    where: "설정 1~3단계 고르기 카드 이름 body·설명 body-sm(RadioCard size lg)",  
+    part: "components/ui/card.tsx", line: /size === "lg" && "text-3xl"/, size: "text-3xl", px: 30,
+    where: "설정 1~3단계 말풍선 제목(CardTitle size lg)",  
+  },
+  {
+    part: "components/ui/card.tsx", line: /size === "md" && "text-xl"/, size: "text-xl", px: 20,
+    where: "설정 1~3단계 ThinQ 짝 카드 제목(CardTitle size md)",  
+  },
+  {
+    part: "components/ui/card.tsx", line: /size === "lg" && "text-base"/, size: "text-base", px: 16,
+    where: "설정 1~3단계 ThinQ 짝 카드 설명(CardDescription size lg)",  
+  },
+  {
+    part: "components/ui/radio-group.tsx", line: /size === "lg" && "text-lg"/, size: "text-lg", px: 18,
+    where: "설정 1~3단계 고르기 카드 이름(RadioCard size lg)",  
+  },
+  {
+    part: "components/ui/radio-group.tsx", line: /size === "lg" && "text-base"/, size: "text-base", px: 16,
+    where: "설정 1~3단계 고르기 카드 설명(RadioCard size lg)",  
+  },
+  {
+    part: "components/ui/input.tsx", line: /textSize === "lg" && "h-11 text-base"/, size: "text-base", px: 16,
+    where: "설정 1~3단계 가전 검색칸(SearchInput textSize lg)",  
+  },
+  {
+    part: "components/ui/select-native.tsx", line: /textSize === "lg" && "h-11 text-base"/, size: "text-base", px: 16,
+    where: "설정 1~3단계 ThinQ 기기 고르기(SelectNative textSize lg)",  
+  },
+  {
+    part: "components/ui/badge.tsx", line: /size === "lg" && "text-base"/, size: "text-base", px: 16,
+    where: "설정 1~3단계 추가한 가전 배지(RemovableBadge size lg)",  
   },
 ] as const;
 const userSize = (file: string, lineText: string, size: string) =>
