@@ -49,10 +49,10 @@ const device = (id: string, label: string, kind: DeviceView["kind"], twin: Recor
 });
 const DEVICES = [device("lamp", "플로어 스탠드", "light", { power: "on" }), device("lock", "현관 도어록", "lock", { locked: true })];
 
-/** 구운 3D가 없는 집(id "h"): 트윈 칸 지도 자리는 iframe 트윈과 확인 목록 말풍선이다. eye는 폰 서버가 켜졌는가. */
-function stubServer(eye: boolean) {
+/** 구운 3D가 없는 집(id "h"): 트윈 칸 지도 자리는 iframe 트윈(시험에서는 첫 그림을 그리지 않는다)과 확인 목록 말풍선이다. eye는 폰 서버가 켜졌는가, twin은 트윈이 있는 집인가. */
+function stubServer(eye: boolean, twin = true) {
   const health: HealthView = {
-    ok: true, devices: 2, hub: "memory", transport: null, provider: "openai", model: "m", twin: true, eye,
+    ok: true, devices: 2, hub: "memory", transport: null, provider: "openai", model: "m", twin, eye,
     home: { id: "h", name: "우리 집" }, phone_urls: [PHONE_URL], brain: true, mode: "test",
     ready: { ok: false, inference_mode: "mock", vlm: { base_url: "", model: "", key: false, reachable: false }, pam: { url: "", reachable: false, llm: null },
       agent: { provider: "openai", base_url: "", model: "", key: false, reachable: false }, db: false },
