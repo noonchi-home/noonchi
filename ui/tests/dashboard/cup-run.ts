@@ -9,7 +9,8 @@ import type { PlanView, XZ } from "../../../src/contract/plan.ts";
 import { resolveHome } from "../../../src/model/homes.ts";
 import { loadScene } from "../../../src/model/scene.ts";
 import { floorPlanFrom } from "../../../src/plan/floor.ts";
-import { cupPlan } from "../../../src/plan/planner.ts";
+import { STEP_LABEL } from "../../../src/plan/labels.ts";
+import { assemblePlan } from "../../../src/plan/planner.ts";
 import type { Check } from "../../src/checks/checks";
 import { homeIndexOf } from "../../src/dashboard/home";
 import { MOKRYEON_MAP_CAMERA } from "../../src/twin3d/projection";
@@ -25,7 +26,15 @@ export const HOME = homeIndexOf(SCENE, CAM);
 
 const fp = floorPlanFrom(SCENE);
 fp.robot = { ...fp.robot, position: START, room: "living" };
-export const CUP_PLAN = cupPlan(fp, "cup", "2026-11-09T00:00:00.000Z")!;
+const byType = (type: string) => [...fp.objects.values()].find((o) => o.type === type)!;
+const [table, sink] = [byType("dining_table"), byType("sink_counter")];
+export const CUP_PLAN: PlanView = assemblePlan({ ...fp, robot: { ...fp.robot, reachable: fp.rooms.map((r) => r.id) } },
+  { id: "cup", goal: "컵 치우기", judgment: "", source: "brain", dryRun: true, nowIso: "2026-11-09T00:00:00.000Z" }, [
+    { kind: "move", label: STEP_LABEL.goTable, target: { objectId: table.id, ...(table.room ? { room: table.room } : {}) }, to: table.position },
+    { kind: "act", label: STEP_LABEL.pickCup, target: { objectId: table.id } },
+    { kind: "move", label: STEP_LABEL.goSink, target: { objectId: sink.id, ...(sink.room ? { room: sink.room } : {}) }, to: sink.position },
+    { kind: "act", label: STEP_LABEL.placeCup, target: { objectId: sink.id } },
+  ]);
 
 const objects = SCENE.objects as { id: string; type: string }[];
 export const TABLE = objects.find((o) => o.type === "dining_table")!.id;
