@@ -232,6 +232,7 @@ function dashEngine() {
     layout: { move: vi.fn(() => true), add: vi.fn(async () => true), remove: vi.fn(() => true), restore: vi.fn(() => false), isRemoved: () => false, dispose: vi.fn() },
     requestRender: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
     setEye: vi.fn((_eye: EyeEvent | null) => {}),
+    stand: vi.fn((p: [number, number]): [number, number] => [p[0], p[1]]),
     setView: vi.fn((c: MapCamera) => { cur = { ...c }; }),
     current: () => ({ ...cur }),
     anchor: vi.fn((id: string) => anchorOf(id)),
