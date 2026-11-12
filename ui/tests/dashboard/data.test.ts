@@ -1,12 +1,13 @@
 
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../../src/contract/events.ts";
-import { BOX_TTL_MS, EMPTY_DASH, facingOf, fsmOf, liveBoxes, reduceDash, stepIndex } from "../../src/dashboard/data";
+import { EMPTY_DASH, facingOf, fsmOf, reduceDash, stepIndex } from "../../src/dashboard/data";
 import { planAt as testPlanAt } from "./fixtures";
 
-const dashboardTestObserve = { type: "brain", event: { type: "observe", at_ms: 950,
-  frame: { width: 640, height: 360 }, observation: "관찰", boxes: [{ label: "cup", score: 0.77, box: [286, 145, 24, 39] }],
-} } as unknown as ServerMessage;
+const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
+  frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
+    mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
+} as unknown as ServerMessage;
 const sampleLine = (index: number) => "단계 안내 " + index;
 function socketInputs(index: number): ServerMessage[] {
   const plan = index === 0 ? null : testPlanAt(index);
@@ -17,7 +18,7 @@ function socketInputs(index: number): ServerMessage[] {
   } } as unknown as ServerMessage;
   const eye = { type: "eye", eye: { position: [5, 4], height_m: 1.2, yaw_deg: 180, pitch_deg: -8, tracking: "ok", at: "2026-11-01T00:00:00.000Z" } } as const;
   const say = { type: "say", at_ms: 951, text: sampleLine(index), id: "test-line-" + index } as const;
-  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestObserve];
+  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestMask];
 }
 
 
@@ -43,12 +44,12 @@ describe("대시보드 자료", () => {
     const old = reduceDash(s, { type: "plan", plan: { ...s.plan!, revision: s.plan!.revision - 1 } }, 0);
     expect(old.plan).toBe(s.plan);
   });
-  it("YOLO 상자는 3초 동안만, 이름은 한국어, 상자는 [왼쪽, 위, 오른쪽, 아래]", () => {
-    const s = feed(socketInputs(1), 1000);
-    const [cup] = liveBoxes(s, 1000);
-    expect(cup!.label).toBe("컵");
-    expect(cup!.box[2]).toBeGreaterThan(cup!.box[0]);
-    expect(liveBoxes(s, 1000 + BOX_TTL_MS + 1)).toEqual([]);
+  it("물체 모양(seen)은 대시보드 자료에 넣지 않는다(초당 10번 와도 화면 전체를 다시 그리지 않게, masks.ts 저장소가 든다)", () => {
+    const s = at(1);
+    const seen = (socketInputs(1)).find((m) => m.type === "seen")!;
+    expect(seen).toMatchObject({ type: "seen", frame: { width: 640, height: 360 }, shapes: [{ label: "cup" }] });
+    expect(reduceDash(s, seen, 5)).toBe(s);
+    expect(Object.keys(s).sort()).toEqual(["decision", "eye", "plan", "say"]);
   });
   it("hello면 처음으로 돌린다(접속 스냅숏이 뒤따름)", () => {
     expect(reduceDash(at(3), { type: "hello", devices: 1, provider: null, hub: "memory", home: "mokryeon_180b" }, 0)).toEqual(EMPTY_DASH);

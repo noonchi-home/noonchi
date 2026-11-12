@@ -6,9 +6,10 @@ import type { DeviceView, HealthView, ServerMessage } from "../../../src/contrac
 import { Dashboard } from "../../src/dashboard/Dashboard";
 import { planAt as testPlanAt } from "./fixtures";
 
-const dashboardTestObserve = { type: "brain", event: { type: "observe", at_ms: 950,
-  frame: { width: 640, height: 360 }, observation: "관찰", boxes: [{ label: "cup", score: 0.77, box: [286, 145, 24, 39] }],
-} } as unknown as ServerMessage;
+const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
+  frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
+    mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
+} as unknown as ServerMessage;
 const sampleLine = (index: number) => "단계 안내 " + index;
 function socketInputs(index: number): ServerMessage[] {
   const plan = index === 0 ? null : testPlanAt(index);
@@ -19,7 +20,7 @@ function socketInputs(index: number): ServerMessage[] {
   } } as unknown as ServerMessage;
   const eye = { type: "eye", eye: { position: [5, 4], height_m: 1.2, yaw_deg: 180, pitch_deg: -8, tracking: "ok", at: "2026-11-01T00:00:00.000Z" } } as const;
   const say = { type: "say", at_ms: 951, text: sampleLine(index), id: "test-line-" + index } as const;
-  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestObserve];
+  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestMask];
 }
 
 
@@ -132,7 +133,7 @@ describe("대시보드 자료 연결", () => {
     send(moment(2));
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
     expect(phonePane().querySelector("[data-fsm-card]")).toBeNull();
-    expect(phonePane().querySelector("[data-detection]")).toBeNull();
+    expect(phonePane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
   });
 
   it("폰 서버가 켜져 있어도 첫 장 전에는 QR이고 FSM 카드·상자가 없다. 영상에 첫 장이 오면 QR이 없어지고 FSM 카드와 컵 상자가 보인다", async () => {
@@ -140,7 +141,7 @@ describe("대시보드 자료 연결", () => {
     send(moment(2));
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
     expect(phonePane().querySelector("[data-fsm-card]")).toBeNull();
-    expect(phonePane().querySelector("[data-detection]")).toBeNull();
+    expect(phonePane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
     fireEvent.load(phonePane().querySelector<HTMLImageElement>("[data-eye-video] img")!);
     await waitFor(() => expect(screen.queryByRole("img", { name: "폰 연결 QR" })).toBeNull());
     const card = phonePane().querySelector<HTMLElement>("[data-fsm-card]")!;
@@ -151,7 +152,11 @@ describe("대시보드 자료 연결", () => {
     const action = card.querySelector<HTMLElement>("[data-action]")!;
     expect(action).toHaveTextContent("행동");
     expect(action).toHaveTextContent("컵 치우기");
-    expect(phonePane().querySelector('[data-detection="컵"]')).not.toBeNull();
+    // 물체 모양(seen)은 600ms 넘게 안 오면 지운다: 새 seen이 오면 마스크 canvas와 컵 이름표가 보인다. 네모 상자는 없다
+    send(moment(2));
+    expect(phonePane().querySelector("canvas[data-masks]")).not.toBeNull();
+    expect([...phonePane().querySelectorAll("[data-detection-label]")].map((t) => t.textContent)).toEqual(["컵 0.77"]);
+    expect(phonePane().querySelector('[data-detection], [data-slot="bounding-box"]')).toBeNull();
   });
 
   it("소켓이 닫히면 「연결 끊김 · 다시 연결 중」 칩이 생기고 다시 열리면 없어진다", async () => {

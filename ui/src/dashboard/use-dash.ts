@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer } from "react";
 import type { ServerMessage } from "../../../src/contract/events.ts";
-import { BOX_TTL_MS, EMPTY_DASH, liveBoxes, reduceDash, type DashData } from "./data";
+import { EMPTY_DASH, reduceDash, type DashData } from "./data";
+import { createSeenStore } from "./masks";
 
 type DashEvent = { type: "message"; message: ServerMessage; now: number };
 
@@ -10,20 +11,20 @@ function dashEvent(s: DashData, e: DashEvent): DashData {
 
 /**
 
+ * seen 메시지는 초당 10번 오므로 리듀서에 넣지 않고 저장소에만 둔다: 대시보드 폰 칸의 마스크 층만 다시 그린다.
 
  */
 export function useDash() {
   const [dash, dispatch] = useReducer(dashEvent, EMPTY_DASH);
-  const [now, setNow] = useState(() => Date.now());
-  const onMessage = useCallback((message: ServerMessage) => dispatch({ type: "message", message, now: Date.now() }), []);
-  const at = dash.boxes?.at ?? null;
-  const live = at !== null && now - at <= BOX_TTL_MS;
-  useEffect(() => {
-    if (!live) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [live, at]);
-  const boxes = live && at !== null ? liveBoxes(dash, Math.max(now, at)) : [];
-  return { dash, boxes, onMessage };
+  const seen = useMemo(() => createSeenStore(), []);
+  useEffect(() => () => seen.clear(), [seen]);
+  const onMessage = useCallback((message: ServerMessage) => {
+    if (message.type === "seen") {
+      seen.set(message);
+      return;
+    }
+    if (message.type === "hello") seen.clear();
+    dispatch({ type: "message", message, now: Date.now() });
+  }, [seen]);
+  return { dash, seen, onMessage };
 }
