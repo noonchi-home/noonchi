@@ -10,6 +10,7 @@ const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", 
   frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
     mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
 } as unknown as ServerMessage;
+const dashboardThoughtTexts = ["관찰 확인", "대상 확인", "단계 실행"];
 const sampleLine = (index: number) => "단계 안내 " + index;
 function socketInputs(index: number): ServerMessage[] {
   const plan = index === 0 ? null : testPlanAt(index);
@@ -20,7 +21,8 @@ function socketInputs(index: number): ServerMessage[] {
   } } as unknown as ServerMessage;
   const eye = { type: "eye", eye: { position: [5, 4], height_m: 1.2, yaw_deg: 180, pitch_deg: -8, tracking: "ok", at: "2026-11-01T00:00:00.000Z" } } as const;
   const say = { type: "say", at_ms: 951, text: sampleLine(index), id: "test-line-" + index } as const;
-  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestMask];
+  const thought: ServerMessage = { type: "thought", messages: dashboardThoughtTexts.slice(0, index === 0 ? 1 : 3).map((text, i) => ({ id: "test-thought-" + i, text, at_ms: 960 + i, decision: "test-decision" })) };
+  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestMask, thought];
 }
 
 
@@ -79,6 +81,7 @@ const pending: ServerMessage = {
 
 const called = (path: string) => vi.mocked(fetch).mock.calls.some((c) => c[0] === path);
 const phonePane = () => screen.getByRole("region", { name: "폰 카메라" });
+const thought = () => document.querySelector<HTMLElement>("[data-thought]")!;
 const sayLine = () => [...document.querySelectorAll<HTMLElement>("[data-say-line]")].find((p) => !p.hasAttribute("aria-hidden"))!;
 
 /** 대시보드를 그리고 health·소켓이 붙을 때까지 기다린 뒤 연결을 연다. */
@@ -128,30 +131,30 @@ describe("대시보드 자료 연결", () => {
     expect(sayLine()).toHaveTextContent(sampleLine(0));
   });
 
-  it("폰 서버가 꺼져 있으면(health.eye false) 대시보드 폰 칸은 연결 QR이고 FSM 카드가 없다", async () => {
+  it("서버 판단이 행동을 고르면 생각 말풍선에 생각 한 문장과 상태·판단 칩을 보이고, 대기 판단이 오면 숨긴다", async () => {
+    await mount(false);
+    send(moment(2));
+    expect(thought()).toHaveAttribute("data-thought", "shown");
+    expect(thought().querySelector("[data-thought-line]")).toHaveTextContent("사람이 자리를 비운 뒤에도 컵이 식탁에 남아 있어요.");
+    expect([...thought().querySelectorAll("[data-slot=status]")].map((c) => c.textContent)).toEqual(["상태 · 컵을 두고 자리를 뜸", "판단 · 컵 치우기"]);
+    send(moment(0));
+    expect(thought()).toHaveAttribute("data-thought", "hidden");
+  });
+
+  it("폰 서버가 꺼져 있으면(health.eye false) 대시보드 폰 칸은 연결 QR이다", async () => {
     await mount(false);
     send(moment(2));
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
-    expect(phonePane().querySelector("[data-fsm-card]")).toBeNull();
     expect(phonePane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
   });
 
-  it("폰 서버가 켜져 있어도 첫 장 전에는 QR이고 FSM 카드·상자가 없다. 영상에 첫 장이 오면 QR이 없어지고 FSM 카드와 컵 상자가 보인다", async () => {
+  it("폰 서버가 켜져 있어도 첫 장 전에는 QR이고 마스크가 없다. 영상에 첫 장이 오면 QR이 없어지고 컵 마스크와 이름표가 보인다", async () => {
     await mount(true);
     send(moment(2));
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
-    expect(phonePane().querySelector("[data-fsm-card]")).toBeNull();
     expect(phonePane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
     fireEvent.load(phonePane().querySelector<HTMLImageElement>("[data-eye-video] img")!);
     await waitFor(() => expect(screen.queryByRole("img", { name: "폰 연결 QR" })).toBeNull());
-    const card = phonePane().querySelector<HTMLElement>("[data-fsm-card]")!;
-    expect(card).not.toBeNull();
-    const fsm = card.querySelector<HTMLElement>("[data-fsm]")!;
-    expect(fsm).toHaveTextContent("FSM");
-    expect(fsm).toHaveTextContent("식탁 위의 컵이 보여요.");
-    const action = card.querySelector<HTMLElement>("[data-action]")!;
-    expect(action).toHaveTextContent("행동");
-    expect(action).toHaveTextContent("컵 치우기");
     // 물체 모양(seen)은 600ms 넘게 안 오면 지운다: 새 seen이 오면 마스크 canvas와 컵 이름표가 보인다. 네모 상자는 없다
     send(moment(2));
     expect(phonePane().querySelector("canvas[data-masks]")).not.toBeNull();
