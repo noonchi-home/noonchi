@@ -136,7 +136,7 @@ describe("대시보드 자료 연결", () => {
     send(moment(2));
     expect(thought()).toHaveAttribute("data-thought", "shown");
     expect(thought().querySelector("[data-thought-line]")).toHaveTextContent("사람이 자리를 비운 뒤에도 컵이 식탁에 남아 있어요.");
-    expect([...thought().querySelectorAll("[data-slot=status]")].map((c) => c.textContent)).toEqual(["상태 · 컵을 두고 자리를 뜸", "판단 · 컵 치우기"]);
+    expect([...thought().querySelectorAll("[data-slot=status]")].map((c) => c.textContent)).toEqual(["상태 · 컵을 두고 자리를 뜸", "눈치 · 컵 치우기"]);
     send(moment(0));
     expect(thought()).toHaveAttribute("data-thought", "hidden");
   });
