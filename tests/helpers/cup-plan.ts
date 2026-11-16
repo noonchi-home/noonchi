@@ -2,8 +2,8 @@
 
 import type { PlanView, XZ } from "../../src/contract/plan.js";
 import type { FloorPlan } from "../../src/layout/floor.js";
-import { GOAL, STEP_LABEL } from "../../src/plan/labels.js";
-import { assemblePlan, type DraftStep } from "../../src/plan/planner.js";
+import { GOAL, STEP_LABEL } from "../../src/act/labels.js";
+import { assemblePlan, type DraftStep } from "../../src/agent/planShape.js";
 
 const byType = (fp: FloorPlan, type: string) => [...fp.objects.values()].find((o) => o.type === type);
 
