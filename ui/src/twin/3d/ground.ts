@@ -1,7 +1,7 @@
 
 // 화면 = 바탕 × (1 − 세기 × strength). 판은 집 바닥보다 조금 아래에 깔고 맨 먼저 그린다.
 import * as THREE from "three";
-import { scene3d } from "../../../src/design/tokens.ts";
+import { scene3d } from "../../../../src/design/tokens.ts";
 import type { Manifest } from "./materials";
 
 export function bakedGround(g: Manifest["ground"], tex: THREE.Texture): THREE.Mesh {
