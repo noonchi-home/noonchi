@@ -19,7 +19,7 @@ import { currentStep, facingOf, isOpen, stepIndex, thoughtOf } from "./data";
 import { DashboardScreen } from "./DashboardScreen";
 import { roomSetsOf, twinFrame } from "./frame";
 import { homeIndexOf, type HomeIndex } from "./home";
-import { hubOf } from "./hub";
+import { hubOf } from "../lib/hub";
 import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
