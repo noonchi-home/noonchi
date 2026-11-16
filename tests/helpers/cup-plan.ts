@@ -1,7 +1,7 @@
 // 에이전트 컵 계획이 맞춰야 할 모양(예전 서버의 cupPlan·askPlan). src에는 규칙으로 계획을 만드는 코드가 없고(tests/same-structure.test.ts),
 
 import type { PlanView, XZ } from "../../src/contract/plan.js";
-import type { FloorPlan } from "../../src/plan/floor.js";
+import type { FloorPlan } from "../../src/layout/floor.js";
 import { GOAL, STEP_LABEL } from "../../src/plan/labels.js";
 import { assemblePlan, type DraftStep } from "../../src/plan/planner.js";
 
