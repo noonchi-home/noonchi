@@ -123,7 +123,7 @@ describe("대시보드 자료 연결", () => {
     await mount(false);
     send(moment(2));
     expect(document.querySelector("[data-progress]")).toHaveTextContent("2/4 · 컵 집기");
-    expect(sayLine()).toHaveTextContent(sampleLine(2));
+    expect(sayLine()).toHaveTextContent("컵을 들게요.");
     expect(screen.getByRole("region", { name: "마스코트" }).querySelector<HTMLElement>("[data-mascot-turn]")!.style.transform).toBe("scaleX(-1)");
     expect(document.querySelector("main")).toHaveAttribute("data-step", "2");
   });
