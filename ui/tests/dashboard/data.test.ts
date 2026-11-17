@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../../src/contract/events.ts";
 import { EMPTY_DASH, facingOf, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
 import { CUP_FSM_MEMORY, fsmRuleOf } from "../../../src/brain/decision.ts";
-import { BRANCHES, COACH, LEFT_SAY, MESSAGES, REASON, branchDecision, type Branch } from "./fixtures";
+import { BRANCHES, COACH, LEFT_SAY, MESSAGES, PLAN, REASON, branchDecision, type Branch } from "./fixtures";
 import { planAt as testPlanAt } from "./fixtures";
 
 const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
@@ -83,6 +83,20 @@ describe("대시보드 자료", () => {
     expect(talkOf(feed([branchDecision(BRANCHES.clear, 1), one, branchDecision(null, 2)]))!.mode).toBeNull();
     expect(talkOf(feed([one]))!.mode).toBeNull();
   });
+  // 동시에 나간 판단의 옛 응답이 화면을 덮어, 실행 추적이 거절한 옛 코치 판단 때문에 진행 중 눈치 계획의 머리가 「코치 모드」로 바뀔 수 있었다
+  it("seq가 더 작은 늦은 판단은 화면에 쓰지 않고, 진행 중 계획이 있으면 머리는 그 계획 행동의 모드다", () => {
+    const one = said("pam-1", 10, "컵을 살피고 있어요");
+    const plan: ServerMessage = { type: "plan", plan: PLAN };
+    // 컵 치우기(seq 2)로 계획이 도는데 옛 코치 판단(seq 1)이 늦게 온다
+    const late = feed([branchDecision(BRANCHES.clear, 2), plan, branchDecision(COACH, 1), one]);
+    expect(late.decision!.seq).toBe(2);
+    expect(talkOf(late)!.mode).toBe("눈치 모드");
+    expect(talkOf(late)!.fsm!.action).toBe("컵 치우기");
+    // 실행 추적이 받아들이지 않은 새 코치 판단(seq 3)이 와도 진행 중 계획(컵 치우기)이 머리를 정한다
+    expect(talkOf(feed([branchDecision(BRANCHES.clear, 2), plan, branchDecision(COACH, 3), one]))!.mode).toBe("눈치 모드");
+    // 계획이 없으면 가장 새 판단이다
+    expect(talkOf(feed([branchDecision(BRANCHES.clear, 2), branchDecision(COACH, 3), one]))!.mode).toBe("코치 모드");
+  });
   it("계획 단계마다 번호·마스코트·말이 따라간다", () => {
     const says = [1, 2, 3, 4].map(sampleLine);
     for (let n = 1; n <= 4; n++) {
@@ -102,7 +116,7 @@ describe("대시보드 자료", () => {
     const seen = (socketInputs(1)).find((m) => m.type === "seen")!;
     expect(seen).toMatchObject({ type: "seen", frame: { width: 640, height: 360 }, shapes: [{ label: "cup" }] });
     expect(reduceDash(s, seen, 5)).toBe(s);
-    expect(Object.keys(s).sort()).toEqual(["decision", "eye", "plan", "reflection", "safety", "say", "talk", "thoughts"]);
+    expect(Object.keys(s).sort()).toEqual(["decision", "eye", "modes", "plan", "reflection", "safety", "say", "talk", "thoughts"]);
   });
   describe("반성 뒤 메시지 상자", () => {
     const NIGHT = { state: "left_cup", trigger: "밤에 사용자가 식탁을 떠난다.", action: "컵 치우기" };
