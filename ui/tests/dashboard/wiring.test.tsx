@@ -1,10 +1,12 @@
-// 대시보드가 서버 자료(/events·health)를 화면에 잇는다: 할 일 진행도·말풍선 카드·마스코트 방향·FSM 카드·대시보드 폰 칸 영상과 YOLO 상자·연결 끊김 칩.
+// 대시보드가 서버 자료(/events·health)를 화면에 잇는다: 할 일 진행도·말풍선 카드·마스코트 방향·시간 줄 카드·대시보드 폰 칸 영상과 YOLO 상자·연결 끊김 칩.
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { DeviceView, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import { Dashboard } from "../../src/dashboard/Dashboard";
 import { clockText } from "../../src/dashboard/clock";
+import { EMPTY_DASH, reduceDash } from "../../src/dashboard/data";
+import { timelineLast } from "../../src/dashboard/timeline";
 import { branchDecision, COACH, PLAN } from "./fixtures";
 import { planAt as testPlanAt } from "./fixtures";
 
@@ -68,6 +70,10 @@ function stubServer(eye: boolean, twin = true) {
 }
 
 const moment = (n: number) => socketInputs(n);
+/** 그 순간 자료의 가장 늦은 때(시간 줄의 지금으로 쓴다). */
+const lastOf = (n: number) => timelineLast(moment(n).reduce((s, m) => reduceDash(s, m, 0), EMPTY_DASH))!;
+/** 시간 줄 줄 하나의 칸 글. */
+const rowText = (id: string) => [...document.querySelectorAll(`[data-timeline-card] [data-slot=timeline-row][data-row=${id}] [data-slot=timeline-slot]`)].map((s) => s.textContent);
 const turnedOn: ServerMessage = {
   type: "agent", event: "action", sessionId: "phone",
   action: { tool: "turn_on", args: {}, ok: true, deviceId: "lamp", deviceLabel: "플로어 스탠드", reason: "켜 달라고 해서", at: "t" },
@@ -119,28 +125,38 @@ describe("대시보드 자료 연결", () => {
     history.replaceState(null, "", "/");
   });
 
-  it("순간 2(컵 집기)를 받으면 진행도 2/4 · 컵 집기, 말풍선 카드 말, 마스코트는 늘 왼쪽을 본다", async () => {
+  it("순간 2(컵 집기)를 받으면 단계 2, 말풍선 카드 말, 시간 줄 사람 줄 지금 상태는 자리에 없음이고 로봇 줄 지금 단계는 컵 집기, 마스코트는 늘 왼쪽을 본다", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(lastOf(2) + 1000);
     await mount(false);
     send(moment(2));
-    expect(document.querySelector("[data-progress]")).toHaveTextContent("2/4 · 컵 집기");
+    expect(document.querySelector("[data-progress]")).toBeNull();
     expect(sayLine()).toHaveTextContent("컵을 들게요.");
+    expect(rowText("person").at(-1)).toBe("자리에 없음");
+    expect(rowText("robot").at(-1)).toBe("컵 집기");
+    expect(document.querySelector('[data-timeline-card] [data-row=robot] [data-tone=brand]')).toHaveTextContent("컵 집기");
+    clock.mockRestore();
     expect(screen.getByRole("region", { name: "마스코트" }).querySelector<HTMLElement>("[data-mascot-turn]")!.style.transform).toBe("scaleX(-1)");
     expect(document.querySelector("main")).toHaveAttribute("data-step", "2");
   });
 
-  it("지켜보기(순간 0)는 진행도가 없고 마스코트는 늘 왼쪽을 본다", async () => {
+  it("지켜보기(순간 0)는 사람이 마시는 중이고 목표가 서 있다: 최신 줄은 목표 문장이고 목표 칩은 없다, 마스코트는 늘 왼쪽을 본다", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(lastOf(2) + 1000);
     await mount(false);
     send(moment(2));
     send(moment(0));
-    expect(document.querySelector("[data-progress]")).toBeNull();
     expect(screen.getByRole("region", { name: "마스코트" }).querySelector<HTMLElement>("[data-mascot-turn]")!.style.transform).toBe("scaleX(-1)");
-    expect(sayLine()).toHaveTextContent(sampleLine(0));
+    expect(sayLine()).toHaveTextContent("컵을 두고 자리를 뜨면 컵을 치울게요");
+    // 순간 0의 판단(seq 1)은 순간 2의 판단(seq 2)보다 늦게 온 옛 판단이라 사람 줄 지금 상태는 그대로다
+    expect(rowText("person").at(-1)).toBe("자리에 없음");
+    expect(talk().querySelector("[data-goal-line], [data-talk-goal]")).toBeNull();
+    expect(document.querySelector("[data-timeline-card]")).not.toHaveTextContent("목표");
+    clock.mockRestore();
   });
 
   it("판단 없이 반성 사건만 와도 메시지 상자에 그 규칙 두 줄이 쌓인다. 칩은 없다", async () => {
     await mount(false);
     expect(messageTexts()).toEqual([]);
-    const rule = { state: "watching_tv", trigger: "사용자가 소파에 앉아 TV를 보기 시작한다.", action: "에어컨 켜기" };
+    const rule = { from: "away", to: "watching_tv", on: "사용자가 소파에 앉아 TV를 보기 시작한다.", when: null, action: "에어컨 켜기" };
     send([{ type: "brain", replay: true, event: { type: "reflection", at_ms: 5, day: "2026-11-13", ok: true, version: 3, applies_day: "2026-11-14", text: "반성 완료", learned: [rule], active: [rule], dropped: [] } }]);
     expect(messageTexts()).toEqual(["사용자가 소파에 앉아 TV를 보기 시작한다", "새로 배운 습관이에요"]);
     expect(document.querySelector("[data-thought], [data-thought-chips]")).toBeNull();

@@ -10,6 +10,14 @@ import { fileProblems, lintUiType, USER_SIZES } from "../scripts/lint-ui-type.js
 const head = (name: string, size: string) => `// 21st.dev「${name}」(id 1, a/b) 받은 코드.\n// 바꾼 것: 없음.\n// 원래 글 크기: ${size}\n`;
 const texts = (ps: { text: string }[]) => ps.map((p) => p.text);
 
+//. 시간 줄 반응 간격 숫자의 22px 허락 줄을 뺐다
+describe("허락 줄에 시간 줄이 없다", () => {
+  it("USER_SIZES에 components/ui/timeline.tsx 줄이 없고, 그 부품에 원래 크기(text-sm 14px)보다 큰 글이 없다", () => {
+    expect(USER_SIZES.some((u) => (u.part as string) === "components/ui/timeline.tsx")).toBe(false);
+    expect(lintUiType().filter((p) => p.file.replaceAll("\\", "/").endsWith("components/ui/timeline.tsx"))).toEqual([]);
+  });
+});
+
 describe("부품 글 크기", () => {
   it("Item 제목의 허브 글 크기(body-sm)와 far를 잡고 원래 크기 text-sm(14px)을 알려 준다", () => {
     const src = `${head("Basic Item", "text-sm(14px)")}const t = cn("flex w-fit items-center gap-2 text-body-sm leading-snug font-medium group-data-[size=far]/item:text-far", className)`;
@@ -100,6 +108,15 @@ const title = cn("flex w-fit items-center gap-2 ${title} leading-snug font-mediu
       part: "components/ui/item.tsx", size: "text-base", px: 16,
       
     });
+  });
+
+  it("메시지 상자 문장 줄(item.tsx talk 크기 줄) text-base(16px)만 허용한다. 그 밖 줄의 text-base는 잡는다", () => {
+    expect(USER_SIZES).toContainEqual(expect.objectContaining({
+      part: "components/ui/item.tsx", size: "text-base", px: 16,  where: "대시보드 메시지 상자 문장 줄(Item size talk)",
+    }));
+    const line = `talk: "py-3 px-4 gap-2.5 text-base **:data-[slot=item-title]:text-base **:data-[slot=item-description]:text-base",`;
+    expect(fileProblems("ui/src/components/ui/item.tsx", item(line), "part")).toEqual([]);
+    expect(fileProblems("ui/src/components/ui/item.tsx", item(`chat: "text-base",`), "part").map((p) => p.rule)).toEqual(["원래보다 큰 글"]);
   });
 
   it("item.tsx say 크기 줄의 text-base는 된다", () => {
