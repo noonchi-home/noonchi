@@ -157,7 +157,6 @@ interface DeviceHub {
 
 ## 집 고르기·배치 보정·음성·초점 (4단계)
 
-
 **A. 집 고르기** (twin-studio `homes.json`)
 - `{ version, default, viewer, library, homes: [{ id, name, data, out }] }`. 경로는 twin-studio 루트 기준. 없으면 아파트 한 집(`data/apartment`, `apartment`).
 - twin-home은 `HOME_ID`로 집 하나를 불러온다. 정적 경로: `/twin/viewer/*` → `viewer`(모든 집 공용 뷰어), `/twin/lib/*` → `library`(모든 종류 GLB), `/twin/*` → 그 집 `out`. 대시보드 뷰어 주소는 그대로 `/twin/viewer/?live=auto&embed=1`.
