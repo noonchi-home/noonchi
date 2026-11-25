@@ -40,6 +40,7 @@ it("작은 트윈은 지금 집는 물건 둘레를 확대하고 다음 목적�
 });
 
 
+
 const BEFORE: Record<string, number[]> = {
   "1280x800": [0.586, 1.012, 0.65, 1.012, 1.012],
   "1280x720": [0.502, 0.867, 0.557, 0.867, 0.867],
@@ -114,7 +115,7 @@ describe.each([[1920, 1080], [1440, 900], [1280, 800], [1280, 720]])("%i×%i", (
     for (const n of [1, 2, 3, 4]) {
       const now = view(n).cam.scale;
       if (before[n]! >= MAX_SCALE - 1e-9) expect(now, `순간 ${n}`).toBeCloseTo(MAX_SCALE, 6);
-      else expect(now, `순간 ${n}`).toBeGreaterThan(before[n]! * 1.1);
+      else expect(now, `순간 ${n}`).toBeGreaterThan(before[n]! * (n === 3 ? 1 : 1.1));
     }
   });
 

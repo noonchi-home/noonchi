@@ -11,6 +11,8 @@ import { loadScene } from "../../../src/layout/scene.ts";
 import { floorPlanFrom } from "../../../src/layout/floor.ts";
 import { STEP_LABEL } from "../../../src/act/labels.ts";
 import { assemblePlan } from "../../../src/agent/planShape.ts";
+import { loadCatalog } from "../../../src/layout/catalog.ts";
+import { walkWay } from "../../../src/layout/walk-grid.ts";
 import type { Check } from "../../src/dashboard/checks/checks";
 import { homeIndexOf } from "../../src/dashboard/home";
 import { MOKRYEON_MAP_CAMERA } from "../../src/twin/3d/projection";
@@ -22,6 +24,7 @@ export const START: XZ = [10.6, 8.6];
 // jsdom 시험에서는 URL이 jsdom 것이라 글로 받은 파일 주소에서 경로를 잇는다
 const twin = resolve(dirname(fileURLToPath(import.meta.url)), "../../../twin");
 export const SCENE = loadScene(resolveHome(twin, "mokryeon_180b"))!;
+const catalog = loadCatalog(resolveHome(twin, "mokryeon_180b").catalogDir);
 export const HOME = homeIndexOf(SCENE, CAM);
 
 const fp = floorPlanFrom(SCENE);
@@ -34,7 +37,7 @@ export const CUP_PLAN: PlanView = assemblePlan({ ...fp, robot: { ...fp.robot, re
     { kind: "act", label: STEP_LABEL.pickCup, target: { objectId: table.id } },
     { kind: "move", label: STEP_LABEL.goSink, target: { objectId: sink.id, ...(sink.room ? { room: sink.room } : {}) }, to: sink.position },
     { kind: "act", label: STEP_LABEL.placeCup, target: { objectId: sink.id } },
-  ]);
+  ], walkWay(SCENE, (type) => catalog.get(type)?.footprint));
 
 const objects = SCENE.objects as { id: string; type: string }[];
 export const TABLE = objects.find((o) => o.type === "dining_table")!.id;
