@@ -18,7 +18,7 @@ import { ApprovalStore } from "../src/agent/approval.js";
 import { resubmit, type PlanAhead } from "../src/agent/planTools.js";
 import type { PlanResult } from "../src/agent/index.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
-import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
+import { AFTER_NEXT_FSM_MEMORY, LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import type { BrainLog, DecisionRecord } from "../src/contract/events.js";
 import type { PendingGoal } from "../src/contract/goal.js";
 import type { PlannedCommandMessage } from "../src/contract/phone.js";
@@ -140,9 +140,9 @@ function goalSetup(o: { over?: Partial<TrackerFixture>; state?: string | null; m
 }
 
 describe("식탁에서 떠난 뒤 새 활동 확인", () => {
-  const setup = async (over: Partial<TrackerFixture> = {}) => {
+  const setup = async (over: Partial<TrackerFixture> = {}, memory: FsmMemory = AFTER_NEXT_FSM_MEMORY) => {
     const evidence = { zone: "dining" as string | null, dining: ["dining"], surfaces: ["table_1"], rev: 7, watching: false, count: 1 };
-    const s = goalSetup({ objects: [cupOn({ seen: 10_000, surface: "table_1" })], over: { meal: () => evidence, ...over } });
+    const s = goalSetup({ memory, objects: [cupOn({ seen: 10_000, surface: "table_1" })], over: { meal: () => evidence, ...over } });
     s.person({ act: "drinking" });
     s.tick();
     await s.t.idle();
@@ -151,6 +151,16 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     s.tick();
     return { s, evidence };
   };
+  it("바로 정리 FSM이면 식사 근거가 있어도 확인 없이 떠날 때 fired", async () => {
+    const { s } = await setup({}, LEARNED_FSM_MEMORY);
+    expect(s.goals.map((g) => g.status)).not.toContain("checking");
+    expect(s.t.goal()?.status).toBe("fired");
+  });
+  it("다음 활동 관찰 FSM이면 checking이고 목표 화살표는 자리에 없음, 쓰던 상태는 마시는 중", async () => {
+    const { s } = await setup();
+    expect(s.goals.at(-1)).toMatchObject({ status: "checking", state: "away", use: "drinking" });
+    expect(s.thoughts).toContain("컵을 두고 다른 활동을 시작하면 컵을 치울게요");
+  });
   it("떠난 지 16초 뒤에도 기다리고 같은 식사 구역·같은 활동에서만 거둔다", async () => {
     const { s, evidence } = await setup();
     s.tick(16_000);
@@ -164,7 +174,26 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     expect(s.commands()).toHaveLength(0);
     evidence.zone = "dining";
     s.tick();
-    expect(s.goals.at(-1)?.reason).toBe("back");
+    expect(s.goals.at(-1)?.reason).toBe("resumed");
+  });
+  it("확인 중 식탁 구역의 한 사람이 그 컵을 들면 컵 사용 계속으로 버리고 컵 명령이 없다", async () => {
+    const { s, evidence } = await setup();
+    s.person({ act: "drinking" });
+    evidence.zone = "dining";
+    s.setObjects(() => [cupOn({ seen: s.clock.t, surface: "table_1", place: "in_hand" })]);
+    s.tick();
+    expect(s.goals.at(-1)).toMatchObject({ status: "dropped", reason: "resumed" });
+    expect(s.commands()).toHaveLength(0);
+  });
+  it("확인 중 판단이 임시 상태(~walking)를 답하면 다른 활동 확인이 아니고, TV 보는 중이면 다른 활동이다", async () => {
+    const { s, evidence } = await setup();
+    s.person({});
+    Object.assign(evidence, { zone: "fridge", outsideZones: true, rev: 12 });
+    s.tick();
+    const d = { ...pam("pam-walk", 2, s.clock.t, null, true), request_rev: 12,
+      fsm: { state: "~walking", from: null, to: null, next_index: -1, on: null, when: null, action: null, learned: false } };
+    expect(s.t.goalTrigger(d)).toBeNull();
+    expect(s.t.goalTrigger({ ...d, fsm: { ...d.fsm, state: "watching_tv" } })).toBe("컵 치우기");
   });
   it("처음 떠난 뒤 정확히 5분에 만료된다", async () => {
     const { s } = await setup();

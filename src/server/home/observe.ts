@@ -161,6 +161,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     viewers: () => core.twin.devices.filter((d) => d.kind === HOUSEHOLD_KINDS.viewerPower).map((d) => d.id),
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
+    onTvOffer: (n) => core.trace?.tvOffer(n, core.specOf.get(n.offer.target_id)?.kind),
     closed: () => core.closed,
     onFacts: (facts) => { core.goalFacts = facts; },
     afterTick: () => { if (core.mirror?.view()) core.tracker?.updateGoal(); },
@@ -209,11 +210,12 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     onChanges: (changes) => routeWorldChanges({ tracker: core.tracker, decider: null, keepHeard: core.keepHeard, nowMs: () => core.nowMs() }, emit, changes),
     onPhoto: () => {
       const world = core.mirror?.view();
-      if (world) core.beer?.see(world);
+      if (world) { core.beer?.see(world); core.cup?.see(world); }
     },
     onView: (view) => {
       first();
       core.beer?.see(view);
+      core.cup?.see(view);
       core.app?.broadcast({ type: "world", world: view });
       core.speak();
     },

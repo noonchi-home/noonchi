@@ -94,7 +94,7 @@ export class LiveScenario {
         checking ??= at;
         one("checking", at, String(d.object));
       }
-      if (row.kind === "goal" && d.drop === "back" && row.subject === goalId) add("back", at);
+      if (row.kind === "goal" && (d.drop === "back" || d.drop === "resumed") && row.subject === goalId) add("back", at);
       if (
         row.kind === "decision" &&
         checking !== null &&

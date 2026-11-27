@@ -9,7 +9,7 @@ export type GoalPrep = "waiting" | "planning" | "ready" | "failed";
 /** 버린 까닭: took 들고 나감, back 다시 나타남, moved 물건이 사라지거나 다른 면으로 옮겨지거나 치워짐, replaced 다른 판단·계획이 맡음, safety 안전 알림,
  *  mode 지금 행동 목록에 없음(코치 모드), dock 충전 자리 복귀 중, expired 세워 둘 수 있는 시간이 지남, pam 사람이 떠난 뒤 PAM이 그 행동을 고르지 않음,
  *  stale 미리 만든 계획이 없거나 지금 World State 검사를 못 넘음, stop 사용자가 「그만」이라고 함. */
-export type GoalDrop = "took" | "back" | "moved" | "replaced" | "safety" | "mode" | "dock" | "expired" | "pam" | "stale" | "stop" | "learning";
+export type GoalDrop = "took" | "back" | "moved" | "replaced" | "safety" | "mode" | "dock" | "expired" | "pam" | "stale" | "stop" | "learning" | "resumed";
 
 export interface PendingGoal {
   /** goal-<번호>(실행 추적 안에서 하나씩, 세대다). */
@@ -40,6 +40,8 @@ export interface PendingGoal {
   plan: PlanView | null;
   /** 까닭 글(계획 검사의 첫 틀린 단계와 이유 등): 미리 만들기 실패(prep failed)와 준비한 계획을 버리고 계획 모드로 넘어갈 때(dropped). 없으면 칸이 없다. */
   error?: string;
+  /** 다음 활동 관찰 목표(목표 화살표가 자리에 없음에 있음)면 쓰던 상태(마시는 중). 돌아와 그 상태면 확인이 거둔다. */
+  use?: string;
 }
 
 /** /brain/goal·/brain/goal_changes 몸. */

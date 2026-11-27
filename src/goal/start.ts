@@ -7,9 +7,9 @@ import type { Bus, BusNode, Clock, Outbox } from "../bus/index.js";
 import type { StationMap } from "../contract/stations.js";
 import { startWorldMirror, type WorldMirror } from "../world/index.js";
 import { goalRoutes } from "./node.js";
-import { RoomWatch, type CheckingVisit } from "./room-watch.js";
+import { RoomWatch, cupCarried, type CheckingVisit } from "./room-watch.js";
 import type { GoalTriggers, TriggerFacts } from "./triggers.js";
-import { TvWatch, viewerAt } from "./tv-watch.js";
+import { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
 import { HabitWatch } from "./habit-watch.js";
 import type { HelpRoutine } from "../brain/index.js";
 
@@ -45,11 +45,13 @@ export async function startGoalNode(o: {
   hold: () => boolean;
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
   learning: () => boolean;
+  /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
+  onTvOffer: (n: TvOfferNote) => void;
 }): Promise<GoalNode> {
   let out: Outbox | null = null, mirror: WorldMirror | null = null;
   let evaluateGoals: (() => void) | null = null, evaluateTv: (() => void) | null = null;
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
-  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning });
+  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning, note: o.onTvOffer });
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
   mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "goal", clock: o.clock, log: o.log,
@@ -79,7 +81,8 @@ export async function startGoalNode(o: {
           personSeen: view.person.visible || !!(checking && view.household_photo?.proof &&
             view.household_photo.at_ms >= checking.since && view.household_photo.proof.person_count > 0),
           cupSeen: !!(checking && cup?.status === "present" && cup.surface === checking.surface &&
-            cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand") });
+            cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand"),
+          cupCarried: cupCarried(view.person, goalFacts.meal) });
         // 배운 도움 습관의 시각이면 확인하러 간다(확인 중인 목표·실행 중이면 미룬다)
         habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning(), dayOf: o.dayOf });
         o.afterTick?.();

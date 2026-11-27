@@ -95,6 +95,24 @@ describe("반성 하나 읽기", () => {
 });
 
 // 서버를 띄우고 반성 작업 스레드까지 돌아 몇 초 걸린다(무거운 일과 함께 돌면 5초를 넘는다)
+describe("컵·TV 습관 검사", () => {
+  it("저장된 검사의 규칙(rule)과 발생 결과(outcome)를 그대로 싣고, 규칙이 다르면 같은 (출발, 도착, 행동)이어도 묶지 않으며, 그날 발생이 있는지(today)를 싣는다", () => {
+    const db = HistoryDb.open(":memory:");
+    const at = Date.parse(`${DAY}T23:30:00+09:00`);
+    nightSave(db, {
+      day: DAY, appliesDay: "2026-11-28", robot: learnedMemory, candidates: { initial_state: "away", states: [] }, atMs: at, learnedCount: 0, used: {},
+      found: { learned: [], active: [], rejected: null, dropped: [], chunks: [], did: [], checks: [
+        check({ rule: "cup_leave_clear", n: 3, k: 2, passed: false, moments: [{ day: "2026-11-26", at: "08:00:00", verdict: "followed", action_at: "08:00:40", via: "person", outcome: "put_away" }, { day: DAY, at: "08:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "reused" }] }),
+        check({ rule: "cup_after_next", state: "drinking", n: 2, k: 2, passed: true, moments: [{ day: "2026-11-26", at: "08:00:00", verdict: "followed", action_at: "08:00:40", via: "person", outcome: "put_away" }] }),
+      ] },
+    });
+    const d = reflectionDetail(db, DAY);
+    expect(d.checks.map((c) => [c.rule, c.passed, c.today])).toEqual([["cup_leave_clear", false, true], ["cup_after_next", true, false]]);
+    expect(d.checks[0]!.moments.map((m) => m.outcome)).toEqual(["put_away", "reused"]);
+    db.close();
+  });
+});
+
 describe("GET /api/reflection/:day", { timeout: 20_000 }, () => {
   let srv: RunningServer | undefined;
   let pam: FakePamLlm | undefined;

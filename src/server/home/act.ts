@@ -5,8 +5,8 @@ import { ExecutionTracker, LessonStore, Looker, PlanHub, publishAssistanceOutcom
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, lookTargets, taskOf, type TaskSpec } from "../../act/tasks.js";
-import { PRESS_REMOTE, callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
+import { CALL_ACTION, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
@@ -25,9 +25,10 @@ import { type HomeCore } from "./core.js";
 import { sendAgain } from "./history-writes.js";
 import { inTraceContext } from "./agent.js";
 import { walkingCache } from "./walking.js";
-import { measuredTrace } from "../../shared/trace.js";
 import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
+import { HomeCup } from "./cup.js";
+import { tracedRun } from "./device-trace.js";
 
 /** 명령 대상·가까이 볼 자리(이름과 트윈 자리 [x, 높이, y]): 면(식탁·싱크대처럼 윗면이 있는 배치)이면 윗면 가운데(싱크볼이 있으면 윗면 높이의 싱크볼 가운데),
  *  그 밖은 배치 가운데. 배치 가운데는 싱크대면 높이 약 0.45m라, 대상을 겨눈 폰 사진에서 윗면(컵이 놓이는 곳)보다 한참 아래다.
@@ -147,6 +148,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   // 집 상태는 거울(가장 새 /world/state)로 읽고 가전 지금 상태는 허브 값으로 맞춘다. 노드는 실행 추적을 만든 뒤 띄우고 첫 상태를 받은 뒤에 판단·실행이 돈다
   const view = () => liveDevices(core.view()!, signals);
   if (home.singleResident) core.beer = new HomeBeer(core, home.singleResident);
+  core.cup = new HomeCup(core);
   // 메시지 상자 문장은 모델 없이 판단 기록의 사실로만 만든다(src/brain/thought.ts). 다시 띄우면 이 집의 최근 메시지(10분 안)로 시작한다
   const feed = thoughtFeed({
     send: (m) => core.out.brain?.push("/brain/thought", { ...m, home: home.id }),
@@ -198,6 +200,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     keepHeard: () => core.keepHeard,
     interventionFor: (d, w) => interventionFor(d, w),
     learning: () => core.ctx.learning(),
+    // 식탁 없는 집의 떠남 목표가 fired인 동안은 사용자가 화면 밖이어도 판단을 쉬지 않는다
+    goalFired: () => { const g = core.tracker?.goal(); return g?.status === "fired" && !g.meal; },
     edgeAllowed: (edge, atMs) => routineAllows(core.routines(), edge, atMs, history.db.offsetMinutes)
       && (!isBeerAction(edge.action) || !!core.beer?.available(edge.action)),
     // 판단 → 시간 줄 사람 줄 → 계획 → 실행 전 검사 → 실행 추적(src/act/)
@@ -553,19 +557,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     },
     events,
     appliances: {
-      run: {
-        ...devices,
-        run: (tool, deviceId, args, live, commandId) => {
-          const plan = plans.current();
-          const step = plan?.steps.find(candidate => candidate.status === "active");
-          const refs = { plan_id: plan?.id, step_id: step?.id, object_id: deviceId };
-          // 시험 모드 리모컨 단추(sent 없음)는 신호를 보내지 않았으니 확인 못 함으로 닫는다. 계획 단계는 결과(ok) 그대로 끝난다
-          return measuredTrace(core.trace, "device_tool", refs, undefined, () => devices.run(tool, deviceId, args, live, commandId),
-            result => result.needsConfirmation ? "approval_needed" : !result.ok ? null
-              : result.unverified || (tool === PRESS_REMOTE && result.sent !== true) ? "unconfirmed" : "device_ack",
-            { device: core.specOf.get(deviceId)?.kind });
-        },
-      },
+      // 가전 도구 줄(src/server/home/device-trace.ts): TV 규칙 끄기는 「끄기 실행」으로 그 요청 활동에, 그 밖은 열린 계획 단계에
+      run: tracedRun({ trace: () => core.trace, plans, kindOf: (id) => core.specOf.get(id)?.kind }, devices),
       // 손으로 켜는 단계가 위험 목록 가전인지(켜기 전에 묻는다)와 묻는 글의 가전 이름
       handDevices: () => deviceViews(signals),
     },
@@ -592,7 +585,9 @@ export function startLooker(core: HomeCore, emit: (event: BrainLog) => void): vo
     // B가 잘라 본 컵: 실행 추적이 계획 밖으로 가까이 가서 볼지 본다
     looked: (id) => tracking.lookedIdle(id),
     frame: () => observed.latest(), world: () => liveDevices(core.view()!, core.signals),
-    tell: (planId, stepId, mode) => tracking.tell(planId, stepId, mode), emit, targets: lookTargets, placed: () => tracking.placed(), clock: ctx.brain?.clock,
+    tell: (planId, stepId, mode) => tracking.tell(planId, stepId, mode), emit,
+    // 판단 전 보기(B)는 대상이 없다: 각본에 없는 「관찰 방법 선택」·「근접 관찰」을 내지 않는다(시나리오 우선, B1·B14). 멈춘 단계 보기(A)는 그대로
+    targets: () => [], placed: () => tracking.placed(), clock: ctx.brain?.clock,
     onLook: (spot) => {
       // 컵 안을 보는 명령은 이미 화면에 있다. 같은 컵의 6초 알림이 다음 집기 명령을 가리지 않게 한다.
       if (core.command?.view === "above" && core.command.target?.id === spot.id) return;

@@ -1,13 +1,14 @@
 // PAM(판단·반성, src/brain/pam/)·기록·반성(구현명세서 6.12·6.13)
 // 다른 도메인은 이 입구로만 가져온다.
 export { Decider, decisionWorld } from "./decide.js";
-export { type FsmMemory, type PamMemory, edgeLearned, isoWithOffset, seedTrigger } from "./decision.js";
+export { TEMP_STATE, type FsmMemory, type PamMemory, edgeLearned, isoWithOffset, seedTrigger } from "./decision.js";
 export { PersonLane, stateOfWorld } from "./person.js";
 export { type GoalPick, goalAhead } from "./goal.js";
 export { habitView } from "./habit.js";
 export { HISTORY_KINDS, HistoryDb, addDays, calendarDay, dayWindow, historyTzMinutes, type DaySkip, type HistoryKind, type StoredPhoto } from "./history/db.js";
 export { policyFor, type HabitContext, type Intervention, type InterventionPreference } from "./history/intervention.js";
 export { learnBeerRules, matchesBeerRule, type BeerEvent, type BeerRule } from "./history/beer-rules.js";
+export { CUP_LEAVE_ON, CUP_NEXT_ON, cupChecks, cupRuleOf, withCupRule, type CupRule } from "./history/cup-rules.js";
 export { DAY_TEXT, FEEDBACK_TEXT, LEARNING_TEXT, MODE_TEXT, PHOTO_TEXT, REFLECT_TEXT } from "./history/labels.js";
 export { publicReflection } from "./history/reflection-wire.js";
 export { reflectionDetail } from "./history/reflection-detail.js";

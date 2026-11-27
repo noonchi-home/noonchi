@@ -13,6 +13,8 @@ import { attachRecorder, type DeviceNote } from "../src/brain/history/recorder.j
 import { daySummary } from "../src/brain/history/summary.js";
 import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import { candidateFsmOf } from "../src/brain/pam/adopt.js";
+import { machineWrites } from "../src/record/machines.js";
+import type { CupEvent } from "../src/contract/cup.js";
 
 describe("기록 DB", () => {
   it("폴더를 만들고 WAL·잠금 대기 5초·쓰기마다 디스크 동기화(FULL)로 연다", () => {
@@ -290,5 +292,24 @@ describe("기억 종류 나누기", () => {
     expect(db.candidatesFor("2026-11-11")).toMatchObject({ version: cand, kind: "fsm_candidates" });
     expect(db.candidatesFor("2026-11-10")).toBeNull();
     expect(() => db.pinMemory("2026-11-11", cand)).toThrow(/not an execution memory/);
+  });
+});
+
+describe("컵 사건 기록", () => {
+  it("/act/cup_observation을 「컵 사용 관측」 줄로 남기고, cupEvents가 시스템 날 범위의 사건을 시각 차례로 돌려준다", () => {
+    const db = HistoryDb.open(":memory:");
+    try {
+      const write = machineWrites(db)["/act/cup_observation"] as (body: CupEvent) => void;
+      const base = { home: "h", cup: "cup_1", surface: "table_1" };
+      const at = Date.parse("2026-11-20T03:00:00Z");
+      write({ ...base, kind: "put_away", by: "resident", atMs: at + 60_000, originId: "b" });
+      write({ ...base, kind: "cup_left", atMs: at, originId: "a" });
+      expect(db.list({ kinds: ["household"], limit: 10 }).map((r) => [r.text, r.subject])).toEqual([["컵 사용 관측", "cup_1"], ["컵 사용 관측", "cup_1"]]);
+      const day = db.dayOf(at);
+      expect(db.cupEvents(day, day).map((e) => e.kind)).toEqual(["cup_left", "put_away"]);
+      expect(db.cupEvents("2000-01-01", "2000-01-02")).toEqual([]);
+    } finally {
+      db.close();
+    }
   });
 });

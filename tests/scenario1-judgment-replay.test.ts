@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composedPhotos, composedStates, guideBetween, heldCupAt, map, personSight, phoneCamera, replayScenario, scene, variantLines, walkProblem } from "./helpers/scenario1-replay.js";
+import { composedPhotos, composedStates, guideBetween, heldCupAt, map, personSight, phoneCamera, replayScenario, replayTraceRows, scene, variantLines, walkProblem } from "./helpers/scenario1-replay.js";
 import { edgeDistance, walkingGeometry } from "../src/layout/walk-guide.js";
 import { stationSeen } from "../src/act/robot/station-arrival.js";
 import type { TrackCore } from "../src/act/track/core.js";
@@ -364,9 +364,9 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     // 촬영 순간 도착하는 답(lag 0)도 지연 조건을 건너뛴다
     await expect(replayScenario("lag_zero")).rejects.toThrow("lag");
   });
-  // 예시 녹화: 컵을 내려놓고 앉아 쉬는 사람(VLM 「쉬거나 자는 중」)을 보고 PAM이 마시는 중의 「*」 화살표(컵 치우기)를 이름표 임시 상태로 냈다.
-  // 이름표를 하는 일 값으로 읽게 된 뒤(src/brain/decision.ts tempFromLabel) 그 판단도 받아지므로, 사람이 식탁에 있는 동안 계획·명령이 나가지 않는지 본다
-  it("식탁에 앉아 있는 동안 온 컵 치우기 판단은 떠난 뒤로 미루고, 떠나기 전에는 컵 명령을 내지 않는다", async () => {
+  // 예시 녹화 꼴: 컵을 내려놓고 앉아 쉬는 사람(VLM 「쉬거나 자는 중」)을 보고 PAM이 마시는 중을 떠나는 화살표(배운 「사용이 끝난 뒤 정리」의 자리에 없음으로)를 냈다.
+  // 사람이 식탁에 있는 동안 계획·명령이 나가지 않고, 떠난 뒤에는 정상 판과 같이 확인한 뒤 치우는지 본다
+  it("식탁에 앉아 있는 동안 온 떠남 판단은 떠난 뒤로 미루고, 떠나기 전에는 컵 명령을 내지 않는다", async () => {
     const trace = await replayScenario("pam_seated");
     // 사람이 식탁을 떠난 것을 아는 때: 기록에서 식탁을 떠난 첫 사진(away/table)의 VLM 답 도착(촬영 시각 + 지연)
     const lines = variantLines("pam_seated");
@@ -393,6 +393,21 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     const off = trace.find((e) => e.kind === "tv_off" && e.at > left.at)!;
     expect(off).toBeDefined();
     expect(off.at - left.at).toBeLessThanOrEqual(3000);
+  });
+  it("TV 끄기 줄은 컵 치우기 활동에 들어가지 않고 TV 규칙 줄과 한 활동이다(퇴장 → 빈 자리 → 켜짐 → 끄기 실행 → 꺼짐)", async () => {
+    const { rows } = await replayTraceRows("normal");
+    const off = rows.find((r) => r.name === "끄기 실행")!;
+    const cup = rows.find((r) => r.name === "집기 안내")!;
+    expect(off).toMatchObject({ input: "TV", output: "가전 응답 확인", state: "done" });
+    expect(off.activity_id).not.toBe(cup.activity_id);
+    expect(rows.filter((r) => r.activity_id === off.activity_id).map((r) => [r.name, r.input, r.output])).toEqual([
+      ["사용자 퇴장 확인", "TV 시청 구역", "자리 떠남"],
+      // 잰 값: 첫 빈 프레임 91.2초 → 끄기를 정한 프레임 93.8초(위 시험의 noViewerToOffMs 2600과 같은 구간)
+      ["시청 자리 비어 있음", "YOLO 프레임", "2.6초 이어 비어 있음"],
+      ["TV 켜짐 확인", "TV 전원", "화면 켜짐"],
+      ["끄기 실행", "TV", "가전 응답 확인"],
+      ["가전 상태 변화", "TV", "꺼짐"],
+    ]);
   });
   it("시청자가 잠깐 일어섰다가 돌아오면 TV 끄기를 보내지 않는다", async () => {
     const trace = await replayScenario("brief");

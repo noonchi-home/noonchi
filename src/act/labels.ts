@@ -131,6 +131,8 @@ export const USE_THOUGHT = {
 /** 미리 세운 목표(src/goal/watch.ts): 메시지 상자 줄(클로이드가 하는 말, 「<규칙 조건> <행동 말>」, 조건은 src/world/labels.ts ruleIf·행동 말은 src/act/tasks.ts TASK_SAY). */
 export const GOAL_TEXT = {
   armed: (cond: string, will: string) => `${cond} ${will}`,
+  /** 컵 습관 화살표(src/brain/history/cup-rules.ts, 고정 글로 쓴 화살표)의 조건: 트리거 글 대신 짧게. */
+  cupIf: { cup_leave_clear: "컵을 두고 자리를 뜨면", cup_after_next: "컵을 두고 다른 활동을 시작하면" },
 } as const;
 
 /** 미리 세운 목표 기록 줄(기록 DB goal, 영상 판정 시각표 「목표」 줄): 세움·미리 만들기·사람 떠남·씀·버림과 그 까닭. */
@@ -144,7 +146,7 @@ export const GOAL_LOG = {
   dropPlan: (why: string) => `준비한 계획 버림 · ${why}`,
   why: {
     took: "들고 나감", back: "다시 나타남", moved: "컵이 옮겨지거나 사라짐", replaced: "다른 일이 맡음", safety: "안전 알림", mode: "코치 모드", dock: "충전 자리로 가는 중",
-    expired: "30분 지남", pam: "FSM 판단이 고르지 않음", stale: "준비한 계획이 지금과 안 맞음", stop: "그만", learning: "관찰 학습 중",
+    expired: "30분 지남", pam: "FSM 판단이 고르지 않음", stale: "준비한 계획이 지금과 안 맞음", stop: "그만", learning: "관찰 학습 중", resumed: "컵 사용 계속",
   },
   /** 계획 검사 글이 없는 까닭: 받은 계획이 목표 물건이 아닌 같은 종류 물건을 다룸, 목표 물건이 미리 만든 때와 다른 면에 있음, 미리 만든 계획이 없음. */
   error: { notMine: "목표 물건이 아닌 물건을 다루는 계획", surface: "목표 물건이 다른 면으로 옮겨짐", none: "미리 만든 계획 없음" },
@@ -349,6 +351,7 @@ export const TRACE_TEXT = {
     stale: () => "준비한 계획을 쓸 수 없음",
     stop: () => "그만하라고 함",
     learning: () => "관찰 학습 중",
+    resumed: () => "컵 사용 계속",
   } satisfies Record<GoalDrop, (item: string) => string>,
   /** 실행 전 검사 줄: 통과한 항목. */
   check: {
@@ -360,4 +363,6 @@ export const TRACE_TEXT = {
   learned: "배운 전이",
   /** 활동 종료 줄: 사람이 떠난 뒤 첫 명령까지. */
   firstCommand: (seconds: string) => `첫 명령 ${seconds}초`,
+  /** TV 규칙 「시청 자리 비어 있음」 줄: 빈 자리 근거와 이어진 시간. */
+  seat: { yolo: "YOLO 프레임", photo: "VLM 사진", empty: (seconds: string) => `${seconds}초 이어 비어 있음` },
 };

@@ -5,9 +5,10 @@ import type { WorldView } from "../contract/world.js";
 import { FSM_STATE_TEXT, STATE_TEXT } from "../world/labels.js";
 import { AWAY_STATE, TEMP_STATE, isTempState, type FsmMemory } from "./decision.js";
 
-/** 사람이 안 보이면 away(기억에 있으면), 보이면 이번 등장 뒤 하는 일 사실이 activity에 든 상태, 기억에 없는 활동이면 임시 상태(~<값>), 그 밖은 null. */
+/** 화면 밖(out_of_view: 폰을 다른 쪽으로 돌려 자리가 화면 밖)이면 null(지금 상태를 이어 간다). 사람이 안 보이면 away(기억에 있으면), 보이면 이번 등장 뒤 하는 일 사실이 activity에 든 상태, 기억에 없는 활동이면 임시 상태(~<값>), 그 밖은 null. */
 export function stateOfWorld(memory: FsmMemory, world: Pick<WorldView, "person">): string | null {
   const p = world.person;
+  if (!p.visible && p.out_of_view) return null;
   if (!p.visible) return memory.states.some((s) => s.id === AWAY_STATE) ? AWAY_STATE : null;
   const f = p.facts.activity;
   if (!f || f.at_ms < (p.since_ms ?? Number.NEGATIVE_INFINITY)) return null;

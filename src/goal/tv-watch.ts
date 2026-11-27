@@ -10,16 +10,19 @@ export const NO_VIEWER_MS = 2000;
 export const WATCH_HOLD_MS = 4000;
 /** 시청 구역에 있던 사용자를 YOLO가 이만큼 이어 못 보면(그 자리가 화면 안) VLM 사진을 기다리지 않고 비었다고 본다(* 잘못 끄기 0이 먼저라, 잠깐 일어섰다 돌아옴(화면 밖 2초 안팎)은 끄지 않는 길이. 떠남 → 끄기는 5초 안에 든다). */
 export const YOLO_NO_VIEWER_MS = 2500;
-/** seen: 시청 구역이 지금 유효한 사진에 보인다(빈 자리 판단이 unknown이 아니다). by yolo: 빈 자리 근거가 YOLO 프레임(photo는 그 엔진 프레임 시각). */
-export interface ViewerEvidence { empty:boolean; watch:boolean; photo:number|null; seen:boolean; by?:"yolo" }
+/** seen: 시청 구역이 지금 유효한 사진에 보인다(빈 자리 판단이 unknown이 아니다). by yolo: 빈 자리 근거가 YOLO 프레임(photo는 그 엔진 프레임 시각).
+ *  since: 지금 이어지는 빈 자리가 시작된 촬영 시각(YOLO 근거는 못 본 구간의 시작, 사진 근거는 시청자 부재가 시작된 사진). 모르면 null. */
+export interface ViewerEvidence { empty:boolean; watch:boolean; photo:number|null; seen:boolean; by?:"yolo"; since:number|null }
+/** TV 규칙이 끄기 요청을 낼 때 쓴 값(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer): 빈 자리 근거 종류, 빈 자리 시작과 근거 시각, 그때 전원 도장. */
+export interface TvOfferNote { offer:HouseholdOffer; by:"yolo"|"photo"; since:number; at:number; stamp:PowerStamp }
 export function viewerAt(facts:TriggerFacts | null,id:string,now:number):ViewerEvidence {
   const room=facts?.tvRooms?.get(id);
   const yolo=room ? facts?.yoloVacant?.(room,YOLO_NO_VIEWER_MS) ?? null : null;
-  if (yolo !== null) return {empty:true,watch:false,photo:yolo,seen:true,by:"yolo"};
-  if (!room || facts?.photoValidUntil == null || now > facts.photoValidUntil) return {empty:false,watch:false,photo:null,seen:false};
+  if (yolo !== null) return {empty:true,watch:false,photo:yolo.frame,seen:true,by:"yolo",since:yolo.since};
+  if (!room || facts?.photoValidUntil == null || now > facts.photoValidUntil) return {empty:false,watch:false,photo:null,seen:false,since:null};
   const empty=facts.read({kind:"noViewer",room,ms:NO_VIEWER_MS});
   const watch=facts.read({kind:"postureAttention",posture:"seated",target:id});
-  return {empty:empty.value===true,watch:watch.value===true,photo:empty.observed_ms,seen:empty.value!=="unknown"};
+  return {empty:empty.value===true,watch:watch.value===true,photo:empty.observed_ms,seen:empty.value!=="unknown",since:facts.vacant?.get(room) ?? null};
 }
 interface Pending {
   offer:HouseholdOffer; power:"on"|"off"; generation:number; successAt:number|null;
@@ -33,8 +36,9 @@ interface Screen {
 export class TvWatch {
   private readonly screens=new Map<string,Screen>();
   private serial=0;
-  /** held: 관찰 학습 중인가(src/server/learning.ts). 참이면 끄기·켜기를 내지 않는다(시청 자리를 보는지는 그대로 세어 VLM 1초 간격은 켜 둔다). */
-  constructor(private readonly send:(intent:GoalIntent)=>void, private readonly o:{held?:()=>boolean} = {}) {}
+  /** held: 관찰 학습 중인가(src/server/learning.ts). 참이면 끄기·켜기를 내지 않는다(시청 자리를 보는지는 그대로 세어 VLM 1초 간격은 켜 둔다).
+   *  note: 끄기 요청을 낼 때 그 근거(빈 자리 시작을 알 때만)를 한 번 알린다. */
+  constructor(private readonly send:(intent:GoalIntent)=>void, private readonly o:{held?:()=>boolean; note?:(n:TvOfferNote)=>void} = {}) {}
 
   observe(id:string,stamp:PowerStamp) {
     const screen=this.screens.get(id);
@@ -100,6 +104,7 @@ export class TvWatch {
     s.pending={offer,power:want,generation:s.stamp.generation,successAt:null};
     s.attempted=want;
     this.send({...offer,op:"offer"});
+    if (want==="off" && e.since!==null && e.photo!==null) this.o.note?.({offer,by:e.by ?? "photo",since:e.since,at:e.photo,stamp:{...s.stamp}});
   }
 
   result(r:DirectiveResult) {
