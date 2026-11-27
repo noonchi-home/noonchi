@@ -19,7 +19,7 @@ import type { GoalDrop, PendingGoal } from "../contract/goal.js";
 import type { ObjClass, WorldObject, WorldView } from "../contract/world.js";
 import { surfacePlace, type PlaneSurface } from "../world/index.js";
 import type { AgentPlan, PlanResult } from "../agent/index.js";
-import { cupRuleOf, decisionWorld, edgeLearned, goalAhead, seedTrigger, stateOfWorld, type GoalPick } from "../brain/index.js";
+import { TEMP_STATE, cupRuleOf, decisionWorld, edgeLearned, goalAhead, seedTrigger, stateOfWorld, type GoalPick } from "../brain/index.js";
 import { ruleIf } from "../world/labels.js";
 import { GOAL_LOG, GOAL_TEXT } from "../act/labels.js";
 import { emergencyOf } from "../manage/index.js";
@@ -344,7 +344,10 @@ export class GoalWatch {
     const outside = !!(evidence?.outsideZones || (evidence?.zone && evidence.zone !== meal.zone));
     const found = person.visible && person.count === 1 && evidence?.count === 1 && (outside || evidence.watching);
     const left = !person.visible || outside;
-    if (held && (left || v.checking_ms !== undefined)) return this.drop("took");
+    if (held && left) return this.drop("took");
+    // 확인 중 식탁 구역의 한 사람이 그 컵을 다시 들면 컵 사용을 이어 간다(돌아와 다시 마심)
+    if (held && v.status === "checking" && person.visible && evidence?.count === 1 && evidence.zone === meal.zone) return this.drop("resumed");
+    if (held && v.checking_ms !== undefined) return this.drop("took");
     if (!held && cup.surface !== meal.surface) return this.drop("moved");
     if (v.object !== cup.id) this.set(g,{object:cup.id});
     if (!evidence) { g.watchRev = null; return; }
@@ -357,7 +360,7 @@ export class GoalWatch {
     if (g.view.status !== "checking" || g.ambiguousResident) { g.watchRev = null; return; }
     const act = person.facts.activity;
     if (person.visible && evidence.count === 1 && evidence.zone === meal.zone && act?.value === meal.activity &&
-      act.at_ms >= g.view.checking_ms!) return this.drop("back");
+      act.at_ms >= g.view.checking_ms!) return this.drop("resumed");
     if (!found) g.watchRev = null;
     else if (g.watchRev === null) {
       g.watchRev = evidence.rev;
@@ -386,7 +389,7 @@ export class GoalWatch {
       this.watch(g);
       if (this.goal !== g || g.view.status !== "checking" || g.ambiguousResident || g.watchRev === null || d.request_rev == null ||
         d.request_rev < Math.max(g.watchRev,g.view.departure_rev!) || d.atMs < g.view.checking_ms! || d.late || d.source === "speech" ||
-        !d.world.person_visible || d.memoryVersion !== g.version || !d.fsm.state || ["away","unknown",g.pick.state,...(g.pick.use ? [g.pick.use] : [])].includes(d.fsm.state)) return null;
+        !d.world.person_visible || d.memoryVersion !== g.version || !d.fsm.state || d.fsm.state.startsWith(TEMP_STATE) || ["away","unknown",g.pick.state,...(g.pick.use ? [g.pick.use] : [])].includes(d.fsm.state)) return null;
       g.decisionId = d.id;
       this.set(g,{status:"fired", confirmed_ms:this.o.now(), fired_ms:this.o.now()});
       return v.action;
