@@ -254,6 +254,7 @@ const pendingGoal = z.strictObject({
   reason: z.enum(["took", "back", "moved", "replaced", "safety", "mode", "dock", "expired", "pam", "stale", "stop", "learning"]).nullable(),
   text: z.string().nullable(), armed_ms: at, ready_ms: at.nullable(), gone_ms: at.nullable(), fired_ms: at.nullable(), plan: planView.nullable(),
   error: z.string().min(1).optional(),
+  use: z.string().min(1).optional(),
 });
 const pamLink = z.strictObject({ type: z.literal("link"), target: z.literal("pam"), up: z.boolean(), at_ms: at, text: z.string() });
 const thoughtMessage = z.strictObject({ id, decision: id, at_ms: at, text: z.string() });

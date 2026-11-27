@@ -131,6 +131,8 @@ export const USE_THOUGHT = {
 /** 미리 세운 목표(src/goal/watch.ts): 메시지 상자 줄(클로이드가 하는 말, 「<규칙 조건> <행동 말>」, 조건은 src/world/labels.ts ruleIf·행동 말은 src/act/tasks.ts TASK_SAY). */
 export const GOAL_TEXT = {
   armed: (cond: string, will: string) => `${cond} ${will}`,
+  /** 컵 습관 화살표(src/brain/history/cup-rules.ts, 고정 글로 쓴 화살표)의 조건: 트리거 글 대신 짧게. */
+  cupIf: { cup_leave_clear: "컵을 두고 자리를 뜨면", cup_after_next: "컵을 두고 다른 활동을 시작하면" },
 } as const;
 
 /** 미리 세운 목표 기록 줄(기록 DB goal, 영상 판정 시각표 「목표」 줄): 세움·미리 만들기·사람 떠남·씀·버림과 그 까닭. */
