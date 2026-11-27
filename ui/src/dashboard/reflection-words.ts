@@ -17,6 +17,11 @@ export const RW = {
   /** 사람 상태 짧은 이름. 표에 없는 상태는 newState. */
   stateName: FSM_STATE_SHORT,
   newState: "새 상태",
+  /** 자리에 없음에서 나가는 어느 상태로든 화살표가 가는 원(검토 Q1 기본). */
+  otherActivity: "다른 활동",
+  /** 컵 습관(코드가 쓴 컵 사건 기록, 반성 사람이 한 일 · 같은 순간 · 다른 결과). */
+  cup: { use: "식탁에서 컵을 사용함", putAway: "사용한 컵을 싱크대에 놓음", trigger: "컵을 내려놓고 자리에서 일어남",
+    ended: "컵 사용을 끝내고 정리함", again: "돌아와 다시 마심", missed: "돌아왔는데 컵이 치워져 있음", same: "같은 순간 · 다른 결과" },
   maybe: (action: string) => `${action}?`,
   followCount: (k: number, n: number) => `뒤따름 ${k} / ${n}`,
   unseenCount: (n: number) => `못 봄 ${n}`,
