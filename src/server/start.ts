@@ -281,7 +281,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
     }
   };
   finish = finishDayRunner({
-    enabled: finishOn, mode: () => mode, today: () => db.dayOf(nowMs()), reflecting: () => reflecting !== null,
+    enabled: finishOn, today: () => db.dayOf(nowMs()), reflecting: () => reflecting !== null,
     busy: () => current?.busy() ?? false, hold: (on) => current?.hold(on),
     flush: async () => { await write.flush(); }, reflect: (day) => reflect(day, undefined, { finish: true }),
     skip: (day) => write.finishDay({ atMs: nowMs(), from: day }),

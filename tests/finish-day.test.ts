@@ -46,11 +46,13 @@ const isReflection = (m: Msg) => m.type === "brain" && m.event?.type === "reflec
 const REJECT: FakePamLlmOptions = { check: () => ({ ok: false, items: [{ kind: "state", ref: "drinking", ok: false, why: "모델 까닭" }] }) };
 
 describe("막기 규칙", () => {
-  const base = { enabled: true, mode: "test" as const, closing: false, reflecting: false, today: "2026-11-27", day: "2026-11-27", busy: false };
-  it("켜지 않았으면 404, 실제 모드·반성 중·오늘이 아님·진행 중인 일이면 409", () => {
+  const base = { enabled: true, closing: false, reflecting: false, today: "2026-11-27", day: "2026-11-27", busy: false };
+  it("켜지 않았으면 404, 반성 중·오늘이 아님·진행 중인 일이면 409, 실제 모드는 막지 않는다", () => {
     expect(finishBlock(base)).toBeNull();
+    // 실제 모드에서 눌러도 막지 않는다(사용자 결정 11-28: 시나리오 우선)
+    const live = { ...base, mode: "live" as const };
+    expect(finishBlock(live)).toBeNull();
     expect(finishBlock({ ...base, enabled: false })).toEqual({ status: 404, error: DAY_TEXT.off });
-    expect(finishBlock({ ...base, mode: "live" })).toEqual({ status: 409, error: DAY_TEXT.live });
     expect(finishBlock({ ...base, reflecting: true })).toEqual({ status: 409, error: REFLECT_TEXT.running });
     expect(finishBlock({ ...base, closing: true })).toEqual({ status: 409, error: REFLECT_TEXT.running });
     expect(finishBlock({ ...base, day: "2026-11-26" })).toEqual({ status: 409, error: DAY_TEXT.notToday("2026-11-27") });
@@ -68,15 +70,14 @@ describe("반성 잠금", () => {
 });
 
 describe("진행 중인 일", () => {
-  const idle = { plan: null, goal: null, checking: false, deciding: 0, habitVisit: false, roomVisit: false };
-  it("열린 계획·세운 목표·확인 방문·답을 기다리는 판단·습관 방문·사용자 찾기 가운데 하나라도 있으면 참", () => {
+  const idle = { plan: null, goal: null, checking: false, habitVisit: false, roomVisit: false };
+  it("열린 계획·세운 목표·확인 방문·습관 방문·사용자 찾기 가운데 하나라도 있으면 참, 답을 기다리는 판단만으로는 거짓", () => {
     expect(busyNow(idle)).toBe(false);
     for (const status of ["planned", "running"]) expect(busyNow({ ...idle, plan: { status } })).toBe(true);
     expect(busyNow({ ...idle, plan: { status: "done" } })).toBe(false);
     for (const status of ["armed", "checking", "fired"]) expect(busyNow({ ...idle, goal: { status } })).toBe(true);
     expect(busyNow({ ...idle, goal: { status: "dropped" } })).toBe(false);
     expect(busyNow({ ...idle, checking: true })).toBe(true);
-    expect(busyNow({ ...idle, deciding: 1 })).toBe(true);
     expect(busyNow({ ...idle, habitVisit: true })).toBe(true);
     expect(busyNow({ ...idle, roomVisit: true })).toBe(true);
   });
@@ -87,11 +88,13 @@ describe("진행 중인 일", () => {
       decider: { inflight: () => 0 } as { inflight(): number } | null, habitWatch: { waiting: () => false }, roomWatch: { isBusy: () => false },
     });
     expect(homeBusy(core())).toBe(false);
-    expect(homeBusy({ ...core(), decider: null, habitWatch: undefined, roomWatch: undefined })).toBe(false);
+    expect(homeBusy({ ...core(), habitWatch: undefined, roomWatch: undefined })).toBe(false);
     expect(homeBusy({ ...core(), plans: { current: () => ({ status: "running" }) } })).toBe(true);
     expect(homeBusy({ ...core(), goal: { status: "armed" } })).toBe(true);
     expect(homeBusy({ ...core(), checkingVisit: {} })).toBe(true);
-    expect(homeBusy({ ...core(), decider: { inflight: () => 1 } })).toBe(true);
+    // 답을 기다리는 판단은 막지 않는다: 하루 마치기의 멈춤(hold)이 새 판단을 막고, 늦은 답이 만든 계획은 열린 계획 검사가 잡는다
+    const deciding = { ...core(), decider: { inflight: () => 1 } };
+    expect(homeBusy(deciding)).toBe(false);
     expect(homeBusy({ ...core(), habitWatch: { waiting: () => true } })).toBe(true);
     expect(homeBusy({ ...core(), roomWatch: { isBusy: () => true } })).toBe(true);
   });
@@ -115,7 +118,7 @@ describe("날짜 바뀜 알림", () => {
 
 describe("목표 노드 감시를 집 묶음에 잇기", () => {
   it("습관 방문·사용자 찾기 감시를 집 묶음에 두어 진행 중인 일로 본다", () => {
-    const core = { plans: { current: () => null }, goal: null, checkingVisit: null, decider: null } as Parameters<typeof keepGoalWatchers>[0] & Parameters<typeof homeBusy>[0];
+    const core = { plans: { current: () => null }, goal: null, checkingVisit: null } as unknown as Parameters<typeof keepGoalWatchers>[0] & Parameters<typeof homeBusy>[0];
     let waiting = false, busy = false;
     keepGoalWatchers(core, { mirror: {}, tv: {}, rooms: { isBusy: () => busy }, habits: { waiting: () => waiting } } as never);
     expect(homeBusy(core)).toBe(false);
@@ -145,7 +148,7 @@ function runner(o: { busyAfter?: boolean; result?: ReflectResult; midnight?: "re
   let busy = false;
   let today = "2026-11-27";
   const r = finishDayRunner({
-    enabled: true, mode: () => "test", today: () => today, reflecting: () => false, busy: () => busy,
+    enabled: true, today: () => today, reflecting: () => false, busy: () => busy,
     hold: (on) => { calls.push(`hold ${on}`); },
     flush: async () => { await wait(); calls.push("flush"); },
     reflect: async (day) => {
