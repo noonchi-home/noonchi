@@ -78,7 +78,7 @@ describe("한양목련 처음부터 끝까지", () => {
       ? { observation: "빈 컵이 식탁에 남음", reasoning: "자리를 비워 컵을 치운다", task_index: 0 } : { observation: "컵 없음", reasoning: "할 일 없음", task_index: -1 }) });
     const runtimeDir = mkdtempSync(join(tmpdir(), "rt-"));
     // 치우기를 보는 시험은 배운 뒤 기억(합성 3일째부터의 로봇 FSM)으로 돈다. seed 기억이면 떠날 때 묻는다
-    // 이 장면은 밤 복귀를 확인한다. 같은 집 시간대로 기억을 고정하고 서버를 시작한다.
+    // 이 장면은 밤(22:30)에 계획을 마쳐도 충전 자리로 가지 않는지 본다(밤 규칙을 뺐다, B3). 같은 집 시간대로 기억을 고정하고 서버를 시작한다.
     const utc = new Date();
     const delta = 22 * 60 + 30 - (utc.getUTCHours() * 60 + utc.getUTCMinutes());
     const offset = ((delta + 2160) % 1440) - 720;
@@ -179,11 +179,13 @@ describe("한양목련 처음부터 끝까지", () => {
     await pump(() => !!said("컵을 다 치웠어요."));
     expect(said("컵을 다 치웠어요.")).toMatchObject({ id: `done:${planId}`, choices: [] });
     expect(spoken().filter((m) => !String(m.id).startsWith("dock:")).map((m) => m.text)).toEqual(["컵 치우기를 할까요?", "식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요", "컵을 다 치웠어요."]);
-    // 계획이 끝나면 사용자 위치를 확인한 뒤 충전 자리(dock.json)로 돌아간다. 맞추기 전이라 폰 눈을 몰라 「완료」로 닿음을 알린다
-    await pump(() => spoken().some((m) => m.text === "충전 자리로 가 주세요"));
-    const dock = spoken().find((m) => m.text === "충전 자리로 가 주세요")!;
-    expect(dock).toMatchObject({ id: "dock:1", step: "dock:1:1", kind: "go", near_m: 1.2, choices: [{ id: "done", label: "완료" }], target: { id: "dock", label: "충전 자리" } });
-    ws.send(JSON.stringify({ type: "answer", id: dock.id, step: dock.step, choice: "done" }));
+    // 밤이어도 실제 저전력이 아니면 계획이 끝난 뒤 충전 자리(dock.json)가 아니라 사용자 방(거실) 대기 자리로 간다(밤 규칙을 뺐다, B3)
+    await pump(() => phone.some((m) => m.type === "command" && String(m.id).startsWith("dock:")));
+    const back = phone.find((m) => m.type === "command" && String(m.id).startsWith("dock:"))!;
+    expect(back).toMatchObject({ id: "dock:1", text: "거실 대기 자리로 가서 소파 시청 자리를 비춰 주세요", choices: [], target: { id: "living_standby" } });
+    expect(spoken().some((m) => m.text === "충전 자리로 가 주세요")).toBe(false);
+    // 맞추기 전이라 대기 자리 도착을 볼 수 없다: 「그만」으로 돌아가기를 그만두고 다음 방문을 본다
+    ws.send(JSON.stringify({ type: "say", text: "그만", at: heardAtOf(phone) }));
     await pump(() => phone.some((m) => m.type === "command_clear" && m.id === "dock:1"));
 
     // 3 대시보드: 판단·명령 글 차례, 계획 단계 1→5, 상자 있는 observe. 승인 질문은 어디에도 없다
