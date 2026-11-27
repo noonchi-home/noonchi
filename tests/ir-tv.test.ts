@@ -78,31 +78,45 @@ it("confirms the result of a discrete off key without claiming that a stale scre
   expect(hub.powerStamp(id)).toMatchObject({power:"off",command_id:null});
 });
 
-it("never transmits a single toggle on the strength of a camera estimate alone", async () => {
+it("빛 센서 없이 전원 단추만 등록된 TV에 끄기: 전원 코드를 한 번 보내고 카메라 화면 꺼짐으로 확인한다", async () => {
+  const {hub, rx, writes} = setup({toggle:codes.toggle});
+  rx("light none");
+  const seen = (p: string) => { const at = Date.now(); hub.observe(id, {power:p}, at, {power:{seenAt:at,explicit:true}}); };
+  seen("on");
+  const p = hub.command(id, {type:"off"}, "auto");
+  expect(writes).toEqual(["send "+codes.toggle]);
+  expect(await hub.command(id, {type:"off"}, "again")).toMatchObject({ok:false, outcome:"not_sent"});
+  rx("sent "+codes.toggle);
+  vi.advanceTimersByTime(300);
+  seen("off");
+  expect(await p).toMatchObject({ok:true, outcome:"done"});
+  expect(hub.powerStamp(id)).toMatchObject({power:"off", command_id:"auto"});
+  expect(writes).toEqual(["send "+codes.toggle]);
+});
+
+it("카메라가 이미 꺼짐을 알면 전원 코드를 보내지 않고 끝낸다(꺼진 TV를 켜 버리지 않는다)", async () => {
   const {hub, rx, writes} = setup({toggle:codes.toggle});
   rx("light none");
   const at = Date.now();
   hub.observe(id, {power:"off"}, at, {power:{seenAt:at,explicit:true}});
-  expect(hub.get(id)?.twin.power).toBe("off");
-  const request = hub.command(id, {type:"on"});
-  vi.advanceTimersByTime(4050);
-  expect((await request).ok).toBe(false);
+  expect(await hub.command(id, {type:"off"}, "auto")).toMatchObject({ok:true, outcome:"done"});
   expect(writes).toEqual([]);
 });
 
-it("never guesses or repeats a toggle, including after a timeout",async()=>{
-  const {hub,rx,writes,light}=setup({toggle:codes.toggle});
-  expect((await hub.command(id,{type:"off"})).ok).toBe(false);
-  light(850);
-  expect((await hub.command(id,{type:"on"})).ok).toBe(true);
-  expect(writes).toEqual([]);
-  const p=hub.command(id,{type:"off"},"auto");
+it("전원 상태를 몰라도 전원 코드를 보내고, 확인하지 못하면 실패로 끝내며 우리 것으로 두지 않는다", async () => {
+  const {hub, rx, writes} = setup({toggle:codes.toggle});
+  const p = hub.command(id, {type:"off"}, "auto");
   rx("sent "+codes.toggle);
   vi.advanceTimersByTime(4050);
   expect((await p).ok).toBe(false);
-  expect((await hub.command(id,{type:"off"})).ok).toBe(false);
   expect(writes).toEqual(["send "+codes.toggle]);
   expect(hub.powerStamp(id)?.command_id).toBeNull();
+});
+
+it("끄기 전용 단추도 전원 단추도 없으면 보내지 않고 거절한다", async () => {
+  const {hub, writes} = setup({on:codes.on});
+  expect(await hub.command(id, {type:"off"}, "auto")).toMatchObject({ok:false, outcome:"not_sent", error:"등록한 TV 전원 단추가 없어요."});
+  expect(writes).toEqual([]);
 });
 it("uses fresh explicit screen evidence only without a live light sensor",async()=>{
   const {hub,rx,writes,light}=setup();

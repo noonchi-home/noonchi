@@ -73,6 +73,20 @@ describe("떠남 → 사람 안 보임", () => {
     expect(w.view(4800).person.vacant).toBeUndefined();
   });
 
+  it("폰을 반대로 돌려 사용자 자리가 화면 밖이면 out_of_view, 자리가 화면 안인데 못 보면 없다, 다시 보면 없다", () => {
+    const away = ws();
+    seen(away, 0, 3000);
+    goneAt(away, 3100, 9000, AWAY_VIEW);
+    expect(away.view(9000).person).toMatchObject({ visible: false, out_of_view: true });
+    seen(away, 9100, 12_000);
+    expect(away.view(12_000).person.out_of_view).toBeUndefined();
+    const here = ws();
+    seen(here, 0, 3000);
+    goneAt(here, 3100, 4500);
+    expect(here.view(4500).person.visible).toBe(false);
+    expect(here.view(4500).person.out_of_view).toBeUndefined();
+  });
+
   it("그 자리가 화면 밖이면(폰이 반대쪽을 봄) 지금처럼 4초를 기다린다", () => {
     const w = ws();
     seen(w, 0, 3000);

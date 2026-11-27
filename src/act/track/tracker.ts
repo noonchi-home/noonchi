@@ -100,8 +100,8 @@ export type { Stall } from "../robot/steps.js";
 /** 기기 단계 실행(src/server/home/act.ts: 기기 도구 + 정책). run이 승인 토큰을 내면 실제 폰에 묻고 confirm·cancel로 답한다.
  *  결과의 unverified(ThinQ가 받았지만 다시 읽은 값이 다름)·state 「모름」(신호 없음)은 적용을 확인하지 못한 것이다. */
 export interface DeviceRunner {
-  /** live가 거짓이면(계획이 바뀌었거나 닫힘) 가전에 보내지 않는다. 보내기 바로 앞에서 본다. */
-  run(tool: string, deviceId: string, args: Record<string, unknown>, live: () => boolean, commandId?:string): Promise<ToolResult>;
+  /** live가 거짓이면(계획이 바뀌었거나 닫힘) 가전에 보내지 않는다. 보내기 바로 앞에서 본다. why "tv_rule": 빈 자리 TV 규칙의 끄기(Agent Trace 「끄기 실행」). */
+  run(tool: string, deviceId: string, args: Record<string, unknown>, live: () => boolean, commandId?:string, why?: "tv_rule"): Promise<ToolResult>;
   confirm(token: string, live: () => boolean): Promise<Pick<ToolResult, "ok" | "error" | "unverified" | "state">>;
   cancel(token: string): void;
 }
