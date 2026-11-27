@@ -10,8 +10,13 @@
 import { writeFileSync } from "node:fs";
 import { nextVlmCapture } from "../tests/helpers/home-realism.js";
 import { composedWalkMs, replayScenario, useComposedRows, type ReplaySeen, type Variant } from "../tests/helpers/scenario1-replay.js";
+import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
+import { withCupRule } from "../src/brain/history/cup-rules.js";
+import { AFTER_NEXT_FSM_MEMORY } from "./learned-memory.js";
 
 type Row = Record<string, unknown>;
+/** --only a,b: 그 컵 장면 변형만 만든다(살펴보기용, 기본 줄과 옛 변형은 그대로). */
+const ONLY = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1]!.split(",") : null;
 const OUT = process.argv.includes("--out") ? process.argv[process.argv.indexOf("--out") + 1]! : "tests/fixtures/scenario1/judgment-composed.ndjson";
 
 const METADATA: Row = {"kind": "metadata", "name": "시나리오 1 합성(composed)", "home": "mokryeon_180b", "learned_discard": true, "recording": "tests/fixtures/replay/wide-mug-v1.json", "source": "Rows are what happens in the home: where the resident is (fridge, table, sofa), device events, phone arrivals and when the viewer leaves. Every photo row has its capture time and the VLM answer lag (1.5-2.0 s; measured average nano 1.6 s, mini 1.8 s) at the system's VLM interval. The replay builds each photo from the phone camera at that moment (the spot the phone stands at, facing that spot's look_at, landscape 40 deg vertical view, 1.15 m, 10 deg down): only what is inside that view is in the photo. Frame references copy only the recorded VLM cup and drinking observations. The phone reacts after 1.5 s and follows the issued doorways and waypoints at up to 0.8 m/s. The living-room standby position is by the wall after the turn, facing both the TV and the sofa. Appliance recognition is composed from camera visibility and appliance state. A person is counted when the torso is in view and located only when the feet are in view. A held cup is in front of the camera. PAM answers after the first watching answer."};
@@ -25,7 +30,7 @@ const SOURCE = {
   photo: "composed resident place; the VLM answer arrives lag ms after capture",
   pam: "composed: PAM answers 350 ms after the first watching answer",
   framePhoto: (frame: string) => `wide-mug-v1#${frame} (VLM cup/drinking observation); composed resident place; answer arrives lag ms after capture`,
-  variants: {"back": "composed: the resident leaves the table and comes back to the same meal; the phone stays at the table watch spot", "brief": "composed: the viewer stands, is briefly hidden, then sits again; the zone is never empty for 2 s", "manual": "composed external power off; the TV rule stops watching, so photos return to 2 s", "cadence_wrong": "deliberately wrong: keeps 1 s photos after a manual off, when the TV rule no longer watches", "lag_missing": "deliberately wrong: a photo row without lag would arrive at its capture time", "lag_zero": "deliberately wrong: an answer cannot arrive at its capture time", "arrive_early": "deliberately wrong: the phone reaches the table watch spot before it could walk there after the go command", "pam_seated": "after the 2026-11-25 example run: the resident sits at the table with the cup set down (VLM 쉬거나 자는 중) and PAM answers drinking[0] (to away, the learned clear-after-next edge) while the resident is still there; the resident leaves 3 s after the cup is ready, as in normal"} as Record<string, string>,
+  variants: {"back": "composed: the resident leaves the table and comes back to the same meal; the phone stays at the table watch spot", "brief": "composed: the viewer stands, is briefly hidden, then sits again; the zone is never empty for 2 s", "manual": "composed external power off; the TV rule stops watching, so photos return to 2 s", "cadence_wrong": "deliberately wrong: keeps 1 s photos after a manual off, when the TV rule no longer watches", "lag_missing": "deliberately wrong: a photo row without lag would arrive at its capture time", "lag_zero": "deliberately wrong: an answer cannot arrive at its capture time", "arrive_early": "deliberately wrong: the phone reaches the table watch spot before it could walk there after the go command", "carry": "composed cup scene 1 (observation learning): the resident drinks holding the cup (wide-tall-q2#e56), stands at the fridge holding it, puts it in the sink (wide-mug-v1#e727) and leaves; the phone follows the system go commands", "direct": "composed cup scene 2 (clear-on-leave habit): the resident leaves the cup on the table and watches TV on the sofa; the phone follows the system go commands", "early_back": "composed cup scene 3: as direct, then the resident comes back to the table 200 s after leaving, holding a water bottle (wide-tall-q2#e75)", "resume_learn": "composed cup scene 4: the resume scene replayed under observation learning (no goal, so no 1 s VLM cadence)", "resume": "composed cup scenes 4 and 5: the resident leaves the cup on the table, stands at the fridge in view of the table watch spot, comes back 90 s after leaving and drinks holding the cup (wide-tall-q2#e56)", "pam_seated": "after the 2026-11-25 example run: the resident sits at the table with the cup set down (VLM 쉬거나 자는 중) and PAM answers drinking[0] (to away, the learned clear-after-next edge) while the resident is still there; the resident leaves 3 s after the cup is ready, as in normal"} as Record<string, string>,
 };
 
 const TABLE = "dining_table_978b20c7", SINK = "sink_counter_kitchen";
@@ -200,6 +205,106 @@ const VARIANTS: VariantSpec[] = [
 ];
 const PAM_RESTING = { observation: "식탁에 앉아 컵을 내려놓고 쉬는 중", reasoning: "마시기를 끝내고 다른 일로 넘어감", state: "away", from: "drinking", next_index: 0 };
 
+/** 컵 장면 변형: from부터 사람 장면을 새로 짓고, 폰은 그 변형 재생에서 시스템이 보낸 가기 명령을 차례로 따른다(구간 규칙은 기본 줄과 같다).
+ *  replay는 그 변형을 만들 때 재생 설정이다(시험도 같은 설정으로 재생한다). 장면 frames는 그 장면 사진이 차례로 도는 녹화 프레임(빈 목록이면 프레임 없음, 없으면 frameOf). */
+interface SceneSpec {
+  name: Variant;
+  replay: { learning?: boolean; memory: FsmMemory };
+  from: (b: Base) => number;
+  scenes: (b: Base) => { from: number; scene: string; value: string; frames?: string[]; hand?: "resident" }[];
+  /** 마지막 촬영 앞(폰 마지막 도착 6초 뒤보다 이르면 그때까지). */
+  end: (b: Base) => number;
+  /** TV가 꺼진 채 시작한다(빈 시청 자리 TV 규칙이 폰을 데려가지 않게). */
+  tv?: "off";
+  /** 사용자가 식탁을 떠난 뒤 첫 사진의 답 PAM_LEFT_MS 뒤에 PAM이 「마시는 중 → 떠남」(drinking 첫 화살표)으로 답한다(바로 정리 기억의 판단 부름). */
+  pamLeft?: true;
+}
+/** 떠난 뒤 판단 부름에 PAM이 답하는 시간(ms): 떠난 뒤 첫 사진 답부터. */
+const PAM_LEFT_MS = 2500;
+const PAM_LEFT = { observation: "사용자가 컵을 식탁에 두고 자리에서 일어나 떠남", reasoning: "마시기를 끝내고 자리를 떠남", state: "away", from: "drinking", next_index: 0 };
+const LEAVE_CLEAR = withCupRule(CUP_FSM_MEMORY, "cup_leave_clear");
+const DRINK_HELD = ["wide-tall-q2:e56"], CUP_IN_HAND = ["wide-tall-q2:e490", "wide-tall-q2:e510"], BOTTLE = ["wide-tall-q2:e75"];
+/** 컵 ④·⑤: 컵을 식탁에 두고 냉장고 앞에 서 있다가(식탁 관찰 자리에서 보임) 떠난 지 90초에 돌아와 컵을 들어 마신다. */
+const RESUME = (b: Base): ReturnType<SceneSpec["scenes"]> => [
+  { from: b.rise, scene: "fridge", value: "standing", frames: [] },
+  { from: b.rise + 90_000, scene: "table", value: "drinking", frames: DRINK_HELD, hand: "resident" },
+];
+const SCENE_VARIANTS: SceneSpec[] = [
+  {
+    name: "carry", replay: { learning: true, memory: CUP_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 30_000,
+    scenes: (b) => [
+      { from: 9400, scene: "table", value: "drinking", frames: DRINK_HELD, hand: "resident" },
+      { from: b.rise, scene: "fridge", value: "standing", frames: CUP_IN_HAND, hand: "resident" },
+      { from: b.rise + 14_000, scene: "fridge", value: "standing", frames: FRAMES.S },
+      { from: b.rise + 18_000, scene: "away", value: "kitchen", frames: [] },
+    ],
+  },
+  {
+    name: "direct", replay: { memory: LEAVE_CLEAR }, from: () => 9400, end: (b) => b.rise + 20_000, pamLeft: true,
+    scenes: (b) => [{ from: b.rise, scene: "away", value: "table" }, { from: b.rise + TO_SOFA_MS, scene: "tv", value: "watching" }],
+  },
+  {
+    name: "early_back", replay: { memory: LEAVE_CLEAR }, from: () => 9400, end: (b) => b.rise + 210_000, pamLeft: true,
+    scenes: (b) => [
+      { from: b.rise, scene: "away", value: "table" }, { from: b.rise + TO_SOFA_MS, scene: "tv", value: "watching" },
+      { from: b.rise + 200_000, scene: "table", value: "sitting", frames: BOTTLE },
+    ],
+  },
+  {
+    name: "resume", replay: { memory: AFTER_NEXT_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off",
+    scenes: (b) => RESUME(b),
+  },
+  // 같은 장면을 관찰 학습으로: 목표가 서지 않아 VLM 1초 간격이 없으니 사진 시각이 다르다
+  { name: "resume_learn", replay: { learning: true, memory: CUP_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off", scenes: (b) => RESUME(b) },
+];
+/** 가기 명령 목적지 → 폰 자리(eye 줄 값). */
+const spotOfGo = (target: string) => (target === TABLE ? "table" : target === SINK ? "sink" : target);
+
+function sceneVariantRow(spec: SceneSpec, base: Base, seen: ReplaySeen | null): Row {
+  const from = spec.from(base);
+  const baseEyes = base.rows.filter((r) => r.kind === "eye" && (r.at as number) < from) as unknown as { at: number; value: string; depart?: number }[];
+  const last = baseEyes.at(-1)!;
+  const eyes: { at: number; value: string; depart: number }[] = [];
+  // 걷는 시간은 처음 자리부터 이은 길로 잰다(가구 앞에서는 도착 반경에서 멈춘 자리에서 다음 구간을 걷는다, composedWalkMs)
+  const chain = baseEyes.map((e) => e.value);
+  let spot = last.value, since = last.depart ?? last.at, free = last.at;
+  for (const go of seen?.goes ?? []) {
+    const value = spotOfGo(go.target);
+    if (go.at <= since || value === spot) continue;
+    const leg = LEGS.find((l) => l.value === value);
+    const depart = ceil(Math.max(go.at + REACT_MS + (leg?.hold ?? 0), free), 100);
+    chain.push(value);
+    const at = ceil(depart + Math.max(composedWalkMs(chain).at(-1)!, leg?.minWalk ?? 0), 50);
+    eyes.push({ at, value, depart });
+    spot = value; since = depart; free = at;
+  }
+  const end = Math.max(spec.end(base), (eyes.at(-1)?.at ?? 0) + 6000);
+  const before = base.photos.filter((p) => p.at < from);
+  const c = counted(before);
+  const scenes = spec.scenes(base);
+  const cup = { pick: firstAt(seen, "pick"), place: firstAt(seen, "place") };
+  const turn = new Map<number, number>();
+  const photos = captures(before.at(-1)?.at ?? null, end, seen).map((at, j) => {
+    const k = scenes.findLastIndex((x) => x.from <= at);
+    const s = k >= 0 ? scenes[k]! : { ...sceneAt(SCENES(base.rise, base.left), at), frames: undefined, hand: undefined };
+    const p = { at, scene: s.scene, value: s.value };
+    const n = turn.get(k) ?? 0;
+    turn.set(k, n + 1);
+    const frame = s.frames ? s.frames[n % Math.max(1, s.frames.length)] : frameOf(p, c, cup);
+    return { photo: { ...p, lag: LAGS[(c.photos + j) % LAGS.length]!, ...(frame ? { frame } : {}) }, hand: s.hand };
+  });
+  const leftPhoto = photos.find(({ photo }) => photo.at >= base.rise)?.photo;
+  return {
+    kind: "variant", name: spec.name, replace_from: from, ...(spec.tv ? { tv: spec.tv } : {}),
+    rows: [
+      ...eyes.map((e) => ({ at: e.at, kind: "eye", value: e.value, depart: e.depart })),
+      ...photos.map(({ photo, hand }) => ({ ...photoRow(photo, false), ...(hand ? { hand } : {}) })),
+      ...(spec.pamLeft && leftPhoto ? [{ at: leftPhoto.at + leftPhoto.lag + PAM_LEFT_MS, kind: "pam", value: "away", response: PAM_LEFT }] : []),
+    ],
+    source: SOURCE.variants[spec.name as keyof typeof SOURCE.variants],
+  };
+}
+
 function variantRow(spec: VariantSpec, base: Base, seen: ReplaySeen | null): Row {
   const from = spec.from(base);
   const before = base.photos.filter((p) => p.at < from);
@@ -225,10 +330,10 @@ function variantRow(spec: VariantSpec, base: Base, seen: ReplaySeen | null): Row
 const document = (base: Base, variants: Row[]): Row[] => [
   METADATA, PLAN_RESPONSE, ...variants.filter((v) => v.name !== "pam_seated"), ...base.rows, ...variants.filter((v) => v.name === "pam_seated"),
 ];
-async function replayOnce(rows: Row[], variant: Variant): Promise<ReplaySeen> {
+async function replayOnce(rows: Row[], variant: Variant, o: { learning?: boolean; memory?: FsmMemory } = {}): Promise<ReplaySeen> {
   useComposedRows(rows);
   let seen: ReplaySeen | null = null;
-  await replayScenario(variant, undefined, undefined, (s) => { seen = s; }).catch(() => undefined);
+  await replayScenario(variant, undefined, undefined, (s) => { seen = s; }, o).catch(() => undefined);
   if (!seen) throw new Error(`재생이 끝나지 않았어요: ${variant}`);
   return seen;
 }
@@ -249,6 +354,7 @@ if (!Number.isFinite(base.left) || !Number.isFinite(base.ready))
 // 변형 줄: 기본 줄을 두고, 기본 재생에서 본 것으로 시작해 그 변형 재생으로 같은 방법
 const variants: Row[] = [];
 for (const spec of VARIANTS) {
+  if (ONLY) continue;
   let row = variantRow(spec, base, baseSeen);
   // 시각·프레임을 정해 둔 변형(일부러 틀린 한 줄)은 재생에서 읽을 것이 없다
   for (let i = 0; !(spec.times && spec.frames); i++) {
@@ -259,5 +365,19 @@ for (const spec of VARIANTS) {
   }
   variants.push(row);
 }
-writeFileSync(OUT, document(base, VARIANTS.map((s) => variants.find((v) => v.name === s.name)!)).map((r) => JSON.stringify(r)).join("\n") + "\n");
+// 컵 장면 변형: 기본 재생에서 본 것으로 시작해 그 변형 재생(그 설정)으로 같은 방법
+for (const spec of SCENE_VARIANTS) {
+  if (ONLY && !ONLY.includes(spec.name)) continue;
+  // 첫 줄은 from 뒤 가기 명령 없이 시작한다: 기본 재생의 찾기 방문으로 폰이 떠나면 그 떠남이 사람을 놓치게 해 방문이 늦게 다시 나는 고리가 된다
+  let row = sceneVariantRow(spec, base, baseSeen && { ...baseSeen, goes: baseSeen.goes.filter((g) => g.at < spec.from(base)) });
+  for (let i = 0; ; i++) {
+    if (i > 20) throw new Error(`변형 ${spec.name} 줄이 20번 안에 정해지지 않았어요`);
+    const next = sceneVariantRow(spec, base, await replayOnce(document(base, [...variants, row]), spec.name, spec.replay));
+    if (same(next, row)) break;
+    row = next;
+  }
+  variants.push(row);
+}
+const ORDER = [...VARIANTS.map((s) => s.name), ...SCENE_VARIANTS.map((s) => s.name)].filter((n) => variants.some((v) => v.name === n));
+writeFileSync(OUT, document(base, ORDER.map((name) => variants.find((v) => v.name === name)!)).map((r) => JSON.stringify(r)).join("\n") + "\n");
 console.log(`${OUT}: 기본 ${base.rows.length}줄, 변형 ${variants.length}개`);
