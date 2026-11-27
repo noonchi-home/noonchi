@@ -332,7 +332,8 @@ export class ContentsHold extends Part {
   }
 
   /** tick: 계획 밖 가까이 가서 보기. 떠 있으면 컵이 사라지거나 세대가 바뀌거나 확인되거나 막히면 거두고, 아니면 한 걸음 진행한다.
-   *  위에서 본 뒤 settleMs에도 모르면 그만둔다(그 컵·세대는 retryMs 동안 다시 가지 않는다). 비어 있으면 볼 컵이 있을 때 시작한다. */
+   *  위에서 본 뒤 settleMs에도 모르면 그만둔다(그 컵·세대는 retryMs 동안 다시 가지 않는다).
+   *  새로 시작하지는 않는다: 실제 모드 ②·③ 시작(사용자가 식탁에 와 컵을 들기 전)에 「컵 가까이 가 주세요」가 떴다(시나리오 막힘 B6). 가까이 가서 보기는 계획 단계(내용물 보류)에서만 한다. */
   idle(): void {
     const core = this.core;
     if (core.stopped) return;
@@ -351,15 +352,7 @@ export class ContentsHold extends Part {
       const line = idleLine(this.core, q);
       const going = h.phase === "after" ? now - h.afterAt <= CONTENTS_HOLD.settleMs || this.over(line, h) : this.advance(line, h, o, now, false);
       if (!going) core.idlePeek = null;
-      return;
     }
-    if (blocked || !world.person.visible || !this.wanting().length) return;
-    const o = this.idleTarget(world, now);
-    if (!o) return;
-    const hold = newHold(o.id, o.contents_gen ?? 0, now, "peek");
-    const fresh: IdlePeek = { id: `peek:${++this.idleSeq}`, hold, sent: null, spokeAt: now, visionAt: now };
-    core.idlePeek = fresh;
-    if (!this.advance(idleLine(this.core, fresh), hold, o, now, false)) core.idlePeek = null;
   }
 
   /** 계획 밖 가까이 가서 보기를 거둔다(떠 있으면 지우기, 계획 명령이 덮었으면 보내지 않음, 보기 지킴 풂, 부탁 끊음). */
