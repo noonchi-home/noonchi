@@ -11,6 +11,9 @@ import { RoomWatch, cupCarried, type CheckingVisit } from "./room-watch.js";
 import type { GoalTriggers, TriggerFacts } from "./triggers.js";
 import { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
 import { HabitWatch } from "./habit-watch.js";
+import { TvHabitWatch } from "./tv-habit.js";
+import type { TvHabitEvent } from "../contract/tv-habit.js";
+import type { WorldView } from "../contract/world.js";
 import type { HelpRoutine } from "../brain/index.js";
 
 type AfterRev = Parameters<NonNullable<Parameters<typeof startWorldMirror>[0]["routes"]>>[1];
@@ -47,12 +50,18 @@ export async function startGoalNode(o: {
   learning: () => boolean;
   /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
   onTvOffer: (n: TvOfferNote) => void;
+  /** 이 집 id(TV 시청 종료 사건). */
+  home: string;
+  /** TV 시청 종료(시나리오 2 학습, src/goal/tv-habit.ts): 그때의 World State와 함께. 관찰 학습과 상관없이 낸다. */
+  onTvHabit: (e: TvHabitEvent, view: WorldView) => void;
 }): Promise<GoalNode> {
   let out: Outbox | null = null, mirror: WorldMirror | null = null;
   let evaluateGoals: (() => void) | null = null, evaluateTv: (() => void) | null = null;
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
   const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning, note: o.onTvOffer });
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
+  let habitView: WorldView | null = null;
+  const tvHabit = new TvHabitWatch(o.home, (e) => { if (habitView) o.onTvHabit(e, habitView); });
   mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "goal", clock: o.clock, log: o.log,
     onView: () => evaluateGoals?.(),
@@ -67,7 +76,14 @@ export async function startGoalNode(o: {
         const map = o.map(), now = o.clock.now();
         const goalFacts = o.triggers.evaluateTriggers(view, rev, map, now);
         o.onFacts?.(goalFacts);
-        for (const id of o.viewers()) tv.tick(id, viewerAt(goalFacts, id, now), rev, now);
+        habitView = view;
+        for (const id of o.viewers()) {
+          const evidence = viewerAt(goalFacts, id, now);
+          tv.tick(id, evidence, rev, now);
+          // TV 시청 종료: 그 TV의 지금 전원(World State 가전 상태 낱말 on·off)
+          const state = view.devices.find((d) => d.id === id)?.state ?? [];
+          tvHabit.tick(id, state.includes("on") ? "on" : state.includes("off") ? "off" : null, evidence, now);
+        }
         return { view, rev, map, now, goalFacts };
       };
       evaluateTv = () => { facts(); };

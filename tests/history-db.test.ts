@@ -15,6 +15,7 @@ import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import { candidateFsmOf } from "../src/brain/pam/adopt.js";
 import { machineWrites } from "../src/record/machines.js";
 import type { CupEvent } from "../src/contract/cup.js";
+import type { TvHabitEvent } from "../src/contract/tv-habit.js";
 
 describe("기록 DB", () => {
   it("폴더를 만들고 WAL·잠금 대기 5초·쓰기마다 디스크 동기화(FULL)로 연다", () => {
@@ -292,6 +293,24 @@ describe("기억 종류 나누기", () => {
     expect(db.candidatesFor("2026-11-11")).toMatchObject({ version: cand, kind: "fsm_candidates" });
     expect(db.candidatesFor("2026-11-10")).toBeNull();
     expect(() => db.pinMemory("2026-11-11", cand)).toThrow(/not an execution memory/);
+  });
+});
+
+describe("TV 시청 종료 기록", () => {
+  it("/act/tv_habit을 「TV 시청 관측」 줄로 남기고, tvHabitEvents가 시스템 날 범위의 사건을 시각 차례로 돌려준다", () => {
+    const db = HistoryDb.open(":memory:");
+    try {
+      const write = machineWrites(db)["/act/tv_habit"] as (body: TvHabitEvent) => void;
+      const at = Date.parse("2026-11-20T11:00:00Z");
+      write({ home: "h", device: "tv_1", kind: "watch_end", atMs: at + 60_000, originId: "b" });
+      write({ home: "h", device: "tv_1", kind: "watch_end", atMs: at, originId: "a" });
+      expect(db.list({ kinds: ["household"], limit: 10 }).map((r) => [r.text, r.subject])).toEqual([["TV 시청 관측", "tv_1"], ["TV 시청 관측", "tv_1"]]);
+      const day = db.dayOf(at);
+      expect(db.tvHabitEvents(day, day).map((e) => e.originId)).toEqual(["a", "b"]);
+      expect(db.tvHabitEvents("2000-01-01", "2000-01-02")).toEqual([]);
+    } finally {
+      db.close();
+    }
   });
 });
 
