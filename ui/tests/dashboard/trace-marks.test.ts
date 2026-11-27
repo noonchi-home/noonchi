@@ -129,6 +129,17 @@ describe("트레이스 줄 → 트윈 표시(traceMarks)", () => {
     expect(marks([row("OBSERVATION", "리모컨 누름", "단추 누름 확인")])).toEqual([expect.objectContaining({ kind: "device", at: ANCHORS.tv_1, target: "tv_1", text: "단추 누름 확인" })]);
   });
 
+  it("TV 규칙 줄 넷(사용자 퇴장 확인·시청 자리 비어 있음·TV 켜짐 확인·끄기 실행)은 TV 자리 가전 표시, 사용자 활동 변화는 그 컵 자리 목표 표시다", () => {
+    const row = (kind: TraceRow["kind"], name: string, refs: TraceRow["refs"], n: number): TraceRow => ({
+      id: `e1:${name}:${n}`, activity_id: `e1:${name}`, rev: 1, refs, kind, name, input: "-", output: name, started_ms: n, ended_ms: n, state: "done",
+    });
+    const tv = { request_id: "tv:1", object_id: "tv_1" };
+    for (const [kind, name] of [["OBSERVATION", "사용자 퇴장 확인"], ["OBSERVATION", "시청 자리 비어 있음"], ["OBSERVATION", "TV 켜짐 확인"], ["TOOL", "끄기 실행"]] as const) {
+      expect(marks([row(kind, name, tv, 1)]), name).toEqual([expect.objectContaining({ kind: "device", at: ANCHORS.tv_1, target: "tv_1" })]);
+    }
+    expect(marks([row("OBSERVATION", "사용자 활동 변화", { goal_id: "goal-1", object_id: "cup_1" }, 1)])).toEqual([expect.objectContaining({ kind: "goal", target: "cup_1" })]);
+  });
+
   it("VLM 근접 해석은 같은 요청의 근접 관찰 대상 자리이고, 같은 대상 표시는 마지막 줄 하나다", () => {
     const t = journal();
     t.start("closer", { plan_id: PLAN.id, request_id: "r2", object_id: "cup_1" });
