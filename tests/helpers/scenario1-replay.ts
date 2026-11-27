@@ -6,6 +6,7 @@ import { Bag, replay } from "../../src/record/index.js";
 import { GoalTriggers, type TriggerFacts } from "../../src/goal/triggers.js";
 import { NO_VIEWER_MS, YOLO_NO_VIEWER_MS, viewerAt } from "../../src/goal/tv-watch.js";
 import { startGoalNode } from "../../src/goal/start.js";
+import { watchEndPlace } from "../../src/goal/tv-habit.js";
 import { managerRoutes } from "../../src/manage/node.js";
 import { PlanHub } from "../../src/act/hub.js";
 import { checkPlan } from "../../src/act/check.js";
@@ -579,6 +580,12 @@ export async function replayScenario(
           viewers: () => [tvId],
           learning: () => o.learning ?? false,
           onTvOffer: (n) => homeTrace?.tvOffer(n, n.offer.target_id === tvId ? tvSpec.kind : undefined),
+          home: raw[0].home,
+          // TV 시청 종료: 서버(src/server/home/observe.ts)처럼 Agent Trace 줄을 단다(이 재생은 기록 DB에 쓰지 않는다)
+          onTvHabit: (e, view) => {
+            const place = watchEndPlace(map, e.device, view, e.atMs);
+            homeTrace?.tvHabit(e, { zone: place.zone, room: place.room, to: place.to });
+          },
           // src/server/home/act.ts goals.publish의 checkingVisit와 같은 값
           checking: () => {
             const g = tracker.goal();

@@ -166,3 +166,20 @@ describe("TV 규칙 줄", () => {
     expect(rows.at(-1)).toMatchObject({ name: "가전 상태 변화", activity_id: rows[0]!.activity_id, refs: { request_id: "tv:1" } });
   });
 });
+
+describe("TV 시청 종료 줄", () => {
+  const end = { home: "h", device: "tv_1", kind: "watch_end" as const, atMs: 4000, originId: "watch_end:tv_1:4000" };
+  it("시청 종료 때 「시청 종료 · 소파 → 자리 떠남」, 다음 방이 하나로 정해지면 「사용자 이동 · 거실 → 침실」을 한 활동으로", () => {
+    const t = new HomeTrace("b:h#1", () => 9000, () => {});
+    t.tvHabit(end, { zone: "소파", room: "거실", to: "침실" });
+    const rows = t.snapshot().rows;
+    expect(rows.map((r) => [r.name, r.input, r.output])).toEqual([["시청 종료", "소파", "자리 떠남"], ["사용자 이동", "거실", "침실"]]);
+    expect(new Set(rows.map((r) => r.activity_id)).size).toBe(1);
+    expect(rows[0]).toMatchObject({ started_ms: 4000, ended_ms: 4000, kind: "OBSERVATION", refs: { object_id: "tv_1" } });
+  });
+  it("다음 방이 정해지지 않으면 이동 줄은 없다. 구역 이름이 없으면 고정 글", () => {
+    const t = new HomeTrace("b:h#1", () => 9000, () => {});
+    t.tvHabit(end, { zone: null, room: "거실", to: null });
+    expect(t.snapshot().rows.map((r) => [r.name, r.input, r.output])).toEqual([["시청 종료", "TV 시청 구역", "자리 떠남"]]);
+  });
+});
