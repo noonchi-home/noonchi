@@ -2,9 +2,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Dialog } from "../../src/components/ui/dialog";
-import { LeaveCompareDialog, type LeaveCompareView } from "../../src/dashboard/LeaveCompareDialog";
+import type { LeaveCompare } from "../../../src/contract/leave.ts";
+import { LeaveCompareDialog } from "../../src/dashboard/LeaveCompareDialog";
 
-const DATA: LeaveCompareView = {
+const DATA: LeaveCompare = {
   ok: true,
   from: { day: "2026-11-29", at_ms: 1, first: "clear", rule: "cup_leave_clear", version: 3, since_day: "2026-11-28", outcome: "missed" },
   to: { day: "2026-11-30", at_ms: 2, first: "observe", rule: "cup_after_next", version: 5, since_day: "2026-11-30", outcome: "reused" },

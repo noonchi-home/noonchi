@@ -8,7 +8,8 @@ import { QRCode } from "../components/ui/qr-code";
 import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
 import type { HubState } from "../lib/hub";
 import { dayText } from "./clock";
-import { LeaveCompareDialog, type LeaveCompareView } from "./LeaveCompareDialog";
+import type { LeaveCompare } from "../../../src/contract/leave.ts";
+import { LeaveCompareDialog } from "./LeaveCompareDialog";
 import { RW } from "./reflection-words";
 import { WORDS } from "./words";
 
@@ -63,9 +64,9 @@ export interface CompareDays { days: string[]; first: string | null }
 
 /** 판단 비교 줄: 날 고르기(날마다 Button, 고른 날은 default · 나머지는 secondary)와 「보기」. 자료가 오면 판단 비교 창(같은 Dialog 부품)을 연다.
  *  Select Native·Radio Group은 커지는 글 토큰이라 대시보드에서 쓰면 npm run lint가 막는다. */
-function CompareRow({ compare, onCompare }: { compare: CompareDays; onCompare: (from: string) => Promise<LeaveCompareView | null> }) {
+function CompareRow({ compare, onCompare }: { compare: CompareDays; onCompare: (from: string) => Promise<LeaveCompare | null> }) {
   const [day, setDay] = useState(compare.first ?? compare.days.at(-1)!);
-  const [shown, setShown] = useState<LeaveCompareView | null>(null);
+  const [shown, setShown] = useState<LeaveCompare | null>(null);
   return (
     <Row icon={GitCompare} label={RW.compare.title}>
       <div role="radiogroup" aria-label={RW.compare.title} className="flex flex-wrap justify-end gap-1">
@@ -101,7 +102,7 @@ export function SettingsDialog({ hub, day = null, reflecting, failed = false, on
   /** 판단 비교에 고를 날. 날이 없으면 그 줄이 없다. */
   compare?: CompareDays | null;
   /** 고른 날부터 오늘까지 판단 비교(GET /api/leave-compare). 못 받으면 null. 없으면 그 줄이 없다. */
-  onCompare?: (from: string) => Promise<LeaveCompareView | null>;
+  onCompare?: (from: string) => Promise<LeaveCompare | null>;
 }) {
   const mode = MODE[hub.mode];
   return (
