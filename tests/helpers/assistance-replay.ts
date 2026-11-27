@@ -65,7 +65,7 @@ export async function assistanceReplay(options: {
   // 밤 반성을 쓰면 반성 작업 스레드를 미리 띄워 둔다(처음 반성이 모듈을 불러오느라 2초쯤 늦지 않게)
   if (options.reflectAt && options.reflectAt !== "off") await prepareReflectionThread();
   const server = await drive(clock, startServer({
-    env: { VOICE_REQUESTS: "1", RUNTIME_DIR: runtimeDir, TWIN_STUDIO_DIR: options.studioDir ?? resolve("twin"), HOME_ID: options.home, HOST: "127.0.0.1", PORT: "0",
+    env: { VOICE_REQUESTS: "1", SCENARIO_EDGES: "0", RUNTIME_DIR: runtimeDir, TWIN_STUDIO_DIR: options.studioDir ?? resolve("twin"), HOME_ID: options.home, HOST: "127.0.0.1", PORT: "0",
       HUB: "memory", PHONE_HOST: "127.0.0.1", PHONE_PORT: "0", BRAIN: "1", REFLECT_AT: options.reflectAt ?? "off",
       PAM_TRIGGER: "periodic", PAM_PERIOD_MS: "1000", STALE_MS: "10000",
       OPENAI_API_KEY: "replay-fixture", OPENAI_BASE_URL: model.base, VLM_BASE_URL: model.base,
