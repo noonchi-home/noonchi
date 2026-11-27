@@ -122,4 +122,5 @@ export const ROOM_UNKNOWN = "방 모름";
 export const LINK_TEXT = { up: "PAM 연결됨", down: "PAM 연결 끊김" } as const;
 export const TRIGGER_TEXT = {
   idle: "사람이 없어 판단을 멈춤", no_frames: "폰 사진이 오지 않아 판단을 멈춤", acting: "할 일 중 기다리는 동안 판단을 멈춤", resumed: "판단을 다시 시작함",
+  out_of_view: "사용자가 화면 밖이라 판단을 멈춤",
 } as const;

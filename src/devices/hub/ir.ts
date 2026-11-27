@@ -97,10 +97,10 @@ export class IrTv {
       if (!id) this.change(null);
       return Promise.resolve({ ok: true, outcome: "done" });
     }
-    const lightKnown = known !== null && this.band?.power === known &&
-      Date.now() - this.lastLight <= SAMPLE_GAP_MS && Date.now() - this.band.since >= this.config.holdMs;
-    const code = this.config.codes[target] ?? (lightKnown ? this.config.codes.toggle : undefined);
-    if (!code) return Promise.resolve(refused("지금 전원이나 전용 리모컨 코드를 확인할 수 없어요."));
+    // 전용 켜기·끄기 단추가 없으면 등록한 전원 단추를 보낸다: 빛 센서 없이 어느 회사 TV든 된다.
+    // 이미 그 상태라고 알면 위에서 끝나므로 꺼진 TV에 전원 신호를 보내 켜 버리지 않는다. 보낸 뒤 확인은 카메라·센서가 한다
+    const code = this.config.codes[target] ?? this.config.codes.toggle;
+    if (!code) return Promise.resolve(refused("등록한 TV 전원 단추가 없어요."));
     return new Promise(resolve => {
       // An unknown starting state cannot establish ownership of a transition.
       this.pending = { target, code, id: known === null ? null : id, sentAt: null, finish: resolve,

@@ -34,6 +34,9 @@ export interface TraceTarget {
   checks?: TraceCheck[];
   /** 활동 종료: 사람이 떠난 때부터 첫 명령까지(ms). */
   firstCommandMs?: number;
+  /** TV 규칙 빈 자리: 빈 자리가 이어진 시간(ms)과 그 근거(YOLO 프레임·VLM 사진). */
+  emptyMs?: number;
+  by?: "yolo" | "photo";
 }
 
 /** 실행 전 검사 통과 항목: same 판단 뒤에 같은 대상을 다시 봄 · empty 대상 안이 비었음 · free 아무도 들거나 쓰지 않음. */
@@ -62,7 +65,8 @@ export type TraceEvent =
   | "goal" | "action" | "wait" | "replan" | "pam" | "vlm" | "closer_vlm" | "observer" | "planner" | "dialog" | "check"
   | "closer" | "top" | "device_tool" | "move" | "pick" | "place" | "work" | "activity_result"
   | "person_left" | "person_changed" | "object_changed" | "device" | "safety" | "guard"
-  | "remote_sent" | "remote_pressed";
+  | "remote_sent" | "remote_pressed"
+  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run";
 export type TraceOutput =
   | "goal_armed" | "goal_planning" | "goal_ready" | "goal_checking" | "goal_fired" | "goal_used" | "goal_dropped" | "check_passed"
   | "model_answer" | "scene_people" | "scene_objects" | "scene_people_objects" | "scene_no_target"
@@ -72,7 +76,8 @@ export type TraceOutput =
   | "safety_fall" | "safety_monitor" | "safety_device" | "safety_cleared"
   | "guard_busy" | "guard_safety" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
   | "device_ack" | "approval_needed" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
-  | "remote_signal_sent" | "remote_key_pressed";
+  | "remote_signal_sent" | "remote_key_pressed"
+  | "viewer_left" | "seat_empty" | "screen_on";
 
 /** Production producers choose fixed public vocabulary and retain the real correlation keys. */
 export interface TracePort {

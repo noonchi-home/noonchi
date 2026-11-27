@@ -1,6 +1,6 @@
 // TV 중계 HTTP 클라이언트. 중계는 실제 TV 옆 노트북에서 도는 지훈 님 tvrelay(Python)다.
 // 원본: noonchi-home/experiment jihoon/2026-11-24_lg-tv-infrared-relay(code/tvrelay/server.py, code/noonchi-relay/feat-tv-relay.diff).
-// 켜기·끄기는 아두이노 적외선, 켜짐·꺼짐은 TV 와이파이(NetCast 8080) 응답으로 본다. 빛 센서가 없는 장비용이다.
+// 켜기·끄기는 아두이노 적외선, 켜짐·꺼짐은 TV 와이파이(NetCast 8080) 응답으로 본다. 전원을 TV 응답으로 읽고 싶을 때 쓴다(쓰지 않으면 등록한 리모컨 단추로 끄고 카메라로 확인한다).
 //   GET  {TV_RELAY_URL}/api/devices/{기기}          → { power: "on"|"off"|"unknown", since, online, ir }
 //   POST {TV_RELAY_URL}/api/devices/{기기}/command  { type: "on"|"off" } → { ok, outcome: done|unverified|failed|not_sent, power, error? }
 //   한 번에 한 명령(앞 명령 중이면 409 not_sent). 모든 요청에 Authorization: Bearer {TV_RELAY_TOKEN}. 응답이 없으면(시간 초과·끊김) status 0.

@@ -58,7 +58,7 @@ export function stationDirectives(core:TrackCore) {
       const runner=core.o.appliances.run;
       if (!runner || !live()) return false;
       const power=job.kind==="tv_on" ? "on" : "off";
-      const result=await runner.run(power==="on" ? "turn_on" : "turn_off",job.target_id,{},live,job.id);
+      const result=await runner.run(power==="on" ? "turn_on" : "turn_off",job.target_id,{},live,job.id,power==="off" ? "tv_rule" : undefined);
       return result.ok && !result.unverified && typeof result.state==="object" && result.state?.power===power;
     },
     choose:(job,signal)=>port?.choose?.(job,signal) ?? Promise.resolve(null),

@@ -362,4 +362,6 @@ export const TRACE_TEXT = {
   learned: "배운 전이",
   /** 활동 종료 줄: 사람이 떠난 뒤 첫 명령까지. */
   firstCommand: (seconds: string) => `첫 명령 ${seconds}초`,
+  /** TV 규칙 「시청 자리 비어 있음」 줄: 빈 자리 근거와 이어진 시간. */
+  seat: { yolo: "YOLO 프레임", photo: "VLM 사진", empty: (seconds: string) => `${seconds}초 이어 비어 있음` },
 };
