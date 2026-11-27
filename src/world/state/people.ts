@@ -16,6 +16,10 @@ const FEET_EDGE = 0.98;
 const area = (b: Detection["box"]) => Math.max(0, b[2]) * Math.max(0, b[3]);
 /** 사람이 있던 자리가 화면 안인가를 볼 높이(m, 바닥 위 몸 가운데). */
 const BODY_MID_M = 0.9;
+/** 사람이 있던 자리(발 자리, 평면 [x, z])가 그 카메라 화면 안인가: 바닥 위 몸 가운데 높이를 본다. World State 화면 밖(out_of_view)·못 본 구간이 쓰는 규칙이다. */
+export function spotInCameraView(view: CameraView, position: [number, number], floorAt: (p: [number, number]) => number): boolean {
+  return inView(view, [position[0], floorAt(position) + BODY_MID_M, position[1]]);
+}
 /** 사용자로 세는 관절: 머리(0 코·1·2 눈·3·4 귀)나 어깨(5·6) 가운데 하나가 KPT_HIGH 이상. 손·팔만 잡힌 상자는 사용자가 아니다. */
 const USER_KPTS = [0, 1, 2, 3, 4, 5, 6] as const;
 const FACE_KPTS = [0, 1, 2, 3, 4] as const;
@@ -103,7 +107,7 @@ export class People extends Part {
   /** 사람이 있던 자리(마지막 발 자리)의 몸 가운데가 이 프레임 화면 안인가. 자리나 카메라를 모르면 아니다. */
   spotInView(frame: FrameMeta): boolean {
     const p = this.core.person.position;
-    return !!(p && frame.view && inView(frame.view, [p[0], this.o.floorAt(p) + BODY_MID_M, p[1]]));
+    return !!(p && frame.view && spotInCameraView(frame.view, p, this.o.floorAt));
   }
 
   roomChange(at: number): WorldChange {

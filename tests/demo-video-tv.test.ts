@@ -13,14 +13,15 @@ import type { TraceRow } from "../src/contract/trace.js";
 import { machineWrites } from "../src/record/machines.js";
 import { CANDIDATES_ASK_THEN_CLEAR, markLeaveAt, oneChunkPerLine, tmp } from "./helpers/night-fakes.js";
 import { pamClientFor, startFakePamLlm } from "./helpers/pam.js";
-import { replayScenario, replayTraceRows, type ReplayView } from "./helpers/scenario1-replay.js";
+import { replayScenario, replayTraceRows, type ReplayCapture, type ReplayView } from "./helpers/scenario1-replay.js";
 
 const line = (r: TraceRow) => `${r.name} · ${r.input} → ${r.output}`;
-type Replay = { trace: ScenarioEvent[]; rows: TraceRow[] };
+type Replay = { trace: ScenarioEvent[]; rows: TraceRow[]; personStates: ReplayCapture["personStates"] };
 async function run(learning: boolean): Promise<Replay> {
   let rows: TraceRow[] = [];
-  const trace = await replayScenario("normal", undefined, undefined, undefined, { learning, rows: (r) => { rows = r; } });
-  return { trace, rows };
+  const capture: ReplayCapture = { personStates: [], commands: [], cupEvents: [], tvHabit: [], keywords: [], history: [], trace: [] };
+  const trace = await replayScenario("normal", undefined, undefined, undefined, { learning, rows: (r) => { rows = r; }, capture });
+  return { trace, rows, personStates: capture.personStates };
 }
 const at = (r: Replay, kind: ScenarioEvent["kind"]) => r.trace.find((e) => e.kind === kind)?.at ?? Number.NaN;
 const kinds = (r: Replay) => r.trace.map((e) => e.kind);
@@ -130,6 +131,12 @@ describe("시나리오 3 한 저녁(실제 모드, 관찰 학습 끔)", () => {
     expect(steps.map((r) => r.name)).toEqual(["이동 안내", "집기 안내", "이동 안내", "배치 안내"]);
     expect(kinds(live).slice(kinds(live).indexOf("table_go"), kinds(live).indexOf("plan_done") + 1)).toEqual(["table_go", "pick", "sink_go", "place", "in_sink", "plan_done"]);
     expect(at(live, "tv_off")).toBeGreaterThan(at(live, "plan_done"));
+  });
+
+  it("③ 폰이 식탁 · 싱크대를 보는 동안에도 사람 상태는 「TV 보는 중」이다(사용자 자리가 화면 밖이면 상태를 이어 간다)", () => {
+    const from = at(live, "table_go"), to = at(live, "place");
+    expect(live.personStates.filter((s) => s.at <= from).at(-1)?.state).toBe("watching_tv");
+    expect(live.personStates.filter((s) => s.at > from && s.at <= to)).toEqual([]);
   });
 
   it("④ 정리 뒤 거실 대기 자리로 가서 기다리고, 사용자가 소파를 떠난 뒤에 TV를 끈다", () => {
