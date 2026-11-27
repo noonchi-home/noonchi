@@ -6,13 +6,12 @@ import tokens from "../../../src/design/tokens.json";
 import { DashboardScreen, type ScreenProps } from "../../src/dashboard/DashboardScreen";
 import { TAG_H, tagWidth } from "../../src/dashboard/detections";
 import { type Rect } from "../../src/dashboard/layout";
-import { sceneLayout } from "../../src/dashboard/bento-layout";
+import { reflectionLayout, sceneLayout } from "../../src/dashboard/bento-layout";
 import { MASCOT } from "../../src/lib/mascot-image";
 import { WORDS } from "../../src/dashboard/words";
 import { coachPlanAt } from "./fixtures";
 import { EYE_FRAMES, HUB, imageSlot, PHONE_URL, PLAN, screenAt, seenEvent, seenOf } from "./fixtures";
 import { createSeenStore } from "../../src/dashboard/masks";
-import { clockText } from "../../src/dashboard/clock";
 import { act } from "@testing-library/react";
 
 
@@ -273,42 +272,20 @@ describe("대시보드 트윈", () => {
       expect(map.contains(chips)).toBe(false);
       for (const c of ["pointer-events-none", "absolute", "bottom-2", "flex", "flex-wrap", "justify-end", "gap-1"]) expect(cls(chips, c), c).toBe(true);
       expect(px(chips.style.right)).toBeCloseTo(L.chipsRight, 5);
-      expect([...chips.querySelectorAll("[data-slot=status]")].slice(1).map((e) => e.textContent)).toEqual([WORDS.noRobot, WORDS.offline]);
+      expect([...chips.querySelectorAll("[data-slot=status]")].map((e) => e.textContent)).toEqual([WORDS.noRobot, WORDS.offline]);
     } finally { rect.mockRestore(); }
   });
 
-  it("트윈 오른쪽 위 칩 줄 맨 위에 날짜·시간 칩(Status)을 늘 둔다: 서버 기록 시간대(tzMinutes)로 「11월 17일 (화) 01:30」 꼴이고, 분이 바뀔 때만 그 칩만 다시 그린다(지도·트윈 칸은 다시 그리지 않는다)", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    try {
-      vi.setSystemTime(Date.UTC(2026, 10, 16, 16, 30, 59));
-      let draws = 0;
-      const map = () => { draws++; return null; };
-      draw({ ...screenAt(2), map, tzMinutes: 540 });
-      const chips = twinPane().querySelector<HTMLElement>("[data-chips]")!;
-      const clock = chips.querySelector<HTMLElement>("[data-clock]")!;
-      expect(chips.firstElementChild).toBe(clock);
-      expect([clock.dataset.slot, clock.dataset.variant]).toEqual(["status", "default"]);
-      expect(clock).toHaveTextContent("11월 17일 (화) 01:30");
-      expect(chips.querySelectorAll("[data-slot=status]")).toHaveLength(1);
-      const was = draws;
-      act(() => { vi.advanceTimersByTime(500); });
-      expect(clock).toHaveTextContent("11월 17일 (화) 01:30");
-      act(() => { vi.advanceTimersByTime(600); });
-      expect(clock).toHaveTextContent("11월 17일 (화) 01:31");
-      act(() => { vi.advanceTimersByTime(60_000); });
-      expect(clock).toHaveTextContent("11월 17일 (화) 01:32");
-      expect(draws).toBe(was);
-    } finally { vi.useRealTimers(); }
-  });
-
-  it("기록 시간대를 모르면(tzMinutes 없음) 브라우저 시간대로 쓴다", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    try {
-      const at = Date.UTC(2026, 10, 16, 16, 30, 0);
-      vi.setSystemTime(at);
-      draw(screenAt(2));
-      expect(twinPane().querySelector("[data-clock]")).toHaveTextContent(clockText(at, -new Date(at).getTimezoneOffset()));
-    } finally { vi.useRealTimers(); }
+  it("트윈 칸에는 날짜·시간 칩과 하루 마치기 칩(다음 날로 넘김·밤 반성 중)이 없다(날짜는 설정 창에서만 보인다)", () => {
+    const moved = { today: "2026-11-28", real_today: "2026-11-27", shift: 1, finish: true, closing: false };
+    const closing = { ...moved, today: "2026-11-27", shift: 0, closing: true };
+    for (const over of [{}, { day: moved }, { day: closing }, { day: moved, reflecting: closing }] as Partial<ScreenProps>[]) {
+      const { unmount } = draw(screenAt(2, over));
+      expect(twinPane().querySelector("[data-clock]")).toBeNull();
+      expect(twinPane()).not.toHaveTextContent(/\d+월 \d+일|다음 날로 넘김|밤 반성 중|일 넘김/);
+      expect(twinPane().querySelectorAll("[data-chips] [data-slot=status]")).toHaveLength(0);
+      unmount();
+    }
   });
 
   it("로봇 자리를 모르면 트윈에 「클로이드 위치 모름」을 보인다", () => {
@@ -374,5 +351,48 @@ describe("대시보드 글 크기", () => {
     const dialog = await screen.findByRole("dialog");
     for (const c of sizesIn(dialog)) expect(["text-xs", "text-sm", "text-[18px]/7"], c).toContain(c);
     expect(sizesIn(dialog).has("text-[18px]/7")).toBe(true);
+  });
+});
+
+describe("대시보드 하루 마치기", () => {
+  it("finishReopen이 늘면 설정 창을 다시 열고 실패 줄을 보인다", async () => {
+    const day = { today: "2026-11-27", real_today: "2026-11-27", shift: 0, finish: true, closing: false };
+    const p = screenAt(2, { day, onFinishDay: () => {}, finishFailed: true, finishReopen: 0 });
+    const { rerender } = draw(p);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(<DashboardScreen {...p} finishReopen={1} />);
+    const dialog = await screen.findByRole("dialog", { name: "설정" });
+    expect(within(dialog).getByText("11월 27일 (금) · 하루를 마치지 못했어요")).toBeInTheDocument();
+  });
+});
+
+describe("대시보드 밤 반성 보기", () => {
+  it("반성 자료가 있으면 오른쪽 칸은 「FSM 바뀜」이고 Agent Trace는 없으며 Vision 칸은 숨긴다(폰 칸은 떼지 않는다). 없으면 Agent Trace로 돌아온다", () => {
+    const reflection = { pane: { step: "후보", states: ["drinking"], edges: [] } };
+    const { rerender } = draw(screenAt(2, { reflection }));
+    const legends = () => [...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent);
+    expect(legends()).toEqual(["Vision", "Digital Twin", "FSM 바뀜"]);
+    const vision = [...document.querySelectorAll("fieldset")].find((f) => f.querySelector("legend")?.textContent === "Vision")!;
+    expect(vision).toHaveAttribute("hidden");
+    expect(within(vision).getByRole("region", { name: "폰 카메라", hidden: true })).toBeTruthy();
+    expect(screen.getByText("마시는 중")).toBeTruthy();
+    rerender(<DashboardScreen {...screenAt(2)} />);
+    expect(legends()).toEqual(["Vision", "Digital Twin", "Agent Trace"]);
+    expect(document.querySelector("fieldset[hidden]")).toBeNull();
+  });
+
+  it("반성 보기 동안 트윈 칸은 안 B 자리(왼쪽 열 전체)이고, 끝나면 라이브 보기 자리로 돌아온다", () => {
+    const rect = atScreen(1920, 1080);
+    try {
+      const reflection = { pane: { step: "후보", states: ["drinking"], edges: [] } };
+      const box = () => {
+        const f = [...document.querySelectorAll<HTMLElement>("fieldset")].find((x) => x.querySelector("legend")?.textContent === "Digital Twin")!;
+        return { left: px(f.style.left), top: px(f.style.top), width: px(f.style.width), height: px(f.style.height) };
+      };
+      const { rerender } = draw(screenAt(2, { reflection }));
+      expect(box()).toEqual(reflectionLayout({ width: 1920, height: 1080 }, MASCOT).twin);
+      rerender(<DashboardScreen {...screenAt(2)} />);
+      expect(box()).toEqual(sceneLayout({ width: 1920, height: 1080 }, MASCOT).twin);
+    } finally { rect.mockRestore(); }
   });
 });

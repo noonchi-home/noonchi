@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Worker } from "node:worker_threads";
 import type { Agent, Policy } from "../agent/index.js";
-import { openBus, type Bus, type Clock } from "../bus/index.js";
+import { openBus, realClock, type Bus, type Clock } from "../bus/index.js";
 import { agentEndpoint } from "../agent/index.js";
 import type { BrainLog } from "../contract/events.js";
 import { MOKRYEON_HOME } from "../shared/mobile-home.js";
@@ -14,7 +14,7 @@ import type { PlanView } from "../contract/plan.js";
 import type { ControlMode, SetupView, ThinqDeviceView } from "../contract/setup.js";
 import type { SignalHub } from "../devices/index.js";
 import { HistoryDb, historyTzMinutes } from "../brain/index.js";
-import { LEARNING_TEXT, REFLECT_TEXT } from "../brain/index.js";
+import { LEARNING_TEXT, REFLECT_TEXT, publicReflection } from "../brain/index.js";
 import { Learning, learningBody } from "./learning.js";
 import { topic, type DeviceNote } from "../brain/index.js";
 import { loadReflectAt, reflectInThread, NightReflection, type ReflectResult } from "../brain/index.js";
@@ -42,6 +42,7 @@ import { HttpError, originChecker, type TwinHomeApp } from "./app.js";
 import type { HubKind, MatterTransport, StartHubOptions } from "./hubFactory.js";
 import { startHome, type HomeContext, type HomeRuntime } from "./home/index.js";
 import { makeReady } from "./ready.js";
+import { DAY_CHECK_MS, dayBroadcast, dayViewOf, finishDayRunner, reflectBlocked, type FinishRunner } from "./finish-day.js";
 import { createShell, mobileHubUrls } from "./shell.js";
 import { preflight } from "./preflight.js";
 
@@ -250,8 +251,13 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   // 서버를 끌 때는 진행 중인 반성의 PAM 요청을 끊고 끝날 때까지 기다린 뒤 DB를 닫는다
   const closing = new AbortController();
   let reflecting: Promise<ReflectResult> | null = null;
-  const reflect = async (day: string, life?: AbortSignal): Promise<ReflectResult> => {
-    if (reflecting) throw new HttpError(409, REFLECT_TEXT.running);
+  // 하루 마치기(FINISH_DAY=1, src/server/finish-day.ts): 오늘을 반성하고 시스템 날짜를 하루 넘긴다
+  const finishOn = env.FINISH_DAY?.trim() === "1";
+  const nowMs = () => (opts.clock ? opts.clock.now() : Date.now());
+  let finish: FinishRunner | null = null;
+  const dayView = () => dayViewOf(db, nowMs(), finishOn, (finish?.closing() ?? null) !== null);
+  const reflect = async (day: string, life?: AbortSignal, o?: { finish?: true }): Promise<ReflectResult> => {
+    if (reflectBlocked({ reflecting: reflecting !== null, closing: finish?.closing() ?? null, finish: !!o?.finish })) throw new HttpError(409, REFLECT_TEXT.running);
     // 반성 사건은 지금 집의 대시보드로 보내고 집 묶음에도 넘긴다(말풍선 카드가 배운 습관을 말한다)
     const job = reflectInThread({
       path: dbPath, offsetMinutes: tz, day, env: { ...env },
@@ -261,9 +267,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       signal: life ? AbortSignal.any([life, closing.signal]) : closing.signal, log,
       store: { add: (kind, atMs, text, o) => write.add(kind, atMs, text, o), saveNight: (a) => write.saveNight(a) },
       now: opts.clock ? () => opts.clock!.now() : () => Date.now(),
+      // 대시보드로는 모델이 쓴 글을 뺀 반성 사건을 보낸다(publicReflection). 집 묶음(말풍선)에는 그대로 넘긴다
       emit: (event) => {
-        current?.app.broadcast({ type: "brain", event });
-        if (event.type === "reflection") current?.onReflection(event);
+        current?.app.broadcast({ type: "brain", event: event.type === "reflection" ? publicReflection(event) : event });
+        if (event.type === "reflection") finish?.onReflection(event);
       },
     });
     reflecting = job;
@@ -273,6 +280,17 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       reflecting = null;
     }
   };
+  finish = finishDayRunner({
+    enabled: finishOn, mode: () => mode, today: () => db.dayOf(nowMs()), reflecting: () => reflecting !== null,
+    busy: () => current?.busy() ?? false, hold: (on) => current?.hold(on),
+    flush: async () => { await write.flush(); }, reflect: (day) => reflect(day, undefined, { finish: true }),
+    skip: (day) => write.finishDay({ atMs: nowMs(), from: day }),
+    moved: (event) => current?.dayMoved(event), speak: (event) => current?.onReflection(event),
+    sendDay: () => days.send(), log,
+  });
+  // 켜 둔 채 달력 자정이 지나면(넘긴 날도) 시스템 날짜가 바뀐다: 1분마다 보고 바뀌었으면 대시보드에 새 오늘을 보낸다
+  const days = dayBroadcast({ view: dayView, send: (day) => current?.app.broadcast({ type: "day", day }) });
+  const stopDays = (opts.clock ?? realClock).every(DAY_CHECK_MS, () => days.check());
   const cameraServeOrigins = new Set<string>();
   const discoverPhoneUrls = opts.servedPhoneUrls;
   const ctx: HomeContext = {
@@ -287,8 +305,9 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       return addresses;
     } : undefined,
     savedStations: (homeId, defaults) => store.stations(homeId, defaults),
-    sources: (homeId, ids) => store.sources(homeId, ids), mode: () => mode, learning: () => learning.get(), allowOrigin, planToken: env.PLAN_TOKEN?.trim() || undefined, ready: makeReady({ endpoints, agent: agentEndpoint(env), db, writable: () => write.writable() }),
-    history: { db, write, device: feed.device.emit, brain: feed.brain.emit, plan: feed.plan.emit, reflect },
+    sources: (homeId, ids) => store.sources(homeId, ids), mode: () => mode, learning: () => learning.get(), allowOrigin, planToken: env.PLAN_TOKEN?.trim() || undefined, ready: makeReady({ endpoints, agent: agentEndpoint(env), db, writable: () => write.writable() }),
+    history: { db, write, device: feed.device.emit, brain: feed.brain.emit, plan: feed.plan.emit, reflect, day: dayView,
+      ...(finishOn ? { finishDay: (day: string) => finish!.run(day) } : {}) },
     bus, epochOf: (homeId) => ({ boot, home: `${homeId}#${++opened}` }),
   };
   const studioDir = resolveTwinStudioDir(env.TWIN_STUDIO_DIR);
@@ -668,7 +687,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   await clean();
   const cleaner = setInterval(() => void clean(), 3_600_000);
   cleaner.unref?.();
-  const night = reflectAt ? new NightReflection({ bus, boot, at: reflectAt, offsetMinutes: db.offsetMinutes, clock: opts.clock, run: reflect }) : null;
+  const night = reflectAt ? new NightReflection({ bus, boot, at: reflectAt, offsetMinutes: db.offsetMinutes, dayOf: (ms) => db.dayOf(ms), clock: opts.clock, run: reflect }) : null;
   await night?.start();
   if (reflectAt) log(`반성: 매일 ${reflectAt}`);
   const live = () => current ?? last;
@@ -699,6 +718,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       if (closed) return;
       closed = true;
       clearInterval(cleaner);
+      stopDays();
       await job;
       // 집의 새 일(판단·실행 추적·가전 정책)을 먼저 막는다: 집 닫기의 첫 단계(새 일 막기)는 부르는 순간 돈다.
       // 그다음 진행 중인 반성 요청을 끊고, 집 닫기와 반성이 끝나기를 기다린다. 앱이 /events 소켓을 먼저 끊어야 껍데기 서버 close가 기다리지 않는다
