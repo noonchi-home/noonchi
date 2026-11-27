@@ -3,7 +3,6 @@ import type { PlannedCommand } from "../../contract/phone.js";
 import type { WorldView } from "../../contract/world.js";
 import type { StationMap } from "../../contract/stations.js";
 import { standbyFor } from "../../layout/index.js";
-import { DAY_PARTS } from "../../world/vocab.js";
 import { userRoomOf } from "../../world/index.js";
 import { josa } from "../../shared/korean.js";
 import { StationReach, stationSeen } from "./station-arrival.js";
@@ -21,8 +20,9 @@ type Position = [number, number, number];
 type Destination = {kind: "station"; id: string} | {kind: "dock"; position: Position};
 type Place = {id: string; label: string; position: Position; look: {label: string | null; position: Position} | null};
 
-export function returnTarget(ctx: {batteryLow: boolean | null; night: boolean; userRoom: string | null}, map: StationMap | null, dock: Position | null): Destination | null {
-  if (ctx.batteryLow === true || ctx.night) return dock ? {kind:"dock", position:dock} : null;
+/** 계획 뒤 돌아갈 자리: 실제 저전력이면 충전 자리, 아니면 사용자 방 대기 자리(밤 규칙은 뺐다: 밤에도 사용자 곁을 본다, B3). */
+export function returnTarget(ctx: {batteryLow: boolean | null; userRoom: string | null}, map: StationMap | null, dock: Position | null): Destination | null {
+  if (ctx.batteryLow === true) return dock ? {kind:"dock", position:dock} : null;
   const station = ctx.userRoom && map ? standbyFor(map, ctx.userRoom) : null;
   return station ? {kind:"station", id:station.id} : null;
 }
@@ -52,19 +52,17 @@ export class Dock extends Part {
   private context(now: number) {
     // 사용자 방은 한 사람만 보인 사진으로 쌓인 자취의 마지막 방(src/world/user-room.ts)
     const userRoom = userRoomOf(this.o.state.view(), now)?.room ?? null;
-    const hour = new Date(now + (this.o.offsetMinutes ?? 540) * 60_000).getUTCHours();
-    return {userRoom, night: DAY_PARTS.findLast(part => hour >= part.from)?.key === "night",
-      batteryLow:this.o.layout.batteryLow?.() ?? null};
+    return {userRoom, batteryLow:this.o.layout.batteryLow?.() ?? null};
   }
 
   planClosed(r: Run, close: "done" | "failed" | "cancelled" | null): void {
     if (this.core.stopped || close === null || close === "cancelled" || r.at < 0 || this.emergency()) return;
     const now = this.clock.now();
     const ctx = this.context(now);
-    if (ctx.night || ctx.batteryLow === true ? !this.o.layout.dock?.() : !this.o.stations?.map?.()?.stations.some(s => s.roles.includes("standby"))) return;
+    if (ctx.batteryLow === true ? !this.o.layout.dock?.() : !this.o.stations?.map?.()?.stations.some(s => s.roles.includes("standby"))) return;
     this.drop();
     this.core.docking = {id:dockId(++this.seq), sent:null, spokeAt:now, visionAt:now, phase:"look", target:null,
-      charging:ctx.night || ctx.batteryLow === true, startedAt:now, decision:r.decision.id};
+      charging:ctx.batteryLow === true, startedAt:now, decision:r.decision.id};
   }
 
   state(): "look" | "go" | "room" | "standby" | null {

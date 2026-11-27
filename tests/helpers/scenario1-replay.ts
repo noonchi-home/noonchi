@@ -718,7 +718,8 @@ export async function replayScenario(
             goalNode.out.push("/brain/goal_changes", { goal: g });
             if (g.status === "armed" && g.prep === "ready") add("ready", g.object ?? "");
             if (g.status === "checking") add("checking", g.object ?? "");
-            if (g.reason === "back") add("back");
+            // 식사 목표의 돌아옴은 「컵 사용 계속」(resumed)이다
+            if (g.reason === "back" || g.reason === "resumed") add("back");
           },
           toPhone: (m) => {
             out.push("/act/phone_changes", { cmd: m });
