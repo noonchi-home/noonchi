@@ -161,6 +161,15 @@ describe("컵을 들고 식탁을 떠남",()=>{
     w.tick({...base,now:12_000,facts:facts({seesNobody:()=>true}),cupCarried:false});
     expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id)).toEqual([map.kitchen_entry,map.meal_watch]);
   });
+  it("주방 입구로 가는 동안 컵 든 사람이 사진마다 보였다 안 보였다 해도 같은 방문을 거두고 다시 내지 않는다",()=>{
+    const sent:GoalIntent[]=[];
+    const w=new RoomWatch(i=>{sent.push(i);},portals);
+    const base={checking:null,map,rev:1,personSeen:true,cupSeen:false};
+    for (const [now,carried] of [[1000,false],[1250,true],[1500,false],[1750,true],[2000,false],[2250,true]] as const)
+      w.tick({...base,now,facts:facts(),cupCarried:carried});
+    expect(sent.map(i=>i.op)).toEqual(["offer"]);
+    expect(sent[0]).toMatchObject({op:"offer",target_id:map.kitchen_entry});
+  });
   it("컵을 든 채 구역 밖: 구역 밖(outsideZones)이거나 식탁 아닌 구역이면 참, 구역을 모르거나 식탁 구역·사람 둘·컵 아닌 것이면 거짓",()=>{
     const meal=(zone:string|null,outside=false):MealEvidence=>({rev:1,count:1,zone,...(outside?{outsideZones:true}:{}),watching:false,dining:["dining_seat"],surfaces:["table_1"]});
     const person=(o:{visible?:boolean;count?:number;holding?:string[]}={})=>({visible:o.visible??true,count:o.count??1,holding:o.holding??["cup_1"]}) as WorldView["person"];
