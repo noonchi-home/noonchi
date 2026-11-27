@@ -171,12 +171,12 @@ describe("기록 노드", () => {
     const act = new BusNode({ name: "act", bus, epoch: EPOCH, log: () => {} });
     await act.prepare();
     act.start();
-    await act.publish("/act/log", { type: "feedback", at_ms: 1000, subject: "plan:pam-1", text: "완료 · 부탁: 식탁으로 가 주세요", data: { choice: "done", via: "button" } });
+    await act.publish("/act/log", { type: "feedback", at_ms: 1000, subject: "plan:pam-1", text: "완료 · 부탁: 식탁으로 이동해 주세요", data: { choice: "done", via: "button" } });
     await act.publish("/act/log", { type: "execution", at_ms: 1001, plan_id: "plan:pam-1", state: "done", text: "완료" });
     await tick(100);
     await rec.idle();
     expect(db.list({}).map((r) => [r.kind, r.text, r.subject])).toEqual([
-      ["feedback", "완료 · 부탁: 식탁으로 가 주세요", "plan:pam-1"],
+      ["feedback", "완료 · 부탁: 식탁으로 이동해 주세요", "plan:pam-1"],
       ["execution", "완료", "plan:pam-1"],
     ]);
   });

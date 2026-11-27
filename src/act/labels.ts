@@ -14,7 +14,7 @@ export const STEP_LABEL = {
 
 /** 실제 폰 위에 보내는 단계 명령(src/act/robot/steps.ts). 열쇠는 STEP_LABEL과 같다. 사람에게 하는 말이고, 클로이드가 스스로 하는 말로 쓰지 않는다. */
 export const STEP_COMMAND = {
-  goTable: "식탁으로 가 주세요", pickCup: "컵을 들어 주세요", goSink: "싱크대로 가 주세요", placeCup: "컵을 싱크대에 넣어 주세요",
+  goTable: "식탁으로 이동해 주세요", pickCup: "컵을 들어 주세요", goSink: "싱크대로 이동해 주세요", placeCup: "컵을 놓아 주세요",
 } as const;
 
 /** 실제 폰 「완료」 바로 위 비전 상태 한 줄: 이동은 남은 거리, 집기·내려놓기는 World State의 컵 자리. */
@@ -33,7 +33,7 @@ export const GOAL = { clearCup: "컵 치우기", askUser: "사용자에게 물�
 
 /** 실제 폰 명령(사람에게 「~주세요」)의 끝 → 대시보드 메시지 상자의 클로이드 말(「~ㄹ게요」). 긴 끝부터 본다. */
 const WILL_END: readonly [string, string][] = [
-  ["꺼내 주세요", "꺼낼게요"], ["들어 주세요", "들게요"], ["내려 주세요", "내릴게요"], ["넣어 주세요", "넣을게요"], ["올려 주세요", "올릴게요"],
+  ["이동해 주세요", "갈게요"], ["꺼내 주세요", "꺼낼게요"], ["들어 주세요", "들게요"], ["내려 주세요", "내릴게요"], ["넣어 주세요", "넣을게요"], ["올려 주세요", "올릴게요"],
   ["놓아 주세요", "놓을게요"], ["따라 주세요", "따를게요"], ["받아 주세요", "받을게요"], ["저어 주세요", "저을게요"], ["열어 주세요", "열게요"],
   ["닫아 주세요", "닫을게요"], ["켜 주세요", "켤게요"], ["꺼 주세요", "끌게요"], ["가 주세요", "갈게요"],
 ];
@@ -182,7 +182,7 @@ export const ITEM_CLASS: Partial<Record<string, string>> = { "물병": "bottle",
 
 /** 사람 단계 글 틀(단계 종류:동작). place는 자리·대상 이름, item은 물건 이름(없으면 null). 물건이 꼭 있어야 하는 틀은 item이 없으면 null을 낸다. */
 export const STEP_TEXT: Record<string, (o: { place: string; item: string | null }) => { label: string; command: string } | null> = {
-  "go:가기": ({ place }) => ({ label: `${josa(place, "으로/로")} 가기`, command: `${josa(place, "으로/로")} 가 주세요` }),
+  "go:가기": ({ place }) => ({ label: `${josa(place, "으로/로")} 가기`, command: `${josa(place, "으로/로")} 이동해 주세요` }),
   "pick:들기": ({ item }) => (item ? { label: `${item} 집기`, command: `${josa(item, "을/를")} 들어 주세요` } : null),
   "pick:꺼내기": ({ item }) => (item ? { label: `${item} 꺼내기`, command: `${josa(item, "을/를")} 꺼내 주세요` } : null),
   "pick:내리기": ({ place, item }) => (item ? { label: `${item} 내리기`, command: `${josa(item, "을/를")} ${place}에서 내려 주세요` } : null),

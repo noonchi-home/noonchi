@@ -153,8 +153,8 @@ describe("한양목련 처음부터 끝까지", () => {
 
     // 2 「승인」 → 다섯 단계
     ws.send(JSON.stringify({ type: "answer", id: planId, step: asked.step, choice: "approve" }));
-    await pump(() => !!said("식탁으로 가 주세요"));
-    const first = said("식탁으로 가 주세요")!;
+    await pump(() => !!said("식탁으로 이동해 주세요"));
+    const first = said("식탁으로 이동해 주세요")!;
     expect(first).toMatchObject({ id: planId, step: `${planId}:1`, choices: [{ id: "done", label: "완료" }], target: { id: TABLE_ID } });
     ws.send(JSON.stringify({ type: "answer", id: planId, step: first.step, choice: "done" }));
     // 컵 안 보기(늘 한다): 단추 없이 위에서 본 사진으로 넘긴다. 폰을 컵 입구 위로 들어 내려다본다 → 위에서 보기가 비어 있음으로 보면 집기
@@ -167,18 +167,18 @@ describe("한양목련 처음부터 끝까지", () => {
     // 메시지 상자: 안을 확인한 뒤 바로 집기 줄
     await pump(() => dash.some((m) => m.type === "say" && m.text === "컵을 들게요."));
     cupPlace = "in_hand";
-    await pump(() => !!said("싱크대로 가 주세요"));
-    expect(said("싱크대로 가 주세요")).toMatchObject({ id: planId, step: `${planId}:4`, target: { id: "sink_counter_kitchen" } });
+    await pump(() => !!said("싱크대로 이동해 주세요"));
+    expect(said("싱크대로 이동해 주세요")).toMatchObject({ id: planId, step: `${planId}:4`, target: { id: "sink_counter_kitchen" } });
     ws.send(JSON.stringify({ type: "say", text: "다 했어", at: heardAtOf(phone) }));
-    await pump(() => !!said("컵을 싱크대에 넣어 주세요"));
-    expect(said("컵을 싱크대에 넣어 주세요")).toMatchObject({ id: planId, step: `${planId}:5` });
+    await pump(() => !!said("컵을 놓아 주세요"));
+    expect(said("컵을 놓아 주세요")).toMatchObject({ id: planId, step: `${planId}:5` });
     cupPlace = "in_sink";
     await pump(() => phone.some((m) => m.type === "command_clear" && m.id === planId));
     await pump(() => dash.some((m) => m.type === "plan" && m.plan?.id === planId && m.plan.status === "done") && dash.some((m) => m.type === "say" && m.text === "컵을 다 치웠어요."));
     // 계획을 마치면 실제 폰 명령 줄에도 완료 문장(다음 타이머)
     await pump(() => !!said("컵을 다 치웠어요."));
     expect(said("컵을 다 치웠어요.")).toMatchObject({ id: `done:${planId}`, choices: [] });
-    expect(spoken().filter((m) => !String(m.id).startsWith("dock:")).map((m) => m.text)).toEqual(["컵 치우기를 할까요?", "식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요", "컵을 다 치웠어요."]);
+    expect(spoken().filter((m) => !String(m.id).startsWith("dock:")).map((m) => m.text)).toEqual(["컵 치우기를 할까요?", "식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요", "컵을 다 치웠어요."]);
     // 밤이어도 실제 저전력이 아니면 계획이 끝난 뒤 충전 자리(dock.json)가 아니라 사용자 방(거실) 대기 자리로 간다(밤 규칙을 뺐다, B3)
     await pump(() => phone.some((m) => m.type === "command" && String(m.id).startsWith("dock:")));
     const back = phone.find((m) => m.type === "command" && String(m.id).startsWith("dock:"))!;
@@ -197,7 +197,7 @@ describe("한양목련 처음부터 끝까지", () => {
     expect(decided).toBeGreaterThan(0);
     for (const t of says.slice(0, decided)) expect(t).toMatch(/^(지켜보고 있어요\.|.+[을를] 보고 있어요\.)$/);
     expect(says.slice(decided, cleared + 1)).toEqual([
-      "거실·복도 식탁 컵을 치울게요.", "식탁으로 갈게요.", "컵 안을 볼게요.", "컵을 들게요.", "싱크대로 갈게요.", "컵을 싱크대에 넣을게요.", "컵을 다 치웠어요.",
+      "거실·복도 식탁 컵을 치울게요.", "식탁으로 갈게요.", "컵 안을 볼게요.", "컵을 들게요.", "싱크대로 갈게요.", "컵을 놓을게요.", "컵을 다 치웠어요.",
     ]);
     const progress = dash.filter((m) => m.type === "plan" && m.plan?.id === planId).map((m) => m.plan.steps.map((s: Msg) => s.status).join(","));
     expect(progress).toEqual([
@@ -209,7 +209,7 @@ describe("한양목련 처음부터 끝까지", () => {
     const shown = JSON.stringify(dash);
     for (const word of [ask, "할까요", "승인", "거절", ":approve"]) expect(shown).not.toContain(word);
     // 미니맵 자막(phone_command)은 단계 명령만 싣고 승인 질문은 싣지 않는다(대시보드에는 승인을 보이지 않는다)
-    expect(dash.filter((m) => m.type === "phone_command").map((m) => m.text)).toEqual(expect.arrayContaining(["식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요"]));
+    expect(dash.filter((m) => m.type === "phone_command").map((m) => m.text)).toEqual(expect.arrayContaining(["식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"]));
 
     // 4 답은 기억 파일에 남고, 다음 판단은 묻지 않고 바로 첫 명령
     const memory = JSON.parse(readFileSync(join(runtimeDir, "homes", "mokryeon_180b", "approvals.json"), "utf8")) as Record<string, unknown>;
@@ -219,10 +219,10 @@ describe("한양목련 처음부터 끝까지", () => {
     // 떠남은 0.5초(FAST_GONE_MS)라 떠남 화살표가 사람이 떠난 바로 뒤에 나간다. 그때 컵 자리가 아직 「싱크대 안」이면 계획 전 검사가 막는다(src/act/check.ts checkDecision in_sink)
     await pump(() => !!dash.filter((m) => m.type === "world").at(-1)?.world.objects.some((o: Msg) => o.cls === "cup" && o.facts.place?.value === "on_table"));
     await visitThenLeave();
-    await pump(() => spoken().some((m) => m.id !== planId && m.text === "식탁으로 가 주세요"));
+    await pump(() => spoken().some((m) => m.id !== planId && m.text === "식탁으로 이동해 주세요"));
     // 앞 계획의 완료 문장(done:)과 충전 자리 명령(dock:)은 다음 계획 명령이 아니다
     const next = spoken().filter((m) => m.id !== planId && !String(m.id).startsWith("dock:") && !String(m.id).startsWith("done:"));
-    expect(next.map((m) => m.text)).toEqual(["식탁으로 가 주세요"]);
+    expect(next.map((m) => m.text)).toEqual(["식탁으로 이동해 주세요"]);
     expect(phone.filter((m) => m.type === "command" && m.text === ask)).toHaveLength(1);
   }, 90_000);
 });

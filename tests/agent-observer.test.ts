@@ -18,7 +18,7 @@ const WORLD: WorldView = {
 
 /** 멈춘 놓기 단계(A): 싱크대는 사진 안, 식탁은 사진 밖. */
 const stalled = (over: Partial<ObserveSituation> = {}): ObserveSituation => ({
-  trigger: "stalled", goal: "컵 내려놓기 단계 · 지금 명령 「컵을 싱크대에 넣어 주세요」", stuckMs: 12_000,
+  trigger: "stalled", goal: "컵 내려놓기 단계 · 지금 명령 「컵을 놓아 주세요」", stuckMs: 12_000,
   spots: [{ id: "sink_1", label: "싱크대", inView: true }, { id: "table_1", label: "식탁", inView: false }],
   world: WORLD, earlier: [{ atMs: 3_000, tool: "wait", target: "sink_1", text: "싱크대 쪽은 기다림" }],
   tools: ["look_closer", "ask_person", "wait"], nowMs: 13_000, ...over,

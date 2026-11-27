@@ -393,7 +393,7 @@ describe("집 상태 노드: 로봇 실행 단계 중 사람 세기", () => {
     const r = await rig();
     const low = det("person", [100, 200, 200, 160], 0.9);
     const appeared = () => changesOf(r.got).filter((c) => c.kind === "person_appeared");
-    await r.act.publish("/act/phone_changes", { cmd: { type: "command", id: "plan:p", step: "plan:p:1", text: "식탁으로 가 주세요", vision: null,
+    await r.act.publish("/act/phone_changes", { cmd: { type: "command", id: "plan:p", step: "plan:p:1", text: "식탁으로 이동해 주세요", vision: null,
       choices: [{ id: "done", label: "완료" }], speak: true, target: null, kind: "go" } });
     await r.flush();
     for (let t = 1000; t <= 2500; t += 100) await yolo(r, { kind: "frame", frame: meta(`a${t}`, t), dets: [low] });
