@@ -16,7 +16,9 @@ import type { WalkWay } from "../layout/index.js";
 import type { WorldObject, WorldView } from "../contract/world.js";
 import type { RoomSpec } from "../contract/devices.js";
 import type { FloorPlan } from "../layout/index.js";
-import { ALL_ACTS, CAUTION_LINE, DEVICE_VERB, EXTRA_ITEMS, ITEM_CLASS, NOTICES, NOTICE_KEYS, PEEK_TEXT, STEP_ACTS, STEP_LABEL, STEP_TEXT, TOP_TEXT, noticeLabel, type StepAct } from "../act/labels.js";
+import { ALL_ACTS, CAUTION_LINE, DEVICE_VERB, EXTRA_ITEMS, GOAL, ITEM_CLASS, NOTICES, NOTICE_KEYS, PEEK_TEXT, STEP_ACTS, STEP_COMMAND, STEP_LABEL, STEP_TEXT, TOP_TEXT, noticeLabel, type StepAct } from "../act/labels.js";
+
+const CLEAR_CUP = GOAL.clearCup;
 import { KINDS, KIND_ORDER, kindEntry } from "../devices/kinds.js";
 import { KIND_LABELS, findTypeRule } from "../devices/index.js";
 import { placeName, type PlaceNames } from "../layout/index.js";
@@ -661,7 +663,9 @@ export class PlanDraft {
       if (!name) errors.push(`대상 ${target ?? "없음"}에는 부를 이름이 없어 고를 수 없습니다`);
       else if (!made) errors.push(`${a.kind} ${a.act}에는 item(물건 이름)이 있어야 합니다`);
       else if (!errors.length) {
-        server = { ...made, caution: handTo === "on" && handKind ? CAUTION_LINE[handKind] ?? null : null };
+        // 컵 치우기의 마지막 놓기는 사용자 글 「컵을 놓아 주세요」(사용자 목표 글, D7)
+        const command = this.ctx.task.name === CLEAR_CUP && a.kind === "place" ? STEP_COMMAND.placeCup : made.command;
+        server = { ...made, command, caution: handTo === "on" && handKind ? CAUTION_LINE[handKind] ?? null : null };
         // 손 조작 동작(켜기·끄기·열기·닫기)의 끝 조건은 서버가 그 가전의 바뀐 상태로 만든다(모델 until은 쓰지 않는다): 전부터 남아 있던 값으로 넘어가지 않는다
         if (handTo && handKind) until = this.handUntil(target!, handTo, handKind);
       }

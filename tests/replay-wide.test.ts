@@ -106,7 +106,7 @@ describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감
     expect(fromTable(cup.position!)).toBeLessThan(0.2);
   });
 
-  // 0371f2a 실제 판 q1(~09:44): 키 큰 컵 q1은 후면 발코니 유령 cup_4를 계획 대상으로 잡아 「세탁기로 가 주세요」를 보냈고, 식탁 위 cup_3·머그 cup_2는 「선반 위」였다
+  // 0371f2a 실제 판 q1(~09:44): 키 큰 컵 q1은 후면 발코니 유령 cup_4를 계획 대상으로 잡아 「세탁기로 이동해 주세요」를 보냈고, 식탁 위 cup_3·머그 cup_2는 「선반 위」였다
   it("처음 고정 카메라로 본 컵은 모두 식탁 위에 있다(가운데에서 0.9m 안, 후면 발코니 바닥으로 가지 않는다): 키 큰 컵 v1·r5·q1, 머그 r8·q1", () => {
     for (const name of ["wide-tall-v1", "wide-tall-r5", "wide-mug-r8", "wide-tall-q1", "wide-mug-q1"]) {
       const steps = JSON.parse(readFileSync(new URL(`./fixtures/replay/${name}.json`, import.meta.url), "utf-8")) as Step[];

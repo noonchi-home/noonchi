@@ -57,7 +57,7 @@ it("reads each announced phone instruction in Korean and restores the current st
     }
   }
   let phone: PhoneClient | undefined;
-  const text = "싱크대로 가 주세요";
+  const text = "싱크대로 이동해 주세요";
   const base: PlannedCommand = {
     type: "command", id: "plan:1", step: "plan:1:1", text, target: null, choices: [], vision: null, speak: true,
   };

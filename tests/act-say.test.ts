@@ -45,7 +45,7 @@ describe("말풍선 카드 글", () => {
     expect(say({ plan: plan("running"), command: cmd("plan:d1:1") })).toBe("식탁으로 갈게요.");
     expect(say({ plan: plan("running"), command: cmd("plan:d1:2") })).toBe("컵을 들게요.");
     expect(say({ plan: plan("running"), command: cmd("plan:d1:3") })).toBe("싱크대로 갈게요.");
-    expect(say({ plan: plan("running"), command: cmd("plan:d1:4") })).toBe("컵을 싱크대에 넣을게요.");
+    expect(say({ plan: plan("running"), command: cmd("plan:d1:4") })).toBe("컵을 놓을게요.");
   });
   it("모든 사람 단계 명령 틀(STEP_TEXT)은 「~주세요」이고 말풍선 말은 같은 물건·자리로 「~ㄹ게요.」다: 명령에 없는 일을 더하지 않는다", () => {
     for (const [key, make] of Object.entries(STEP_TEXT)) {
@@ -126,7 +126,7 @@ describe("말풍선 카드 글", () => {
     expect(say({ plan: plan("running"), command: cmd("plan:d1:4"), look, nowMs: T + SAY_LOOK_MS })).toBe("싱크대를 가까이 보고 있어요.");
     expect(say({ plan: plan("planned"), command: cmd("plan:d1:approve", [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }]), look })).toBe("싱크대를 가까이 보고 있어요.");
     expect(say({ look: { place: "컵", atMs: T } })).toBe("컵을 가까이 보고 있어요.");
-    expect(say({ plan: plan("running"), command: cmd("plan:d1:4"), look, nowMs: T + SAY_LOOK_MS + 1 })).toBe("컵을 싱크대에 넣을게요.");
+    expect(say({ plan: plan("running"), command: cmd("plan:d1:4"), look, nowMs: T + SAY_LOOK_MS + 1 })).toBe("컵을 놓을게요.");
     expect(say({ world: world("식탁"), look, nowMs: T + SAY_LOOK_MS + 1 })).toBe("식탁을 보고 있어요.");
     expect(say({ look: null })).toBe("지켜보고 있어요.");
   });

@@ -167,7 +167,7 @@ describe("모델이 쓴 위험 가전 글은 어느 자리에서도 폰으로 �
 describe("서버 글 틀", () => {
   it("사람 단계 글은 동작·대상·물건으로 서버가 만든다. 모델이 함께 보낸 이름·명령·안전 문구는 쓰지 않는다", () => {
     const go = planStep({ kind: "go", act: "가기", label: "버튼 누르러 가기", target: "induction_1", command: BARE, timeout_s: 120 });
-    expect([go?.label, go?.command]).toEqual(["인덕션으로 가기", "인덕션으로 가 주세요"]);
+    expect([go?.label, go?.command]).toEqual(["인덕션으로 가기", "인덕션으로 이동해 주세요"]);
     const place = planStep({ kind: "place", act: "올리기", item: "냄비", label: "냄비 올리기", target: "induction_1", command: "냄비를 올리고 전원 버튼을 눌러 주세요", timeout_s: 120 });
     expect([place?.label, place?.command]).toEqual(["냄비 올리기", "냄비를 인덕션에 올려 주세요"]);
     const pick = planStep({ kind: "pick", act: "내리기", item: "냄비", target: "induction_1", command: BARE, timeout_s: 120 });
