@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, FlaskConical, House, Plug, Server, type LucideIcon } from "lucide-react";
+import { Bot, CalendarDays, Eye, FlaskConical, House, Plug, Server, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import { Button } from "../components/ui/button";
@@ -59,9 +59,9 @@ function FinishDayRow({ day, reflecting, failed, onFinish }: { day: DayView; ref
 
 /**
  * 연결·운영 상태와 폰 홈 QR을 보여 준다.
- * 상태를 보이고, 하루 마치기(FINISH_DAY=1인 서버)만 누를 수 있다. 입력칸이 없고, 모드를 바꾸는 일은 설정 화면에서 한다. Esc·바깥 누르기·닫기 단추로 닫힌다.
+ * 상태를 보이고, 관찰 학습 켜기·끄기와 하루 마치기(FINISH_DAY=1인 서버)만 누를 수 있다. 입력칸이 없고, 모드를 바꾸는 일은 설정 화면에서 한다. Esc·바깥 누르기·닫기 단추로 닫힌다.
  */
-export function SettingsDialog({ hub, day = null, reflecting, failed = false, onFinish }: {
+export function SettingsDialog({ hub, day = null, reflecting, failed = false, onFinish, learning = false, onLearning }: {
   hub: HubState;
   /** 시스템 날짜 상태(day 메시지). 하루 마치기를 켠 서버면 날짜 줄이 보인다. */
   day?: DayView | null;
@@ -70,6 +70,10 @@ export function SettingsDialog({ hub, day = null, reflecting, failed = false, on
   /** 마지막 하루 마치기 요청이 실패했다. */
   failed?: boolean;
   onFinish?: (day: string) => void;
+  /** 관찰 학습 중인가(서버 learning 메시지). */
+  learning?: boolean;
+  /** 관찰 학습 켜기·끄기(POST /api/learning). 없으면 그 줄이 없다. */
+  onLearning?: (on: boolean) => void;
 }) {
   const mode = MODE[hub.mode];
   return (
@@ -87,6 +91,12 @@ export function SettingsDialog({ hub, day = null, reflecting, failed = false, on
         <Row icon={FlaskConical} label="운영 모드">
           <Status variant={mode.variant}>{mode.text}</Status>
         </Row>
+        {onLearning && (
+          <Row icon={Eye} label={WORDS.learningRow}>
+            <Status variant={learning ? "warning" : "default"}>{learning ? WORDS.learningOn : WORDS.learningOff}</Status>
+            <Button size="sm" variant="outline" onClick={() => onLearning(!learning)}>{learning ? WORDS.learningEnd : WORDS.learningStart}</Button>
+          </Row>
+        )}
         <Row icon={Server} label="허브"><ItemTitle>{hub.hub}</ItemTitle></Row>
         <Row icon={Bot} label="에이전트"><ItemTitle>{hub.agent}</ItemTitle></Row>
         <Row icon={House} label="집"><ItemTitle>{hub.home}</ItemTitle></Row>

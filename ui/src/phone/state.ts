@@ -67,6 +67,8 @@ export interface PhoneView {
   settingsOpen: boolean;
   /** 서버 위치 맞춤 상태. 상태 전이면 null. */
   sync: SyncView | null;
+  /** 관찰 학습 중(서버 PhoneStatus.learning): 명령이 없을 때 위 줄에 알린다. */
+  learning: boolean;
 }
 
 /** 화면의 단추가 부르는 것(controller.ts가 만든다). */
@@ -91,7 +93,7 @@ export interface PhoneActions {
 
 export const initialView = (): PhoneView => ({
   support: { kind: "checking" }, ar: false, connected: false, listening: "off", aligned: false,
-  limited: false, hit: false, hitEstimated: false, cameraOff: false, note: null, reply: null, pending: [], command: null, setup: null, settingsOpen: false, sync: null,
+  limited: false, hit: false, hitEstimated: false, cameraOff: false, note: null, reply: null, pending: [], command: null, setup: null, settingsOpen: false, sync: null, learning: false,
 });
 
 export const WEAK_TEXT = "추적이 약해요";
@@ -123,6 +125,9 @@ export type Thumb =
 export type Tone = "plain" | "ok" | "warn" | "error";
 export interface Hand { top: string | null; thumb: Thumb | null; vision: { text: string; tone: Tone } | null }
 
+/** 관찰 학습 중 위 줄(명령이 없을 때). */
+export const LEARNING_TEXT = "관찰 학습 중";
+
 const floorLine = (v: PhoneView) => (!v.hit ? "바닥에 안 닿음" : v.hitEstimated ? "어림잡은 바닥에 닿음" : "바닥에 닿음");
 
 /** 위 한 줄·엄지 자리·비전 상태 줄. */
@@ -135,7 +140,7 @@ export function handOf(v: PhoneView): Hand {
     : pending ? { kind: "pending", item: pending }
     : v.command ? { kind: "command", command: v.command }
     : null;
-  if (!thumb) return { top: v.note, thumb: null, vision: null };
+  if (!thumb) return { top: v.note ?? (v.learning ? LEARNING_TEXT : null), thumb: null, vision: null };
   const top = thumb.kind === "start" ? startLine(start!)
     : thumb.kind === "place" ? PLACE_LINE
     : thumb.kind === "pending" ? pendingLine(thumb.item)
