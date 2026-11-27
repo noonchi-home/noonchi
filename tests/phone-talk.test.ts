@@ -140,10 +140,10 @@ describe("소리로 읽기(speak)", () => {
     const done = vi.fn();
     vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: () => { throw new Error("speaker unavailable"); } });
     vi.stubGlobal("SpeechSynthesisUtterance", undefined);
-    speak("싱크대로 가 주세요", done);
+    speak("싱크대로 이동해 주세요", done);
     expect(done).toHaveBeenCalledTimes(1);
     vi.stubGlobal("SpeechSynthesisUtterance", class {});
-    speak("싱크대로 가 주세요", done);
+    speak("싱크대로 이동해 주세요", done);
     expect(done).toHaveBeenCalledTimes(2);
   });
   it("음성 합성이 없거나 글이 비면 바로 done", () => {
@@ -161,9 +161,9 @@ describe("소리로 읽기(speak)", () => {
     vi.stubGlobal("speechSynthesis", synth);
     vi.stubGlobal("SpeechSynthesisUtterance", class { lang = ""; rate = 1; onend = () => {}; onerror = () => {}; constructor(readonly text: string) {} });
     const done = vi.fn();
-    speak("식탁으로 가 주세요", done);
+    speak("식탁으로 이동해 주세요", done);
     expect(synth.cancel).toHaveBeenCalledOnce();
-    expect(said.map((u) => [u.text, u.lang, u.rate])).toEqual([["식탁으로 가 주세요", "ko-KR", 1.05]]);
+    expect(said.map((u) => [u.text, u.lang, u.rate])).toEqual([["식탁으로 이동해 주세요", "ko-KR", 1.05]]);
     expect(done).not.toHaveBeenCalled();
     said[0]!.onend();
     expect(done).toHaveBeenCalledOnce();

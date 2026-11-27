@@ -2,7 +2,9 @@
 // 목표를 버린 까닭, 실행 전 검사 통과 항목, 사람이 떠난 뒤 첫 명령 시간. 모델이 쓴 글·기억의 사건 글은 줄에 싣지 않는다.
 import { afterEach, describe, expect, it } from "vitest";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
-import { CUP_TASKS } from "../src/brain/decision.js";
+import { CUP_FSM_MEMORY, CUP_TASKS } from "../src/brain/decision.js";
+import { CUP_LEAVE_ON, CUP_NEXT_ON, withCupRule } from "../src/brain/history/cup-rules.js";
+import { ACTIVITY_SHORT, FSM_STATE_SHORT } from "../src/world/labels.js";
 import { Decider } from "../src/brain/decide.js";
 import type { AttemptKey } from "../src/contract/assistance.js";
 import type { GoalDrop, PendingGoal } from "../src/contract/goal.js";
@@ -62,7 +64,7 @@ describe("FSM 판단·행동 선택 줄", () => {
   it("FSM 판단 줄은 답을 읽은 뒤 닫혀 화살표 출발 상태 → 지금 상태이고, 행동 선택 줄은 화살표 조건 → 일 · 배운 전이다", async () => {
     const rows = await decide([arrive, { observation: "컵을 두고 나감", reasoning: "자리를 비워 치운다", state: "away", from: "drinking", next_index: leaveEdge }]);
     expect(rows.find(row => row.kind === "LLM")).toMatchObject({ name: "FSM 판단", input: "먹거나 마시는 중", output: "자리에 없음", state: "done" });
-    expect(rows.find(row => row.name === "행동 선택")).toMatchObject({ input: "컵을 두고 자리를 뜨면", output: "컵 치우기 · 배운 전이", state: "done" });
+    expect(rows.find(row => row.name === "행동 선택")).toMatchObject({ input: "컵을 두고 자리를 뜨면", output: "컵 정리 시작 · 배운 전이", state: "done" });
     expect(JSON.stringify(rows)).not.toMatch(/컵을 두고 나감|자리를 비워 치운다|사용자가/);
   });
 
@@ -102,7 +104,7 @@ describe("실행 전 검사 통과 줄", () => {
 describe("첫 명령 시간", () => {
   const key: AttemptKey = { boot: "b", homeEpoch: "h#1", attemptId: "pam-2", gen: 0 };
   const attempt = { key, home: "h", user: null, action: "컵 치우기", context: null, request: "proactive" as const, startedMs: 2000 };
-  const command = { type: "command", id: "plan:pam-2", step: "plan:pam-2:1", kind: "go", text: "식탁으로 가 주세요", choices: [], target: null } as unknown as PlannedCommand;
+  const command = { type: "command", id: "plan:pam-2", step: "plan:pam-2:1", kind: "go", text: "식탁으로 이동해 주세요", choices: [], target: null } as unknown as PlannedCommand;
   const step = { id: "plan:pam-2:1", kind: "move" as const, label: "식탁으로 가기", status: "active" as const, started_ms: 4500 };
 
   it("사람이 떠난 목표로 시작한 활동이 끝나면 종료 요약에 떠난 뒤 첫 명령까지 걸린 시간을 붙인다", () => {
@@ -112,7 +114,7 @@ describe("첫 명령 시간", () => {
     trace.link({ plan_id: "plan:pam-2", attempt: key }, { decision_id: "pam-2" });
     trace.command(command, step);
     trace.ended(attempt, "done", 9000);
-    expect(trace.snapshot().rows.find(row => row.name === "활동 종료")).toMatchObject({ state: "done", output: "활동 완료 · 첫 명령 3.5초" });
+    expect(trace.snapshot().rows.find(row => row.name === "활동 종료")).toMatchObject({ state: "done", output: "컵 정리 완료 · 첫 명령 3.5초" });
   });
 
   it("떠난 때를 모르는 활동은 종료 글만 낸다", () => {
@@ -120,7 +122,7 @@ describe("첫 명령 시간", () => {
     trace.link({ plan_id: "plan:pam-2", attempt: key }, { decision_id: "pam-2" });
     trace.command(command, step);
     trace.ended(attempt, "done", 9000);
-    expect(trace.snapshot().rows.find(row => row.name === "활동 종료")).toMatchObject({ output: "활동 완료" });
+    expect(trace.snapshot().rows.find(row => row.name === "활동 종료")).toMatchObject({ output: "컵 정리 완료" });
   });
 });
 
@@ -181,5 +183,80 @@ describe("TV 시청 종료 줄", () => {
     const t = new HomeTrace("b:h#1", () => 9000, () => {});
     t.tvHabit(end, { zone: null, room: "거실", to: null });
     expect(t.snapshot().rows.map((r) => [r.name, r.input, r.output])).toEqual([["시청 종료", "TV 시청 구역", "자리 떠남"]]);
+  });
+});
+
+describe("컵 장면 글", () => {
+  const last = (t: HomeTrace, name: string) => t.snapshot().rows.filter((r) => r.name === name).at(-1)!;
+  it("다음 활동 관찰 화살표의 대기 판단은 「컵 사용 종료 여부 미확정 → 사용자의 다음 활동 관찰」", () => {
+    const t = homeTrace();
+    t.event("wait", { decision_id: "d1" }, "waiting", undefined, { cupRule: "cup_after_next" });
+    expect(last(t, "대기 판단")).toMatchObject({ input: "컵 사용 종료 여부 미확정", output: "사용자의 다음 활동 관찰" });
+  });
+  it("바로 정리 화살표의 행동 선택은 「컵을 내려놓고 자리에서 일어남 → 컵 정리 시작 · 배운 전이」, 다음 활동 관찰 화살표는 「다른 활동 시작 → 컵 정리 시작」", () => {
+    const t = homeTrace();
+    t.event("action", { decision_id: "d2" }, "select_cup", undefined, { action: "컵 치우기", personFrom: "drinking", learned: true, cupRule: "cup_leave_clear" });
+    expect(last(t, "행동 선택")).toMatchObject({ input: "컵을 내려놓고 자리에서 일어남", output: "컵 정리 시작 · 배운 전이" });
+    t.event("action", { decision_id: "d3" }, "select_cup", undefined, { action: "컵 치우기", personFrom: "away", cupRule: "cup_after_next" });
+    expect(last(t, "행동 선택")).toMatchObject({ input: "다른 활동 시작", output: "컵 정리 시작" });
+  });
+  it("식사 목표가 다른 활동을 확인하면 「사용자 활동 변화 · 식사 → TV 시청」 뒤 「다른 활동 확인」", () => {
+    const t = homeTrace();
+    t.goal(goal({ status: "fired", meal: { zone: "dining_seat", surface: "table_1", activity: "drinking" }, state: "away", use: "drinking", next_state: "watching_tv", gone_ms: 1000, fired_ms: 1200 }));
+    expect(last(t, "사용자 활동 변화")).toMatchObject({ input: "식사", output: "TV 시청" });
+    expect(last(t, "목표 준비").output).toBe("다른 활동 확인");
+    expect(t.snapshot().rows.some((r) => r.name === "사용자 자리 이탈")).toBe(false);
+  });
+  it("다음 활동 관찰 목표가 확인을 시작하면 첫 선택 「대기 판단 · 컵 사용 종료 여부 미확정 → 사용자의 다음 활동 관찰」 뒤 「목표 준비 · → 다음 활동 관찰 중」을 한 번 낸다", () => {
+    const t = homeTrace();
+    const checking = goal({ status: "checking", state: "away", trigger: CUP_NEXT_ON, use: "drinking", meal: { zone: "dining_seat", surface: "table_1", activity: "drinking" }, gone_ms: 1000 });
+    t.goal(checking);
+    t.goal(checking);
+    const rows = t.snapshot().rows.filter((r) => r.refs.goal_id === "goal-1");
+    expect(rows.map((r) => [r.name, r.input, r.output])).toEqual([
+      ["대기 판단", "컵 사용 종료 여부 미확정", "사용자의 다음 활동 관찰"],
+      ["목표 준비", "컵 치우기 · 컵 1 · 식탁", "다음 활동 관찰 중"],
+    ]);
+  });
+  it("바로 정리 목표(마시는 중 → 어느 상태로든)는 확인 줄을 내지 않는다", () => {
+    const t = homeTrace();
+    t.goal(goal({ status: "fired", state: "drinking", trigger: CUP_LEAVE_ON, gone_ms: 1000, fired_ms: 1200 }));
+    expect(t.snapshot().rows.some((r) => r.name === "대기 판단")).toBe(false);
+  });
+  it("사용자 활동 변화 줄의 짧은 이름표는 반성 화면 짧은 이름표와 다르다", () => {
+    expect(ACTIVITY_SHORT).toEqual({ drinking: "식사", watching_tv: "TV 시청", cooking: "요리", studying: "공부", away: "자리 비움" });
+    expect(FSM_STATE_SHORT.drinking).toBe("마시는 중");
+    expect(FSM_STATE_SHORT.away).toBe("자리에 없음");
+  });
+});
+
+describe("목표가 고른 판단의 행동 선택 줄", () => {
+  it("화살표 없는 답을 목표가 행동으로 받으면 목표 화살표(goalEdge)로 컵 규칙을 싣는다: 「다른 활동 시작 → 컵 정리 시작 · 배운 전이」", async () => {
+    pam = await startFakePamLlm({ predict: () => ({ observation: "o", reasoning: "r", state: "watching_tv", from: null, next_index: -1 }) });
+    const trace = new HomeTrace("b:h#1", () => 1000, () => {});
+    const d = new Decider({ pam: pamClientFor(pam), world: emptyWorld(), trigger: trigger(), tasks: () => [...CUP_TASKS], memory, emit: () => {}, offsetMinutes: 540, trace,
+      goalTrigger: () => "컵 치우기", goalEdge: () => ({ from: "away", on: CUP_NEXT_ON, action: "컵 치우기", learned: true }) });
+    d.onChanges([{ kind: "person_gone", at_ms: 900, subject: "person", text: "사람 안 보임", meaningful: true }]);
+    d.tick();
+    await d.idle();
+    d.stop();
+    expect(trace.snapshot().rows.find((r) => r.name === "행동 선택")).toMatchObject({ input: "다른 활동 시작", output: "컵 정리 시작 · 배운 전이" });
+  });
+  it("배운 바로 정리 화살표를 PAM이 고르면 「컵을 내려놓고 자리에서 일어남 → 컵 정리 시작 · 배운 전이」", async () => {
+    const leave = withCupRule(CUP_FSM_MEMORY, "cup_leave_clear");
+    const next = leave.states.find((s) => s.id === "drinking")!.next.findIndex((e) => e.on === CUP_LEAVE_ON);
+    let n = 0;
+    const answers = [{ observation: "o", reasoning: "r", state: "drinking", from: null, next_index: -1 }, { observation: "o", reasoning: "r", state: "away", from: "drinking", next_index: next }];
+    pam = await startFakePamLlm({ predict: () => answers[n++]! });
+    const trace = new HomeTrace("b:h#1", () => 1000, () => {});
+    const d = new Decider({ pam: pamClientFor(pam), world: emptyWorld(), trigger: trigger(), tasks: () => [...CUP_TASKS],
+      memory: () => ({ memory: leave, kind: "fsm" as const, version: 1 }), emit: () => {}, offsetMinutes: 540, trace });
+    for (let i = 0; i < 2; i++) {
+      d.onChanges([{ kind: "person_gone", at_ms: 900 + i, subject: "person", text: "사람 안 보임", meaningful: true }]);
+      d.tick();
+      await d.idle();
+    }
+    d.stop();
+    expect(trace.snapshot().rows.find((r) => r.name === "행동 선택")).toMatchObject({ input: "컵을 내려놓고 자리에서 일어남", output: "컵 정리 시작 · 배운 전이" });
   });
 });

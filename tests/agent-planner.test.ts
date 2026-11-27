@@ -143,17 +143,16 @@ function rig(o: { objects?: () => WorldObject[]; history?: () => Record<string, 
 }
 
 describe("계획 모드: 컵 치우기", () => {
-  it("배운 답이 바뀌면 원래 제출 단계에서 컵 안 보기만 다시 정한다", () => {
+  it("컵 치우기는 남은 음료 답과 상관없이 늘 네 단계(컵 안 보기 없음)이고, 다시 내도 같다", () => {
     const base = {...planContext({decision:decision("컵 치우기"),world:view([cup()]),floor:smallFloor()}),topLook:true as const};
     const submitted = {steps:cupSteps({table:"table_1",sink:"sink_1",cup:"cup_1"})};
     for (const allowed of [false,true]) {
       const first = new PlanDraft({...base, discardLeftover:allowed}).submit(submitted);
       if (!first.ok) throw Error(first.error);
-      const kinds = (permit:boolean) => permit ? ["go","pick","go","place"] : ["go","do","pick","go","place"];
-      expect(first.plan.steps.map(s=>s.kind)).toEqual(kinds(allowed));
+      expect(first.plan.steps.map(s=>s.kind)).toEqual(["go","pick","go","place"]);
       const again = resubmit(first.plan,{...base,discardLeftover:!allowed});
       if (!again.ok) throw Error(again.error);
-      expect(again.plan.steps.map(s=>s.kind)).toEqual(kinds(!allowed));
+      expect(again.plan.steps.map(s=>s.kind)).toEqual(["go","pick","go","place"]);
     }
   });
   it("가짜 모델의 도구 호출로 만든 컵 계획은 지금 서버와 같은 네 명령·조건이고, 화면 계획은 컵 계획 모양(cupPlan)과 같다", async () => {
@@ -252,9 +251,9 @@ describe("계획 모드: 컵 치우기", () => {
     if (!r.ok) return;
     expect(r.plan.task).toBe("컵에 물 채워 주기");
     expect(r.plan.steps.map((s) => [s.kind, s.target, s.command, s.until])).toEqual([
-      ["go", "fridge_1", "냉장고로 가 주세요", { phone_near: "fridge_1" }],
+      ["go", "fridge_1", "냉장고로 이동해 주세요", { phone_near: "fridge_1" }],
       ["pick", "fridge_1", "물병을 꺼내 주세요", { object: "bottle", facts: { place: "in_hand" } }],
-      ["go", "table_1", "식탁으로 가 주세요", { phone_near: "table_1" }],
+      ["go", "table_1", "식탁으로 이동해 주세요", { phone_near: "table_1" }],
       ["do", "cup_1", "컵에 물을 따라 주세요", { object: "cup_1", follow: true, facts: { contents: "has_contents" } }],
     ]);
     expect(r.plan.view.steps.map((s) => [s.kind, s.label])).toEqual([["move", "냉장고로 가기"], ["act", "물병 꺼내기"], ["move", "식탁으로 가기"], ["act", "컵에 물 따르기"]]);
@@ -267,12 +266,12 @@ describe("계획 모드: 컵 치우기", () => {
     llm.scripts = { ...llm.scripts, ...FILL_SCRIPTS };
     const cola = decision("컵에 콜라 따라 주기");
     const r = await testPlanner(llm).plan(planContext({ decision: cola, world: view([cup()]), floor: fridgeFloor(), nowIso: "t" }));
-    expect(r.ok && r.plan.steps.map((s) => s.command)).toEqual(["냉장고로 가 주세요", "콜라를 꺼내 주세요", "식탁으로 가 주세요", "컵에 콜라를 따라 주세요"]);
+    expect(r.ok && r.plan.steps.map((s) => s.command)).toEqual(["냉장고로 이동해 주세요", "콜라를 꺼내 주세요", "식탁으로 이동해 주세요", "컵에 콜라를 따라 주세요"]);
     const withSofa = floorPlanFrom({ ...structuredClone(SCENE), objects: [...structuredClone(SCENE.objects), { id: "fridge_1", type: "fridge", room: "kitchen", plan: { position: [7.5, 0.5] } }, { id: "tea_1", type: "coffee_table", room: "hall", plan: { position: [2, 3] } }] });
     const onTea = cup({ position: [2, 0.4, 3], surface: "tea_1", surface_label: "탁자", room: "hall" });
     const t = await testPlanner(llm).plan(planContext({ decision: cola, world: view([onTea]), floor: withSofa, nowIso: "t" }));
     expect(t.ok && t.plan.steps.map((s) => [s.kind, s.target, s.command])).toEqual([
-      ["go", "fridge_1", "냉장고로 가 주세요"], ["pick", "fridge_1", "콜라를 꺼내 주세요"], ["go", "tea_1", "탁자로 가 주세요"], ["do", "cup_1", "컵에 콜라를 따라 주세요"],
+      ["go", "fridge_1", "냉장고로 이동해 주세요"], ["pick", "fridge_1", "콜라를 꺼내 주세요"], ["go", "tea_1", "탁자로 이동해 주세요"], ["do", "cup_1", "컵에 콜라를 따라 주세요"],
     ]);
   });
 
@@ -323,8 +322,8 @@ describe("계획 모드: 컵 치우기", () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
       expect(r.plan.steps.map((s) => [s.kind, s.target, s.command ?? s.text])).toEqual([
-        ["go", "cabinet_1", "수납장으로 가 주세요"], ["pick", "cabinet_1", "냄비를 꺼내 주세요"], ["go", "sink_1", "싱크대로 가 주세요"], ["do", "sink_1", "냄비에 물을 받아 주세요"],
-        ["go", "induction_1", "인덕션으로 가 주세요"], ["place", "induction_1", "냄비를 인덕션에 올려 주세요"], ["do", "induction_1", "인덕션을 켜 주세요"],
+        ["go", "cabinet_1", "수납장으로 이동해 주세요"], ["pick", "cabinet_1", "냄비를 꺼내 주세요"], ["go", "sink_1", "싱크대로 이동해 주세요"], ["do", "sink_1", "냄비에 물을 받아 주세요"],
+        ["go", "induction_1", "인덕션으로 이동해 주세요"], ["place", "induction_1", "냄비를 인덕션에 올려 주세요"], ["do", "induction_1", "인덕션을 켜 주세요"],
         ["say", null, "물이 끓을 때까지 기다려요."], ["wait", null, null], ["do", "induction_1", "면과 스프를 넣어 주세요"], ["wait", null, null],
         ["do", "induction_1", "인덕션을 꺼 주세요"], ["say", null, "라면이 다 됐어요."],
       ]);
@@ -393,7 +392,7 @@ describe("코치: 전자레인지로 데우기 알려 주기(저절로 꺼지는
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.plan.steps.map((s) => [s.kind, s.label, s.command ?? s.text, s.until])).toEqual([
-      ["go", "전자레인지로 가기", "전자레인지로 가 주세요", { phone_near: MW }],
+      ["go", "전자레인지로 가기", "전자레인지로 이동해 주세요", { phone_near: MW }],
       ["do", "전자레인지 문 열기", "전자레인지 문을 열어 주세요", DOOR_OPEN],
       ["place", "그릇 내려놓기", "그릇을 전자레인지에 넣어 주세요", null],
       ["do", "전자레인지 문 닫기", "전자레인지 문을 닫아 주세요", { fixture: "microwave", room: "kitchen", facts: { open: "closed" } }],
@@ -584,9 +583,9 @@ describe("계획 모드: 행동 중 기다리기", () => {
     expect(r.phone).toEqual([]);
     expect((await r.hub.command("washer_1", { type: "stop" })).ok).toBe(true);
     r.t.onWorld();
-    expect(r.spoken()).toEqual(["세탁기로 가 주세요"]);
+    expect(r.spoken()).toEqual(["세탁기로 이동해 주세요"]);
     expect(r.t.waiting()).toBe(false);
-    for (const [i, text] of [[2, "세탁물을 꺼내 주세요"], [3, "건조기로 가 주세요"], [4, "세탁물을 건조기에 넣어 주세요"]] as const) {
+    for (const [i, text] of [[2, "세탁물을 꺼내 주세요"], [3, "건조기로 이동해 주세요"], [4, "세탁물을 건조기에 넣어 주세요"]] as const) {
       r.t.onAnswer("plan:pam-1", `plan:pam-1:${i}`, "done");
       expect(r.spoken().at(-1)).toBe(text);
     }
@@ -682,7 +681,7 @@ describe("계획 모드: 계획 검사", () => {
   it("사람 명령은 서버가 동작으로 만들고(모델 명령·이름은 쓰지 않는다), 대상·조건 낱말·시간·화면 글이 맞아야 한다", () => {
     const said = new PlanDraft(ctx());
     ok(said, 1, { ...go, label: "식탁 → 싱크대", command: "식탁으로 갈게요" });
-    expect(added(said)[0]).toMatchObject({ label: "식탁으로 가기", command: "식탁으로 가 주세요" });
+    expect(added(said)[0]).toMatchObject({ label: "식탁으로 가기", command: "식탁으로 이동해 주세요" });
     bad({ ...go, act: undefined }, /go에는 act가 있어야/);
     bad({ ...go, act: "들기" }, /go에는 act 들기를 쓰지 않습니다/);
     bad({ ...go, target: "table_9" }, /평면도 물건 id/);
@@ -769,7 +768,7 @@ describe("계획 모드: 계획 검사", () => {
     // object를 빼도 앞에서 집은 컵을 이어받아 글과 추적이 같은 컵이다
     const r = new PlanDraft(ctx()).submit({ steps: [go1, pick, go2, { ...place, object: undefined }] });
     expect(r).toMatchObject({ ok: true });
-    if (r.ok) expect(r.plan.steps[3]).toMatchObject({ object: "cup_1", label: "컵 내려놓기", command: "컵을 싱크대에 넣어 주세요" });
+    if (r.ok) expect(r.plan.steps[3]).toMatchObject({ object: "cup_1", label: "컵 내려놓기", command: "컵을 놓아 주세요" });
     // 다른 물건 이름(병)을 쓰면 글은 병·추적은 컵이 되므로 버린다(object를 쓰든 이어받든)
     for (const bad of [{ ...place, object: undefined, item: "병" }, { ...place, item: "병" }]) {
       expect(new PlanDraft(ctx()).submit({ steps: [go1, pick, go2, bad] }), JSON.stringify(bad)).toMatchObject({ ok: false, error: expect.stringMatching(/^4번 단계: .*item\(병\)이 물건 cup_1\(컵\)과 다릅니다/) });
@@ -796,7 +795,7 @@ describe("계획 모드: 계획 검사", () => {
       expect(r).toMatchObject({ ok: true });
       if (!r.ok) return;
       expect(r.plan.steps.map((s) => [s.kind, s.target, s.object, s.command])).toEqual([
-        ["go", "fridge_1", null, "냉장고로 가 주세요"], ["pick", "fridge_1", null, "물병을 꺼내 주세요"], ["go", "table_1", null, "식탁으로 가 주세요"], ["do", "cup_1", null, "컵에 물을 따라 주세요"],
+        ["go", "fridge_1", null, "냉장고로 이동해 주세요"], ["pick", "fridge_1", null, "물병을 꺼내 주세요"], ["go", "table_1", null, "식탁으로 이동해 주세요"], ["do", "cup_1", null, "컵에 물을 따라 주세요"],
       ]);
       expect(r.plan.steps[3]!.until).toEqual({ object: "cup_1", follow: true, facts: { contents: "has_contents" } });
       expect(r.plan.view.steps.map((s) => s.kind)).toEqual(["move", "act", "move", "act"]);
@@ -1009,7 +1008,7 @@ describe("계획 모드: 계획 검사", () => {
       expect(step({ kind: "wait", notice: "물 끓기", label: "전자레인지 기다리기", until: { elapsed_s: 5 }, timeout_s: 60 })).toMatchObject({ label: "물 끓기 기다리기" });
       // 사람 단계는 모델 글과 상관없이 서버 글이 나간다
       expect(step({ kind: "place", act: "올리기", item: "냄비", label: "냄비 올리기", target: "induction_1", command: "냄비를 올리고 인덕션을 켜 주세요", timeout_s: 120 })).toMatchObject({ label: "냄비 올리기", command: "냄비를 인덕션에 올려 주세요" });
-      expect(step({ kind: "go", act: "가기", label: "인덕션으로 가기", target: "induction_1", command: "인덕션으로 가서 켜 주세요", timeout_s: 120 })).toMatchObject({ command: "인덕션으로 가 주세요" });
+      expect(step({ kind: "go", act: "가기", label: "인덕션으로 가기", target: "induction_1", command: "인덕션으로 가서 켜 주세요", timeout_s: 120 })).toMatchObject({ command: "인덕션으로 이동해 주세요" });
       expect(step({ ...off, command: "인덕션을 켜 주세요" })).toMatchObject({ label: "인덕션 끄기", command: "인덕션을 꺼 주세요" });
       expect(step(on)).toMatchObject({ label: "인덕션 켜기", command: "인덕션을 켜 주세요" });
     });
@@ -1114,7 +1113,7 @@ describe("계획 모드: 경합·시간 한도", () => {
     ])];
     try {
       await r.decide(decision("세탁물 건조기로 옮기기"));
-      expect(r.spoken()).toEqual(["세탁기로 가 주세요"]);
+      expect(r.spoken()).toEqual(["세탁기로 이동해 주세요"]);
       llm.scripts["에어컨 켜기"] = () => [planCalls([{ kind: "device", label: "거실 에어컨 켜기", target: "ac_living", tool: "turn_on", timeout_s: 60 }])];
       r.t.onDecision({ ...decision("에어컨 켜기", "pam-2", 2), atMs: r.clock.t });
       r.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
@@ -1286,8 +1285,8 @@ describe("계획 모드: 실제 목련 집(twin/homes/mokryeon_180b)의 평면�
       label: "냉동고 문 열기", command: "냉동고 문을 열어 주세요", hand: { deviceId: "freezer_0c022ae2", to: "open" },
       until: { fixture: "refrigerator", room: "balcony_north", facts: { open: "open" } },
     });
-    expect(one(served(), go("bookcase_6b627971"))).toMatchObject({ label: "책장으로 가기", command: "책장으로 가 주세요" });
-    for (const id of ["wardrobe_0358a8fe", "wardrobe_dba14d56"]) expect(one(served(), go(id)), id).toMatchObject({ label: "옷장으로 가기", command: "옷장으로 가 주세요" });
+    expect(one(served(), go("bookcase_6b627971"))).toMatchObject({ label: "책장으로 가기", command: "책장으로 이동해 주세요" });
+    for (const id of ["wardrobe_0358a8fe", "wardrobe_dba14d56"]) expect(one(served(), go(id)), id).toMatchObject({ label: "옷장으로 가기", command: "옷장으로 이동해 주세요" });
   });
 
   it("카탈로그·배치 이름이 없으면 그 종류의 가전 이름으로 넘어간다. 부를 이름이 하나도 없으면 버린다(id를 폰 글에 쓰지 않는다)", () => {

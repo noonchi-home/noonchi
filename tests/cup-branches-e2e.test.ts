@@ -114,12 +114,12 @@ async function start(scene: Scene, approved: string[]) {
 }
 
 describe("컵 장면 갈래", () => {
-  it("빈 컵 + 마시던 사람이 떠남 → 컵 치우기: 실제 폰 첫 명령은 「식탁으로 가 주세요」", async () => {
+  it("빈 컵 + 마시던 사람이 떠남 → 컵 치우기: 실제 폰 첫 명령은 「식탁으로 이동해 주세요」", async () => {
     const scene: Scene = { dets: [PERSON, CUP], facts: { person: ["sitting", "drinking"], cup: ["on_table", "empty"] } };
     const s = await start(scene, ["컵 치우기"]);
     await s.leaveAfterDrinking(scene);
     await s.pump(() => s.spoken().length > 0);
-    expect(s.spoken()[0]).toMatchObject({ text: "식탁으로 가 주세요", kind: "go" });
+    expect(s.spoken()[0]).toMatchObject({ text: "식탁으로 이동해 주세요", kind: "go" });
     // 컵 치우기는 내용물과 상관없이 바로 첫 명령을 낸다. 내용물은 그 뒤에도 비전으로 계속 확정된다
     await s.pump(async () => (await s.history("world")).some((r) => r.text === "컵 cup_1 비어 있음"));
     expect((await s.history("decision")).map((r) => r.text)).toContain("컵 치우기");
@@ -131,12 +131,12 @@ describe("컵 장면 갈래", () => {
     expect(((rounds.at(-1)!.data as { steps: { kind: string }[] }).steps).map((x) => x.kind)).toEqual(["go", "pick", "go", "place"]);
   }, 60_000);
 
-  it("물이 남은 컵 + 마시던 사람이 떠남 → 컵 치우기(컵을 두고 떠나면 치우는 습관, 내용물과 상관없음): 실제 폰 첫 명령은 「식탁으로 가 주세요」", async () => {
+  it("물이 남은 컵 + 마시던 사람이 떠남 → 컵 치우기(컵을 두고 떠나면 치우는 습관, 내용물과 상관없음): 실제 폰 첫 명령은 「식탁으로 이동해 주세요」", async () => {
     const scene: Scene = { dets: [PERSON, CUP], facts: { person: ["sitting", "drinking"], cup: ["on_table", "has_contents"] } };
     const s = await start(scene, ["컵 치우기"]);
     await s.leaveAfterDrinking(scene);
     await s.pump(() => s.spoken().length > 0);
-    expect(s.spoken()[0]).toMatchObject({ text: "식탁으로 가 주세요", kind: "go" });
+    expect(s.spoken()[0]).toMatchObject({ text: "식탁으로 이동해 주세요", kind: "go" });
     // 컵 치우기는 내용물과 상관없이 바로 첫 명령을 낸다. 내용물은 그 뒤에도 비전으로 계속 확정된다
     await s.pump(async () => (await s.history("world")).some((r) => r.text === "컵 cup_1 내용물 있음"));
     const decisions = (await s.history("decision")).map((r) => r.text);
@@ -149,8 +149,8 @@ describe("컵 장면 갈래", () => {
   it("사람이 먹는 중 + 빈 컵 → 컵에 물 채워 주기: 네 명령이 차례로 오고, 병 집기는 병이 손에 있음으로 보일 때, 따르기는 컵이 내용물 있음일 때 「완료」 없이 넘어가 계획이 끝난다. PAM에는 사진이 가지 않는다", async () => {
     const scene: Scene = { dets: [PERSON, CUP], facts: { person: ["sitting", "eating"], cup: ["on_table", "empty"] } };
     const s = await start(scene, ["컵에 물 채워 주기"]);
-    await s.pump(() => !!s.said("냉장고로 가 주세요"));
-    const first = s.said("냉장고로 가 주세요")!;
+    await s.pump(() => !!s.said("냉장고로 이동해 주세요"));
+    const first = s.said("냉장고로 이동해 주세요")!;
     const planId = first.id as string;
     expect(first).toMatchObject({ step: `${planId}:1`, kind: "go", choices: [{ id: "done", label: "완료" }] });
     s.answer(first);
@@ -159,12 +159,12 @@ describe("컵 장면 갈래", () => {
     // 사람이 무엇인가 들고 있다는 답만으로는(든 것을 모름) 병 집기를 넘기지 않는다
     scene.facts = { ...scene.facts, person: ["sitting", "eating", "holding_object"] };
     await s.hold(2500);
-    expect(s.spoken().map((m) => m.text)).toEqual(["냉장고로 가 주세요", "물병을 꺼내 주세요"]);
+    expect(s.spoken().map((m) => m.text)).toEqual(["냉장고로 이동해 주세요", "물병을 꺼내 주세요"]);
     // 병이 보이고 손에 있음이면 넘어간다
     scene.dets = [PERSON, CUP, BOTTLE];
     scene.facts = { ...scene.facts, bottle: ["in_hand"] };
-    await s.pump(() => !!s.said("식탁으로 가 주세요"));
-    const back = s.said("식탁으로 가 주세요")!;
+    await s.pump(() => !!s.said("식탁으로 이동해 주세요"));
+    const back = s.said("식탁으로 이동해 주세요")!;
     expect(back).toMatchObject({ step: `${planId}:3`, kind: "go" });
     s.answer(back);
     await s.pump(() => !!s.said("컵에 물을 따라 주세요"));
@@ -175,12 +175,12 @@ describe("컵 장면 갈래", () => {
     await s.pump(async () => (await s.history("execution")).some((r) => r.subject === planId && r.text === "완료"));
     // 계획을 마치면 실제 폰 명령 줄에 완료 문장(단계 종류 없음)
     await s.pump(() => !!s.said(SAY_TEXT.done("컵에 물 채워 주기")));
-    expect(s.spoken().map((m) => [m.text, m.kind])).toEqual([["냉장고로 가 주세요", "go"], ["물병을 꺼내 주세요", "pick"], ["식탁으로 가 주세요", "go"], ["컵에 물을 따라 주세요", "do"], [SAY_TEXT.done("컵에 물 채워 주기"), undefined]]);
+    expect(s.spoken().map((m) => [m.text, m.kind])).toEqual([["냉장고로 이동해 주세요", "go"], ["물병을 꺼내 주세요", "pick"], ["식탁으로 이동해 주세요", "go"], ["컵에 물을 따라 주세요", "do"], [SAY_TEXT.done("컵에 물 채워 주기"), undefined]]);
     const rows = await s.history("decision,execution,feedback");
     expect(rows.filter((r) => r.kind === "execution" && r.subject === planId).sort((a, b) => a.id - b.id).map((r) => r.text)).toEqual(["판단", "계획", "실행 중", "완료"]);
     expect(rows.find((r) => r.kind === "decision" && `plan:${r.subject}` === planId)!.text).toBe("컵에 물 채워 주기");
     // 누른 「완료」는 이동 둘뿐이다
-    expect(rows.filter((r) => r.kind === "feedback").map((r) => r.text).sort()).toEqual(["완료 · 부탁: 냉장고로 가 주세요", "완료 · 부탁: 식탁으로 가 주세요"]);
+    expect(rows.filter((r) => r.kind === "feedback").map((r) => r.text).sort()).toEqual(["완료 · 부탁: 냉장고로 이동해 주세요", "완료 · 부탁: 식탁으로 이동해 주세요"]);
     // 대시보드: 계획 화면 단계와 생각 말풍선 자료(상태 drinking), 말풍선 카드는 단계 이름을 부탁했다고 한다
     const plan = s.dash.filter((m) => m.type === "plan" && m.plan?.id === planId).map((m) => m.plan);
     expect(plan[0]).toMatchObject({ goal: "컵에 물 채워 주기", source: "brain", dryRun: true });

@@ -56,7 +56,7 @@ export function cupSteps(ids: { table: string; sink: string; cup: string; basin?
 
 /** 채워 주기 글(시험 대본이 쓰는 명령·단계 이름). 음료마다 꺼낼 것 이름이 다르다. */
 export const FILL_TEXT = {
-  goFridge: { label: "냉장고로 가기", command: "냉장고로 가 주세요" },
+  goFridge: { label: "냉장고로 가기", command: "냉장고로 이동해 주세요" },
   pick: { 물: { label: "물병 꺼내기", command: "물병을 꺼내 주세요" }, 콜라: { label: "콜라 꺼내기", command: "콜라를 꺼내 주세요" } },
   goBack: (place: string) => ({ label: `${josa(place, "으로/로")} 가기`, command: `${josa(place, "으로/로")} 가 주세요` }),
   pour: { 물: { label: "컵에 물 따르기", command: "컵에 물을 따라 주세요" }, 콜라: { label: "컵에 콜라 따르기", command: "컵에 콜라를 따라 주세요" } },

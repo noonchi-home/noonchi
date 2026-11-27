@@ -112,7 +112,7 @@ async function toPlaceStall(t: Awaited<ReturnType<typeof setup>>, cropFrom = 800
     expect(t.tracker.onAnswer(cmd.planId, cmd.stepId, "done")).toBe(true);
   }
   const place = t.tracker.openCommand()!;
-  expect(place).toMatchObject({ stepId: "plan:pam-1:4", text: "컵을 싱크대에 넣어 주세요" });
+  expect(place).toMatchObject({ stepId: "plan:pam-1:4", text: "컵을 놓아 주세요" });
   const stepAt = t.clock.now();
   t.dets.full = [];
   for (let at = 8000; at <= 14000; at += 2000) {

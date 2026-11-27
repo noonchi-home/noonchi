@@ -131,8 +131,8 @@ async function cooking() {
 /** 「라면 끓이는 법 알려 줘」로 시작해 n번 단계 명령이 뜰 때까지 앞 단계를 「완료」로 넘긴다. 계획 id를 돌려준다. */
 async function toStep(s: Awaited<ReturnType<typeof start>>, n: number): Promise<string> {
   s.say(ASK_RAMEN);
-  await s.pump(() => !!s.said("수납장으로 가 주세요"), "첫 명령");
-  const planId = s.said("수납장으로 가 주세요")!.id as string;
+  await s.pump(() => !!s.said("수납장으로 이동해 주세요"), "첫 명령");
+  const planId = s.said("수납장으로 이동해 주세요")!.id as string;
   for (let k = 1; k < n; k++) {
     await s.pump(() => s.commands().some((m) => m.step === `${planId}:${k}`), `${k}번 명령`);
     s.answer({ id: planId, step: `${planId}:${k}` });
@@ -148,8 +148,8 @@ describe("코치 모드: 라면 끓이기 알려 주기", () => {
     s.say(ASK_RAMEN);
     await s.pump(() => s.replies().length > 0, "말의 답");
     expect(s.replies()[0]).toMatchObject({ type: "reply", text: "" });
-    await s.pump(() => !!s.said("수납장으로 가 주세요"), "첫 명령");
-    const first = s.said("수납장으로 가 주세요")!;
+    await s.pump(() => !!s.said("수납장으로 이동해 주세요"), "첫 명령");
+    const first = s.said("수납장으로 이동해 주세요")!;
     const planId = first.id as string;
     expect(first).toMatchObject({ step: `${planId}:1`, kind: "go", choices: [{ id: "done", label: "완료" }] });
     // 평소 눈치 모드에서 사람이 말했으니 PAM 목록에 코치 행동도 있고, PAM이 고른 코치 행동으로 코치 모드가 된다(src/act/mode.ts)
@@ -166,7 +166,7 @@ describe("코치 모드: 라면 끓이기 알려 주기", () => {
     await s.pump(() => !!s.said("냄비를 꺼내 주세요"), "2번");
     s.scene.dets = [PERSON];
     s.scene.facts = { person: ["standing", "holding_object"] };
-    await s.pump(() => !!s.said("싱크대로 가 주세요"), "3번(비전으로 넘어감)");
+    await s.pump(() => !!s.said("싱크대로 이동해 주세요"), "3번(비전으로 넘어감)");
     s.say("다 했어");
     await s.pump(() => !!s.said("냄비에 물을 받아 주세요"), "4번(말로 넘어감)");
     const fill = s.said("냄비에 물을 받아 주세요")!;

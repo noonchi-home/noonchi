@@ -12,6 +12,13 @@ const CLEAR = "컵 치우기";
 type Fsm = { from: string | null; to: string | null; on: string | null; action: string | null; next_index: number };
 type DecisionData = { fsm?: Fsm | null; goal?: true; action?: string | null; memory_version?: number; status?: string } | null;
 
+/** 그 판본 기억에서 마시는 중 → 컵 치우기 화살표의 컵 습관 규칙(목표가 고른 판단은 화살표가 없어 판본으로 찾는다). 없으면 null. */
+function goalRule(db: HistoryDb, version: number): LeaveChoice["rule"] {
+  const memory = db.memoryVersion(version)?.memory as { states?: { id: string; next: { to: string; on: string; action?: string }[] }[] } | undefined;
+  const edge = memory?.states?.find((s) => s.id === "drinking")?.next.find((e) => e.action === CLEAR);
+  return edge ? cupRuleOf("drinking", { to: edge.to, on: edge.on, action: edge.action ?? null }) : null;
+}
+
 /** 그날(시스템 날) 첫 cup_left 뒤 첫 선택. 컵 떠남이 없으면 null. */
 export function leaveChoice(db: HistoryDb, day: string): LeaveChoice | null {
   const events = db.cupEvents(day, day);
@@ -24,12 +31,17 @@ export function leaveChoice(db: HistoryDb, day: string): LeaveChoice | null {
   for (const r of rows) {
     const d = r.data as DecisionData;
     if (r.kind === "goal") {
-      // 판단 없이 미리 세운 목표가 확인 중이 됨: 다음 활동 관찰
-      if (d?.status === "checking") { first = "observe"; break; }
+      // 판단 없이 미리 세운 목표가 확인 중이 됨: 다음 활동 관찰(확인하는 목표는 자리에 없음 → 다른 활동 화살표, 사용 뒤 정리)
+      if (d?.status === "checking") { first = "observe"; rule = "cup_after_next"; break; }
       continue;
     }
-    // 미리 세운 목표의 트리거로 본 화살표 없는 답(goal): 줄 글이 컵 치우기면 컵 정리 시작
-    if (d?.goal && r.text === CLEAR) { first = "clear"; version = d.memory_version ?? null; break; }
+    // 미리 세운 목표의 트리거로 본 화살표 없는 답(goal): 줄 글이 컵 치우기면 컵 정리 시작. 규칙은 그 판본의 마시는 중 컵 치우기 화살표
+    if (d?.goal && r.text === CLEAR) {
+      first = "clear";
+      version = d.memory_version ?? null;
+      rule = version === null ? null : goalRule(db, version);
+      break;
+    }
     const f = d?.fsm;
     if (!f || f.from !== "drinking" || f.next_index < 0) continue;
     rule = cupRuleOf(f.from, f);
