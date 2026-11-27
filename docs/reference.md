@@ -33,6 +33,7 @@ The Agent Trace lists activities oldest first, so the newest activity is at the 
 | `HISTORY_TZ_MINUTES`, `REFLECT_AT` | `540`, `23:30` | Local day boundary and scheduled reflection time. |
 | `FINISH_DAY` | Off | `1` adds a finish-day button to the dashboard settings dialog. It reflects on today and moves the system day forward by one; the clock time stays (`day_skips`). Works in test and live mode. No undo: start a new demo folder. |
 | `KEEP_HEARD_TEXT` | Off | Controls retention of speech text. |
+| `VOICE_REQUESTS` | Off | `1` sends phone speech that is not an answer to the shown command, question or approval to the decision input and the dialog agent. Off drops that speech with an empty reply. |
 | `PHONE_VIDEO_DIR` | Repository `runtime/videos` | Source directory for phone video mode. Compose sets it to `/data/videos`. |
 | `HUB`, `MATTER_TRANSPORT` | `matter`, `network` | Device hub and Matter transport. Compose uses local transport. |
 | `THINQ_TOKEN` | Unset | Credentials for live appliances. Additional ThinQ settings control region, polling and readback. |

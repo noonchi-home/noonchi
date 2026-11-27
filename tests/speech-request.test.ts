@@ -63,7 +63,7 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
   // PAM은 늘 화살표 없음(지금 상태 그대로): 기억에 없는 부탁은 PAM으로는 막힌다
   pam = await startFakePamLlm({ predict: (v) => ({ observation: "o", reasoning: "r", state: v.last_state ?? "watching_tv", from: null, next_index: -1 }) });
   srv = await startServer({
-    env: { HUB: "memory", PORT: "0", HOME_ID: o.home ?? "mokryeon_180b", RUNTIME_DIR: o.runtimeDir ?? mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
+    env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", HOME_ID: o.home ?? "mokryeon_180b", RUNTIME_DIR: o.runtimeDir ?? mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
       BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
     brain: { detector: new ScriptedDetector(() => dets) }, log: () => {},
   });

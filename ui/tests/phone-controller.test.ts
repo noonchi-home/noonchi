@@ -314,6 +314,15 @@ describe("말의 at: 말할 때 떠 있던 명령과 승인 대기", () => {
     expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "불 꺼 줘", at: { kind: "none", pending: [] } });
   });
 
+  it("들은 말을 화면 답 줄에 띄우지 않는다(늘 듣는 폰이 잡은 TV 소리가 「생각 중」으로 뜨지 않게)", async () => {
+    vi.useFakeTimers();
+    const { c, sent, startAr } = make();
+    await startAr();
+    rec().hear("오늘 저녁 뉴스입니다");
+    expect(sent().filter((m) => m.type === "say").at(-1)).toMatchObject({ text: "오늘 저녁 뉴스입니다" });
+    expect(c.view().reply).toBeNull();
+  });
+
   it("승인 대기 목록에 보인 token들을 싣는다: AR 엄지 자리는 맨 앞 대기 하나, 처음 화면(글 입력)은 보인 대기 전부", async () => {
     vi.useFakeTimers();
     const { c, ws, sent, startAr } = make();
