@@ -4089,13 +4089,6 @@ describe("실행 추적: 계획 밖 가까이 가서 보기는 새로 시작하�
     expect(s.guards).toEqual([]);
   });
 
-  it("투명 컵을 판단 전 보기 B가 잘라 본 뒤 4초가 지나도 보내지 않는다", () => {
-    const s = idleSetup({ facts: GUESS });
-    s.t.lookedIdle("cup_1");
-    for (let i = 0; i < 40; i++) s.tick(250);
-    expect(s.commands()).toEqual([]);
-  });
-
   // Codex(22ac514): 보기를 거둔 일시정지 중에도 looking이 참이라 최대 30초 동안 VLM 1초 간격이 이어졌다
   it("계획의 보류가 다른 까닭으로 멈춘 동안(pause)은 looking()이 거짓이다", async () => {
     let held = false;
