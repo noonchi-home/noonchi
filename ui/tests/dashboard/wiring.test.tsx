@@ -9,6 +9,12 @@ import { timelineLast } from "../../src/dashboard/timeline";
 import { branchDecision, COACH, PLAN } from "./fixtures";
 import { planAt as testPlanAt } from "./fixtures";
 
+const dashboardTestWorld = () => ({ at_ms: 950, frame_ms: 950, vlm_missing: 0, yolo_missing: 0,
+  eye: null, fixtures: [], devices: [], objects: [{ id: "cup_1", cls: "cup", label: "컵",
+    visible: true, status: "seen", surface: "table", position: [8, 0.8, 4], room: "living", last_seen_ms: 950, since_ms: 950, facts: {} }],
+  person: { visible: true, since_ms: 950, last_seen_ms: 950,
+    count: 1, position: [8, 4], position_ms: 950, room: "living", room_label: "거실", near: [], holding: [], facts: {}, answered_ms: null },
+}) as unknown as Extract<ServerMessage, { type: "world" }>["world"];
 const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
   frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
     mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
@@ -207,6 +213,16 @@ describe("대시보드 자료 연결", () => {
     expect(phonePane().querySelector("canvas[data-masks]")).not.toBeNull();
     expect([...phonePane().querySelectorAll("[data-detection-label]")].map((t) => t.textContent)).toEqual(["컵"]);
     expect(phonePane().querySelector('[data-detection], [data-slot="bounding-box"]')).toBeNull();
+  });
+
+  it("World State 사람 사실을 Vision 영상 위 관찰 키워드 칩으로 띄우고, 사람이 안 보이면 칩을 지운다", async () => {
+    await mount(true);
+    const world = dashboardTestWorld();
+    send([{ type: "world", world }]);
+    const chips = () => [...phonePane().querySelectorAll("[data-video] [data-keyword]")].map((c) => c.textContent);
+    expect(chips()).toEqual(["장소 · 거실", "자세 · 앉아 있음", "행동 · 마시는 중"]);
+    send([{ type: "world", world: { ...world, at_ms: world.at_ms + 1, person: { ...world.person, visible: false } } }]);
+    expect(chips()).toEqual([]);
   });
 
   it("실제 폰 명령을 영상 위 고정 줄에 한 번만 띄우고, 해제하면 글만 지운다", async () => {
