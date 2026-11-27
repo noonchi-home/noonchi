@@ -51,7 +51,7 @@ const OUTPUT = {
   device_ack: "가전 응답 확인", approval_needed: "확인 대기",
   person_seen: "사용자 관찰", person_not_seen: "시야에서 사용자 미확인", person_room_changed: "사용자 방 변화 확인", changed: "상태 변화 확인",
   remote_signal_sent: "신호 보냄", remote_key_pressed: "단추 누름 확인",
-  viewer_left: "자리 떠남", seat_empty: "비어 있음", screen_on: "화면 켜짐",
+  viewer_left: "자리 떠남", seat_empty: "비어 있음", screen_on: "화면 켜짐", user_off: "사용자가 끔", user_on: "사용자가 켬",
 } satisfies Record<TraceOutput, string>;
 
 /** refs가 빈 관찰 줄. 부를 때마다 새 활동이 되지 않게 한 지켜보기 활동에 모은다. */

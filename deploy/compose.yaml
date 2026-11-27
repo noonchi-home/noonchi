@@ -95,6 +95,7 @@ services:
       PAM_TIMEOUT_MS:
       PAM_TRIGGER:
       SCENARIO_EDGES:
+      VOICE_REQUESTS:
       PAM_MIN_GAP_MS:
       PAM_PERIOD_MS:
       PAM_LIVE_MS:

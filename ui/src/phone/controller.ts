@@ -479,7 +479,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     if (!t) return;
     // 시작 위치 맞추기 중 「여기서 시작」은 단추와 같다(에이전트로 보내지 않는다)
     if (store.get().setup === "start" && isStartWord(t)) return actions.confirmStart();
-    set((v) => ({ ...v, reply: `🎙 "${t}" … 생각 중` }));
+    // 들은 말을 화면에 띄우지 않는다: 늘 듣는 폰은 TV 소리도 문장으로 잡고, 서버는 명령의 답이 아닌 말을 버린다(빈 답)
     if (!link.send({ type: "say", text: t, at })) set((v) => ({ ...v, reply: "서버와 연결이 끊겼어요. 잠시 뒤 다시 말해 주세요." }));
   }
 

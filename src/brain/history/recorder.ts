@@ -10,8 +10,9 @@ import { becameKey, deviceText } from "../../world/index.js";
 import type { HistoryDb } from "./db.js";
 import { DECISION_TEXT, MODE_TEXT, PLAN_STATUS_TEXT } from "./labels.js";
 
-/** 가전 상태와 함께 오는 것: initial이면 처음 알린 상태(적지 않고 기억만), label은 기록 글에 쓸 가전 이름, kind는 사건 글(세탁 멈춤)을 고를 가전 종류. */
-export interface DeviceNote { initial?: boolean; label?: string; kind?: string }
+/** 가전 상태와 함께 오는 것: initial이면 처음 알린 상태(적지 않고 기억만), label은 기록 글에 쓸 가전 이름, kind는 사건 글(세탁 멈춤)을 고를 가전 종류.
+ *  by: TV 전원을 바꾼 쪽(resident 사람이 리모컨 전원 단추를 누름 · noonchi 우리 명령, src/server/home/devices.ts powerBy), commandId: 그 우리 명령 id. 전원 줄에만 싣는다. */
+export interface DeviceNote { initial?: boolean; label?: string; kind?: string; by?: "resident" | "noonchi"; commandId?: string }
 
 export interface RecorderSources {
   onDevice(cb: (s: DeviceState, note?: DeviceNote) => void): () => void;
@@ -47,8 +48,11 @@ export function deviceRecorder(db: HistoryDb, now: () => number): (s: DeviceStat
       const label = note?.label ?? s.id;
       // 카메라로 본 값이 상태가 된 속성은 「카메라로 봄」을 붙인다
       const seen = !!s.vision?.applied && attr in s.vision.twin && Object.is(s.vision.twin[attr], to);
-      const text = key ? (seen ? CHANGE_TEXT.deviceSeen : CHANGE_TEXT.device)(label, deviceText(note?.kind ?? "", key).became) : CHANGE_TEXT.deviceAttr(label, attr, to);
-      db.add("device", at, text, { subject: s.id, data: { attr, from, to, ...(seen ? { vision: true } : {}) } });
+      const by = attr === "power" ? note?.by : undefined;
+      const text = key && by ? CHANGE_TEXT.deviceBy(label, deviceText(note?.kind ?? "", key).became, by, to)
+        : key ? (seen ? CHANGE_TEXT.deviceSeen : CHANGE_TEXT.device)(label, deviceText(note?.kind ?? "", key).became) : CHANGE_TEXT.deviceAttr(label, attr, to);
+      db.add("device", at, text, { subject: s.id, data: { attr, from, to, ...(seen ? { vision: true } : {}),
+        ...(by ? { by } : {}), ...(by && note?.commandId ? { command_id: note.commandId } : {}) } });
     }
   };
 }
