@@ -23,12 +23,8 @@ export interface PaneEdge { key: string; from: string; to: string; line: PaneLin
 export interface FsmPaneState { step: string; states: string[]; edges: PaneEdge[]; outcomes?: OutcomeView }
 export interface ReflectionMoment { step: ReflectionStep; focus: Bounds | null; rooms: string[]; marks: ReflectionMark[]; pane: FsmPaneState; holdMs: number; outcomes?: OutcomeView }
 
-/** 습관 검사 칸(W1-4·W1-12가 계약에 더함): 규칙 id, 그날 발생이 있는가, 발생마다 결과. 칸이 없는 옛 자료는 그날 것으로 본다. */
-type HabitCheck = Omit<ReflectionCheck, "moments"> & {
-  rule?: "cup_leave_clear" | "cup_after_next" | "tv_off_after_watch"; today?: boolean;
-  moments: (CheckMoment & { outcome?: "put_away" | "reused" | "missed" | "stayed" | "assistance" })[];
-};
-const todayOf = (c: HabitCheck) => c.today ?? true;
+/** 그날 발생이 있는 검사인가(today). 칸이 없는 옛 자료는 그날 것으로 본다. */
+const todayOf = (c: ReflectionCheck) => c.today ?? true;
 /** 트윈 자리: 방 모양, 식탁·싱크대(트윈 좌표와 그림 위 자리). 모르면 null. */
 export interface ReflectionPlace { shapes: RoomShape[]; table: { at: Vec3; px: Px } | null; sink: { at: Vec3; px: Px } | null; tv: { at: Vec3; px: Px } | null }
 
@@ -111,7 +107,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   const pane = (step: string, edges: PaneEdge[]): FsmPaneState => ({ step, states: [...states], edges: edges.map((e) => ({ ...e, chips: [...e.chips] })) });
 
   // 트윈: 고른 검사(그날 발생이 있는 것 가운데 통과한 것, 없으면 첫 것)가 컵 치우기일 때만 식탁·싱크대에 맞추고 표시한다
-  const today = (d.checks as HabitCheck[]).filter(todayOf);
+  const today = d.checks.filter(todayOf);
   const pick = today.find((c) => c.passed) ?? today[0] ?? null;
   // 컵 습관 「일어나면 바로 정리」 검사(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
   const cupLeave = today.find((c) => c.rule === "cup_leave_clear") ?? null;
@@ -228,7 +224,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
       const x = checkOf(c);
       if (learnedOf(c) && d.after) return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [c.action, RW.from(md(d.after.applies_day))] }];
       // TV 습관은 행동 없는 시청 종료 화살표로 FSM에 들어간다(「TV 끄기」는 FSM 행동이 아니다): 그 화살표에 관찰한 습관 칩
-      if (x?.passed && (x as HabitCheck).rule === "tv_off_after_watch" && d.after) {
+      if (x?.passed && x.rule === "tv_off_after_watch" && d.after) {
         return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [RW.tv.habit, RW.from(md(d.after.applies_day))] }];
       }
       if (x?.passed) return [];
