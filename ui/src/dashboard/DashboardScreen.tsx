@@ -22,7 +22,7 @@ import { WORDS } from "./words";
 import { bentoLayout, reflectionLayout, sceneLayout } from "./bento-layout";
 import { FsmPane } from "./FsmPane";
 import type { Keywords } from "./KeywordChips";
-import type { LeaveCompareView } from "./LeaveCompareDialog";
+import type { LeaveCompare } from "../../../src/contract/leave.ts";
 import type { CompareDays } from "./SettingsDialog";
 import type { FsmPaneState } from "./reflection";
 import { RW } from "./reflection-words";
@@ -80,7 +80,7 @@ export interface ScreenProps {
   /** 판단 비교에 고를 날(설정 창 줄). null이면 그 줄이 없다. */
   compare: CompareDays | null;
   /** 고른 날부터 오늘까지 판단 비교를 받는다. null이면 그 줄이 없다. */
-  onCompare: ((from: string) => Promise<LeaveCompareView | null>) | null;
+  onCompare: ((from: string) => Promise<LeaveCompare | null>) | null;
 }
 
 const NO_TRACE: readonly TraceRow[] = [];

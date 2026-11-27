@@ -2,24 +2,12 @@
 import { DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "../components/ui/item";
 import { Status } from "../components/ui/status";
+import type { LeaveChoice, LeaveCompare } from "../../../src/contract/leave.ts";
 import { RW } from "./reflection-words";
-
-/** 판단 비교 자료(GET /api/leave-compare, W1-13 계획 꼴). W1-13이 src/contract/leave.ts에 두면 그 타입으로 바꾼다. */
-export type LeaveFirst = "clear" | "observe" | "ask" | "none";
-export interface LeaveChoiceView {
-  day: string; at_ms: number; first: LeaveFirst; rule: "cup_leave_clear" | "cup_after_next" | null;
-  version: number | null; since_day: string | null; outcome: "put_away" | "reused" | "missed" | "stayed" | "assistance" | null;
-}
-export interface LeaveCompareView {
-  ok: true; from: LeaveChoiceView | null; to: LeaveChoiceView | null;
-  added: { day: string; at: string; outcome: "reused" | "missed" }[]; changed_on: string | null;
-  /** 컵 떠남이 있는 시스템 날(날 고르기). */
-  days: string[];
-}
 
 const ADDED = { missed: RW.cup.missed, reused: RW.cup.again } as const;
 
-function Side({ c }: { c: LeaveChoiceView | null }) {
+function Side({ c }: { c: LeaveChoice | null }) {
   if (!c) return <Item size="sm" variant="outline"><ItemContent><ItemDescription>{RW.compare.none}</ItemDescription></ItemContent></Item>;
   return (
     <Item size="sm" variant="outline">
@@ -32,7 +20,7 @@ function Side({ c }: { c: LeaveChoiceView | null }) {
   );
 }
 
-export function LeaveCompareDialog({ data }: { data: LeaveCompareView }) {
+export function LeaveCompareDialog({ data }: { data: LeaveCompare }) {
   return (
     <DialogContent aria-describedby={undefined} className="sm:max-w-[720px]">
       <DialogHeader><DialogTitle>{RW.compare.title}</DialogTitle></DialogHeader>

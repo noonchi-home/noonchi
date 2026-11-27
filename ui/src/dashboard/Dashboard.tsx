@@ -32,7 +32,7 @@ import { usePhoneCommand } from "./use-phone-command";
 import { api } from "../lib/api";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
-import type { LeaveCompareView } from "./LeaveCompareDialog";
+import type { LeaveCompare } from "../../../src/contract/leave.ts";
 import type { CompareDays } from "./SettingsDialog";
 import { personKeywords } from "../../../src/world/browser.ts";
 
@@ -336,14 +336,14 @@ export function Dashboard() {
   useEffect(() => {
     if (!scene || !today) return;
     let live = true;
-    api<LeaveCompareView>(`/api/leave-compare?to=${encodeURIComponent(today)}`).then((r) => {
+    api<LeaveCompare>(`/api/leave-compare?to=${encodeURIComponent(today)}`).then((r) => {
       if (live && r.ok && r.json?.ok) setCompare({ days: r.json.days, first: r.json.from?.day ?? null });
     }, () => {});
     return () => { live = false; };
   }, [scene, today]);
   const onCompare = useCallback(async (from: string) => {
     if (!today) return null;
-    const r = await api<LeaveCompareView>(`/api/leave-compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(today)}`).catch(() => null);
+    const r = await api<LeaveCompare>(`/api/leave-compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(today)}`).catch(() => null);
     return r?.ok && r.json?.ok ? r.json : null;
   }, [today]);
   const plan = isOpen(dash.plan) && (!scene || !awaitingHello) ? dash.plan : null;
