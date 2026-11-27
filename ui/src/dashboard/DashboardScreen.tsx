@@ -22,6 +22,8 @@ import { WORDS } from "./words";
 import { bentoLayout, reflectionLayout, sceneLayout } from "./bento-layout";
 import { FsmPane } from "./FsmPane";
 import type { Keywords } from "./KeywordChips";
+import type { LeaveCompareView } from "./LeaveCompareDialog";
+import type { CompareDays } from "./SettingsDialog";
 import type { FsmPaneState } from "./reflection";
 import { RW } from "./reflection-words";
 
@@ -75,6 +77,10 @@ export interface ScreenProps {
   learning: boolean;
   /** 관찰 학습 켜기·끄기(설정 창 줄). null이면 그 줄이 없다. */
   onLearning: ((on: boolean) => void) | null;
+  /** 판단 비교에 고를 날(설정 창 줄). null이면 그 줄이 없다. */
+  compare: CompareDays | null;
+  /** 고른 날부터 오늘까지 판단 비교를 받는다. null이면 그 줄이 없다. */
+  onCompare: ((from: string) => Promise<LeaveCompareView | null>) | null;
 }
 
 const NO_TRACE: readonly TraceRow[] = [];
@@ -111,7 +117,7 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
 export function DashboardScreen({ index, plan, step, robotKnown, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning }: ScreenProps) {
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -156,7 +162,7 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
           {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
         </ScenePanel>
         <Dialog open={settings} onOpenChange={setSettings}>
-          <SettingsDialog hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} />
+          <SettingsDialog hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} compare={compare} onCompare={onCompare ?? undefined} />
         </Dialog>
       </main>
     );
