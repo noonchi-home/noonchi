@@ -1,36 +1,19 @@
 // 밤 흐름(src/brain/history/night.ts): 덩어리 기록 → 반성(후보 FSM) → 검사 → 시각 찾기(모르는 것만) → 채택 검사 → 로봇 FSM → 한 트랜잭션 저장.
 // 셈하기: 「치워 주세요」 답은 따라온 것, 「그대로 둬요」 답은 안 보였어도 본 것(따라오지 않음), 로봇이 그 일을 한 구간은 못 봄.
 // 가짜 PAM LLM(같은 주소 자리)이 덩어리·반성·뜻 검사·시각 찾기에 답한다. 시각은 서울 시간대 HH:MM:SS.
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
-import { candidateFsmOf } from "../src/brain/pam/adopt.js";
 import { HistoryDb } from "../src/brain/history/db.js";
 import { answerActions, answerTimes, robotSpans, runNight, type NightResult } from "../src/brain/history/night.js";
 import { memoryForDay } from "../src/brain/history/reflect.js";
 import { recordBrainLog } from "../src/brain/history/recorder.js";
-import type { CandidateFsm } from "../src/contract/pam.js";
-import { pamClientFor, startFakePamLlm, type ChunkView, type MarkView } from "./helpers/pam.js";
+import { pamClientFor, startFakePamLlm, type MarkView } from "./helpers/pam.js";
+import { CANDIDATES_ASK_THEN_CLEAR, LEAVE_ON, markLeaveAt, oneChunkPerLine, tmp } from "./helpers/night-fakes.js";
 
-const LEAVE_ON = "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.";
 const t = (s: string) => { const [h, m, x] = s.split(":").map(Number); return h! * 3600 + m! * 60 + x!; };
 const at = (day: string, time: string) => Date.parse(`${day}T${time}+09:00`);
-const tmp = () => mkdtempSync(join(tmpdir(), "night-"));
-/** 후보 FSM: seed 모양 + 마시는 중에서 떠나는 컵 치우기 후보 하나(seed 묻기 화살표와 같은 on). */
-const CANDIDATES_ASK_THEN_CLEAR: CandidateFsm = (() => {
-  const c = candidateFsmOf(CUP_FSM_MEMORY);
-  c.states.find((s) => s.id === "drinking")!.rules.push({ to: "*", action: "컵 치우기", candidates: [{ on: LEAVE_ON }] });
-  return c;
-})();
-/** 덩어리: 기록 줄마다 한 덩어리. */
-const oneChunkPerLine = (v: ChunkView) => ({ chunks: v.lines.map((l) => ({ start: l.substring(0, 8), end: l.substring(0, 8), text: l.substring(11) })) });
-/** 시각 찾기: 물은 후보는 그 시각 줄이 있으면 그 시각, 행동은 사람이 한 때 없음, 안 보인 구간 없음. */
-const markLeaveAt = (time: string) => (v: MarkView) => ({
-  candidates: v.candidates.map(([state, candidate]) => ({ state, candidate, times: v.lines.some((l) => l.startsWith(time)) ? [time] : [] })),
-  actions: v.actions.map((action) => ({ action, times: [] })), unseen: [],
-});
 
 type NightCheckRow = { state: string; action: string; on: string; n: number; k: number; unknown: number };
 let n = 0;
