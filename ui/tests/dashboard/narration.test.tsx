@@ -44,7 +44,7 @@ it("폰 송신과 계획 단계를 구분하고 해제·예정·종료 상태에
   const pending = { ...plan, status: "planned" as const, steps: plan.steps.map(s => ({ ...s, status: "pending" as const })) };
   expect(narrationOf({ ...cup, plan: pending }, null, true).execution).toMatch(/시작을 기다/);
   expect(narrationOf({ ...cup, plan: { ...plan, status: "cancelled" } }, null, true).execution).toMatch(/취소/);
-  const other = narrationOf(cup, "싱크대로 가 주세요", true).execution;
+  const other = narrationOf(cup, "싱크대로 이동해 주세요", true).execution;
   expect(other).toMatch(/싱크대/);
   expect(other).not.toMatch(/컵을 들어|식탁.*마쳤/);
 });
@@ -115,8 +115,8 @@ it("서버가 공개한 활동의 이름을 표시하고, 식탁 밖에서도 �
   const plan = { ...cup.plan!, steps: [
     { ...cup.plan!.steps[2]!, status: "done" as const }, { ...cup.plan!.steps[3]!, status: "active" as const },
   ] };
-  const command = "컵을 싱크대에 넣어 주세요";
-  expect(narrationOf({ ...cup, plan }, command, true).execution).toBe("싱크대로 가는 단계를 마쳤어요. 폰에 컵을 싱크대에 넣어 달라고 했어요.");
+  const command = "컵을 놓아 주세요";
+  expect(narrationOf({ ...cup, plan }, command, true).execution).toBe("싱크대로 가는 단계를 마쳤어요. 폰에 컵을 놓아 달라고 했어요.");
 });
 
 it("자리를 비우기 직전의 공개 관찰을 찾고 원래 이력의 순서를 보존한다", () => {

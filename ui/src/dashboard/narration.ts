@@ -11,8 +11,8 @@ export interface NarrationLines {
 const empty = "—";
 // 시안의 공개 명령과 단계가 서로 맞을 때만 직전 완료 단계를 함께 설명한다.
 const cupSteps = new Map([
-  ["식탁으로 가 주세요", "식탁으로 가기"], ["컵을 들어 주세요", "컵 집기"],
-  ["싱크대로 가 주세요", "싱크대로 가기"], ["컵을 싱크대에 넣어 주세요", "컵 내려놓기"],
+  ["식탁으로 이동해 주세요", "식탁으로 가기"], ["컵을 들어 주세요", "컵 집기"],
+  ["싱크대로 이동해 주세요", "싱크대로 가기"], ["컵을 놓아 주세요", "컵 내려놓기"],
 ]);
 const knownSteps = new Set(cupSteps.values());
 const stepKinds: Record<PlanStep["kind"], string> = { move: "이동", act: "작업", device: "기기 조작", ask: "응답 확인", wait: "대기" };
