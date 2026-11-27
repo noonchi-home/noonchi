@@ -111,11 +111,11 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   const pick = today.find((c) => c.passed) ?? today[0] ?? null;
   // 컵 습관 「일어나면 바로 정리」 검사(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
   const cupLeave = today.find((c) => c.rule === "cup_leave_clear") ?? null;
-  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 「시청 종료」 · 「사용자가 리모컨으로 끔」(TV 자리를 모르면 칸 글만)
+  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 점과 이름표 「시청 종료」 · 「사용자가 리모컨으로 끔」(spot: 트윈 이름표로 그린다. TV 자리를 모르면 칸 글만)
   const tvHabit = today.find((c) => c.rule === "tv_off_after_watch") ?? null;
   const tvMarks: ReflectionMark[] = tvHabit && place.tv && tvHabit.moments.some((m) => m.verdict === "followed")
-    ? [{ rowId: "reflect:tv:end", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
-      { rowId: "reflect:tv:remote", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.byRemote, state: "done", tone: "success" }]
+    ? [{ rowId: "reflect:tv:end", kind: "spot", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
+      { rowId: "reflect:tv:remote", kind: "spot", at: place.tv.at, px: place.tv.px, text: RW.tv.byRemote, state: "done", tone: "success" }]
     : [];
   const onTable = pick?.action === TABLE_ACTION;
   const tableFocus = onTable ? atLeast(boundsOf([place.table?.px, place.sink?.px].filter((p): p is Px => !!p)), MIN_FOCUS) : null;
