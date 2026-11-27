@@ -46,7 +46,7 @@ const CUPDAY = { ...DETAIL, checks: [
     { day: "2026-11-29", at: "11:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "reused" },
   ] },
   { state: "away", to: "*", action: CUP, rule: "cup_after_next", today: true, n: 2, k: 2, unknown: 1, rate: 1, p_value: 0.0001, passed: true, moments: [] },
-] } as unknown as ReflectionDetail;
+] } satisfies ReflectionDetail;
 
 describe("밤 반성 단계 순간", () => {
   const ms = reflectionMoments(DETAIL, PLACE);
@@ -179,7 +179,7 @@ describe("밤 반성 단계 순간", () => {
     const tv = { ...DETAIL, did: [{ action: "TV 끄기", at: "21:01:10", via: "person" }], learned: [],
       candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }],
       checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
-        moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }] } as unknown as ReflectionDetail;
+        moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }] } satisfies ReflectionDetail;
     const ms = reflectionMoments(tv, { ...PLACE, tv: TV_SPOT });
     const two = ms.find((m) => m.step === 2)!;
     expect(two.marks.map((m) => m.text)).toEqual(expect.arrayContaining(["시청 종료", "사용자가 리모컨으로 끔"]));
