@@ -148,10 +148,16 @@ describe("밤 반성 단계 순간", () => {
   it("① 컵 기록: 사람이 한 일 단계 표시는 식탁 「식탁에서 컵을 사용함」과 싱크대 「사용한 컵을 싱크대에 놓음」이다", () => {
     const ms = reflectionMoments({ ...CUPDAY, checks: [CUPDAY.checks[0]!] }, PLACE);
     const two = ms.find((m) => m.step === 2)!;
-    expect(two.marks.map((m) => m.text)).toEqual(expect.arrayContaining(["식탁에서 컵을 사용함", "사용한 컵을 싱크대에 놓음"]));
+    // 싱크대 이름표는 하나다(그날 행동 「HH:MM · 컵 치우기 · 직접 함」은 컵 기록이 있으면 내지 않는다)
+    expect(two.marks.filter((m) => m.kind === "spot").map((m) => m.text)).toEqual(["식탁에서 컵을 사용함", "사용한 컵을 싱크대에 놓음"]);
     expect(two.marks.find((m) => m.text === "식탁에서 컵을 사용함")).toMatchObject({ px: PLACE.table.px, kind: "spot" });
     expect(two.marks.find((m) => m.text === "사용한 컵을 싱크대에 놓음")).toMatchObject({ px: PLACE.sink.px, tone: "success" });
     expect(new Set(two.marks.map((m) => m.rowId)).size).toBe(two.marks.length);
+  });
+
+  it("컵 기록 표시는 그날 직접 치운 발생만 본다: 직접 치움이 날 A에만 있는 날 C 자료면 사람이 한 일 단계 표시가 없다", () => {
+    const dayC = { ...CUPDAY, day: "2026-11-29", did: [], checks: [CUPDAY.checks[0]!] } satisfies ReflectionDetail;
+    expect(reflectionMoments(dayC, PLACE).find((m) => m.step === 2)!.marks).toEqual([]);
   });
 
   it("④ 반례가 있으면 날마다 셈 다음에 「같은 순간 · 다른 결과」: 왼쪽 정리함 둘, 오른쪽 다시 마심·치워져 있음", () => {

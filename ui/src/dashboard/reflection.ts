@@ -145,13 +145,14 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
 
   // 2) 그날 사람이 한 일: 고른 검사 행동의 마지막 것(싱크대)
   const did = pick ? d.did.filter((x) => x.action === pick.action).at(-1) : undefined;
+  // 그날 컵 사건으로 따라온(사용자가 직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」.
+  // 이때 싱크대 이름표는 이것 하나다(그날 행동 표시를 내지 않는다)
+  const cupDone = !!cupLeave?.moments.some((m) => m.day === d.day && m.verdict === "followed" && m.outcome === "put_away");
   out.push({
     step: 2, holdMs: HOLD.did, focus: tableFocus, rooms: [],
     marks: [
-      ...(did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : []),
-      // 컵 사건으로 따라온(직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」
-      ...(cupLeave?.moments.some((m) => m.verdict === "followed" && m.outcome === "put_away")
-        ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success")] : []),
+      ...(cupDone ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success")]
+        : did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : []),
       ...tvMarks,
     ],
     pane: pane(RW.step.did, plain(base)),
