@@ -191,6 +191,16 @@ describe("대시보드 자료 연결", () => {
     expect(phonePane().querySelector('[data-detection], [data-slot="bounding-box"]')).toBeNull();
   });
 
+  it("World State 사람 사실을 Vision 영상 위 관찰 키워드 칩으로 띄우고, 사람이 안 보이면 칩을 지운다", async () => {
+    await mount(true);
+    const world = run.moments.flatMap((m) => m.messages as ServerMessage[]).flatMap((m) => (m.type === "world" ? [m.world] : []))[0]!;
+    send([{ type: "world", world }]);
+    const chips = () => [...phonePane().querySelectorAll("[data-video] [data-keyword]")].map((c) => c.textContent);
+    expect(chips()).toEqual(["장소 · 거실", "자세 · 앉아 있음", "행동 · 마시는 중"]);
+    send([{ type: "world", world: { ...world, at_ms: world.at_ms + 1, person: { ...world.person, visible: false } } }]);
+    expect(chips()).toEqual([]);
+  });
+
   it("실제 폰 명령을 영상 위 고정 줄에 한 번만 띄우고, 해제하면 글만 지운다", async () => {
     await mount(true);
     send([{ type: "phone_command", text: "식탁으로 가 주세요" }]);
@@ -224,6 +234,38 @@ describe("대시보드 자료 연결", () => {
     expect(document.querySelector("[data-check=lock]")).toBeNull();
     expect(document.body.textContent).not.toContain("승인");
     expect(document.querySelector('[aria-label*="승인"]')).toBeNull();
+  });
+
+  it("관찰 학습 메시지가 오면 명령이 없는 Vision 위 줄이 「관찰 학습 중」이고, 설정 창 「끝내기」는 POST /api/learning {on:false}를 보낸다", async () => {
+    await mount(false);
+    send([{ type: "learning", on: true }]);
+    await waitFor(() => expect(document.querySelector("[data-phone-line]")).toHaveTextContent("관찰 학습 중"));
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "설정" });
+    expect(within(dialog).getByText("켜짐")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "끝내기" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some((c) => c[0] === "/api/learning" && (c[1] as RequestInit | undefined)?.body === JSON.stringify({ on: false }))).toBe(true));
+    // 상태는 서버 메시지로만 바뀐다
+    expect(within(dialog).getByText("켜짐")).toBeInTheDocument();
+    send([{ type: "learning", on: false }]);
+    await waitFor(() => expect(within(dialog).getByText("꺼짐")).toBeInTheDocument());
+  });
+
+  it("오늘 날짜를 받으면 판단 비교 날 목록을 받고, 설정 창 「보기」는 고른 날부터 오늘까지 비교를 받아 창을 연다", async () => {
+    await mount(false);
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    const compare = { ok: true, days: ["2026-11-29"], changed_on: null, added: [], to: null,
+      from: { day: "2026-11-29", at_ms: 1, first: "clear", rule: "cup_leave_clear", version: 3, since_day: "2026-11-28", outcome: null } };
+    vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
+      (String(path).startsWith("/api/leave-compare") ? Response.json(compare) : base(path as string, init)));
+    send([{ type: "day", day: { today: "2026-11-30", real_today: "2026-11-28", shift: 2, finish: true, closing: false } }]);
+    await waitFor(() => expect(called("/api/leave-compare?to=2026-11-30")).toBe(true));
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "설정" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "보기" }));
+    const box = await screen.findByRole("dialog", { name: "판단 비교" });
+    expect(called("/api/leave-compare?from=2026-11-29&to=2026-11-30")).toBe(true);
+    expect(within(box).getByText("11월 28일부터 쓴 FSM")).toBeTruthy();
   });
 
   describe("하루 마치기", () => {

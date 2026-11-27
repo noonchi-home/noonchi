@@ -2,7 +2,7 @@
 // 트윈: 1단계는 덩어리 방에 맞추고 그 방만 밝힌다. 2~6단계는 식탁 + 싱크대(고른 검사가 컵 치우기일 때). 0·7단계는 집 전체.
 // 「FSM 바뀜」 칸: 지금 FSM(실선) 위에 후보(점선) → 날마다 뒤따름 수 → 채택 검사 숫자 → 바뀐 FSM(새 판본 그림 after_graph). 모델이 쓴 글은 쓰지 않는다.
 import type { HabitFsm } from "../../../src/contract/habit.ts";
-import type { FsmGraphData, ReflectionCheck, ReflectionDetail } from "../../../src/contract/reflection.ts";
+import type { CheckMoment, FsmGraphData, ReflectionCheck, ReflectionDetail } from "../../../src/contract/reflection.ts";
 import { headWithin } from "../../../src/shared/cut.ts";
 import { atLeast, boundsOf, MIN_FOCUS, MIN_WATCH, type Bounds, type Px } from "./camera";
 import type { RoomShape } from "./home";
@@ -10,17 +10,23 @@ import type { Vec3 } from "./plan-marks";
 import { RW } from "./reflection-words";
 import type { MarkTone, TraceMark } from "./trace-marks";
 
-export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** 8 = 같은 순간 · 다른 결과(날마다 셈 다음). */
+export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+/** 같은 트리거 아래 두 결과(컵 습관의 정리함 · 다시 씀). */
+export interface OutcomeView { trigger: string; left: { title: string; items: string[] }; right: { title: string; items: string[] } }
 /** 트윈 표시 하나: 트레이스 표시 꼴에 그림 위 자리(px)와 정한 색. */
 export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone };
 export type PaneLine = "solid" | "dashed";
 /** current 지금 FSM 화살표, candidate 후보, adopted 채택돼 FSM에 들어감, rejected 채택되지 않음(뺀 후보 포함). */
 export type PaneTone = "current" | "candidate" | "adopted" | "rejected";
 export interface PaneEdge { key: string; from: string; to: string; line: PaneLine; tone: PaneTone; chips: string[] }
-export interface FsmPaneState { step: string; states: string[]; edges: PaneEdge[] }
-export interface ReflectionMoment { step: ReflectionStep; focus: Bounds | null; rooms: string[]; marks: ReflectionMark[]; pane: FsmPaneState; holdMs: number }
+export interface FsmPaneState { step: string; states: string[]; edges: PaneEdge[]; outcomes?: OutcomeView }
+export interface ReflectionMoment { step: ReflectionStep; focus: Bounds | null; rooms: string[]; marks: ReflectionMark[]; pane: FsmPaneState; holdMs: number; outcomes?: OutcomeView }
+
+/** 그날 발생이 있는 검사인가(today). 칸이 없는 옛 자료는 그날 것으로 본다. */
+const todayOf = (c: ReflectionCheck) => c.today ?? true;
 /** 트윈 자리: 방 모양, 식탁·싱크대(트윈 좌표와 그림 위 자리). 모르면 null. */
-export interface ReflectionPlace { shapes: RoomShape[]; table: { at: Vec3; px: Px } | null; sink: { at: Vec3; px: Px } | null }
+export interface ReflectionPlace { shapes: RoomShape[]; table: { at: Vec3; px: Px } | null; sink: { at: Vec3; px: Px } | null; tv: { at: Vec3; px: Px } | null }
 
 /** 단계마다 머무는 시간(ms). */
 export const HOLD = { chunk: 1500, did: 2500, candidate: 2500, day: 1800, adopt: 3000, fsm: 3000, end: 2000, failed: 3000 };
@@ -100,8 +106,17 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     d.candidates.map((c) => ({ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: tone(c), chips: chips(c) }));
   const pane = (step: string, edges: PaneEdge[]): FsmPaneState => ({ step, states: [...states], edges: edges.map((e) => ({ ...e, chips: [...e.chips] })) });
 
-  // 트윈: 고른 검사(통과한 것, 없으면 첫 검사)가 컵 치우기일 때만 식탁·싱크대에 맞추고 표시한다
-  const pick = d.checks.find((c) => c.passed) ?? d.checks[0] ?? null;
+  // 트윈: 고른 검사(그날 발생이 있는 것 가운데 통과한 것, 없으면 첫 것)가 컵 치우기일 때만 식탁·싱크대에 맞추고 표시한다
+  const today = d.checks.filter(todayOf);
+  const pick = today.find((c) => c.passed) ?? today[0] ?? null;
+  // 컵 습관 「일어나면 바로 정리」 검사(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
+  const cupLeave = today.find((c) => c.rule === "cup_leave_clear") ?? null;
+  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 「시청 종료」 · 「사용자가 리모컨으로 끔」(TV 자리를 모르면 칸 글만)
+  const tvHabit = today.find((c) => c.rule === "tv_off_after_watch") ?? null;
+  const tvMarks: ReflectionMark[] = tvHabit && place.tv && tvHabit.moments.some((m) => m.verdict === "followed")
+    ? [{ rowId: "reflect:tv:end", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
+      { rowId: "reflect:tv:remote", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.byRemote, state: "done", tone: "success" }]
+    : [];
   const onTable = pick?.action === TABLE_ACTION;
   const tableFocus = onTable ? atLeast(boundsOf([place.table?.px, place.sink?.px].filter((p): p is Px => !!p)), MIN_FOCUS) : null;
   let serial = 0;
@@ -132,7 +147,13 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   const did = pick ? d.did.filter((x) => x.action === pick.action).at(-1) : undefined;
   out.push({
     step: 2, holdMs: HOLD.did, focus: tableFocus, rooms: [],
-    marks: did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : [],
+    marks: [
+      ...(did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : []),
+      // 컵 사건으로 따라온(직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」
+      ...(cupLeave?.moments.some((m) => m.verdict === "followed" && m.outcome === "put_away")
+        ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success")] : []),
+      ...tvMarks,
+    ],
     pane: pane(RW.step.did, plain(base)),
   });
 
@@ -159,6 +180,19 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
         step: 4, holdMs: HOLD.day, focus: tableFocus, rooms: [], marks,
         pane: pane(RW.step.count, [...plain(base), ...cands((c) => { const x = checkOf(c); return [RW.maybe(c.action), ...(x ? countChips(counts(x, day)) : [])]; }), ...drops]),
       });
+    }
+
+    // 8) 같은 순간 · 다른 결과: 「일어나면 바로 정리」에 반례(다시 마심 · 치워져 있음)가 있으면 날마다 셈 다음에 나란히
+    const counter = cupLeave?.moments.filter((m) => m.outcome === "reused" || m.outcome === "missed") ?? [];
+    const lastCount = out.at(-1);
+    if (cupLeave && counter.length && lastCount?.step === 4) {
+      const when = (m: CheckMoment) => `${md(m.day)} ${hm(m.at)}`;
+      const outcomes: OutcomeView = {
+        trigger: RW.cup.trigger,
+        left: { title: RW.cup.ended, items: cupLeave.moments.filter((m) => m.outcome === "put_away").map(when) },
+        right: { title: RW.cup.again, items: counter.map((m) => `${when(m)} · ${m.outcome === "reused" ? RW.cup.again : RW.cup.missed}`) },
+      };
+      out.push({ ...lastCount, step: 8, marks: [], holdMs: HOLD.adopt, outcomes, pane: { ...lastCount.pane, step: RW.cup.same, outcomes } });
     }
 
     // 5) 채택 검사: 숫자와 기준, 못 지난 후보는 회색
@@ -189,6 +223,10 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     const sixth: PaneEdge[] = d.candidates.flatMap((c): PaneEdge[] => {
       const x = checkOf(c);
       if (learnedOf(c) && d.after) return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [c.action, RW.from(md(d.after.applies_day))] }];
+      // TV 습관은 행동 없는 시청 종료 화살표로 FSM에 들어간다(「TV 끄기」는 FSM 행동이 아니다): 그 화살표에 관찰한 습관 칩
+      if (x?.passed && x.rule === "tv_off_after_watch" && d.after) {
+        return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [RW.tv.habit, RW.from(md(d.after.applies_day))] }];
+      }
       if (x?.passed) return [];
       return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: "rejected",
         chips: [c.action, ...(x ? [x.rate < d.rate_min ? RW.followCount(x.k, x.n) : RW.chance(x.p_value)] : [])] }];

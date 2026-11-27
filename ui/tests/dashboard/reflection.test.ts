@@ -5,7 +5,8 @@ import type { ReflectionDetail } from "../../../src/contract/reflection.ts";
 import { HOLD, graphOf, reflectionMoments, startMoment, type ReflectionMoment } from "../../src/dashboard/reflection";
 
 const shape = (id: string, x: number) => ({ id, label: id, floor: [[x, 0], [x + 100, 0], [x + 100, 100], [x, 100]] as [number, number][], top: [] as [number, number][], sides: [], path: "", center: [x + 50, 50] as [number, number] });
-const PLACE = { shapes: [shape("kitchen", 0), shape("living", 400)], table: { at: [1, 0.75, 1] as [number, number, number], px: [450, 50] as [number, number] }, sink: { at: [5.86, 0.9, 0.693] as [number, number, number], px: [50, 60] as [number, number] } };
+const PLACE = { shapes: [shape("kitchen", 0), shape("living", 400)], table: { at: [1, 0.75, 1] as [number, number, number], px: [450, 50] as [number, number] }, sink: { at: [5.86, 0.9, 0.693] as [number, number, number], px: [50, 60] as [number, number] }, tv: null as { at: [number, number, number]; px: [number, number] } | null };
+const TV_SPOT = { at: [2, 1.1, 6] as [number, number, number], px: [700, 300] as [number, number] };
 const ASK = "사용자에게 물어보기", CUP = "컵 치우기";
 const GRAPH = { states: ["drinking", "watching_tv", "cooking", "away"], edges: [
   { from: "drinking", to: "*", action: ASK }, { from: "watching_tv", to: "*", action: ASK },
@@ -36,6 +37,16 @@ const DETAIL: ReflectionDetail = {
 };
 const DRINK = `cand:drinking>*:${CUP}`, TV = `cand:watching_tv>*:${CUP}`, DROP = "drop:cooking>cooking:라면 끓이기 알려 주기";
 const edge = (m: ReflectionMoment, key: string) => m.pane.edges.find((e) => e.key === key);
+/** 컵 습관 검사(W1-4가 계약에 더하는 rule · outcome · today 칸을 든 자료). */
+const CUPDAY = { ...DETAIL, checks: [
+  { state: "drinking", to: "*", action: CUP, rule: "cup_leave_clear", today: true, n: 4, k: 2, unknown: 1, rate: 0.5, p_value: 0.0006, passed: false, moments: [
+    { day: "2026-11-27", at: "10:00:00", verdict: "followed", action_at: "10:00:40", via: "person", outcome: "put_away" },
+    { day: "2026-11-27", at: "11:00:00", verdict: "followed", action_at: "11:00:40", via: "person", outcome: "put_away" },
+    { day: "2026-11-29", at: "10:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "missed" },
+    { day: "2026-11-29", at: "11:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "reused" },
+  ] },
+  { state: "away", to: "*", action: CUP, rule: "cup_after_next", today: true, n: 2, k: 2, unknown: 1, rate: 1, p_value: 0.0001, passed: true, moments: [] },
+] } satisfies ReflectionDetail;
 
 describe("밤 반성 단계 순간", () => {
   const ms = reflectionMoments(DETAIL, PLACE);
@@ -132,6 +143,51 @@ describe("밤 반성 단계 순간", () => {
       expect(m.focus, `${m.step}`).toBeNull();
       expect(m.marks, `${m.step}`).toEqual([]);
     }
+  });
+
+  it("① 컵 기록: 사람이 한 일 단계 표시는 식탁 「식탁에서 컵을 사용함」과 싱크대 「사용한 컵을 싱크대에 놓음」이다", () => {
+    const ms = reflectionMoments({ ...CUPDAY, checks: [CUPDAY.checks[0]!] }, PLACE);
+    const two = ms.find((m) => m.step === 2)!;
+    expect(two.marks.map((m) => m.text)).toEqual(expect.arrayContaining(["식탁에서 컵을 사용함", "사용한 컵을 싱크대에 놓음"]));
+    expect(two.marks.find((m) => m.text === "식탁에서 컵을 사용함")).toMatchObject({ px: PLACE.table.px, kind: "spot" });
+    expect(two.marks.find((m) => m.text === "사용한 컵을 싱크대에 놓음")).toMatchObject({ px: PLACE.sink.px, tone: "success" });
+    expect(new Set(two.marks.map((m) => m.rowId)).size).toBe(two.marks.length);
+  });
+
+  it("④ 반례가 있으면 날마다 셈 다음에 「같은 순간 · 다른 결과」: 왼쪽 정리함 둘, 오른쪽 다시 마심·치워져 있음", () => {
+    const ms = reflectionMoments(CUPDAY, PLACE);
+    const same = ms.find((m) => m.step === 8)!;
+    expect(same.pane.step).toBe("같은 순간 · 다른 결과");
+    const outcomes = { trigger: "컵을 내려놓고 자리에서 일어남",
+      left: { title: "컵 사용을 끝내고 정리함", items: ["11월 27일 10:00", "11월 27일 11:00"] },
+      right: { title: "돌아와 다시 마심", items: ["11월 29일 10:00 · 돌아왔는데 컵이 치워져 있음", "11월 29일 11:00 · 돌아와 다시 마심"] } };
+    expect(same.outcomes).toEqual(outcomes);
+    expect(same.pane.outcomes).toEqual(outcomes);
+    expect(ms.findIndex((m) => m.step === 8)).toBe(ms.map((m) => m.step).lastIndexOf(4) + 1);
+    expect(reflectionMoments({ ...CUPDAY, checks: [{ ...CUPDAY.checks[0]!, moments: CUPDAY.checks[0]!.moments.slice(0, 2) }] } as ReflectionDetail, PLACE).some((m) => m.step === 8)).toBe(false);
+  });
+
+  it("그날 발생이 없는 검사(today 거짓)는 고르지 않는다: 표시와 같은 순간 칸은 그날 검사로 정한다", () => {
+    const stale = { ...CUPDAY.checks[0]!, today: false };
+    const air = { ...DETAIL.checks[1]!, state: "watching_tv", to: "watching_tv", action: "에어컨 켜기", today: true, passed: true };
+    const ms = reflectionMoments({ ...CUPDAY, checks: [stale, air], candidates: [{ state: "watching_tv", to: "watching_tv", action: "에어컨 켜기" }] } as ReflectionDetail, PLACE);
+    expect(ms.some((m) => m.step === 8)).toBe(false);
+    for (const m of ms.filter((x) => x.step >= 2 && x.step <= 6)) expect(m.marks).toEqual([]);
+  });
+
+  it("TV 습관: 사람이 한 일 단계에 TV 자리 「시청 종료」·「사용자가 리모컨으로 끔」, 후보 칩 「TV 끄기?」, FSM 바뀜은 시청 종료 화살표와 「TV 끄기 · 관찰한 습관」", () => {
+    const tv = { ...DETAIL, did: [{ action: "TV 끄기", at: "21:01:10", via: "person" }], learned: [],
+      candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }],
+      checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+        moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }] } satisfies ReflectionDetail;
+    const ms = reflectionMoments(tv, { ...PLACE, tv: TV_SPOT });
+    const two = ms.find((m) => m.step === 2)!;
+    expect(two.marks.map((m) => m.text)).toEqual(expect.arrayContaining(["시청 종료", "사용자가 리모컨으로 끔"]));
+    expect(two.marks.find((m) => m.text === "시청 종료")).toMatchObject({ px: TV_SPOT.px });
+    expect(ms.find((m) => m.step === 3)!.pane.edges.find((e) => e.key === "cand:watching_tv>away:TV 끄기")!.chips).toEqual(["TV 끄기?"]);
+    expect(edge(ms.find((m) => m.step === 6)!, "cand:watching_tv>away:TV 끄기")).toMatchObject({ line: "solid", tone: "adopted", chips: ["TV 끄기 · 관찰한 습관", "11월 28일부터"] });
+    // TV 자리를 모르면 표시는 없고 칸 글만 그대로다
+    expect(reflectionMoments(tv, PLACE).find((m) => m.step === 2)!.marks.map((m) => m.text)).not.toContain("시청 종료");
   });
 
   it("비율은 넘었는데 우연일 확률로 못 지나면 그 숫자가 까닭이다", () => {

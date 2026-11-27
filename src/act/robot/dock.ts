@@ -1,4 +1,4 @@
-// 계획 뒤 잠시 본 다음 낮에는 사용자 방의 대기 자리, 밤·저전력이면 충전 자리로 간다.
+// 계획 뒤 잠시 본 다음 사용자 방의 대기 자리(바로 정리로 컵을 치운 뒤 5분은 식탁 관찰 자리), 실제 저전력이면 충전 자리로 간다.
 import type { PlannedCommand } from "../../contract/phone.js";
 import type { WorldView } from "../../contract/world.js";
 import type { StationMap } from "../../contract/stations.js";
@@ -9,11 +9,15 @@ import { StationReach, stationSeen } from "./station-arrival.js";
 import { dockId } from "../dock-step.js";
 import { DOCK_TEXT, VISION_TEXT } from "../labels.js";
 import { emergencyOf } from "../mode.js";
+import { cupRuleOf } from "../../brain/index.js";
 import { STEP_DONE } from "../prompts.js";
 import { Part, type Run } from "../track/core.js";
 import { eyeNow, idleLine, refreshLine, sendLine, type IdleSlot } from "./phone-line.js";
 
 export const DOCK = { nearM: 1.2, lookMs: 3000, totalMs: 120_000 } as const;
+/** 바로 정리로 컵을 치운 뒤 식탁 관찰 자리로 돌아가는 동안(ms, 컵 사건 창과 같다). */
+const MEAL_LOOK_MS = 300_000;
+const MEAL_LOOK_ACTION = "컵 치우기";
 const STATION_NEAR_M = 0.5;
 export { USER_ROOM_MS } from "../../world/index.js";
 type Position = [number, number, number];
@@ -21,8 +25,10 @@ type Destination = {kind: "station"; id: string} | {kind: "dock"; position: Posi
 type Place = {id: string; label: string; position: Position; look: {label: string | null; position: Position} | null};
 
 /** 계획 뒤 돌아갈 자리: 실제 저전력이면 충전 자리, 아니면 사용자 방 대기 자리(밤 규칙은 뺐다: 밤에도 사용자 곁을 본다, 11-28 B3). */
-export function returnTarget(ctx: {batteryLow: boolean | null; userRoom: string | null}, map: StationMap | null, dock: Position | null): Destination | null {
+export function returnTarget(ctx: {batteryLow: boolean | null; userRoom: string | null; mealLook: string | null}, map: StationMap | null, dock: Position | null): Destination | null {
   if (ctx.batteryLow === true) return dock ? {kind:"dock", position:dock} : null;
+  // 바로 정리로 치운 뒤: 사용자가 돌아와 컵을 찾는지 식탁을 본다(컵 ③)
+  if (ctx.mealLook && map?.stations.some((s) => s.id === ctx.mealLook)) return {kind:"station", id:ctx.mealLook};
   const station = ctx.userRoom && map ? standbyFor(map, ctx.userRoom) : null;
   return station ? {kind:"station", id:station.id} : null;
 }
@@ -48,18 +54,28 @@ export class Dock extends Part {
   private standby: Place | null = null;
   /** 돌아갈 자리에 닿은 때(그 뒤 찍은 사진으로 도착을 본다). */
   private readonly reach = new StationReach();
+  /** 바로 정리로 컵을 치운 계획이 끝난 뒤 식탁 관찰 자리로 돌아가는 기한(시계 ms). */
+  private mealLookUntil = 0;
 
   private context(now: number) {
     // 사용자 방은 한 사람만 보인 사진으로 쌓인 자취의 마지막 방(src/world/user-room.ts)
     const userRoom = userRoomOf(this.o.state.view(), now)?.room ?? null;
-    return {userRoom, batteryLow:this.o.layout.batteryLow?.() ?? null};
+    const mealLook = now < this.mealLookUntil ? this.o.stations?.map?.()?.meal_watch ?? null : null;
+    return {userRoom, mealLook, batteryLow:this.o.layout.batteryLow?.() ?? null};
+  }
+
+  /** 지금 기억의 컵 습관이 「일어나면 바로 정리」인가(마시는 중 → 컵 치우기 고정 글 화살표). */
+  private leaveClear(): boolean {
+    const h = this.o.brain.habit?.();
+    return !!h && "states" in h.memory && h.memory.states.some((s) => s.next.some((e) => cupRuleOf(s.id, { to: e.to, on: e.on, action: e.action ?? null }) === "cup_leave_clear"));
   }
 
   planClosed(r: Run, close: "done" | "failed" | "cancelled" | null): void {
     if (this.core.stopped || close === null || close === "cancelled" || r.at < 0 || this.emergency()) return;
     const now = this.clock.now();
+    if (close === "done" && r.decision.action === MEAL_LOOK_ACTION && this.leaveClear()) this.mealLookUntil = now + MEAL_LOOK_MS;
     const ctx = this.context(now);
-    if (ctx.batteryLow === true ? !this.o.layout.dock?.() : !this.o.stations?.map?.()?.stations.some(s => s.roles.includes("standby"))) return;
+    if (ctx.batteryLow === true ? !this.o.layout.dock?.() : !this.o.stations?.map?.()?.stations.some(s => s.roles.includes("standby") || s.id === ctx.mealLook)) return;
     this.drop();
     this.core.docking = {id:dockId(++this.seq), sent:null, spokeAt:now, visionAt:now, phase:"look", target:null,
       charging:ctx.batteryLow === true, startedAt:now, decision:r.decision.id};

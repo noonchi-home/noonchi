@@ -2,6 +2,9 @@
 // 같은 주소 자리의 가짜 OpenAI 서버가 도구 호출로 낸다(tests/helpers/planner.ts, 지금 서버와 같은 컵 계획). 계획 단계마다 사람에게 명령 하나를 보내고,
 // 그 단계가 됐는지를 폰 눈 위치(이동)와 World State(컵 자리)로 본 뒤 다음 명령을 보낸다. 「완료」(단추·말)는 지금 단계 하나를 넘기고 「그만」은 계획을 그만둔다.
 // 조건은 단계가 시작된 뒤 본 사실만 쓰므로 손에 있음·싱크대 안 사실은 지금 시계(clock.t)로 둔다.
+import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
+import { withCupRule } from "../src/brain/history/cup-rules.js";
+import { AFTER_NEXT_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { testTracker, type TrackerFixture } from "./helpers/tracker-ports.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -3852,7 +3855,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
   });
 });
 
-describe("실행 추적: 계획 밖 가까이 가서 보기(판단 전 보기 B 뒤에도 모를 때)", () => {
+describe("실행 추적: 계획 밖 가까이 가서 보기는 새로 시작하지 않는다(판단 전 보기 B 뒤에도 모를 때)", () => {
   const fact = (value: string) => ({ value, at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" as const });
   const OPAQUE: WorldObject["facts"] = { body: fact("opaque"), contents: fact("contents_unknown") };
   const GUESS: WorldObject["facts"] = { contents: { ...fact("empty"), certainty: "inferred" } };
@@ -3879,64 +3882,16 @@ describe("실행 추적: 계획 밖 가까이 가서 보기(판단 전 보기 B 
     };
   }
 
-  // 636c2c4(관찰 모드의 폰 부탁 없앰) 뒤에도: 내용물을 모르면 폰을 가까이 보내 직접 보는 길은 계획 밖에서 그대로이고, 막는 것은 계획 단계가 도는 동안뿐이다
-  it("계획 밖에서는 「컵 가까이 가 주세요」를 보내고, 계획 단계가 도는 동안은 폰 명령이 그 단계 명령뿐이며, 계획이 끝나면 다시 가까이 가서 본다", async () => {
+  // 계획 밖에서 가까이 가서 보기를 새로 시작하면 실제 모드 ②·③ 시작(사용자가 식탁에 와 컵을 들기 전)에 「컵 가까이 가 주세요」가 떴다(시나리오 막힘 B6).
+  // 가까이 가서 보기는 계획 단계(내용물 보류)에서만 한다
+  it("사람이 보이고 폰을 맞췄고 불투명 컵 내용물을 몰라도, 계획 밖에서는 「컵 가까이 가 주세요」를 보내지 않고 위에서 보기도 부탁하지 않는다", () => {
     const s = idleSetup();
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", text: PEEK_TEXT.go("컵") });
-    await s.decide(decision);
-    const from = s.phone.length;
-    for (let i = 0; i < 20; i++) s.tick();
-    expect(s.phone.slice(from).filter((m) => m.type === "command").every((m) => String(m.id).startsWith("plan:"))).toBe(true);
-    expect(s.t.openCommand()).toMatchObject({ planId: "plan:pam-1", text: "식탁으로 이동해 주세요" });
-    s.heard("그만");
-    for (let i = 0; i < 4; i++) s.tick();
-    expect(s.commands().at(-1)).toMatchObject({ text: PEEK_TEXT.go("컵") });
-    expect(String(s.commands().at(-1)!.id)).toMatch(/^peek:/);
-  });
-
-  it("계획이 없고 불투명 컵이면 지금 명령 줄에 「컵 가까이 가 주세요」(id peek:1)를 보내고, 0.5m 안이면 위에서 비춰 달라고 한 뒤 위에서 보기를 부탁한다(계획 id 없음)", () => {
-    const s = idleSetup();
-    s.tick();
-    expect(s.last()).toMatchObject({ type: "command", id: "peek:1", step: "peek:1:peek:cup_1:2:go:1", text: PEEK_TEXT.go("컵"), choices: [], kind: "go", near_m: PEEK.nearM });
-    expect(s.t.openCommand()).toMatchObject({ planId: "peek:1", kind: "command", text: PEEK_TEXT.go("컵"), choices: [] });
-    s.eye([2.3, 1]);
-    s.tick();
-    const aboveAt = s.clock.t;
-    expect(s.last()).toMatchObject({ id: "peek:1", text: PEEK_TEXT.above("컵"), kind: "do", view: "above" });
-    expect(s.guards).toEqual([["cup_1", true]]);
-    // 위에서 보는 동안 사람이 안 보여도(폰이 컵을 내려다봄) 거두지 않는다
-    s.person(false);
-    s.tick();
-    expect(s.last()).toMatchObject({ text: PEEK_TEXT.above("컵") });
-    s.ready(true);
-    s.tick();
-    expect(s.last()).toEqual({ type: "command_clear", id: "peek:1" });
-    expect(s.looks).toEqual([expect.objectContaining({ planId: "", objectId: "cup_1", top: { sinceMs: aboveAt } })]);
-    s.looks[0]!.done();
-    expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
-    // 확인되면 칸이 비고 다시 보내지 않는다
-    s.set({ body: fact("opaque"), contents: fact("empty") });
     for (let i = 0; i < 40; i++) s.tick();
-    expect(s.t.openCommand()).toBeNull();
-    expect(s.commands().filter((c) => c.id !== "peek:1")).toEqual([]);
-  });
-
-  it("내용물 보류의 위에서 비추기·위에서 보기 동안에만 looking()이 참이다(가까이 가기는 아니다)", () => {
-    const s = idleSetup();
-    s.tick();
-    expect(s.last()).toMatchObject({ text: PEEK_TEXT.go("컵") });
-    expect(s.t.looking()).toBe(false);
     s.eye([2.3, 1]);
-    s.tick();
-    expect(s.last()).toMatchObject({ text: PEEK_TEXT.above("컵") });
-    expect(s.t.looking()).toBe(true);
-    s.ready(true);
-    s.tick();
-    expect(s.t.looking()).toBe(true);
-    s.looks[0]!.done();
     for (let i = 0; i < 40; i++) s.tick();
-    expect(s.t.looking()).toBe(false);
+    expect(s.commands()).toEqual([]);
+    expect(s.looks).toEqual([]);
+    expect(s.guards).toEqual([]);
   });
 
   // Codex(22ac514): 보기를 거둔 일시정지 중에도 looking이 참이라 최대 30초 동안 VLM 1초 간격이 이어졌다
@@ -3953,130 +3908,6 @@ describe("실행 추적: 계획 밖 가까이 가서 보기(판단 전 보기 B 
     s.clock.t += 250;
     s.t.tick();
     expect(s.t.looking()).toBe(false);
-  });
-
-  it("위에서 본 뒤에도 모르면 기록만 남고(묻지 않음) 그 컵·세대는 60초 동안 다시 가까이 가지 않는다", () => {
-    const s = idleSetup({ eye: false });
-    s.eye([2.3, 1]);
-    s.tick();
-    s.ready(true);
-    s.tick();
-    s.looks[0]!.done();
-    for (let i = 0; i < 40; i++) s.tick();
-    const n = s.commands().length;
-    for (let i = 0; i < 200; i++) s.tick();
-    expect(s.commands().slice(n)).toEqual([]);
-    expect(s.commands().some((c) => c.text.endsWith("?"))).toBe(false);
-    for (let i = 0; i < 60; i++) s.tick(250);
-    expect(s.commands().slice(n).map((c) => c.id)).toContain("peek:2");
-  });
-
-  it("불투명이 아니면 B가 그 세대에 잘라 본 뒤 4초가 지나야 보낸다", () => {
-    const s = idleSetup({ facts: GUESS });
-    s.tick();
-    expect(s.commands()).toEqual([]);
-    s.t.lookedIdle("cup_1");
-    s.tick(3_500);
-    expect(s.commands()).toEqual([]);
-    s.tick(600);
-    expect(s.last()).toMatchObject({ text: PEEK_TEXT.go("컵") });
-  });
-
-  it("보내지 않는 때: 위치를 맞추기 전, 사람이 안 보임, 목록에 내용물 행동이 없음, 승인 대기, 폰 대화 중, 이미 확인된 컵", () => {
-    const cases: Parameters<typeof idleSetup>[0][] = [
-      { eye: false }, { person: false }, { tasks: ["라면 끓이기 알려 주기", "사용자에게 물어보기"] },
-      { over: { approvalsWaiting: () => true } }, { over: { talking: () => true } }, { facts: { body: fact("opaque"), contents: fact("empty") } },
-    ];
-    for (const o of cases) {
-      const s = idleSetup(o);
-      s.tick();
-      expect(s.commands()).toEqual([]);
-    }
-  });
-
-  it("폰 대화가 시작되면 거두고(지우기·보기 지킴 풂), 끝나면 새 번호로 다시 보낸다", () => {
-    let talking = false;
-    const s = idleSetup({ eye: false, over: { talking: () => talking } });
-    s.eye([2.3, 1]);
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", view: "above" });
-    talking = true;
-    s.tick();
-    expect(s.last()).toEqual({ type: "command_clear", id: "peek:1" });
-    expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
-    talking = false;
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:2", view: "above" });
-  });
-
-  it("계획이 열리면 그 계획이 명령을 보내기 전에 거둔다(지우기 뒤 계획 명령)", async () => {
-    const s = idleSetup();
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1" });
-    await s.decide(decision);
-    s.tick();
-    const clear = s.phone.findIndex((m) => m.type === "command_clear" && m.id === "peek:1");
-    const plan = s.phone.findIndex((m) => m.type === "command" && m.id === "plan:pam-1");
-    expect(clear).toBeGreaterThanOrEqual(0);
-    expect(clear).toBeLessThan(plan);
-    expect(s.last()).toMatchObject({ id: "plan:pam-1" });
-    expect(s.t.openCommand()).toMatchObject({ planId: "plan:pam-1" });
-  });
-
-  it("같은 컵을 붙잡은 새 계획이 위에서 비추기를 보내면, 계획 밖 정리가 그 계획의 보기 지킴을 풀지 않는다", async () => {
-    const s = idleSetup({ eye: false, over: { check: () => ({ ok: false, reason: "unknown_contents", text: CHECK_TEXT.unknown_contents, object: "cup_1" }) } });
-    s.eye([2.3, 1]);
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", view: "above" });
-    await s.decide(decision);
-    for (let i = 0; i < 8; i++) s.tick();
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", view: "above" });
-    expect(s.guards.at(-1)).toEqual(["cup_1", true]);
-  });
-
-  it("위에서 보는 중(명령을 거둔 뒤)에도 「그만」이면 계획 밖 가까이 가서 보기를 그만두고 60초 쉰다", () => {
-    const s = idleSetup({ eye: false });
-    s.eye([2.3, 1]);
-    s.tick();
-    s.ready(true);
-    s.tick();
-    expect(s.looks).toHaveLength(1);
-    expect(s.heard("그만해")?.id).toBe("stop");
-    expect(s.looks[0]!.signal.aborted).toBe(true);
-    const n = s.commands().length;
-    for (let i = 0; i < 200; i++) s.tick();
-    expect(s.commands().slice(n)).toEqual([]);
-  });
-
-  it("계획을 만드는 중(다음 tick 전)에 「그만」이 오면 계획 만들기와 함께 계획 밖 가까이 가서 보기도 거두고 60초 쉰다", async () => {
-    const s = idleSetup();
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1" });
-    s.t.onDecision(decision);
-    expect(s.heard("그만해")?.id).toBe("stop");
-    await s.t.idle();
-    expect(s.phone.some((m) => m.type === "command_clear" && m.id === "peek:1")).toBe(true);
-    const n = s.commands().length;
-    for (let i = 0; i < 200; i++) s.tick();
-    expect(s.commands().slice(n)).toEqual([]);
-  });
-
-  it("가까이 가기(go) 도중 사람이 안 보이면 거둔다. 위에서 비추는 동안은 안 보여도 잇는다", () => {
-    const s = idleSetup();
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", kind: "go" });
-    s.person(false);
-    s.tick();
-    expect(s.last()).toEqual({ type: "command_clear", id: "peek:1" });
-  });
-
-  it("「그만」이면 거두고 그 컵은 60초 동안 다시 보내지 않는다", () => {
-    const s = idleSetup();
-    s.tick();
-    expect(s.heard("그만해")?.id).toBe("stop");
-    expect(s.last()).toEqual({ type: "command_clear", id: "peek:1" });
-    for (let i = 0; i < 40; i++) s.tick();
-    expect(s.commands().filter((c) => c.id !== "peek:1")).toEqual([]);
   });
 });
 
@@ -4766,7 +4597,7 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
     return { ...s, thoughts, tick, who: set };
   }
 
-  it("사람이 컵으로 마시는 것을 보면 내려놓고 계속 있어도 사라질 때까지 계획 밖 가까이 가서 보기를 하지 않고, 생각 말풍선에 「사람이 마시는 중이라 지켜볼게요」를 한 번 올린다", () => {
+  it("사람이 컵으로 마시는 것을 보면 내려놓고 계속 있어도 사라질 때까지 지켜보고, 생각 말풍선에 「사람이 마시는 중이라 지켜볼게요」를 한 번 올린다", () => {
     const s = useSetup();
     s.who({ act: "drinking" });
     s.tick();
@@ -4778,32 +4609,6 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
     for (let i = 0; i < 80; i++) s.tick();
     expect(s.commands()).toEqual([]);
     expect(s.thoughts).toHaveLength(1);
-  });
-
-  it("사람이 사라지면 풀고, 다시 나타나 쓰지 않으면 가까이 가서 보며, 또 쓰면 거두고 다시 붙잡는다", () => {
-    const s = useSetup();
-    s.who({ act: "drinking" });
-    s.tick();
-    s.who(null);
-    s.tick();
-    // 계획 밖 가까이 가서 보기는 사람이 보일 때만 한다: 다시 나타나면(쓰지 않음) 바로 보낸다
-    s.who({});
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", text: PEEK_TEXT.go("컵") });
-    s.who({ holding: ["cup_1"] });
-    s.tick();
-    expect(s.last()).toEqual({ type: "command_clear", id: "peek:1" });
-    expect(s.thoughts).toEqual([USE_THOUGHT.act("마시는 중"), USE_THOUGHT.holding("컵")]);
-    for (let i = 0; i < 20; i++) s.tick();
-    expect(s.commands().filter((c) => c.speak)).toHaveLength(1);
-  });
-
-  it("다른 물건을 쓰는 것은 영향이 없다(병을 들어도 컵은 가까이 가서 본다)", () => {
-    const s = useSetup({ objects: () => [mug(), { ...cup("present", "on_table", 9_000), id: "bottle_1", cls: "bottle", position: [4, 0.75, 1] }] });
-    s.who({ holding: ["bottle_1"] });
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", text: PEEK_TEXT.go("컵") });
-    expect(s.thoughts).toEqual([]);
   });
 
   it("컵 치우기 계획은 사람이 컵을 쓰는 동안 첫 명령을 미루고(「사람이 쓰는 중이라 기다려요」) 사람이 사라지면 「식탁으로 이동해 주세요」부터 한다", async () => {
@@ -4830,37 +4635,6 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
     for (let i = 0; i * 1000 <= CONTENTS_HOLD.holdMs + 1000; i++) s.tick(1000);
     expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.inUseLong });
     expect(s.commands()).toEqual([]);
-  });
-
-  // Codex(638302d use.ts:64): 보인 사람 수가 줄었다는 것만으로 풀어, 컵을 쓰는 사람은 남고 같이 있던 사람만 나가도 보호가 풀렸다.
-  // World State는 사람을 한 묶음으로 세어 누가 나갔는지 모르므로 사람이 모두 사라질 때까지 지킨다
-  it("같이 있던 사람이 나가 보인 사람 수가 줄어도(누가 나갔는지 모름) 보호를 지키고, 사람이 모두 사라지면 푼다", () => {
-    const s = useSetup();
-    s.who({ act: "drinking", count: 2 });
-    s.tick();
-    const drankAt = s.clock.t;
-    s.who({ act: "drinking", count: 1, factAt: drankAt });
-    for (let i = 0; i < 60; i++) s.tick();
-    expect(s.commands()).toEqual([]);
-    s.who(null);
-    s.tick();
-    s.who({});
-    s.tick();
-    expect(s.last()).toMatchObject({ id: "peek:1", text: PEEK_TEXT.go("컵") });
-    expect(s.thoughts).toHaveLength(1);
-  });
-
-  // Codex(65d1360 use.ts:25): 종류로 지켜 cup_1을 쓰면 다른 cup_2도 막혔다
-  it("쓰는 물건을 알면 그 물건만 지킨다: cup_1을 들면 cup_2는 가까이 가서 보고, 무엇을 들었는지 모르면 컵 모두 기다린다", () => {
-    const two = () => [mug(), { ...mug(), id: "cup_2", position: [2.5, 0.75, 1] as [number, number, number], last_seen_ms: 9_500 }];
-    const known = useSetup({ objects: two });
-    known.who({ holding: ["cup_1"] });
-    known.tick();
-    expect(known.last()).toMatchObject({ id: "peek:1", step: expect.stringContaining(":peek:cup_2:") });
-    const unknown = useSetup({ objects: two });
-    unknown.who({ holding: [] });
-    for (let i = 0; i < 20; i++) unknown.tick();
-    expect(unknown.commands()).toEqual([]);
   });
 
   // Codex(65d1360 use.ts:64, start.ts:218): 쓰는 중 기다림이 풀리면 폰 대화 중에도 첫 명령이 나갔다
@@ -5106,6 +4880,25 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     await finishCup(s);
     s.at(1,1,DOCK.lookMs);
     expect(s.docks().map((c) => c.target?.id ?? null)).toEqual(["living_standby"]);
+  });
+
+  it("바로 정리 기억으로 컵을 치운 뒤 5분 동안은 식탁 관찰 자리로, 다음 활동 관찰 기억이면 사용자 방 대기 자리로 돌아간다", async () => {
+    const living = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
+    const meal = {...living,id:"meal_watch",name:"식탁 관찰 자리",roles:["observe" as const],position:[2,3] as [number,number]};
+    for (const [memory, want] of [[withCupRule(CUP_FSM_MEMORY, "cup_leave_clear"), "meal_watch"], [AFTER_NEXT_FSM_MEMORY, "living_standby"]] as const) {
+      const w = world([cup("present")]);
+      let now = () => 0;
+      const s = dockSetup(() => ({...w,person:{...w.person,count:0,visible:false,position:[5,6],position_ms:now()-60_000,room:"living",room_label:"거실"},
+        person_trail:[{position:[5,6] as [number,number],room:"living",at_ms:now()-60_000}]}), {
+        batteryLow:()=>false, habit:()=>({memory,kind:"fsm",state:null,version:1}),
+        stations:{map:()=>({version:1,stations:[living,meal],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:"meal_watch"}),rev:()=>3,
+          target:id=>({id,label:id,position:[5,0,6],look:null}),result:()=>{}},
+      });
+      now = () => s.clock.t;
+      await finishCup(s);
+      s.at(1,1,DOCK.lookMs);
+      expect(s.docks().map((c) => c.target?.id ?? null)).toEqual([want]);
+    }
   });
 
   it("둘이 보인 사진 직후 한 사람의 상체만 보이면(발 자리는 둘이 보일 때의 것) 그 방으로 돌아가지 않는다", async () => {

@@ -48,6 +48,8 @@ export interface DashData {
   plans: PlanView[];
   /** 시스템 날짜 상태(day 메시지: 오늘·넘긴 날 수·하루 마치기 켬·하루 마치기 중). 받기 전이면 null. */
   day: DayView | null;
+  /** 관찰 학습 중(learning 메시지, 접속 때와 바뀔 때). 받기 전이면 꺼짐. */
+  learning: boolean;
 }
 
 /** 사람 상태 하나: 상태 id와 그 상태가 된 때(서버 시각), 서버가 붙인 이름(person 메시지만, 판단에서 온 것은 습관 그림 이름을 쓴다). */
@@ -58,7 +60,7 @@ const PLANS_KEPT = 4;
 
 export const EMPTY_DASH: DashData = {
   traceEpoch: null, trace: [],
-  plan: null, eye: null, decision: null, thoughts: [], reflection: null, say: null, mode: null, says: 0, safety: null, talk: [], goal: null, habit: null, people: [], robots: [], personFed: false, plans: [], day: null,
+  plan: null, eye: null, decision: null, thoughts: [], reflection: null, say: null, mode: null, says: 0, safety: null, talk: [], goal: null, habit: null, people: [], robots: [], personFed: false, plans: [], day: null, learning: false,
 };
 
 /** 서버 시각순으로 최근 전이를 보존한다. 같은 시각의 다른 전이는 첫 수신 순서를 유지한다. */
@@ -146,7 +148,8 @@ export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData
       return { ...s, plan: p, plans: p ? plansNext(s.plans, p) : s.plans };
     }
     case "eye":
-      return m.eye.estimated ? s : { ...s, eye: m.eye };
+      // 맞춤이 풀리면(추정 눈) 맞춘 눈을 지운다: 트윈 시선 원뿔을 숨긴다
+      return m.eye.estimated ? (s.eye ? { ...s, eye: null } : s) : { ...s, eye: m.eye };
     case "mode":
       return m.mode === s.mode ? s : { ...s, mode: m.mode };
     case "goal":
@@ -182,6 +185,8 @@ export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData
     }
     case "day":
       return { ...s, day: m.day };
+    case "learning":
+      return m.on === s.learning ? s : { ...s, learning: m.on };
     case "brain": {
       const e = m.event;
       if (e.type === "decision") {

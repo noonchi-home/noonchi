@@ -79,6 +79,10 @@ export class RoomWatch {
   private watching:{id:string;at:number}|null=null;
   /** 지난 tick의 cupCarried(거짓 → 참일 때만 주방 입구로 간다). */
   private carried=false;
+  /** 확인 중 찾기 방문을 낸 적이 있다(그 뒤에 본 사람만 다시 놓침으로 센다). */
+  private searched=false;
+  /** 확인 중 찾기 방문 뒤 사람을 봤다: 다시 놓치면 식탁 관찰 자리로 한 번 간다. */
+  private seenOnce=false;
   private attempted="";
   private mealAt:number|null=null;
   private doorAt:number|null=null;
@@ -131,7 +135,7 @@ export class RoomWatch {
   tick(input:WatchInput) {
     const {checking,map,facts,rev,now}=input;
     if (this.goal!==(checking?.id??null)) {
-      this.interrupt();this.goal=checking?.id??null;this.ended=false;this.visited=[];this.arrived=null;this.attempted="";this.watching=null;
+      this.interrupt();this.goal=checking?.id??null;this.ended=false;this.visited=[];this.arrived=null;this.attempted="";this.watching=null;this.searched=false;this.seenOnce=false;
     }
     const door=facts.read(DOOR), meal=facts.mealSeated;
     const opened=door.value===true && door.observed_ms!==this.doorAt;
@@ -142,6 +146,7 @@ export class RoomWatch {
     this.carried=input.cupCarried;
     if (this.busy || (checking && now>=checking.until)) {this.interrupt();return;}
     if (checking && input.personSeen) {
+      if (this.searched) this.seenOnce=true;
       this.withdraw();
       this.attempted="";
       this.arrived=null;
@@ -152,8 +157,15 @@ export class RoomWatch {
     const offer=(target_id:string,action:HouseholdAction)=>{
       if (this.pending) this.withdraw();
       this.pending={...action,op:"offer",id:"visit:"+ ++this.serial,target_id,rev,goal_id:this.goal,until_ms:Math.min(now+VISIT_MS,checking?.until??Infinity)};
+      if (checking) this.searched=true;
       this.send(this.pending);
     };
+    // 확인 중 찾기 방문 뒤 본 사람을 다시 놓치면(냉장고 앞에서 보다가 화면 밖) 식탁 관찰 자리로 한 번 간다: 돌아와 다시 마시는지 본다
+    if (checking && this.seenOnce && !input.personSeen && !this.pending && map.meal_watch) {
+      this.seenOnce=false;
+      offer(map.meal_watch,{kind:"visit"});
+      return;
+    }
     if (!checking) {
       // 주방 입구는 냉장고·싱크대를 봐 식탁이 등 뒤다: 도착 뒤 찍은 사진에 사람이 없으면(냉장고·싱크대 앞을 떠남) 식탁 관찰 자리로 간다
       const left=!opened && this.watching?.id===map.kitchen_entry && facts.seesNobody(this.watching.id,this.watching.at);

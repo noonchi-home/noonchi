@@ -588,8 +588,6 @@ export function startLooker(core: HomeCore, emit: (event: BrainLog) => void): vo
     closer: (spot, signal, sinceMs, refs) => observed.closer(spot, signal, sinceMs, lookScope(spot.id, refs)),
     topLook: (spot, sinceMs, signal, refs) => observed.topLook(spot, sinceMs, signal, lookScope(spot.id, refs)),
     traceContext: inTraceContext,
-    // B가 잘라 본 컵: 실행 추적이 계획 밖으로 가까이 가서 볼지 본다
-    looked: (id) => tracking.lookedIdle(id),
     frame: () => observed.latest(), world: () => liveDevices(core.view()!, core.signals),
     tell: (planId, stepId, mode) => tracking.tell(planId, stepId, mode), emit,
     // 판단 전 보기(B)는 대상이 없다: 각본에 없는 「관찰 방법 선택」·「근접 관찰」을 내지 않는다(시나리오 우선, 11-28 B1·B14). 멈춘 단계 보기(A)는 그대로

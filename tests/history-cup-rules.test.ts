@@ -130,4 +130,22 @@ describe("밤 반성의 컵 습관", () => {
       await pam.close();
     }
   });
+
+  it("바로 정리 기억으로 산 날의 반성도 거절이면 그 기억에서 다시 쓰고, 마시는 중의 떠남 화살표는 하나다", async () => {
+    const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => ({ nonsense: true }), check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
+    try {
+      const db = HistoryDb.open(join(tmp(), "noonchi.db"));
+      cupDay(db, "2026-11-10", twice);
+      const first = await runNight(db, pamClientFor(pam), "2026-11-10", { dir: tmp() });
+      if (!first.ok) throw new Error(first.error);
+      cupDay(db, "2026-11-11", twice);
+      const r = await runNight(db, pamClientFor(pam), "2026-11-11", { dir: tmp() });
+      if (!r.ok) throw new Error(r.error);
+      const drinking = (db.memoryVersion(r.version)!.memory as FsmMemory).states.find((s) => s.id === "drinking")!;
+      expect(drinking.next.filter((e) => e.on === CUP_LEAVE_ON)).toEqual([{ to: "*", on: CUP_LEAVE_ON, action: "컵 치우기" }]);
+      db.close();
+    } finally {
+      await pam.close();
+    }
+  });
 });
