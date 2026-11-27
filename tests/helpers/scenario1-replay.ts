@@ -19,7 +19,8 @@ import { MemoryHub, SignalHub } from "../../src/devices/index.js";
 import { roomAt } from "../../src/layout/route.js";
 import { LOOK_HEIGHT_M, locateZone } from "../../src/layout/stations.js";
 import { WORLD_TICK_MS, WorldState } from "../../src/world/index.js";
-import { fsmStep } from "../../src/brain/decision.js";
+import { edgeLearned, fsmStep } from "../../src/brain/decision.js";
+import { traceDecision } from "../../src/brain/decide.js";
 import { parsePrediction } from "../../src/brain/pam/answer.js";
 import { AFTER_NEXT_FSM_MEMORY } from "../../scripts/learned-memory.js";
 import type { FsmMemory } from "../../src/brain/decision.js";
@@ -752,6 +753,8 @@ export async function replayScenario(
         };
         const heard = new Set<string>();
         const tracker = testTracker({
+          // 서버(src/server/home/act.ts)처럼 실행 추적 줄을 Agent Trace에 단다. 도움 시도(assistance, 활동 종료 줄)는 반응 근거가 재생에 없어 붙이지 않는다
+          ...(homeTrace ? { trace: homeTrace } : {}),
           // 서버(src/server/home/act.ts manager.learning)처럼 관찰 학습이면 미리 세운 목표를 버린다
           learning: () => o.learning ?? false,
           approvals: memoryApprovals(),
@@ -975,6 +978,11 @@ export async function replayScenario(
         });
         act.on("/brain/decision", (b) => {
           lane?.onDecision(b.decision);
+          // 판단기(src/brain/decide.ts)처럼 판단의 행동 선택 · 대기 판단 줄. 목표가 고른 판단이면 그 목표 화살표(src/server/home/act.ts goalEdge)
+          if (homeTrace) traceDecision(homeTrace, b.decision, () => {
+            const g = tracker.goal();
+            return g ? { from: g.state, on: g.trigger, action: g.action, learned: edgeLearned(g.state, { on: g.trigger, action: g.action }) } : null;
+          });
           if (b.decision.fsm?.state === "watching_tv") add("watch");
         });
         act.on("/manager/order", async (order) => {

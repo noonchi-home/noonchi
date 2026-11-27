@@ -83,6 +83,24 @@ export interface DeciderOptions {
   edgeAllowed?: (edge: { on: string | null; action: string | null }, atMs: number) => boolean;
 }
 
+/** 판단 기록 하나의 Agent Trace 줄(행동 선택 · 대기 판단). 판단기(Decider)와 합성 재생(tests/helpers/scenario1-replay.ts)이 함께 쓴다. */
+export function traceDecision(trace: TracePort, r: DecisionRecord, goalEdgeOf?: DeciderOptions["goalEdge"]): void {
+  const kind = r.action && !r.late && r.status === "valid" ? "action" : "wait";
+  const output = r.late ? "late" : r.status !== "valid" ? "failed" : r.action === "컵 치우기" ? "select_cup" : r.action ? "selected" : "waiting";
+  // 화살표가 고른 일이면 그 화살표(출발 상태·배운 것인지)를, 목표가 고른 일이면 목표 화살표를 싣는다. 컵 습관 화살표면 그 규칙 id도
+  const goalEdge = r.goal && r.action ? goalEdgeOf?.() ?? null : null;
+  const picked = r.fsm && r.fsm.from && r.fsm.action === r.action ? { from: r.fsm.from, on: r.fsm.on, action: r.fsm.action, learned: r.fsm.learned }
+    : goalEdge && goalEdge.action === r.action ? goalEdge : null;
+  const cupRule = picked ? cupRuleOf(picked.from, { to: null, on: picked.on, action: picked.action }) : null;
+  const target = r.action && kind === "action"
+    ? { action: r.action, ...(picked ? { personFrom: picked.from, learned: picked.learned } : {}), ...(cupRule ? { cupRule } : {}) } : undefined;
+  if (r.source === "speech") trace.event(kind, { decision_id: r.id }, output, undefined, target);
+  else {
+    const row = trace.start(kind, { decision_id: r.id }, r.atMs, target);
+    trace.finish(row, r.late ? "cancelled" : r.status === "valid" ? "done" : "failed", output);
+  }
+}
+
 export class Decider {
   private recent: WorldChange[] = [];
   /** 말 부탁으로 처리한 말(열쇠)과 부탁 시각: 그보다 앞서 들은 같은 말이 늦게 도착해도(/phone/heard 전달 지연) 관찰 텍스트에 넣지 않는다(Codex 81d209ef P2). */
@@ -313,23 +331,7 @@ export class Decider {
 
   private emitDecision(r: DecisionRecord): void {
     if (this.stopped) return;
-    const trace = this.o.trace;
-    if (trace) {
-      const kind = r.action && !r.late && r.status === "valid" ? "action" : "wait";
-      const output = r.late ? "late" : r.status !== "valid" ? "failed" : r.action === "컵 치우기" ? "select_cup" : r.action ? "selected" : "waiting";
-      // 화살표가 고른 일이면 그 화살표(출발 상태·배운 것인지)를, 목표가 고른 일이면 목표 화살표를 싣는다. 컵 습관 화살표면 그 규칙 id도
-      const goalEdge = r.goal && r.action ? this.o.goalEdge?.() ?? null : null;
-      const picked = r.fsm && r.fsm.from && r.fsm.action === r.action ? { from: r.fsm.from, on: r.fsm.on, action: r.fsm.action, learned: r.fsm.learned }
-        : goalEdge && goalEdge.action === r.action ? goalEdge : null;
-      const cupRule = picked ? cupRuleOf(picked.from, { to: null, on: picked.on, action: picked.action }) : null;
-      const target = r.action && kind === "action"
-        ? { action: r.action, ...(picked ? { personFrom: picked.from, learned: picked.learned } : {}), ...(cupRule ? { cupRule } : {}) } : undefined;
-      if (r.source === "speech") trace.event(kind, { decision_id: r.id }, output, undefined, target);
-      else {
-        const row = trace.start(kind, { decision_id: r.id }, r.atMs, target);
-        trace.finish(row, r.late ? "cancelled" : r.status === "valid" ? "done" : "failed", output);
-      }
-    }
+    if (this.o.trace) traceDecision(this.o.trace, r, this.o.goalEdge);
     this.o.emit(decisionLog(r, this.clock.now(), this.o.mode?.(r.action) ?? modeOf(r.action), !!this.o.keepHeard?.()));
   }
 
