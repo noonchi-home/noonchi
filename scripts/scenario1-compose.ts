@@ -233,7 +233,8 @@ const SCENE_VARIANTS: SceneSpec[] = [
   {
     name: "carry", replay: { learning: true, memory: CUP_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 30_000,
     scenes: (b) => [
-      { from: 9400, scene: "table", value: "drinking", frames: DRINK_HELD, hand: "resident" },
+      // 식탁 위 컵을 본 뒤 들어 마신다(식탁 관찰 자리에서 컵까지 2.5m라 손에 든 답은 World State 물건에 닿지 않는다)
+      { from: 9400, scene: "table", value: "drinking", frames: ["e93", ...DRINK_HELD], hand: "resident" },
       { from: b.rise, scene: "fridge", value: "standing", frames: CUP_IN_HAND, hand: "resident" },
       { from: b.rise + 14_000, scene: "fridge", value: "standing", frames: FRAMES.S },
       { from: b.rise + 18_000, scene: "away", value: "kitchen", frames: [] },
@@ -254,8 +255,8 @@ const SCENE_VARIANTS: SceneSpec[] = [
     name: "resume", replay: { memory: AFTER_NEXT_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off",
     scenes: (b) => RESUME(b),
   },
-  // 같은 장면을 관찰 학습으로: 목표가 서지 않아 VLM 1초 간격이 없으니 사진 시각이 다르다
-  { name: "resume_learn", replay: { learning: true, memory: CUP_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off", scenes: (b) => RESUME(b) },
+  // 같은 장면을 바로 정리 기억 · 관찰 학습으로(날 C의 ④): 목표가 서자마자 버려져 VLM 간격이 달라 사진 시각이 다르다
+  { name: "resume_learn", replay: { learning: true, memory: LEAVE_CLEAR }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off", scenes: (b) => RESUME(b) },
 ];
 /** 가기 명령 목적지 → 폰 자리(eye 줄 값). */
 const spotOfGo = (target: string) => (target === TABLE ? "table" : target === SINK ? "sink" : target);

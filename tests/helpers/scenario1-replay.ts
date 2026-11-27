@@ -168,6 +168,8 @@ function phoneAt(stops: readonly Stop[], t: number): { position: Vec2; look: Vec
   return {position:legs[i]!.end,look:spotOf(stops[i]!.value).look};
 }
 const base = Date.UTC(2026, 10, 20, 12);
+/** 합성 기록 ms 0의 절대 시각(재생 시계 시작). */
+export const REPLAY_START_MS = base;
 /** 그 변형은 TV가 꺼진 채 시작한다(변형 줄 tv: "off", 컵 장면). */
 const tvOffAtStart = (variant: Variant) => raw.find((row) => row.kind === "variant" && row.name === variant)?.tv === "off";
 /** 재생 길이(ms): 100초, 그 변형의 기록 마지막 줄이 그보다 늦으면 그 5초 뒤까지. */
@@ -750,6 +752,8 @@ export async function replayScenario(
         };
         const heard = new Set<string>();
         const tracker = testTracker({
+          // 서버(src/server/home/act.ts manager.learning)처럼 관찰 학습이면 미리 세운 목표를 버린다
+          learning: () => o.learning ?? false,
           approvals: memoryApprovals(),
           walking: () => walk,
           clock,
