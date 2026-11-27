@@ -259,6 +259,8 @@ export interface HealthView {
   brain: boolean;
   /** 운영 모드: test 시험(트윈만), live 실제(짝지은 가전은 ThinQ). */
   mode: ControlMode;
+  /** 관찰 학습 중인가(src/server/learning.ts): 판단·기록만 하고 돕지 않는다. */
+  learning?: boolean;
   /** 준비 상태: 추론 모드, 모델 주소 응답, 기록 DB. 모델 주소가 답하지 않아도 health는 200이고 ready.ok가 false다. */
   ready: ReadyView;
 }
@@ -346,6 +348,8 @@ export type ServerMessage =
   | { type: "say"; text: string | null; safety?: true }
   /** 지금 행동 모드(눈치·코치, src/act/mode.ts modeNow): 대시보드 마스코트 머리 위 모드 말풍선. 바뀔 때마다, 그리고 접속 때 한 번. */
   | { type: "mode"; mode: "noonchi" | "coach" }
+  /** 관찰 학습 켬/끔(src/server/learning.ts). 접속 때와 바뀔 때. */
+  | { type: "learning"; on: boolean }
   /** 미리 세운 목표(src/goal/watch.ts): 바뀔 때마다, 그리고 접속 때 마지막 것. 대시보드는 세움·떠남인 동안 메시지 상자 알약으로 보인다. */
   | { type: "goal"; goal: PendingGoal }
   /** 습관 FSM 그림 자료(src/brain/habit.ts): 판단이 PAM에 보낸 기억 판본이 바뀔 때, 그리고 접속 때 마지막 것. 대시보드 메시지 상자 FSM 카드가 그린다. */

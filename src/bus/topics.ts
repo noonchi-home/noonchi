@@ -250,7 +250,7 @@ const pendingGoal = z.strictObject({
   status: z.enum(["armed", "checking", "fired", "used", "dropped"]), prep: z.enum(["waiting", "planning", "ready", "failed"]),
   meal: z.strictObject({zone:z.string(), surface:z.string(), activity:z.string()}).optional(),
   checking_ms: at.optional(), check_until_ms: at.optional(), departure_rev: at.optional(), confirmed_ms: at.optional(),
-  reason: z.enum(["took", "back", "moved", "replaced", "safety", "mode", "dock", "expired", "pam", "stale", "stop"]).nullable(),
+  reason: z.enum(["took", "back", "moved", "replaced", "safety", "mode", "dock", "expired", "pam", "stale", "stop", "learning"]).nullable(),
   text: z.string().nullable(), armed_ms: at, ready_ms: at.nullable(), gone_ms: at.nullable(), fired_ms: at.nullable(), plan: planView.nullable(),
   error: z.string().min(1).optional(),
 });

@@ -75,6 +75,8 @@ export interface HomeContext {
   servedPhoneUrls?: (phonePort: number) => Promise<string[]>;
   /** 지금 운영 모드(/api/health). 없으면 시험 모드. */
   mode?: () => ControlMode;
+  /** 관찰 학습 중인가(src/server/learning.ts, /api/health learning). 집을 바꿔도 같은 값이다. */
+  learning(): boolean;
   /** 대시보드·설정 화면 폴더. 없으면 React 빌드(ui/dist). */
   webDir?: string;
   /** 허용할 브라우저 출처(ALLOWED_ORIGINS). 없으면 이 PC만. */
@@ -118,6 +120,8 @@ export interface HomeRuntime {
   setRelay(link: RelayLink | null): void;
   /** 반성 사건(src/server/start.ts가 넘긴다): 말풍선 카드가 20초 동안 배운 습관을 말한다. */
   onReflection(event: Extract<BrainLog, { type: "reflection" }>): void;
+  /** 관찰 학습이 바뀌었다(src/server/start.ts가 넘긴다): 대시보드와 연결된 폰에 알린다. */
+  learningChanged(on: boolean): void;
   /** 끝나지 않은 일이 있는가(src/server/finish-day.ts busyNow): 하루 마치기를 막는다. */
   busy(): boolean;
   /** 하루 마치기 동안 판단·습관 방문을 멈춘다. */
@@ -208,7 +212,7 @@ function startApp(core: HomeCore): void {
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,
-    phonePortal: () => core.phone ?? null, mode: ctx.mode, webDir: ctx.webDir, allowOrigin: ctx.allowOrigin, planToken: ctx.planToken, ready: ctx.ready,
+    phonePortal: () => core.phone ?? null, mode: ctx.mode, learning: () => ctx.learning(), webDir: ctx.webDir, allowOrigin: ctx.allowOrigin, planToken: ctx.planToken, ready: ctx.ready,
     start: startStore && { get: () => startStore.get(), save: (raw) => startStore.save(raw), preview: (raw) => startStore.preview(raw), clear: () => startStore.clear() },
     sceneRuntimeDir:ctx.runtimeDir, signShot:shotSigner(ctx.runtimeDir,ctx.env),
     localizeStatus: () => core.localizer?.status() ?? null,
@@ -249,6 +253,10 @@ function runtime(core: HomeCore): HomeRuntime {
     stationMap: () => core.scene?.stations ?? null,
     checkedStations: raw => checkedStations(core, raw),
     setStations(map) { core.setStations(map); },
+    learningChanged(on) {
+      core.app?.broadcast({ type: "learning", on });
+      core.phone?.setLearning(on);
+    },
     onReflection(event) {
       onReflection(core, event);
     },
