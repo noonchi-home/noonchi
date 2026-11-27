@@ -6,7 +6,7 @@ For the demonstration, search for Hanyang Mokryeon in Gunpo, confirm the 180B fl
 
 ## Components and state
 
-The phone provides camera frames, pose and voice input. The server projects observations into a home layout, combines them with appliance signals, and supplies timestamped text to PAM. Execution validates a task against the current home before sending step instructions. See the [World State vocabulary](world-vocabulary.md), [PAM interface](pam-interface.md), [plan contract](plan-contract.md), [device and layout interfaces](plan.md) and [3D twin guide](twin3d.md).
+The phone provides camera frames, pose and voice input. The server projects observations into a home layout, combines them with appliance signals, and supplies timestamped text to PAM. Execution validates a task against the current home before sending step instructions. Without a plan the phone is never sent closer to a cup (no 「컵 가까이 가 주세요」); close looks run only inside a plan's contents hold. See the [World State vocabulary](world-vocabulary.md), [PAM interface](pam-interface.md), [plan contract](plan-contract.md), [device and layout interfaces](plan.md) and [3D twin guide](twin3d.md).
 
 ### Dashboard and Agent Trace
 
