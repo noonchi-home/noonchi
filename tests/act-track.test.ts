@@ -2,6 +2,9 @@
 // 같은 주소 자리의 가짜 OpenAI 서버가 도구 호출로 낸다(tests/helpers/planner.ts, 지금 서버와 같은 컵 계획). 계획 단계마다 사람에게 명령 하나를 보내고,
 // 그 단계가 됐는지를 폰 눈 위치(이동)와 World State(컵 자리)로 본 뒤 다음 명령을 보낸다. 「완료」(단추·말)는 지금 단계 하나를 넘기고 「그만」은 계획을 그만둔다.
 // 조건은 단계가 시작된 뒤 본 사실만 쓰므로 손에 있음·싱크대 안 사실은 지금 시계(clock.t)로 둔다.
+import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
+import { withCupRule } from "../src/brain/history/cup-rules.js";
+import { AFTER_NEXT_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { testTracker, type TrackerFixture } from "./helpers/tracker-ports.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -5304,6 +5307,25 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     await finishCup(s);
     s.at(1,1,DOCK.lookMs);
     expect(s.docks().map((c) => c.target?.id ?? null)).toEqual(["living_standby"]);
+  });
+
+  it("바로 정리 기억으로 컵을 치운 뒤 5분 동안은 식탁 관찰 자리로, 다음 활동 관찰 기억이면 사용자 방 대기 자리로 돌아간다", async () => {
+    const living = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
+    const meal = {...living,id:"meal_watch",name:"식탁 관찰 자리",roles:["observe" as const],position:[2,3] as [number,number]};
+    for (const [memory, want] of [[withCupRule(CUP_FSM_MEMORY, "cup_leave_clear"), "meal_watch"], [AFTER_NEXT_FSM_MEMORY, "living_standby"]] as const) {
+      const w = world([cup("present")]);
+      let now = () => 0;
+      const s = dockSetup(() => ({...w,person:{...w.person,count:0,visible:false,position:[5,6],position_ms:now()-60_000,room:"living",room_label:"거실"},
+        person_trail:[{position:[5,6] as [number,number],room:"living",at_ms:now()-60_000}]}), {
+        batteryLow:()=>false, habit:()=>({memory,kind:"fsm",state:null,version:1}),
+        stations:{map:()=>({version:1,stations:[living,meal],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:"meal_watch"}),rev:()=>3,
+          target:id=>({id,label:id,position:[5,0,6],look:null}),result:()=>{}},
+      });
+      now = () => s.clock.t;
+      await finishCup(s);
+      s.at(1,1,DOCK.lookMs);
+      expect(s.docks().map((c) => c.target?.id ?? null)).toEqual([want]);
+    }
   });
 
   it("둘이 보인 사진 직후 한 사람의 상체만 보이면(발 자리는 둘이 보일 때의 것) 그 방으로 돌아가지 않는다", async () => {
