@@ -77,7 +77,7 @@ export type TraceOutput =
   | "guard_busy" | "guard_safety" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
   | "device_ack" | "approval_needed" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
   | "remote_signal_sent" | "remote_key_pressed"
-  | "viewer_left" | "seat_empty" | "screen_on";
+  | "viewer_left" | "seat_empty" | "screen_on" | "user_off" | "user_on";
 
 /** Production producers choose fixed public vocabulary and retain the real correlation keys. */
 export interface TracePort {
