@@ -36,6 +36,16 @@ const DETAIL: ReflectionDetail = {
 };
 const DRINK = `cand:drinking>*:${CUP}`, TV = `cand:watching_tv>*:${CUP}`, DROP = "drop:cooking>cooking:라면 끓이기 알려 주기";
 const edge = (m: ReflectionMoment, key: string) => m.pane.edges.find((e) => e.key === key);
+/** 컵 습관 검사(W1-4가 계약에 더하는 rule · outcome · today 칸을 든 자료). */
+const CUPDAY = { ...DETAIL, checks: [
+  { state: "drinking", to: "*", action: CUP, rule: "cup_leave_clear", today: true, n: 4, k: 2, unknown: 1, rate: 0.5, p_value: 0.0006, passed: false, moments: [
+    { day: "2026-11-27", at: "10:00:00", verdict: "followed", action_at: "10:00:40", via: "person", outcome: "put_away" },
+    { day: "2026-11-27", at: "11:00:00", verdict: "followed", action_at: "11:00:40", via: "person", outcome: "put_away" },
+    { day: "2026-11-29", at: "10:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "missed" },
+    { day: "2026-11-29", at: "11:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "reused" },
+  ] },
+  { state: "away", to: "*", action: CUP, rule: "cup_after_next", today: true, n: 2, k: 2, unknown: 1, rate: 1, p_value: 0.0001, passed: true, moments: [] },
+] } as unknown as ReflectionDetail;
 
 describe("밤 반성 단계 순간", () => {
   const ms = reflectionMoments(DETAIL, PLACE);
@@ -132,6 +142,36 @@ describe("밤 반성 단계 순간", () => {
       expect(m.focus, `${m.step}`).toBeNull();
       expect(m.marks, `${m.step}`).toEqual([]);
     }
+  });
+
+  it("① 컵 기록: 사람이 한 일 단계 표시는 식탁 「식탁에서 컵을 사용함」과 싱크대 「사용한 컵을 싱크대에 놓음」이다", () => {
+    const ms = reflectionMoments({ ...CUPDAY, checks: [CUPDAY.checks[0]!] }, PLACE);
+    const two = ms.find((m) => m.step === 2)!;
+    expect(two.marks.map((m) => m.text)).toEqual(expect.arrayContaining(["식탁에서 컵을 사용함", "사용한 컵을 싱크대에 놓음"]));
+    expect(two.marks.find((m) => m.text === "식탁에서 컵을 사용함")).toMatchObject({ px: PLACE.table.px, kind: "spot" });
+    expect(two.marks.find((m) => m.text === "사용한 컵을 싱크대에 놓음")).toMatchObject({ px: PLACE.sink.px, tone: "success" });
+    expect(new Set(two.marks.map((m) => m.rowId)).size).toBe(two.marks.length);
+  });
+
+  it("④ 반례가 있으면 날마다 셈 다음에 「같은 순간 · 다른 결과」: 왼쪽 정리함 둘, 오른쪽 다시 마심·치워져 있음", () => {
+    const ms = reflectionMoments(CUPDAY, PLACE);
+    const same = ms.find((m) => m.step === 8)!;
+    expect(same.pane.step).toBe("같은 순간 · 다른 결과");
+    const outcomes = { trigger: "컵을 내려놓고 자리에서 일어남",
+      left: { title: "컵 사용을 끝내고 정리함", items: ["11월 27일 10:00", "11월 27일 11:00"] },
+      right: { title: "돌아와 다시 마심", items: ["11월 29일 10:00 · 돌아왔는데 컵이 치워져 있음", "11월 29일 11:00 · 돌아와 다시 마심"] } };
+    expect(same.outcomes).toEqual(outcomes);
+    expect(same.pane.outcomes).toEqual(outcomes);
+    expect(ms.findIndex((m) => m.step === 8)).toBe(ms.map((m) => m.step).lastIndexOf(4) + 1);
+    expect(reflectionMoments({ ...CUPDAY, checks: [{ ...CUPDAY.checks[0]!, moments: CUPDAY.checks[0]!.moments.slice(0, 2) }] } as ReflectionDetail, PLACE).some((m) => m.step === 8)).toBe(false);
+  });
+
+  it("그날 발생이 없는 검사(today 거짓)는 고르지 않는다: 표시와 같은 순간 칸은 그날 검사로 정한다", () => {
+    const stale = { ...CUPDAY.checks[0]!, today: false };
+    const air = { ...DETAIL.checks[1]!, state: "watching_tv", to: "watching_tv", action: "에어컨 켜기", today: true, passed: true };
+    const ms = reflectionMoments({ ...CUPDAY, checks: [stale, air], candidates: [{ state: "watching_tv", to: "watching_tv", action: "에어컨 켜기" }] } as ReflectionDetail, PLACE);
+    expect(ms.some((m) => m.step === 8)).toBe(false);
+    for (const m of ms.filter((x) => x.step >= 2 && x.step <= 6)) expect(m.marks).toEqual([]);
   });
 
   it("비율은 넘었는데 우연일 확률로 못 지나면 그 숫자가 까닭이다", () => {

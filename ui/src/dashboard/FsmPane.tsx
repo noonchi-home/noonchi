@@ -5,12 +5,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { LineDrawSvg, type LineTone } from "../components/ui/line-draw-svg";
 import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
 import { ANY, AWAY, bendOf, circlePath, endOf, lanesOf, spotsOf } from "./fsm-graph";
+import { OutcomeColumns } from "./OutcomeColumns";
 import type { FsmPaneState, PaneTone } from "./reflection";
 import { RW } from "./reflection-words";
 
 const LINE: Record<PaneTone, LineTone> = { current: "routeAheadEdge", candidate: "routeCore", adopted: "routeCore", rejected: "routePassedCore" };
 const CHIP: Record<PaneTone, "default" | "brand" | "success"> = { current: "default", candidate: "brand", adopted: "success", rejected: "default" };
-const nameOf = (id: string) => RW.stateName[id] ?? RW.newState;
+const nameOf = (id: string) => (id === ANY ? RW.otherActivity : RW.stateName[id] ?? RW.newState);
 
 export function FsmPane({ pane }: { pane: FsmPaneState }) {
   const box = useRef<HTMLDivElement>(null);
@@ -24,11 +25,12 @@ export function FsmPane({ pane }: { pane: FsmPaneState }) {
     resize.observe(el);
     return () => resize.disconnect();
   }, []);
-  // 어느 상태로든 화살표가 있으면 자리에 없음 원이 늘 있다
-  const states = pane.edges.some((e) => e.to === ANY) && !pane.states.includes(AWAY) ? [...pane.states, AWAY] : pane.states;
+  // 어느 상태로든 화살표 끝 원: 자리에 없음(늘), 자리에 없음에서 나가면 「다른 활동」
+  const ends = pane.edges.map((e) => ({ from: e.from, to: endOf(e.from, e.to) }));
+  const extra = [AWAY, ANY].filter((id) => ends.some((e) => e.to === id) && !pane.states.includes(id));
+  const states = [...pane.states, ...extra];
   const spots = spotsOf(states, size);
   const at = new Map(spots.map((s) => [s.id, s]));
-  const ends = pane.edges.map((e) => ({ from: e.from, to: endOf(e.to) }));
   const lanes = lanesOf(ends);
   const center: [number, number] = [size.width / 2, size.height / 2];
   const lines = pane.edges.flatMap((e, i) => {
@@ -39,6 +41,7 @@ export function FsmPane({ pane }: { pane: FsmPaneState }) {
   return (
     <div className="relative flex h-full w-full flex-col">
       <div className="p-3"><Status variant="brand"><StatusIndicator live={pane.step === RW.step.start} /><StatusLabel>{pane.step}</StatusLabel></Status></div>
+      {pane.outcomes && <OutcomeColumns v={pane.outcomes} />}
       <div ref={box} role="img" aria-label={states.map(nameOf).join(", ")} className="relative min-h-0 flex-1 overflow-hidden">
         {spots.map((s) => <div key={`o:${s.id}`} data-state={s.id} className="pointer-events-none absolute inset-0"><LineDrawSvg {...svg} path={circlePath(s)} tone="routeAheadEdge" strokeWidth={1.5} /></div>)}
         {lines.map(({ e, to, bend }) => (
