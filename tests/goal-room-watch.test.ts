@@ -3,7 +3,10 @@ import { BusNode,MemoryBus,realClock } from "../src/bus/index.js";
 import { settle } from "../src/record/replay.js";
 import { managerRoutes } from "../src/manage/node.js";
 import { goalRoutes } from "../src/goal/node.js";
-import { RoomWatch,selectSearchStation,type WatchInput } from "../src/goal/room-watch.js";
+import { RoomWatch,cupCarried,selectSearchStation,type WatchInput } from "../src/goal/room-watch.js";
+import type { DirectiveResult } from "../src/contract/machines.js";
+import type { WorldView } from "../src/contract/world.js";
+import type { MealEvidence } from "../src/goal/triggers.js";
 import type { GoalIntent } from "../src/contract/machines.js";
 import type { Station,StationMap } from "../src/contract/stations.js";
 import type { TriggerFacts } from "../src/goal/triggers.js";
@@ -30,7 +33,7 @@ function setup(){
   const w=new RoomWatch(i=>{sent.push(i);},portals);
   const tick=(at:number,over:Partial<WatchInput>={},edge=false,meal=false)=>{
     const facts:TriggerFacts={trail:[],read:()=>evidence(edge,at),mealSeated:evidence(meal,at),observes:()=>false,seesNobody:()=>false};
-    w.tick({now:at,rev:at,map,facts,checking:null,personSeen:false,cupSeen:false,...over});
+    w.tick({now:at,rev:at,map,facts,checking:null,personSeen:false,cupSeen:false,cupCarried:false,...over});
   };
   return {w,tick,sent,offers:()=>sent.filter(s=>s.op==="offer")};
 }
@@ -56,7 +59,7 @@ describe("집 안 관찰",()=>{
         at_ms:Date.now(),mode:"noonchi",tasks:[],plan:null});
       await settle(bus,nodes);
       const now=Date.now(), facts:TriggerFacts={trail:[],read:()=>evidence(true,now),mealSeated:evidence(false,now),observes:()=>false,seesNobody:()=>false};
-      const input={now,rev:7,map,facts,checking:null,personSeen:false,cupSeen:false};
+      const input={now,rev:7,map,facts,checking:null,personSeen:false,cupSeen:false,cupCarried:false};
       rooms.tick(input);rooms.tick(input);
       await settle(bus,nodes);expect(reached).toEqual(["entry"]);
     }finally{for(const n of nodes)await n.stop();await bus.close();}
@@ -69,7 +72,7 @@ describe("집 안 관찰",()=>{
   });
   it("냉장고 문 열림으로 주방 입구에 도착한 뒤 찍은 사진에 사람이 없으면 식탁 관찰 자리로 간다(주방 입구는 냉장고를 봐 식탁이 등 뒤다)",()=>{
     const sent:GoalIntent[]=[], w=new RoomWatch(i=>{sent.push(i);},portals);
-    const tick=(at:number,door:boolean,nobodyAfter:number|null)=>w.tick({now:at,rev:at,map,checking:null,personSeen:false,cupSeen:false,
+    const tick=(at:number,door:boolean,nobodyAfter:number|null)=>w.tick({now:at,rev:at,map,checking:null,personSeen:false,cupSeen:false,cupCarried:false,
       facts:{trail:[],read:()=>evidence(door,at),mealSeated:evidence(false,at),observes:()=>false,seesNobody:(id,after)=>id==="entry" && nobodyAfter!==null && nobodyAfter>after}});
     tick(1000,true,null);
     const kitchen=sent.find(s=>s.op==="offer")!;
@@ -87,7 +90,7 @@ describe("집 안 관찰",()=>{
   });
   it.each(["busy","request"] as const)("주방 입구에 도착한 뒤 그만·비상(%s)으로 멈추면 뒤에 찍힌 빈 사진으로 식탁 관찰 자리로 가지 않는다",why=>{
     const sent:GoalIntent[]=[], w=new RoomWatch(i=>{sent.push(i);},portals);
-    const tick=(at:number,door:boolean,nobodyAfter:number|null)=>w.tick({now:at,rev:at,map,checking:null,personSeen:false,cupSeen:false,
+    const tick=(at:number,door:boolean,nobodyAfter:number|null)=>w.tick({now:at,rev:at,map,checking:null,personSeen:false,cupSeen:false,cupCarried:false,
       facts:{trail:[],read:()=>evidence(door,at),mealSeated:evidence(false,at),observes:()=>false,seesNobody:(id,after)=>id==="entry" && nobodyAfter!==null && nobodyAfter>after}});
     tick(1000,true,null);
     const kitchen=sent.find(s=>s.op==="offer")!;
@@ -141,5 +144,33 @@ describe("집 안 관찰",()=>{
     if (fresh) r.tick(3100,{checking,facts});
     else r.tick(visit.until_ms,{checking});
     expect(r.offers().map(o=>o.target_id)).toEqual(["sofa","sofa","entry"]);
+  });
+});
+
+describe("컵을 들고 식탁을 떠남",()=>{
+  const facts=(over:Partial<TriggerFacts>={}):TriggerFacts=>({trail:[],read:()=>evidence(false,0),mealSeated:evidence(false,0),observes:()=>false,seesNobody:()=>false,...over});
+  it("컵을 든 사람이 식탁 구역을 떠나면 주방 입구로 한 번 가고, 주방 입구 사진에 사람이 없으면 식탁 관찰 자리로 돌아온다",()=>{
+    const sent:GoalIntent[]=[];
+    const w=new RoomWatch(i=>{sent.push(i);},portals);
+    const base={checking:null,map,rev:1,personSeen:true,cupSeen:false};
+    w.tick({...base,now:1000,facts:facts(),cupCarried:false});
+    w.tick({...base,now:1250,facts:facts(),cupCarried:true});
+    w.tick({...base,now:1500,facts:facts(),cupCarried:true});
+    expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id)).toEqual([map.kitchen_entry]);
+    w.result({id:sent[0]!.id,outcome:"arrived",target_id:map.kitchen_entry,at_ms:9000,evidence_rev:1} as DirectiveResult);
+    w.tick({...base,now:12_000,facts:facts({seesNobody:()=>true}),cupCarried:false});
+    expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id)).toEqual([map.kitchen_entry,map.meal_watch]);
+  });
+  it("컵을 든 채 구역 밖: 구역 밖(outsideZones)이거나 식탁 아닌 구역이면 참, 구역을 모르거나 식탁 구역·사람 둘·컵 아닌 것이면 거짓",()=>{
+    const meal=(zone:string|null,outside=false):MealEvidence=>({rev:1,count:1,zone,...(outside?{outsideZones:true}:{}),watching:false,dining:["dining_seat"],surfaces:["table_1"]});
+    const person=(o:{visible?:boolean;count?:number;holding?:string[]}={})=>({visible:o.visible??true,count:o.count??1,holding:o.holding??["cup_1"]}) as WorldView["person"];
+    expect(cupCarried(person(),meal(null,true))).toBe(true);
+    expect(cupCarried(person(),meal("kitchen_entry"))).toBe(true);
+    expect(cupCarried(person(),meal(null))).toBe(false);
+    expect(cupCarried(person(),meal("dining_seat"))).toBe(false);
+    expect(cupCarried(person({count:2}),meal(null,true))).toBe(false);
+    expect(cupCarried(person({holding:["remote_1"]}),meal(null,true))).toBe(false);
+    expect(cupCarried(person({visible:false}),meal(null,true))).toBe(false);
+    expect(cupCarried(person(),undefined)).toBe(false);
   });
 });
