@@ -21,6 +21,7 @@ import { TwinPane } from "./TwinPane";
 import { WORDS } from "./words";
 import { bentoLayout, reflectionLayout, sceneLayout } from "./bento-layout";
 import { FsmPane } from "./FsmPane";
+import type { Keywords } from "./KeywordChips";
 import type { FsmPaneState } from "./reflection";
 import { RW } from "./reflection-words";
 
@@ -68,6 +69,8 @@ export interface ScreenProps {
   finishReopen?: number;
   /** 밤 반성 보기: 있으면 트윈이 왼쪽 열 전체(Vision 숨김)이고 오른쪽 칸은 「FSM 바뀜」이다. */
   reflection?: { pane: FsmPaneState } | null;
+  /** Vision 영상 위 관찰 키워드(장소 · 자세 · 물체 · 행동). */
+  keywords?: Keywords | null;
 }
 
 const NO_TRACE: readonly TraceRow[] = [];
@@ -104,7 +107,7 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
 export function DashboardScreen({ index, plan, step, robotKnown, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null }: ScreenProps) {
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords = null }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -140,7 +143,7 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
     return (
       <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
         <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>
-          <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? null} onDelay={onPhoneDelay} onVideoSize={onVideoSize} />
+          <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? null} onDelay={onPhoneDelay} onVideoSize={onVideoSize} keywords={keywords} />
         </ScenePanel>
         <ScenePanel name="Digital Twin" box={scene.twin}>
           {twin}

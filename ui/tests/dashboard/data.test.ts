@@ -131,10 +131,11 @@ describe("대시보드 자료", () => {
       expect([stepIndex(s.plan), s.say, textsOf(s)?.at(-1)]).toEqual([n, says[n - 1], says[n - 1]]);
     }
   });
-  it("추정 눈은 버리고, 같은 계획의 옛 번호도 버린다", () => {
+  it("맞춤이 풀려 추정 눈이 오면 맞춘 눈을 지운다(시선 원뿔을 숨긴다). 같은 계획의 옛 번호는 버린다", () => {
     const s = at(2);
     const eye = reduceDash(s, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } }, 0);
-    expect(eye.eye!.position).toEqual(s.eye!.position);
+    expect(eye.eye).toBeNull();
+    expect(reduceDash(eye, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } }, 0)).toBe(eye);
     const old = reduceDash(s, { type: "plan", plan: { ...s.plan!, revision: s.plan!.revision - 1 } }, 0);
     expect(old.plan).toBe(s.plan);
   });

@@ -396,3 +396,11 @@ describe("대시보드 밤 반성 보기", () => {
     } finally { rect.mockRestore(); }
   });
 });
+
+describe("대시보드 관찰 키워드", () => {
+  it("Vision 칸 영상 위에 관찰 키워드 칩을 얹는다", () => {
+    draw(screenAt(2, { keywords: { place: "식탁", posture: "앉아 있음", object: "컵", action: "컵을 들어 마심" } }));
+    const vision = [...document.querySelectorAll("fieldset")].find((f) => f.querySelector("legend")?.textContent === "Vision")!;
+    expect([...vision.querySelectorAll("[data-video] [data-keyword]")].map((n) => n.textContent)).toEqual(["장소 · 식탁", "자세 · 앉아 있음", "물체 · 컵", "행동 · 컵을 들어 마심"]);
+  });
+});
