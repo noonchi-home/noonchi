@@ -102,8 +102,8 @@ export class IrTv {
     const code = this.config.codes[target] ?? this.config.codes.toggle;
     if (!code) return Promise.resolve(refused("등록한 TV 전원 단추가 없어요."));
     return new Promise(resolve => {
-      // An unknown starting state cannot establish ownership of a transition.
-      this.pending = { target, code, id: known === null ? null : id, sentAt: null, finish: resolve,
+      // An unknown starting state cannot establish ownership of a transition. A last known power that is only old (the phone looked away) still can.
+      this.pending = { target, code, id: this.power === null ? null : id, sentAt: null, finish: resolve,
         timer: setTimeout(() => this.invalidate("보낸 뒤 TV 전원을 확인하지 못했어요."),
           target === "on" ? this.config.confirmOnMs : this.config.confirmOffMs) };
       this.band = null;

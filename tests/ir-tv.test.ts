@@ -67,7 +67,7 @@ it("treats repeated handshake replies as harmless and a real board reboot as a l
   expect(hub.powerStamp(id)?.power).toBeNull();
 });
 
-it("confirms the result of a discrete off key without claiming that a stale screen was ours to turn off", async () => {
+it("마지막으로 본 전원이 오래됐어도(저녁 ④처럼 폰이 한참 TV를 못 봄) 그 전원을 알면 끈 것을 우리 명령으로 남긴다", async () => {
   const {hub,rx,light}=setup();
   light(800);
   vi.advanceTimersByTime(6000);
@@ -75,7 +75,7 @@ it("confirms the result of a discrete off key without claiming that a stale scre
   rx("sent "+codes.off);
   light(50);
   expect((await p).ok).toBe(true);
-  expect(hub.powerStamp(id)).toMatchObject({power:"off",command_id:null});
+  expect(hub.powerStamp(id)).toMatchObject({power:"off",command_id:"automation"});
 });
 
 it("빛 센서 없이 전원 단추만 등록된 TV에 끄기: 전원 코드를 한 번 보내고 카메라 화면 꺼짐으로 확인한다", async () => {
