@@ -14,21 +14,19 @@
 // 그사이 확인되면 실행 전 검사가 통과해 tryStart가 release하고 첫 단계로 간다(첫 명령이 그 명령 줄을 덮는다). 확인된 반대 값이면 검사가 contents_mismatch로 막는다.
 // 컵의 내용물 세대가 바뀌면(마시기 사건·확인) 잘라 보기부터 다시 한다. 앞 차례(look·looking·settle)는 붙잡은 때부터 holdMs가 지나면 차례와 상관없이
 // (가까이 보기가 늦거나 멈춰도) 신호를 끊고 그만둔다. 보류하는 동안 컵을 다시 보지 못해 낡아도(stale) 보류를 이어 간다(src/act/robot/start.ts tryStart).
-// 계획 밖 가까이 가서 보기(idle, tick): 계획이 없어 PAM이 모르는 내용물로 대기만 하지 않게 같은 차례(peek → seeing → after)를 계획 밖 칸
-//   TrackCore.idlePeek(명령 id peek:<번호>)로 돈다. 시작하는 때(모두): 열린·만드는 계획(코치 포함)·끄기 안내·승인 대기·폰 대화가 없고, 위치를 맞췄고,
-//   사람이 보이고, 행동 목록에 손대는 내용물 행동(touch·want: 채우기·따르기)이 있고, 그 컵이 자동 접근 조건(mayApproach: 사람이 쓰는 중이 아님)을 지나고
-//   보이고 자리를 알고 치운 것·손에 든 것이 아니고 볼 면을 모르며, 불투명이 확인됐거나
-//   B가 그 세대에 잘라 본 지 settleMs가 지났고, 그 컵·세대를 retryMs 안에 보지 않았다. 도는 동안 막는 것(계획·대화·끄기 안내·승인 대기·위치·폰)이 생기면 거둔다
+// 계획 밖 가까이 가서 보기(idle, tick): 계획 밖 칸 TrackCore.idlePeek(명령 id peek:<번호>)가 같은 차례(peek → seeing → after)를 돈다.
+//   새로 시작하지 않는다(실제 모드 ②·③ 시작에 「컵 가까이 가 주세요」가 떴다, 시나리오 막힘 B6). 가까이 가서 보기는 계획 단계(내용물 보류)에서만 한다.
+//   떠 있으면 막는 것(계획·대화·끄기 안내·승인 대기·위치·폰)이 생길 때 거둔다
 //   (계획 명령이 그 자리를 덮었으면 지우기를 보내지 않는다). 사람이 그 컵을 쓰기 시작해도 tick마다 보고 거둔다. 새 계획을 받으면 그 계획이 명령·보기 지킴을 쓰기 전에 거둔다(src/act/robot/start.ts).
 //   가까이 가기 중에는 사람이 보여야 하고, 위에서 비추기·위에서 보기·사진 기다림 동안은 안 보여도 잇는다. 「그만」은 어느 차례에서든 받는다.
 //   끝나면 칸을 비운다(모르면 보기 기록만 남는다).
 import type { CloserResult } from "../../contract/events.js";
 import type { PlannedCommand } from "../../contract/phone.js";
-import type { Facet, WorldObject, WorldView } from "../../contract/world.js";
+import type { WorldObject } from "../../contract/world.js";
 import type { LookSpot } from "../../observe/index.js";
 import { OBJECT_NAME, STATE_TEXT } from "../../world/labels.js";
 import { PEEK_TEXT, VISION_TEXT } from "../labels.js";
-import { opaqueBody, putAway, sureValue, taskOf, type TaskSpec } from "../tasks.js";
+import { opaqueBody, sureValue } from "../tasks.js";
 import { Part, type Run } from "../track/core.js";
 import { EYE_MS, eyeNow, idleLine, phoneBlocked, planLine, refreshLine, sendLine, type Line } from "./phone-line.js";
 
@@ -69,12 +67,8 @@ const newHold = (objectId: string, gen: number, at: number, phase: Hold["phase"]
 export class ContentsHold extends Part {
   /** 가까이 가서 보라는 명령마다 오르는 번호(늦게 온 말·화면이 앞 명령을 가리키지 않게). */
   private seq = 0;
-  /** 계획 밖 가까이 가서 보기마다 오르는 번호(명령 id peek:<번호>). */
-  private idleSeq = 0;
   /** 가까이 가서 본 컵: 그때 세대와 그만둔 시각(retryMs 동안 같은 세대면 다시 가까이 가지 않는다). */
   private readonly peeked = new Map<string, { gen: number; at: number }>();
-  /** 판단 전 보기 B가 잘라 본 컵: 그때 세대와 시각. */
-  private readonly lookedB = new Map<string, { gen: number; at: number }>();
 
   /** 실행 전 검사가 내용물을 몰라(unknown_contents) 또는 보류 중 컵이 낡아(stale) 막았다: 보류를 한 걸음 진행한다.
    *  아직 붙잡고 있으면 true, 그만두면 false(검사 실패로 닫힌다). */
@@ -296,39 +290,10 @@ export class ContentsHold extends Part {
     if (r.sent?.step.includes(":peek:")) this.core.steps.clear(r);
   }
 
-  /** 판단 전 보기 B가 그 컵을 잘라 봤다(결과와 상관없이, 자원 사정으로 못 본 것은 빼고). */
-  lookedIdle(objectId: string): void {
-    const o = this.o.state.view().objects.find((x) => x.id === objectId);
-    this.lookedB.set(objectId, { gen: o?.contents_gen ?? 0, at: this.clock.now() });
-  }
-
   /** 계획 밖 가까이 가서 보기를 이어 가지 않을 때: 멈춤·열린 계획·만드는 계획·계획 전 찾기 중·위치 맞추기 전·폰 없음·끄기 안내·승인 대기·폰 대화 중. */
   private idleBlocked(): boolean {
     const core = this.core;
     return core.stopped || !!core.o.manager.learning?.() || !!core.open() || !!core.planning || !!core.finding || !!core.docking || phoneBlocked(core, this.clock.now(), false);
-  }
-
-  /** 행동 목록의 손대는 내용물 행동(touch·want와 대상 종류가 있는 행동: 채우기·따르기. 그대로 두기는 손대지 않아 아니다). */
-  private wanting(): TaskSpec[] {
-    return (this.o.brain.tasks?.() ?? []).map((n) => taskOf(n)).filter((t): t is TaskSpec => !!t?.want && !!t.target && !!t.touch);
-  }
-
-  /** 계획 밖으로 가까이 가서 볼 컵: 내용물 행동의 대상 종류이고, 보이고 자리를 알며, 치운 것·손에 든 것이 아니고, 볼 면을 모르고,
-   *  그 세대를 retryMs 안에 보지 않았고, 불투명이 확인됐거나 B가 이 세대에 잘라 본 지 settleMs가 지났다. 여럿이면 가장 최근에 본 것. */
-  private idleTarget(world: WorldView, now: number): WorldObject | null {
-    const wants = this.wanting();
-    const placed = this.core.steps.placed();
-    const hit = world.objects.filter((o) => {
-      const facets = wants.filter((t) => t.target === o.cls).flatMap((t) => Object.keys(t.want!) as Facet[]);
-      if (!facets.length || o.status !== "present" || !o.position || putAway(o, placed) || o.facts.place?.value === "in_hand" || !this.core.use.mayApproach({ cls: o.cls, id: o.id })) return false;
-      const gen = o.contents_gen ?? 0;
-      if (!facets.some((f) => sureValue(o, f) === null)) return false;
-      const recent = this.peeked.get(o.id);
-      if (recent && recent.gen === gen && now - recent.at < PEEK.retryMs) return false;
-      const b = this.lookedB.get(o.id);
-      return opaqueBody(o) || (!!b && b.gen === gen && now - b.at >= CONTENTS_HOLD.settleMs);
-    });
-    return hit.sort((a, b) => b.last_seen_ms - a.last_seen_ms)[0] ?? null;
   }
 
   /** tick: 계획 밖 가까이 가서 보기. 떠 있으면 컵이 사라지거나 세대가 바뀌거나 확인되거나 막히면 거두고, 아니면 한 걸음 진행한다.
