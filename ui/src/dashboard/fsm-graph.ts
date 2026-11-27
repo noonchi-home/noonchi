@@ -25,8 +25,8 @@ const HEAD = 12, HEAD_T = 0.45;
 /** 제자리 고리 조절점 거리(원 반지름 배수): lane마다 0.5씩 멀어진다. */
 const loopReach = (lane: number) => 2 + 0.5 * lane;
 
-/** 화살표 끝 상태: 어느 상태로든(*)은 자리에 없음 원. */
-export const endOf = (to: string) => (to === ANY ? AWAY : to);
+/** 화살표 끝 상태: 어느 상태로든(*)은 자리에 없음 원. 자리에 없음에서 나가는 어느 상태로든은 「다른 활동」 원(ANY 자리, 제자리 고리가 아니다). */
+export const endOf = (from: string, to: string) => (to !== ANY ? to : from === AWAY ? ANY : AWAY);
 
 /** 상태 원 자리: 기억 차례로 타원 위 12시부터 시계 방향. loops는 한 원에 붙는 제자리 고리 수의 상한(자리를 그만큼 비운다). */
 export function spotsOf(states: readonly string[], box: { width: number; height: number }, loops = 2): Spot[] {

@@ -31,13 +31,15 @@ describe("FSM 그림 자리", () => {
   });
 
   it("어느 상태로든(*) 화살표 끝은 자리에 없음 원이다", () => {
-    expect(endOf("*")).toBe("away");
-    expect(endOf("cooking")).toBe("cooking");
+    expect(endOf("drinking", "*")).toBe("away");
+    expect(endOf("drinking", "cooking")).toBe("cooking");
+    // 자리에 없음에서 나가는 어느 상태로든 화살표는 「다른 활동」 원(제자리 고리가 아니다)
+    expect(endOf("away", "*")).toBe("*");
   });
 
   it("seed FSM 그대로 그리면 모든 화살표 점·고리와 칩 자리가 칸 안이다(제자리 고리가 셋)", () => {
     const states = CUP_FSM_MEMORY.states.map((s) => s.id);
-    const edges = CUP_FSM_MEMORY.states.flatMap((s) => s.next.map((e) => ({ from: s.id, to: endOf(e.to) })));
+    const edges = CUP_FSM_MEMORY.states.flatMap((s) => s.next.map((e) => ({ from: s.id, to: endOf(s.id, e.to) })));
     expect(edges.filter((e) => e.from === e.to).length).toBeGreaterThanOrEqual(3);
     const all = spotsOf(states, box);
     const lanes = lanesOf(edges);

@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, FlaskConical, House, Plug, Server, type LucideIcon } from "lucide-react";
+import { Bot, CalendarDays, Eye, FlaskConical, GitCompare, House, Plug, Server, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import { Button } from "../components/ui/button";
@@ -8,6 +8,8 @@ import { QRCode } from "../components/ui/qr-code";
 import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
 import type { HubState } from "../lib/hub";
 import { dayText } from "./clock";
+import type { LeaveCompare } from "../../../src/contract/leave.ts";
+import { LeaveCompareDialog } from "./LeaveCompareDialog";
 import { RW } from "./reflection-words";
 import { WORDS } from "./words";
 
@@ -57,11 +59,34 @@ function FinishDayRow({ day, reflecting, failed, onFinish }: { day: DayView; ref
   );
 }
 
+/** 판단 비교에 고를 날: 컵 떠남이 있는 시스템 날과 기본 날(첫 선택이 컵 정리 시작인 가장 늦은 날). */
+export interface CompareDays { days: string[]; first: string | null }
+
+/** 판단 비교 줄: 날 고르기(날마다 Button, 고른 날은 default · 나머지는 secondary)와 「보기」. 자료가 오면 판단 비교 창(같은 Dialog 부품)을 연다.
+ *  Select Native·Radio Group은 커지는 글 토큰이라 대시보드에서 쓰면 npm run lint가 막는다. */
+function CompareRow({ compare, onCompare }: { compare: CompareDays; onCompare: (from: string) => Promise<LeaveCompare | null> }) {
+  const [day, setDay] = useState(compare.first ?? compare.days.at(-1)!);
+  const [shown, setShown] = useState<LeaveCompare | null>(null);
+  return (
+    <Row icon={GitCompare} label={RW.compare.title}>
+      <div role="radiogroup" aria-label={RW.compare.title} className="flex flex-wrap justify-end gap-1">
+        {compare.days.map((d) => (
+          <Button key={d} size="sm" role="radio" aria-checked={d === day} variant={d === day ? "default" : "secondary"} onClick={() => setDay(d)}>{RW.date(d)}</Button>
+        ))}
+      </div>
+      <Button size="sm" variant="outline" onClick={() => { void onCompare(day).then(setShown, () => {}); }}>{RW.compare.show}</Button>
+      <Dialog open={shown !== null} onOpenChange={(o) => { if (!o) setShown(null); }}>
+        {shown && <LeaveCompareDialog data={shown} />}
+      </Dialog>
+    </Row>
+  );
+}
+
 /**
  * 연결·운영 상태와 폰 홈 QR을 보여 준다.
- * 상태를 보이고, 하루 마치기(FINISH_DAY=1인 서버)만 누를 수 있다. 입력칸이 없고, 모드를 바꾸는 일은 설정 화면에서 한다. Esc·바깥 누르기·닫기 단추로 닫힌다.
+ * 상태를 보이고, 관찰 학습 켜기·끄기, 판단 비교 보기와 하루 마치기(FINISH_DAY=1인 서버)만 누를 수 있다. 입력칸이 없고, 모드를 바꾸는 일은 설정 화면에서 한다. Esc·바깥 누르기·닫기 단추로 닫힌다.
  */
-export function SettingsDialog({ hub, day = null, reflecting, failed = false, onFinish }: {
+export function SettingsDialog({ hub, day = null, reflecting, failed = false, onFinish, learning = false, onLearning, compare = null, onCompare }: {
   hub: HubState;
   /** 시스템 날짜 상태(day 메시지). 하루 마치기를 켠 서버면 날짜 줄이 보인다. */
   day?: DayView | null;
@@ -70,6 +95,14 @@ export function SettingsDialog({ hub, day = null, reflecting, failed = false, on
   /** 마지막 하루 마치기 요청이 실패했다. */
   failed?: boolean;
   onFinish?: (day: string) => void;
+  /** 관찰 학습 중인가(서버 learning 메시지). */
+  learning?: boolean;
+  /** 관찰 학습 켜기·끄기(POST /api/learning). 없으면 그 줄이 없다. */
+  onLearning?: (on: boolean) => void;
+  /** 판단 비교에 고를 날. 날이 없으면 그 줄이 없다. */
+  compare?: CompareDays | null;
+  /** 고른 날부터 오늘까지 판단 비교(GET /api/leave-compare). 못 받으면 null. 없으면 그 줄이 없다. */
+  onCompare?: (from: string) => Promise<LeaveCompare | null>;
 }) {
   const mode = MODE[hub.mode];
   return (
@@ -87,10 +120,17 @@ export function SettingsDialog({ hub, day = null, reflecting, failed = false, on
         <Row icon={FlaskConical} label="운영 모드">
           <Status variant={mode.variant}>{mode.text}</Status>
         </Row>
+        {onLearning && (
+          <Row icon={Eye} label={WORDS.learningRow}>
+            <Status variant={learning ? "warning" : "default"}>{learning ? WORDS.learningOn : WORDS.learningOff}</Status>
+            <Button size="sm" variant="outline" onClick={() => onLearning(!learning)}>{learning ? WORDS.learningEnd : WORDS.learningStart}</Button>
+          </Row>
+        )}
         <Row icon={Server} label="허브"><ItemTitle>{hub.hub}</ItemTitle></Row>
         <Row icon={Bot} label="에이전트"><ItemTitle>{hub.agent}</ItemTitle></Row>
         <Row icon={House} label="집"><ItemTitle>{hub.home}</ItemTitle></Row>
         {day?.finish && onFinish && <FinishDayRow day={day} reflecting={reflecting} failed={failed} onFinish={onFinish} />}
+        {compare && compare.days.length > 0 && onCompare && <CompareRow key={compare.days.join()} compare={compare} onCompare={onCompare} />}
       </ItemGroup>
       {hub.phoneUrl ? (
         <Item variant="muted" className="flex-nowrap">
