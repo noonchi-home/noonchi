@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composedPhotos, composedStates, guideBetween, heldCupAt, map, personSight, phoneCamera, replayScenario, scene, variantLines, walkProblem } from "./helpers/scenario1-replay.js";
+import { composedPhotos, composedStates, guideBetween, heldCupAt, map, personSight, phoneCamera, replayScenario, replayTraceRows, scene, variantLines, walkProblem } from "./helpers/scenario1-replay.js";
 import { edgeDistance, walkingGeometry } from "../src/layout/walk-guide.js";
 import { stationSeen } from "../src/act/robot/station-arrival.js";
 import type { TrackCore } from "../src/act/track/core.js";
@@ -393,6 +393,21 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     const off = trace.find((e) => e.kind === "tv_off" && e.at > left.at)!;
     expect(off).toBeDefined();
     expect(off.at - left.at).toBeLessThanOrEqual(3000);
+  });
+  it("TV 끄기 줄은 컵 치우기 활동에 들어가지 않고 TV 규칙 줄과 한 활동이다(퇴장 → 빈 자리 → 켜짐 → 끄기 실행 → 꺼짐)", async () => {
+    const { rows } = await replayTraceRows("normal");
+    const off = rows.find((r) => r.name === "끄기 실행")!;
+    const cup = rows.find((r) => r.name === "집기 안내")!;
+    expect(off).toMatchObject({ input: "TV", output: "가전 응답 확인", state: "done" });
+    expect(off.activity_id).not.toBe(cup.activity_id);
+    expect(rows.filter((r) => r.activity_id === off.activity_id).map((r) => [r.name, r.input, r.output])).toEqual([
+      ["사용자 퇴장 확인", "TV 시청 구역", "자리 떠남"],
+      // 잰 값: 첫 빈 프레임 91.2초 → 끄기를 정한 프레임 93.8초(위 시험의 noViewerToOffMs 2600과 같은 구간)
+      ["시청 자리 비어 있음", "YOLO 프레임", "2.6초 이어 비어 있음"],
+      ["TV 켜짐 확인", "TV 전원", "화면 켜짐"],
+      ["끄기 실행", "TV", "가전 응답 확인"],
+      ["가전 상태 변화", "TV", "꺼짐"],
+    ]);
   });
   it("시청자가 잠깐 일어섰다가 돌아오면 TV 끄기를 보내지 않는다", async () => {
     const trace = await replayScenario("brief");

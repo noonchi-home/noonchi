@@ -24,7 +24,9 @@ export async function startDevices(core: HomeCore, homeId: string | undefined): 
   const unsubHistory = signals.subscribe((s) => {
     const spec = specOf.get(s.id);
     history.device(s, { label: spec?.label, kind: spec?.kind });
-    core.trace?.device(s, spec?.kind);
+    // 그 전원 변화를 낸 우리 명령(전원 도장이 지금 전원과 같을 때만): Agent Trace에서 그 요청 활동에 넣는다
+    const stamp = signals.powerStamp(s.id);
+    core.trace?.device(s, spec?.kind, false, stamp?.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined);
   });
   // 리모컨 사건(허브가 쏜 단추·사람이 누른 등록 단추)도 가전 변화처럼 관찰을 켜지 않아도 트레이스에 남긴다
   signals.onRemote = (e) => core.trace?.remote(e, specOf.get(e.device)?.kind);

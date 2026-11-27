@@ -8,9 +8,10 @@ import type { PendingGoal } from "../../contract/goal.js";
 import type { SafetyState } from "../../contract/machines.js";
 import type { PlannedCommand } from "../../contract/phone.js";
 import type { PlanStep, PlanView } from "../../contract/plan.js";
-import type { TraceEvent, TraceOutput, TraceRefs, TraceTarget } from "../../contract/trace.js";
+import type { TraceEvent, TraceOutput, TraceRefs, TraceState, TraceTarget } from "../../contract/trace.js";
 import type { WorldChange, WorldView } from "../../contract/world.js";
 import { kindEntry } from "../../devices/kinds.js";
+import type { TvOfferNote } from "../../goal/index.js";
 import { TraceJournal } from "../../record/index.js";
 import { FSM_STATE_TEXT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
 import { becameKey, deviceText, type PlaneSurface } from "../../world/index.js";
@@ -41,6 +42,8 @@ export class HomeTrace extends TraceJournal {
   private readonly firstCommands = new Map<string, number>();
   private safetyMark = "";
   private safetyCause: string | undefined;
+  /** 열린 TV 규칙 「끄기 실행」(가전 id → 줄 id·요청 id)과 그동안 온 그 가전의 전원 변화: 실행 줄이 닫힌 뒤 같은 활동에 낸다. */
+  private readonly runs = new Map<string, { row: string; request: string; held: (() => void)[] }>();
   objects?: () => WorldView["objects"];
   surfaces?: () => PlaneSurface[];
   currentSafety?: () => SafetyState;
@@ -117,7 +120,8 @@ export class HomeTrace extends TraceJournal {
     return this.evidence.get(change)?.ref;
   }
 
-  device(state: DeviceState, kind: string | undefined, initial = false): void {
+  /** requestId: 그 전원 변화를 낸 명령 id(전원 도장, src/server/home/devices.ts). 없고 그 가전의 TV 규칙 끄기 실행이 열려 있으면 그 요청이다. */
+  device(state: DeviceState, kind: string | undefined, initial = false, requestId?: string): void {
     const entry = kindEntry(kind);
     if (!kind || !entry) return;
     const attrs = new Set([...(entry.profile.control?.attrs ?? []), ...entry.profile.sensors]);
@@ -128,10 +132,22 @@ export class HomeTrace extends TraceJournal {
       const key = becameKey(attr, value);
       if (!key) continue;
       if (!initial && prior.has(attr) && prior.get(attr) !== value) {
-        this.event("device", { object_id: state.id }, "changed", undefined, { device: kind, deviceState: key });
+        const run = attr === "power" ? this.runs.get(state.id) : undefined;
+        const request = attr === "power" ? requestId ?? run?.request : undefined;
+        const emit = () => this.event("device", { object_id: state.id, ...(request ? { request_id: request } : {}) }, "changed", undefined, { device: kind, deviceState: key });
+        if (run) run.held.push(emit);
+        else emit();
       }
       prior.set(attr, value);
     }
+  }
+
+  /** TV 규칙이 끄기 요청을 낸 근거: 사용자 퇴장(빈 자리 시작) → 시청 자리 비어 있음(근거·이어진 시간) → TV 켜짐 확인. 요청 id로 「끄기 실행」과 한 활동이다. */
+  tvOffer(n: TvOfferNote, kind: string | undefined): void {
+    const refs = { request_id: n.offer.id, object_id: n.offer.target_id };
+    this.terminal("viewer_left", refs, "done", "viewer_left", n.since, n.since);
+    this.terminal("seat_empty", refs, "done", "seat_empty", n.since, n.at, undefined, { by: n.by, emptyMs: n.at - n.since });
+    this.event("tv_on_seen", refs, "screen_on", undefined, kind ? { device: kind } : undefined);
   }
 
   /** 리모컨 사건: 허브가 쏜 단추(TOOL 리모컨 신호)·사람이 누른 등록 단추(OBSERVATION 리모컨 누름). 단추 이름(사용자 글)은 싣지 않는다. */
@@ -170,7 +186,18 @@ export class HomeTrace extends TraceJournal {
   }
 
   override start(event: TraceEvent, refs: TraceRefs = {}, atMs?: number, target?: TraceTarget): string {
-    return super.start(event, { ...this.context(refs), ...refs }, atMs, target);
+    const id = super.start(event, { ...this.context(refs), ...refs }, atMs, target);
+    if (event === "tv_off_run" && id && refs.object_id && refs.request_id) this.runs.set(refs.object_id, { row: id, request: refs.request_id, held: [] });
+    return id;
+  }
+
+  override finish(id: string, state: Exclude<TraceState, "pending">, output: TraceOutput, atMs?: number, causeId?: string, evidence?: EvidenceRef, target?: TraceTarget): void {
+    super.finish(id, state, output, atMs, causeId, evidence, target);
+    for (const [device, run] of this.runs) {
+      if (run.row !== id) continue;
+      this.runs.delete(device);
+      for (const emit of run.held) emit();
+    }
   }
 
   command(cmd: PlannedCommand, step: PlanStep): void {
@@ -225,7 +252,11 @@ export class HomeTrace extends TraceJournal {
     if (event === "device" && target?.device && target.deviceState) {
       return { input: kindEntry(target.device)?.label, output: deviceText(target.device, target.deviceState).label };
     }
-    if (event === "device_tool" || event === "remote_sent" || event === "remote_pressed") return { input: kindEntry(target?.device)?.label };
+    if (event === "device_tool" || event === "tv_off_run" || event === "remote_sent" || event === "remote_pressed") return { input: kindEntry(target?.device)?.label };
+    if (event === "seat_empty") {
+      return { input: target?.by === "yolo" ? TRACE_TEXT.seat.yolo : TRACE_TEXT.seat.photo,
+        ...(target?.emptyMs !== undefined ? { output: TRACE_TEXT.seat.empty((target.emptyMs / 1000).toFixed(1)) } : {}) };
+    }
     const objects = this.objects?.() ?? [];
     const object = objects.find(value => value.id === refs.object_id);
     const destination = target?.destination;

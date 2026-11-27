@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {NO_VIEWER_MS,TvWatch,WATCH_HOLD_MS,viewerAt} from "../src/goal/tv-watch.js";
+import {NO_VIEWER_MS,TvWatch,WATCH_HOLD_MS,YOLO_NO_VIEWER_MS,viewerAt,type TvOfferNote} from "../src/goal/tv-watch.js";
 import type {GoalIntent,Trigger,TriggerFact} from "../src/contract/machines.js";
 import type {TriggerFacts} from "../src/goal/triggers.js";
 import {MemoryHub,SignalHub,describeDevice} from "../src/devices/index.js";
@@ -13,7 +13,7 @@ function rig(){
   let generation=0;
   const note=(power:"on"|"off",command_id:string|null=null)=>tv.observe("screen",{power,generation,command_id});
   note("on");
-  const tick=(now:number,empty:boolean,watch=false,seen=true,photo=now)=>tv.tick("screen",{empty,watch,photo,seen},3,now);
+  const tick=(now:number,empty:boolean,watch=false,seen=true,photo=now)=>tv.tick("screen",{empty,watch,photo,seen,since:null},3,now);
   const jobs=()=>offers.filter(x=>x.op==="offer");
   const result=(id:string,at:number,kind:"on"|"off")=>tv.result({id,at_ms:at,target_id:"screen",evidence_rev:3,outcome:"applied",command_id:id,expected_power:kind});
   return {tv,tick,note,jobs,result,manual:()=>{generation++;note("off");}};
@@ -43,7 +43,7 @@ describe("TV viewer and power ownership",()=>{
     const late=off.until_ms+1;
     r.note("off",off.id);r.result(off.id,late,"off");r.tick(late+2000,false,true);
     r.tv.observe("other",{generation:0,power:"off",command_id:off.id});
-    r.tv.tick("other",{empty:false,watch:true,photo:late+2000,seen:true},4,late+2000);
+    r.tv.tick("other",{empty:false,watch:true,photo:late+2000,seen:true,since:null},4,late+2000);
     expect(r.jobs()).toHaveLength(1);
   });
   it("실제 정책·허브에서 확인된 자동 변경과 같은 값 수동 요청을 구분한다",async()=>{
@@ -75,11 +75,35 @@ describe("TV 규칙: 빈 자리 2초와 지켜보는 동안",()=>{
   it("빈 자리는 2초 이어진 사진으로 읽고, 시청 구역이 지금 사진에 보이는지 함께 낸다",()=>{
     const asked:Trigger[]=[];
     expect(NO_VIEWER_MS).toBe(2000);
-    expect(viewerAt(facts(true,asked),"screen",4000)).toEqual({empty:true,watch:false,photo:3000,seen:true});
+    expect(viewerAt(facts(true,asked),"screen",4000)).toEqual({empty:true,watch:false,photo:3000,seen:true,since:null});
     expect(asked[0]).toEqual({kind:"noViewer",room:"room",ms:2000});
     expect(viewerAt(facts(false,asked),"screen",4000)).toMatchObject({empty:false,seen:true});
     expect(viewerAt(facts("unknown",asked),"screen",4000)).toMatchObject({empty:false,seen:false});
     expect(viewerAt(facts(true,asked),"screen",5001)).toMatchObject({empty:false,seen:false});
+  });
+  it("빈 자리 시작 시각(since): 사진 근거는 그 방 시청자 부재가 시작된 사진의 촬영 시각, YOLO 근거는 못 본 구간의 시작이다",()=>{
+    const asked:Trigger[]=[];
+    expect(viewerAt({...facts(true,asked),vacant:new Map([["room",1200]])},"screen",4000)).toEqual({empty:true,watch:false,photo:3000,seen:true,since:1200});
+    const yolo:TriggerFacts={...facts(false,asked),yoloVacant:(room,ms)=>room==="room" && ms===YOLO_NO_VIEWER_MS ? {frame:3600,since:1100} : null};
+    expect(viewerAt(yolo,"screen",4000)).toEqual({empty:true,watch:false,photo:3600,seen:true,by:"yolo",since:1100});
+  });
+  it("끄기 요청을 낼 때 쓴 근거(빈 자리 시작·근거 종류·켜짐 도장)를 한 번 알린다. 켜기와 근거를 모르는 끄기는 알리지 않는다",()=>{
+    const notes:TvOfferNote[]=[];
+    const w=new TvWatch(()=>{},{note:(n)=>notes.push(n)});
+    w.observe("tv",{power:"on",generation:1,command_id:null});
+    w.tick("tv",{empty:true,watch:false,photo:5000,seen:true,by:"yolo",since:2400},7,5100);
+    w.tick("tv",{empty:true,watch:false,photo:5250,seen:true,by:"yolo",since:2400},7,5350);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({by:"yolo",since:2400,at:5000,stamp:{power:"on",generation:1,command_id:null},offer:{kind:"tv_off",id:"tv:1",target_id:"tv"}});
+    const photo:TvOfferNote[]=[];
+    const p=new TvWatch(()=>{},{note:(n)=>photo.push(n)});
+    p.observe("tv",{power:"on",generation:1,command_id:null});
+    p.tick("tv",{empty:true,watch:false,photo:5000,seen:true,since:null},7,5100);
+    expect(photo).toEqual([]);
+    const q=new TvWatch(()=>{},{note:(n)=>photo.push(n)});
+    q.observe("tv",{power:"on",generation:1,command_id:null});
+    q.tick("tv",{empty:true,watch:false,photo:5000,seen:true,since:3000},7,5100);
+    expect(photo).toMatchObject([{by:"photo",since:3000,at:5000}]);
   });
   it("시청 구역이 보이고 TV가 켜져 있거나 우리가 끈 TV일 때만 지켜본다",()=>{
     const r=rig();

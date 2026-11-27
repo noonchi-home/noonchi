@@ -38,6 +38,9 @@ import { HistoryDb, calendarDay } from "../../src/brain/history/db.js";
 import { historyRoutes } from "../../src/record/history.js";
 import type { PlannedCommand } from "../../src/contract/phone.js";
 import type { ScenarioEvent } from "../../scripts/scenario1-judge.js";
+import type { TraceRow } from "../../src/contract/trace.js";
+import { HomeTrace } from "../../src/server/home/trace.js";
+import { tracedRun } from "../../src/server/home/device-trace.js";
 
 export type Variant = "normal" | "back" | "brief" | "manual" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated";
 /** at: 촬영(또는 사건) 시각. 사진 줄(fridge·table·away·tv)은 lag가 반드시 있고, VLM 답이 at + lag에 도착한다(집 상태가 그때 바뀐다).
@@ -462,12 +465,19 @@ export function composedPhotos(variant: Variant): Photo[] {
   return makeBag(Bag.open(":memory:"), variant).photos;
 }
 
+/** 합성 재생을 돌리고 서버와 같이 단 Agent Trace 줄을 돌려준다(TV 규칙 근거 · 가전 도구 · 가전 상태 변화 · 계획 명령 · 실행 추적 줄). */
+export async function replayTraceRows(variant: Variant, o: { learning?: boolean } = {}): Promise<{ rows: TraceRow[] }> {
+  let rows: TraceRow[] = [];
+  await replayScenario(variant, undefined, undefined, undefined, { ...o, rows: (r) => { rows = r; } });
+  return { rows };
+}
+
 export async function replayScenario(
   variant: Variant,
   recording?: (v: ReturnType<LiveScenario["judge"]>) => void,
   worldReceived?: (at: number, rev: number, power: string) => void,
   seen?: (s: ReplaySeen) => void,
-  o: { learning?: boolean } = {},
+  o: { learning?: boolean; rows?: (rows: TraceRow[]) => void } = {},
 ): Promise<ScenarioEvent[]> {
   const bag = Bag.open(":memory:"),
     trace: ScenarioEvent[] = [];
@@ -497,6 +507,8 @@ export async function replayScenario(
   }
   // 재생 틱마다 그때 관찰 흐름이 VLM 사진 간격을 1초로 줄일지(vlmFast)를 남긴다
   const fastAt: [number, boolean][] = [];
+  // Agent Trace(rows를 받을 때만): 서버처럼 TV 규칙 근거·가전 도구·가전 상태 변화·계획 명령 줄을 단다
+  let homeTrace: HomeTrace | undefined;
   try {
     const { left, photos, arrivals } = makeBag(bag, variant);
     if (raw[0].learned_discard) db.cupAnswers.seedDemo(raw[0].home);
@@ -541,6 +553,7 @@ export async function replayScenario(
           },
         });
         const triggers = new GoalTriggers(locateZone, () => 0, VLM_STEP_MS);
+        if (o.rows) homeTrace = new HomeTrace("replay:h#1", () => clock.now(), () => {});
         // 재생 기록(trace)의 빈 구역·돌아옴만 보는 따로 된 계기(시스템 계기의 상태를 건드리지 않는다)
         const seenZone = new GoalTriggers(locateZone, () => 0, VLM_STEP_MS);
         managerRoutes(manager, clock);
@@ -562,6 +575,7 @@ export async function replayScenario(
           map: () => map,
           viewers: () => [tvId],
           learning: () => o.learning ?? false,
+          onTvOffer: (n) => homeTrace?.tvOffer(n, n.offer.target_id === tvId ? tvSpec.kind : undefined),
           // src/server/home/act.ts goals.publish의 checkingVisit와 같은 값
           checking: () => {
             const g = tracker.goal();
@@ -580,10 +594,13 @@ export async function replayScenario(
         const hub = new SignalHub(new MemoryHub([tvSpec], { [tvId]: { power: "on" } }));
         const power = () => hub.powerStamp(tvId)!;
         tv.observe(tvId, power());
+        homeTrace?.device(hub.get(tvId)!, tvSpec.kind, true);
         // src/server/home/observe.ts처럼 기기 상태가 바뀔 때마다 지금 전원 기록을 TV 규칙에 알린다(/device/changes note.power).
         // 구독이 있어야 허브가 직접 끈 전원도 기록한다(src/devices/hub/signals.ts emit).
         hub.subscribe(s => {
           const stamp = hub.powerStamp(s.id)!;
+          // src/server/home/devices.ts와 같은 식: 전원 도장이 지금 전원과 같을 때만 그 명령 활동에 넣는다
+          homeTrace?.device(s, s.id === tvId ? tvSpec.kind : undefined, false, stamp.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined);
           tv.observe(s.id, stamp);
           if (s.id !== tvId || stamp.power === powerNow) return;
           powerNow = stamp.power === "on" ? "on" : "off";
@@ -615,7 +632,10 @@ export async function replayScenario(
         const plans = new PlanHub(
           floor,
           (m) => {
-            if (m.type === "plan") out.push("/act/log", { type: "plan", plan: m.plan });
+            if (m.type === "plan") {
+              out.push("/act/log", { type: "plan", plan: m.plan });
+              if (m.plan) homeTrace?.plan(m.plan);
+            }
           },
           () => new Date(clock.now()).toISOString(),
         );
@@ -688,7 +708,8 @@ export async function replayScenario(
             tvAllowed: (job) => tv.permits(job, viewerAt(facts, tvId, clock.now()), power(), clock.now()),
             result: (r) => out.push("/act/directive_result", r),
           },
-          devices: deviceRunner(hub, new Policy()),
+          devices: tracedRun({ trace: () => homeTrace, plans, kindOf: (id) => (id === tvId ? tvSpec.kind : undefined) }, deviceRunner(hub, new Policy())),
+          trace: homeTrace,
           phoneReady: () => true,
           onGoal: (g) => {
             goalNode.out.push("/brain/goal_changes", { goal: g });
@@ -698,6 +719,12 @@ export async function replayScenario(
           },
           toPhone: (m) => {
             out.push("/act/phone_changes", { cmd: m });
+            // src/server/home/act.ts phone.toPhone처럼 지금 계획의 명령을 Agent Trace 실행 줄로
+            const current = plans.current();
+            if (m.type === "command" && current?.id === m.id) {
+              const step = current.steps.find((candidate) => candidate.id === m.step);
+              if (step) homeTrace?.command(m, step);
+            }
             if (m.type === "command_clear") {
               if (walking && (m.id === undefined || m.id === walking.id)) {
                 updates.push({at:clock.now(),key:null,guide:null});
@@ -798,7 +825,7 @@ export async function replayScenario(
             trace.splice(i < 0 ? trace.length : i, 0, { kind, at: t - base, id: tvId, ...(by ? { by } : {}) });
           };
           // YOLO 근거(TV 규칙과 같은 사실 yoloVacant): 시청 자리에 있던 사용자를 못 본 구간의 시작(empty)과 YOLO_NO_VIEWER_MS를 넘긴 엔진 프레임(vacant)
-          const yolo = zone.yoloVacant?.("living", YOLO_NO_VIEWER_MS) ?? null;
+          const yolo = zone.yoloVacant?.("living", YOLO_NO_VIEWER_MS)?.frame ?? null;
           if (!firstEmpty && yolo !== null && view.person.vacant && trace.some((e) => e.kind === "watch")) {
             atShot("empty", view.person.vacant.since_ms, "yolo");
             atShot("vacant", yolo, "yolo");
@@ -858,6 +885,7 @@ export async function replayScenario(
         return [manager, goalNode.mirror.node, act, device, recorder, worldNode];
       },
     });
+    if (homeTrace) o.rows?.(homeTrace.snapshot().rows);
     seen?.({ trace: [...trace], goes: goes.map((g) => ({ at: g.at - base, target: g.target })), fastAt: fastAt.map(([t, f]): [number, boolean] => [t - base, f]) });
     // 합성 기록이 실제와 어긋난 곳을 모아 가장 이른 것을 알린다(뒤의 어긋남은 앞 어긋남 때문에 생길 수 있다)
     const wrong: { at: number; text: string }[] = [];

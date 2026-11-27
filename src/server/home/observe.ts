@@ -161,6 +161,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     viewers: () => core.twin.devices.filter((d) => d.kind === HOUSEHOLD_KINDS.viewerPower).map((d) => d.id),
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
+    onTvOffer: (n) => core.trace?.tvOffer(n, core.specOf.get(n.offer.target_id)?.kind),
     closed: () => core.closed,
     onFacts: (facts) => { core.goalFacts = facts; },
     afterTick: () => { if (core.mirror?.view()) core.tracker?.updateGoal(); },
