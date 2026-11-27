@@ -24,8 +24,8 @@ export function leaveChoice(db: HistoryDb, day: string): LeaveChoice | null {
   for (const r of rows) {
     const d = r.data as DecisionData;
     if (r.kind === "goal") {
-      // 판단 없이 미리 세운 목표가 확인 중이 됨: 다음 활동 관찰
-      if (d?.status === "checking") { first = "observe"; break; }
+      // 판단 없이 미리 세운 목표가 확인 중이 됨: 다음 활동 관찰(사용 뒤 정리 규칙). 판본은 그날 고정한 판본, 없으면 그날 쓸 수 있는 판본
+      if (d?.status === "checking") { first = "observe"; rule = "cup_after_next"; version = db.pinnedMemory(day) ?? db.memoryFor(day)?.version ?? null; break; }
       continue;
     }
     // 미리 세운 목표의 트리거로 본 화살표 없는 답(goal): 줄 글이 컵 치우기면 컵 정리 시작

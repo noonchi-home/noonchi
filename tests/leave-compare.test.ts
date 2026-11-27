@@ -65,10 +65,22 @@ describe("판단 비교", () => {
     cup(db, "2026-11-29", "10:00:00", "cup_left");
     decide(db, "2026-11-29", "10:00:03", "컵 치우기", { fsm: { from: "drinking", to: null, on: null, action: null, next_index: -1, learned: false }, goal: true, action: "컵 치우기", memory_version: 2 });
     expect(leaveChoice(db, "2026-11-29")).toMatchObject({ first: "clear", version: 2 });
-    cup(db, "2026-11-30", "10:00:00", "cup_left");
-    db.add("goal", at("2026-11-30", "10:00:05"), "다음 활동을 확인해요", { subject: "goal-1", data: { status: "checking", object: "cup_1" } });
-    expect(leaveChoice(db, "2026-11-30")).toMatchObject({ first: "observe", version: null, since_day: null });
-    expect(leaveChoice(db, "2026-12-01")).toBeNull();
+    expect(leaveChoice(db, "2026-12-02")).toBeNull();
+  });
+
+  it("판단 없이 목표가 확인 중이 되면 다음 활동 관찰(사용 뒤 정리 규칙)이고, 판본은 그날 고정한 판본, 없으면 그날 쓸 수 있는 판본이다", () => {
+    const db = HistoryDb.open(":memory:");
+    const v1 = db.saveMemory({ kind: "fsm", memory: withCupRule(CUP_FSM_MEMORY, "cup_leave_clear"), day: "2026-11-27", appliesDay: "2026-11-28", source: "synthetic" });
+    const v2 = db.saveMemory({ kind: "fsm", memory: withCupRule(CUP_FSM_MEMORY, "cup_after_next"), day: "2026-11-29", appliesDay: "2026-11-30", source: "synthetic" });
+    const checking = (day: string) => {
+      cup(db, day, "10:00:00", "cup_left");
+      db.add("goal", at(day, "10:00:05"), "다음 활동을 확인해요", { subject: "goal-1", data: { status: "checking", object: "cup_1" } });
+    };
+    checking("2026-11-30");
+    checking("2026-12-01");
+    db.pinMemory("2026-12-01", v1);
+    expect(leaveChoice(db, "2026-11-30")).toMatchObject({ first: "observe", rule: "cup_after_next", version: v2, since_day: "2026-11-30" });
+    expect(leaveChoice(db, "2026-12-01")).toMatchObject({ first: "observe", rule: "cup_after_next", version: v1, since_day: "2026-11-28" });
   });
 
   it("컵 떠남 2초 전부터 15초 뒤까지의 판단만 첫 선택으로 보고, 그 밖이면 선택 없음이다", () => {
