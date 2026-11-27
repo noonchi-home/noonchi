@@ -171,7 +171,8 @@ export class RoomWatch {
       const left=!opened && this.watching?.id===map.kitchen_entry && facts.seesNobody(this.watching.id,this.watching.at);
       if (left) this.watching=null;
       const id=seated?map.meal_watch:opened || carry?map.kitchen_entry:left?map.meal_watch:null;
-      if (id) offer(id,{kind:"visit"});
+      // 이미 그 자리로 가는 방문이 있으면 그대로 둔다(걷는 동안 사진마다 컵 든 사람이 보였다 안 보였다 해도 명령을 지우고 다시 내지 않게)
+      if (id && !(this.pending?.kind==="visit" && this.pending.target_id===id)) offer(id,{kind:"visit"});
       return;
     }
 
