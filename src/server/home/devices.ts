@@ -37,6 +37,12 @@ export class PressLink {
   }
 }
 
+/** 리허설 측정 로그 「리모컨 누름 → 전원 변화」: 사람이 바꾼 변화이고 TV 전원이 켜짐·꺼짐으로 정해졌을 때만.
+ *  리모컨을 누르면 적외선 TV가 앞선 확인을 멈추며 전원을 모름으로 먼저 내므로(src/devices/hub/ir.ts invalidate) 그 변화는 재지 않는다. */
+export function pressLogLine(who: { by: "resident"; pressMs: number } | { by: "noonchi" } | null, power: unknown, label: string): string | null {
+  return who?.by === "resident" && (power === "on" || power === "off") ? `리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${label}` : null;
+}
+
 /** twin 데이터를 읽고 허브를 띄워 신호 출처로 감싼 뒤 가전 변화를 기록에 잇는다. homeId가 없으면 기본 집. 실패하면 그대로 던진다(아직 닫을 것이 없다). */
 export async function startDevices(core: HomeCore, homeId: string | undefined): Promise<void> {
   const { ctx } = core;
@@ -79,7 +85,8 @@ export function wireDeviceTrace(signals: SignalHub, o: {
     const who = spec?.kind === HOUSEHOLD_KINDS.viewerPower ? presses.who(s.id, stamp, o.nowMs()) : null;
     history.device(s, { label: spec?.label, kind: spec?.kind, ...(who ? { by: who.by } : {}),
       ...(who?.by === "noonchi" && stamp?.command_id ? { commandId: stamp.command_id } : {}) });
-    if (who?.by === "resident") log(`리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${spec?.label ?? s.id}`);
+    const pressed = pressLogLine(who, s.twin.power, spec?.label ?? s.id);
+    if (pressed) log(pressed);
     // 그 전원 변화를 낸 우리 명령(전원 도장이 지금 전원과 같을 때만): Agent Trace에서 그 요청 활동에 넣는다
     o.trace()?.device(s, spec?.kind, false, stamp?.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined,
       who?.by === "resident" ? { by: who.by, ...(who.causeId ? { causeId: who.causeId } : {}) } : undefined);
