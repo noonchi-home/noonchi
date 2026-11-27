@@ -122,7 +122,7 @@ describe("startServer(BRAIN=1): 클로이드 질문을 폰 말로 답한다", ()
     llm = await startFakeLlm({ "TV 소리 좀 줄여 봐": ["알겠어요"] });
     pam = await startFakePamLlm({ predict: () => ({ observation: "컵이 식탁에 있음", reasoning: "치울지 묻는다", task_index: 1 }) });
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
         KEEP_HEARD_TEXT: keepHeard ? "1" : "0", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), ...llm.env },
       brain: { detector: new ScriptedDetector(() => [det("cup", 0.9, [1, 1, 2, 1], 41)]) }, log: () => {},
     });
@@ -186,7 +186,7 @@ describe("startServer(BRAIN=1): 말 답은 말할 때 떠 있던 명령에만", 
     llm = await startFakeLlm({});
     pam = await startFakePamLlm({ predict: () => ({ observation: "컵이 식탁에 있음", reasoning: "치울지 묻는다", task_index: 1 }) });
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
         BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), ...llm.env },
       brain: { detector: new ScriptedDetector(() => [det("cup", 0.9, [1, 1, 2, 1], 41)]) }, log: () => {},
     });
@@ -224,7 +224,7 @@ describe("startServer(BRAIN=1): 말 답은 말할 때 떠 있던 명령에만", 
     llm = await startFakeLlm({});
     pam = await startFakePamLlm({ predict: () => ({ observation: "컵이 식탁에 있음", reasoning: "치울지 묻는다", task_index: 1 }) });
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
         BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), ...llm.env },
       brain: { detector: new ScriptedDetector(() => [det("cup", 0.9, [1, 1, 2, 1], 41)]) }, log: () => {},
     });
@@ -281,7 +281,7 @@ describe("startServer(BRAIN=1): 명령의 답이 아닌 들은 말(TV 소리 등
     llm = await startFakeLlm({ "TV 소리 좀 줄여 봐": ["알겠어요"] });
     pam = await startFakePamLlm();
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
         VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), ...llm.env, ...(voice ? { VOICE_REQUESTS: "1" } : {}) },
       brain: { detector: new ScriptedDetector(() => []) }, log: () => {},
     });
@@ -334,7 +334,7 @@ describe("startServer(BRAIN=1): 말로 하는 승인은 at의 승인 token에만
     pam = await startFakePamLlm({ predict: () => ({ observation: "더움", reasoning: "에어컨을 켠다", task_index: 3 }) });
     const rt = runtimeWithAsks();
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: rt, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), ...llm.env },
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: rt, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), ...llm.env },
       brain: { detector: new ScriptedDetector(() => [det("cup", 0.9, [1, 1, 2, 1], 41)]) }, log: () => {},
       // 계획 승인 질문이 필요하다: 처음 하는 일 묻기를 켜 본다(기본 끔)
       askFirst: true,
@@ -380,7 +380,7 @@ describe("startServer: 실제 폰의 말로 하는 승인", () => {
   it("실제 폰은 늘 들으므로 주변의 '네'·'어'로는 가전 승인을 확정하지 않는다. '승인'은 말할 때 보인 대기 token이 하나일 때만 그 token을 확정하고, 그 밖에는 버린다(에이전트로도 가지 않음)", async () => {
     llm = await startFakeLlm({ ...HOME_SCRIPT });
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", ...llm.env }, log: () => {},
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", ...llm.env }, log: () => {},
     });
     const phoneUrl = new URL(srv.phoneUrls[0]!);
     const replies: Msg[] = [];
@@ -427,7 +427,7 @@ describe("startServer: 실제 폰의 말로 하는 승인", () => {
   it("들은 승인은 말할 때 보인 대기 token 하나만 답한다: 그사이 그 대기가 끝나고 다른 대기가 생겼으면 확정하지 않고, 둘 이상 보였으면 버린다. 보인 token이 아직 대기면 그것만 확정한다", async () => {
     llm = await startFakeLlm({ ...HOME_SCRIPT });
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", ...llm.env }, log: () => {},
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", VOICE_REQUESTS: "1", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", ...llm.env }, log: () => {},
     });
     const risky = srv.hub.list().find((d) => d.kind === "cooktop" || d.kind === "microwave")!;
     llm.script["그것도 켜 줘"] = [[["turn_on", { device_id: risky.id, reason: "켜 달라고 해서" }]], "켤까요?"];

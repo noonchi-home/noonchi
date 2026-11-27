@@ -5,7 +5,7 @@ import { ExecutionTracker, LessonStore, Looker, PlanHub, publishAssistanceOutcom
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { CALL_ACTION, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
@@ -202,7 +202,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     learning: () => core.ctx.learning(),
     // 식탁 없는 집의 떠남 목표가 fired인 동안은 사용자가 화면 밖이어도 판단을 쉬지 않는다
     goalFired: () => { const g = core.tracker?.goal(); return g?.status === "fired" && !g.meal; },
-    edgeAllowed: (edge, atMs) => routineAllows(core.routines(), edge, atMs, history.db.offsetMinutes)
+    // 시연 각본 밖 화살표 행동은 고르지 않는다(SCENARIO_EDGES=0이면 모든 화살표 행동, 옛 장면 시험이 쓴다)
+    edgeAllowed: (edge, atMs) => (env.SCENARIO_EDGES?.trim() === "0" || scenarioEdge(edge.action)) && routineAllows(core.routines(), edge, atMs, history.db.offsetMinutes)
       && (!isBeerAction(edge.action) || !!core.beer?.available(edge.action)),
     // 판단 → 시간 줄 사람 줄 → 계획 → 실행 전 검사 → 실행 추적(src/act/)
     onDecision: (d) => {

@@ -115,6 +115,10 @@ export const TASKS: Record<string, TaskSpec> = {
 /** 모든 행동 이름(검사·tasks.json 견주기). PAM에 보내는 목록은 지금 모드를 따른다(src/act/mode.ts pamTasks). */
 export const TASK_NAMES: readonly string[] = Object.keys(TASKS);
 
+/** 판단(FSM 화살표)이 고를 수 있는 행동: 행동 없음(다음 활동 관찰 등)과 컵 치우기뿐이다. 배우지 않은 seed 화살표(물 채우기·콜라·에어컨·떠날 때 묻기)는
+ *  각본 밖 계획·질문을 내서 막는다(시나리오 우선, B5 · B11 · B12). 말로 한 부탁은 이 길을 지나지 않는다. */
+export const scenarioEdge = (action: string | null | undefined): boolean => !action || action === "컵 치우기";
+
 /** 등록한 리모컨 단추를 말로 부탁하면 누르는 할 일(말로만 받는 새 할 일). */
 export const REMOTE_ACTION = "리모컨 단추 누르기";
 /** 말 부탁(request_task)으로만 시작하는 할 일. PAM에 보내는 행동 목록(TASKS·TASK_NAMES·tasks.json)에는 넣지 않아 PAM 입력과 task_index가 그대로다. */
