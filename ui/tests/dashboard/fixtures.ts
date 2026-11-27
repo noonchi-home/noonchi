@@ -186,7 +186,7 @@ export function screenAt(n: number, over: Partial<ScreenProps> = {}): ScreenProp
   return {
     index: n, plan, step: plan ? plan.steps[n - 1]! : null, robotKnown: true, connected: true, map: MAP, mapReady: true,
     phone: imageSlot(), seen: seenOf([BOX]),
-    hub: HUB, reflecting: null,
+    hub: HUB, reflecting: null, learning: false, onLearning: null,
     ...over,
   };
 }

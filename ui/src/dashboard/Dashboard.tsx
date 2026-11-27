@@ -321,6 +321,8 @@ export function Dashboard() {
   }, [homeData, homeId, engineNow]);
   const reflection = useReflectionView({ day: dash.day, replay, place, graph });
   const momentRooms = useMemo(() => [...new Map(reflection.moments.filter((m) => m.rooms.length).map((m) => [m.rooms.join("+"), m.rooms])).values()], [reflection.moments]);
+  // 관찰 학습 켜기·끄기: 상태는 서버 learning 메시지로만 바뀐다
+  const onLearning = useCallback((on: boolean) => { void api("/api/learning", { on }).catch(() => {}); }, []);
   const plan = isOpen(dash.plan) && (!scene || !awaitingHello) ? dash.plan : null;
   // 가짜 단계 화면 상태 표가 읽는 것: 사람 상태·습관 그림(이름)·목표·최근 계획
   const statusRows = useMemo(() => currentStatusRowsOf(dash), [dash.people, dash.robots, dash.habit, dash.goal, dash.plans, dash.plan]);
@@ -335,6 +337,7 @@ export function Dashboard() {
       hub={hub} settingsOpen={debug?.settings} onReady={onScreenReady} tzMinutes={health?.tz_minutes ?? null}
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
+      learning={dash.learning} onLearning={scene ? onLearning : null}
     />
   );
 }
