@@ -12,6 +12,7 @@ import type { TraceEvent, TraceOutput, TraceRefs, TraceState, TraceTarget } from
 import type { WorldChange, WorldView } from "../../contract/world.js";
 import { kindEntry } from "../../devices/kinds.js";
 import type { TvOfferNote } from "../../goal/index.js";
+import type { TvHabitEvent } from "../../contract/tv-habit.js";
 import { TraceJournal } from "../../record/index.js";
 import { FSM_STATE_TEXT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
 import { becameKey, deviceText, type PlaneSurface } from "../../world/index.js";
@@ -153,6 +154,13 @@ export class HomeTrace extends TraceJournal {
     this.event("tv_on_seen", refs, "screen_on", undefined, kind ? { device: kind } : undefined);
   }
 
+  /** TV 시청 종료(관찰 학습 중 TV ①): 「시청 종료 · <시청 구역> → 자리 떠남」, 다음 방이 하나로 정해지면 「사용자 이동 · <TV 방> → <그 방>」. 이름은 저장된 구역·방 이름. */
+  tvHabit(e: TvHabitEvent, place: { zone: string | null; room: string | null; to: string | null }): void {
+    const refs = { request_id: e.originId, object_id: e.device };
+    this.terminal("watch_end", refs, "done", "viewer_left", e.atMs, e.atMs, undefined, place.zone ? { place: place.zone } : undefined);
+    if (place.room && place.to) this.terminal("person_moved", refs, "done", "person_room_changed", e.atMs, e.atMs, undefined, { place: place.room, placeTo: place.to });
+  }
+
   /** 리모컨 사건: 허브가 쏜 단추(TOOL 리모컨 신호)·사람이 누른 등록 단추(OBSERVATION 리모컨 누름). 단추 이름(사용자 글)은 싣지 않는다. */
   remote(e: RemoteEvent, kind: string | undefined) {
     const target = kind ? { device: kind } : undefined;
@@ -257,6 +265,9 @@ export class HomeTrace extends TraceJournal {
       return { input: kindEntry(target.device)?.label, ...(target.deviceState ? { output: deviceText(target.device, target.deviceState).label } : {}) };
     }
     if (event === "device_tool" || event === "tv_off_run" || event === "remote_sent" || event === "remote_pressed") return { input: kindEntry(target?.device)?.label };
+    // 시청 종료 · 사용자 이동: 저장된 구역·방 이름
+    if (event === "watch_end") return target?.place ? { input: target.place } : {};
+    if (event === "person_moved") return { ...(target?.place ? { input: target.place } : {}), ...(target?.placeTo ? { output: target.placeTo } : {}) };
     if (event === "seat_empty") {
       return { input: target?.by === "yolo" ? TRACE_TEXT.seat.yolo : TRACE_TEXT.seat.photo,
         ...(target?.emptyMs !== undefined ? { output: TRACE_TEXT.seat.empty((target.emptyMs / 1000).toFixed(1)) } : {}) };
