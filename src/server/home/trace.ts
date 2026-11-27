@@ -120,8 +120,9 @@ export class HomeTrace extends TraceJournal {
     return this.evidence.get(change)?.ref;
   }
 
-  /** requestId: 그 전원 변화를 낸 명령 id(전원 도장, src/server/home/devices.ts). 없고 그 가전의 TV 규칙 끄기 실행이 열려 있으면 그 요청이다. */
-  device(state: DeviceState, kind: string | undefined, initial = false, requestId?: string): void {
+  /** requestId: 그 전원 변화를 낸 명령 id(전원 도장, src/server/home/devices.ts). 없고 그 가전의 TV 규칙 끄기 실행이 열려 있으면 그 요청이다.
+   *  who: 사람이 리모컨 전원 단추로 바꿈(출력 「사용자가 끔」·「사용자가 켬」, 원인은 그 리모컨 누름 줄). */
+  device(state: DeviceState, kind: string | undefined, initial = false, requestId?: string, who?: { by: "resident"; causeId?: string }): void {
     const entry = kindEntry(kind);
     if (!kind || !entry) return;
     const attrs = new Set([...(entry.profile.control?.attrs ?? []), ...entry.profile.sensors]);
@@ -134,7 +135,9 @@ export class HomeTrace extends TraceJournal {
       if (!initial && prior.has(attr) && prior.get(attr) !== value) {
         const run = attr === "power" ? this.runs.get(state.id) : undefined;
         const request = attr === "power" ? requestId ?? run?.request : undefined;
-        const emit = () => this.event("device", { object_id: state.id, ...(request ? { request_id: request } : {}) }, "changed", undefined, { device: kind, deviceState: key });
+        const user = attr === "power" && who?.by === "resident" && (value === "off" || value === "on") ? who : undefined;
+        const emit = () => this.event("device", { object_id: state.id, ...(request ? { request_id: request } : {}) },
+          user ? (value === "off" ? "user_off" : "user_on") : "changed", user?.causeId, { device: kind, ...(user ? {} : { deviceState: key }) });
         if (run) run.held.push(emit);
         else emit();
       }
@@ -151,10 +154,10 @@ export class HomeTrace extends TraceJournal {
   }
 
   /** 리모컨 사건: 허브가 쏜 단추(TOOL 리모컨 신호)·사람이 누른 등록 단추(OBSERVATION 리모컨 누름). 단추 이름(사용자 글)은 싣지 않는다. */
-  remote(e: RemoteEvent, kind: string | undefined): void {
+  remote(e: RemoteEvent, kind: string | undefined) {
     const target = kind ? { device: kind } : undefined;
-    if (e.kind === "sent") this.event("remote_sent", { object_id: e.device }, "remote_signal_sent", undefined, target);
-    else this.event("remote_pressed", { object_id: e.device }, "remote_key_pressed", undefined, target);
+    if (e.kind === "sent") return this.event("remote_sent", { object_id: e.device }, "remote_signal_sent", undefined, target);
+    return this.event("remote_pressed", { object_id: e.device }, "remote_key_pressed", undefined, target);
   }
 
   safety(state: SafetyState): void {
@@ -249,8 +252,9 @@ export class HomeTrace extends TraceJournal {
       const from = target?.personFrom ? FSM_STATE_TEXT[target.personFrom] : undefined;
       return { ...(from ? { input: from } : {}), ...(now ? { output: now } : {}) };
     }
-    if (event === "device" && target?.device && target.deviceState) {
-      return { input: kindEntry(target.device)?.label, output: deviceText(target.device, target.deviceState).label };
+    // 가전 상태 변화: 바뀐 상태 글, 사람이 리모컨으로 바꾼 것은 고정 출력(사용자가 끔·켬)
+    if (event === "device" && target?.device) {
+      return { input: kindEntry(target.device)?.label, ...(target.deviceState ? { output: deviceText(target.device, target.deviceState).label } : {}) };
     }
     if (event === "device_tool" || event === "tv_off_run" || event === "remote_sent" || event === "remote_pressed") return { input: kindEntry(target?.device)?.label };
     if (event === "seat_empty") {

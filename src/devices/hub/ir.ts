@@ -10,7 +10,7 @@ export interface IrConfig {
   holdMs: number;
   /** Time to confirm "on" from the request. A TV screen can take several seconds to light up. */
   confirmOnMs: number;
-  /** Time to confirm "off" from the request. */
+  /** Time to confirm "off" from the request. Two explicit camera photos 1 s apart, each with about 1.7 s of VLM latency, can take up to about 4.7 s. */
   confirmOffMs: number;
 }
 /** Starting values for a 10-bit light sensor. Each home can supply its measured thresholds. */
@@ -19,7 +19,7 @@ export const IR_DEFAULTS = {
   onAbove: 420,
   holdMs: 600,
   confirmOnMs: 8000,
-  confirmOffMs: 4000,
+  confirmOffMs: 8000,
 } as const satisfies Pick<IrConfig, "offBelow" | "onAbove" | "holdMs" | "confirmOnMs" | "confirmOffMs">;
 
 interface Connection { send(line: string): void; close(): void }

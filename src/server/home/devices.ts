@@ -1,8 +1,37 @@
 // 집 실행 묶음의 가전 잇기(src/devices): twin 데이터 → 허브(신호 출처로 감쌈) → 가전 변화 기록, ThinQ 연결 바꾸기.
+import type { PowerStamp } from "../../contract/devices.js";
+import type { RemoteRole } from "../../contract/ir.js";
 import { SignalHub, type RelayLink, type ThinqLink } from "../../devices/index.js";
+import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import { loadTwin } from "../../layout/index.js";
+import { CHANGE_TEXT } from "../../world/labels.js";
 import { startHub } from "../hubFactory.js";
 import type { HomeCore } from "./core.js";
+
+/** 사람이 등록한 리모컨 전원 단추를 누른 뒤 이만큼 안에 우리 명령 없이 바뀐 TV 전원은 그 사람이 바꾼 것으로 본다.
+ *  리허설에서 누름 → 전원 변화 시간을 로그(「리모컨 누름 → 전원 변화」)로 재고, 잰 값의 두 배가 이보다 크면 그 값으로 올린다. */
+export const PRESS_LINK_MS = 15_000;
+
+/** TV 전원을 누가 바꿨나: 우리 명령 도장이 있으면 눈치, 없고 PRESS_LINK_MS 안에 전원 단추를 눌렀으면 사용자, 그 밖(도장 없음 포함)은 모름(null). */
+export function powerBy(stamp: PowerStamp | undefined, lastPress: number | null, now: number): "resident" | "noonchi" | null {
+  if (!stamp) return null;
+  if (stamp.command_id) return "noonchi";
+  return lastPress !== null && now - lastPress <= PRESS_LINK_MS ? "resident" : null;
+}
+
+/** 가전마다 마지막 전원 단추 누름(시각·Agent Trace 리모컨 누름 줄). 전원 변화가 오면 누가 바꿨는지와 그 원인 줄을 준다. */
+export class PressLink {
+  private readonly last = new Map<string, { at: number; row: string | undefined }>();
+  pressed(e: { device: string; role: RemoteRole }, at: number, row: string | undefined): void {
+    if (e.role) this.last.set(e.device, { at, row });
+  }
+  who(device: string, stamp: PowerStamp | undefined, now: number): { by: "resident"; causeId?: string; pressMs: number } | { by: "noonchi" } | null {
+    const press = this.last.get(device) ?? null;
+    const by = powerBy(stamp, press?.at ?? null, now);
+    if (by === "noonchi") return { by };
+    return by === "resident" && press ? { by, ...(press.row ? { causeId: press.row } : {}), pressMs: now - press.at } : null;
+  }
+}
 
 /** twin 데이터를 읽고 허브를 띄워 신호 출처로 감싼 뒤 가전 변화를 기록에 잇는다. homeId가 없으면 기본 집. 실패하면 그대로 던진다(아직 닫을 것이 없다). */
 export async function startDevices(core: HomeCore, homeId: string | undefined): Promise<void> {
@@ -21,15 +50,28 @@ export async function startDevices(core: HomeCore, homeId: string | undefined): 
   const specOf = new Map(twin.devices.map((d) => [d.id, d]));
   const { history } = ctx;
   for (const s of signals.states()) history.device(s, { initial: true, label: specOf.get(s.id)?.label, kind: specOf.get(s.id)?.kind });
+  const presses = new PressLink();
   const unsubHistory = signals.subscribe((s) => {
     const spec = specOf.get(s.id);
-    history.device(s, { label: spec?.label, kind: spec?.kind });
-    // 그 전원 변화를 낸 우리 명령(전원 도장이 지금 전원과 같을 때만): Agent Trace에서 그 요청 활동에 넣는다
     const stamp = signals.powerStamp(s.id);
-    core.trace?.device(s, spec?.kind, false, stamp?.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined);
+    // TV 전원을 누가 바꿨나(사람이 리모컨 전원 단추 · 눈치 명령): 기록 줄 글·data.by(TV 습관 셈)와 Agent Trace 「사용자가 끔」
+    const who = spec?.kind === HOUSEHOLD_KINDS.viewerPower ? presses.who(s.id, stamp, core.nowMs()) : null;
+    history.device(s, { label: spec?.label, kind: spec?.kind, ...(who ? { by: who.by } : {}),
+      ...(who?.by === "noonchi" && stamp?.command_id ? { commandId: stamp.command_id } : {}) });
+    if (who?.by === "resident") log(`리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${spec?.label ?? s.id}`);
+    // 그 전원 변화를 낸 우리 명령(전원 도장이 지금 전원과 같을 때만): Agent Trace에서 그 요청 활동에 넣는다
+    core.trace?.device(s, spec?.kind, false, stamp?.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined,
+      who?.by === "resident" ? { by: who.by, ...(who.causeId ? { causeId: who.causeId } : {}) } : undefined);
   });
-  // 리모컨 사건(허브가 쏜 단추·사람이 누른 등록 단추)도 가전 변화처럼 관찰을 켜지 않아도 트레이스에 남긴다
-  signals.onRemote = (e) => core.trace?.remote(e, specOf.get(e.device)?.kind);
+  // 리모컨 사건(허브가 쏜 단추·사람이 누른 등록 단추)도 가전 변화처럼 관찰을 켜지 않아도 트레이스에 남긴다.
+  // 사람이 누른 전원 단추는 기억해 뒤이은 전원 변화를 그 사람이 바꾼 것으로 잇고, 기록 줄도 남긴다
+  signals.onRemote = (e) => {
+    const row = core.trace?.remote(e, specOf.get(e.device)?.kind);
+    if (e.kind !== "pressed" || !e.role) return;
+    presses.pressed(e, core.nowMs(), row?.id);
+    history.write.add("device", core.nowMs(), CHANGE_TEXT.remotePressed(specOf.get(e.device)?.label ?? e.device),
+      { subject: e.device, data: { by: "resident", role: e.role } }).catch((err: Error) => log(`[경고] 기록 DB에 쓰지 못했어요: ${err.message}`));
+  };
   core.twin = twin;
   core.started = started;
   core.signals = signals;
