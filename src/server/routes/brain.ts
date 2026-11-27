@@ -2,9 +2,11 @@
 import type { HistoryKind } from "../../contract/history.js";
 import { HISTORY_KINDS } from "../../brain/index.js";
 import { DAY_TEXT, daySummary, isDay, reflectionDetail } from "../../brain/index.js";
+import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
+import { leaveCompare, tvCheck } from "../home/leave.js";
 import { HttpError, readJson, type RouteKit } from "./kit.js";
 
-export function brainRoutes({ route, opts }: RouteKit): void {
+export function brainRoutes({ route, opts, hub }: RouteKit): void {
   // ── 기록 ──
 
   const requireHistory = () => {
@@ -77,4 +79,24 @@ export function brainRoutes({ route, opts }: RouteKit): void {
     return { ok: true, day, pinned, uses: v ? { version: v.version, source: v.source, appliesDay: v.appliesDay, day: v.day, memory: v.memory } : null, latest: db.latestMemoryVersion() };
   });
   route("GET", /^\/api\/decisions$/, async (_req, url) => ({ ok: true, decisions: requireHistory().decisions(limitParam(url, 20, 500)) }));
+
+  // ── 촬영 전 확인(읽기만, 날짜는 시스템 날) ──
+
+  const dayParam = (url: URL, key: string, required: boolean) => {
+    const v = url.searchParams.get(key)?.trim() || null;
+    if (v === null ? required : !isDay(v)) throw new HttpError(400, `${key}는 YYYY-MM-DD 날짜여야 합니다.`);
+    return v;
+  };
+  // 판단 비교: from(없으면 to 전 날 가운데 첫 선택이 컵 정리 시작인 가장 늦은 날)과 to의 첫 컵 떠남 뒤 첫 선택, 그 사이 더한 관찰, 컵 떠남이 있는 날
+  route("GET", /^\/api\/leave-compare$/, async (_req, url) => {
+    const db = requireHistory();
+    const to = dayParam(url, "to", true)!;
+    return leaveCompare(db, dayParam(url, "from", false), to);
+  });
+  // 그 시스템 날 TV 전원 기록 줄과 바꾼 쪽
+  route("GET", /^\/api\/tv-check$/, async (_req, url) => {
+    const db = requireHistory();
+    const tvs = hub.list().filter((d) => d.kind === HOUSEHOLD_KINDS.viewerPower).map((d) => d.id);
+    return tvCheck(db, dayParam(url, "day", true)!, tvs);
+  });
 }

@@ -412,7 +412,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     if (msg.type === "status") {
       ar.setEngineMs(msg.engine_ms);
       // 영상 모드: 자세 흉내. 영상 AR이 고정 시작 자세를 스스로 보내므로 「여기서 시작」을 저절로 열지 않는다
-      set((v) => ({ ...onStatus(v, msg as { aligned: boolean; sync?: SyncWire }, { autoStart: !video }), connected: true }));
+      set((v) => ({ ...onStatus(v, msg as { aligned: boolean; sync?: SyncWire; learning?: boolean }, { autoStart: !video }), connected: true }));
       ar.syncStatus?.(msg.sync);
       if (msg.error) showNote(msg.error);
     } else if (msg.type === "reply") {

@@ -396,3 +396,32 @@ describe("대시보드 밤 반성 보기", () => {
     } finally { rect.mockRestore(); }
   });
 });
+
+describe("대시보드 관찰 키워드", () => {
+  it("Vision 칸 영상 위에 관찰 키워드 칩을 얹는다", () => {
+    draw(screenAt(2, { keywords: { place: "식탁", posture: "앉아 있음", object: "컵", action: "컵을 들어 마심" } }));
+    const vision = [...document.querySelectorAll("fieldset")].find((f) => f.querySelector("legend")?.textContent === "Vision")!;
+    expect([...vision.querySelectorAll("[data-video] [data-keyword]")].map((n) => n.textContent)).toEqual(["장소 · 식탁", "자세 · 앉아 있음", "물체 · 컵", "행동 · 컵을 들어 마심"]);
+  });
+});
+
+describe("대시보드 관찰 학습", () => {
+  it("명령이 없고 관찰 학습 중이면 Vision 위 줄은 「관찰 학습 중」, 명령이 있으면 명령이다", () => {
+    const line = () => document.querySelector("[data-phone-line]")!.textContent;
+    const { rerender } = draw(screenAt(2, { command: null, learning: true }));
+    expect(line()).toContain("관찰 학습 중");
+    rerender(<DashboardScreen {...screenAt(2, { command: "컵을 들어 주세요", learning: true })} />);
+    expect(line()).toContain("컵을 들어 주세요");
+    expect(line()).not.toContain("관찰 학습 중");
+    rerender(<DashboardScreen {...screenAt(2, { command: null, learning: false })} />);
+    expect(line()).not.toContain("관찰 학습 중");
+  });
+
+  it("설정 창에 관찰 학습 줄이 있고 단추가 켜기를 부른다", async () => {
+    const calls: boolean[] = [];
+    draw(screenAt(2, { settingsOpen: true, learning: false, onLearning: (on) => calls.push(on) }));
+    const dialog = await screen.findByRole("dialog", { name: "설정" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "시작" }));
+    expect(calls).toEqual([true]);
+  });
+});

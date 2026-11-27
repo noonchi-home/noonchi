@@ -290,3 +290,63 @@ describe("설정 창 날짜 줄(하루 마치기)", () => {
     expect(button().disabled).toBe(false);
   });
 });
+
+describe("설정 창 관찰 학습 줄", () => {
+  const showLearning = (learning: boolean, onLearning: (on: boolean) => void) =>
+    render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} learning={learning} onLearning={onLearning} /></Dialog>);
+
+  it("꺼짐이면 「시작」, 누르면 켜기를 부르고, 켜짐이면 「끝내기」로 끄기를 부른다", () => {
+    const calls: boolean[] = [];
+    const { unmount } = showLearning(false, (on) => calls.push(on));
+    expect(screen.getByText("관찰 학습")).toBeTruthy();
+    expect(screen.getByText("꺼짐")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    unmount();
+    showLearning(true, (on) => calls.push(on));
+    expect(screen.getByText("켜짐")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "끝내기" }));
+    expect(calls).toEqual([true, false]);
+  });
+
+  it("관찰 학습을 다루지 않는 화면(켜기 함수 없음)에는 그 줄이 없다", () => {
+    render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} /></Dialog>);
+    expect(screen.queryByText("관찰 학습")).toBeNull();
+  });
+});
+
+describe("설정 창 판단 비교 줄", () => {
+  const DAYS = { days: ["2026-11-28", "2026-11-29"], first: "2026-11-29" };
+  const DATA = {
+    ok: true as const, days: DAYS.days, changed_on: null, added: [],
+    from: { day: "2026-11-28", at_ms: 1, first: "clear" as const, rule: "cup_leave_clear" as const, version: 3, since_day: "2026-11-28", outcome: null },
+    to: null,
+  };
+
+  it("날 목록에서 기본 날을 고른 채 보이고, 「보기」는 고른 날로 부르며 자료가 오면 판단 비교 창을 연다", async () => {
+    const asked: string[] = [];
+    render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} compare={DAYS} onCompare={async (d) => { asked.push(d); return DATA; }} /></Dialog>);
+    const pick = screen.getByRole("radiogroup", { name: "판단 비교" });
+    expect(within(pick).getAllByRole("radio").map((r) => r.textContent)).toEqual(["11월 28일", "11월 29일"]);
+    expect(within(pick).getByRole("radio", { checked: true })).toHaveTextContent("11월 29일");
+    fireEvent.click(within(pick).getByRole("radio", { name: "11월 28일" }));
+    expect(within(pick).getByRole("radio", { checked: true })).toHaveTextContent("11월 28일");
+    fireEvent.click(screen.getByRole("button", { name: "보기" }));
+    const box = await screen.findByRole("dialog", { name: "판단 비교" });
+    expect(asked).toEqual(["2026-11-28"]);
+    expect(within(box).getByText("컵 정리 시작")).toBeTruthy();
+  });
+
+  it("자료를 못 받으면 창을 열지 않고, 날 목록이 비었거나 부를 곳이 없으면 줄이 없다", async () => {
+    let done = false;
+    const { unmount } = render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} compare={DAYS} onCompare={async () => { done = true; return null; }} /></Dialog>);
+    fireEvent.click(screen.getByRole("button", { name: "보기" }));
+    await waitFor(() => expect(done).toBe(true));
+    expect(screen.queryByRole("dialog", { name: "판단 비교" })).toBeNull();
+    unmount();
+    const empty = render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} compare={{ days: [], first: null }} onCompare={async () => DATA} /></Dialog>);
+    expect(screen.queryByText("판단 비교")).toBeNull();
+    empty.unmount();
+    render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} compare={DAYS} /></Dialog>);
+    expect(screen.queryByText("판단 비교")).toBeNull();
+  });
+});

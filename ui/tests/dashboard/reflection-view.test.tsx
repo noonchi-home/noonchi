@@ -8,7 +8,7 @@ import { useReflectionView } from "../../src/dashboard/use-reflection";
 const day = (closing: boolean, shift: number) => ({ today: shift ? "2026-11-28" : "2026-11-27", real_today: "2026-11-27", shift, finish: true, closing });
 const GRAPH = { states: ["drinking"], edges: [{ from: "drinking", to: "*", action: "사용자에게 물어보기" }] };
 const DETAIL = { ok: true, day: "2026-11-27", state: "failed", rejected: false, at_ms: 1, before: null, after: null, graph: GRAPH, after_graph: null, chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null, window_s: 300, rate_min: 0.75, alpha: 0.001 };
-const place = { shapes: [], table: null, sink: null };
+const place = { shapes: [], table: null, sink: null, tv: null };
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 type P = { d: ReturnType<typeof day>; graph?: typeof GRAPH | null };
