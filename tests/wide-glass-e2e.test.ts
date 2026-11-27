@@ -2,7 +2,7 @@
 // 판단하는 처음부터 끝까지 시험. 2026-11-18 실제 판(cup-mug-empty.real4)에서 사람이 아직 컵을 쓰는 중에 계획 밖 가까이 가서 보기(「컵 가까이 가 주세요」)가 나가
 // 영상 모드가 단계 영상으로 일찍 바뀌었고, 컵이 사라져 컵 치우기가 실패했다(그 전 real3에서는 찾기 「컵 있던 곳으로 가 주세요」가 나갔다).
 // 이 시험은 사람이 쓰는 중인 컵(쓰는 중 지킴, src/manage/use.ts)으로는 사람이 있는 동안 어떤 명령(찾기·가까이 가서 보기·계획 첫 명령)도 나가지 않고,
-// 사람이 나간 뒤 컵 치우기가 「식탁으로 가 주세요 → 컵을 들어 주세요」로 가는지 본다. 가로 머그 영상(wide-mug-leave)은 사람이 나간 뒤 YOLO가 컵을 못 잡아 쓰지 않는다.
+// 사람이 나간 뒤 컵 치우기가 「식탁으로 이동해 주세요 → 컵을 들어 주세요」로 가는지 본다. 가로 머그 영상(wide-mug-leave)은 사람이 나간 뒤 YOLO가 컵을 못 잡아 쓰지 않는다.
 // 가짜 VLM은 감지한 컵을 식탁 위·불투명(내용물 모름: 계획 밖 가까이 가서 보기를 할 조건)으로, 컵과 함께 보인 사람을 마시는 중으로 답한다.
 // 영상은 사용자 집이라 저장소에 넣지 않는다: PHONE_VIDEO_DIR(없으면 저장소 runtime/videos)에 그 영상이 있고 ffmpeg가 있을 때만 돈다(없으면 건너뜀).
 // 영상 프레임은 ffmpeg로 초당 4장 640×360 JPEG로 뽑아 250ms마다 엔진 프레임으로 보내고, 12.25초(사람이 나가고 YOLO가 컵을 0.4 넘게 잡는 장)부터는 그 장면을
@@ -73,7 +73,7 @@ const EPOCH = "video-1";
 const HOLD = 49;
 
 describe.skipIf(!canRun)("가로 유리컵 영상(실제 감지, 가짜 모델) 처음부터 끝까지", () => {
-  it("사람이 컵을 쓰는 동안은 찾기·가까이 가서 보기·계획 명령이 하나도 나가지 않고, 사람이 나간 뒤 컵 치우기가 「식탁으로 가 주세요 → 컵을 들어 주세요」로 간다", async () => {
+  it("사람이 컵을 쓰는 동안은 찾기·가까이 가서 보기·계획 명령이 하나도 나가지 않고, 사람이 나간 뒤 컵 치우기가 「식탁으로 이동해 주세요 → 컵을 들어 주세요」로 간다", async () => {
     const shots = frames();
     expect(shots.length).toBeGreaterThan(HOLD);
     fake = await startFakeOpenAI({
@@ -158,11 +158,11 @@ describe.skipIf(!canRun)("가로 유리컵 영상(실제 감지, 가짜 모델) 
       }
     })();
 
-    // 사람이 나간 뒤 첫 계획 명령은 「식탁으로 가 주세요」
+    // 사람이 나간 뒤 첫 계획 명령은 「식탁으로 이동해 주세요」
     const planCommands = () => phone.filter((m) => m.type === "command" && m.speak && String(m.id).startsWith("plan:"));
     await until(() => planCommands().length > 0, "첫 계획 명령", 120_000);
     const first = planCommands()[0]!;
-    expect(first.text).toBe("식탁으로 가 주세요");
+    expect(first.text).toBe("식탁으로 이동해 주세요");
     // 「완료」로 가기를 넘기면 「컵을 들어 주세요」
     ws.send(JSON.stringify({ type: "answer", id: first.id, step: first.step, choice: "done" }));
     await until(() => planCommands().some((m) => m.text === "컵을 들어 주세요"), "컵을 들어 주세요");

@@ -104,7 +104,7 @@ describe("실행 전 검사 통과 줄", () => {
 describe("첫 명령 시간", () => {
   const key: AttemptKey = { boot: "b", homeEpoch: "h#1", attemptId: "pam-2", gen: 0 };
   const attempt = { key, home: "h", user: null, action: "컵 치우기", context: null, request: "proactive" as const, startedMs: 2000 };
-  const command = { type: "command", id: "plan:pam-2", step: "plan:pam-2:1", kind: "go", text: "식탁으로 가 주세요", choices: [], target: null } as unknown as PlannedCommand;
+  const command = { type: "command", id: "plan:pam-2", step: "plan:pam-2:1", kind: "go", text: "식탁으로 이동해 주세요", choices: [], target: null } as unknown as PlannedCommand;
   const step = { id: "plan:pam-2:1", kind: "move" as const, label: "식탁으로 가기", status: "active" as const, started_ms: 4500 };
 
   it("사람이 떠난 목표로 시작한 활동이 끝나면 종료 요약에 떠난 뒤 첫 명령까지 걸린 시간을 붙인다", () => {

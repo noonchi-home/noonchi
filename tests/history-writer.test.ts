@@ -42,7 +42,7 @@ async function recorderOn(writer: HistoryWriter, logs: string[], onLog: (line: s
   cleanup.push(async () => { await act.stop(); await recorder.stop(); await bus.close(); });
   const send = (i: number) => act.publish("/act/log", { type: "execution", at_ms: 1_000 + i, plan_id: `p-${i}`, state: "running", text: `일 ${i}` });
   /** 폰 단계 명령(같은 명령·단계를 다시 보내면 기록 노드가 줄을 겹쳐 쓰지 않는다). */
-  const step = (id: string, stepId: string) => act.publish("/act/phone_changes", { cmd: { type: "command", id, step: stepId, kind: "go", text: "싱크대로 가 주세요",
+  const step = (id: string, stepId: string) => act.publish("/act/phone_changes", { cmd: { type: "command", id, step: stepId, kind: "go", text: "싱크대로 이동해 주세요",
     vision: null, choices: [], speak: true, target: { id: "sink", label: "싱크대", position: [0, 0, 0] } } });
   return { bus, recorder, send, step };
 }
