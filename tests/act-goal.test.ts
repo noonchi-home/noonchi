@@ -227,7 +227,7 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     expect(s.goals.at(-1)).toMatchObject({status:"checking",check_until_ms:until});
     Object.assign(evidence,{count:1,zone:"dining"});
     s.tick();
-    expect(s.goals.at(-1)?.reason).toBe("back");
+    expect(s.goals.at(-1)?.reason).toBe("resumed");
   });
   it("두 사람 사진 뒤 소파에서 한 사람이 TV를 보는 사진이 오면 시청 근거로 목표를 발동한다", async () => {
     const {s,evidence} = await setup();
