@@ -6,7 +6,7 @@ For the demonstration, search for Hanyang Mokryeon in Gunpo, confirm the 180B fl
 
 ## Components and state
 
-The phone provides camera frames, pose and voice input. The server projects observations into a home layout, combines them with appliance signals, and supplies timestamped text to PAM. Execution validates a task against the current home before sending step instructions. See the [World State vocabulary](world-vocabulary.md), [PAM interface](pam-interface.md), [plan contract](plan-contract.md), [device and layout interfaces](plan.md) and [3D twin guide](twin3d.md).
+The phone provides camera frames, pose and voice input. The server projects observations into a home layout, combines them with appliance signals, and supplies timestamped text to PAM. Execution validates a task against the current home before sending step instructions. Without a plan the phone is never sent closer to a cup (no 「컵 가까이 가 주세요」); close looks run only inside a plan's contents hold. See the [World State vocabulary](world-vocabulary.md), [PAM interface](pam-interface.md), [plan contract](plan-contract.md), [device and layout interfaces](plan.md) and [3D twin guide](twin3d.md).
 
 ### Dashboard and Agent Trace
 
@@ -62,9 +62,14 @@ Routes are implemented under [src/server/routes](../src/server/routes) and [src/
 | `GET /api/brain`, `GET /api/world`, `GET /api/decisions` | Read perception and inference status, the current World State and recent decisions. |
 | `GET /api/history`, `GET /api/history/day/:day`, `GET /api/memory/day/:day` | Read events, one day's records or its active memory. Use `YYYY-MM-DD` for dates. |
 | `POST /api/reflection/run` | Request reflection on recorded experience. |
+| `POST /api/learning` | Body `{on: boolean}`. Observation learning: decisions, records, the person FSM, cup events and observation visits continue; no decision action, armed goal, TV rule command, habit visit or spoken request starts. The state lives in server memory and is off after a restart. The dashboard gets `{type: "learning", on}` on connect and on change. |
+| `GET /api/leave-compare?to=YYYY-MM-DD[&from=YYYY-MM-DD]` | For each of the two system days, the first choice after the first cup left (`clear`, `observe`, `ask` or `none`, from decision and goal rows 2 s before to 15 s after), the memory version it used with that version's start day, and the outcome. Also the counter observations (`reused`, `missed`) that reflections added from `from` to the day before `to`, and `days` with a cup left. Without `from`, the latest day before `to` whose first choice was `clear`. See the [leave contract](../src/contract/leave.ts). |
+| `GET /api/tv-check?day=YYYY-MM-DD` | TV power rows of that system day and who changed the power: the resident's remote, the empty-seat TV rule (`tv:` command ID), an FSM decision plan (`plan:`) or unknown. |
 | `GET /api/phone/start-pose`, `POST /api/phone/start-pose` | Read or set the phone's starting pose. Other controls are `POST /api/phone/start-pose/preview`, `POST /api/phone/start-pose/clear` and `GET /api/phone/sync`. |
 | `GET /api/plan`, `POST /api/plan`, `POST /api/plan/:id/steps/:stepId` | Read, publish and advance a plan. See the [plan contract](plan-contract.md) for write authorization and revisions. |
 | `/events` (WebSocket) | Sends an initial home snapshot and then changes to devices, plans, observations, approvals, goals, robot activity, and dashboard messages. `hello.trace_epoch` scopes the public `trace` snapshot and subsequent revisions. See [event types](../src/contract/events.ts). |
+
+Before filming, `npx tsx scripts/demo-check.ts cup --to D [--from D]` and `npx tsx scripts/demo-check.ts tv --day D` print these two reads line by line. Dates are system days; `--api` sets the server (default `http://127.0.0.1:8200`).
 
 ### External contact service
 

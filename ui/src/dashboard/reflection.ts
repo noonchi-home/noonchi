@@ -15,7 +15,8 @@ export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 /** 같은 트리거 아래 두 결과(컵 습관의 정리함 · 다시 씀). */
 export interface OutcomeView { trigger: string; left: { title: string; items: string[] }; right: { title: string; items: string[] } }
 /** 트윈 표시 하나: 트레이스 표시 꼴에 그림 위 자리(px)와 정한 색. */
-export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone };
+/** path: 이동 구간(leg)의 화면 점들. done 이동 구간은 이름표 없이 지나온 길 선으로만 그린다(MapOverlay). */
+export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone; path?: Px[] };
 export type PaneLine = "solid" | "dashed";
 /** current 지금 FSM 화살표, candidate 후보, adopted 채택돼 FSM에 들어감, rejected 채택되지 않음(뺀 후보 포함). */
 export type PaneTone = "current" | "candidate" | "adopted" | "rejected";
@@ -111,17 +112,20 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   const pick = today.find((c) => c.passed) ?? today[0] ?? null;
   // 컵 습관 「일어나면 바로 정리」 검사(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
   const cupLeave = today.find((c) => c.rule === "cup_leave_clear") ?? null;
-  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 「시청 종료」 · 「사용자가 리모컨으로 끔」(TV 자리를 모르면 칸 글만)
+  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 점과 이름표 「시청 종료」 · 「사용자가 리모컨으로 끔」(spot: 트윈 이름표로 그린다. TV 자리를 모르면 칸 글만)
   const tvHabit = today.find((c) => c.rule === "tv_off_after_watch") ?? null;
   const tvMarks: ReflectionMark[] = tvHabit && place.tv && tvHabit.moments.some((m) => m.verdict === "followed")
-    ? [{ rowId: "reflect:tv:end", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
-      { rowId: "reflect:tv:remote", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.byRemote, state: "done", tone: "success" }]
+    ? [{ rowId: "reflect:tv:end", kind: "spot", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
+      { rowId: "reflect:tv:remote", kind: "spot", at: place.tv.at, px: place.tv.px, text: RW.tv.byRemote, state: "done", tone: "success" }]
     : [];
   const onTable = pick?.action === TABLE_ACTION;
   const tableFocus = onTable ? atLeast(boundsOf([place.table?.px, place.sink?.px].filter((p): p is Px => !!p)), MIN_FOCUS) : null;
   let serial = 0;
   const mark = (kind: TraceMark["kind"], spot: { at: Vec3; px: Px } | null, text: string, tone: MarkTone): ReflectionMark[] =>
     onTable && spot ? [{ rowId: `reflect:${++serial}`, kind, at: spot.at, px: spot.px, text, state: "done", tone }] : [];
+  // 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」을 잇는 지나온 길 선(이름표 없는 done 이동 구간)
+  const cupLine = (): ReflectionMark[] => onTable && place.table && place.sink
+    ? [{ rowId: "reflect:cup:line", kind: "leg", at: place.sink.at, px: place.sink.px, path: [place.table.px, place.sink.px], text: "", state: "done", tone: "default" }] : [];
   const out: ReflectionMoment[] = [];
 
   // 1) 하루 묶기: 같은 방·같은 상태가 이어지면 한 덩어리, 마지막 MAX_CHUNKS개
@@ -145,13 +149,14 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
 
   // 2) 그날 사람이 한 일: 고른 검사 행동의 마지막 것(싱크대)
   const did = pick ? d.did.filter((x) => x.action === pick.action).at(-1) : undefined;
+  // 그날 컵 사건으로 따라온(사용자가 직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」.
+  // 이때 싱크대 이름표는 이것 하나다(그날 행동 표시를 내지 않는다)
+  const cupDone = !!cupLeave?.moments.some((m) => m.day === d.day && m.verdict === "followed" && m.outcome === "put_away");
   out.push({
     step: 2, holdMs: HOLD.did, focus: tableFocus, rooms: [],
     marks: [
-      ...(did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : []),
-      // 컵 사건으로 따라온(직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」
-      ...(cupLeave?.moments.some((m) => m.verdict === "followed" && m.outcome === "put_away")
-        ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success")] : []),
+      ...(cupDone ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success"), ...cupLine()]
+        : did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : []),
       ...tvMarks,
     ],
     pane: pane(RW.step.did, plain(base)),

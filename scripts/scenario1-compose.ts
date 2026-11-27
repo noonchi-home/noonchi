@@ -30,7 +30,7 @@ const SOURCE = {
   photo: "composed resident place; the VLM answer arrives lag ms after capture",
   pam: "composed: PAM answers 350 ms after the first watching answer",
   framePhoto: (frame: string) => `wide-mug-v1#${frame} (VLM cup/drinking observation); composed resident place; answer arrives lag ms after capture`,
-  variants: {"back": "composed: the resident leaves the table and comes back to the same meal; the phone stays at the table watch spot", "brief": "composed: the viewer stands, is briefly hidden, then sits again; the zone is never empty for 2 s", "manual": "composed external power off; the TV rule stops watching, so photos return to 2 s", "cadence_wrong": "deliberately wrong: keeps 1 s photos after a manual off, when the TV rule no longer watches", "lag_missing": "deliberately wrong: a photo row without lag would arrive at its capture time", "lag_zero": "deliberately wrong: an answer cannot arrive at its capture time", "arrive_early": "deliberately wrong: the phone reaches the table watch spot before it could walk there after the go command", "carry": "composed cup scene 1 (observation learning): the resident drinks holding the cup (wide-tall-q2#e56), stands at the fridge holding it, puts it in the sink (wide-mug-v1#e727) and leaves; the phone follows the system go commands", "direct": "composed cup scene 2 (clear-on-leave habit): the resident leaves the cup on the table and watches TV on the sofa; the phone follows the system go commands", "early_back": "composed cup scene 3: as direct, then the resident comes back to the table 200 s after leaving, holding a water bottle (wide-tall-q2#e75)", "resume_learn": "composed cup scene 4: the resume scene replayed under observation learning (no goal, so no 1 s VLM cadence)", "resume": "composed cup scenes 4 and 5: the resident leaves the cup on the table, stands at the fridge in view of the table watch spot, comes back 90 s after leaving and drinks holding the cup (wide-tall-q2#e56)", "pam_seated": "after the 2026-11-25 example run: the resident sits at the table with the cup set down (VLM 쉬거나 자는 중) and PAM answers drinking[0] (to away, the learned clear-after-next edge) while the resident is still there; the resident leaves 3 s after the cup is ready, as in normal"} as Record<string, string>,
+  variants: {"back": "composed: the resident leaves the table and comes back to the same meal; the phone stays at the table watch spot", "brief": "composed: the viewer stands, is briefly hidden, then sits again; the zone is never empty for 2 s", "manual": "composed external power off; the TV rule stops watching, so photos return to 2 s", "remote_off": "composed TV scene 1 (observation learning): the viewer leaves the sofa and 20 s later turns the TV off with the registered remote power key; the replay presses the key 1 s before the power change", "cadence_wrong": "deliberately wrong: keeps 1 s photos after a manual off, when the TV rule no longer watches", "lag_missing": "deliberately wrong: a photo row without lag would arrive at its capture time", "lag_zero": "deliberately wrong: an answer cannot arrive at its capture time", "arrive_early": "deliberately wrong: the phone reaches the table watch spot before it could walk there after the go command", "carry": "composed cup scene 1 (observation learning): the resident drinks holding the cup (wide-tall-q2#e56), stands at the fridge holding it, puts it in the sink (wide-mug-v1#e727) and leaves; the phone follows the system go commands", "direct": "composed cup scene 2 (clear-on-leave habit): the resident leaves the cup on the table and watches TV on the sofa; the phone follows the system go commands", "early_back": "composed cup scene 3: as direct, then the resident comes back to the table 200 s after leaving, holding a water bottle (wide-tall-q2#e75)", "resume_learn": "composed cup scene 4: the resume scene replayed under observation learning (no goal, so no 1 s VLM cadence)", "resume": "composed cup scenes 4 and 5: the resident leaves the cup on the table, stands at the fridge in view of the table watch spot, comes back 90 s after leaving and drinks holding the cup (wide-tall-q2#e56)", "pam_seated": "after the 2026-11-25 example run: the resident sits at the table with the cup set down (VLM 쉬거나 자는 중) and PAM answers drinking[0] (to away, the learned clear-after-next edge) while the resident is still there; the resident leaves 3 s after the cup is ready, as in normal"} as Record<string, string>,
 };
 
 const TABLE = "dining_table_978b20c7", SINK = "sink_counter_kitchen";
@@ -175,6 +175,8 @@ interface VariantSpec {
   frames?: string[];
   /** 프레임 차례를 처음부터 다시 돈다(없으면 앞 사진에 이어서). */
   frameRestart?: boolean;
+  /** 그 변형을 만들 때 재생 설정(시험도 같은 설정으로 재생한다). 없으면 기본 재생. */
+  replay?: { learning?: boolean; memory?: FsmMemory };
 }
 const VARIANTS: VariantSpec[] = [
   { name: "back", from: (b) => b.rise + TO_SOFA_MS - 300, head: (b) => [{ at: b.left, kind: "left" }], value: () => ({ scene: "table", value: "drinking" }), frameRestart: true },
@@ -183,6 +185,8 @@ const VARIANTS: VariantSpec[] = [
     value: (j) => (j < 5 ? { scene: "tv", value: ["standing", "empty", "watching", "empty", "empty"][j]! } : undefined),
   },
   { name: "manual", from: (b) => b.left - 1, head: (b) => [{ at: b.left, kind: "left" }, { at: b.left - 1, kind: "manual_off" }], lagFrom: 3 },
+  // TV ①: 관찰 학습이라 TV 규칙이 끄지 않고, 떠난 지 20초에 사용자가 리모컨으로 끈다
+  { name: "remote_off", from: (b) => b.left, head: (b) => [{ at: b.left, kind: "left" }, { at: b.left + 20_000, kind: "manual_off" }], lagFrom: 3, replay: { learning: true } },
   {
     name: "cadence_wrong", from: (b) => b.left - 1, head: (b) => [{ at: b.left, kind: "left" }, { at: b.left - 1, kind: "manual_off" }], lagFrom: 3,
     times: (b) => Array.from({ length: 13 }, (_, j) => b.left + 550 + j * 1000),
@@ -360,7 +364,7 @@ for (const spec of VARIANTS) {
   // 시각·프레임을 정해 둔 변형(일부러 틀린 한 줄)은 재생에서 읽을 것이 없다
   for (let i = 0; !(spec.times && spec.frames); i++) {
     if (i > 20) throw new Error(`변형 ${spec.name} 줄이 20번 안에 정해지지 않았어요`);
-    const next = variantRow(spec, base, await replayOnce(document(base, [...variants, row]), spec.name));
+    const next = variantRow(spec, base, await replayOnce(document(base, [...variants, row]), spec.name, spec.replay));
     if (same(next, row)) break;
     row = next;
   }
