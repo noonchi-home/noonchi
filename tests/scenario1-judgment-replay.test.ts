@@ -408,6 +408,10 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
       ["끄기 실행", "TV", "가전 응답 확인"],
       ["가전 상태 변화", "TV", "꺼짐"],
     ]);
+    // 같은 떠남의 TV 시청 종료(TV 습관 기록): 「시청 종료 · <시청 구역 이름> → 자리 떠남」, 빈 자리 시작 시각
+    const end = rows.find((r) => r.name === "시청 종료")!;
+    expect(end).toMatchObject({ input: map.zones.find((z) => z.id === "sofa_watch")!.name, output: "자리 떠남" });
+    expect(end.started_ms).toBe(rows.find((r) => r.name === "사용자 퇴장 확인")!.started_ms);
   });
   it("시청자가 잠깐 일어섰다가 돌아오면 TV 끄기를 보내지 않는다", async () => {
     const trace = await replayScenario("brief");

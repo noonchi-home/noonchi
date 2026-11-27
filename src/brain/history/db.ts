@@ -9,6 +9,7 @@ import type { DecisionRow, HistoryKind, HistoryRow } from "../../contract/histor
 import type { AssistanceOutcome } from "../../contract/assistance-outcome.js";
 import type { BeerEvent, BeerRule } from "../../contract/beer.js";
 import type { CupEvent } from "../../contract/cup.js";
+import type { TvHabitEvent } from "../../contract/tv-habit.js";
 import { interventionChanges, type CurrentIntervention, type HabitContext, type Intervention, type InterventionPreference } from "./intervention.js";
 
 export type { DecisionRow, HistoryKind, HistoryRow } from "../../contract/history.js";
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS assistance_seen (home TEXT NOT NULL, boot TEXT NOT NU
 CREATE INDEX IF NOT EXISTS idx_assistance_outcome_day ON events(day, at_ms) WHERE kind = 'assistance_outcome';
 CREATE INDEX IF NOT EXISTS idx_beer_observation_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'beer_observation';
 CREATE INDEX IF NOT EXISTS idx_cup_observation_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'cup_observation';
+CREATE INDEX IF NOT EXISTS idx_tv_habit_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'tv_habit';
 CREATE TABLE IF NOT EXISTS beer_rules (version INTEGER PRIMARY KEY, rules TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assistance_nights (day TEXT PRIMARY KEY, robot INTEGER NOT NULL, candidates INTEGER NOT NULL, result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS intervention_preferences (
@@ -309,6 +311,14 @@ export class HistoryDb {
       WHERE kind = 'household' AND json_extract(data, '$.event') = 'cup_observation' AND day BETWEEN ? AND ?
       ORDER BY at_ms, id`).all(firstDay, lastDay) as { data: string }[];
     return rows.map(row => (JSON.parse(row.data) as { observation: CupEvent }).observation);
+  }
+
+  /** TV 시청 종료(「TV 시청 관측」 줄, src/goal/tv-habit.ts). */
+  tvHabitEvents(firstDay: string, lastDay: string): TvHabitEvent[] {
+    const rows = this.db.prepare(`SELECT data FROM events
+      WHERE kind = 'household' AND json_extract(data, '$.event') = 'tv_habit' AND day BETWEEN ? AND ?
+      ORDER BY at_ms, id`).all(firstDay, lastDay) as { data: string }[];
+    return rows.map(row => (JSON.parse(row.data) as { observation: TvHabitEvent }).observation);
   }
 
   beerEvents(firstDay: string, lastDay: string): BeerEvent[] {

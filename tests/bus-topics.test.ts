@@ -26,6 +26,14 @@ describe("토픽 표", () => {
     expect(t.body.safeParse({ ...base, kind: "cup_left", by: "resident" }).success).toBe(false);
     expect(t.body.safeParse({ ...base, kind: "gone" }).success).toBe(false);
   });
+  it("TV 시청 종료는 act만 보내고 watch_end만 받으며 모르는 칸은 받지 않는다", () => {
+    const t = TOPICS["/act/tv_habit"];
+    const base = { home: "h", device: "tv_1", originId: "o", atMs: 1 };
+    expect([t.from, t.qos.kind]).toEqual([["act"], "reliable"]);
+    expect(t.body.safeParse({ ...base, kind: "watch_end" }).success).toBe(true);
+    expect(t.body.safeParse({ ...base, kind: "tv_off" }).success).toBe(false);
+    expect(t.body.safeParse({ ...base, kind: "watch_end", by: "resident" }).success).toBe(false);
+  });
   it("rejects incomplete walking guides and ambiguous old pose records",()=>{
     const command={type:"command",id:"walk",step:"s",text:"가 주세요.",target:null,vision:null,choices:[],speak:false};
     const via={kind:"via",room:"k",position:[1,0,1]};

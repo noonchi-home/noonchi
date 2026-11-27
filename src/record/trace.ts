@@ -34,6 +34,8 @@ const LABELS = {
   seat_empty: ["OBSERVATION", "시청 자리 비어 있음", "카메라 프레임"],
   tv_on_seen: ["OBSERVATION", "TV 켜짐 확인", "TV 전원"],
   tv_off_run: ["TOOL", "끄기 실행", "가전 명령"],
+  watch_end: ["OBSERVATION", "시청 종료", "TV 시청 구역"],
+  person_moved: ["OBSERVATION", "사용자 이동", "사용자 관찰"],
 } satisfies Record<TraceEvent, readonly [TraceKind, string, string]>;
 
 const OUTPUT = {
