@@ -10,6 +10,16 @@ const e = <N extends "/perception/analysis" | "/world/state">(topic: N, body: Re
   ({ topic, key, header: { stamp: 1000, node: topic === "/world/state" ? "world" : "perception", inst: "i1", seq: 1, ...EPOCH, ...over }, body } as never);
 
 describe("토픽 표", () => {
+  it("컵 사건은 act만 보내고, put_away만 by를 받으며 모르는 칸은 받지 않는다", () => {
+    const t = TOPICS["/act/cup_observation"];
+    const base = { home: "h", cup: "cup_1", surface: "table_1", originId: "o", atMs: 1 };
+    expect([t.from, t.qos.kind]).toEqual([["act"], "reliable"]);
+    expect(t.body.safeParse({ ...base, kind: "cup_left" }).success).toBe(true);
+    expect(t.body.safeParse({ ...base, kind: "put_away", by: "assistance" }).success).toBe(true);
+    expect(t.body.safeParse({ ...base, kind: "put_away" }).success).toBe(false);
+    expect(t.body.safeParse({ ...base, kind: "cup_left", by: "resident" }).success).toBe(false);
+    expect(t.body.safeParse({ ...base, kind: "gone" }).success).toBe(false);
+  });
   it("rejects incomplete walking guides and ambiguous old pose records",()=>{
     const command={type:"command",id:"walk",step:"s",text:"가 주세요.",target:null,vision:null,choices:[],speak:false};
     const via={kind:"via",room:"k",position:[1,0,1]};

@@ -9,6 +9,7 @@ import { ConditionSchema } from "../world/condition-schema.js";
 import type { DecisionRecord } from "../contract/events.js";
 import type { AssistanceOutcome } from "../contract/assistance-outcome.js";
 import type { BeerEvent } from "../contract/beer.js";
+import type { CupEvent } from "../contract/cup.js";
 import type { PlanAhead, PlanResult } from "../contract/plan-work.js";
 import type { WorldObject } from "../contract/world.js";
 import type { DeviceState } from "../contract/devices.js";
@@ -346,6 +347,12 @@ const beerEvent = z.union([
   z.strictObject({ ...beerStamp, kind: z.enum(["beer_taken", "can_put_away"]), object: identity, provenance: z.enum(["resident", "assistance"]) }),
 ]) satisfies z.ZodType<BeerEvent>;
 
+const cupStamp = { home: identity, cup: identity, surface: identity, originId: identity, atMs: z.number() };
+const cupEvent = z.union([
+  z.strictObject({ ...cupStamp, kind: z.enum(["cup_left", "reused", "missed", "stayed"]) }),
+  z.strictObject({ ...cupStamp, kind: z.literal("put_away"), by: z.enum(["resident", "assistance"]) }),
+]) satisfies z.ZodType<CupEvent>;
+
 export const TOPICS = {
   "/perception/localize": {qos:{kind:"reliable"}, body:photoRequest, key:by("frame_id"), order:null, from:["perception"]},
   "/perception/localized": {qos:{kind:"reliable"}, body:localized, key:by("frame_id"), order:null, from:["localize"]},
@@ -403,6 +410,7 @@ export const TOPICS = {
   "/act/status": { qos: { kind: "state" }, body: actStatus, key: one, order: "stamp", from: ["act"] },
   "/act/log": { qos: { kind: "reliable" }, body: actLog, key: one, order: "stamp", from: ["act"] },
   "/act/beer_observation": { qos: { kind: "reliable" }, body: beerEvent, key: by("device"), order: null, from: ["act"] },
+  "/act/cup_observation": { qos: { kind: "reliable" }, body: cupEvent, key: by("cup"), order: null, from: ["act"] },
   "/act/assistance_outcome": { qos: { kind: "reliable" }, body: assistanceOutcome, key: (b: Record<string, unknown>) => {
     const key = b.key as AssistanceOutcome["key"];
     return JSON.stringify([b.home, key.boot, key.homeEpoch, key.attemptId]);
