@@ -467,6 +467,7 @@ export async function replayScenario(
   recording?: (v: ReturnType<LiveScenario["judge"]>) => void,
   worldReceived?: (at: number, rev: number, power: string) => void,
   seen?: (s: ReplaySeen) => void,
+  o: { learning?: boolean } = {},
 ): Promise<ScenarioEvent[]> {
   const bag = Bag.open(":memory:"),
     trace: ScenarioEvent[] = [];
@@ -558,6 +559,7 @@ export async function replayScenario(
           portals: floor.portals,
           map: () => map,
           viewers: () => [tvId],
+          learning: () => o.learning ?? false,
           // src/server/home/act.ts goals.publish의 checkingVisit와 같은 값
           checking: () => {
             const g = tracker.goal();

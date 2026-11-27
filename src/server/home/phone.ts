@@ -176,6 +176,8 @@ export async function startPhone(core: HomeCore): Promise<void> {
     },
     // 실제 폰은 늘 듣는다: 주변 말로 가전 승인을 확정하지 않게 말 전체가 승인·거절 답일 때만 받는다(src/act/prompts.ts APPROVE)
     onSay: async (text) => {
+      // 관찰 학습 중에는 말 요청 에이전트(가전 도구)를 부르지 않는다: 들은 말은 폰 서버가 관찰 줄로 이미 남겼다
+      if (core.ctx.learning()) return { reply: "", pending: [] };
       // 코치 계획의 사람 단계 중 들은 말(명령의 답이 아님): 관찰 모드가 지금 할 일을 다시 알리거나(told) 답하지 않으면(waited) 말 요청 에이전트를 부르지 않는다.
       // 이 일과 상관없는 말(passed)이거나 관찰 모드가 바쁘면 지금처럼 말 요청 에이전트로 넘긴다
       const at = core.tracker?.coachStep() ?? null;
@@ -245,6 +247,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
     } : {}),
   });
   core.phone = phone;
+  phone.setLearning(ctx.learning());
   layout?.editor.setHere(() => phone.here());
   const wantedPhone = ctx.phonePort ?? Number(env.PHONE_PORT);
   const listened = await phone.listen(Number.isInteger(wantedPhone) && wantedPhone >= 0 ? wantedPhone : 8210, env.PHONE_HOST?.trim() || "127.0.0.1");

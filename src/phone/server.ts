@@ -145,6 +145,8 @@ export interface PhoneServer {
   sendFocus(targets: FocusTarget[], ttlMs: number): void;
   /** 이 집의 시작 위치를 바꾸고(설정 저장·지우기) 연결된 폰에 새 상태를 보낸다. */
   setStart(start: StartPose | null): void;
+  /** 관찰 학습 켬/끔을 연결된 폰 상태에 싣는다. */
+  setLearning(on: boolean): void;
   /** 트윈 물건 기준점을 바꾼다(배치 보정). */
   setLandmarks(list: readonly TwinLandmark[]): void;
   /** 엔진 프레임 YOLO 기준점 상자(관찰 흐름이 넘긴다). 맞춤이 바뀌면 폰에 상태를 보낸다. */
@@ -242,7 +244,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   };
   /** 상태 메시지에 엔진 프레임 간격과 폰 계약 판본을 싣는다. */
-  const withEngine = (s: PhoneStatus): PhoneStatus => ({ ...(opts.engineMs ? { ...s, engine_ms: opts.engineMs } : s), protocol: PHONE_PROTOCOL });
+  let learningOn = false;
+  const withEngine = (s: PhoneStatus): PhoneStatus => ({ ...(opts.engineMs ? { ...s, engine_ms: opts.engineMs } : s), protocol: PHONE_PROTOCOL, learning: learningOn });
   const status = (error?: string) => withEngine(session.status(error));
   // 바이너리 메시지 = 엔진 프레임(분석용)·화면 프레임(표시용)·사진·표시 영상 패킷(packet.ts). 영상은 연결 번호로 구분해 판단 없이 중계한다(video.ts)
   const onPacket = (ws: WebSocket, source: number, video: boolean, data: Buffer) => {
@@ -492,6 +495,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     setStart(start) {
       session.setStart(start);
       invalidate();
+      broadcastStatus();
+    },
+    setLearning(on) {
+      learningOn = on;
       broadcastStatus();
     },
     setLandmarks: (list) => session.setLandmarks(list),

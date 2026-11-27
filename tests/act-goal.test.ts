@@ -1387,3 +1387,19 @@ describe("미리 세운 목표: Codex 검토(59447ec) 고침", () => {
     } finally { await b.close(); }
   });
 });
+
+describe("관찰 학습", () => {
+  it("관찰 학습 중에는 목표를 세우지 않고, 세운 목표는 learning으로 버린다", async () => {
+    let on = true;
+    const s = goalSetup({ over: { learning: () => on } });
+    s.person({ act: "drinking" });
+    s.tick(); await s.t.idle();
+    expect(s.t.goal()).toBeNull();
+    on = false;
+    s.tick(); await s.t.idle();
+    expect(s.t.goal()?.status).toBe("armed");
+    on = true;
+    s.tick();
+    expect(s.goals.at(-1)).toMatchObject({ status: "dropped", reason: "learning" });
+  });
+});

@@ -1,4 +1,4 @@
-// 껍데기 서버: 포트를 계속 잡고 /api/setup*와 앱 화면 오류(/api/mobile/client-error)만 직접 처리한다. 나머지 HTTP 요청과 /events 업그레이드는 지금 집 앱의
+// 껍데기 서버: 포트를 계속 잡고 /api/setup*, 관찰 학습(/api/learning), 앱 화면 오류(/api/mobile/client-error)만 직접 처리한다. 나머지 HTTP 요청과 /events 업그레이드는 지금 집 앱의
 // server로 넘긴다(앱 server는 듣지 않고 'request'·'upgrade' 처리기로만 쓴다). 집을 바꾸는 동안(앱 없음) API는 503이다.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -22,6 +22,8 @@ export interface SetupApi {
   finish(body: Record<string, unknown>): object;
   /** 운영 모드(test·live). live는 confirm: true와 ThinQ 토큰이 있어야 한다. */
   setMode(body: Record<string, unknown>): object;
+  /** 관찰 학습 켬/끔(POST /api/learning, 몸 {on}). */
+  setLearning(body: unknown): object;
   /** 실제 모드에서만 ThinQ 기기 목록. */
   thinqDevices(home?: string): Promise<object>;
   /** 에어컨·냉장고 ↔ ThinQ 기기 짝. */
@@ -58,6 +60,9 @@ export interface Shell {
   listen(port: number, host: string): Promise<{ port: number; url: string }>;
   close(): Promise<void>;
 }
+
+/** 관찰 학습 켬/끔(집을 바꿔도 같은 값이라 껍데기가 받는다). */
+export const LEARNING_PATH = "/api/learning";
 
 const BUSY = "집을 바꾸는 중이에요. 잠시 뒤 다시 해 주세요.";
 
@@ -100,6 +105,7 @@ export function createShell(opts: ShellOptions): Shell {
       else if (req.method === "POST" && path === "/api/setup/devices") body = opts.setup.setSources(await readJson(req));
       else if (req.method === "POST" && path === "/api/setup/done") body = opts.setup.finish(await readJson(req));
       else if (req.method === "POST" && path === "/api/setup/mode") body = opts.setup.setMode(await readJson(req));
+      else if (req.method === "POST" && path === LEARNING_PATH) body = opts.setup.setLearning(await readJson(req));
       else if (req.method === "GET" && path === "/api/setup/thinq") body = await opts.setup.thinqDevices(new URLSearchParams(search).get("home") ?? undefined);
       else if (req.method === "POST" && path === "/api/setup/pairs") body = opts.setup.setPairs(await readJson(req));
       else if (req.method === "GET" && path === IR_PATHS.view) body = opts.setup.ir.view(new URLSearchParams(search).get("home") ?? undefined);
@@ -129,7 +135,7 @@ export function createShell(opts: ShellOptions): Shell {
 
   const server = createServer((req, res) => {
     const { pathname: path, search } = new URL(req.url ?? "/", "http://localhost");
-    if (path === "/api/setup" || path.startsWith("/api/setup/") || path === CLIENT_ERROR_PATH) {
+    if (path === "/api/setup" || path.startsWith("/api/setup/") || path === LEARNING_PATH || path === CLIENT_ERROR_PATH) {
       if (req.method === "OPTIONS") {
         res.writeHead(204);
         res.end();
