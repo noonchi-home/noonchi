@@ -42,12 +42,26 @@ import type { PlannedCommand } from "../../src/contract/phone.js";
 import type { ScenarioEvent } from "../../scripts/scenario1-judge.js";
 import type { TraceRow } from "../../src/contract/trace.js";
 import { HomeTrace } from "../../src/server/home/trace.js";
+import { wireDeviceTrace } from "../../src/server/home/devices.js";
+import { deviceRecorder } from "../../src/brain/history/recorder.js";
+import { PersonLane } from "../../src/brain/person.js";
+import { REACH_M } from "../../src/world/state/sceneobjects.js";
+import { CupObservation } from "../../src/goal/cup.js";
+import { personKeywords } from "../../src/world/keywords.js";
+import type { CupEvent } from "../../src/contract/cup.js";
+import type { TvHabitEvent } from "../../src/contract/tv-habit.js";
+import type { HistoryRow } from "../../src/contract/history.js";
+
+/** 재생이 모은 것(replayTraceRows): 폰에 간 명령, 컵 사건(src/goal/cup.ts를 재생 World State로 돌림), TV 시청 종료, 키워드 네 칸(바뀔 때만), 기록 줄, 판정 사건. */
+export interface ReplayCapture { personStates: { at: number; state: string }[]; commands: PlannedCommand[]; cupEvents: CupEvent[]; tvHabit: TvHabitEvent[]; keywords: ReturnType<typeof personKeywords>[]; history: HistoryRow[]; trace: ScenarioEvent[] }
 import { tracedRun } from "../../src/server/home/device-trace.js";
 
-export type Variant = "normal" | "back" | "brief" | "manual" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated";
+export type Variant = "normal" | "back" | "brief" | "manual" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
+  | "carry" | "direct" | "early_back" | "resume" | "resume_learn";
 /** at: 촬영(또는 사건) 시각. 사진 줄(fridge·table·away·tv)은 lag가 반드시 있고, VLM 답이 at + lag에 도착한다(집 상태가 그때 바뀐다).
  *  폰 도착 줄(eye)은 depart(그 자리로 걷기 시작한 때)를 싣는다(처음 선 자리는 없음). */
-type Line = { at: number; kind: string; value?: string; frame?: string; response?: object; source: string; lag?: number; depart?: number };
+/** hand: resident면 사진의 손에 든 컵(in_hand)은 사용자 손의 컵이다(없으면 폰을 든 사람이 카메라 앞에 든 컵). */
+type Line = { at: number; kind: string; value?: string; frame?: string; hand?: "resident"; response?: object; source: string; lag?: number; depart?: number };
 /** 재생에 넣은 사진: 촬영 시각(절대 ms), 그때 폰 자리(평면 m)와 사진 카메라. */
 export type Photo = { at: number; phone: Vec2; look: Vec2; camera: CameraView };
 const table = map.surface_fronts.find((f) => f.surface_id.startsWith("dining_table"))!,
@@ -87,9 +101,14 @@ export function composedWalkMs(values: readonly string[]): number[] {
 }
 /** 재생 뒤(합성 기록 검사 전) 본 것: 차례(trace), 폰에 보낸 가기 명령, 틱마다 빠른 VLM 간격(fast). 시각은 합성 기록 ms. */
 export type ReplaySeen = { trace: ScenarioEvent[]; goes: { at: number; target: string }[]; fastAt: [number, boolean][] };
-const frames: { frame: string; scene: SceneObservation; view: CameraView }[] = JSON.parse(
-  readFileSync(new URL("../fixtures/replay/wide-mug-v1.json", import.meta.url), "utf8"),
-);
+type Recorded = { frame: string; scene: SceneObservation; view: CameraView };
+const recordings = new Map<string, Recorded[]>();
+/** 녹화 VLM 답 한 장: 「파일:프레임」(tests/fixtures/replay/파일.json), 파일이 없으면 wide-mug-v1. */
+function recordedFrame(id: string): Recorded | undefined {
+  const [file, frame] = id.includes(":") ? id.split(":") as [string, string] : ["wide-mug-v1", id];
+  if (!recordings.has(file)) recordings.set(file, JSON.parse(readFileSync(new URL(`../fixtures/replay/${file}.json`, import.meta.url), "utf8")));
+  return recordings.get(file)!.find((f) => f.frame === frame);
+}
 /** 폰이 선 자리(eye 줄 값): 관찰 자리, 식탁 앞(table), 싱크대 앞(sink)과 그 자리의 바라볼 곳. */
 function spotOf(value: string | undefined): { position: Vec2; look: Vec2 } {
   const front = value === "table" ? table : value === "sink" ? sink : null;
@@ -149,8 +168,10 @@ function phoneAt(stops: readonly Stop[], t: number): { position: Vec2; look: Vec
   return {position:legs[i]!.end,look:spotOf(stops[i]!.value).look};
 }
 const base = Date.UTC(2026, 10, 20, 12);
-/** 재생 길이(ms): 100초, 기록 마지막 줄이 그보다 늦으면 그 5초 뒤까지. */
-const replayMs = () => Math.max(100000, ...raw.filter((r) => Number.isFinite(r.at)).map((r) => r.at + 5000));
+/** 그 변형은 TV가 꺼진 채 시작한다(변형 줄 tv: "off", 컵 장면). */
+const tvOffAtStart = (variant: Variant) => raw.find((row) => row.kind === "variant" && row.name === variant)?.tv === "off";
+/** 재생 길이(ms): 100초, 그 변형의 기록 마지막 줄이 그보다 늦으면 그 5초 뒤까지. */
+const replayMs = (variant: Variant) => Math.max(100000, ...variantLines(variant).map((r) => r.at + 5000));
 /** 그 변형의 합성 기록 줄(시각이 있는 줄, 변형 줄로 바꾼 뒤). 차례는 파일 차례다. */
 export function variantLines(variant: Variant): Line[] {
   const patch = raw.find((row) => row.kind === "variant" && row.name === variant);
@@ -186,7 +207,8 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
     remaining_min: null,
     active: false,
   };
-  const tv = { ...fridge, id: tvId, kind: "tv", label: "거실 TV", status: "켜짐", state: ["on"] } as WorldDevice;
+  const tvOff = tvOffAtStart(variant);
+  const tv = { ...fridge, id: tvId, kind: "tv", label: "거실 TV", status: tvOff ? "꺼짐" : "켜짐", state: [tvOff ? "off" : "on"] } as WorldDevice;
   world.devices = [fridge, tv];
   let seq = 0,
     rev = 0,
@@ -220,7 +242,7 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
   const eyes = source.filter((r) => r.kind === "eye").sort((a, b) => a.at - b.at);
   const stops: Stop[] = eyes.map((e) => ({ at: e.at, value: e.value!, ...(e.depart !== undefined ? { depart: e.depart } : {}) }));
   const eyeAt = new Set(eyes.map((e) => e.at));
-  const REPLAY_MS = replayMs();
+  const REPLAY_MS = replayMs(variant);
   for (let t = (eyes[0]?.at ?? 0) + POSE_MS; t < REPLAY_MS; t += POSE_MS)
     if (!eyeAt.has(t)) source.push({ at: t, kind: "pose", source: "composed phone pose stream" });
   // 집 상태 노드는 바뀐 것이 없어도 WORLD_TICK_MS(250ms)마다 같은 rev로 상태를 다시 낸다(src/world/node.ts): 그때 폰 눈이 새것이다
@@ -325,7 +347,8 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         prediction: parsed.prediction,
         fsm: fsmStep(memory, parsed.prediction),
         memoryVersion: 1,
-        world: { objects: [], person_visible: true, yolo_missing: 0, vlm_missing: 0 },
+        // 판단에 보낸 관찰의 사람 보임: 그 줄 시각의 집 상태(떠난 뒤 판단은 안 보임)
+        world: { objects: [], person_visible: world.person.visible, yolo_missing: 0, vlm_missing: 0 },
       };
       put("/brain/decision", "brain", { decision: d, at_ms: at, rev, assist: "noonchi", check: { ok: true } }, at);
       continue;
@@ -347,7 +370,7 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
       const seen = (p: Vec2, h: number) => inView(camera, [p[0], h, p[1]]);
       photos.push({ at, phone: phone.position, look: phone.look, camera });
       world.eye = eyeOf(r.at);
-      const record = r.frame ? frames.find((f) => f.frame === r.frame) : null;
+      const record = r.frame ? recordedFrame(r.frame) : null;
       if (r.frame && !record) throw Error("없는 녹화 장 " + r.frame);
       const facts = record?.scene.observations ?? [];
       const place = facts.find(
@@ -363,12 +386,18 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         visible = there && sight.visible,
         located = there && sight.located,
         seated = r.value !== "standing" && r.kind !== "fridge";
-      if (place) {
+      // 사용자 손의 컵 답은 World State처럼 잇는다(src/world/state/sceneobjects.ts liftTarget): 이미 손에 있음인 컵이거나 폰 눈에서 REACH_M 안의 컵일 때만.
+      // 아니면 그 답은 물건에 닿지 않는다(컵 자리·든 물건 그대로)
+      const known = world.objects.find((o) => o.id === cupId);
+      const reach = !!known && (known.facts.place?.value === "in_hand" || (!!known.position && Math.hypot(known.position[0] - phone.position[0], known.position[2] - phone.position[1]) <= REACH_M));
+      const residentHand = place === "in_hand" && r.hand === "resident";
+      const residentHolds = residentHand && there && reach;
+      if (place && (!residentHand || residentHolds)) {
         const onSink = place === "in_sink",
           held = place === "in_hand",
           front = onSink ? sink : table;
-        // 손에 든 컵은 폰을 든 사람이 카메라 앞에 들어 올린 자리, 아니면 그 면 위. 그 자리가 화면 안이어야 사진에 찍힌다
-        const spot: [number, number, number] = held ? heldCupAt(phone) : [front.look_at[0], 0.8, front.look_at[1]];
+        // 손에 든 컵은 사용자 손(hand resident: 그 사람 자리 허리 높이)이나 폰을 든 사람이 카메라 앞에 들어 올린 자리, 아니면 그 면 위. 그 자리가 화면 안이어야 사진에 찍힌다
+        const spot: [number, number, number] = residentHolds ? [pos[0], 0.9, pos[1]] : held ? heldCupAt(phone) : [front.look_at[0], 0.8, front.look_at[1]];
         if (seen([spot[0], spot[2]], spot[1])) {
           const cup: WorldObject = {
             id: cupId,
@@ -416,12 +445,14 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         room_label: located ? (room === "kitchen" ? "주방" : "거실") : world.person.room_label,
         position: located ? pos : world.person.position,
         position_ms: located ? at : world.person.position_ms,
-        holding: [],
-        facts: visible && activity ? { activity: fact(activity, at) } : {},
+        holding: visible && residentHolds ? [cupId] : [],
+        // 구역은 발이 보일 때만(src/world/state/people.ts), 자세는 보일 때 VLM 답의 앉음·섬
+        zone: located ? { id: zone, name: map.zones.find((z) => z.id === zone)!.name } : null,
+        facts: visible ? { ...(activity ? { activity: fact(activity, at) } : {}), posture: fact(seated ? "sitting" : "standing", at) } : {},
       };
       // 합성 VLM 근거: 배치된 가전 가운데가 그 촬영의 화면에 들어올 때만 같은 촬영 시각의 설비 사실을 넣는다.
       world.fixtures = [];
-      for (const [id,cls,facet,value] of [[fridgeId,"refrigerator","open",fridge.state.includes("door_open") ? "open" : "closed"],[tvId,"tv","screen","screen_on"]] as const) {
+      for (const [id,cls,facet,value] of [[fridgeId,"refrigerator","open",fridge.state.includes("door_open") ? "open" : "closed"],[tvId,"tv","screen",tvOff ? "screen_off" : "screen_on"]] as const) {
         const place = floor.objects.get(id);
         if (!place || !seen(place.position, 1)) continue;
         world.fixtures.push({id:cls+"_"+place.room, cls, room:place.room,room_label:null,device:id,
@@ -467,11 +498,43 @@ export function composedPhotos(variant: Variant): Photo[] {
   return makeBag(Bag.open(":memory:"), variant).photos;
 }
 
-/** 합성 재생을 돌리고 서버와 같이 단 Agent Trace 줄을 돌려준다(TV 규칙 근거 · 가전 도구 · 가전 상태 변화 · 계획 명령 · 실행 추적 줄). */
-export async function replayTraceRows(variant: Variant, o: { learning?: boolean } = {}): Promise<{ rows: TraceRow[] }> {
+/** 재생 한 번에서 본 것(장면 시험, tests/demo-video-steps.test.ts). */
+export interface ReplayView {
+  /** 서버와 같이 단 Agent Trace 줄(TV 규칙 근거 · 가전 도구 · 가전 상태 변화 · 계획 명령 · 실행 추적 줄). */
+  rows: TraceRow[];
+  /** 폰에 나간 계획 단계 명령(id plan:, 보낸 차례). */
+  commands: PlannedCommand[];
+  /** 계획 밖 가기 명령(관찰·찾기 방문·복귀)의 목적지 id(차례대로, 같은 명령 되풀이는 하나). */
+  visits: string[];
+  /** 시간 줄 사람 상태(바뀔 때만, 재생 시작부터 ms). */
+  personStates: { at: number; state: string }[];
+  cupEvents: CupEvent[];
+  tvHabit: TvHabitEvent[];
+  /** World State마다 키워드 네 칸(바뀔 때만). */
+  keywords: ReturnType<typeof personKeywords>[];
+  /** 재생 동안 기록 DB에 쓴 줄. */
+  history: HistoryRow[];
+  /** 판정 사건(ScenarioEvent)의 첫 시각(재생 시작부터 ms), 없으면 NaN. */
+  at(kind: string): number;
+}
+/** 합성 재생을 돌리고 그 동안 본 것을 돌려준다. learning: 관찰 학습, memory: 배운 기억(기본 「사용이 끝난 뒤 정리」). */
+export async function replayTraceRows(variant: Variant, o: { learning?: boolean; memory?: FsmMemory; remotePress?: "manual_off" } = {}): Promise<ReplayView> {
   let rows: TraceRow[] = [];
-  await replayScenario(variant, undefined, undefined, undefined, { ...o, rows: (r) => { rows = r; } });
-  return { rows };
+  const capture: ReplayCapture = { personStates: [], commands: [], cupEvents: [], tvHabit: [], keywords: [], history: [], trace: [] };
+  await replayScenario(variant, undefined, undefined, undefined, { ...o, rows: (r) => { rows = r; }, capture });
+  // 같은 단계를 안내만 바꿔 다시 보낸 것은 한 명령이다
+  const steps = new Set<string>();
+  const plan = capture.commands.filter((m) => String(m.id).startsWith("plan:") && !steps.has(String(m.step)) && !!steps.add(String(m.step)));
+  const seen = new Set<string>();
+  const visits = capture.commands.flatMap((m) => {
+    if (m.kind !== "go" || String(m.id).startsWith("plan:") || !m.target?.id) return [];
+    const key = String(m.id);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [m.target.id];
+  });
+  return { rows, commands: plan, visits, personStates: capture.personStates, cupEvents: capture.cupEvents, tvHabit: capture.tvHabit, keywords: capture.keywords, history: capture.history,
+    at: (kind) => capture.trace.find((e) => e.kind === kind)?.at ?? NaN };
 }
 
 export async function replayScenario(
@@ -479,8 +542,14 @@ export async function replayScenario(
   recording?: (v: ReturnType<LiveScenario["judge"]>) => void,
   worldReceived?: (at: number, rev: number, power: string) => void,
   seen?: (s: ReplaySeen) => void,
-  o: { learning?: boolean; memory?: FsmMemory; rows?: (rows: TraceRow[]) => void } = {},
+  o: { learning?: boolean; memory?: FsmMemory; rows?: (rows: TraceRow[]) => void; capture?: ReplayCapture; remotePress?: "manual_off" } = {},
 ): Promise<ScenarioEvent[]> {
+  // 컵 사건(src/server/home/cup.ts HomeCup과 같은 식): /act/cup_observation으로 내 기록 노드가 그날 기록에 쓴다
+  let pushCup: ((e: CupEvent) => void) | null = null;
+  const cupWatch = new CupObservation(raw[0].home, (e) => { o.capture?.cupEvents.push(e); pushCup?.(e); });
+  // 시간 줄 사람 줄(src/server/home/act.ts core.person과 같은 기억)
+  const lane = o.capture ? new PersonLane({ emit: (m) => o.capture!.personStates.push({ at: m.since_ms - base, state: m.state }), memory: () => memory }) : null;
+  let keywordsAt = "";
   // 배운 기억: 「사용이 끝난 뒤 정리」(떠난 뒤 다음 활동을 확인한다)
   const memory = o.memory ?? AFTER_NEXT_FSM_MEMORY;
   const bag = Bag.open(":memory:"),
@@ -494,7 +563,7 @@ export async function replayScenario(
   let walking: {id:string;key:string} | null=null;
   let resolveDecision: (d: DecisionRecord) => DecisionRecord = (d) => d;
   // 녹화한 World State의 TV 전원은 재생 중 허브 전원을 따른다(실제 집 상태 노드는 /device/changes로 기기 상태를 바꾼다)
-  let powerNow: "on" | "off" = "on";
+  let powerNow: "on" | "off" = tvOffAtStart(variant) ? "off" : "on";
   let powerRev = 0;
   const powerHistory: {at: number; power:"on" | "off"}[] = [];
   let lastRecorded: {view:WorldView; rev:number} | null = null;
@@ -525,7 +594,7 @@ export async function replayScenario(
         return withPower(view, rev);
       },
       from: base,
-      to: base + replayMs(),
+      to: base + replayMs(variant),
       topics: ["/world/state", "/world/household_photo", "/brain/decision", "/phone/pose", "/device/changes"],
       launch: async (bus, clock) => {
         const node = (name: "manager" | "act" | "devices" | "recorder" | "world") =>
@@ -556,6 +625,7 @@ export async function replayScenario(
             throw Error(m);
           },
         });
+        pushCup = (e) => out.push("/act/cup_observation", { ...e, originId: JSON.stringify([epoch.boot, epoch.home, e.originId]) });
         const triggers = new GoalTriggers(locateZone, () => 0, VLM_STEP_MS);
         if (o.rows) homeTrace = new HomeTrace("replay:h#1", () => clock.now(), () => {});
         // 재생 기록(trace)의 빈 구역·돌아옴만 보는 따로 된 계기(시스템 계기의 상태를 건드리지 않는다)
@@ -583,6 +653,7 @@ export async function replayScenario(
           home: raw[0].home,
           // TV 시청 종료: 서버(src/server/home/observe.ts)처럼 Agent Trace 줄을 단다(이 재생은 기록 DB에 쓰지 않는다)
           onTvHabit: (e, view) => {
+            o.capture?.tvHabit.push(e);
             const place = watchEndPlace(map, e.device, view, e.atMs);
             homeTrace?.tvHabit(e, { zone: place.zone, room: place.room, to: place.to });
           },
@@ -601,16 +672,22 @@ export async function replayScenario(
           },
         });
         const tv = goalNode.tv;
-        const hub = new SignalHub(new MemoryHub([tvSpec], { [tvId]: { power: "on" } }));
+        const hub = new SignalHub(new MemoryHub([tvSpec], { [tvId]: { power: powerNow } }, { now: () => new Date(clock.now()) }));
         const power = () => hub.powerStamp(tvId)!;
         tv.observe(tvId, power());
         homeTrace?.device(hub.get(tvId)!, tvSpec.kind, true);
+        // 서버(src/server/home/devices.ts startDevices)와 같은 가전 기록 줄 · Agent Trace 가전 줄 · 리모컨 누름 잇기
+        const recordDevice = deviceRecorder(db, () => clock.now());
+        recordDevice(hub.get(tvId)!, { initial: true, label: tvSpec.label, kind: tvSpec.kind });
+        wireDeviceTrace(hub, { trace: () => homeTrace, specOf: new Map([[tvId, tvSpec]]), nowMs: () => clock.now(), log: () => {},
+          history: { device: recordDevice, write: { add: async (...a) => { db.add(...a); } } } });
+        // 리모컨 누름: 그 변형의 사용자 끔(manual_off 줄) 1초 전에 사람이 등록 전원 단추를 누른다
+        const manualAt = variantLines(variant).find((r) => r.kind === "manual_off")?.at;
+        let pressAt = o.remotePress === "manual_off" && manualAt !== undefined ? base + manualAt - 1000 : Infinity;
         // src/server/home/observe.ts처럼 기기 상태가 바뀔 때마다 지금 전원 기록을 TV 규칙에 알린다(/device/changes note.power).
         // 구독이 있어야 허브가 직접 끈 전원도 기록한다(src/devices/hub/signals.ts emit).
         hub.subscribe(s => {
           const stamp = hub.powerStamp(s.id)!;
-          // src/server/home/devices.ts와 같은 식: 전원 도장이 지금 전원과 같을 때만 그 명령 활동에 넣는다
-          homeTrace?.device(s, s.id === tvId ? tvSpec.kind : undefined, false, stamp.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined);
           tv.observe(s.id, stamp);
           if (s.id !== tvId || stamp.power === powerNow) return;
           powerNow = stamp.power === "on" ? "on" : "off";
@@ -791,6 +868,10 @@ export async function replayScenario(
         const tick = () => {
           if (!world) return;
           const now = clock.now();
+          if (now >= pressAt) {
+            pressAt = Infinity;
+            hub.onRemote?.({ kind: "pressed", device: tvId, remote: "r1", button: "b1", role: "toggle", at_ms: now, command_id: null });
+          }
           tracker.tick();
           // src/server/home/observe.ts vlmFast와 같은 식
           fastAt.push([now, tracker.fastVlm() || tv.watching()]);
@@ -824,6 +905,13 @@ export async function replayScenario(
           // 실제 act 노드(World State 구독 노드 startWorldMirror)는 새 rev에만 판단을 돌린다. 같은 rev로 다시 낸 상태는 보기만 새로 한다(250ms 틱이 돈다)
           const fresh = next !== rev || world === undefined;
           world = view;
+          lane?.onWorld(view, clock.now());
+          const plan = plans.current();
+          cupWatch.observe(view, facts?.meal, plan?.status === "running" && plan.goal === "컵 치우기", clock.now());
+          if (o.capture) {
+            const k = personKeywords(view), key = JSON.stringify(k);
+            if (key !== keywordsAt) { keywordsAt = key; o.capture.keywords.push(k); }
+          }
           rev = next;
           live.sample(view);
           worldReceived?.(clock.now()-base,next,view.devices.find(d=>d.id===tvId)!.state[0]!);
@@ -880,6 +968,7 @@ export async function replayScenario(
           }
         });
         act.on("/brain/decision", (b) => {
+          lane?.onDecision(b.decision);
           if (b.decision.fsm?.state === "watching_tv") add("watch");
         });
         act.on("/manager/order", async (order) => {
@@ -897,6 +986,11 @@ export async function replayScenario(
       },
     });
     if (homeTrace) o.rows?.(homeTrace.snapshot().rows);
+    if (o.capture) {
+      o.capture.commands.push(...received);
+      o.capture.history.push(...db.list({ limit: Number.MAX_SAFE_INTEGER }));
+      o.capture.trace.push(...trace);
+    }
     seen?.({ trace: [...trace], goes: goes.map((g) => ({ at: g.at - base, target: g.target })), fastAt: fastAt.map(([t, f]): [number, boolean] => [t - base, f]) });
     // 합성 기록이 실제와 어긋난 곳을 모아 가장 이른 것을 알린다(뒤의 어긋남은 앞 어긋남 때문에 생길 수 있다)
     const wrong: { at: number; text: string }[] = [];
