@@ -72,9 +72,9 @@ export interface ScreenProps {
   /** Vision 영상 위 관찰 키워드(장소 · 자세 · 물체 · 행동). */
   keywords?: Keywords | null;
   /** 관찰 학습 중(명령이 없으면 Vision 위 줄에 알린다). */
-  learning?: boolean;
-  /** 관찰 학습 켜기·끄기(설정 창 줄). 없으면 그 줄이 없다. */
-  onLearning?: (on: boolean) => void;
+  learning: boolean;
+  /** 관찰 학습 켜기·끄기(설정 창 줄). null이면 그 줄이 없다. */
+  onLearning: ((on: boolean) => void) | null;
 }
 
 const NO_TRACE: readonly TraceRow[] = [];
@@ -111,7 +111,7 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
 export function DashboardScreen({ index, plan, step, robotKnown, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords = null, learning = false, onLearning }: ScreenProps) {
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords = null, learning, onLearning }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -156,7 +156,7 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
           {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
         </ScenePanel>
         <Dialog open={settings} onOpenChange={setSettings}>
-          <SettingsDialog hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning} />
+          <SettingsDialog hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} />
         </Dialog>
       </main>
     );

@@ -244,6 +244,21 @@ describe("대시보드 자료 연결", () => {
     expect(document.querySelector('[aria-label*="승인"]')).toBeNull();
   });
 
+  it("관찰 학습 메시지가 오면 명령이 없는 Vision 위 줄이 「관찰 학습 중」이고, 설정 창 「끝내기」는 POST /api/learning {on:false}를 보낸다", async () => {
+    await mount(false);
+    send([{ type: "learning", on: true }]);
+    await waitFor(() => expect(document.querySelector("[data-phone-line]")).toHaveTextContent("관찰 학습 중"));
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "설정" });
+    expect(within(dialog).getByText("켜짐")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "끝내기" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some((c) => c[0] === "/api/learning" && (c[1] as RequestInit | undefined)?.body === JSON.stringify({ on: false }))).toBe(true));
+    // 상태는 서버 메시지로만 바뀐다
+    expect(within(dialog).getByText("켜짐")).toBeInTheDocument();
+    send([{ type: "learning", on: false }]);
+    await waitFor(() => expect(within(dialog).getByText("꺼짐")).toBeInTheDocument());
+  });
+
   describe("하루 마치기", () => {
     const DAY = { today: "2026-11-27", real_today: "2026-11-27", shift: 0, finish: true, closing: false };
     /** /api/day/finish 응답을 시험이 정할 때까지 붙잡는다. */

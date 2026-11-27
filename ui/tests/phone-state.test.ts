@@ -23,6 +23,11 @@ describe("관찰 학습 위 줄", () => {
     expect(handOf(ar({ learning: true, note: "추적이 약해요" })).top).toBe("추적이 약해요");
     expect(initialView().learning).toBe(false);
   });
+
+  it("서버 상태(status)의 관찰 학습 값을 그대로 받는다(없으면 꺼짐)", () => {
+    expect(onStatus(ar(), { aligned: true, learning: true }).learning).toBe(true);
+    expect(onStatus(ar({ learning: true }), { aligned: true }).learning).toBe(false);
+  });
 });
 
 describe("엄지 자리와 위 한 줄(handOf)", () => {
