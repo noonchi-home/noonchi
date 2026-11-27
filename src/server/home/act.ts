@@ -28,6 +28,7 @@ import { walkingCache } from "./walking.js";
 import { measuredTrace } from "../../shared/trace.js";
 import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
+import { HomeCup } from "./cup.js";
 
 /** 명령 대상·가까이 볼 자리(이름과 트윈 자리 [x, 높이, y]): 면(식탁·싱크대처럼 윗면이 있는 배치)이면 윗면 가운데(싱크볼이 있으면 윗면 높이의 싱크볼 가운데),
  *  그 밖은 배치 가운데. 배치 가운데는 싱크대면 높이 약 0.45m라, 대상을 겨눈 폰 사진에서 윗면(컵이 놓이는 곳)보다 한참 아래다.
@@ -147,6 +148,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   // 집 상태는 거울(가장 새 /world/state)로 읽고 가전 지금 상태는 허브 값으로 맞춘다. 노드는 실행 추적을 만든 뒤 띄우고 첫 상태를 받은 뒤에 판단·실행이 돈다
   const view = () => liveDevices(core.view()!, signals);
   if (home.singleResident) core.beer = new HomeBeer(core, home.singleResident);
+  core.cup = new HomeCup(core);
   // 메시지 상자 문장은 모델 없이 판단 기록의 사실로만 만든다(src/brain/thought.ts). 다시 띄우면 이 집의 최근 메시지(10분 안)로 시작한다
   const feed = thoughtFeed({
     send: (m) => core.out.brain?.push("/brain/thought", { ...m, home: home.id }),

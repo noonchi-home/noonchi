@@ -46,6 +46,10 @@ export function machineWrites(db: HistoryDb, memo: RecordMemo = newRecordMemo())
       const observation = body as Body<"/act/beer_observation">;
       db.add("household", observation.atMs, "맥주 시청 관측", { subject: observation.device, data: { event: "beer_observation", observation } });
     },
+    "/act/cup_observation": body => {
+      const observation = body as Body<"/act/cup_observation">;
+      db.add("household", observation.atMs, "컵 사용 관측", { subject: observation.cup, data: { event: "cup_observation", observation } });
+    },
     "/act/assistance_outcome": (body, _stamp, header) => {
       const outcome = body as Body<"/act/assistance_outcome">;
       if (outcome.key.boot !== header.boot || outcome.key.homeEpoch !== header.home || outcome.endedMs < outcome.startedMs) return;
