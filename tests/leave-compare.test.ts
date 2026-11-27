@@ -83,6 +83,14 @@ describe("판단 비교", () => {
     expect(leaveChoice(db, "2026-12-01")).toMatchObject({ first: "observe", rule: "cup_after_next", version: v1, since_day: "2026-11-28" });
   });
 
+  it("같은 상태로 가는 판단(마시는 중 → 마시는 중 물 채우기)은 첫 선택이 아니다: 그 뒤 정리 판단이 첫 선택이다", () => {
+    const db = HistoryDb.open(":memory:");
+    cup(db, "2026-11-29", "10:00:00", "cup_left");
+    decide(db, "2026-11-29", "09:59:59", "컵에 물 채워 주기", { fsm: { from: "drinking", to: "drinking", on: "사용자가 컵을 비웠다.", action: "컵에 물 채워 주기", next_index: 0, learned: false }, action: "컵에 물 채워 주기", memory_version: 1 });
+    decide(db, "2026-11-29", "10:00:02", "컵 치우기", { fsm: { from: "drinking", to: "*", on: CUP_LEAVE_ON, action: "컵 치우기", next_index: 1, learned: true }, action: "컵 치우기", memory_version: 1 });
+    expect(leaveChoice(db, "2026-11-29")).toMatchObject({ first: "clear", rule: "cup_leave_clear" });
+  });
+
   it("컵 떠남 2초 전부터 15초 뒤까지의 판단만 첫 선택으로 보고, 그 밖이면 선택 없음이다", () => {
     const db = HistoryDb.open(":memory:");
     cup(db, "2026-11-29", "10:00:00", "cup_left");

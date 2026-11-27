@@ -31,7 +31,8 @@ export function leaveChoice(db: HistoryDb, day: string): LeaveChoice | null {
     // 미리 세운 목표의 트리거로 본 화살표 없는 답(goal): 줄 글이 컵 치우기면 컵 정리 시작
     if (d?.goal && r.text === CLEAR) { first = "clear"; version = d.memory_version ?? null; break; }
     const f = d?.fsm;
-    if (!f || f.from !== "drinking" || f.next_index < 0) continue;
+    // 같은 상태로 가는 화살표(마시는 중 → 마시는 중 물 채우기)는 떠난 뒤 선택이 아니다
+    if (!f || f.from !== "drinking" || f.next_index < 0 || f.to === f.from) continue;
     rule = cupRuleOf(f.from, f);
     first = f.action === CLEAR ? "clear" : rule === "cup_after_next" ? "observe" : f.action === ASK_ACTION ? "ask" : "none";
     version = d?.memory_version ?? null;
