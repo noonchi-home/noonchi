@@ -19,6 +19,15 @@ const said = (decision: string, atMs: number, ...texts: string[]): ServerMessage
 const textsOf = (s: ReturnType<typeof feed>) => talkOf(s)?.lines.map((m: { text: string }) => m.text);
 
 describe("대시보드 자료", () => {
+  it("관찰 학습 메시지로 learning이 바뀌고(같은 값이면 그대로), hello에서 꺼짐으로 돌아간다", () => {
+    const s = reduceDash(EMPTY_DASH, { type: "learning", on: true }, 0);
+    expect(EMPTY_DASH.learning).toBe(false);
+    expect(s.learning).toBe(true);
+    expect(reduceDash(s, { type: "learning", on: true }, 0)).toBe(s);
+    expect(reduceDash(s, { type: "learning", on: false }, 0).learning).toBe(false);
+    expect(reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null }, 0).learning).toBe(false);
+  });
+
   it("day 메시지를 받아 두고 hello에서 지운다", () => {
     const day = { today: "2026-11-28", real_today: "2026-11-27", shift: 1, finish: true, closing: false };
     const s = reduceDash(EMPTY_DASH, { type: "day", day }, 0);
@@ -131,10 +140,11 @@ describe("대시보드 자료", () => {
       expect([stepIndex(s.plan), s.say, textsOf(s)?.at(-1)]).toEqual([n, says[n - 1], says[n - 1]]);
     }
   });
-  it("추정 눈은 버리고, 같은 계획의 옛 번호도 버린다", () => {
+  it("맞춤이 풀려 추정 눈이 오면 맞춘 눈을 지운다(시선 원뿔을 숨긴다). 같은 계획의 옛 번호는 버린다", () => {
     const s = at(2);
     const eye = reduceDash(s, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } }, 0);
-    expect(eye.eye!.position).toEqual(s.eye!.position);
+    expect(eye.eye).toBeNull();
+    expect(reduceDash(eye, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } }, 0)).toBe(eye);
     const old = reduceDash(s, { type: "plan", plan: { ...s.plan!, revision: s.plan!.revision - 1 } }, 0);
     expect(old.plan).toBe(s.plan);
   });
@@ -143,7 +153,7 @@ describe("대시보드 자료", () => {
     const seen = (run.moments[1]!.messages as ServerMessage[]).find((m) => m.type === "seen")!;
     expect(seen).toMatchObject({ type: "seen", frame: { width: 405, height: 228 }, shapes: [{ label: "cup" }] });
     expect(reduceDash(s, seen, 5)).toBe(s);
-    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "mode", "people", "personFed", "plan", "plans", "reflection", "robots", "safety", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
+    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "mode", "people", "personFed", "plan", "plans", "reflection", "robots", "safety", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
   });
   describe("반성 뒤 메시지 상자", () => {
     const NIGHT = { from: "drinking", to: "*", on: "밤에 사용자가 식탁을 떠난다.", when: null as string | null, action: "컵 치우기" };

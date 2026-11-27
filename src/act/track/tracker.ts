@@ -518,11 +518,6 @@ export class ExecutionTracker {
     return !core.stopped && (this.looking() || core.goal.current() !== null || (!!core.run && core.run.state !== "done" && core.run.state !== "failed" && core.run.verify?.at != null));
   }
 
-  /** 판단 전 보기 B가 그 컵을 잘라 봤다(src/act/look.ts looked): 계획 밖으로 가까이 가서 볼지 본다. */
-  lookedIdle(objectId: string): void {
-    this.core.contents.lookedIdle(objectId);
-  }
-
   /** 멈추면 더 기록하지 않고 폰에도 보내지 않는다. 만들던 계획과 멈춘 단계 알림은 끊는다. */
   stop(): void {
     const core = this.core;

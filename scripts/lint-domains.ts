@@ -61,8 +61,8 @@ const FOUNDATION: Record<string, Kind> = {
   "ui/src/components/": "ui-common",
   "ui/src/lib/": "ui-common",
 };
-/** 화면이 쓰는 경로 찾기 브라우저 입구(2.1). 화면은 src 도메인에서 이 파일만 가져온다. */
-export const BROWSER_ENTRY = "src/layout/browser.ts";
+/** 화면이 쓰는 브라우저 입구(2.1): 경로 찾기(layout)와 World State 관찰 키워드(world). 화면은 src 도메인에서 이 파일들만 가져온다. */
+export const BROWSER_ENTRIES: readonly string[] = ["src/layout/browser.ts", "src/world/browser.ts"];
 /** import.meta.url을 마음대로 써도 되는 파일(뿌리 기준 경로를 내는 곳). */
 export const PATHS_FILE = "src/shared/paths.ts";
 
@@ -88,7 +88,7 @@ const mainEntriesOf = (d: string) => (isScreen(d) ? [`ui/src/${d.slice(3)}/index
 const entriesOf = (d: string) => (isScreen(d) ? mainEntriesOf(d) : [...mainEntriesOf(d), browserEntryOf(d)]);
 /** 서버 도메인의 브라우저 입구: 따라 들어간 import에 node 모듈이 없는 이름만 낸다(화면·화면 시험이 닿는 파일이 쓴다). */
 const browserEntryOf = (d: string) => `src/${d}/browser.ts`;
-const SCREEN_SRC = "contract·공용 표·shared·design·src/layout/browser.ts";
+const SCREEN_SRC = "contract·공용 표·shared·design·src/layout/browser.ts·src/world/browser.ts";
 
 export function placeOf(path: string, config: Config): Place {
   if (config.tables.includes(path)) return { kind: "table", unit: `공용 표 ${path}` };
@@ -279,7 +279,7 @@ function edgeRules(from: string, to: string, typeOnly: boolean, pf: Place, pt: P
   return out;
 }
 
-const screenMaySrc = (to: string, pt: Place) => to === BROWSER_ENTRY || pt.kind === "contract" || pt.kind === "table" || pt.kind === "shared" || pt.kind === "design";
+const screenMaySrc = (to: string, pt: Place) => BROWSER_ENTRIES.includes(to) || pt.kind === "contract" || pt.kind === "table" || pt.kind === "shared" || pt.kind === "design";
 
 /** 의존 표의 고리(도메인 차례). */
 export function tableCycles(deps: Record<string, readonly string[]>): string[][] {

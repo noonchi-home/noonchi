@@ -489,11 +489,9 @@ describe("대시보드 구운 트윈 위 표시", () => {
     expect(dims.filter((d) => d.style.opacity === "1").map((d) => d.dataset.mapDim)).toEqual(["kitchen+living"]);
     const moved = engine.setView.mock.calls.at(-1)!;
     expect(moved[0].scale).toBeGreaterThan(whole.scale);
-    // 추정 눈은 버린다: 카메라도 원뿔도 그대로
-    const eyes = engine.setEye.mock.calls.length;
+    // 맞춤이 풀리면(추정 눈) 시선 원뿔을 숨긴다: 엔진에 추정 눈을 넣지 않고 눈을 지운다
     act(() => FakeSocket.last!.push({ type: "eye", eye: { ...eye, position: [1, 1], estimated: true } }));
-    expect(engine.setView.mock.calls.at(-1)).toBe(moved);
-    expect(engine.setEye.mock.calls.length).toBe(eyes);
+    await waitFor(() => expect(engine.setEye.mock.calls.at(-1)?.[0]).toBeNull());
     expect(engine.setEye.mock.calls.some(([e]) => e?.estimated)).toBe(false);
     // 계획이 끝나면 어둡게 한 층이 없어진다
     act(() => FakeSocket.last!.push({ type: "plan", plan: { ...plan!, revision: plan!.revision + 1, status: "done" } }));

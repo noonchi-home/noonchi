@@ -56,6 +56,12 @@ const MARK_OF: Record<string, TraceMarkKind> = {
   "OBSERVATION 사용자 자리 이탈": "goal",
   "GUARDRAIL 실행 보류": "guard",
   "GUARDRAIL 실행 전 검사": "spot",
+  // 빈 자리 TV 규칙 줄(TV ③ · 저녁 ④): TV 자리 가전 표시. 사용자 활동 변화(저녁 ②): 목표 물건(컵) 자리
+  "OBSERVATION 사용자 퇴장 확인": "device",
+  "OBSERVATION 시청 자리 비어 있음": "device",
+  "OBSERVATION TV 켜짐 확인": "device",
+  "TOOL 끄기 실행": "device",
+  "OBSERVATION 사용자 활동 변화": "goal",
 };
 
 /** 줄 차례(id 끝 번호). 번호가 없으면 받은 차례. */

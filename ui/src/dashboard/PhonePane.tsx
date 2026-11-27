@@ -8,6 +8,7 @@ import { useBoxSize, type BoxSize } from "./fit";
 import type { Rect } from "./layout";
 import { MaskLayer } from "./MaskLayer";
 import type { SeenStore } from "./masks";
+import { KeywordChips, type Keywords } from "./KeywordChips";
 import { createSceneSync } from "./scene-sync";
 import { WORDS } from "./words";
 
@@ -62,7 +63,7 @@ function ConnectQr({ url, live, slot }: { url: string; live: boolean; slot: { wi
  * 실시간 영상은 장면·마스크 짝을 맞춘다(scene-sync.ts): 장면을 마스크 지연만큼 늦게 그리고, 그린 장면마다 그 촬영 시각의 마스크를 얹는다. onDelay로 그 지연을 알린다.
  * 실제 폰이 인코딩한 방향 세모는 영상에 이미 들어 있다. 칸은 마우스를 받지 않는다.
  */
-export function PhonePane({ slot, seen, box, connected, command, onVideoSize, onDelay }: {
+export function PhonePane({ slot, seen, box, connected, command, onVideoSize, onDelay, keywords = null }: {
   slot: PhoneSlot;
   /** 마지막 물체 모양(seen) 저장소. 마스크 층만 듣는다. */
   seen: SeenStore;
@@ -76,6 +77,8 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
   onVideoSize?: (size: BoxSize | null) => void;
   /** 실시간 장면을 늦게 그리는 시간(ms, 마스크 지연만큼)이 바뀌면 부른다. */
   onDelay?: (ms: number) => void;
+  /** 관찰 키워드(장소 · 자세 · 물체 · 행동). 있으면 영상 아래쪽에 칩 줄을 얹는다. */
+  keywords?: Keywords | null;
 }) {
   const video = useRef<HTMLDivElement>(null);
   const size = useBoxSize(video);
@@ -106,6 +109,7 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
           )}
           {live && <EyeVideo connected={connected} onShown={setShown} onSize={setStreamed} sync={sync} />}
           {visible ? <MaskLayer seen={live ? sync.store : seen} fallback={image} size={size} ceiling={0} /> : slot.kind === "none" ? null : <ConnectQr url={slot.url} live={live} slot={size} />}
+          {keywords && slot.kind !== "none" && <KeywordChips k={keywords} />}
           {command !== undefined && slot.kind !== "none" && <div data-phone-line className="absolute inset-x-0 top-0 z-50">
             <PhoneTopLine lead={<MeerkatFace />} text={command} />
           </div>}
