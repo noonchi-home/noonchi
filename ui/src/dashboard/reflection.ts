@@ -30,7 +30,7 @@ type HabitCheck = Omit<ReflectionCheck, "moments"> & {
 };
 const todayOf = (c: HabitCheck) => c.today ?? true;
 /** 트윈 자리: 방 모양, 식탁·싱크대(트윈 좌표와 그림 위 자리). 모르면 null. */
-export interface ReflectionPlace { shapes: RoomShape[]; table: { at: Vec3; px: Px } | null; sink: { at: Vec3; px: Px } | null }
+export interface ReflectionPlace { shapes: RoomShape[]; table: { at: Vec3; px: Px } | null; sink: { at: Vec3; px: Px } | null; tv: { at: Vec3; px: Px } | null }
 
 /** 단계마다 머무는 시간(ms). */
 export const HOLD = { chunk: 1500, did: 2500, candidate: 2500, day: 1800, adopt: 3000, fsm: 3000, end: 2000, failed: 3000 };
@@ -115,6 +115,12 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   const pick = today.find((c) => c.passed) ?? today[0] ?? null;
   // 컵 습관 「일어나면 바로 정리」 검사(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
   const cupLeave = today.find((c) => c.rule === "cup_leave_clear") ?? null;
+  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 「시청 종료」 · 「사용자가 리모컨으로 끔」(TV 자리를 모르면 칸 글만)
+  const tvHabit = today.find((c) => c.rule === "tv_off_after_watch") ?? null;
+  const tvMarks: ReflectionMark[] = tvHabit && place.tv && tvHabit.moments.some((m) => m.verdict === "followed")
+    ? [{ rowId: "reflect:tv:end", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
+      { rowId: "reflect:tv:remote", kind: "device", at: place.tv.at, px: place.tv.px, text: RW.tv.byRemote, state: "done", tone: "success" }]
+    : [];
   const onTable = pick?.action === TABLE_ACTION;
   const tableFocus = onTable ? atLeast(boundsOf([place.table?.px, place.sink?.px].filter((p): p is Px => !!p)), MIN_FOCUS) : null;
   let serial = 0;
@@ -150,6 +156,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
       // 컵 사건으로 따라온(직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」
       ...(cupLeave?.moments.some((m) => m.verdict === "followed" && m.outcome === "put_away")
         ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success")] : []),
+      ...tvMarks,
     ],
     pane: pane(RW.step.did, plain(base)),
   });
@@ -220,6 +227,10 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     const sixth: PaneEdge[] = d.candidates.flatMap((c): PaneEdge[] => {
       const x = checkOf(c);
       if (learnedOf(c) && d.after) return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [c.action, RW.from(md(d.after.applies_day))] }];
+      // TV 습관은 행동 없는 시청 종료 화살표로 FSM에 들어간다(「TV 끄기」는 FSM 행동이 아니다): 그 화살표에 관찰한 습관 칩
+      if (x?.passed && (x as HabitCheck).rule === "tv_off_after_watch" && d.after) {
+        return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [RW.tv.habit, RW.from(md(d.after.applies_day))] }];
+      }
       if (x?.passed) return [];
       return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: "rejected",
         chips: [c.action, ...(x ? [x.rate < d.rate_min ? RW.followCount(x.k, x.n) : RW.chance(x.p_value)] : [])] }];

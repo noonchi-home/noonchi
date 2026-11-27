@@ -10,7 +10,7 @@ import { RW } from "./reflection-words";
 
 /** base: 자료 전 순간(0단계·실패). detail이 있으면 그것으로 순간을 만든다. */
 interface ViewState { day: string; dayAtStart: DayView | null; base: ReflectionMoment[]; detail: ReflectionDetail | null; index: number; stay: boolean; fetch: boolean }
-const NO_PLACE: ReflectionPlace = { shapes: [], table: null, sink: null };
+const NO_PLACE: ReflectionPlace = { shapes: [], table: null, sink: null, tv: null };
 
 export function useReflectionView(o: { day: DayView | null; replay: string | null; place: ReflectionPlace | null; graph: FsmGraphData | null }): {
   moment: ReflectionMoment | null; moments: ReflectionMoment[]; active: boolean; dayAtStart: DayView | null;

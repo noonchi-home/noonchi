@@ -33,6 +33,9 @@ import { api } from "../lib/api";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
 
+/** 시청 전원 가전 종류(src/devices/kinds.ts HOUSEHOLD_KINDS.viewerPower): 반성 TV 습관 표시 자리. */
+const HOUSEHOLD_TV = "tv";
+
 declare global {
   interface Window { __twin3d?: { engine: TwinEngine | null; ready: boolean } }
 }
@@ -317,8 +320,9 @@ export function Dashboard() {
       const at = id && engineNow ? engineNow.anchor(id) : null;
       return at ? { at, px: planToPixel(cam, [at[0], at[2]], at[1]) } : null;
     };
-    return { shapes: homeData.index.shapes, table: spot(homeData.tableId), sink: spot(homeData.sinkId) };
-  }, [homeData, homeId, engineNow]);
+    const tv = [...devices.values()].find((x) => x.kind === HOUSEHOLD_TV)?.id ?? null;
+    return { shapes: homeData.index.shapes, table: spot(homeData.tableId), sink: spot(homeData.sinkId), tv: spot(tv) };
+  }, [homeData, homeId, engineNow, devices]);
   const reflection = useReflectionView({ day: dash.day, replay, place, graph });
   const momentRooms = useMemo(() => [...new Map(reflection.moments.filter((m) => m.rooms.length).map((m) => [m.rooms.join("+"), m.rooms])).values()], [reflection.moments]);
   // 관찰 학습 켜기·끄기: 상태는 서버 learning 메시지로만 바뀐다

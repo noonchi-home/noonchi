@@ -5,7 +5,8 @@ import type { ReflectionDetail } from "../../../src/contract/reflection.ts";
 import { HOLD, graphOf, reflectionMoments, startMoment, type ReflectionMoment } from "../../src/dashboard/reflection";
 
 const shape = (id: string, x: number) => ({ id, label: id, floor: [[x, 0], [x + 100, 0], [x + 100, 100], [x, 100]] as [number, number][], top: [] as [number, number][], sides: [], path: "", center: [x + 50, 50] as [number, number] });
-const PLACE = { shapes: [shape("kitchen", 0), shape("living", 400)], table: { at: [1, 0.75, 1] as [number, number, number], px: [450, 50] as [number, number] }, sink: { at: [5.86, 0.9, 0.693] as [number, number, number], px: [50, 60] as [number, number] } };
+const PLACE = { shapes: [shape("kitchen", 0), shape("living", 400)], table: { at: [1, 0.75, 1] as [number, number, number], px: [450, 50] as [number, number] }, sink: { at: [5.86, 0.9, 0.693] as [number, number, number], px: [50, 60] as [number, number] }, tv: null as { at: [number, number, number]; px: [number, number] } | null };
+const TV_SPOT = { at: [2, 1.1, 6] as [number, number, number], px: [700, 300] as [number, number] };
 const ASK = "사용자에게 물어보기", CUP = "컵 치우기";
 const GRAPH = { states: ["drinking", "watching_tv", "cooking", "away"], edges: [
   { from: "drinking", to: "*", action: ASK }, { from: "watching_tv", to: "*", action: ASK },
@@ -172,6 +173,21 @@ describe("밤 반성 단계 순간", () => {
     const ms = reflectionMoments({ ...CUPDAY, checks: [stale, air], candidates: [{ state: "watching_tv", to: "watching_tv", action: "에어컨 켜기" }] } as ReflectionDetail, PLACE);
     expect(ms.some((m) => m.step === 8)).toBe(false);
     for (const m of ms.filter((x) => x.step >= 2 && x.step <= 6)) expect(m.marks).toEqual([]);
+  });
+
+  it("TV 습관: 사람이 한 일 단계에 TV 자리 「시청 종료」·「사용자가 리모컨으로 끔」, 후보 칩 「TV 끄기?」, FSM 바뀜은 시청 종료 화살표와 「TV 끄기 · 관찰한 습관」", () => {
+    const tv = { ...DETAIL, did: [{ action: "TV 끄기", at: "21:01:10", via: "person" }], learned: [],
+      candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }],
+      checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+        moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }] } as unknown as ReflectionDetail;
+    const ms = reflectionMoments(tv, { ...PLACE, tv: TV_SPOT });
+    const two = ms.find((m) => m.step === 2)!;
+    expect(two.marks.map((m) => m.text)).toEqual(expect.arrayContaining(["시청 종료", "사용자가 리모컨으로 끔"]));
+    expect(two.marks.find((m) => m.text === "시청 종료")).toMatchObject({ px: TV_SPOT.px });
+    expect(ms.find((m) => m.step === 3)!.pane.edges.find((e) => e.key === "cand:watching_tv>away:TV 끄기")!.chips).toEqual(["TV 끄기?"]);
+    expect(edge(ms.find((m) => m.step === 6)!, "cand:watching_tv>away:TV 끄기")).toMatchObject({ line: "solid", tone: "adopted", chips: ["TV 끄기 · 관찰한 습관", "11월 28일부터"] });
+    // TV 자리를 모르면 표시는 없고 칸 글만 그대로다
+    expect(reflectionMoments(tv, PLACE).find((m) => m.step === 2)!.marks.map((m) => m.text)).not.toContain("시청 종료");
   });
 
   it("비율은 넘었는데 우연일 확률로 못 지나면 그 숫자가 까닭이다", () => {
