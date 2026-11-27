@@ -51,7 +51,8 @@ export class CupObservation {
     if (open) {
       if (now - open.at > CUP_WINDOW_MS) {
         const id = same(open.cup);
-        if (!open.cleared && cups.some((o) => o.id === id && onTable(o))) send("stayed", open);
+        // 창 끝 시각으로 낸다: 창이 지난 뒤 첫 사진 시각이면 밤 셈(떠난 초 + 300까지)에 들기도 빠지기도 한다
+        if (!open.cleared && cups.some((o) => o.id === id && onTable(o))) send("stayed", open, open.at + CUP_WINDOW_MS);
         this.open = null;
       } else if (open.cleared) {
         if (atTable) { send("missed", open); this.open = null; }
