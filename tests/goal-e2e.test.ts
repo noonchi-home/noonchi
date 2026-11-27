@@ -163,7 +163,7 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
     await pump(() => cleanup().length > 0, "첫 식탁 명령");
     const gone = dash.find((m) => m.type === "brain" && m.event.type === "world_change" && m.event.kind === "person_gone")!;
     expect(gone).toBeDefined();
-    expect(cleanup()[0]).toMatchObject({ text: "식탁으로 가 주세요", kind: "go" });
+    expect(cleanup()[0]).toMatchObject({ text: "식탁으로 이동해 주세요", kind: "go" });
     const confirmed = dash.find(m=>m.type==="goal" && m.goal.confirmed_ms)!;
     expect(cleanup()[0]!._at - confirmed._at).toBeLessThanOrEqual(1000);
     expect(planned()).toBe(1);

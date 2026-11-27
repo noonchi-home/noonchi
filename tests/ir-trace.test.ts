@@ -1,6 +1,6 @@
 // 누가 TV 전원을 바꿨나(사람이 리모컨으로 · 눈치가): 기록 줄 글과 data.by, Agent Trace 「가전 상태 변화 · 사용자가 끔」.
 import { describe, expect, it } from "vitest";
-import { PRESS_LINK_MS, PressLink, powerBy } from "../src/server/home/devices.js";
+import { PRESS_LINK_MS, PressLink, powerBy, pressLogLine } from "../src/server/home/devices.js";
 import { HomeTrace } from "../src/server/home/trace.js";
 import { HistoryDb } from "../src/brain/history/db.js";
 import { deviceRecorder } from "../src/brain/history/recorder.js";
@@ -26,6 +26,16 @@ describe("누가 TV를 껐나", () => {
     expect(link.who("tv_1", stamp(null), 10_001 + PRESS_LINK_MS)).toBeNull();
     expect(link.who("tv_2", stamp(null), 10_500)).toBeNull();
     expect(link.who("tv_1", stamp("tv:4"), 10_500)).toEqual({ by: "noonchi" });
+  });
+
+  it("누름 → 전원 변화 로그는 TV 전원이 켜짐·꺼짐으로 정해진 변화에만 남긴다(누름이 확인을 멈춰 전원이 모름이 된 변화는 아니다)", () => {
+    const who = { by: "resident" as const, pressMs: 1200 };
+    expect(pressLogLine(who, "off", "거실 TV")).toBe("리모컨 누름 → 전원 변화 1200ms: 거실 TV");
+    expect(pressLogLine(who, "on", "거실 TV")).toBe("리모컨 누름 → 전원 변화 1200ms: 거실 TV");
+    expect(pressLogLine({ ...who, pressMs: 0 }, null, "거실 TV")).toBeNull();
+    expect(pressLogLine({ ...who, pressMs: 0 }, undefined, "거실 TV")).toBeNull();
+    expect(pressLogLine({ by: "noonchi" }, "off", "거실 TV")).toBeNull();
+    expect(pressLogLine(null, "off", "거실 TV")).toBeNull();
   });
 
   it("기록 줄은 누가를 싣고 글을 가른다(사용자는 리모컨을 누름, 눈치는 끔·켬)", () => {

@@ -493,7 +493,7 @@ describe("폰 판본(hello)과 옛 탭", () => {
     expect(old.box.slice(1)).toEqual([REFRESH]);
     answers(old.ws);
     old.ws.send(encodeFramePacket({ kind: "engine", width: 4, height: 3 }, JPEG));
-    phone.command({ ...CMD, step: "plan:pam-1:3", text: "싱크대로 가 주세요" });
+    phone.command({ ...CMD, step: "plan:pam-1:3", text: "싱크대로 이동해 주세요" });
     await wait(300);
     expect(got).toMatchObject({ choices: [], said: [], confirmed: [], cancelled: [], answered: [], engine: 1 });
     expect(old.box.slice(1)).toEqual([REFRESH]);
@@ -678,7 +678,7 @@ describe("폰 대화·승인·초점", () => {
     try {
       await act.prepare(); await bridge.prepare(); act.start(); bridge.start();
       const first = await connect(phoneBase, 2);
-      const command: PlannedCommand = { type: "command", id: "p", step: "go", kind: "go", text: "싱크대로 가 주세요",
+      const command: PlannedCommand = { type: "command", id: "p", step: "go", kind: "go", text: "싱크대로 이동해 주세요",
         vision: null, choices: [], target: null, speak: true };
       const got = next(first.ws, m => m.type === "command");
       await emitRobotCommand(act, command);
@@ -698,7 +698,7 @@ describe("폰 대화·승인·초점", () => {
     const { phone, phoneBase } = await talkSetup();
     const first = await connect(phoneBase, 2);
     expect(first.box).toEqual([expect.objectContaining({ type: "status" }), { type: "command_clear" }]);
-    const cmd: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 가 주세요", vision: "식탁까지 2.4m", choices: [{ id: "done", label: "완료" }], target: null, speak: true };
+    const cmd: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", vision: "식탁까지 2.4m", choices: [{ id: "done", label: "완료" }], target: null, speak: true };
     let got = next(first.ws, (m) => m.type === "command");
     phone.command(cmd);
     expect(await got).toEqual(cmd);
@@ -754,7 +754,7 @@ describe("폰 대화·승인·초점", () => {
   it("소리 등급(grade): 실행 추적이 붙인 등급을 그대로 보내고, 없는 명령에는 칸을 만들지 않는다. reply(text, \"safety\")는 safety를 싣는다", async () => {
     const { phone, phoneBase } = await talkSetup();
     const first = await connect(phoneBase, 2);
-    const base: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 가 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
+    const base: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
     const cases: PlannedCommand[] = [
       { ...base, step: "plan:pam-1:12", text: "인덕션을 꺼 주세요", grade: "safety" },
       { ...base, step: "plan:pam-1:7:hand", text: "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" },

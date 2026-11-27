@@ -15,6 +15,8 @@ describe("토픽 표", () => {
       armed_ms: 1, ready_ms: 2, gone_ms: 3, fired_ms: null, plan: null };
     expect(TOPICS["/brain/goal"].body.safeParse({ goal: { ...goal, use: "drinking" } }).success).toBe(true);
     expect(TOPICS["/brain/goal"].body.safeParse({ goal: { ...goal, use: "" } }).success).toBe(false);
+    expect(TOPICS["/brain/goal"].body.safeParse({ goal: { ...goal, next_state: "watching_tv" } }).success).toBe(true);
+    expect(TOPICS["/brain/goal"].body.safeParse({ goal: { ...goal, next_state: "" } }).success).toBe(false);
   });
   it("컵 사건은 act만 보내고, put_away만 by를 받으며 모르는 칸은 받지 않는다", () => {
     const t = TOPICS["/act/cup_observation"];

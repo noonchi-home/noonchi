@@ -392,7 +392,7 @@ export class GoalWatch {
         d.request_rev < Math.max(g.watchRev,g.view.departure_rev!) || d.atMs < g.view.checking_ms! || d.late || d.source === "speech" ||
         !d.world.person_visible || d.memoryVersion !== g.version || !d.fsm.state || d.fsm.state.startsWith(TEMP_STATE) || ["away","unknown",g.pick.state,...(g.pick.use ? [g.pick.use] : [])].includes(d.fsm.state)) return null;
       g.decisionId = d.id;
-      this.set(g,{status:"fired", confirmed_ms:this.o.now(), fired_ms:this.o.now()});
+      this.set(g,{status:"fired", confirmed_ms:this.o.now(), fired_ms:this.o.now(), next_state:d.fsm.state});
       return v.action;
     }
     const state = d.fsm.state;

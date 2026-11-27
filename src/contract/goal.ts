@@ -42,6 +42,8 @@ export interface PendingGoal {
   error?: string;
   /** 다음 활동 관찰 목표(목표 화살표가 자리에 없음에 있음)면 쓰던 상태(마시는 중). 돌아와 그 상태면 확인이 거둔다. */
   use?: string;
+  /** 다음 활동을 확인해 발동했으면(fired) 그 판단의 사람 상태(TV 보는 중): Agent Trace 「사용자 활동 변화」. 없으면 칸이 없다. */
+  next_state?: string;
 }
 
 /** /brain/goal·/brain/goal_changes 몸. */

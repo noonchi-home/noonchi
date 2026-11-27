@@ -40,6 +40,8 @@ export interface TraceTarget {
   /** TV 시청 종료 · 사용자 이동: 저장된 구역·방 이름(place 시청 구역 또는 떠난 방, placeTo 간 방). */
   place?: string;
   placeTo?: string;
+  /** 컵 습관 규칙 id(고정 글 화살표, src/brain/history/cup-rules.ts): 대기 판단·행동 선택 줄의 까닭 글. */
+  cupRule?: "cup_leave_clear" | "cup_after_next";
 }
 
 /** 실행 전 검사 통과 항목: same 판단 뒤에 같은 대상을 다시 봄 · empty 대상 안이 비었음 · free 아무도 들거나 쓰지 않음. */
@@ -69,7 +71,7 @@ export type TraceEvent =
   | "closer" | "top" | "device_tool" | "move" | "pick" | "place" | "work" | "activity_result"
   | "person_left" | "person_changed" | "object_changed" | "device" | "safety" | "guard"
   | "remote_sent" | "remote_pressed"
-  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "watch_end" | "person_moved";
+  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "watch_end" | "person_moved" | "activity_changed";
 export type TraceOutput =
   | "goal_armed" | "goal_planning" | "goal_ready" | "goal_checking" | "goal_fired" | "goal_used" | "goal_dropped" | "check_passed"
   | "model_answer" | "scene_people" | "scene_objects" | "scene_people_objects" | "scene_no_target"
@@ -80,7 +82,7 @@ export type TraceOutput =
   | "guard_busy" | "guard_safety" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
   | "device_ack" | "approval_needed" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
   | "remote_signal_sent" | "remote_key_pressed"
-  | "viewer_left" | "seat_empty" | "screen_on" | "user_off" | "user_on";
+  | "viewer_left" | "seat_empty" | "screen_on" | "user_off" | "user_on" | "goal_confirmed" | "guard_checking";
 
 /** Production producers choose fixed public vocabulary and retain the real correlation keys. */
 export interface TracePort {
