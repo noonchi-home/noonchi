@@ -69,7 +69,9 @@ export function withCupRule(memory: FsmMemory, rule: CupRule | null): FsmMemory 
   const drinking = m.states.find((s) => s.id === "drinking");
   const away = m.states.find((s) => s.id === "away");
   if (!drinking || !away) return m;
-  const at = drinking.next.findIndex((e) => e.on === ASK_ON_DRINKING || e.on === CUP_LEAVE_ON);
+  // 앞 기억(반성 거절 밤의 후보 = 그날 기억)에 있던 떠남 화살표는 버리고 묻기 화살표 자리에 새로 쓴다: 떠남 화살표는 늘 하나
+  drinking.next = drinking.next.filter((e) => e.on !== CUP_LEAVE_ON);
+  const at = drinking.next.findIndex((e) => e.on === ASK_ON_DRINKING);
   const edge = rule === "cup_leave_clear" ? { to: ANY_STATE, on: CUP_LEAVE_ON, action: CLEAR } : { to: "away", on: CUP_LEAVE_ON };
   if (at === -1) drinking.next.unshift(edge); else drinking.next[at] = edge;
   if (rule === "cup_after_next" && !away.next.some((e) => e.on === CUP_NEXT_ON)) away.next.push({ to: ANY_STATE, on: CUP_NEXT_ON, action: CLEAR });
