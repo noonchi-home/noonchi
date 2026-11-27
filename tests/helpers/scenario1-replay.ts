@@ -20,7 +20,8 @@ import { LOOK_HEIGHT_M, locateZone } from "../../src/layout/stations.js";
 import { WORLD_TICK_MS, WorldState } from "../../src/world/index.js";
 import { fsmStep } from "../../src/brain/decision.js";
 import { parsePrediction } from "../../src/brain/pam/answer.js";
-import { LEARNED_FSM_MEMORY } from "../../scripts/learned-memory.js";
+import { AFTER_NEXT_FSM_MEMORY } from "../../scripts/learned-memory.js";
+import type { FsmMemory } from "../../src/brain/decision.js";
 import type { DecisionRecord } from "../../src/contract/events.js";
 import type { DeviceSpec } from "../../src/contract/devices.js";
 import type { WorldView, WorldDevice, WorldObject } from "../../src/contract/world.js";
@@ -159,7 +160,7 @@ export function variantLines(variant: Variant): Line[] {
   for (const r of patch?.rows ?? []) source.push({ ...r, source: patch.source });
   return source;
 }
-function makeBag(bag: Bag, variant: Variant): {
+function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_MEMORY): {
   left: number | null;
   photos: Photo[];
   arrivals: { at: number; value: string; depart?: number }[];
@@ -305,7 +306,7 @@ function makeBag(bag: Bag, variant: Variant): {
     }
     if (r.kind === "pam") {
       const parsed = parsePrediction(JSON.stringify(r.response), tasks, {
-        memory: LEARNED_FSM_MEMORY,
+        memory,
         lastState: "drinking",
       });
       if (!parsed.prediction) throw Error(parsed.errors.join(" "));
@@ -321,7 +322,7 @@ function makeBag(bag: Bag, variant: Variant): {
         status: "valid",
         action: parsed.selected_action,
         prediction: parsed.prediction,
-        fsm: fsmStep(LEARNED_FSM_MEMORY, parsed.prediction),
+        fsm: fsmStep(memory, parsed.prediction),
         memoryVersion: 1,
         world: { objects: [], person_visible: true, yolo_missing: 0, vlm_missing: 0 },
       };
@@ -477,8 +478,10 @@ export async function replayScenario(
   recording?: (v: ReturnType<LiveScenario["judge"]>) => void,
   worldReceived?: (at: number, rev: number, power: string) => void,
   seen?: (s: ReplaySeen) => void,
-  o: { learning?: boolean; rows?: (rows: TraceRow[]) => void } = {},
+  o: { learning?: boolean; memory?: FsmMemory; rows?: (rows: TraceRow[]) => void } = {},
 ): Promise<ScenarioEvent[]> {
+  // 배운 기억: 「사용이 끝난 뒤 정리」(떠난 뒤 다음 활동을 확인한다)
+  const memory = o.memory ?? AFTER_NEXT_FSM_MEMORY;
   const bag = Bag.open(":memory:"),
     trace: ScenarioEvent[] = [];
   const db = HistoryDb.open(":memory:"),
@@ -510,7 +513,7 @@ export async function replayScenario(
   // Agent Trace(rows를 받을 때만): 서버처럼 TV 규칙 근거·가전 도구·가전 상태 변화·계획 명령 줄을 단다
   let homeTrace: HomeTrace | undefined;
   try {
-    const { left, photos, arrivals } = makeBag(bag, variant);
+    const { left, photos, arrivals } = makeBag(bag, variant, memory);
     if (raw[0].learned_discard) db.cupAnswers.seedDemo(raw[0].home);
     await replay({
       bag,
@@ -672,7 +675,7 @@ export async function replayScenario(
           planGapMs: 0,
           offsetMinutes: 0,
           tasks: () => tasks,
-          habit: () => ({ kind: "fsm", state: "drinking", version: 1, memory: LEARNED_FSM_MEMORY }),
+          habit: () => ({ kind: "fsm", state: "drinking", version: 1, memory }),
           meal: () => facts?.meal,
           planner: async (d, _signal, ahead) =>
             new PlanDraft({ ...context(d), ahead }).submit({

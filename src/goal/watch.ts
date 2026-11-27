@@ -19,7 +19,7 @@ import type { GoalDrop, PendingGoal } from "../contract/goal.js";
 import type { ObjClass, WorldObject, WorldView } from "../contract/world.js";
 import { surfacePlace, type PlaneSurface } from "../world/index.js";
 import type { AgentPlan, PlanResult } from "../agent/index.js";
-import { decisionWorld, edgeLearned, goalAhead, seedTrigger, stateOfWorld, type GoalPick } from "../brain/index.js";
+import { cupRuleOf, decisionWorld, edgeLearned, goalAhead, seedTrigger, stateOfWorld, type GoalPick } from "../brain/index.js";
 import { ruleIf } from "../world/labels.js";
 import { GOAL_LOG, GOAL_TEXT } from "../act/labels.js";
 import { emergencyOf } from "../manage/index.js";
@@ -135,7 +135,7 @@ export class GoalWatch {
       const evidence = this.o.meal ? this.o.meal() : null;
       const cup = world.objects.find(x => x.id === objectId);
       let meal: PendingGoal["meal"];
-      if (evidence !== null && pick.action === "컵 치우기") {
+      if (evidence !== null && pick.action === "컵 치우기" && pick.check) {
         const activity = p.facts.activity;
         if (!evidence || evidence.count !== 1 || p.count !== 1 || !evidence.zone || !evidence.dining.includes(evidence.zone) ||
           !activity || !["eating","drinking"].includes(activity.value) || activity.at_ms < (p.since_ms ?? 0) ||
@@ -149,13 +149,15 @@ export class GoalWatch {
       // 묻기 자리를 바꾼 배운 컵 치우기(seed와 같은 트리거)도 사용자가 정한 짧은 꼴
       const learned = edgeLearned(pick.state, { on: pick.on, action: pick.action }) && !seedTrigger(pick.state, pick.on, pick.when);
       const will = TASK_SAY[pick.action]?.will;
-      const text = will ? GOAL_TEXT.armed(ruleIf({ trigger: pick.when ? `${pick.on} ${pick.when}` : pick.on, action: pick.action, learned }), will) : null;
+      const cupRule = cupRuleOf(pick.state, pick);
+      const cond = cupRule ? GOAL_TEXT.cupIf[cupRule] : ruleIf({ trigger: pick.when ? `${pick.on} ${pick.when}` : pick.on, action: pick.action, learned });
+      const text = will ? GOAL_TEXT.armed(cond, will) : null;
       this.goal = {
         pick, version:habit.version, watchRev:null, decisionId:null, ambiguousResident:false, objectId, presence: p.since_ms,
         plan: null, planObject: null, surface: meal?.surface ?? null, job: null,
         view: {
           id, action: pick.action, state: pick.state, trigger: pick.on, object: objectId, cls: h.cls, status: "armed", prep: "waiting", reason: null, text,
-          ...(meal ? {meal} : {}), armed_ms: this.o.now(), ready_ms: null, gone_ms: null, fired_ms: null, plan: null,
+          ...(meal ? {meal} : {}), ...(pick.use ? { use: pick.use } : {}), armed_ms: this.o.now(), ready_ms: null, gone_ms: null, fired_ms: null, plan: null,
         },
       };
       this.publish();
@@ -377,14 +379,14 @@ export class GoalWatch {
     // PAM has already checked this transition. It can confirm the new activity
     // without assigning a competing robot action, including after an away interval.
     const activityEdge = !d.action && d.fsm.action === null && d.fsm.next_index >= 0 &&
-      (d.fsm.from === "away" || d.fsm.from === g.pick.state) &&
+      (d.fsm.from === "away" || d.fsm.from === g.pick.state || d.fsm.from === g.pick.use) &&
       (d.fsm.to === d.fsm.state || d.fsm.to === "*");
     if (!unselected && !(v.meal && (selected || activityEdge))) return null;
     if (v.meal) {
       this.watch(g);
       if (this.goal !== g || g.view.status !== "checking" || g.ambiguousResident || g.watchRev === null || d.request_rev == null ||
         d.request_rev < Math.max(g.watchRev,g.view.departure_rev!) || d.atMs < g.view.checking_ms! || d.late || d.source === "speech" ||
-        !d.world.person_visible || d.memoryVersion !== g.version || !d.fsm.state || ["away","unknown",g.pick.state].includes(d.fsm.state)) return null;
+        !d.world.person_visible || d.memoryVersion !== g.version || !d.fsm.state || ["away","unknown",g.pick.state,...(g.pick.use ? [g.pick.use] : [])].includes(d.fsm.state)) return null;
       g.decisionId = d.id;
       this.set(g,{status:"fired", confirmed_ms:this.o.now(), fired_ms:this.o.now()});
       return v.action;
