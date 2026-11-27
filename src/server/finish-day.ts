@@ -2,16 +2,14 @@
 import { calendarDay, DAY_TEXT, REFLECT_TEXT, type HistoryDb, type ReflectResult } from "../brain/index.js";
 import type { BrainLog } from "../contract/events.js";
 import type { DayView, FinishResult } from "../contract/reflection.js";
-import type { ControlMode } from "../contract/setup.js";
 import { HttpError } from "./routes/kit.js";
 
 type ReflectionEvent = Extract<BrainLog, { type: "reflection" }>;
 
-export interface FinishState { enabled: boolean; mode: ControlMode; closing: boolean; reflecting: boolean; today: string; day: string; busy: boolean }
+export interface FinishState { enabled: boolean; closing: boolean; reflecting: boolean; today: string; day: string; busy: boolean }
 
 export function finishBlock(s: FinishState): { status: 404 | 409; error: string } | null {
   if (!s.enabled) return { status: 404, error: DAY_TEXT.off };
-  if (s.mode === "live") return { status: 409, error: DAY_TEXT.live };
   if (s.closing || s.reflecting) return { status: 409, error: REFLECT_TEXT.running };
   if (s.day !== s.today) return { status: 409, error: DAY_TEXT.notToday(s.today) };
   if (s.busy) return { status: 409, error: DAY_TEXT.busy };
@@ -32,12 +30,13 @@ export function dayBroadcast(o: { view: () => DayView; send: (day: DayView) => v
   return { send, check: () => { if (o.view().today !== sent) send(); } };
 }
 
-/** 진행 중인 일: 열린 계획, 세운·확인 중·떠남 목표, 확인 방문, 답을 기다리는 판단, 습관 방문, 사용자 찾기. */
-export interface BusyState { plan: { status: string } | null; goal: { status: string } | null; checking: boolean; deciding: number; habitVisit: boolean; roomVisit: boolean }
+/** 진행 중인 일: 열린 계획, 세운·확인 중·떠남 목표, 확인 방문, 습관 방문, 사용자 찾기. 답을 기다리는 판단은 넣지 않는다(PAM 1초 주기라 거의 늘 하나가 나가 있다):
+ *  하루 마치기의 멈춤(hold)이 새 판단을 막고, 늦은 답이 만든 계획은 반성 뒤 다시 보는 열린 계획 검사가 잡는다. */
+export interface BusyState { plan: { status: string } | null; goal: { status: string } | null; checking: boolean; habitVisit: boolean; roomVisit: boolean }
 export function busyNow(s: BusyState): boolean {
   const open = s.plan !== null && (s.plan.status === "planned" || s.plan.status === "running");
   const goal = s.goal !== null && (s.goal.status === "armed" || s.goal.status === "checking" || s.goal.status === "fired");
-  return open || goal || s.checking || s.deciding > 0 || s.habitVisit || s.roomVisit;
+  return open || goal || s.checking || s.habitVisit || s.roomVisit;
 }
 
 /** 집 묶음(HomeCore)에서 진행 중인 일을 읽는 칸. */
@@ -45,12 +44,11 @@ export interface BusyCore {
   plans: { current(): { status: string } | null };
   goal: { status: string } | null;
   checkingVisit: unknown;
-  decider?: { inflight(): number } | null;
   habitWatch?: { waiting(): boolean };
   roomWatch?: { isBusy(): boolean };
 }
 export const homeBusy = (c: BusyCore): boolean => busyNow({
-  plan: c.plans.current(), goal: c.goal, checking: c.checkingVisit !== null, deciding: c.decider?.inflight() ?? 0,
+  plan: c.plans.current(), goal: c.goal, checking: c.checkingVisit !== null,
   habitVisit: c.habitWatch?.waiting() ?? false, roomVisit: c.roomWatch?.isBusy() ?? false,
 });
 
@@ -66,7 +64,6 @@ export const reflectBlocked = (s: { reflecting: boolean; closing: string | null;
 
 export interface FinishDeps {
   enabled: boolean;
-  mode: () => ControlMode;
   /** 지금 시스템 날짜(db.dayOf(now)). */
   today: () => string;
   reflecting: () => boolean;
@@ -94,7 +91,7 @@ export function finishDayRunner(d: FinishDeps): FinishRunner {
     // 하루 마치기 중이면 말풍선은 넘긴 뒤에 말한다(「어제 기록으로…」가 맞게)
     onReflection(event) { last = event; if (closing === null) d.speak(event); },
     async run(day) {
-      const blocked = finishBlock({ enabled: d.enabled, mode: d.mode(), closing: closing !== null, reflecting: d.reflecting(), today: d.today(), day, busy: d.busy() });
+      const blocked = finishBlock({ enabled: d.enabled, closing: closing !== null, reflecting: d.reflecting(), today: d.today(), day, busy: d.busy() });
       if (blocked) throw new HttpError(blocked.status, blocked.error);
       closing = day;
       d.hold(true);
