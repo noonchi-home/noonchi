@@ -83,6 +83,8 @@ export interface WorldPerson {
   facts: Partial<Record<Facet, WorldFact>>;
   /** 사람이 든 마지막 VLM 답의 촬영 시각(없으면 null). */
   answered_ms: number | null;
+  /** 발 자리가 든 사람 구역(자리·구역 지도의 구역 id와 저장된 이름). 안 보이거나 구역 밖·경계면 null. 구역 지도를 쓰지 않는 World State면 칸이 없다. */
+  zone?: { id: string; name: string } | null;
   /** 사람이 있던 자리(마지막 발 자리)가 엔진 프레임 화면 안인데 YOLO가 사용자를 이어 못 본 구간: 그 시작 촬영 시각과 그 자리·방.
    *  보거나 자리가 화면 밖이 되면 없다. 안 보임이 된 뒤에도 이어지는 동안 남는다(TV 규칙이 쓴다, src/goal/triggers.ts yoloVacant). */
   vacant?: { since_ms: number; position: [number, number]; room: string | null };

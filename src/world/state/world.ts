@@ -75,6 +75,8 @@ export interface WorldStateOptions {
   fall?: FallConfig;
   /** 트윈의 침대·소파(그 위에 누운 것은 쓰러짐 의심이 아니다). 없으면 없음. */
   rests?: () => RestSpot[];
+  /** 방·평면 점이 든 사람 구역(자리·구역 지도). 있으면 보기의 사람에 zone 칸을 싣는다(Vision 「장소」 칩). */
+  zoneAt?: (room: string | null, p: Plan2) => { id: string; name: string } | null;
 }
 
 /** 잰 크기들의 가운데값(높이·폭 따로, mm까지)과 바닥 가운데: 지금 자리(가까운 바닥 가장자리)에서 그 자리를 잰 카메라 반대쪽(from)으로 반 폭 옮긴 점.
@@ -382,6 +384,7 @@ export class WorldState {
       position: p.position, position_ms: p.positionAt, room: p.room?.id ?? null, room_label: p.room?.label ?? null, near,
       holding: objects.filter((o) => o.status !== "gone" && o.facts.place?.value === POSE_HOLD.object).map((o) => o.id),
       facts: { ...p.facts }, answered_ms: p.answered,
+      ...(core.o.zoneAt ? { zone: p.visible && p.position ? core.o.zoneAt(p.room?.id ?? null, p.position) : null } : {}),
       // 되돌린 뒤(fastBlocked)에는 VLM이 사람을 봤으니 못 본 구간을 내지 않는다
       ...(core.vacantFrom !== null && !core.fastBlocked && p.position ? { vacant: { since_ms: core.vacantFrom, position: p.position, room: p.room?.id ?? null } } : {}),
     };
