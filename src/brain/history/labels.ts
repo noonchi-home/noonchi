@@ -47,7 +47,6 @@ export const REFLECT_TEXT = {
 /** 하루 마치기 글(API 오류·서버 로그, src/server/finish-day.ts). 응답 글에는 모델이 쓴 까닭을 넣지 않는다. */
 export const DAY_TEXT = {
   off: "하루 마치기를 쓸 수 없어요",
-  live: "실제 모드에서는 하루를 마칠 수 없어요",
   busy: "진행 중인 일이 끝난 뒤 하루를 마쳐요",
   notToday: (today: string) => `오늘은 ${today}이에요`,
   empty: "오늘 기록이 없어 하루를 마칠 수 없어요",

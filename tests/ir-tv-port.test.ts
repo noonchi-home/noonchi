@@ -72,6 +72,18 @@ it("전원 단추만 등록된 TV 리모컨도 IrTv 설정이 되고, 끄기는 
   await expect(result).resolves.toMatchObject({ ok: true, outcome: "done" });
 });
 
+it("끄기 뒤 카메라 꺼짐 확인은 8초까지 기다린다(1초 간격 사진 두 장의 VLM 답이 4초를 넘겨도 실패가 아니다)", async () => {
+  const { hub } = await setup();
+  const on = Date.now();
+  hub.observe(id, { power: "on" }, on, { power: { seenAt: on, explicit: true } });
+  const result = hub.command(id, { type: "off" }, "auto-1");
+  await vi.advanceTimersByTimeAsync(6000);
+  const seen = Date.now();
+  hub.observe(id, { power: "off" }, seen, { power: { seenAt: seen, explicit: true } });
+  await expect(result).resolves.toMatchObject({ ok: true, outcome: "done" });
+  expect(hub.powerStamp(id)).toMatchObject({ power: "off", command_id: "auto-1" });
+});
+
 it("사람이 전원 단추를 누르면 전원을 모름으로 되돌린다", async () => {
   const { board, hub } = await setup();
   const result = hub.command(id, { type: "off" }, "auto-1");
