@@ -84,7 +84,7 @@ export function pressMatches(signal: IrSignal, p: BridgePress): boolean {
 export const codeOf = (buttonId: string) => "BTN:" + buttonId;
 export const newId = (prefix: "r" | "b") => `${prefix}_${randomBytes(4).toString("hex")}`;
 
-/** 트윈 TV에 달린 첫 리모컨의 전원 뜻 단추 → IrTv 설정. 확인 시간은 IR_DEFAULTS(켜기 8초·끄기 4초). */
+/** 트윈 TV에 달린 첫 리모컨의 전원 뜻 단추 → IrTv 설정. 확인 시간은 IR_DEFAULTS(켜기 8초·끄기 8초). */
 export function tvConfigOf(file: RemotesFile, devices: readonly { id: string; kind: string }[]): IrConfig | null {
   const tv = file.remotes.find((r) => devices.some((d) => d.id === r.device && d.kind === HOUSEHOLD_KINDS.viewerPower) && r.buttons.some((b) => b.role));
   if (!tv) return null;

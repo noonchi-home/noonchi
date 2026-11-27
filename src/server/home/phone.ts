@@ -159,6 +159,10 @@ export async function startPhone(core: HomeCore): Promise<void> {
   const { env, log, history } = ctx;
   const { home } = twin;
   const appNow = core.app!;
+  // 폰은 늘 듣는다(TV 소리 포함). 기본은 떠 있는 명령·질문·승인의 답으로 맞는 말만 받고 그 밖의 들은 말은 버린다:
+  // 판단 입력(들은 말)·말 요청 에이전트로 보내지 않아 각본에 없는 줄·소리 답·대화 중(talking)이 생기지 않는다(사용자 결정 2026-11-28).
+  // VOICE_REQUESTS=1이면 말로 부탁하기를 쓴다(들은 말 → 판단 입력과 에이전트)
+  const voiceRequests = /^(1|true|on)$/i.test(env.VOICE_REQUESTS?.trim() ?? "");
   const observe = core.pipeline;
   const { engineHeaders } = core;
   // 맞추기 전에도 원뿔이 보이게: 창가 고정 위치 + 폰 방향(추정, 사진에는 쓰지 않음)
@@ -212,7 +216,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
       const tracker = core.tracker;
       const open = tracker?.openCommand();
       const stale = () => {
-        heardSpeech(core, text);
+        if (voiceRequests) heardSpeech(core, text);
         history.write.add("execution", core.nowMs(), EXEC_TEXT.staleAnswer, { subject: open?.planId ?? (at?.kind === "command" ? at.id : PHONE_SESSION) })
           .catch((e: Error) => log(`[경고] 늦은 답 기록을 쓰지 못했어요: ${e.message}`));
         return { handled: true, reply: "" };
@@ -233,6 +237,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
       if (heard.status === "answer") return { handled: true, reply: heard.reply };
       if (heard.status === "stale") return stale();
       if (approval) return byToken();
+      if (!voiceRequests) return { handled: true, reply: "" };
       heardSpeech(core, text);
       return { handled: false };
     },

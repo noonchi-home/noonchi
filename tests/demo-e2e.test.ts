@@ -131,7 +131,7 @@ async function start(o: { scene: Scene; kind?: "day1" | "week"; view?: View; lea
   pam = await startFakePamLlm({ predict: demoPredict, reflect: demoReflect, ...(o.mark ? { mark: o.mark } : {}) });
   srv = await startServer({
     // 옛 시연 장면(묻기·에어컨·코치·물 채우기)은 seed 화살표 행동을 판단이 고르는 길이다: 각본 밖 막음을 끈다
-    env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", HOME_ID: "mokryeon_180b", RUNTIME_DIR: dir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
+    env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", HOME_ID: "mokryeon_180b", RUNTIME_DIR: dir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
       BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1`, ...TZ },
     // 시연 서버처럼 설정 파일(시연 준비가 쓴 setup.json: 집·자동 모드)을 읽는다
     brain: { detector: new ScriptedDetector(() => scene.dets) }, log: () => {}, persistSetup: true,
