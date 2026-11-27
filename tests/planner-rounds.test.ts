@@ -1,6 +1,7 @@
 // 계획 모드 차례 기록(tall e1: 미리 만들기가 「모델 차례 3번 안에 맞는 계획을 내지 못함」만 남겨 차례마다 무엇을 버렸는지 몰랐다),
 // 한 차례에 틀린 단계를 모두 돌려주기(첫 틀린 단계만 돌려주면 단계마다 한 차례씩 써 3차례를 넘긴다), until 모양 오류의 자리.
 // 모델은 같은 주소 자리의 가짜 OpenAI 서버가 도구 호출로 낸다(tests/helpers/planner.ts).
+import { TASKS } from "../src/act/tasks.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Planner, planRoundLine, planRoundText, type PlanRound } from "../src/agent/planner.js";
 import { PLANNER_PROMPT, planInput } from "../src/agent/planInput.js";
@@ -196,9 +197,16 @@ describe("plan1 차례 기록에서 찾은 첫 차례 실수", () => {
 });
 
 
+
 describe("컵 안 보기 단계(서버가 넣음)", () => {
-  it("위에서 보기를 하는 집(topLook)의 컵 치우기 계획은 첫 컵 집기 바로 앞에 컵 안 보기(do, 위에서 비추기, 끝 조건 없음)를 넣고 번호를 다시 매긴다. 미리 만든 계획 다시 내기도 같다", () => {
-    const top = { ...ctx(), topLook: true as const };
+  it("컵 치우기는 위에서 보기를 하는 집이어도 컵 안 보기를 넣지 않는다: 이동 · 들기 · 이동 · 놓기 넷", () => {
+    const r = new PlanDraft({ ...ctx(), topLook: true as const }).submit({ steps: cupSteps(IDS) });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.plan.steps.map((x) => [x.kind, x.command])).toEqual([["go", "식탁으로 이동해 주세요"], ["pick", "컵을 들어 주세요"], ["go", "싱크대로 이동해 주세요"], ["place", "컵을 놓아 주세요"]]);
+    expect(TASKS["컵 치우기"]!.topLook).toBeUndefined();
+  });
+  it("집기 전에 안을 보는 행동(topLook)이면 위에서 보기를 하는 집의 계획은 첫 대상 집기 바로 앞에 안 보기(do, 위에서 비추기, 끝 조건 없음)를 넣고 번호를 다시 매긴다. 미리 만든 계획 다시 내기도 같다", () => {
+    const top = { ...ctx(), task: { ...ctx().task, topLook: true as const }, topLook: true as const };
     const r = new PlanDraft(top).submit({ steps: cupSteps(IDS) });
     if (!r.ok) throw new Error(r.error);
     expect(r.plan.steps.map((x) => [x.id, x.kind, x.label, x.look ?? null])).toEqual([

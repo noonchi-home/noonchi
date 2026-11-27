@@ -2,7 +2,7 @@
 // 설정에서 저장한 시작 자리(식탁 1.5m 앞, 식탁을 봄)가 곧 카메라 자리라 reset → start fixed면 바로 맞춤(출처 video).
 // 그 뒤 250ms마다 같은 epoch·자세·투영으로 pose와 엔진 프레임 → YOLO(대본: 처음 6장 사람+컵, 그 뒤 컵만)·VLM(가짜 OpenAI 호환 서버, 컵은 식탁 위)
 // → World State → PAM(시험용 PAM 자리: 사람이 없고 컵이 남으면 컵 치우기) → 에이전트 계획 모드(가짜 서버 도구 호출) → 승인한 일이라 바로 첫 명령
-// → 「완료」 네 번과 컵 안 확인으로 다섯 단계 → 실행 done. 카메라가 움직이지 않으므로 이동 단계도 「완료」로 넘긴다. 면인 명령 대상(식탁·싱크대)은 윗면 가운데로 온다.
+// → 「완료」 네 번으로 네 단계(컵 안 보기 없음) → 실행 done. 카메라가 움직이지 않으므로 이동 단계도 「완료」로 넘긴다. 면인 명령 대상(식탁·싱크대)은 윗면 가운데로 온다.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,6 @@ import { ScriptedDetector, det } from "./helpers/detectors.js";
 import { startFakePamLlm, type FakePamLlm, pamLlmEnv } from "./helpers/pam.js";
 import { CUP_SCRIPTS, plannerRespond } from "./helpers/planner.js";
 import { openPhone, openWebSocket } from "./helpers/ws.js";
-import { PEEK_TEXT } from "../src/act/labels.js";
 import { INSIDE_VISIBLE } from "../src/world/vocab.js";
 import { useLearnedMemory } from "./helpers/memory.js";
 
@@ -51,7 +50,7 @@ const PITCH = Math.atan2(1.5 - 0.75, 1.5);
 const POSITION: Vec3 = [0, 1.5, 0];
 const ORIENTATION: Quat = [Math.sin(-PITCH / 2), 0, 0, Math.cos(-PITCH / 2)];
 const EPOCH = "video-1";
-const STEPS = ["식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"];
+const STEPS = ["식탁으로 이동해 주세요", "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"];
 
 describe("영상 모드 처음부터 끝까지", () => {
   it("고정 시작 자세는 바로 맞춤(video)이고, 사람이 사라진 뒤에만 컵 치우기 명령이 대상·거리와 함께 오며, 「완료」 네 번이면 실행이 끝난다", async () => {
@@ -157,7 +156,7 @@ describe("영상 모드 처음부터 끝까지", () => {
     const cup = dash.filter((m) => m.type === "world").at(-1)!.world.objects.find((o: Msg) => o.cls === "cup");
     expect(cup).toMatchObject({ surface: TABLE_ID });
 
-    // 3 「완료」 네 번과 컵 안 확인 → 다섯 단계 → 실행 done
+    // 3 「완료」 네 번 → 네 단계 → 실행 done
     const planId = first.id as string;
     for (const [i, text] of STEPS.entries()) {
       await until(() => spoken().some((m) => m.id === planId && m.text === text), text);
@@ -180,7 +179,7 @@ describe("영상 모드 처음부터 끝까지", () => {
     // 싱크볼이 있는 싱크대는 조리대 가운데([5.853, 0.761])가 아니라 싱크볼 가운데([5.86, 0.693])다. 수평 거리는 시작 자리(AR 원점)에서 잰 것과 같다
     const targetOf = (text: string) => spoken().find((m) => m.id === planId && m.text === text)!.target;
     expect(first.target.ar[1]).toBeCloseTo(0.75, 3);
-    for (const text of [STEPS[3]!, STEPS[4]!]) {
+    for (const text of [STEPS[2]!, STEPS[3]!]) {
       const t = targetOf(text);
       expect(t.id).toBe("sink_counter_kitchen");
       expect(t.ar[1]).toBeCloseTo(0.9, 3);
