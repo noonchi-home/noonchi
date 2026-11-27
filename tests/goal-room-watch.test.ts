@@ -174,3 +174,32 @@ describe("컵을 들고 식탁을 떠남",()=>{
     expect(cupCarried(person(),undefined)).toBe(false);
   });
 });
+
+describe("확인 중 사용자를 다시 놓침",()=>{
+  const facts=(over:Partial<TriggerFacts>={}):TriggerFacts=>({trail:[],read:()=>evidence(false,0),mealSeated:evidence(false,0),observes:()=>false,seesNobody:()=>false,...over});
+  // 식탁 → 주방(냉장고 쪽)으로 간 자취: 찾기 자리는 주방 입구
+  const fridgeTrail=[{room:"living",position:[0,1] as [number,number],at_ms:1000},{room:"kitchen",position:[1,5] as [number,number],at_ms:2000}];
+  it("확인 중 찾기 방문 뒤 본 사람을 다시 놓치면 식탁 관찰 자리로 한 번 간다",()=>{
+    const sent:GoalIntent[]=[];
+    const w=new RoomWatch(i=>{sent.push(i);},portals);
+    const checking={id:"goal-1",since:1000,until:301_000};
+    const at=(now:number,personSeen:boolean)=>w.tick({checking,map,facts:facts({trail:fridgeTrail}),rev:1,now,personSeen,cupSeen:true,cupCarried:false});
+    at(5000,false);
+    expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id)).toEqual([map.kitchen_entry]);
+    w.result({id:sent.at(-1)!.id,outcome:"arrived",target_id:map.kitchen_entry!,at_ms:9000,evidence_rev:1} as DirectiveResult);
+    at(10_000,true);
+    at(14_000,false);
+    expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id).at(-1)).toBe(map.meal_watch);
+    at(15_000,false);
+    expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id).filter(id=>id===map.meal_watch)).toHaveLength(1);
+  });
+  it("확인을 시작할 때 보이던 사람이 나가면(찾기 방문 전) 첫 방문은 자취로 고른 자리다",()=>{
+    const sent:GoalIntent[]=[];
+    const w=new RoomWatch(i=>{sent.push(i);},portals);
+    const checking={id:"goal-1",since:1000,until:301_000};
+    const at=(now:number,personSeen:boolean)=>w.tick({checking,map,facts:facts({trail:fridgeTrail}),rev:1,now,personSeen,cupSeen:true,cupCarried:false});
+    at(1500,true);
+    at(5000,false);
+    expect(sent.filter(i=>i.op==="offer").map(i=>i.target_id)).toEqual([map.kitchen_entry]);
+  });
+});
