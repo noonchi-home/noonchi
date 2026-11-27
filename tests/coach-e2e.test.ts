@@ -81,7 +81,8 @@ async function start(o: { scene?: Scene } = {}) {
   mkdirSync(join(runtimeDir, "homes", "mokryeon_180b"), { recursive: true });
   writeFileSync(join(runtimeDir, "homes", "mokryeon_180b", "approvals.json"), JSON.stringify({ always: { [`task:${RAMEN}`]: "2026-11-13T00:00:00.000Z" } }));
   srv = await startServer({
-    env: { HUB: "memory", PORT: "0", HOME_ID: "mokryeon_180b", RUNTIME_DIR: runtimeDir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
+    // 옛 시연 장면(묻기·에어컨·코치·물 채우기)은 seed 화살표 행동을 판단이 고르는 길이다: 각본 밖 막음을 끈다
+    env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", HOME_ID: "mokryeon_180b", RUNTIME_DIR: runtimeDir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
       BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
     brain: { detector: new ScriptedDetector(() => scene.dets) }, log: () => {},
   });
