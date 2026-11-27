@@ -60,14 +60,15 @@ describe("판단 비교", () => {
     expect(leaveCompare(db, null, "2026-11-28").from).toBeNull();
   });
 
-  it("미리 세운 목표가 낸 컵 치우기 판단(화살표 없는 답)도 컵 정리 시작이고, 판단 없이 목표가 확인 중이 되면 다음 활동 관찰이다", () => {
+  it("미리 세운 목표가 낸 컵 치우기 판단(화살표 없는 답)도 컵 정리 시작이고 그 판본의 바로 정리 규칙을 싣는다. 판단 없이 목표가 확인 중이 되면 다음 활동 관찰(사용 뒤 정리 규칙)이다", () => {
     const db = HistoryDb.open(":memory:");
+    const v = db.saveMemory({ kind: "fsm", memory: withCupRule(CUP_FSM_MEMORY, "cup_leave_clear"), day: "2026-11-27", appliesDay: "2026-11-28", source: "synthetic" });
     cup(db, "2026-11-29", "10:00:00", "cup_left");
-    decide(db, "2026-11-29", "10:00:03", "컵 치우기", { fsm: { from: "drinking", to: null, on: null, action: null, next_index: -1, learned: false }, goal: true, action: "컵 치우기", memory_version: 2 });
-    expect(leaveChoice(db, "2026-11-29")).toMatchObject({ first: "clear", version: 2 });
+    decide(db, "2026-11-29", "10:00:03", "컵 치우기", { fsm: { from: "drinking", to: null, on: null, action: null, next_index: -1, learned: false }, goal: true, action: "컵 치우기", memory_version: v });
+    expect(leaveChoice(db, "2026-11-29")).toMatchObject({ first: "clear", rule: "cup_leave_clear", version: v });
     cup(db, "2026-11-30", "10:00:00", "cup_left");
     db.add("goal", at("2026-11-30", "10:00:05"), "다음 활동을 확인해요", { subject: "goal-1", data: { status: "checking", object: "cup_1" } });
-    expect(leaveChoice(db, "2026-11-30")).toMatchObject({ first: "observe", version: null, since_day: null });
+    expect(leaveChoice(db, "2026-11-30")).toMatchObject({ first: "observe", rule: "cup_after_next", version: null, since_day: null });
     expect(leaveChoice(db, "2026-12-01")).toBeNull();
   });
 
