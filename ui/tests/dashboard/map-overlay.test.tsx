@@ -306,6 +306,23 @@ const worldAt0 = () => dashboardTestWorld();
 
 // 시연 의견 5: 트윈은 Agent Trace 줄을 집 안 자리에 그린다(가장 최근 활동 하나)
 describe("트윈 위 트레이스 표시", () => {
+  it("컵 습관 반성의 「사람이 한 일」 순간이면 식탁 · 싱크대 이름표 둘과 그 둘을 잇는 지나온 길 선 하나가 뜬다", () => {
+    const spot = (id: string) => { const a = anchorOf(id)!; return { at: a, px: planToPixel(CAM, [a[0], a[2]], a[1]) }; };
+    const detail = {
+      ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
+      graph: { states: ["drinking", "away"], edges: [] }, after_graph: null, chunks: [], did: [{ action: "컵 치우기", at: "10:00:40", via: "person" }],
+      candidates: [{ state: "drinking", to: "*", action: "컵 치우기" }], dropped: [], learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+      checks: [{ state: "drinking", to: "*", action: "컵 치우기", rule: "cup_leave_clear", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+        moments: [{ day: "2026-11-27", at: "10:00:00", verdict: "followed", action_at: "10:00:40", via: "person", outcome: "put_away" }] }],
+    } satisfies ReflectionDetail;
+    const did = reflectionMoments(detail, { shapes: HOME.shapes, table: spot(TABLE), sink: spot(SINK), tv: null }).find((m) => m.step === 2)!;
+    const frame = { ...twinFrame({ plan: null, eye: null, checks: [], anchor: anchorOf, home: HOME, cam: CAM, world: null, goal: null, trace: [], plans: [] }), rooms: did.rooms, trace: did.marks };
+    const cam = wideCamera(IMAGE, SIZE, focusOf(frame, HOME.shapes), PAD);
+    const { container } = render(<MapOverlay frame={frame} checks={[]} cam={cam} shapes={HOME.shapes} roomSets={[]} image={IMAGE} size={SIZE} engine={null} devices={devices} objects={objects} moveMs={0} blocked={[]} />);
+    expect([...container.querySelectorAll("[data-trace-mark]")].map((t) => t.textContent)).toEqual(["식탁에서 컵을 사용함", "사용한 컵을 싱크대에 놓음"]);
+    expect([...container.querySelectorAll("[data-trace-leg]")].map((l) => l.getAttribute("data-line"))).toEqual(["done"]);
+  });
+
   it("TV 습관 반성의 「사람이 한 일」 순간이면 TV 자리에 「시청 종료」 · 「사용자가 리모컨으로 끔」 이름표가 둘 다 뜬다", () => {
     const tvAt = anchorOf(SINK)!;
     const tv = { at: tvAt, px: planToPixel(CAM, [tvAt[0], tvAt[2]], tvAt[1]) };
