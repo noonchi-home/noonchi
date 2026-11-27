@@ -19,6 +19,7 @@ import { CUP_SCRIPTS, planTurn, plannerRespond } from "./helpers/planner.js";
 import { openPhone, openWebSocket } from "./helpers/ws.js";
 import { alignOnServer } from "./helpers/align.js";
 import { useLearnedMemory } from "./helpers/memory.js";
+import { AFTER_NEXT_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { HistoryDb } from "../src/brain/history/db.js";
 
 type Msg = Record<string, any>;
@@ -83,7 +84,8 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
       : { observation: "사람이 마시는 중", reasoning: "기다린다", task_index: -1 }) });
     const runtimeDir = mkdtempSync(join(tmpdir(), "rt-"));
     // 치우기를 보는 시험은 배운 뒤 기억(합성 3일째부터의 로봇 FSM)으로 돈다. seed 기억이면 떠날 때 묻는다
-    useLearnedMemory(runtimeDir);
+    // 떠난 뒤 다음 활동(TV 시청)을 확인하고 쓰는 목표: 「사용이 끝난 뒤 정리」를 배운 기억
+    useLearnedMemory(runtimeDir, AFTER_NEXT_FSM_MEMORY);
     const history = HistoryDb.open(join(runtimeDir,"noonchi.db"));
     try { history.cupAnswers.seedDemo("mokryeon_180b"); } finally { history.close(); }
     srv = await startServer({
@@ -128,7 +130,7 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
     expect(planned()).toBe(1);
     expect(dash.filter(m=>m.type==="goal").at(-1)!.goal.plan.steps.map((step: Msg)=>step.label)).not.toContain("컵 안 보기");
     expect(spoken()).toEqual([]);
-    expect(dash.some((m) => m.type === "thought" && m.messages.some((t: { text: string }) => t.text === "컵을 두고 자리를 뜨면 컵을 치울게요"))).toBe(true);
+    expect(dash.some((m) => m.type === "thought" && m.messages.some((t: { text: string }) => t.text === "컵을 두고 다른 활동을 시작하면 컵을 치울게요"))).toBe(true);
     expect(dash.filter((m) => m.type === "goal").at(-1)!.goal).toMatchObject({ action: "컵 치우기", object: cup.id, plan: { goal: "컵 치우기" } });
     /** from 뒤에 받은 장면 VLM 요청 사이 간격(ms). */
     const gaps = (from: number) => vlmAt.filter((t) => t >= from).flatMap((t, i, xs) => (i ? [t - xs[i - 1]!] : []));

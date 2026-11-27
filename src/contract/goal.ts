@@ -40,6 +40,8 @@ export interface PendingGoal {
   plan: PlanView | null;
   /** 까닭 글(계획 검사의 첫 틀린 단계와 이유 등): 미리 만들기 실패(prep failed)와 준비한 계획을 버리고 계획 모드로 넘어갈 때(dropped). 없으면 칸이 없다. */
   error?: string;
+  /** 다음 활동 관찰 목표(목표 화살표가 자리에 없음에 있음)면 쓰던 상태(마시는 중). 돌아와 그 상태면 확인이 거둔다. */
+  use?: string;
 }
 
 /** /brain/goal·/brain/goal_changes 몸. */
