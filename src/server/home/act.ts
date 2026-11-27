@@ -298,9 +298,9 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     placed: new Map(core.tracker?.placed() ?? []), ...(task.coach ? { lesson: lessons.get(task.name) } : {}), ...(ahead ? { ahead } : {}),
     // 계획 길은 폰 안내와 같은 이동 가능 점 격자를 따른다(src/layout/walk-grid.ts)
     ...(walk.way() ? { way: walk.way()! } : {}),
-    // 관찰 흐름이 위에서 본 사진으로 컵 안을 본다(topReady·lookContents top): 컵 치우기 계획에 컵 안 보기 단계가 든다
+    // 관찰 흐름이 위에서 본 사진으로 안을 본다(topReady·lookContents top): 집기 전에 안을 보는 행동(TaskSpec.topLook)의 계획에 안 보기 단계가 든다
     topLook: true,
-    discardLeftover: task.topLook && discardLeftover(world),
+    discardLeftover: !!task.topLook && discardLeftover(world),
     // 부름의 목적지는 코드가 사용자 방으로 정한다(계획 모델은 그 목적지로 가는 계획만 낸다)
     ...(task.name === CALL_ACTION ? { call: callDestination(world, core.scene?.stations ?? null, plans.floor(), now()) } : {}),
   });

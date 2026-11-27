@@ -5,7 +5,6 @@ import { expect, it } from "vitest";
 import { MemoryBus, type Envelope, type TopicName } from "../src/bus/index.js";
 import type { WorldStateMsg } from "../src/contract/world.js";
 import { cupSession } from "./helpers/cup-session.js";
-import { cupPos } from "./helpers/top-look.js";
 import { det } from "./helpers/detectors.js";
 
 const fixture = new URL("./fixtures/latency/act.json", import.meta.url);
@@ -33,10 +32,7 @@ it("집 상태에 컵 집기가 들어오면 실제 폰에 다음 명령이 기�
       await pump(() => !!said("식탁으로 이동해 주세요"));
       const first = said("식탁으로 이동해 주세요")!;
       ws.send(JSON.stringify({ type: "answer", id: first.id, step: first.step, choice: "done" }));
-      await pump(() => !!said("컵 안이 보이게 위에서 비춰 주세요"));
-      scene.above = cupPos(dash, "cup_1");
       await pump(() => !!said("컵을 들어 주세요"));
-      scene.above = null;
       scene.cupPlace = "in_hand";
       await pump(() => end > 0);
       expect(start).toBeGreaterThan(0);
