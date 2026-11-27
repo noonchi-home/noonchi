@@ -29,6 +29,7 @@ import type { WorldView, WorldDevice, WorldObject } from "../../src/contract/wor
 import type { Vec2 } from "../../src/contract/layout.js";
 import type { CameraView, SceneObservation } from "../../src/contract/observe.js";
 import { inView } from "../../src/world/place.js";
+import { spotInCameraView } from "../../src/world/state/people.js";
 import { testTracker } from "./tracker-ports.js";
 import {
   OBSERVE, PHONE, VLM_LAG_MIN_MS, VLM_STEP_MS, POSE_MS, WALK_MPS, cameraAt, center, fact, floor, heldCupAt, map, nextVlmCapture, pathBetween, pathLength, personSight, scene, walkMap, walkProblem,
@@ -225,6 +226,11 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
   let lastSig = "";
   const states: { at: number; rev: number; serial: number | null }[] = [];
   const publishState = (at: number) => {
+    // 집 상태 노드처럼 사용자가 안 보이고 마지막 발 자리가 지금 폰 카메라 화면 밖이면 화면 밖(out_of_view, src/world/state/world.ts)이다
+    const { out_of_view: _was, ...person } = world.person;
+    const phone = phoneAt(stops, at - base);
+    const out = !person.visible && !!person.position && !spotInCameraView(cameraAt(phone.position, phone.look), person.position, () => 0);
+    world.person = out ? { ...person, out_of_view: true } : person;
     const sig = JSON.stringify([
       world.objects.map((o) => [o.id, o.status, o.surface, o.surface_part ?? null, o.facts.place?.value ?? null]),
       [world.person.visible, world.person.count, world.person.room, world.person.facts.activity?.value ?? null],
