@@ -9,6 +9,16 @@ import { FAST_GONE_MS, KEYS, PERSON, Part } from "./core.js";
 
 const FIXTURE_CLASSES: ReadonlySet<string> = new Set(KEYS.filter((k) => CLASSES[k].role === "fixture"));
 
+/** 사람 상자가 TV 상자 안에 이만큼 넘게 들면 TV 화면 속 사람이다(그 아래 끝도 TV 아래 끝 위일 때만: 앞에 앉거나 선 사람은 발이 화면 아래로 나온다). */
+const ON_SCREEN_SHARE = 0.9;
+/** TV 화면 속 사람인가(상자 [x, y, w, h]). */
+function onScreen(p: Detection["box"], tv: Detection["box"]): boolean {
+  const w = Math.min(p[0] + p[2], tv[0] + tv[2]) - Math.max(p[0], tv[0]);
+  const h = Math.min(p[1] + p[3], tv[1] + tv[3]) - Math.max(p[1], tv[1]);
+  const area = p[2] * p[3];
+  return w > 0 && h > 0 && area > 0 && (w * h) / area > ON_SCREEN_SHARE && p[1] + p[3] <= tv[1] + tv[3];
+}
+
 /** YOLO 감지 넣기(사람·가전 설비·관절). */
 export class Detections extends Part {
   /** poses: 이 프레임의 관절(YOLO26-pose). 없으면(관절 모델이 없거나 사람이 없어 돌리지 않음) 자세·손에 듦을 보지 않는다.
@@ -26,11 +36,13 @@ export class Detections extends Part {
     const seen = new Set<string>();
     const candidates: { tmp: string; d: Detection }[] = [];
     const eyeRoom = frame.eye ? this.o.roomAt([frame.eye.position[0], frame.eye.position[1]]) : null;
+    const screens = dets.filter((d) => d.label === "tv" && core.accepts(d)).map((d) => d.box);
     dets.forEach((d, i) => {
       const tmp = `d${i + 1}`;
       if (!core.accepts(d)) return;
       if (d.label === "person") {
-        candidates.push({ tmp, d });
+        // TV 화면 속 사람은 사람 감지로 세지 않는다(사람 수 · 여럿 보임)
+        if (!screens.some((tv) => onScreen(d.box, tv))) candidates.push({ tmp, d });
         return;
       }
       if (FIXTURE_CLASSES.has(d.label)) {

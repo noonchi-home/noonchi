@@ -337,7 +337,8 @@ export class GoalWatch {
     if (v.check_until_ms !== undefined && now >= v.check_until_ms) return this.drop("expired");
     if (!cup || cup.status === "gone") return this.drop("took");
     const evidence = this.o.meal?.(), person = world.person;
-    if (person.count > 1 || (evidence?.count ?? 0) > 1) g.ambiguousResident = true;
+    // 같은 사용자인지 모름은 지금 사진 값으로만 정한다: 사진 한 장의 두 사람(TV 화면 속 사람 등)이 목표 끝까지 남지 않게(사용자 결정 2026-11-28)
+    g.ambiguousResident = person.count > 1 || (evidence?.count ?? 0) > 1;
     if (this.o.habit?.()?.version !== g.version) return this.drop("replaced");
     if (cup.cls !== v.cls || putAway(cup,this.o.placed())) return this.drop("moved");
     const held = cup.carried || cup.facts.place?.value === "in_hand";
