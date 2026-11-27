@@ -62,6 +62,8 @@ export interface DeciderOptions {
   emit: (log: BrainLog) => void;
   onDecision?: (d: DecisionRecord) => void;
   interventionFor?: (decision: DecisionRecord, world: WorldView) => Intervention;
+  /** 관찰 학습 중인가(src/server/learning.ts). 참이면 판단·상태·화살표는 남기고 행동(목표 트리거 포함)은 비운다. */
+  learning?: () => boolean;
   /** 화살표 없는 유효한 답(행동 없음)이 미리 세운 목표의 트리거면 그 목표 행동(실행 추적 goal.ts triggerOf), 아니면 null.
    *  있으면 판단 기록·onDecision에 그 행동(goal 표시)으로 낸다: 기록과 실행이 같은 행동을 본다(밤 채택 검사 robotSpans, Codex b5da6c36 P2). */
   goalTrigger?: (d: DecisionRecord) => string | null;
@@ -287,6 +289,7 @@ export class Decider {
   }
 
   private deferred(r: DecisionRecord): boolean {
+    if (this.o.learning?.()) return true;
     return r.source !== "speech" && this.o.interventionFor?.(r, this.o.world.view(this.clock.now())) === "defer_proactive";
   }
 

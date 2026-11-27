@@ -8,7 +8,7 @@ export { habitView } from "./habit.js";
 export { HISTORY_KINDS, HistoryDb, addDays, calendarDay, dayWindow, historyTzMinutes, type DaySkip, type HistoryKind, type StoredPhoto } from "./history/db.js";
 export { policyFor, type HabitContext, type Intervention, type InterventionPreference } from "./history/intervention.js";
 export { learnBeerRules, matchesBeerRule, type BeerEvent, type BeerRule } from "./history/beer-rules.js";
-export { DAY_TEXT, FEEDBACK_TEXT, MODE_TEXT, PHOTO_TEXT, REFLECT_TEXT } from "./history/labels.js";
+export { DAY_TEXT, FEEDBACK_TEXT, LEARNING_TEXT, MODE_TEXT, PHOTO_TEXT, REFLECT_TEXT } from "./history/labels.js";
 export { publicReflection } from "./history/reflection-wire.js";
 export { reflectionDetail } from "./history/reflection-detail.js";
 export { type DeviceNote, attachRecorder, deviceRecorder, recordBrainLog, recordPlan, recordFeedback, topic } from "./history/recorder.js";

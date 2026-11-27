@@ -53,6 +53,8 @@ export interface GoalPorts {
   thought?(text: string, decisionId: string): void;
   log?(line: string): void;
   goalArmMs?: number;
+  /** 관찰 학습 중인가(src/server/learning.ts). 참이면 목표를 세우지 않고 세운 목표는 learning으로 버린다. */
+  learning?(): boolean;
 }
 
 /** 목표를 세워 둘 수 있는 시간(ms)과, 사람이 떠난 뒤 PAM이 그 행동을 고르기를 기다리는 시간(ms),
@@ -106,6 +108,10 @@ export class GoalWatch {
   /** tick·World State 변화마다(쓰는 중 지킴 뒤에) 부른다. */
   update(): void {
     if (this.o.stopped()) return;
+    if (this.o.learning?.()) {
+      if (this.goal) this.drop("learning");
+      return;
+    }
     if (this.goal) this.watch(this.goal);
     if (!this.goal) this.arm();
     if (this.goal) this.preplan(this.goal);

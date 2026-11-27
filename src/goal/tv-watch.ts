@@ -33,7 +33,8 @@ interface Screen {
 export class TvWatch {
   private readonly screens=new Map<string,Screen>();
   private serial=0;
-  constructor(private readonly send:(intent:GoalIntent)=>void) {}
+  /** held: 관찰 학습 중인가(src/server/learning.ts). 참이면 끄기·켜기를 내지 않는다(시청 자리를 보는지는 그대로 세어 VLM 1초 간격은 켜 둔다). */
+  constructor(private readonly send:(intent:GoalIntent)=>void, private readonly o:{held?:()=>boolean} = {}) {}
 
   observe(id:string,stamp:PowerStamp) {
     const screen=this.screens.get(id);
@@ -87,6 +88,7 @@ export class TvWatch {
     if (!s) return;
     if (e.seen && e.photo!==null) s.seenAt=Math.max(s.seenAt ?? -Infinity,e.photo);
     s.seen=s.seenAt!==null && now-s.seenAt<=WATCH_HOLD_MS;
+    if (this.o.held?.()) { if (s.pending) this.withdraw(s); s.attempted=null; return; }
     const want=this.desired(s,e);
     const p=s.pending;
     if (p && (now>=p.offer.until_ms || (want!==p.power && p.successAt===null &&

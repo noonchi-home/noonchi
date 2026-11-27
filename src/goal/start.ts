@@ -43,11 +43,13 @@ export async function startGoalNode(o: {
   dayOf: (ms: number) => string;
   /** 하루 마치기 중: 습관 방문을 미룬다. */
   hold: () => boolean;
+  /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
+  learning: () => boolean;
 }): Promise<GoalNode> {
   let out: Outbox | null = null, mirror: WorldMirror | null = null;
   let evaluateGoals: (() => void) | null = null, evaluateTv: (() => void) | null = null;
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
-  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent));
+  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning });
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
   mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "goal", clock: o.clock, log: o.log,
@@ -79,7 +81,7 @@ export async function startGoalNode(o: {
           cupSeen: !!(checking && cup?.status === "present" && cup.surface === checking.surface &&
             cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand") });
         // 배운 도움 습관의 시각이면 확인하러 간다(확인 중인 목표·실행 중이면 미룬다)
-        habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold(), dayOf: o.dayOf });
+        habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning(), dayOf: o.dayOf });
         o.afterTick?.();
       });
     },
