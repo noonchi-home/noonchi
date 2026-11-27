@@ -13,8 +13,9 @@ import type { WorldChange, WorldView } from "../../contract/world.js";
 import { kindEntry } from "../../devices/kinds.js";
 import type { TvOfferNote } from "../../goal/index.js";
 import type { TvHabitEvent } from "../../contract/tv-habit.js";
-import { TraceJournal } from "../../record/index.js";
-import { FSM_STATE_TEXT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
+import { TRACE_OUTPUT, TraceJournal } from "../../record/index.js";
+import { ACTIVITY_SHORT, FSM_STATE_TEXT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
+import { cupRuleOf } from "../../brain/index.js";
 import { becameKey, deviceText, type PlaneSurface } from "../../world/index.js";
 
 const goalPrep = { waiting: "goal_armed", planning: "goal_planning", ready: "goal_ready", failed: "failed" } satisfies Record<PendingGoal["prep"], TraceOutput>;
@@ -59,13 +60,20 @@ export class HomeTrace extends TraceJournal {
     this.goalMark = mark;
     if (g.reason === "safety" && this.currentSafety) this.safety(this.currentSafety());
     const departure = g.departure_rev === undefined ? undefined : this.frameDepartures.get(g.departure_rev);
-    const observation = g.status === "fired" ? this.event("person_left", { ...refs, evidence: departure?.ref }, "goal_fired", departure?.id) : undefined;
+    // 식사 목표가 다른 활동을 확인함(다음 활동 관찰 뒤 발동): 「사용자 활동 변화 · 식사 → TV 시청」, 그 밖의 발동은 사용자 자리 이탈
+    const confirmed = g.status === "fired" && !!g.meal && !!g.next_state;
+    const observation = confirmed
+      ? this.event("activity_changed", { ...refs, evidence: departure?.ref }, "changed", departure?.id, { personFrom: g.use ?? g.state, personState: g.next_state })
+      : g.status === "fired" ? this.event("person_left", { ...refs, evidence: departure?.ref }, "goal_fired", departure?.id) : undefined;
+    // 다음 활동 관찰 목표(자리에 없음 → 다른 활동 컵 치우기)가 확인을 시작하면 그 첫 선택(⑤ 「컵 사용 종료 여부 미확정 → 사용자의 다음 활동 관찰」)
+    if (g.status === "checking" && cupRuleOf(g.state, { to: null, on: g.trigger, action: g.action }) === "cup_after_next")
+      this.event("wait", refs, "waiting", undefined, { cupRule: "cup_after_next" });
     const target = { action: g.action, destination: g.meal?.surface, ...(g.status === "dropped" && g.reason ? { goalDrop: g.reason } : {}) };
     if (g.status === "armed" && !this.goalAnchors.has(g.id)) {
       const anchor = this.retain("goal", refs, output, target);
       if (anchor) this.goalAnchors.set(g.id, anchor.id);
     } else {
-      this.event("goal", refs, output, g.reason === "safety" ? this.safetyCause : observation?.id, target);
+      this.event("goal", refs, confirmed ? "goal_confirmed" : output, g.reason === "safety" ? this.safetyCause : observation?.id, target);
     }
     if (g.status === "dropped") this.dropAnchor(g.id);
   }
@@ -268,6 +276,13 @@ export class HomeTrace extends TraceJournal {
     // 시청 종료 · 사용자 이동: 저장된 구역·방 이름
     if (event === "watch_end") return target?.place ? { input: target.place } : {};
     if (event === "person_moved") return { ...(target?.place ? { input: target.place } : {}), ...(target?.placeTo ? { output: target.placeTo } : {}) };
+    // 사용자 활동 변화: 짧은 활동 이름(식사 → TV 시청)
+    if (event === "activity_changed") {
+      const from = target?.personFrom ? ACTIVITY_SHORT[target.personFrom] : undefined, to = target?.personState ? ACTIVITY_SHORT[target.personState] : undefined;
+      return { ...(from ? { input: from } : {}), ...(to ? { output: to } : {}) };
+    }
+    // 다음 활동 관찰의 첫 선택
+    if (event === "wait" && target?.cupRule === "cup_after_next") return { input: TRACE_TEXT.cupRule.cup_after_next.input, output: TRACE_TEXT.cupRule.cup_after_next.output };
     if (event === "seat_empty") {
       return { input: target?.by === "yolo" ? TRACE_TEXT.seat.yolo : TRACE_TEXT.seat.photo,
         ...(target?.emptyMs !== undefined ? { output: TRACE_TEXT.seat.empty((target.emptyMs / 1000).toFixed(1)) } : {}) };
@@ -284,16 +299,23 @@ export class HomeTrace extends TraceJournal {
     const task = taskOf(target?.action ?? null)?.name;
     const item = name ?? "물건";
     if (event === "action") {
-      // 화살표가 고른 일: 입력은 그 화살표의 짧은 조건형(사용자가 정한 글), 배운 화살표면 출력에 표시한다
+      // 화살표가 고른 일: 입력은 그 화살표의 까닭 글(컵 습관 규칙이면 그 고정 글, 아니면 사용자가 정한 짧은 조건형), 배운 화살표면 출력에 표시한다
       const rule = target?.personFrom && target.action ? RULE_IF[target.action] : undefined;
-      return { input: rule ?? input, output: task && target?.learned ? `${task} · ${TRACE_TEXT.learned}` : task };
+      const cup = target?.cupRule === "cup_leave_clear" ? TRACE_TEXT.cupRule.cup_leave_clear.input
+        : target?.cupRule === "cup_after_next" ? TRACE_TEXT.cupRule.cup_after_next.clear : undefined;
+      const start = target?.action ? TRACE_TEXT.start[target.action] ?? task : task;
+      return { input: cup ?? rule ?? input, output: start && target?.learned ? `${start} · ${TRACE_TEXT.learned}` : start };
     }
     if (event === "goal" || event === "activity_result") {
       const goal = [task, input].filter(Boolean).join(" · ") || undefined;
       const drop = event === "goal" && target?.goalDrop ? TRACE_TEXT.drop[target.goalDrop](item) : undefined;
-      const first = event === "activity_result" && target?.firstCommandMs !== undefined && said
-        ? `${said} · ${TRACE_TEXT.firstCommand((target.firstCommandMs / 1000).toFixed(1))}` : undefined;
-      return { input: goal, ...(drop ?? first ? { output: drop ?? first } : {}) };
+      // 끝까지 한 활동은 그 행동의 끝 글(컵 정리 완료)
+      const done = event === "activity_result" && said === TRACE_OUTPUT.activity_done && target?.action ? TRACE_TEXT.done[target.action] : undefined;
+      const head = done ?? said;
+      const first = event === "activity_result" && target?.firstCommandMs !== undefined && head
+        ? `${head} · ${TRACE_TEXT.firstCommand((target.firstCommandMs / 1000).toFixed(1))}` : undefined;
+      const out = drop ?? first ?? done;
+      return { input: goal, ...(out ? { output: out } : {}) };
     }
     if (event === "check" && target?.checks?.length && said) {
       return { input, output: [...target.checks.map(check => TRACE_TEXT.check[check](item)), said].join(" · ") };

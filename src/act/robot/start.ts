@@ -642,7 +642,9 @@ export class Starter extends Part {
 
   private traceHold(d: DecisionRecord, text: string): void {
     const output = text === EXEC_TEXT.safetyWait ? "guard_safety" : text === EXEC_TEXT.handling ? "guard_busy"
-      : text === EXEC_TEXT.closerNewer || text === EXEC_TEXT.beforeLeave ? "guard_changed" : null;
+      : text === EXEC_TEXT.closerNewer || text === EXEC_TEXT.beforeLeave ? "guard_changed"
+      // 다음 활동 확인 중 들어온 컵 치우기 답: 확인 전이라 보류(⑤ 냉장고 앞)
+      : text === EXEC_TEXT.goalWait && this.core.goal.current()?.status === "checking" ? "guard_checking" : null;
     if (output) this.o.trace?.event("guard", { decision_id: d.id }, output);
   }
 }
