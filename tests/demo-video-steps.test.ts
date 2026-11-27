@@ -1,0 +1,79 @@
+// 시연 영상 컵 장면(오프닝 · 시나리오 1 ①~⑤)마다 그 장면이 시스템에서 참인지 본다. 합성 기록(녹화 VLM 답을 프레임으로 가리킴)을 진짜 노드로 재생하고,
+// 그 기록 줄을 기록 DB의 그날에 옮겨 쓴 뒤 밤 반성 → 다음 날 기억으로 잇는다(tests/helpers/demo-days.ts). TV · 저녁 장면은 tests/demo-video-tv.test.ts.
+import { describe, expect, it } from "vitest";
+import { replayTraceRows, type ReplayView } from "./helpers/scenario1-replay.js";
+import { daysChain } from "./helpers/demo-days.js";
+import { AFTER_NEXT_FSM_MEMORY } from "../scripts/learned-memory.js";
+import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
+import { withCupRule } from "../src/brain/history/cup-rules.js";
+import { GOAL_LOG } from "../src/act/labels.js";
+
+const LEAVE_CLEAR = withCupRule(CUP_FSM_MEMORY, "cup_leave_clear");
+const cupKinds = (r: ReplayView) => r.cupEvents.map((e) => (e.kind === "put_away" ? `put_away:${e.by}` : e.kind));
+const goalLog = (r: ReplayView) => r.history.filter((h) => h.kind === "goal").map((h) => h.text);
+const drinkingFirst = (m: { states: { id: string; next: unknown[] }[] }) => m.states.find((s) => s.id === "drinking")!.next[0];
+
+describe("오프닝", { timeout: 120_000 }, () => {
+  it("관찰 학습 중 식탁에서 마시면 장소 · 자세 · 하는 일 칸이 나오고 계획 단계 명령은 없다", async () => {
+    const r = await replayTraceRows("carry", { learning: true, memory: CUP_FSM_MEMORY });
+    expect(r.keywords).toContainEqual({ place: "식탁 식사 자리", posture: "앉아 있음", object: null, action: "마시는 중" });
+    expect(r.commands).toEqual([]);
+  });
+  // World State는 폰 눈에서 1.5m(REACH_M) 안이거나 이미 손에 있음인 컵만 손에 든 컵으로 잇는다(src/world/state/sceneobjects.ts liftTarget).
+  // 식탁 관찰 자리에서 컵까지 2.5m라 든 물건 칸 「컵」과 「컵을 들어 마심」이 나오지 않는다
+  it.todo("관찰 학습 중 식탁에서 컵을 들고 마시면 든 물건 「컵」 · 「컵을 들어 마심」");
+});
+
+describe("시나리오 1 컵", { timeout: 600_000 }, () => {
+  it("① 관찰 학습: 사용자가 컵을 들고 가 싱크대에 놓으면 cup_left 다음 put_away resident, 컵 명령 없음", async () => {
+    const r = await replayTraceRows("carry", { learning: true, memory: CUP_FSM_MEMORY });
+    expect(cupKinds(r)).toEqual(["cup_left", "put_away:resident"]);
+    expect(r.commands).toEqual([]);
+  });
+  // 같은 까닭(든 컵을 잇지 않음)으로 cupCarried가 참이 되지 않아 주방 입구 방문이 나가지 않는다
+  it.todo("① 컵을 든 사람이 식탁 구역을 떠나면 폰이 주방 입구로 갔다가 돌아온다");
+
+  it("①×2 → 밤 반성 → 바로 정리 FSM, 검사 2/2", async () => {
+    const c = await daysChain([[{ variant: "carry", learning: true }, { variant: "carry", learning: true }]], CUP_FSM_MEMORY);
+    expect(c.night(0).checks.find((x) => x.rule === "cup_leave_clear")).toMatchObject({ n: 2, k: 2, passed: true });
+    expect(drinkingFirst(c.memoryAfter(0))).toEqual(drinkingFirst(LEAVE_CLEAR));
+  });
+
+  it("② 바로 정리 FSM: 떠나면 확인 없이 식탁 → 집기 → 싱크대 → 놓기, 컵 사건은 cup_left · put_away", async () => {
+    const r = await replayTraceRows("direct", { memory: LEAVE_CLEAR });
+    expect(goalLog(r)).not.toContain(GOAL_LOG.checking);
+    expect(r.commands.map((m) => m.kind)).toEqual(["go", "pick", "go", "place"]);
+    expect(cupKinds(r)).toEqual(["cup_left", "put_away:assistance"]);
+  });
+
+  it("③ 이른 정리 뒤 돌아옴: 폰은 식탁 관찰 자리로 돌아가 있고, 사용자가 식탁에 오면 missed", async () => {
+    const r = await replayTraceRows("early_back", { memory: LEAVE_CLEAR });
+    expect(r.visits.at(-1)).toBe("meal_watch");
+    expect(cupKinds(r)).toEqual(["cup_left", "put_away:assistance", "missed"]);
+  });
+
+  it("⑤ 다음 활동 관찰 FSM: 떠나면 확인 중, 돌아와 마시면 「컵 사용 계속」으로 거두고 컵 명령 없음", async () => {
+    const r = await replayTraceRows("resume", { memory: AFTER_NEXT_FSM_MEMORY });
+    expect(goalLog(r)).toEqual(expect.arrayContaining([GOAL_LOG.checking, GOAL_LOG.dropped(GOAL_LOG.why.resumed)]));
+    expect(cupKinds(r)).toEqual(["cup_left", "reused"]);
+    expect(r.commands).toEqual([]);
+  });
+
+  it("①①│②│③④ 밤마다 반성: ④ 관찰 학습은 컵 명령 없이 reused, 셋째 밤 바로 정리는 떨어지고 다음 활동 관찰 FSM. ⑤ 날과 견주면 첫 선택이 정리 → 관찰", async () => {
+    const c = await daysChain([
+      [{ variant: "carry", learning: true }, { variant: "carry", learning: true }],
+      [{ variant: "direct" }],
+      [{ variant: "early_back" }, { variant: "resume_learn", learning: true }],
+      [{ variant: "resume" }],
+    ], CUP_FSM_MEMORY);
+    expect(c.views[2]![1]!.commands).toEqual([]);
+    expect(cupKinds(c.views[2]![1]!)).toEqual(["cup_left", "reused"]);
+    expect(c.night(2).checks.find((x) => x.rule === "cup_leave_clear")).toMatchObject({ passed: false });
+    expect(c.night(2).checks.find((x) => x.rule === "cup_after_next")).toMatchObject({ passed: true });
+    expect(c.memoryAfter(2)).toEqual(withCupRule(c.memoryAfter(2), "cup_after_next"));
+    expect(drinkingFirst(c.memoryAfter(2))).toMatchObject({ to: "away" });
+    const cmp = c.compare(2, 3);
+    expect([cmp.from?.first, cmp.to?.first]).toEqual(["clear", "observe"]);
+    expect(cmp.added.map((a) => a.outcome)).toEqual(["missed", "reused"]);
+  });
+});
