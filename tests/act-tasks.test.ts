@@ -28,7 +28,8 @@ describe("행동 목록", () => {
       expect(Object.keys(t).sort()).toEqual(["allow", "description", "name", ...more].sort());
       expect(t.allow.kinds.length).toBeGreaterThan(0);
     }
-    expect(TASKS["컵 치우기"]!.topLook).toBe(true);
+    // 컵 치우기는 컵 안을 보지 않는다
+    expect(TASKS["컵 치우기"]!.topLook).toBeUndefined();
     expect(TASKS["컵 치우기"]!.allow.kinds).toEqual(["go", "pick", "place"]);
     expect(TASKS["사용자에게 물어보기"]!.allow).toEqual({ kinds: ["ask", "say"], need: ["ask"] });
     expect(TASKS["컵 치우기"]!.allow.need).toEqual(["go", "pick", "place"]);
