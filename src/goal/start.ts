@@ -7,7 +7,7 @@ import type { Bus, BusNode, Clock, Outbox } from "../bus/index.js";
 import type { StationMap } from "../contract/stations.js";
 import { startWorldMirror, type WorldMirror } from "../world/index.js";
 import { goalRoutes } from "./node.js";
-import { RoomWatch, type CheckingVisit } from "./room-watch.js";
+import { RoomWatch, cupCarried, type CheckingVisit } from "./room-watch.js";
 import type { GoalTriggers, TriggerFacts } from "./triggers.js";
 import { TvWatch, viewerAt } from "./tv-watch.js";
 import { HabitWatch } from "./habit-watch.js";
@@ -79,7 +79,8 @@ export async function startGoalNode(o: {
           personSeen: view.person.visible || !!(checking && view.household_photo?.proof &&
             view.household_photo.at_ms >= checking.since && view.household_photo.proof.person_count > 0),
           cupSeen: !!(checking && cup?.status === "present" && cup.surface === checking.surface &&
-            cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand") });
+            cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand"),
+          cupCarried: cupCarried(view.person, goalFacts.meal) });
         // 배운 도움 습관의 시각이면 확인하러 간다(확인 중인 목표·실행 중이면 미룬다)
         habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning(), dayOf: o.dayOf });
         o.afterTick?.();
