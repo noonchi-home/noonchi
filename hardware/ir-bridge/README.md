@@ -22,13 +22,13 @@ The settings are stored per home in `<runtime>/homes/<home>/remotes.json`: the c
 
 ## TV power
 
-The TV's remote buttons with the meanings on, off or power drive TV power in live mode. A dedicated on or off key is sent even when the current state is unknown. A single power key needs a recent power reading from a light sensor, which this kit lacks, so use dedicated keys or the TV relay below. After a send, explicit and fresh camera evidence of the screen confirms the result within 8 seconds for on and 4 seconds for off. A press of a learned power key on the original remote clears the automation's ownership of the TV. The board's own transmission is ignored for 0.6 seconds after each send.
+The TV's remote buttons with the meanings on, off or power drive TV power in live mode. Turn off sends the dedicated off key, and turn on sends the dedicated on key. When the remote has no dedicated key, the registered power key is sent instead, so any brand of TV works without a light sensor. When fresh camera or sensor evidence already shows the requested state, nothing is sent and the command is done, so a power key never switches an off TV back on. When neither key is registered, the command is refused with **등록한 TV 전원 단추가 없어요.** After a send, explicit and fresh camera evidence of the screen confirms the result within 8 seconds for on and 4 seconds for off. A press of a learned power key on the original remote clears the automation's ownership of the TV. The board's own transmission is ignored for 0.6 seconds after each send.
 
 Other appliances use their remote's on and off keys for turn on and turn off when they have no ThinQ link. The result cannot be read back. Other buttons, such as volume or air conditioner settings, are available to the agent by name.
 
-## Without a light sensor: use the TV relay
+## TV relay
 
-An IR kit without a light sensor runs through the TV relay (`tvrelay`) on a laptop next to the TV. The relay sends IR through its Arduino and reads power from the TV's Wi-Fi response (LG NetCast port 8080), including power changed with the original remote. The relay code and its Arduino sketch are in the experiment repository: `noonchi-home/experiment`, `jihoon/2026-11-24_lg-tv-infrared-relay/code/tvrelay/`. Pairing, learning and serving are described in that folder's README.
+The TV relay (`tvrelay`) runs on a laptop next to the TV and is optional. The relay sends IR through its Arduino and reads power from the TV's Wi-Fi response (LG NetCast port 8080), including power changed with the original remote. The relay code and its Arduino sketch are in the experiment repository: `noonchi-home/experiment`, `jihoon/2026-11-24_lg-tv-infrared-relay/code/tvrelay/`. Pairing, learning and serving are described in that folder's README.
 
 1. Start the relay with a token of at least 16 characters and keep it reachable over Tailscale.
 2. In Noonchi's `.env`, set `TV_RELAY_URL` (an `https` URL, or `http` with the relay's Tailscale IP), `TV_RELAY_TOKEN` (the relay's token) and `TV_RELAY_DEVICE` (the TV's twin ID). Do not learn TV power keys in `remotes.json` for the same TV. Startup stops when both are set.
