@@ -94,7 +94,7 @@ describe("HOME_ID로 고른 집: 폰 말 → 배치 보정 → 초점", () => {
   it("폰이 '냉장고 위치 여기로 맞춰줘'라고 하면 조준점으로 옮기고, 대시보드에 layout·초점, 폰에 답·초점이 간다", async () => {
     const { studio, runtime } = studioFixture();
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", ...llm.env, TWIN_STUDIO_DIR: studio, HOME_ID: "oneroom", RUNTIME_DIR: runtime, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", FOCUS: "1" },
+      env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", ...llm.env, TWIN_STUDIO_DIR: studio, HOME_ID: "oneroom", RUNTIME_DIR: runtime, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", FOCUS: "1" },
       log: () => {},
     });
     const health = (await (await fetchRetry(`${srv.url}/api/health`)).json()) as Msg;
@@ -140,7 +140,7 @@ describe("HOME_ID로 고른 집: 폰 말 → 배치 보정 → 초점", () => {
 
   it("FOCUS가 없으면(기본) 초점을 대시보드에도 폰에도 보내지 않는다", async () => {
     const { studio, runtime } = studioFixture();
-    srv = await startServer({ env: { HUB: "memory", PORT: "0", ...llm.env, TWIN_STUDIO_DIR: studio, HOME_ID: "oneroom", RUNTIME_DIR: runtime, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1" }, log: () => {} });
+    srv = await startServer({ env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", ...llm.env, TWIN_STUDIO_DIR: studio, HOME_ID: "oneroom", RUNTIME_DIR: runtime, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1" }, log: () => {} });
     const dash = await listen(`${srv.url.replace(/^http/, "ws")}/events`);
     const phoneUrl = new URL(srv.phoneUrls[0]!);
     const phone = await listen(`ws://${phoneUrl.host}/phone/events`);

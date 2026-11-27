@@ -64,7 +64,7 @@ async function home(extra: Record<string, string>, contacts?: unknown) {
     writeFileSync(join(runtime, "homes", "oneroom", "contacts.json"), JSON.stringify(contacts));
   }
   srv = await startServer({
-    env: { HUB: "memory", PORT: "0", ...llm.env, HOME_ID: "oneroom", RUNTIME_DIR: runtime, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", ...extra },
+    env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", ...llm.env, HOME_ID: "oneroom", RUNTIME_DIR: runtime, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", ...extra },
     log: () => {},
   });
   const dash = await listen(`${srv.url.replace(/^http/, "ws")}/events`);

@@ -218,15 +218,28 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     await s.decide({...d, goal:true, action:"컵 치우기"});
     expect(s.commands()[0]?.text).toBe("식탁으로 가 주세요");
   });
-  it("같은 사람인지 알 수 없으면 복귀나 TV 시청으로 보지 않고 처음 기한까지 기다린다", async () => {
+  it("사람이 둘로 세인 사진에서는 복귀나 TV 시청으로 보지 않고, 한 사람 사진이 오면 다시 본다(그 사진 값으로만 정한다)", async () => {
     const {s,evidence} = await setup();
     const until = s.goals.at(-1)?.check_until_ms;
     s.person({act:"drinking"});
     Object.assign(evidence,{count:2,zone:"dining"});
     s.tick();
+    expect(s.goals.at(-1)).toMatchObject({status:"checking",check_until_ms:until});
     Object.assign(evidence,{count:1,zone:"dining"});
     s.tick();
-    expect(s.goals.at(-1)).toMatchObject({status:"checking",check_until_ms:until});
+    expect(s.goals.at(-1)?.reason).toBe("resumed");
+  });
+  it("두 사람 사진 뒤 소파에서 한 사람이 TV를 보는 사진이 오면 시청 근거로 목표를 발동한다", async () => {
+    const {s,evidence} = await setup();
+    s.person({act:"watching_tv"});
+    Object.assign(evidence,{count:2,zone:"sofa",watching:true,rev:12});
+    s.tick();
+    const d = { ...pam("pam-watch", 2, s.clock.t, null, true), request_rev: 13,
+      fsm: { state: "watching_tv", from: null, to: null, next_index: -1, on: null, when: null, action: null, learned:false } };
+    expect(s.t.goalTrigger({...d, request_rev: 12})).toBeNull();
+    Object.assign(evidence,{count:1,rev:13});
+    s.tick();
+    expect(s.t.goalTrigger(d)).toBe("컵 치우기");
   });
   it("준비안 재검사 실패 후에는 확인한 그 컵으로만 새 계획을 만든다", async () => {
     let count = 0;
