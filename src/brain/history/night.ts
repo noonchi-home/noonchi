@@ -13,6 +13,7 @@ import { LEARNED_ACTIONS, TASKS } from "../../act/tasks.js";
 import type { BrainLog, PamUsage } from "../../contract/events.js";
 import type { CheckMoment, HabitRuleId } from "../../contract/reflection.js";
 import { CUP_LEAVE_ON, CUP_NEXT_ON, cupChecks, secOfDay, withCupRule, type CupDay } from "./cup-rules.js";
+import { TV_END_ON, TV_OFF_HABIT, tvCheck, withTvRule, type TvDay } from "./tv-rules.js";
 import type { CandidateFsm } from "../../contract/pam.js";
 import { CUP_FSM_MEMORY, ContractError, MAX_REFLECT_TEXT, validateMemory, type FsmMemory } from "../decision.js";
 import { candidateText, type PamClient } from "../pam/index.js";
@@ -273,6 +274,8 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
     const today = cur.memory as FsmMemory;
     // 컵 사건(src/goal/cup.ts)이 기록 창에 있으면 컵 습관은 코드가 센다: 반성 LLM의 컵 치우기 후보는 셈에서 빼고(D1), 반성 답이 거절이어도 그 습관은 저장한다
     const cupEvents = db.cupEvents(addDays(day, -((o.windowDays ?? 30) - 1)), day);
+    // TV 시청 종료(src/goal/tv-habit.ts)도 코드가 센다: 사용자가 리모컨으로 끈 기록(기록 줄 data.by)과 함께. 반성 답이 거절이어도 그 습관은 저장한다
+    const tvEvents = db.tvHabitEvents(addDays(day, -((o.windowDays ?? 30) - 1)), day);
     let rejected: string | null = null;
     // 반성 입력 기억: 지금까지의 후보 FSM(지난 밤 후보 판본, 없으면 그날 로봇 FSM을 후보 모양으로)
     const input = (db.candidatesFor(day)?.memory as CandidateFsm | undefined) ?? candidateFsmOf(today);
@@ -346,7 +349,7 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
     if (o.signal?.aborted) return cancelled();
     if (got.why !== null) got = await attempt([feedback, REFLECT_TEXT.retry(headWithin(got.why, RETRY_WHY_MAX))].filter(Boolean).join("\n"));
     if (o.signal?.aborted) return cancelled();
-    if (got.candidates === null && !cupEvents.length) {
+    if (got.candidates === null && !cupEvents.length && !tvEvents.length) {
       await done(false, REFLECT_TEXT.rejected(got.why!), null, null, { rejected: got.why });
       return fail(got.why!);
     }
@@ -428,6 +431,21 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
       moments: c.moments.map((m) => ({ day: m.day, at: hmsOfSec(m.at), verdict: m.verdict, action_at: m.action_at === null ? null : hmsOfSec(m.action_at), via: m.via, ...(m.outcome ? { outcome: m.outcome } : {}) })),
     })));
     let passed = new Set(checks.filter((c) => c.passed).map((c) => adoptKey(c.state, c.action, { on: c.on, ...(c.when ? { when: c.when } : {}) })));
+    // TV 습관 검사(코드 셈, 배우는 행동 후보가 아니라 위 passed에 넣지 않는다): 날마다 그날 시청 종료와 TV 꺼짐(누가 껐나)
+    const tvDays: TvDay[] = days.flatMap((d) => {
+      const dl = linesOf(d);
+      const ends = tvEvents.filter((e) => db.dayOf(e.atMs) === d).map((e) => secOfDay(e.atMs, db.offsetMinutes));
+      const offs = db.list({ day: d, kinds: ["device"], limit: Number.MAX_SAFE_INTEGER }).flatMap((r) => {
+        const data = r.data as { attr?: string; to?: unknown; by?: "resident" | "noonchi" } | null;
+        return data?.attr === "power" && data.to === "off" && data.by ? [{ sec: secOfDay(r.at_ms, db.offsetMinutes), by: data.by }] : [];
+      });
+      if (!dl.length || (!ends.length && !offs.length)) return [];
+      const times = dl.map((l) => clock(l.time, "time"));
+      return [{ day: d, start: times[0]!, end: times.at(-1)! + 1, ends, offs }];
+    });
+    const tv = tvDays.some((d) => d.ends.length) ? tvCheck(tvDays) : null;
+    if (tv) checks.push({ ...tv, state: "watching_tv", action: TV_OFF_HABIT, to: "away", on: TV_END_ON, when: null,
+      moments: tv.moments.map((m) => ({ day: m.day, at: hmsOfSec(m.at), verdict: m.verdict, action_at: m.action_at === null ? null : hmsOfSec(m.action_at), via: m.via })) });
     // 5) 로봇 FSM(seed 화살표 + 통과한 배우는 행동 후보) → 습관 거르기(배운 화살표만 뺄 수 있음) → 코드 검사
     let robot = adoptedFsm(candidates, passed, CUP_FSM_MEMORY);
     let filtered: HabitRuleNote[] = [];
@@ -445,6 +463,7 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
       filtered = out.notes;
     }
     robot = withCupRule(robot, cup?.rule ?? null);
+    robot = withTvRule(robot, tv?.passed ?? false);
     // 도움 습관(src/brain/history/routines.ts): 지난 기록 창의 help 줄에서 매일 비슷한 시각의 같은 부탁을 찾아 공부하는 중 화살표로 더한다
     {
       const win = dayWindow(db, day, o.windowDays ?? 30);
@@ -460,6 +479,7 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
     const passedList = checks.filter((c) => passed.has(adoptKey(c.state, c.action, { on: c.on, ...(c.when ? { when: c.when } : {}) })))
       .map((c) => ({ state: c.state, action: c.action, on: c.on, ...(c.when ? { when: c.when } : {}) }));
     if (cup?.rule) passedList.push(cup.rule === "cup_leave_clear" ? { state: "drinking", action: CUP_ACTION, on: CUP_LEAVE_ON } : { state: "away", action: CUP_ACTION, on: CUP_NEXT_ON });
+    if (tv?.passed) passedList.push({ state: "watching_tv", action: TV_OFF_HABIT, on: TV_END_ON });
     // 저장 바로 전에도 끊겼는지 본다(끊긴 반성은 날 고정·새 판본·성공 기록을 남기지 않는다)
     if (o.signal?.aborted) return cancelled();
     // 6) 저장: 끝난 반성만 그날 판본을 고정하고(판본이 없으면 seed를 저장), 로봇·후보 판본과 반성 기록을 한 트랜잭션으로
@@ -480,6 +500,8 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
       const at = hmsOfSec(e.sec);
       if (e.kind === "put_away" && e.by === "resident" && !did.some((x) => x.action === CUP_ACTION && x.at === at)) did.push({ action: CUP_ACTION, at, via: "person" });
     }
+    // 그날 사용자가 리모컨으로 끈 TV(시청 종료 셈의 행동)
+    for (const o of tvDays.find((t) => t.day === day)?.offs ?? []) if (o.by === "resident") did.push({ action: TV_OFF_HABIT, at: hmsOfSec(o.sec), via: "person" });
     did.sort((a, b) => a.at.localeCompare(b.at));
     const found = { learned, active, dropped, rejected, chunks: chunks ? chunkFacts(db, day, chunks) : [], did, ...(checks.length ? { checks } : {}), ...(beer.tvOn ? { beer } : {}) };
     const used = usage ? { usage } : {};
