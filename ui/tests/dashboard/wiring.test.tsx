@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { DeviceView, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import { Dashboard } from "../../src/dashboard/Dashboard";
-import { clockText } from "../../src/dashboard/clock";
 import run from "../../src/dashboard/fake-run.json";
 import { EMPTY_DASH, reduceDash } from "../../src/dashboard/data";
 import { timelineLast } from "../../src/dashboard/timeline";
@@ -158,21 +157,17 @@ describe("대시보드 자료 연결", () => {
     expect(within(dialog).getByRole("list", { name: "허브 상태" })).toBeInTheDocument();
   });
 
-  it("다시 연결되면(hello) health를 다시 받아 날짜·시간 칩이 새 서버 기록 시간대를 쓴다(서버를 다른 시간대로 다시 띄운 때)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      const at = Date.UTC(2026, 10, 16, 16, 30, 0);
-      vi.setSystemTime(at);
-      const health = stubServer(false);
-      health.tz_minutes = 540;
-      render(<Dashboard />);
-      await waitFor(() => expect(FakeSocket.last).not.toBeNull());
-      await waitFor(() => expect(document.querySelector("[data-clock]")).toHaveTextContent(clockText(at, 540)));
-      act(() => FakeSocket.last!.onopen?.());
-      health.tz_minutes = 0;
-      send([{ type: "hello", devices: 2, provider: null, hub: "memory", home: "h" }]);
-      await waitFor(() => expect(document.querySelector("[data-clock]")).toHaveTextContent(clockText(at, 0)));
-    } finally { vi.useRealTimers(); }
+  it("다시 연결되면(hello) health를 다시 받는다(서버를 다른 설정으로 다시 띄운 때). 트윈 칸에는 날짜·시간 칩이 없다", async () => {
+    stubServer(false);
+    render(<Dashboard />);
+    await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+    const healths = () => vi.mocked(fetch).mock.calls.filter((c) => c[0] === "/api/health").length;
+    await waitFor(() => expect(healths()).toBeGreaterThan(0));
+    const before = healths();
+    act(() => FakeSocket.last!.onopen?.());
+    send([{ type: "hello", devices: 2, provider: null, hub: "memory", home: "h" }]);
+    await waitFor(() => expect(healths()).toBe(before + 1));
+    expect(document.querySelector("[data-clock]")).toBeNull();
   });
 
   it("폰 서버가 꺼져 있으면(health.eye false) 대시보드 폰 칸은 연결 QR이다", async () => {
@@ -229,6 +224,78 @@ describe("대시보드 자료 연결", () => {
     expect(document.querySelector("[data-check=lock]")).toBeNull();
     expect(document.body.textContent).not.toContain("승인");
     expect(document.querySelector('[aria-label*="승인"]')).toBeNull();
+  });
+
+  describe("하루 마치기", () => {
+    const DAY = { today: "2026-11-27", real_today: "2026-11-27", shift: 0, finish: true, closing: false };
+    /** /api/day/finish 응답을 시험이 정할 때까지 붙잡는다. */
+    function holdFinish(served: typeof DAY | null = null) {
+      const base = vi.mocked(fetch).getMockImplementation()!;
+      let answer: (r: Response) => void = () => {};
+      const bodies: unknown[] = [];
+      vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) => {
+        if (path === "/api/day" && served) return Response.json({ ok: true, ...served });
+        if (path !== "/api/day/finish") return base(path, init);
+        bodies.push(JSON.parse(String(init?.body)));
+        return new Promise<Response>((ok) => { answer = ok; });
+      });
+      return { bodies, answer: (status: number) => act(async () => { answer(new Response(JSON.stringify({ ok: false, error: "막힘" }), { status })); await Promise.resolve(); }) };
+    }
+    async function finishFromSettings() {
+      fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
+      const dialog = await screen.findByRole("dialog", { name: "설정" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "하루 마치기" }));
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "하루를 마칠까요?" })).getByRole("button", { name: "하루 마치기" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "설정" })).toBeNull());
+    }
+
+    it("확인하면 설정 창을 닫고 오늘 날짜로 부른다. 반성 전에 막히면(closing을 못 받은 409) 설정 창을 다시 열어 실패 줄을 보인다", async () => {
+      await mount(false);
+      send([{ type: "day", day: DAY }]);
+      const finish = holdFinish();
+      await finishFromSettings();
+      expect(finish.bodies).toEqual([{ day: "2026-11-27" }]);
+      await finish.answer(409);
+      const dialog = await screen.findByRole("dialog", { name: "설정" });
+      expect(within(dialog).getByText("11월 27일 (금) · 하루를 마치지 못했어요")).toBeInTheDocument();
+    });
+
+    it("오늘이 아니라고 막히면(409) 서버의 날짜(GET /api/day)를 다시 받아 날짜 줄을 고친다(켜 둔 채 자정이 지난 때)", async () => {
+      await mount(false);
+      send([{ type: "day", day: DAY }]);
+      const finish = holdFinish({ ...DAY, today: "2026-11-28", real_today: "2026-11-28" });
+      await finishFromSettings();
+      await finish.answer(409);
+      const dialog = await screen.findByRole("dialog", { name: "설정" });
+      await waitFor(() => expect(within(dialog).getByText("11월 28일 (토) · 하루를 마치지 못했어요")).toBeInTheDocument());
+    });
+
+    it("반성 보기가 도는 동안(넘긴 뒤 재생 중) 설정 창의 날짜 줄은 누른 날 · 밤 반성 중이고 단추가 꺼진다", async () => {
+      await mount(false);
+      const failed = { ok: true, day: "2026-11-27", state: "failed", rejected: false, at_ms: 1, before: null, after: null, graph: { states: ["drinking"], edges: [] }, after_graph: null,
+        chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null, window_s: 300, rate_min: 0.75, alpha: 0.001 };
+      const base = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) => (path === "/api/reflection/2026-11-27" ? Response.json(failed) : base(path as string, init)));
+      send([{ type: "day", day: DAY }, { type: "day", day: { ...DAY, closing: true } }]);
+      send([{ type: "day", day: { ...DAY, today: "2026-11-28", shift: 1 } }]);
+      await waitFor(() => expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toContain("FSM 바뀜"));
+      fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
+      const dialog = await screen.findByRole("dialog", { name: "설정" });
+      expect(within(dialog).getByText("11월 27일 (금) · 밤 반성 중")).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "하루 마치기" })).toBeDisabled();
+    });
+
+    it("반성이 시작된 뒤(closing을 받은 뒤) 실패하면 설정 창을 다시 열지 않는다", async () => {
+      await mount(false);
+      send([{ type: "day", day: DAY }]);
+      const finish = holdFinish();
+      await finishFromSettings();
+      send([{ type: "day", day: { ...DAY, closing: true } }]);
+      send([{ type: "day", day: DAY }]);
+      await finish.answer(502);
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 20)); });
+      expect(screen.queryByRole("dialog", { name: "설정" })).toBeNull();
+    });
   });
 });
 

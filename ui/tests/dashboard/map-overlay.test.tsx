@@ -3,14 +3,15 @@
 // 계획 길(지나온 길·지금 구간·남은 길)과 단계 번호(①②③④, 지금 단계 brand·끝난 단계 흐림)·지금 단계 이름표·사람 이름표를 그린다(2026-11-18 사용자 결정).
 // 목적지 고리는 그리지 않는다(지금 단계 번호가 그 자리다). 확인한 것 점은 그린다. 목표 글은 트윈에 없다.
 import { act, render, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 import type { DeviceView, EyeEvent, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import type { TraceEvent, TraceRefs, TraceRow } from "../../../src/contract/trace.ts";
 import type { WorldView } from "../../../src/contract/world.ts";
 import { TraceJournal } from "../../../src/record/trace.ts";
 import run from "../../src/dashboard/fake-run.json";
 import type { Check } from "../../src/dashboard/checks/checks";
-import { coverScale, focusOf, livedOf, toScreen, wideCamera } from "../../src/dashboard/camera";
+import { atLeast, boundsOf, coverScale, focusOf, livedOf, MIN_WATCH, REFLECT_ZOOM, toScreen, wholeOf, wideCamera } from "../../src/dashboard/camera";
+import { REFLECT_CAMERA_MS } from "../../src/dashboard/motion";
 import { Dashboard } from "../../src/dashboard/Dashboard";
 import { roomSetsOf, twinFrame } from "../../src/dashboard/frame";
 import { MapOverlay, PRE_FADE } from "../../src/dashboard/MapOverlay";
@@ -19,9 +20,13 @@ import type { GoalMarkInput } from "../../src/dashboard/plan-marks";
 import { PreDrawing } from "../../src/dashboard/motion";
 import { TwinEngine } from "../../src/twin/3d/engine";
 import { plateTransform, type MapCamera } from "../../src/twin/3d/view";
-import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK } from "./cup-run";
+import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
+import { planToPixel } from "../../src/twin";
+import { MIN_FOCUS } from "../../src/dashboard/camera";
 
 const SIZE = { width: 1320, height: 1020 };
+// 반성 확대 상한: 지금 값(1.3)은 라이브 상한과 같아 이 집에서는 차이가 보이지 않는다. 이 파일만 더 당기는 값으로 바꿔 대시보드가 그 값을 쓰는지 본다
+vi.mock("../../src/dashboard/camera", async (orig) => ({ ...(await orig<typeof import("../../src/dashboard/camera")>()), REFLECT_ZOOM: { maxZoom: 6, maxScale: 2.3 } }));
 const PAD = { top: 80, right: 40, bottom: 140, left: 40 };
 const FRIDGE = "fridge_bbc363a3";
 const fridge: DeviceView = {
@@ -513,4 +518,118 @@ describe("대시보드 구운 트윈 위 표시", () => {
     await waitFor(() => expect(container.querySelector(`[data-row="${row}"][data-on-twin]`)).not.toBeNull());
     expect(container.querySelector(`[data-row="${row}"] [data-twin-dot]`)).toHaveAttribute("data-variant", "brand");
   });
+
+  it("밤 반성 다시 보기(?view=reflection&day=…)면 트윈에 그 순간의 표시와 밝힌 방만 그리고 클로이드 원뿔은 그리지 않는다. 오른쪽 칸은 「FSM 바뀜」이다", async () => {
+    history.replaceState(null, "", "/?view=reflection&day=2026-11-27");
+    const detail = {
+      ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
+      graph: { states: ["drinking", "away"], edges: [{ from: "drinking", to: "*", action: "사용자에게 물어보기" }] }, after_graph: null,
+      chunks: [{ start: "08:10:00", end: "08:24:30", state: "drinking", room: "kitchen" }, { start: "09:00:00", end: "09:10:00", state: null, room: "living" }],
+      did: [], candidates: [], dropped: [], checks: [], learned: [],
+      skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+    };
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
+      (path === "/api/reflection/2026-11-27" ? Response.json(detail) : base(path as string, init)));
+    const { container } = render(<Dashboard />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await waitFor(() => expect(container.querySelector('[aria-label="3D 트윈"] [data-trace-mark]')).toHaveTextContent("08:10~08:24 · 마시는 중"));
+    // 맞춘 눈이 와도 반성 동안은 원뿔을 그리지 않는다
+    await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+    act(() => {
+      FakeSocket.last!.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b", trace_epoch: "r1" });
+      FakeSocket.last!.push({ type: "eye", eye: moment(0).eye });
+    });
+    expect(engine.setEye.mock.calls.at(-1)?.[0]).toBeNull();
+    // 반성 순간들의 밝힐 방 묶음은 처음부터 층이 있고, 지금 순간의 방만 보인다
+    const dims = () => [...container.querySelectorAll<HTMLElement>("[data-map-dim]")];
+    expect(dims().map((d) => d.dataset.mapDim).sort()).toEqual(["kitchen", "living"]);
+    expect(dims().filter((d) => d.style.opacity === "1").map((d) => d.dataset.mapDim)).toEqual(["kitchen"]);
+    expect([...container.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "FSM 바뀜"]);
+  });
+
+  it("반성 순간에는 그 순간의 방(주방)에 맞춰 반성 확대 상한으로 당기고 반성 카메라 시간으로 옮긴다", async () => {
+    history.replaceState(null, "", "/?view=reflection&day=2026-11-27");
+    const detail = {
+      ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
+      graph: { states: ["drinking", "away"], edges: [] }, after_graph: null,
+      chunks: [{ start: "08:10:00", end: "08:24:30", state: "drinking", room: "kitchen" }], did: [], candidates: [], dropped: [], checks: [], learned: [],
+      skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+    };
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
+      (path === "/api/reflection/2026-11-27" ? Response.json(detail) : base(path as string, init)));
+    // 시험 설정은 움직임 줄이기를 켠 화면이다(옮김 0ms): 이 시험만 끄고 옮김 시간을 본다
+    const media = window.matchMedia;
+    window.matchMedia = (q: string) => ({ ...media(q), matches: false });
+    onTestFinished(() => { window.matchMedia = media; });
+    render(<Dashboard />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    const kitchen = HOME.shapes.find((s) => s.id === "kitchen")!;
+    const pad = { left: 16, right: 16, top: 16, bottom: 36 };
+    const whole = wholeOf(HOME.shapes);
+    const want = wideCamera(IMAGE, SIZE, atLeast(boundsOf([...kitchen.floor, ...kitchen.top]), MIN_WATCH), pad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale);
+    await waitFor(() => {
+      const [cam] = engine.setView.mock.calls.at(-1) as unknown as [MapCamera, number];
+      expect(cam.cx).toBeCloseTo(want.cx, 3); expect(cam.cy).toBeCloseTo(want.cy, 3); expect(cam.scale).toBeCloseTo(want.scale, 5);
+    });
+    expect(want.scale).toBeGreaterThan(wideCamera(IMAGE, SIZE, null, pad, whole).scale);
+    // 다음 순간(맞출 곳 없음, 집 전체)으로 옮길 때는 반성 카메라 시간이다
+    await waitFor(() => expect((engine.setView.mock.calls.at(-1) as unknown as [MapCamera, number])[1]).toBe(REFLECT_CAMERA_MS), { timeout: 4000 });
+  }, 15_000);
+
+  it("컵 치우기 검사가 든 반성은 식탁·싱크대 자리에 표시를 그리고 그 둘에 반성 확대 상한으로 당긴다", async () => {
+    history.replaceState(null, "", "/?view=reflection&day=2026-11-27");
+    const cup = { state: "drinking", to: "*", action: "컵 치우기", n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+      moments: [{ day: "2026-11-27", at: "14:40:20", verdict: "followed", action_at: "14:41:10", via: "person" }] };
+    const detail = {
+      ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
+      graph: { states: ["drinking", "away"], edges: [{ from: "drinking", to: "*", action: "사용자에게 물어보기" }] }, after_graph: null,
+      chunks: [], did: [{ action: "컵 치우기", at: "14:41:10", via: "person" }], candidates: [{ state: "drinking", to: "*", action: "컵 치우기" }], dropped: [], checks: [cup],
+      learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+    };
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
+      (path === "/api/reflection/2026-11-27" ? Response.json(detail) : base(path as string, init)));
+    const { container } = render(<Dashboard />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await waitFor(() => expect(container.querySelector('[aria-label="3D 트윈"] [data-trace-mark]')).toHaveTextContent("14:41 · 컵 치우기 · 직접 함"));
+    const px = (id: string) => { const at = anchorOf(id)!; return planToPixel(CAM, [at[0], at[2]], at[1]); };
+    const focus = atLeast(boundsOf([px(TABLE), px(SINK)]), MIN_FOCUS);
+    const pad = { left: 16, right: 16, top: 16, bottom: 36 };
+    const whole = wholeOf(HOME.shapes);
+    const want = wideCamera(IMAGE, SIZE, focus, pad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale);
+    expect(want.scale).toBeGreaterThan(wideCamera(IMAGE, SIZE, focus, pad, whole).scale);
+    await waitFor(() => {
+      const [cam] = engine.setView.mock.calls.at(-1) as unknown as [MapCamera, number];
+      expect(cam.scale).toBeCloseTo(want.scale, 5); expect(cam.cx).toBeCloseTo(want.cx, 3); expect(cam.cy).toBeCloseTo(want.cy, 3);
+    });
+  });
+
+  it("하루 마치기 반성 보기가 끝나면 라이브 보기 카메라로 돌아온다", async () => {
+    const failed = {
+      ok: true, day: "2026-11-27", state: "failed", rejected: false, at_ms: 1, before: null, after: null, graph: { states: ["drinking"], edges: [] }, after_graph: null,
+      chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null, window_s: 300, rate_min: 0.75, alpha: 0.001,
+    };
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
+      (path === "/api/reflection/2026-11-27" ? Response.json(failed) : base(path as string, init)));
+    render(<Dashboard />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+    const day = { today: "2026-11-27", real_today: "2026-11-27", shift: 0, finish: true, closing: false };
+    act(() => {
+      FakeSocket.last!.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b", trace_epoch: "d1" });
+      FakeSocket.last!.push({ type: "day", day });
+    });
+    await waitFor(() => expect(engine.setView).toHaveBeenCalled());
+    const live = () => engine.setView.mock.calls.at(-1)![0] as MapCamera;
+    await new Promise((ok) => setTimeout(ok, 50));
+    const before = live();
+    act(() => { FakeSocket.last!.push({ type: "day", day: { ...day, closing: true } }); });
+    await waitFor(() => expect(live()).not.toEqual(before));
+    act(() => { FakeSocket.last!.push({ type: "day", day: { ...day, today: "2026-11-28", shift: 1 } }); });
+    await waitFor(() => expect(live()).toEqual(before), { timeout: 8000 });
+  }, 15_000);
 });
+
