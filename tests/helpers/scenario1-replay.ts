@@ -56,7 +56,7 @@ import type { HistoryRow } from "../../src/contract/history.js";
 export interface ReplayCapture { personStates: { at: number; state: string }[]; commands: PlannedCommand[]; cupEvents: CupEvent[]; tvHabit: TvHabitEvent[]; keywords: ReturnType<typeof personKeywords>[]; history: HistoryRow[]; trace: ScenarioEvent[] }
 import { tracedRun } from "../../src/server/home/device-trace.js";
 
-export type Variant = "normal" | "back" | "brief" | "manual" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
+export type Variant = "normal" | "back" | "brief" | "manual" | "remote_off" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
   | "carry" | "direct" | "early_back" | "resume" | "resume_learn";
 /** at: 촬영(또는 사건) 시각. 사진 줄(fridge·table·away·tv)은 lag가 반드시 있고, VLM 답이 at + lag에 도착한다(집 상태가 그때 바뀐다).
  *  폰 도착 줄(eye)은 depart(그 자리로 걷기 시작한 때)를 싣는다(처음 선 자리는 없음). */
@@ -168,6 +168,8 @@ function phoneAt(stops: readonly Stop[], t: number): { position: Vec2; look: Vec
   return {position:legs[i]!.end,look:spotOf(stops[i]!.value).look};
 }
 const base = Date.UTC(2026, 10, 20, 12);
+/** 합성 기록 ms 0의 절대 시각(재생 시계 시작). */
+export const REPLAY_START_MS = base;
 /** 그 변형은 TV가 꺼진 채 시작한다(변형 줄 tv: "off", 컵 장면). */
 const tvOffAtStart = (variant: Variant) => raw.find((row) => row.kind === "variant" && row.name === variant)?.tv === "off";
 /** 재생 길이(ms): 100초, 그 변형의 기록 마지막 줄이 그보다 늦으면 그 5초 뒤까지. */
@@ -750,6 +752,8 @@ export async function replayScenario(
         };
         const heard = new Set<string>();
         const tracker = testTracker({
+          // 서버(src/server/home/act.ts manager.learning)처럼 관찰 학습이면 미리 세운 목표를 버린다
+          learning: () => o.learning ?? false,
           approvals: memoryApprovals(),
           walking: () => walk,
           clock,
@@ -800,6 +804,8 @@ export async function replayScenario(
           phoneReady: () => true,
           onGoal: (g) => {
             goalNode.out.push("/brain/goal_changes", { goal: g });
+            // src/server/home/act.ts goals.publish처럼 목표 줄(목표 준비 · 사용자 활동 변화)을 Agent Trace에 단다
+            homeTrace?.goal(g);
             if (g.status === "armed" && g.prep === "ready") add("ready", g.object ?? "");
             if (g.status === "checking") add("checking", g.object ?? "");
             // 식사 목표의 돌아옴은 「컵 사용 계속」(resumed)이다
