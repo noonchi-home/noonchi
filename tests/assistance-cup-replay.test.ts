@@ -253,7 +253,7 @@ it("판단 전 가까이 보기로 지킴 중인 컵이 지금 사진에 식탁 
   } finally { await replay.close(); }
 }, 20_000);
 
-// 요구사항 ④(실행 중 다시 확인): 컵 치우기의 「식탁으로 가 주세요」를 보낸 뒤 사용자가 돌아와 그 컵을 들면 들기 명령으로 넘어가지 않는다
+// 요구사항 ④(실행 중 다시 확인): 컵 치우기의 「식탁으로 이동해 주세요」를 보낸 뒤 사용자가 돌아와 그 컵을 들면 들기 명령으로 넘어가지 않는다
 async function returnsAndHolds(replay: Replay) {
   await replay.server.historyWriter.rememberCup(HOME, "resident", true);
   await decision(replay, "clear-back", CLEAR);

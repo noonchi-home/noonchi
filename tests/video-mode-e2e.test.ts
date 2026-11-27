@@ -51,7 +51,7 @@ const PITCH = Math.atan2(1.5 - 0.75, 1.5);
 const POSITION: Vec3 = [0, 1.5, 0];
 const ORIENTATION: Quat = [Math.sin(-PITCH / 2), 0, 0, Math.cos(-PITCH / 2)];
 const EPOCH = "video-1";
-const STEPS = ["식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요"];
+const STEPS = ["식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"];
 
 describe("영상 모드 처음부터 끝까지", () => {
   it("고정 시작 자세는 바로 맞춤(video)이고, 사람이 사라진 뒤에만 컵 치우기 명령이 대상·거리와 함께 오며, 「완료」 네 번이면 실행이 끝난다", async () => {

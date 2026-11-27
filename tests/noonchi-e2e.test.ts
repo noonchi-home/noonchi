@@ -77,9 +77,9 @@ describe("NOONCHI 처음부터 끝까지", () => {
     closeCup = session.close;
     // 이 장면은 미리 세운 목표가 준비 시작 → 실행으로 이어지는지 본다(아래 Agent Trace 다시 받기)
     await drinkThenLeave(people, dash, pump, fake!, { armed: true });
-    await pump(() => !!said("식탁으로 가 주세요"));
-    const first = said("식탁으로 가 주세요")!;
-    expect(first).toMatchObject({ type: "command", id: expect.stringMatching(/^plan:pam-\d+$/), step: `${first.id}:1`, text: "식탁으로 가 주세요", choices: [{ id: "done", label: "완료" }], target: { id: "table_1" }, speak: true, kind: "go" });
+    await pump(() => !!said("식탁으로 이동해 주세요"));
+    const first = said("식탁으로 이동해 주세요")!;
+    expect(first).toMatchObject({ type: "command", id: expect.stringMatching(/^plan:pam-\d+$/), step: `${first.id}:1`, text: "식탁으로 이동해 주세요", choices: [{ id: "done", label: "완료" }], target: { id: "table_1" }, speak: true, kind: "go" });
     const planId = first.id as string;
     const traceRows = () => [...new Map(dash.filter(m => m.type === "trace").flatMap(m => m.rows.map((r: Msg) => [r.id, r] as const))).values()] as Msg[];
     await pump(() => traceRows().some(r => r.refs.plan_id === planId && r.refs.step_id === first.step));
@@ -104,11 +104,11 @@ describe("NOONCHI 처음부터 끝까지", () => {
     expect(said("컵을 들어 주세요")).toMatchObject({ id: planId, step: `${planId}:3`, vision: "컵 · 식탁 위" });
     // 3 집기: VLM이 컵을 손에 있음으로 본다
     scene.cupPlace = "in_hand";
-    await pump(() => !!said("싱크대로 가 주세요"));
-    expect(said("싱크대로 가 주세요")).toMatchObject({ id: planId, step: `${planId}:4`, vision: "컵 · 손에 있음 · 위치를 다시 맞춰 주세요.", guide: null });
+    await pump(() => !!said("싱크대로 이동해 주세요"));
+    expect(said("싱크대로 이동해 주세요")).toMatchObject({ id: planId, step: `${planId}:4`, vision: "컵 · 손에 있음 · 위치를 다시 맞춰 주세요.", guide: null });
     // 4 이동: 말로 「다 했어」(답 글은 비어 있고 다음 명령이 따로 온다)
     ws.send(JSON.stringify({ type: "say", text: "다 했어", at: heardAtOf(phone) }));
-    await pump(() => !!said("컵을 싱크대에 넣어 주세요"));
+    await pump(() => !!said("컵을 놓아 주세요"));
     // 첫 reply는 판본 hello 뒤의 지금 승인 대기 목록(빈 목록), 그다음이 말 답
     await pump(() => phone.filter((m) => m.type === "reply").length >= 2);
     expect(phone.filter((m) => m.type === "reply")).toEqual([{ type: "reply", text: "", pending: [] }, { type: "reply", text: "" }]);
@@ -151,7 +151,7 @@ describe("NOONCHI 처음부터 끝까지", () => {
     await pump(async () => (await history("execution")).rows.some((r) => r.id > seen && r.subject !== planId && r.text === CHECK_TEXT.in_sink));
 
     // 계획을 마치면 실제 폰 명령 줄에 완료 문장
-    expect(phone.filter((m) => m.type === "command" && m.speak).map((m) => m.text)).toEqual(["식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요", "컵을 다 치웠어요."]);
+    expect(phone.filter((m) => m.type === "command" && m.speak).map((m) => m.text)).toEqual(["식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요", "컵을 다 치웠어요."]);
     expect(phone.some((m) => m.type === "command" && /:approve$/.test(String(m.step)))).toBe(false);
     expect(existsSync(join(runtimeDir, "homes", "apartment", "approvals.json"))).toBe(false);
     const all = await history("vlm,detection,pam_text,decision,plan,execution,feedback");
@@ -159,7 +159,7 @@ describe("NOONCHI 처음부터 끝까지", () => {
     expect([...new Set(all.rows.map((r) => r.kind))].sort()).toEqual(["decision", "detection", "execution", "feedback", "pam_text", "plan", "vlm"]);
     const steps = all.rows.filter((r) => r.kind === "execution" && r.subject === planId).sort((a, b) => a.id - b.id).map((r) => r.text);
     expect(steps).toEqual(["판단", "계획", "실행 중", "완료"]);
-    expect(all.rows.filter((r) => r.kind === "feedback").sort((a, b) => a.id - b.id).map((r) => r.text)).toEqual(["완료 · 부탁: 식탁으로 가 주세요", "다 했어 · 부탁: 싱크대로 가 주세요"]);
+    expect(all.rows.filter((r) => r.kind === "feedback").sort((a, b) => a.id - b.id).map((r) => r.text)).toEqual(["완료 · 부탁: 식탁으로 이동해 주세요", "다 했어 · 부탁: 싱크대로 이동해 주세요"]);
     const decided = all.rows.find((r) => r.kind === "decision" && `plan:${r.subject}` === planId)!;
     expect(decided.text).toBe("컵 치우기");
     // 기록 DB 판단 줄에는 원래 생각이 그대로 남는다
@@ -200,7 +200,7 @@ describe("NOONCHI 처음부터 끝까지", () => {
     expect(says.every((t, i) => i === 0 || t !== says[i - 1])).toBe(true);
     const told = says.indexOf("식탁으로 갈게요.");
     expect(says[told - 1]).toMatch(/컵을 치울게요\.$/);
-    expect(says.slice(told, told + 6)).toEqual(["식탁으로 갈게요.", "컵 안을 볼게요.", "컵을 들게요.", "싱크대로 갈게요.", "컵을 싱크대에 넣을게요.", "컵을 다 치웠어요."]);
+    expect(says.slice(told, told + 6)).toEqual(["식탁으로 갈게요.", "컵 안을 볼게요.", "컵을 들게요.", "싱크대로 갈게요.", "컵을 놓을게요.", "컵을 다 치웠어요."]);
     // 대시보드 phone_command: 실제 폰에 낸 명령 한 줄 그대로이고 바뀔 때만, 지우면 null(미니맵 녹화 자막, 2026-11-19 사용자)
     const line: (string | null)[] = [];
     let current: Msg | null = null;
@@ -212,7 +212,7 @@ describe("NOONCHI 처음부터 끝까지", () => {
       if (line.at(-1) !== text) line.push(text);
     }
     while (line[0] === null) line.shift();
-    expect(line.slice(0, 6)).toEqual(["식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요", null]);
+    expect(line.slice(0, 6)).toEqual(["식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요", null]);
     expect(dash.filter((m) => m.type === "phone_command").map((m) => m.text)).toEqual(line);
     // 새로 붙은 대시보드: world 다음에 마지막 판단과 그 판단의 생각 두 줄, 마지막 물체 모양(seen), 그다음 지금 말풍선 글
     const late: Msg[] = [];
@@ -324,7 +324,7 @@ describe("NOONCHI 처음부터 끝까지", () => {
     const nextPlan = (m: Msg) => m.type === "command" && m.speak && m.id !== planId && !String(m.id).startsWith("done:");
     await pump(() => phone.some(nextPlan), 40_000);
     const next = phone.find(nextPlan)!;
-    expect(next).toMatchObject({ step: `${next.id}:1`, text: "식탁으로 가 주세요" });
+    expect(next).toMatchObject({ step: `${next.id}:1`, text: "식탁으로 이동해 주세요" });
     expect(actTarget(next.id)).toMatchObject({ objectId: "cup_2" });
     const traces = dash.filter(m => m.type === "trace").flatMap(m => m.rows as Msg[]);
     const row = (id: string) => traces.find(trace => trace.kind === "EXECUTION" && trace.refs.plan_id === id);

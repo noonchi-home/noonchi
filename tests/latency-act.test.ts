@@ -23,15 +23,15 @@ it("집 상태에 컵 집기가 들어오면 실제 폰에 다음 명령이 기�
       }
     }
     const session = await cupSession({ openBus: async () => new TimedBus(), phone: (m) => {
-      if (!end && m.type === "command" && m.speak && m.text === "싱크대로 가 주세요") end = performance.now();
+      if (!end && m.type === "command" && m.speak && m.text === "싱크대로 이동해 주세요") end = performance.now();
     } });
     try {
       const { scene, people, dash, pump, said, ws } = session;
       people.push(det("person", 0.9, [40, 40, 120, 280]));
       await pump(() => dash.some((m) => m.type === "brain" && m.event.type === "decision" && m.event.fsm?.state === "drinking"));
       people.splice(0);
-      await pump(() => !!said("식탁으로 가 주세요"));
-      const first = said("식탁으로 가 주세요")!;
+      await pump(() => !!said("식탁으로 이동해 주세요"));
+      const first = said("식탁으로 이동해 주세요")!;
       ws.send(JSON.stringify({ type: "answer", id: first.id, step: first.step, choice: "done" }));
       await pump(() => !!said("컵 안이 보이게 위에서 비춰 주세요"));
       scene.above = cupPos(dash, "cup_1");

@@ -41,7 +41,7 @@ function stall(over: Partial<Stall> = {}) {
   const ac = new AbortController();
   const settled: boolean[] = [];
   const s: Stall = {
-    planId: "plan:pam-1", stepId: "plan:pam-1:4", kind: "place", label: "컵 내려놓기", command: "컵을 싱크대에 넣어 주세요",
+    planId: "plan:pam-1", stepId: "plan:pam-1:4", kind: "place", label: "컵 내려놓기", command: "컵을 놓아 주세요",
     until: { object: "cup_1", follow: true, facts: { place: "in_sink" } }, stuckMs: 8000, looks: 0, spots: [CUP, SINK], gen: 4, signal: ac.signal,
     settle: (c) => settled.push(c), ...over,
   };

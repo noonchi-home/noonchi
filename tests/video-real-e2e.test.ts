@@ -95,17 +95,17 @@ async function cupRun(query: string, videoDir: string) {
   people.push(det("person", 0.9, [40, 40, 120, 280]));
   await pump(() => dash.some((m) => m.type === "brain" && m.event.type === "decision" && m.event.fsm?.state === "drinking"));
   people.splice(0);
-  await pump(() => !!said("식탁으로 가 주세요"));
-  const planId = said("식탁으로 가 주세요")!.id as string;
-  ws.send(JSON.stringify({ type: "answer", id: planId, step: said("식탁으로 가 주세요")!.step, choice: "done" }));
+  await pump(() => !!said("식탁으로 이동해 주세요"));
+  const planId = said("식탁으로 이동해 주세요")!.id as string;
+  ws.send(JSON.stringify({ type: "answer", id: planId, step: said("식탁으로 이동해 주세요")!.step, choice: "done" }));
   await pump(() => !!said(PEEK_TEXT.above("컵")));
   above = cupPos(dash, "cup_1");
   await pump(() => !!said("컵을 들어 주세요"));
   above = null;
   cupPlace = "in_hand";
-  await pump(() => !!said("싱크대로 가 주세요"));
+  await pump(() => !!said("싱크대로 이동해 주세요"));
   ws.send(JSON.stringify({ type: "say", text: "다 했어", at: heardAtOf(phone) }));
-  await pump(() => !!said("컵을 싱크대에 넣어 주세요"));
+  await pump(() => !!said("컵을 놓아 주세요"));
   cupPlace = "in_sink";
   await pump(() => phone.some((m) => m.type === "command_clear" && m.id === planId));
   await pump(async () => (await history("execution")).some((r) => r.subject === planId && r.text === "완료"));
@@ -153,7 +153,7 @@ describe("영상 연결과 실제 연결은 서버에서 같다", () => {
     expect(videoBoot).not.toBe(realBoot);
     expect(video).toEqual(real);
     // 비교에 사용한 대본이 다섯 단계, 완료 안내, 싱크볼 안 확인까지 갔는지 본다.
-    expect(real.commands.filter((m: Msg) => m.type === "command").map((m: Msg) => m.text)).toEqual(["식탁으로 가 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 가 주세요", "컵을 싱크대에 넣어 주세요", "컵을 다 치웠어요."]);
+    expect(real.commands.filter((m: Msg) => m.type === "command").map((m: Msg) => m.text)).toEqual(["식탁으로 이동해 주세요", PEEK_TEXT.above("컵"), "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요", "컵을 다 치웠어요."]);
     expect(real.commands.filter((m: Msg) => m.type === "command_clear")).toEqual([{ type: "command_clear", id: "PLAN" }]);
     expect(real.steps).toEqual(["판단", "계획", "실행 중", "완료"]);
     expect(real.cup.place).toBe("in_sink");

@@ -205,11 +205,11 @@ describe("시연 네 장면(자동 모드, 한양목련, 가짜 서버)", () => 
     expect(DEMO_APPROVALS).toEqual(expect.arrayContaining(["컵 치우기", "에어컨 켜기", RAMEN, MW_TASK]));
   });
 
-  it("1 빈 컵(배운 뒤 기억): 마시던 사람이 자리를 비웠고 식탁 컵이 있으면 배운 화살표로 치운다. 메시지 상자는 허락 문장 뒤 치울게요, 첫 명령 「식탁으로 가 주세요」, 판단 사건은 눈치(noonchi)·배운 화살표", async () => {
+  it("1 빈 컵(배운 뒤 기억): 마시던 사람이 자리를 비웠고 식탁 컵이 있으면 배운 화살표로 치운다. 메시지 상자는 허락 문장 뒤 치울게요, 첫 명령 「식탁으로 이동해 주세요」, 판단 사건은 눈치(noonchi)·배운 화살표", async () => {
     const s = await start({ scene: { dets: [PERSON, det("cup", 0.9, CUP_BOX, 41)], facts: { person: ["sitting", "drinking"], cup: ["on_table", "empty"] } }, view: CUP_VIEW, learned: true });
     await s.leaveAfterDrinking();
-    await s.pump(() => s.commands().some((m) => m.text === "식탁으로 가 주세요"), "첫 명령");
-    expect(s.commands()[0]).toMatchObject({ text: "식탁으로 가 주세요", choices: [{ id: "done", label: "완료" }] });
+    await s.pump(() => s.commands().some((m) => m.text === "식탁으로 이동해 주세요"), "첫 명령");
+    expect(s.commands()[0]).toMatchObject({ text: "식탁으로 이동해 주세요", choices: [{ id: "done", label: "완료" }] });
     expect(s.thoughts()).toContain("컵을 두고 자리를 뜨면 치워도 된다고 하셨어요");
     expect(s.says().some((t) => /컵을 치울게요\.$/.test(t))).toBe(true);
     // 컵 치우기는 내용물과 상관없이 바로 첫 명령을 낸다. 내용물은 그 뒤에도 비전으로 계속 확정된다
@@ -218,16 +218,16 @@ describe("시연 네 장면(자동 모드, 한양목련, 가짜 서버)", () => 
     s.pamChecked();
   }, 120_000);
 
-  it("1-묻기(seed 기억): 사람이 컵을 두고 떠나면 「컵을 치울지 여쭤볼게요.」(허락 문장 없음)와 폰 「컵을 치울까요?」, 「치워 주세요」 답 뒤 첫 명령 「식탁으로 가 주세요」. 목표는 서지 않는다", async () => {
+  it("1-묻기(seed 기억): 사람이 컵을 두고 떠나면 「컵을 치울지 여쭤볼게요.」(허락 문장 없음)와 폰 「컵을 치울까요?」, 「치워 주세요」 답 뒤 첫 명령 「식탁으로 이동해 주세요」. 목표는 서지 않는다", async () => {
     const s = await start({ scene: { dets: [PERSON, det("cup", 0.9, CUP_BOX, 41)], facts: { person: ["sitting", "drinking"], cup: ["on_table", "empty"] } }, view: CUP_VIEW });
     await s.leaveAfterDrinking();
     await s.pump(() => s.commands().some((m) => m.text === "컵을 치울까요?"), "묻기");
     expect(s.decisions().find((e) => e.action === "사용자에게 물어보기")).toMatchObject({ assist: "noonchi", fsm: { from: "drinking", learned: false } });
     expect(s.says()).toContain("컵을 치울지 여쭤볼게요.");
     expect(s.thoughts().some((t) => t.endsWith("된다고 하셨어요"))).toBe(false);
-    expect(s.commands().some((m) => m.text === "식탁으로 가 주세요")).toBe(false);
+    expect(s.commands().some((m) => m.text === "식탁으로 이동해 주세요")).toBe(false);
     s.answer(s.commands().find((m) => m.text === "컵을 치울까요?")!, "clear");
-    await s.pump(() => s.commands().some((m) => m.text === "식탁으로 가 주세요"), "답 뒤 첫 명령");
+    await s.pump(() => s.commands().some((m) => m.text === "식탁으로 이동해 주세요"), "답 뒤 첫 명령");
     expect(s.decisions().find((e) => e.action === "컵 치우기")).toMatchObject({ source: "speech", via: "answer" });
     expect(await s.history("goal")).toMatchObject([{ subject: null, data: { state: "idle", id: null } }]);
     s.pamChecked();
@@ -295,8 +295,8 @@ describe("시연 네 장면(자동 모드, 한양목련, 가짜 서버)", () => 
     const s = await start({ scene, view: MW_VIEW });
     await s.pump(() => s.decisions().some((e) => e.fsm?.state === "cooking"), "요리하는 중 판단");
     s.say("이거 어떻게 하지");
-    await s.pump(() => !!s.commands().find((m) => m.text === "전자레인지로 가 주세요"), "1번");
-    const planId = s.commands().find((m) => m.text === "전자레인지로 가 주세요")!.id as string;
+    await s.pump(() => !!s.commands().find((m) => m.text === "전자레인지로 이동해 주세요"), "1번");
+    const planId = s.commands().find((m) => m.text === "전자레인지로 이동해 주세요")!.id as string;
     expect(s.decisions().find((e) => e.action === MW_TASK)).toMatchObject({ assist: "coach" });
     for (const k of [1, 2, 3]) {
       await s.pump(() => !!s.command(`${planId}:${k}`), `${k}번`);
@@ -326,11 +326,11 @@ describe("시연 네 장면(자동 모드, 한양목련, 가짜 서버)", () => 
     expect(s.commands().some((m) => /^off:/.test(m.step))).toBe(false);
     // 단계 명령은 Task 12 표의 서버 글 차례대로
     const texts = [...new Set(s.commands().filter((m) => m.id === planId).map((m) => m.text as string))];
-    const order = ["전자레인지로 가 주세요", "전자레인지 문을 열어 주세요", "그릇을 전자레인지에 넣어 주세요", "전자레인지 문을 닫아 주세요",
+    const order = ["전자레인지로 이동해 주세요", "전자레인지 문을 열어 주세요", "그릇을 전자레인지에 넣어 주세요", "전자레인지 문을 닫아 주세요",
       "그릇이 뜨거워져요. 전자레인지를 켤까요?", "전자레인지를 켜 주세요", "다 될 때까지 기다려요.", "그릇을 꺼내 주세요"];
     expect(texts).toEqual(order.filter((t) => t !== "전자레인지 문을 닫아 주세요" || texts.includes(t)));
     // 폰으로 나간 글은 서버 글 틀이거나 위험 가전 이름이 없다
-    const server = new Set(["전자레인지로 가 주세요", "전자레인지 문을 열어 주세요", "그릇을 전자레인지에 넣어 주세요", "전자레인지 문을 닫아 주세요",
+    const server = new Set(["전자레인지로 이동해 주세요", "전자레인지 문을 열어 주세요", "그릇을 전자레인지에 넣어 주세요", "전자레인지 문을 닫아 주세요",
       "그릇이 뜨거워져요. 전자레인지를 켤까요?", "전자레인지를 켜 주세요", "다 될 때까지 기다려요.", "그릇을 꺼내 주세요"]);
     // 계획을 마친 완료 문장도 서버 글 틀이다(src/act/labels.ts SAY_TEXT.done)
     server.add(SAY_TEXT.done("전자레인지로 데우기 알려 주기"));
@@ -340,14 +340,14 @@ describe("시연 네 장면(자동 모드, 한양목련, 가짜 서버)", () => 
     s.pamChecked();
   }, 120_000);
 
-  it("6 「라면 끓이는 법 알려 줘」: 첫 명령 「수납장으로 가 주세요」, 6번 「냄비를 인덕션에 올려 주세요」, 7번 전에 승인 질문, 12번은 허브 꺼짐으로 끝나 끄기 안내가 없다. 판단 사건은 코치", async () => {
+  it("6 「라면 끓이는 법 알려 줘」: 첫 명령 「수납장으로 이동해 주세요」, 6번 「냄비를 인덕션에 올려 주세요」, 7번 전에 승인 질문, 12번은 허브 꺼짐으로 끝나 끄기 안내가 없다. 판단 사건은 코치", async () => {
     // 라면 화살표는 요리하는 중 상태에 있다: 사람이 요리하는 중으로 보인다
     const s = await start({ scene: { dets: [PERSON], facts: { person: ["standing", "cooking"] } } });
     const cooktop = s.server.twin.devices.find((d) => d.kind === "cooktop")!.id;
     await s.pump(() => s.decisions().some((e) => e.fsm?.state === "cooking"), "요리하는 중 판단");
     s.say("라면 끓이는 법 알려 줘");
-    await s.pump(() => s.commands().some((m) => m.text === "수납장으로 가 주세요"), "1번");
-    const first = s.commands().find((m) => m.text === "수납장으로 가 주세요")!;
+    await s.pump(() => s.commands().some((m) => m.text === "수납장으로 이동해 주세요"), "1번");
+    const first = s.commands().find((m) => m.text === "수납장으로 이동해 주세요")!;
     const planId = first.id as string;
     expect(first.step).toBe(`${planId}:1`);
     expect(s.decisions().find((e) => e.action === RAMEN)).toMatchObject({ assist: "coach" });
