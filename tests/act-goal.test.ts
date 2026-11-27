@@ -174,7 +174,26 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     expect(s.commands()).toHaveLength(0);
     evidence.zone = "dining";
     s.tick();
-    expect(s.goals.at(-1)?.reason).toBe("back");
+    expect(s.goals.at(-1)?.reason).toBe("resumed");
+  });
+  it("확인 중 식탁 구역의 한 사람이 그 컵을 들면 컵 사용 계속으로 버리고 컵 명령이 없다", async () => {
+    const { s, evidence } = await setup();
+    s.person({ act: "drinking" });
+    evidence.zone = "dining";
+    s.setObjects(() => [cupOn({ seen: s.clock.t, surface: "table_1", place: "in_hand" })]);
+    s.tick();
+    expect(s.goals.at(-1)).toMatchObject({ status: "dropped", reason: "resumed" });
+    expect(s.commands()).toHaveLength(0);
+  });
+  it("확인 중 판단이 임시 상태(~walking)를 답하면 다른 활동 확인이 아니고, TV 보는 중이면 다른 활동이다", async () => {
+    const { s, evidence } = await setup();
+    s.person({});
+    Object.assign(evidence, { zone: "fridge", outsideZones: true, rev: 12 });
+    s.tick();
+    const d = { ...pam("pam-walk", 2, s.clock.t, null, true), request_rev: 12,
+      fsm: { state: "~walking", from: null, to: null, next_index: -1, on: null, when: null, action: null, learned: false } };
+    expect(s.t.goalTrigger(d)).toBeNull();
+    expect(s.t.goalTrigger({ ...d, fsm: { ...d.fsm, state: "watching_tv" } })).toBe("컵 치우기");
   });
   it("처음 떠난 뒤 정확히 5분에 만료된다", async () => {
     const { s } = await setup();

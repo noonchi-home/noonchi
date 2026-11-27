@@ -5,7 +5,7 @@ import { ExecutionTracker, LessonStore, Looker, PlanHub, publishAssistanceOutcom
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, lookTargets, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { CALL_ACTION, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
@@ -585,7 +585,9 @@ export function startLooker(core: HomeCore, emit: (event: BrainLog) => void): vo
     // B가 잘라 본 컵: 실행 추적이 계획 밖으로 가까이 가서 볼지 본다
     looked: (id) => tracking.lookedIdle(id),
     frame: () => observed.latest(), world: () => liveDevices(core.view()!, core.signals),
-    tell: (planId, stepId, mode) => tracking.tell(planId, stepId, mode), emit, targets: lookTargets, placed: () => tracking.placed(), clock: ctx.brain?.clock,
+    tell: (planId, stepId, mode) => tracking.tell(planId, stepId, mode), emit,
+    // 판단 전 보기(B)는 대상이 없다: 각본에 없는 「관찰 방법 선택」·「근접 관찰」을 내지 않는다(시나리오 우선, 11-28 B1·B14). 멈춘 단계 보기(A)는 그대로
+    targets: () => [], placed: () => tracking.placed(), clock: ctx.brain?.clock,
     onLook: (spot) => {
       // 컵 안을 보는 명령은 이미 화면에 있다. 같은 컵의 6초 알림이 다음 집기 명령을 가리지 않게 한다.
       if (core.command?.view === "above" && core.command.target?.id === spot.id) return;
