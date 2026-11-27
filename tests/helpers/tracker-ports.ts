@@ -13,6 +13,7 @@ export type TrackerFixture = Omit<TrackerOptions, "state" | "layout" | "phone" |
   walking?: TrackerOptions["layout"]["walking"];
   locate?: TrackerOptions["layout"]["locate"];
   dock?: TrackerOptions["layout"]["dock"];
+  batteryLow?: TrackerOptions["layout"]["batteryLow"];
   surfaces?: TrackerOptions["layout"]["surfaces"];
   names?: TrackerOptions["layout"]["names"];
   toPhone: TrackerOptions["phone"]["toPhone"];
@@ -52,7 +53,7 @@ export function testTracker(options: TrackerFixture): ExecutionTracker {
   const {
     discardLeftover, rememberLeftover,
     world, guardObject, focusObject, linkObject, contentsAction,
-    floor, walking, locate, dock, surfaces, names,
+    floor, walking, locate, dock, batteryLow, surfaces, names,
     toPhone, phoneReady, sayAloud, approvalsWaiting, talking,
     sentSeq, onSpeech, onRefused, habit, nudge, tasks,
     meal, onGoal, goalWorld, prepareGoal, reuse, goalUpdate,
@@ -66,7 +67,7 @@ export function testTracker(options: TrackerFixture): ExecutionTracker {
     ...optionsOnly,
     cupAnswers: {discardLeftover, rememberLeftover},
     state: { view: world, guardObject, focusObject, linkObject, contentsAction },
-    layout: { floor, walking, locate, dock, surfaces, names },
+    layout: { floor, walking, locate, dock, batteryLow, surfaces, names },
     phone: { toPhone, ready: phoneReady, sayAloud, approvalsWaiting, talking },
     brain: { sentSeq, onSpeech, onRefused, habit, nudge, tasks },
     goals: { meal, publish: onGoal, view: goalWorld, prepare: prepareGoal, reuse, update: goalUpdate },
