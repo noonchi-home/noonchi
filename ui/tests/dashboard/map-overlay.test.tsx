@@ -22,6 +22,8 @@ import { plateTransform, type MapCamera } from "../../src/twin/3d/view";
 import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
 import { planToPixel } from "../../src/twin";
 import { MIN_FOCUS } from "../../src/dashboard/camera";
+import { reflectionMoments } from "../../src/dashboard/reflection";
+import type { ReflectionDetail } from "../../../src/contract/reflection.ts";
 
 const dashboardTestWorld = () => ({ at_ms: 950, frame_ms: 950, vlm_missing: 0, yolo_missing: 0,
   eye: null, fixtures: [], devices: [], objects: [{ id: "cup_1", cls: "cup", label: "컵",
@@ -304,6 +306,23 @@ const worldAt0 = () => dashboardTestWorld();
 
 // 시연 의견 5: 트윈은 Agent Trace 줄을 집 안 자리에 그린다(가장 최근 활동 하나)
 describe("트윈 위 트레이스 표시", () => {
+  it("TV 습관 반성의 「사람이 한 일」 순간이면 TV 자리에 「시청 종료」 · 「사용자가 리모컨으로 끔」 이름표가 둘 다 뜬다", () => {
+    const tvAt = anchorOf(SINK)!;
+    const tv = { at: tvAt, px: planToPixel(CAM, [tvAt[0], tvAt[2]], tvAt[1]) };
+    const detail = {
+      ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
+      graph: { states: ["watching_tv", "away"], edges: [] }, after_graph: null, chunks: [], did: [{ action: "TV 끄기", at: "21:01:10", via: "person" }],
+      candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }], dropped: [], learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+      checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+        moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }],
+    } satisfies ReflectionDetail;
+    const did = reflectionMoments(detail, { shapes: HOME.shapes, table: null, sink: null, tv }).find((m) => m.step === 2)!;
+    const frame = { ...twinFrame({ plan: null, eye: null, checks: [], anchor: anchorOf, home: HOME, cam: CAM, world: null, goal: null, trace: [], plans: [] }), rooms: did.rooms, trace: did.marks };
+    const cam = wideCamera(IMAGE, SIZE, focusOf(frame, HOME.shapes), PAD);
+    const { container } = render(<MapOverlay frame={frame} checks={[]} cam={cam} shapes={HOME.shapes} roomSets={[]} image={IMAGE} size={SIZE} engine={null} devices={devices} objects={objects} moveMs={0} blocked={[]} />);
+    expect([...container.querySelectorAll("[data-trace-mark]")].map((t) => t.textContent).sort()).toEqual(["사용자가 리모컨으로 끔", "시청 종료"]);
+  });
+
   it("근접 관찰 진행 중: 대상 자리에 점과 「근접 관찰 · 결과 대기 중」 이름표(글 전부, 자르지 않음), 클로이드 원뿔에서 대상까지 선", () => {
     const rows = traceRows("t1", (t) => { t.start("closer", { plan_id: PLAN.id, request_id: "r1", object_id: SINK }); });
     const { container } = render(traced(3, rows));
