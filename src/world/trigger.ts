@@ -8,8 +8,9 @@
 import type { WorldChange } from "../contract/world.js";
 
 export type TriggerMode = "event" | "periodic";
-/** 주기 판단이 멈춘 까닭: no_frames 엔진 프레임이 liveMs 넘게 오지 않음, idle 사람 없음·등장 사라짐 없음이 idleStopMs. */
-export type TriggerPause = "no_frames" | "idle";
+/** 주기 판단이 멈춘 까닭: no_frames 엔진 프레임이 liveMs 넘게 오지 않음, idle 사람 없음·등장 사라짐 없음이 idleStopMs,
+ *  out_of_view 사용자 자리가 화면 밖(판단이 정한다, src/brain/decide.ts). */
+export type TriggerPause = "no_frames" | "idle" | "out_of_view";
 export interface TriggerConfig { mode: TriggerMode; minGapMs: number; periodMs: number; idleStopMs: number; liveMs: number; maxInflight: number }
 const ACTIVITY = new Set(["appeared", "gone", "person_appeared", "person_gone"]);
 const num = (env: Record<string, string | undefined>, key: string, d: number) => {

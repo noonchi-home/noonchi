@@ -88,6 +88,9 @@ export interface WorldPerson {
   /** 사람이 있던 자리(마지막 발 자리)가 엔진 프레임 화면 안인데 YOLO가 사용자를 이어 못 본 구간: 그 시작 촬영 시각과 그 자리·방.
    *  보거나 자리가 화면 밖이 되면 없다. 안 보임이 된 뒤에도 이어지는 동안 남는다(TV 규칙이 쓴다, src/goal/triggers.ts yoloVacant). */
   vacant?: { since_ms: number; position: [number, number]; room: string | null };
+  /** 안 보이고, 마지막 발 자리를 알고, 마지막 엔진 프레임에서 그 자리가 화면 밖이다(폰을 다른 쪽으로 돌림). 걸어서 화면 밖으로 나간 사람은 발 자리가 화면 안이라 칸이 없다.
+   *  사람 상태 FSM은 이때 상태를 정하지 않고(src/brain/person.ts), 판단은 쉰다(src/brain/decide.ts). */
+  out_of_view?: true;
 }
 
 /** 자리가 정해진 가전·설비(TV·냉장고·전자레인지·오븐·토스터·싱크대)를 YOLO·VLM으로 본 것. 방마다 종류 하나. */

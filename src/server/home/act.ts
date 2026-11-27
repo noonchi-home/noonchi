@@ -198,6 +198,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     keepHeard: () => core.keepHeard,
     interventionFor: (d, w) => interventionFor(d, w),
     learning: () => core.ctx.learning(),
+    // 식탁 없는 집의 떠남 목표가 fired인 동안은 사용자가 화면 밖이어도 판단을 쉬지 않는다
+    goalFired: () => { const g = core.tracker?.goal(); return g?.status === "fired" && !g.meal; },
     edgeAllowed: (edge, atMs) => routineAllows(core.routines(), edge, atMs, history.db.offsetMinutes)
       && (!isBeerAction(edge.action) || !!core.beer?.available(edge.action)),
     // 판단 → 시간 줄 사람 줄 → 계획 → 실행 전 검사 → 실행 추적(src/act/)
