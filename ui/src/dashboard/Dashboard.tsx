@@ -29,6 +29,8 @@ import { usePhoneCommand } from "./use-phone-command";
 import { api } from "../lib/api";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
+import type { LeaveCompareView } from "./LeaveCompareDialog";
+import type { CompareDays } from "./SettingsDialog";
 import { personKeywords } from "../../../src/world/browser.ts";
 
 /** 시청 전원 가전 종류(src/devices/kinds.ts HOUSEHOLD_KINDS.viewerPower): 반성 TV 습관 표시 자리. */
@@ -309,6 +311,22 @@ export function Dashboard() {
   const momentRooms = useMemo(() => [...new Map(reflection.moments.filter((m) => m.rooms.length).map((m) => [m.rooms.join("+"), m.rooms])).values()], [reflection.moments]);
   // 관찰 학습 켜기·끄기: 상태는 서버 learning 메시지로만 바뀐다
   const onLearning = useCallback((on: boolean) => { void api("/api/learning", { on }).catch(() => {}); }, []);
+  // 판단 비교: 오늘(시스템 날)이 정해지거나 바뀌면 고를 날 목록과 기본 날을 받고, 「보기」는 고른 날부터 오늘까지를 받는다
+  const today = dash.day?.today ?? null;
+  const [compare, setCompare] = useState<CompareDays | null>(null);
+  useEffect(() => {
+    if (!scene || !today) return;
+    let live = true;
+    api<LeaveCompareView>(`/api/leave-compare?to=${encodeURIComponent(today)}`).then((r) => {
+      if (live && r.ok && r.json?.ok) setCompare({ days: r.json.days, first: r.json.from?.day ?? null });
+    }, () => {});
+    return () => { live = false; };
+  }, [scene, today]);
+  const onCompare = useCallback(async (from: string) => {
+    if (!today) return null;
+    const r = await api<LeaveCompareView>(`/api/leave-compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(today)}`).catch(() => null);
+    return r?.ok && r.json?.ok ? r.json : null;
+  }, [today]);
   const plan = isOpen(dash.plan) && (!scene || !awaitingHello) ? dash.plan : null;
   
   const statusRows = useMemo(() => currentStatusRowsOf(dash), [dash.people, dash.robots, dash.habit, dash.goal, dash.plans, dash.plan]);
@@ -326,6 +344,7 @@ export function Dashboard() {
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
       learning={dash.learning} onLearning={scene ? onLearning : null} keywords={keywords}
+      compare={compare} onCompare={scene && today ? onCompare : null}
     />
   );
 }

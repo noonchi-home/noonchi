@@ -17,6 +17,11 @@ export const RW = {
   /** 사람 상태 짧은 이름. 표에 없는 상태는 newState. */
   stateName: FSM_STATE_SHORT,
   newState: "새 상태",
+  /** 시스템 날짜 YYYY-MM-DD → 「11월 29일」. */
+  date: (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`,
+  /** 판단 비교(설정 창 줄 · 창): 두 날 컵 떠남 뒤 첫 선택과 쓴 FSM 적용일, 그 사이 더한 관찰. */
+  compare: { title: "판단 비교", show: "보기", none: "기록 없음", added: "더한 관찰", since: (md: string) => `${md}부터 쓴 FSM`,
+    first: { clear: "컵 정리 시작", observe: "다음 활동 관찰", ask: "사용자에게 물어보기", none: "선택 없음" } },
   /** 자리에 없음에서 나가는 어느 상태로든 화살표가 가는 원(검토 Q1 기본). */
   otherActivity: "다른 활동",
   /** TV 습관(시청 종료 뒤 사용자가 리모컨으로 끔). habit: FSM 바뀜 칩(「TV 끄기」는 FSM 행동이 아니라 관찰한 습관이다). */

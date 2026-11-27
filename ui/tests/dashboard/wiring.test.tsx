@@ -275,6 +275,23 @@ describe("대시보드 자료 연결", () => {
     await waitFor(() => expect(within(dialog).getByText("꺼짐")).toBeInTheDocument());
   });
 
+  it("오늘 날짜를 받으면 판단 비교 날 목록을 받고, 설정 창 「보기」는 고른 날부터 오늘까지 비교를 받아 창을 연다", async () => {
+    await mount(false);
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    const compare = { ok: true, days: ["2026-11-29"], changed_on: null, added: [], to: null,
+      from: { day: "2026-11-29", at_ms: 1, first: "clear", rule: "cup_leave_clear", version: 3, since_day: "2026-11-28", outcome: null } };
+    vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
+      (String(path).startsWith("/api/leave-compare") ? Response.json(compare) : base(path as string, init)));
+    send([{ type: "day", day: { today: "2026-11-30", real_today: "2026-11-28", shift: 2, finish: true, closing: false } }]);
+    await waitFor(() => expect(called("/api/leave-compare?to=2026-11-30")).toBe(true));
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "설정" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "보기" }));
+    const box = await screen.findByRole("dialog", { name: "판단 비교" });
+    expect(called("/api/leave-compare?from=2026-11-29&to=2026-11-30")).toBe(true);
+    expect(within(box).getByText("11월 28일부터 쓴 FSM")).toBeTruthy();
+  });
+
   describe("하루 마치기", () => {
     const DAY = { today: "2026-11-27", real_today: "2026-11-27", shift: 0, finish: true, closing: false };
     /** /api/day/finish 응답을 시험이 정할 때까지 붙잡는다. */
