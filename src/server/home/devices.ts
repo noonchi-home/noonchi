@@ -6,7 +6,11 @@ import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import { loadTwin } from "../../layout/index.js";
 import { CHANGE_TEXT } from "../../world/labels.js";
 import { startHub } from "../hubFactory.js";
+import type { HistoryWriter } from "../../record/index.js";
+import type { TwinData } from "../../layout/index.js";
 import type { HomeCore } from "./core.js";
+import type { HomeHistory } from "./index.js";
+import type { HomeTrace } from "./trace.js";
 
 /** 사람이 등록한 리모컨 전원 단추를 누른 뒤 이만큼 안에 우리 명령 없이 바뀐 TV 전원은 그 사람이 바꾼 것으로 본다.
  *  리허설에서 누름 → 전원 변화 시간을 로그(「리모컨 누름 → 전원 변화」)로 재고, 잰 값의 두 배가 이보다 크면 그 값으로 올린다. */
@@ -50,33 +54,46 @@ export async function startDevices(core: HomeCore, homeId: string | undefined): 
   const specOf = new Map(twin.devices.map((d) => [d.id, d]));
   const { history } = ctx;
   for (const s of signals.states()) history.device(s, { initial: true, label: specOf.get(s.id)?.label, kind: specOf.get(s.id)?.kind });
-  const presses = new PressLink();
-  const unsubHistory = signals.subscribe((s) => {
-    const spec = specOf.get(s.id);
-    const stamp = signals.powerStamp(s.id);
-    // TV 전원을 누가 바꿨나(사람이 리모컨 전원 단추 · 눈치 명령): 기록 줄 글·data.by(TV 습관 셈)와 Agent Trace 「사용자가 끔」
-    const who = spec?.kind === HOUSEHOLD_KINDS.viewerPower ? presses.who(s.id, stamp, core.nowMs()) : null;
-    history.device(s, { label: spec?.label, kind: spec?.kind, ...(who ? { by: who.by } : {}),
-      ...(who?.by === "noonchi" && stamp?.command_id ? { commandId: stamp.command_id } : {}) });
-    if (who?.by === "resident") log(`리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${spec?.label ?? s.id}`);
-    // 그 전원 변화를 낸 우리 명령(전원 도장이 지금 전원과 같을 때만): Agent Trace에서 그 요청 활동에 넣는다
-    core.trace?.device(s, spec?.kind, false, stamp?.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined,
-      who?.by === "resident" ? { by: who.by, ...(who.causeId ? { causeId: who.causeId } : {}) } : undefined);
-  });
-  // 리모컨 사건(허브가 쏜 단추·사람이 누른 등록 단추)도 가전 변화처럼 관찰을 켜지 않아도 트레이스에 남긴다.
-  // 사람이 누른 전원 단추는 기억해 뒤이은 전원 변화를 그 사람이 바꾼 것으로 잇고, 기록 줄도 남긴다
-  signals.onRemote = (e) => {
-    const row = core.trace?.remote(e, specOf.get(e.device)?.kind);
-    if (e.kind !== "pressed" || !e.role) return;
-    presses.pressed(e, core.nowMs(), row?.id);
-    history.write.add("device", core.nowMs(), CHANGE_TEXT.remotePressed(specOf.get(e.device)?.label ?? e.device),
-      { subject: e.device, data: { by: "resident", role: e.role } }).catch((err: Error) => log(`[경고] 기록 DB에 쓰지 못했어요: ${err.message}`));
-  };
+  const unsubHistory = wireDeviceTrace(signals, { trace: () => core.trace, history, specOf, nowMs: () => core.nowMs(), log });
   core.twin = twin;
   core.started = started;
   core.signals = signals;
   core.specOf = specOf;
   core.unsubHistory = unsubHistory;
+}
+
+/** 허브의 가전 변화와 리모컨 사건을 기록 줄과 Agent Trace에 잇는다(서버 startDevices와 합성 재생이 함께 쓴다). 구독 끊기를 돌려준다. */
+export function wireDeviceTrace(signals: SignalHub, o: {
+  trace: () => HomeTrace | undefined;
+  history: Pick<HomeHistory, "device"> & { write: Pick<HistoryWriter, "add"> };
+  specOf: Map<string, TwinData["devices"][number]>;
+  nowMs: () => number;
+  log: (m: string) => void;
+}): () => void {
+  const { history, specOf, log } = o;
+  const presses = new PressLink();
+  const unsub = signals.subscribe((s) => {
+    const spec = specOf.get(s.id);
+    const stamp = signals.powerStamp(s.id);
+    // TV 전원을 누가 바꿨나(사람이 리모컨 전원 단추 · 눈치 명령): 기록 줄 글·data.by(TV 습관 셈)와 Agent Trace 「사용자가 끔」
+    const who = spec?.kind === HOUSEHOLD_KINDS.viewerPower ? presses.who(s.id, stamp, o.nowMs()) : null;
+    history.device(s, { label: spec?.label, kind: spec?.kind, ...(who ? { by: who.by } : {}),
+      ...(who?.by === "noonchi" && stamp?.command_id ? { commandId: stamp.command_id } : {}) });
+    if (who?.by === "resident") log(`리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${spec?.label ?? s.id}`);
+    // 그 전원 변화를 낸 우리 명령(전원 도장이 지금 전원과 같을 때만): Agent Trace에서 그 요청 활동에 넣는다
+    o.trace()?.device(s, spec?.kind, false, stamp?.command_id && stamp.power === s.twin.power ? stamp.command_id : undefined,
+      who?.by === "resident" ? { by: who.by, ...(who.causeId ? { causeId: who.causeId } : {}) } : undefined);
+  });
+  // 리모컨 사건(허브가 쏜 단추·사람이 누른 등록 단추)도 가전 변화처럼 관찰을 켜지 않아도 트레이스에 남긴다.
+  // 사람이 누른 전원 단추는 기억해 뒤이은 전원 변화를 그 사람이 바꾼 것으로 잇고, 기록 줄도 남긴다
+  signals.onRemote = (e) => {
+    const row = o.trace()?.remote(e, specOf.get(e.device)?.kind);
+    if (e.kind !== "pressed" || !e.role) return;
+    presses.pressed(e, o.nowMs(), row?.id);
+    history.write.add("device", o.nowMs(), CHANGE_TEXT.remotePressed(specOf.get(e.device)?.label ?? e.device),
+      { subject: e.device, data: { by: "resident", role: e.role } }).catch((err: Error) => log(`[경고] 기록 DB에 쓰지 못했어요: ${err.message}`));
+  };
+  return unsub;
 }
 
 /** ThinQ 연결을 바꾼다(실제 모드). 이전 연결은 멈추고, 새 연결은 붙인 뒤 읽기를 시작한다. null이거나 닫힌 집이면 뗀다. */
