@@ -195,6 +195,21 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     expect(s.t.goalTrigger(d)).toBeNull();
     expect(s.t.goalTrigger({ ...d, fsm: { ...d.fsm, state: "watching_tv" } })).toBe("컵 치우기");
   });
+  it("확인 중 들어온 컵 치우기 답은 Agent Trace 「실행 보류 · 다음 활동 확인 전이라 보류」이고 컵 명령이 없다", async () => {
+    const trace = new HomeTrace("b:h#1", () => 1, () => {});
+    const evidence = { zone: "dining" as string | null, dining: ["dining"], surfaces: ["table_1"], rev: 7, watching: false, count: 1 };
+    const s = goalSetup({ memory: AFTER_NEXT_FSM_MEMORY, objects: [cupOn({ seen: 10_000, surface: "table_1" })], over: { meal: () => evidence }, trace });
+    s.person({ act: "drinking" });
+    s.tick();
+    await s.t.idle();
+    s.gone();
+    evidence.zone = null;
+    s.tick();
+    expect(s.goals.at(-1)?.status).toBe("checking");
+    await s.decide(pam("pam-9", 9, s.clock.t, "컵 치우기", true));
+    expect(trace.snapshot().rows.find((r) => r.name === "실행 보류")).toMatchObject({ output: "다음 활동 확인 전이라 보류" });
+    expect(s.commands()).toEqual([]);
+  });
   it("처음 떠난 뒤 정확히 5분에 만료된다", async () => {
     const { s } = await setup();
     const end = s.goals.find(g => g.status === "checking")?.check_until_ms;
@@ -214,6 +229,7 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     expect(s.t.goalTrigger({...d, request_rev: 11})).toBeNull();
     expect(s.t.goalTrigger({...d, fsm:{...d.fsm, next_index:1}})).toBeNull();
     expect(s.t.goalTrigger(d)).toBe("컵 치우기");
+    expect(s.goals.at(-1)).toMatchObject({ status: "fired", next_state: "watching_tv" });
     expect(s.t.goalTrigger(d)).toBeNull();
     await s.decide({...d, goal:true, action:"컵 치우기"});
     expect(s.commands()[0]?.text).toBe("식탁으로 가 주세요");
