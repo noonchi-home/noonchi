@@ -255,7 +255,7 @@ export async function replayDay(o: {
   // ── 목표 노드: 실제 서버와 같은 함수(습관 시각 계기 포함) ──
   const triggers = new GoalTriggers(locateZone, () => 0, VLM_STEP_MS);
   const goalNode = await startGoalNode({
-    bus, epoch, clock, log: fail, triggers, portals: floor.portals, map: () => map, viewers: () => [], checking: () => null, learning: () => false,
+    bus, epoch, clock, log: fail, triggers, portals: floor.portals, map: () => map, viewers: () => [], checking: () => null, learning: () => false, onTvOffer: () => {},
     routines: () => o.mode === "habit" ? adoptedRoutines(o.db, o.memory, clock.now()) : [], offsetMinutes: 540,
     dayOf: (ms) => calendarDay(ms, 540),
     hold: () => false,

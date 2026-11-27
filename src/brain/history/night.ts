@@ -11,7 +11,8 @@ import { dirname, join } from "node:path";
 import { ASK_CHOICES, ASK_FOLLOW } from "../../act/prompts.js";
 import { LEARNED_ACTIONS, TASKS } from "../../act/tasks.js";
 import type { BrainLog, PamUsage } from "../../contract/events.js";
-import type { CheckMoment } from "../../contract/reflection.js";
+import type { CheckMoment, HabitRuleId } from "../../contract/reflection.js";
+import { CUP_LEAVE_ON, CUP_NEXT_ON, cupChecks, secOfDay, withCupRule, type CupDay } from "./cup-rules.js";
 import type { CandidateFsm } from "../../contract/pam.js";
 import { CUP_FSM_MEMORY, ContractError, MAX_REFLECT_TEXT, validateMemory, type FsmMemory } from "../decision.js";
 import { candidateText, type PamClient } from "../pam/index.js";
@@ -20,7 +21,7 @@ import { candidateMoments } from "../pam/adopt-moments.js";
 import { learnBeerRules, withBeerRules } from "./beer-rules.js";
 import { clock, type Chunk, type Marks } from "../pam/marks.js";
 import { headWithin } from "../../shared/cut.js";
-import { dayWindow, type HistoryDb, type HistoryKind } from "./db.js";
+import { addDays, dayWindow, type HistoryDb, type HistoryKind } from "./db.js";
 import type { BeerRule } from "../../contract/beer.js";
 import { edgeKey, learnedEdges, settingsGuard, type EdgeLine, type HabitFilter, type HabitRuleNote } from "./habits.js";
 import { NIGHT_TEXT, REFLECT_TEXT } from "./labels.js";
@@ -68,6 +69,7 @@ const hms = (ms: number, offset: number) => new Date(ms + offset * 60_000).toISO
 const secOf = (ms: number, offset: number) => clock(hms(ms, offset), "time");
 /** 자정부터 초 → HH:MM:SS. */
 const hmsOfSec = (s: number) => new Date(s * 1000).toISOString().slice(11, 19);
+const CUP_ACTION = "컵 치우기";
 
 /** 그날 기록 줄(`HH:MM:SS | 글`, 시각 차례, 같은 시각·같은 글은 한 줄). */
 export function dayLines(db: HistoryDb, day: string): { time: string; line: string }[] {
@@ -216,7 +218,7 @@ export interface NightOptions {
   log?: (line: string) => void;
 }
 /** to: 후보 화살표의 도착("*"는 어느 상태로든). moments: 후보 발생마다 판정(화면용, src/brain/pam/adopt-moments.ts). */
-export type NightCheck = CheckResult & { state: string; action: string; to: string; on: string; when: string | null; moments: CheckMoment[] };
+export type NightCheck = CheckResult & { state: string; action: string; to: string; on: string; when: string | null; moments: CheckMoment[]; rule?: HabitRuleId };
 /** 밤 흐름 결과. ok면 새 로봇 판본(version)·적용일·배운·쓰는 화살표·뺀 후보도 있다. */
 export type NightResult =
   | { ok: true; version: number; appliesDay: string; learned: EdgeLine[]; active: EdgeLine[]; dropped: HabitRuleNote[]; passed: { state: string; action: string; on: string; when?: string }[]; checks: NightCheck[] }
@@ -269,6 +271,9 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
       return { ok: true, version, appliesDay, learned: [], active: [], dropped: [], passed: [], checks: [] };
     }
     const today = cur.memory as FsmMemory;
+    // 컵 사건(src/goal/cup.ts)이 기록 창에 있으면 컵 습관은 코드가 센다: 반성 LLM의 컵 치우기 후보는 셈에서 빼고(D1), 반성 답이 거절이어도 그 습관은 저장한다
+    const cupEvents = db.cupEvents(addDays(day, -((o.windowDays ?? 30) - 1)), day);
+    let rejected: string | null = null;
     // 반성 입력 기억: 지금까지의 후보 FSM(지난 밤 후보 판본, 없으면 그날 로봇 FSM을 후보 모양으로)
     const input = (db.candidatesFor(day)?.memory as CandidateFsm | undefined) ?? candidateFsmOf(today);
     const markPath = (d: string) => (o.dir ? join(o.dir, `marks-${d}.json`) : null);
@@ -341,13 +346,17 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
     if (o.signal?.aborted) return cancelled();
     if (got.why !== null) got = await attempt([feedback, REFLECT_TEXT.retry(headWithin(got.why, RETRY_WHY_MAX))].filter(Boolean).join("\n"));
     if (o.signal?.aborted) return cancelled();
-    if (got.candidates === null) {
+    if (got.candidates === null && !cupEvents.length) {
       await done(false, REFLECT_TEXT.rejected(got.why!), null, null, { rejected: got.why });
       return fail(got.why!);
     }
+    if (got.candidates === null) {
+      rejected = got.why;
+      got = { candidates: candidateFsmOf(today), notes: [], why: null };
+    }
     const candidates = got.candidates;
     // 3) 시각 찾기(지난 날까지, 날마다 아직 모르는 (상태, 후보)·행동만)
-    const rules = candidates.states.flatMap((s) => s.rules.filter((r) => LEARNED_ACTIONS.includes(r.action)).flatMap((r) => r.candidates.map((c) => ({ state: s.id, action: r.action, to: r.to, cand: c }))));
+    const rules = candidates.states.flatMap((s) => s.rules.filter((r) => LEARNED_ACTIONS.includes(r.action) && !(cupEvents.length && r.action === CUP_ACTION)).flatMap((r) => r.candidates.map((c) => ({ state: s.id, action: r.action, to: r.to, cand: c }))));
     const actions = [...new Set(rules.map((r) => r.action))];
     const days = db.daysUpTo(day);
     for (const d of days) {
@@ -405,6 +414,19 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
       })));
       return { ...checkCandidate(perDay.map((x) => x.check)), state: r.state, action: r.action, to: r.to, on: r.cand.on, when: r.cand.when ?? null, moments };
     });
+    // 컵 습관 검사(코드 셈): 날마다 그날 컵 사건과 컵 치우기 로봇 구간. 사용이 끝난 뒤 정리 검사는 반례(돌아와 다시 마심 · 치운 뒤 돌아옴)가 있는 밤에만 싣는다
+    const cupDays: CupDay[] = days.flatMap((d) => {
+      const dl = linesOf(d);
+      const evs = cupEvents.filter((e) => db.dayOf(e.atMs) === d);
+      if (!dl.length || !evs.length) return [];
+      const times = dl.map((l) => clock(l.time, "time"));
+      return [{ day: d, start: times[0]!, end: times.at(-1)! + 1, events: evs.map((e) => ({ ...e, sec: secOfDay(e.atMs, db.offsetMinutes) })), robot: robotSpans(db, d, CUP_ACTION) }];
+    });
+    const cup = cupDays.length ? cupChecks(cupDays) : null;
+    if (cup) checks.push(...[cup.leave, ...(cup.counter >= 1 ? [cup.after] : [])].map((c): NightCheck => ({
+      ...c, action: CUP_ACTION, to: "*", on: c.rule === "cup_leave_clear" ? CUP_LEAVE_ON : CUP_NEXT_ON, when: null,
+      moments: c.moments.map((m) => ({ day: m.day, at: hmsOfSec(m.at), verdict: m.verdict, action_at: m.action_at === null ? null : hmsOfSec(m.action_at), via: m.via, ...(m.outcome ? { outcome: m.outcome } : {}) })),
+    })));
     let passed = new Set(checks.filter((c) => c.passed).map((c) => adoptKey(c.state, c.action, { on: c.on, ...(c.when ? { when: c.when } : {}) })));
     // 5) 로봇 FSM(seed 화살표 + 통과한 배우는 행동 후보) → 습관 거르기(배운 화살표만 뺄 수 있음) → 코드 검사
     let robot = adoptedFsm(candidates, passed, CUP_FSM_MEMORY);
@@ -422,6 +444,7 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
       robot = adoptedFsm(candidates, passed, CUP_FSM_MEMORY);
       filtered = out.notes;
     }
+    robot = withCupRule(robot, cup?.rule ?? null);
     // 도움 습관(src/brain/history/routines.ts): 지난 기록 창의 help 줄에서 매일 비슷한 시각의 같은 부탁을 찾아 공부하는 중 화살표로 더한다
     {
       const win = dayWindow(db, day, o.windowDays ?? 30);
@@ -436,6 +459,7 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
     const active = learnedEdges(CUP_FSM_MEMORY, memory).filter((r) => !TASKS[r.action]?.coach);
     const passedList = checks.filter((c) => passed.has(adoptKey(c.state, c.action, { on: c.on, ...(c.when ? { when: c.when } : {}) })))
       .map((c) => ({ state: c.state, action: c.action, on: c.on, ...(c.when ? { when: c.when } : {}) }));
+    if (cup?.rule) passedList.push(cup.rule === "cup_leave_clear" ? { state: "drinking", action: CUP_ACTION, on: CUP_LEAVE_ON } : { state: "away", action: CUP_ACTION, on: CUP_NEXT_ON });
     // 저장 바로 전에도 끊겼는지 본다(끊긴 반성은 날 고정·새 판본·성공 기록을 남기지 않는다)
     if (o.signal?.aborted) return cancelled();
     // 6) 저장: 끝난 반성만 그날 판본을 고정하고(판본이 없으면 seed를 저장), 로봇·후보 판본과 반성 기록을 한 트랜잭션으로
@@ -450,8 +474,14 @@ export async function runNight(db: HistoryDb, pam: PamClient, day: string, o: Ni
         return (dayMarks.actions[a] ?? []).filter((t) => !robot.some(([s, e]) => s <= clock(t, "time") && clock(t, "time") <= e)).map((t) => ({ action: a, at: t, via: "person" as const }));
       }),
       ...answerActions(db, day).filter((x) => actions.includes(x.action)).flatMap((x) => x.times.map((s) => ({ action: x.action, at: hmsOfSec(s), via: "answer" as const }))),
-    ].sort((a, b) => a.at.localeCompare(b.at));
-    const found = { learned, active, dropped, rejected: null, chunks: chunks ? chunkFacts(db, day, chunks) : [], did, ...(checks.length ? { checks } : {}), ...(beer.tvOn ? { beer } : {}) };
+    ];
+    // 그날 사용자가 직접 치운 컵(컵 사건 put_away resident). 같은 시각이 이미 있으면 넣지 않는다
+    for (const e of cupDays.find((c) => c.day === day)?.events ?? []) {
+      const at = hmsOfSec(e.sec);
+      if (e.kind === "put_away" && e.by === "resident" && !did.some((x) => x.action === CUP_ACTION && x.at === at)) did.push({ action: CUP_ACTION, at, via: "person" });
+    }
+    did.sort((a, b) => a.at.localeCompare(b.at));
+    const found = { learned, active, dropped, rejected, chunks: chunks ? chunkFacts(db, day, chunks) : [], did, ...(checks.length ? { checks } : {}), ...(beer.tvOn ? { beer } : {}) };
     const used = usage ? { usage } : {};
     const saved = await store.saveNight({ day, appliesDay, robot: memory, candidates, beerRules: beer.rules, atMs: at, learnedCount: learned.length, found, used });
     const text = doneText(saved.robot, appliesDay, learned.length);

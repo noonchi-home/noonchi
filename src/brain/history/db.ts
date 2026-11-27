@@ -8,6 +8,7 @@ import { CupAnswers } from "./cup-answer.js";
 import type { DecisionRow, HistoryKind, HistoryRow } from "../../contract/history.js";
 import type { AssistanceOutcome } from "../../contract/assistance-outcome.js";
 import type { BeerEvent, BeerRule } from "../../contract/beer.js";
+import type { CupEvent } from "../../contract/cup.js";
 import { interventionChanges, type CurrentIntervention, type HabitContext, type Intervention, type InterventionPreference } from "./intervention.js";
 
 export type { DecisionRow, HistoryKind, HistoryRow } from "../../contract/history.js";
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS device_last (id TEXT PRIMARY KEY, twin TEXT NOT NULL)
 CREATE TABLE IF NOT EXISTS assistance_seen (home TEXT NOT NULL, boot TEXT NOT NULL, home_epoch TEXT NOT NULL, attempt_id TEXT NOT NULL, PRIMARY KEY (home, boot, home_epoch, attempt_id));
 CREATE INDEX IF NOT EXISTS idx_assistance_outcome_day ON events(day, at_ms) WHERE kind = 'assistance_outcome';
 CREATE INDEX IF NOT EXISTS idx_beer_observation_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'beer_observation';
+CREATE INDEX IF NOT EXISTS idx_cup_observation_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'cup_observation';
 CREATE TABLE IF NOT EXISTS beer_rules (version INTEGER PRIMARY KEY, rules TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assistance_nights (day TEXT PRIMARY KEY, robot INTEGER NOT NULL, candidates INTEGER NOT NULL, result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS intervention_preferences (
@@ -299,6 +301,14 @@ export class HistoryDb {
         .run(o.day, robot, candidates, JSON.stringify(r.data));
       return { robot, candidates };
     });
+  }
+
+  /** 컵 사건(src/goal/cup.ts, 「컵 사용 관측」 줄): 시스템 날 firstDay~lastDay, 시각 차례. */
+  cupEvents(firstDay: string, lastDay: string): CupEvent[] {
+    const rows = this.db.prepare(`SELECT data FROM events
+      WHERE kind = 'household' AND json_extract(data, '$.event') = 'cup_observation' AND day BETWEEN ? AND ?
+      ORDER BY at_ms, id`).all(firstDay, lastDay) as { data: string }[];
+    return rows.map(row => (JSON.parse(row.data) as { observation: CupEvent }).observation);
   }
 
   beerEvents(firstDay: string, lastDay: string): BeerEvent[] {

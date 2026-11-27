@@ -74,11 +74,11 @@ describe("FSM 판단·행동 선택 줄", () => {
 });
 
 describe("목표를 버린 까닭", () => {
-  it("까닭 12가지가 저마다 짧은 글이다", () => {
+  it("까닭 13가지가 저마다 짧은 글이다", () => {
     const want: Record<GoalDrop, string> = {
       took: "컵을 들고 감", back: "사람이 돌아옴", moved: "컵이 옮겨짐", replaced: "다른 판단이 맡음", safety: "안전 알림 먼저",
       mode: "지금 행동 목록에 없음", dock: "충전 자리로 가는 중", expired: "준비 시간 지남", pam: "떠난 뒤 판단이 고르지 않음",
-      stale: "준비한 계획을 쓸 수 없음", stop: "그만하라고 함", learning: "관찰 학습 중",
+      stale: "준비한 계획을 쓸 수 없음", stop: "그만하라고 함", learning: "관찰 학습 중", resumed: "컵 사용 계속",
     };
     const trace = homeTrace();
     for (const [reason, text] of Object.entries(want) as [GoalDrop, string][]) {
@@ -121,5 +121,48 @@ describe("첫 명령 시간", () => {
     trace.command(command, step);
     trace.ended(attempt, "done", 9000);
     expect(trace.snapshot().rows.find(row => row.name === "활동 종료")).toMatchObject({ output: "활동 완료" });
+  });
+});
+
+describe("TV 규칙 줄", () => {
+  const offer = { id: "tv:1", kind: "tv_off" as const, target_id: "tv_1", rev: 7, goal_id: null, until_ms: 9000 };
+  const stamp = { power: "on" as const, generation: 1, command_id: null };
+  it("TV 규칙 끄기: 퇴장 → 빈 자리(잰 시간) → 켜짐 → 끄기 실행 → 꺼짐이 한 활동(실행 중 온 꺼짐은 실행 줄 뒤에 둔다)", () => {
+    const t = new HomeTrace("b:h#1", () => 9000, () => {});
+    t.device({ id: "tv_1", online: true, twin: { power: "on" }, updatedAt: "a" } as never, "tv", true);
+    t.tvOffer({ offer, by: "yolo", since: 2400, at: 4900, stamp }, "tv");
+    const run = t.start("tv_off_run", { request_id: "tv:1", object_id: "tv_1" }, 5000, { device: "tv" });
+    t.device({ id: "tv_1", online: true, twin: { power: "off" }, updatedAt: "b" } as never, "tv");
+    t.finish(run, "done", "device_ack", 5600);
+    const rows = t.snapshot().rows;
+    expect(rows.map((r) => [r.name, r.input, r.output])).toEqual([
+      ["사용자 퇴장 확인", "TV 시청 구역", "자리 떠남"],
+      ["시청 자리 비어 있음", "YOLO 프레임", "2.5초 이어 비어 있음"],
+      ["TV 켜짐 확인", "TV 전원", "화면 켜짐"],
+      ["끄기 실행", "TV", "가전 응답 확인"],
+      ["가전 상태 변화", "TV", "꺼짐"],
+    ]);
+    expect(new Set(rows.map((r) => r.activity_id)).size).toBe(1);
+    expect(rows[0]!).toMatchObject({ started_ms: 2400, ended_ms: 2400, state: "done" });
+  });
+  it("VLM 사진 근거면 입력이 VLM 사진이고, 끄기 실행이 끝난 뒤의 가전 변화는 그 활동에 넣지 않는다", () => {
+    const t = new HomeTrace("b:h#1", () => 9000, () => {});
+    t.device({ id: "tv_1", online: true, twin: { power: "on" }, updatedAt: "a" } as never, "tv", true);
+    t.tvOffer({ offer, by: "photo", since: 1000, at: 3000, stamp }, "tv");
+    const run = t.start("tv_off_run", { request_id: "tv:1", object_id: "tv_1" }, 3100, { device: "tv" });
+    t.finish(run, "done", "unconfirmed", 3600);
+    t.device({ id: "tv_1", online: true, twin: { power: "off" }, updatedAt: "b" } as never, "tv");
+    const rows = t.snapshot().rows;
+    expect(rows.find((r) => r.name === "시청 자리 비어 있음")).toMatchObject({ input: "VLM 사진", output: "2.0초 이어 비어 있음" });
+    const change = rows.find((r) => r.name === "가전 상태 변화")!;
+    expect(change.activity_id).not.toBe(rows[0]!.activity_id);
+  });
+  it("가전 변화를 낸 명령 id(전원 도장)를 받으면 그 요청 활동에 넣는다", () => {
+    const t = new HomeTrace("b:h#1", () => 9000, () => {});
+    t.device({ id: "tv_1", online: true, twin: { power: "on" }, updatedAt: "a" } as never, "tv", true);
+    t.tvOffer({ offer, by: "yolo", since: 2400, at: 4900, stamp }, "tv");
+    t.device({ id: "tv_1", online: true, twin: { power: "off" }, updatedAt: "b" } as never, "tv", false, "tv:1");
+    const rows = t.snapshot().rows;
+    expect(rows.at(-1)).toMatchObject({ name: "가전 상태 변화", activity_id: rows[0]!.activity_id, refs: { request_id: "tv:1" } });
   });
 });

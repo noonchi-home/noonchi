@@ -3,9 +3,17 @@ import { describe, expect, it } from "vitest";
 import { goalAhead } from "../src/brain/goal.js";
 import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import { TASKS, tasksFor } from "../src/act/tasks.js";
-import { LEARNED_FSM_MEMORY, learnedFsm } from "../scripts/learned-memory.js";
+import { AFTER_NEXT_FSM_MEMORY, LEARNED_FSM_MEMORY, learnedFsm } from "../scripts/learned-memory.js";
 
 describe("goalAhead (사람 상태 FSM)", () => {
+  it("바로 정리 FSM은 그 상태 화살표(check 거짓), 다음 활동 관찰 FSM은 자리에 없음의 컵 치우기 화살표(check 참, use 마시는 중)", () => {
+    const tasks = tasksFor("noonchi");
+    expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" })).toMatchObject({ state: "drinking", index: 0, check: false, use: null });
+    const away = AFTER_NEXT_FSM_MEMORY.states.find((s) => s.id === "away")!;
+    expect(goalAhead({ memory: AFTER_NEXT_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" }))
+      .toMatchObject({ state: "away", index: away.next.length - 1, action: "컵 치우기", check: true, use: "drinking" });
+    expect(goalAhead({ memory: CUP_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" })).toBeNull();
+  });
   it("keeps the surviving transition's original PAM index when policy excludes the first", () => {
     const action = "컵 치우기";
     const memory = {
@@ -27,7 +35,7 @@ describe("goalAhead (사람 상태 FSM)", () => {
   const tasks = tasksFor("noonchi");
   it("배운 뒤 기억에서 마시는 중이면 그 상태에서 나가는 배운 화살표의 손대는 다 쓴 뒤 행동(컵 치우기)을 고른다", () => {
     expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" })).toEqual({
-      state: "drinking", index: 0, to: "*", on: "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.", when: null, action: "컵 치우기",
+      state: "drinking", index: 0, to: "*", on: "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.", when: null, action: "컵 치우기", use: null, check: false,
     });
   });
   it("배우기 전(seed)에는 떠날 때 화살표가 묻기라 목표를 세우지 않는다(목표는 배운 화살표에서만)", () => {
