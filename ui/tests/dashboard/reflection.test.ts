@@ -153,6 +153,8 @@ describe("밤 반성 단계 순간", () => {
     expect(two.marks.find((m) => m.text === "식탁에서 컵을 사용함")).toMatchObject({ px: PLACE.table.px, kind: "spot" });
     expect(two.marks.find((m) => m.text === "사용한 컵을 싱크대에 놓음")).toMatchObject({ px: PLACE.sink.px, tone: "success" });
     expect(new Set(two.marks.map((m) => m.rowId)).size).toBe(two.marks.length);
+    // 두 이름표를 지나온 길 선 하나(식탁 → 싱크대)로 잇는다: 이름표 없는 done 이동 구간
+    expect(two.marks.filter((m) => m.kind === "leg")).toEqual([expect.objectContaining({ state: "done", text: "", path: [PLACE.table.px, PLACE.sink.px] })]);
   });
 
   it("컵 기록 표시는 그날 직접 치운 발생만 본다: 직접 치움이 날 A에만 있는 날 C 자료면 사람이 한 일 단계 표시가 없다", () => {

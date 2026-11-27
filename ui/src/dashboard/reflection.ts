@@ -15,7 +15,8 @@ export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 /** 같은 트리거 아래 두 결과(컵 습관의 정리함 · 다시 씀). */
 export interface OutcomeView { trigger: string; left: { title: string; items: string[] }; right: { title: string; items: string[] } }
 /** 트윈 표시 하나: 트레이스 표시 꼴에 그림 위 자리(px)와 정한 색. */
-export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone };
+/** path: 이동 구간(leg)의 화면 점들. done 이동 구간은 이름표 없이 지나온 길 선으로만 그린다(MapOverlay). */
+export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone; path?: Px[] };
 export type PaneLine = "solid" | "dashed";
 /** current 지금 FSM 화살표, candidate 후보, adopted 채택돼 FSM에 들어감, rejected 채택되지 않음(뺀 후보 포함). */
 export type PaneTone = "current" | "candidate" | "adopted" | "rejected";
@@ -122,6 +123,9 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   let serial = 0;
   const mark = (kind: TraceMark["kind"], spot: { at: Vec3; px: Px } | null, text: string, tone: MarkTone): ReflectionMark[] =>
     onTable && spot ? [{ rowId: `reflect:${++serial}`, kind, at: spot.at, px: spot.px, text, state: "done", tone }] : [];
+  // 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」을 잇는 지나온 길 선(이름표 없는 done 이동 구간)
+  const cupLine = (): ReflectionMark[] => onTable && place.table && place.sink
+    ? [{ rowId: "reflect:cup:line", kind: "leg", at: place.sink.at, px: place.sink.px, path: [place.table.px, place.sink.px], text: "", state: "done", tone: "default" }] : [];
   const out: ReflectionMoment[] = [];
 
   // 1) 하루 묶기: 같은 방·같은 상태가 이어지면 한 덩어리, 마지막 MAX_CHUNKS개
@@ -151,7 +155,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   out.push({
     step: 2, holdMs: HOLD.did, focus: tableFocus, rooms: [],
     marks: [
-      ...(cupDone ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success")]
+      ...(cupDone ? [...mark("spot", place.table, RW.cup.use, "default"), ...mark("spot", place.sink, RW.cup.putAway, "success"), ...cupLine()]
         : did ? mark("spot", place.sink, RW.tagDid(hm(did.at), did.action, did.via === "person" ? RW.didPerson : RW.didAnswer), "success") : []),
       ...tvMarks,
     ],
