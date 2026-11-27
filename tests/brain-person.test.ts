@@ -19,6 +19,10 @@ describe("World State 하는 일 → 사람 상태", () => {
     expect(stateOfWorld(CUP_FSM_MEMORY, person({ facts: act("reading") }))).toBe("~reading");
     expect(stateOfWorld(CUP_FSM_MEMORY, person({ facts: act("other") }))).toBeNull();
   });
+  it("화면 밖 사람은 상태를 정하지 않는다(null): 사람 줄이 TV 보는 중을 이어 간다", () => {
+    expect(stateOfWorld(CUP_FSM_MEMORY, person({ visible: false, position: [8, 9], out_of_view: true }))).toBeNull();
+    expect(stateOfWorld(CUP_FSM_MEMORY, person({ visible: false, position: [8, 9] }))).toBe("away");
+  });
 });
 
 /** 판단 기록 하나: PAM 답의 사람 상태·화살표(fsm은 배운 뒤 기억으로 fsmStep). */

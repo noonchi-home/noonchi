@@ -74,6 +74,8 @@ export interface DeciderOptions {
   hold?: () => boolean;
   /** 참이면 기록에 남는 판단 줄에도 들은 말을 그대로 둔다(KEEP_HEARD_TEXT, 기본 꺼짐). 없거나 거짓이면 「들은 말 있음」만 남긴다. */
   keepHeard?: () => boolean;
+  /** 식탁 없는 집의 떠남 목표가 fired인가(src/server/home/act.ts). 참이면 사용자가 화면 밖이어도 판단을 쉬지 않는다(그 판단이 치우기를 고른다). */
+  goalFired?: () => boolean;
   /** PAM이 고른 화살표 행동을 지금 할 수 있는가(습관 화살표는 그 시각 창 안만, src/brain/history/routines.ts routineAllows). 거짓이면 행동 없이 기록한다. 없으면 참. */
   edgeAllowed?: (edge: { on: string | null; action: string | null }, atMs: number) => boolean;
 }
@@ -189,12 +191,14 @@ export class Decider {
     if (this.stopped) return;
     const now = this.clock.now();
     const view = this.o.world.view(now);
-    const paused = this.o.hold?.() ? "acting" : this.o.trigger.pause(now, view.person.visible);
+    // 사용자 자리가 화면 밖(폰을 다른 쪽으로 돌림)이면 안 보임을 자리에 없음으로 읽지 않게 쉰다: 들은 말이 있거나 떠남 목표가 fired면 부른다
+    const outside = !view.person.visible && view.person.out_of_view === true && !this.recent.some((c) => c.kind === "heard") && !this.o.goalFired?.();
+    const paused = this.o.hold?.() ? "acting" : outside ? "out_of_view" : this.o.trigger.pause(now, view.person.visible);
     if (paused !== this.paused) {
       this.paused = paused;
       this.o.emit({ type: "trigger", at_ms: now, paused: paused !== null, text: paused ? TRIGGER_TEXT[paused] : TRIGGER_TEXT.resumed });
     }
-    if (paused === "acting" || !this.o.trigger.due(now, view.person.visible, this.running.size)) return;
+    if (paused === "acting" || paused === "out_of_view" || !this.o.trigger.due(now, view.person.visible, this.running.size)) return;
     this.o.trigger.called(now);
     const seq = ++this.seq;
     let evidence: EvidenceRef | undefined;

@@ -8,6 +8,7 @@ import type { BrainLog, DecisionRecord } from "../src/contract/events.js";
 import { Decider } from "../src/brain/decide.js";
 import { WorldState } from "../src/world/state/world.js";
 import { Trigger } from "../src/world/trigger.js";
+import { CHANGE_TEXT } from "../src/world/labels.js";
 import { startFakePamLlm, type FakePamLlm, pamClientFor } from "./helpers/pam.js";
 
 let pam: FakePamLlm | undefined;
@@ -542,5 +543,55 @@ describe("판단 호출", () => {
     d.stop();
     await d.idle();
     expect(logs.filter((l) => l.type === "decision")).toEqual([]);
+  });
+});
+
+describe("화면 밖 사용자", () => {
+  const gone = { kind: "person_gone" as const, at_ms: 9000, subject: "person", text: "사람 안 보임", meaningful: true };
+  const heard = { kind: "heard" as const, at_ms: 9500, subject: "person", text: CHANGE_TEXT.heard("불 꺼 줘"), meaningful: true };
+  /** 사람이 안 보이고 마지막 발 자리가 화면 밖(out 참)인 집 상태. */
+  const outside = (out: () => boolean) => {
+    const base = emptyWorld();
+    return { view: (t: number) => { const v = base.view(t); return { ...v, person: { ...v.person, position: [8, 9] as [number, number], ...(out() ? { out_of_view: true as const } : {}) } }; } };
+  };
+  const triggers = (logs: BrainLog[]) => logs.flatMap((l) => (l.type === "trigger" ? [l.text] : []));
+
+  it("사용자 자리가 화면 밖이면 PAM을 부르지 않고 한 번 기록한다. 떠남 목표가 fired면 부르고, 화면 안이 되면 다시 부른다", async () => {
+    pam = await startFakePamLlm();
+    const logs: BrainLog[] = [];
+    let out = true, fired = false;
+    const d = new Decider({ pam: pamClientFor(pam), world: outside(() => out), trigger: event(), tasks: () => [...CUP_TASKS], memory,
+      emit: (l) => logs.push(l), offsetMinutes: 540, clock: { now: () => 10_000 }, goalFired: () => fired });
+    d.onChanges([gone]);
+    d.tick();
+    d.tick();
+    await d.idle();
+    expect(pam.bodies).toEqual([]);
+    expect(triggers(logs)).toEqual(["사용자가 화면 밖이라 판단을 멈춤"]);
+    fired = true;
+    d.tick();
+    await d.idle();
+    expect(pam.bodies).toHaveLength(1);
+    fired = false;
+    d.onChanges([{ ...gone, at_ms: 9800 }]);
+    d.tick();
+    await d.idle();
+    expect(pam.bodies).toHaveLength(1);
+    out = false;
+    d.tick();
+    await d.idle();
+    expect(pam.bodies).toHaveLength(2);
+    d.stop();
+  });
+
+  it("화면 밖이어도 들은 말이 있으면 부른다", async () => {
+    pam = await startFakePamLlm();
+    const d = new Decider({ pam: pamClientFor(pam), world: outside(() => true), trigger: event(), tasks: () => [...CUP_TASKS], memory,
+      emit: () => {}, offsetMinutes: 540, clock: { now: () => 10_000 } });
+    d.onChanges([heard]);
+    d.tick();
+    await d.idle();
+    expect(pam.bodies).toHaveLength(1);
+    d.stop();
   });
 });

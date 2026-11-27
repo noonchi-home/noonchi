@@ -188,6 +188,8 @@ export class WorldCore {
   crowdAt = Number.NEGATIVE_INFINITY;
   /** 사람이 있던 자리가 화면 안인데 YOLO가 그 사람을 못 본 첫 촬영 시각(이어지는 동안). 보거나 자리가 화면 밖이면 null. */
   vacantFrom: number | null = null;
+  /** 마지막 엔진 프레임에서 사람이 있던 자리(마지막 발 자리)가 화면 밖이었다(자리·카메라를 알 때만 참). */
+  spotOut = false;
   /** 빠른 떠남으로 안 보임이 된 때와 그 전 사람 상태(VLM 답이 사람을 보면 되돌린다, WorldState.revertGone). 되돌리면 YOLO가 다시 볼 때까지 빠른 떠남을 쓰지 않는다. */
   fastGone: { at: number; since: number | null; count: number; facts: Facts } | null = null;
   fastBlocked = false;

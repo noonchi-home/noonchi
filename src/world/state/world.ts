@@ -387,6 +387,7 @@ export class WorldState {
       ...(core.o.zoneAt ? { zone: p.visible && p.position ? core.o.zoneAt(p.room?.id ?? null, p.position) : null } : {}),
       // 되돌린 뒤(fastBlocked)에는 VLM이 사람을 봤으니 못 본 구간을 내지 않는다
       ...(core.vacantFrom !== null && !core.fastBlocked && p.position ? { vacant: { since_ms: core.vacantFrom, position: p.position, room: p.room?.id ?? null } } : {}),
+      ...(!p.visible && p.position && core.spotOut ? { out_of_view: true as const } : {}),
     };
     const sightings = core.sightingsAt(nowMs);
     return {

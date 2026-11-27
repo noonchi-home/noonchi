@@ -63,6 +63,7 @@ export class Detections extends Part {
     // 못 본 구간(vacantFrom)은 안 보임이 된 뒤에도 자리가 화면 안이고 못 보는 동안 이어진다(TV 규칙이 WorldPerson.vacant로 읽는다)
     if (seen.has(PERSON) || !core.people.spotInView(frame)) core.vacantFrom = null;
     else core.vacantFrom ??= at;
+    core.spotOut = !!(core.person.position && frame.view) && !core.people.spotInView(frame);
     if (core.vacantFrom !== null && core.person.visible && !core.fastBlocked && at - core.vacantFrom >= FAST_GONE_MS && !events.some((e) => e.key === PERSON)) {
       core.fastGone = { at, since: core.person.since_ms, count: core.person.count, facts: core.person.facts };
       core.confirmer.forget(PERSON);
