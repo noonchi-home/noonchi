@@ -134,7 +134,7 @@ describe("대시보드 자료", () => {
     expect(late.decision!.action).toBe("컵 치우기");
   });
   it("계획 단계마다 번호·마스코트·말이 따라간다", () => {
-    const says = ["식탁으로 갈게요.", "컵을 들게요.", "싱크대로 갈게요.", "컵을 싱크대에 넣을게요."];
+    const says = ["식탁으로 갈게요.", "컵을 들게요.", "싱크대로 갈게요.", "컵을 놓을게요."];
     for (let n = 1; n <= 4; n++) {
       const s = at(n);
       expect([stepIndex(s.plan), s.say, textsOf(s)?.at(-1)]).toEqual([n, says[n - 1], says[n - 1]]);
