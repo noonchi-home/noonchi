@@ -9,6 +9,7 @@ import type { EvidenceRef } from "../contract/assistance.js";
 import type { TracePort } from "../contract/trace.js";
 import { modeOf, planIdOf } from "../act/tasks.js";
 import { checkInput, fsmStep, isoWithOffset, type PamMemory } from "./decision.js";
+import { cupRuleOf } from "./history/cup-rules.js";
 import { PamLinkError, type PamClient } from "./pam/index.js";
 import { CHANGE_TEXT, HEARD_MAX, LINK_TEXT, TRIGGER_TEXT, redactHeard, redactSaid, saidIn } from "../world/labels.js";
 import { headWithin } from "../shared/cut.js";
@@ -67,6 +68,8 @@ export interface DeciderOptions {
   /** 화살표 없는 유효한 답(행동 없음)이 미리 세운 목표의 트리거면 그 목표 행동(실행 추적 goal.ts triggerOf), 아니면 null.
    *  있으면 판단 기록·onDecision에 그 행동(goal 표시)으로 낸다: 기록과 실행이 같은 행동을 본다(밤 채택 검사 robotSpans, Codex b5da6c36 P2). */
   goalTrigger?: (d: DecisionRecord) => string | null;
+  /** 지금 미리 세운 목표의 화살표(출발 상태·사건·행동·배운 것인지). 목표가 고른 판단(goal)의 행동 선택 줄이 그 화살표의 까닭 글(컵 습관 규칙)을 싣는다. 없으면 null. */
+  goalEdge?: () => { from: string; on: string; action: string; learned: boolean } | null;
   /** 관찰 텍스트·마지막 관찰 시각의 시간대(분). */
   offsetMinutes: number;
   clock?: { now(): number };
@@ -314,9 +317,13 @@ export class Decider {
     if (trace) {
       const kind = r.action && !r.late && r.status === "valid" ? "action" : "wait";
       const output = r.late ? "late" : r.status !== "valid" ? "failed" : r.action === "컵 치우기" ? "select_cup" : r.action ? "selected" : "waiting";
-      // 화살표가 고른 일이면 그 화살표(출발 상태·배운 것인지)를 싣는다
-      const edge = r.fsm && r.fsm.from && r.fsm.action === r.action ? { personFrom: r.fsm.from, learned: r.fsm.learned } : {};
-      const target = r.action && kind === "action" ? { action: r.action, ...edge } : undefined;
+      // 화살표가 고른 일이면 그 화살표(출발 상태·배운 것인지)를, 목표가 고른 일이면 목표 화살표를 싣는다. 컵 습관 화살표면 그 규칙 id도
+      const goalEdge = r.goal && r.action ? this.o.goalEdge?.() ?? null : null;
+      const picked = r.fsm && r.fsm.from && r.fsm.action === r.action ? { from: r.fsm.from, on: r.fsm.on, action: r.fsm.action, learned: r.fsm.learned }
+        : goalEdge && goalEdge.action === r.action ? goalEdge : null;
+      const cupRule = picked ? cupRuleOf(picked.from, { to: null, on: picked.on, action: picked.action }) : null;
+      const target = r.action && kind === "action"
+        ? { action: r.action, ...(picked ? { personFrom: picked.from, learned: picked.learned } : {}), ...(cupRule ? { cupRule } : {}) } : undefined;
       if (r.source === "speech") trace.event(kind, { decision_id: r.id }, output, undefined, target);
       else {
         const row = trace.start(kind, { decision_id: r.id }, r.atMs, target);

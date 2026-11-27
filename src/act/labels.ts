@@ -363,6 +363,14 @@ export const TRACE_TEXT = {
   learned: "배운 전이",
   /** 활동 종료 줄: 사람이 떠난 뒤 첫 명령까지. */
   firstCommand: (seconds: string) => `첫 명령 ${seconds}초`,
+  /** 컵 습관 규칙(고정 글 화살표)의 까닭 글: 대기 판단(다음 활동 관찰의 첫 선택)·행동 선택 입력. */
+  cupRule: {
+    cup_leave_clear: { input: "컵을 내려놓고 자리에서 일어남" },
+    cup_after_next: { input: "컵 사용 종료 여부 미확정", output: "사용자의 다음 활동 관찰", clear: "다른 활동 시작" },
+  },
+  /** 행동 선택 출력·활동 종료(끝까지 함) 글: 행동마다. 없으면 행동 이름·「활동 완료」. */
+  start: { "컵 치우기": "컵 정리 시작" } as Record<string, string>,
+  done: { "컵 치우기": "컵 정리 완료" } as Record<string, string>,
   /** TV 규칙 「시청 자리 비어 있음」 줄: 빈 자리 근거와 이어진 시간. */
   seat: { yolo: "YOLO 프레임", photo: "VLM 사진", empty: (seconds: string) => `${seconds}초 이어 비어 있음` },
 };
