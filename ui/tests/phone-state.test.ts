@@ -15,6 +15,16 @@ const done = [{ id: STEP_DONE.id, label: STEP_DONE.label }];
 const cmd = (over: Partial<Command> = {}): Command => ({ id: "plan:pam-1", step: "plan:pam-1:2", text: STEP_COMMAND.pickCup, vision: "컵 · 식탁 위", choices: done, target: "cup_1", ...over });
 const ar = (over: Partial<PhoneView> = {}): PhoneView => ({ ...initialView(), ar: true, connected: true, listening: "on", aligned: true, sync: sync(), ...over });
 
+describe("관찰 학습 위 줄", () => {
+  it("명령이 없고 관찰 학습 중이면 위 줄은 「관찰 학습 중」, 명령이 있으면 명령, 끄면 비운다. 잠깐 알릴 말이 먼저다", () => {
+    expect(handOf(ar({ learning: true })).top).toBe("관찰 학습 중");
+    expect(handOf(ar({ learning: true, command: cmd() })).top).toBe(cmd().text);
+    expect(handOf(ar({ learning: false })).top).toBeNull();
+    expect(handOf(ar({ learning: true, note: "추적이 약해요" })).top).toBe("추적이 약해요");
+    expect(initialView().learning).toBe(false);
+  });
+});
+
 describe("엄지 자리와 위 한 줄(handOf)", () => {
   it("엄지 자리 카드가 없으면(기다리기·가전 단계라 명령이 없을 때) 잠깐 알릴 말을 위 줄에 보인다. 명령이 있으면 위 줄은 명령 글 그대로이고 잠깐 알릴 말은 비전 상태 줄(경고)", () => {
     const WARN = "인덕션이 다시 켜졌어요. 꺼 주세요";

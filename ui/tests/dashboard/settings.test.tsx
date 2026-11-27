@@ -290,3 +290,26 @@ describe("설정 창 날짜 줄(하루 마치기)", () => {
     expect(button().disabled).toBe(false);
   });
 });
+
+describe("설정 창 관찰 학습 줄", () => {
+  const showLearning = (learning: boolean, onLearning: (on: boolean) => void) =>
+    render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} learning={learning} onLearning={onLearning} /></Dialog>);
+
+  it("꺼짐이면 「시작」, 누르면 켜기를 부르고, 켜짐이면 「끝내기」로 끄기를 부른다", () => {
+    const calls: boolean[] = [];
+    const { unmount } = showLearning(false, (on) => calls.push(on));
+    expect(screen.getByText("관찰 학습")).toBeTruthy();
+    expect(screen.getByText("꺼짐")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    unmount();
+    showLearning(true, (on) => calls.push(on));
+    expect(screen.getByText("켜짐")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "끝내기" }));
+    expect(calls).toEqual([true, false]);
+  });
+
+  it("관찰 학습을 다루지 않는 화면(켜기 함수 없음)에는 그 줄이 없다", () => {
+    render(<Dialog open><SettingsDialog hub={HUB} reflecting={null} /></Dialog>);
+    expect(screen.queryByText("관찰 학습")).toBeNull();
+  });
+});
