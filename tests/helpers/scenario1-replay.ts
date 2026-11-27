@@ -56,7 +56,7 @@ import type { HistoryRow } from "../../src/contract/history.js";
 export interface ReplayCapture { personStates: { at: number; state: string }[]; commands: PlannedCommand[]; cupEvents: CupEvent[]; tvHabit: TvHabitEvent[]; keywords: ReturnType<typeof personKeywords>[]; history: HistoryRow[]; trace: ScenarioEvent[] }
 import { tracedRun } from "../../src/server/home/device-trace.js";
 
-export type Variant = "normal" | "back" | "brief" | "manual" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
+export type Variant = "normal" | "back" | "brief" | "manual" | "remote_off" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
   | "carry" | "direct" | "early_back" | "resume" | "resume_learn";
 /** at: 촬영(또는 사건) 시각. 사진 줄(fridge·table·away·tv)은 lag가 반드시 있고, VLM 답이 at + lag에 도착한다(집 상태가 그때 바뀐다).
  *  폰 도착 줄(eye)은 depart(그 자리로 걷기 시작한 때)를 싣는다(처음 선 자리는 없음). */
@@ -804,6 +804,8 @@ export async function replayScenario(
           phoneReady: () => true,
           onGoal: (g) => {
             goalNode.out.push("/brain/goal_changes", { goal: g });
+            // src/server/home/act.ts goals.publish처럼 목표 줄(목표 준비 · 사용자 활동 변화)을 Agent Trace에 단다
+            homeTrace?.goal(g);
             if (g.status === "armed" && g.prep === "ready") add("ready", g.object ?? "");
             if (g.status === "checking") add("checking", g.object ?? "");
             // 식사 목표의 돌아옴은 「컵 사용 계속」(resumed)이다
