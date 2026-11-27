@@ -14,7 +14,8 @@ import type { PlanView } from "../contract/plan.js";
 import type { ControlMode, SetupView, ThinqDeviceView } from "../contract/setup.js";
 import type { SignalHub } from "../devices/index.js";
 import { HistoryDb, historyTzMinutes } from "../brain/index.js";
-import { REFLECT_TEXT } from "../brain/index.js";
+import { LEARNING_TEXT, REFLECT_TEXT } from "../brain/index.js";
+import { Learning, learningBody } from "./learning.js";
 import { topic, type DeviceNote } from "../brain/index.js";
 import { loadReflectAt, reflectInThread, NightReflection, type ReflectResult } from "../brain/index.js";
 import { loadRetention } from "../brain/index.js";
@@ -156,6 +157,8 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   const runtimeDir = env.RUNTIME_DIR?.trim() || DEFAULT_RUNTIME_DIR;
   const store = new SetupStore({ runtimeDir, persist: opts.persistSetup ?? false, log });
   let mode: ControlMode = store.mode();
+  // 관찰 학습(판단·기록만, 돕지 않음): 서버 메모리 값이라 다시 켜면 꺼진다. 바뀌면 대시보드·폰에 알리고 기록 줄을 남긴다
+  const learning = new Learning();
   // 지금 집과 집 바꾸는 중 표시. 집을 열기 전에 선언한다: 적외선 설정(irSetup.changed)과 반성이 집을 열기 전에 불려도 읽을 수 있게
   let current: HomeRuntime | null = null;
   let switching = false;
@@ -210,6 +213,11 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
     feed.brain.on((l) => { write.brainLog(l).catch(writeFailed); }),
     feed.plan.on((p) => { write.plan(p, Date.now()).catch(writeFailed); }),
     feed.mode.on((m) => { write.mode(m, Date.now()).catch(writeFailed); }),
+    learning.subscribe((on) => {
+      current?.learningChanged(on);
+      write.add("mode", Date.now(), on ? LEARNING_TEXT.on : LEARNING_TEXT.off, { data: { learning: on } }).catch(writeFailed);
+      log(`관찰 학습: ${on ? "켬" : "끔"}`);
+    }),
   ];
   /** 남은 쓰기를 커밋하고 작업 스레드·읽기 연결을 닫는다. */
   const closeDb = async () => {
@@ -279,7 +287,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       return addresses;
     } : undefined,
     savedStations: (homeId, defaults) => store.stations(homeId, defaults),
-    sources: (homeId, ids) => store.sources(homeId, ids), mode: () => mode, allowOrigin, planToken: env.PLAN_TOKEN?.trim() || undefined, ready: makeReady({ endpoints, agent: agentEndpoint(env), db, writable: () => write.writable() }),
+    sources: (homeId, ids) => store.sources(homeId, ids), mode: () => mode, learning: () => learning.get(), allowOrigin, planToken: env.PLAN_TOKEN?.trim() || undefined, ready: makeReady({ endpoints, agent: agentEndpoint(env), db, writable: () => write.writable() }),
     history: { db, write, device: feed.device.emit, brain: feed.brain.emit, plan: feed.plan.emit, reflect },
     bus, epochOf: (homeId) => ({ boot, home: `${homeId}#${++opened}` }),
   };
@@ -549,6 +557,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
         if (changed) feed.mode.emit(want);
         log(`운영 모드: ${want === "live" ? "실제" : "시험"}`);
         return view();
+      },
+      setLearning(body) {
+        learning.set(learningBody(body));
+        return { ok: true, learning: learning.get() };
       },
       async thinqDevices(home) {
         if (mode !== "live" && home !== MOKRYEON_HOME) throw new HttpError(409, "이 집의 ThinQ 기기는 운영 모드에서 확인할 수 있어요.");

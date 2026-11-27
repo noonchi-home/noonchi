@@ -34,6 +34,7 @@ export type TrackerFixture = Omit<TrackerOptions, "state" | "layout" | "phone" |
   goalUpdate?: TrackerOptions["goals"]["update"];
   offerSpeech?: TrackerOptions["manager"]["offerSpeech"];
   cancelSpeech?: TrackerOptions["manager"]["cancelSpeech"];
+  learning?: TrackerOptions["manager"]["learning"];
   strayed?: TrackerOptions["observe"]["strayed"];
   stalled?: TrackerOptions["observe"]["stalled"];
   lookContents?: TrackerOptions["observe"]["lookContents"];
@@ -55,7 +56,7 @@ export function testTracker(options: TrackerFixture): ExecutionTracker {
     toPhone, phoneReady, sayAloud, approvalsWaiting, talking,
     sentSeq, onSpeech, onRefused, habit, nudge, tasks,
     meal, onGoal, goalWorld, prepareGoal, reuse, goalUpdate,
-    offerSpeech, cancelSpeech,
+    offerSpeech, cancelSpeech, learning,
     strayed, stalled, lookContents, topReady, spotReady,
     log, emit, thought, help,
     handDevices, devices,
@@ -69,7 +70,7 @@ export function testTracker(options: TrackerFixture): ExecutionTracker {
     phone: { toPhone, ready: phoneReady, sayAloud, approvalsWaiting, talking },
     brain: { sentSeq, onSpeech, onRefused, habit, nudge, tasks },
     goals: { meal, publish: onGoal, view: goalWorld, prepare: prepareGoal, reuse, update: goalUpdate },
-    manager: { offerSpeech, cancelSpeech },
+    manager: { offerSpeech, cancelSpeech, learning },
     observe: { strayed, stalled, lookContents, topReady, spotReady },
     events: { log, emit, thought, help },
     appliances: { handDevices, run: devices },

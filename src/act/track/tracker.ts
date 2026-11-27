@@ -253,6 +253,8 @@ export interface TrackerOptions {
   manager: {
     offerSpeech?: (d: DecisionRecord) => void;
     cancelSpeech?: () => void;
+    /** 관찰 학습 중인가(src/server/learning.ts): 미리 세운 목표와 계획 밖 가까이 보기를 하지 않는다. */
+    learning?: () => boolean;
   };
   observe: {
     /** 코치 계획 중 다른 행동을 본 것 같을 때(관찰 모드 계기 off_track, src/act/look.ts). 받았으면 true(그때만 센다). 없으면 부르지 않는다. */
@@ -318,7 +320,7 @@ export class ExecutionTracker {
       planning: () => !!core.planning, docking: () => core.dock.busy(), notices: () => core.safety.offTrack().notices,
       placed: () => core.steps.placed(), holding: () => core.use.holding(), planner: o.goals.prepare ?? o.planner, habit: o.brain.habit,
       meal: o.goals.meal, reuse: o.goals.reuse, surfaces: o.layout.surfaces, tasks: o.brain.tasks, nudge: o.brain.nudge, onGoal: o.goals.publish,
-      thought: o.events.thought, log: o.events.log, goalArmMs: o.goalArmMs,
+      thought: o.events.thought, log: o.events.log, goalArmMs: o.goalArmMs, learning: o.manager.learning,
     });
     core.robot = new RobotMachine(core);
     core.directives = stationDirectives(core);

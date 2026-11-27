@@ -197,6 +197,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     hold: () => core.brainStatus?.hold ?? false,
     keepHeard: () => core.keepHeard,
     interventionFor: (d, w) => interventionFor(d, w),
+    learning: () => core.ctx.learning(),
     edgeAllowed: (edge, atMs) => routineAllows(core.routines(), edge, atMs, history.db.offsetMinutes)
       && (!isBeerAction(edge.action) || !!core.beer?.available(edge.action)),
     // 판단 → 시간 줄 사람 줄 → 계획 → 실행 전 검사 → 실행 추적(src/act/)
@@ -529,6 +530,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       },
     },
     manager: {
+      learning: () => core.ctx.learning(),
       offerSpeech: (d) => {
         core.speechOrder = d.id;
         core.out.act?.push("/manager/request", { kind: "speech", input: { decision: d, rev: core.mirror?.rev() ?? 0,

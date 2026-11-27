@@ -3,6 +3,8 @@ import type { PlanStatus } from "../../contract/plan.js";
 import type { ControlMode } from "../../contract/setup.js";
 
 export const MODE_TEXT: Record<ControlMode, string> = { live: "실제 모드", test: "시험 모드" };
+/** 관찰 학습 켬·끔 기록 줄(mode 줄, src/server/learning.ts). */
+export const LEARNING_TEXT = { on: "관찰 학습 시작", off: "관찰 학습 끝" };
 
 export const PLAN_STATUS_TEXT: Record<PlanStatus, string> = { planned: "계획됨", running: "진행 중", done: "끝남", cancelled: "취소됨", failed: "실패" };
 

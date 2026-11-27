@@ -106,6 +106,8 @@ export interface AppOptions {
   traceLast?: () => import("../contract/trace.js").TraceMessage;
   /** 지금 운영 모드(/api/health). 없으면 시험 모드. */
   mode?: () => ControlMode;
+  /** 관찰 학습 중인가(/api/health learning, /events 접속 때 {type:"learning"}). 없으면 꺼짐. */
+  learning?: () => boolean;
   /** 준비 상태(/api/health ready, src/server/ready.ts). 없으면 준비 안 됨. */
   ready?: () => Promise<ReadyView>;
   /** 클로이드 계획 보관(src/act/hub.ts). 있으면 에이전트 행동을 넘기고 POST /api/plan*을 받는다. 접속 때 지금 계획을 보낸다. */
@@ -185,7 +187,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
     provider: agent?.provider.name ?? null, model: agent?.provider.model ?? null, twin: !!twinDir && existsSync(twinDir),
     eye: !!opts.eye, home: opts.home ?? null, phone_urls: opts.phoneUrls?.() ?? [], ...(opts.history ? { tz_minutes: opts.history.offsetMinutes } : {}),
     ...(opts.phonePortal ? { portal_camera: !!opts.phonePortal() } : {}),
-    brain: !!opts.brain, mode: opts.mode?.() ?? "test",
+    brain: !!opts.brain, mode: opts.mode?.() ?? "test", learning: opts.learning?.() ?? false,
     ready: opts.ready ? await opts.ready() : NOT_READY,
   }));
 
@@ -360,6 +362,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
     if (seen) send(ws, { ...seen, replay: true });
     send(ws, { type: "say", ...(opts.say?.() ?? { text: null }) });
     if (opts.actMode) send(ws, { type: "mode", mode: opts.actMode() });
+    if (opts.learning) send(ws, { type: "learning", on: opts.learning() });
     const goal = opts.goalLast?.();
     if (goal) send(ws, { type: "goal", goal });
     const habit = opts.habitLast?.();
