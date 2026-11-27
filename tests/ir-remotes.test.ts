@@ -61,7 +61,7 @@ it("원본 신호는 칸 수 ±2, 칸마다 max(3칸, 25%) 안이면 같다", ()
 
 it("TV 리모컨의 전원 뜻 단추만 IrTv 설정이 되고, 트윈에 없거나 TV가 아닌 가전은 빠진다", () => {
   const devices = [{ id: "tv_1", kind: "tv" }, { id: "ac_1", kind: "aircon" }];
-  expect(tvConfigOf(file(), devices)).toMatchObject({ device: "tv_1", codes: { toggle: codeOf("b_0000000a") }, confirmOnMs: 8000, confirmOffMs: 4000 });
+  expect(tvConfigOf(file(), devices)).toMatchObject({ device: "tv_1", codes: { toggle: codeOf("b_0000000a") }, confirmOnMs: 8000, confirmOffMs: 8000 });
   expect(tvConfigOf(file(), [{ id: "ac_1", kind: "aircon" }])).toBeNull();
   expect(tvConfigOf(file({ remotes: [{ ...file().remotes[0]!, device: "ac_1" }] }), devices)).toBeNull();
 });
