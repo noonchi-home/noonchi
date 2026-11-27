@@ -157,12 +157,19 @@ describe("도메인 경계: 가짜 트리", () => {
     ]);
   });
 
-  it("화면은 src에서 계약·공용 표·shared·design·layout/browser.ts만 가져온다", () => {
+  it("화면은 src에서 계약·공용 표·shared·design·layout/browser.ts·world/browser.ts만 가져온다", () => {
     const root = fakeTree({
       "ui/src/dashboard/a.ts": 'import { s } from "../../../src/world/state.js";\nimport type { Ev } from "../../../src/contract/events.ts";\nexport const a = s as unknown as Ev;\n',
       "src/world/state.ts": "export const s = 1;\n",
     });
     expect(keys(root)).toEqual(["screen-src ui/src/dashboard/a.ts -> src/world/state.ts"]);
+    // World State 브라우저 입구(관찰 키워드)는 화면이 가져온다. 그 안 파일을 바로 가져오면 안 된다
+    const entry = fakeTree({
+      "ui/src/dashboard/b.ts": 'import { k } from "../../../src/world/browser.ts";\nimport { j } from "../../../src/world/keywords.ts";\nexport const b = [k, j];\n',
+      "src/world/browser.ts": 'export { k } from "./keywords.js";\n',
+      "src/world/keywords.ts": "export const k = 1;\nexport const j = 2;\n",
+    });
+    expect(keys(entry)).toEqual(["screen-src ui/src/dashboard/b.ts -> src/world/keywords.ts"]);
   });
 
   it("화면 → layout/browser.ts → node:fs를 쓰는 파일이면 실패하고 길을 말한다(타입 import는 빌드에서 지워져 된다)", () => {
