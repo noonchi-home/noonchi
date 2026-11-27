@@ -49,6 +49,29 @@ it("끄기는 끄기 전용 NEC를 쏘고, 자기 신호를 손 조작으로 보
   expect(hub.powerStamp(id)?.power).toBe("off");
 });
 
+it("전원 단추만 등록된 TV 리모컨도 IrTv 설정이 되고, 끄기는 그 전원 NEC를 쏜다", async () => {
+  vi.useFakeTimers({ now: 100_000 });
+  const board = fakeBoard();
+  const bridge = new IrBridge(board.port, "FAKE");
+  bridge.start();
+  await vi.advanceTimersByTimeAsync(60);
+  const hub = new SignalHub(new MemoryHub([spec], { [id]: { power: "on" } }));
+  hubs.push(hub);
+  const only = buttons.filter((b) => b.role === "toggle");
+  const config = tvConfigOf({ ...file, remotes: [{ ...file.remotes[0]!, buttons: only }] }, [{ id, kind: "tv" }]);
+  expect(config?.codes).toEqual({ toggle: codeOf("b_00000008") });
+  hub.setInfrared(config, tvPort(() => bridge, (code) => only.find((b) => codeOf(b.id) === code)?.signal,
+    (p) => { const b = only.find((x) => pressMatches(x.signal, p)); return b && codeOf(b.id); }));
+  await vi.advanceTimersByTimeAsync(1);
+  const result = hub.command(id, { type: "off" }, "auto-1");
+  await vi.advanceTimersByTimeAsync(1);
+  expect(board.written).toContain("NEC 0x4 0x8 0");
+  await vi.advanceTimersByTimeAsync(500);
+  const seen = Date.now();
+  hub.observe(id, { power: "off" }, seen, { power: { seenAt: seen, explicit: true } });
+  await expect(result).resolves.toMatchObject({ ok: true, outcome: "done" });
+});
+
 it("사람이 전원 단추를 누르면 전원을 모름으로 되돌린다", async () => {
   const { board, hub } = await setup();
   const result = hub.command(id, { type: "off" }, "auto-1");
