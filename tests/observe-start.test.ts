@@ -201,7 +201,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     }
     const bus = new StopOrder({ warn: () => {} });
     srv = await startServer({
-      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
+      env: env({ VOICE_REQUESTS: "1", PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) }, openBus: async () => bus,
     });
     const phoneUrl = new URL(srv.phoneUrls[0]!);

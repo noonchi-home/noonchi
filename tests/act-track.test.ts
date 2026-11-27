@@ -4974,12 +4974,13 @@ describe("실행 추적: 손대는 단계 중 다른 행동 판단", () => {
   });
 });
 
+// 충전 자리로는 실제 저전력일 때만 간다(밤 규칙은 뺐다, B3). 이 묶음의 충전 자리 시험은 저전력으로 돈다
 describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
   const DOCK_AT: [number, number, number] = [11, 0, 11];
   const withPerson = (w: WorldView, visible: boolean, room: string | null): WorldView => ({ ...w, person: { ...w.person, visible, room: room && "living", room_label: room } });
   function dockSetup(w: () => WorldView, over: Parameters<typeof setup>[0] = {}) {
     const said: string[] = [];
-    const s = setup({ w, offsetMinutes: -120, dock: () => DOCK_AT, thought: (text) => said.push(text), ...over });
+    const s = setup({ w, offsetMinutes: -120, dock: () => DOCK_AT, batteryLow: () => true, thought: (text) => said.push(text), ...over });
     const docks = () => s.commands().filter((c) => c.id.startsWith("dock:"));
     /** 눈을 그 자리로 두고 tick. */
     const at = (x: number, z: number, ms = 500) => { s.clock.t += ms; s.t.onEye([x, z]); s.t.tick(); };
@@ -5024,7 +5025,7 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
     const s = dockSetup(() => ({...w,person:{...w.person,count:1,visible:true,position:[5,6],position_ms:seen,room:"living",room_label:"거실"},
       person_trail:[{position:[5,6] as [number,number],room:"living",at_ms:seen}]}), {
-      offsetMinutes:540, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
+      offsetMinutes:540, batteryLow:()=>false, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
         target:id=>({id,label:station.name,position:[5,0,6],look:{label:"소파",position:[4,0.6,5]}}),result:()=>{}},
     });
     await finishCup(s);
@@ -5052,7 +5053,7 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     // 둘이 보인 사진은 가장 큰 사람의 발 자리만 남기고 사람 자취(person_trail)를 비운다(src/world/state/people.ts): 그 자리는 누구의 방인지 모른다
     const s = dockSetup(() => ({...w,person:{...w.person,count:0,visible:false,position:[5,6],position_ms:now()-ago,room:"living",room_label:"거실"},
       ...(alone ? {person_trail:[{position:[5,6] as [number,number],room:"living",at_ms:now()-ago}]} : {})}), {
-      offsetMinutes:540, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
+      offsetMinutes:540, batteryLow:()=>false, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
         target:id=>({id,label:station.name,position:[5,0,6],look:null}),result:()=>{}},
     });
     now = () => s.clock.t;
@@ -5061,13 +5062,28 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     expect(s.docks().map((c) => c.target?.id ?? null).at(-1) ?? null).toBe(target);
   });
 
+  it("밤(21시 뒤)이어도 실제 저전력이 아니면 충전 자리로 가지 않고 사용자 방 대기 자리로 간다", async () => {
+    const w = world([cup("present")]);
+    const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
+    let now = () => 0;
+    const s = dockSetup(() => ({...w,person:{...w.person,count:0,visible:false,position:[5,6],position_ms:now()-60_000,room:"living",room_label:"거실"},
+      person_trail:[{position:[5,6] as [number,number],room:"living",at_ms:now()-60_000}]}), {
+      batteryLow:()=>null, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
+        target:id=>({id,label:station.name,position:[5,0,6],look:null}),result:()=>{}},
+    });
+    now = () => s.clock.t;
+    await finishCup(s);
+    s.at(1,1,DOCK.lookMs);
+    expect(s.docks().map((c) => c.target?.id ?? null)).toEqual(["living_standby"]);
+  });
+
   it("둘이 보인 사진 직후 한 사람의 상체만 보이면(발 자리는 둘이 보일 때의 것) 그 방으로 돌아가지 않는다", async () => {
     const w = world([cup("present")]);
     const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
     let now = () => 0;
     // 지금 한 사람이 보이고 발 자리는 2초 전 것이지만, 그 사진은 둘이 보여 사람 자취가 비었다
     const s = dockSetup(() => ({...w,person:{...w.person,count:1,visible:true,position:[5,6],position_ms:now()-2000,room:"living",room_label:"거실"},person_trail:[]}), {
-      offsetMinutes:540, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
+      offsetMinutes:540, batteryLow:()=>false, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
         target:id=>({id,label:station.name,position:[5,0,6],look:null}),result:()=>{}},
     });
     now = () => s.clock.t;
