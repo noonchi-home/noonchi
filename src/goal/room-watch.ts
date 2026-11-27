@@ -2,7 +2,8 @@ import { HOUSEHOLD_KINDS } from "../devices/kinds.js";
 import type { DirectiveResult, GoalIntent, HouseholdAction } from "../contract/machines.js";
 import type { StationMap, Station } from "../contract/stations.js";
 import type { Vec2 } from "../contract/layout.js";
-import type { TriggerFacts } from "./triggers.js";
+import type { WorldView } from "../contract/world.js";
+import type { MealEvidence, TriggerFacts } from "./triggers.js";
 
 type Trail=TriggerFacts["trail"];
 type Portal={rooms:[string,string];point:Vec2};
@@ -52,6 +53,14 @@ export interface CheckingVisit {id:string;since:number;until:number}
 export interface WatchInput {
   now:number; rev:number; map:StationMap|null; facts:TriggerFacts;
   checking:CheckingVisit|null; personSeen:boolean; cupSeen:boolean;
+  /** 식탁 구역 밖의 한 사람이 컵을 들고 있다(cupCarried). 거짓 → 참이 될 때 한 번 주방 입구로 간다(싱크대 보기, 목표 없는 방문). */
+  cupCarried:boolean;
+}
+
+/** 보이는 한 사람이 컵(id cup_)을 들고 식탁 구역 밖에 있다: 구역 밖(outsideZones)이거나 식탁 아닌 구역. 구역을 모르면(zone null) 아니다. */
+export function cupCarried(person:Pick<WorldView["person"],"visible"|"count"|"holding">, meal:MealEvidence|null|undefined):boolean {
+  if (!meal || !person.visible || person.count!==1 || !person.holding.some(id=>id.startsWith("cup_"))) return false;
+  return meal.outsideZones===true || (meal.zone!==null && !meal.dining.includes(meal.zone));
 }
 type Offer=Extract<GoalIntent,{op:"offer"}>;
 const VISIT_MS=30_000;
@@ -68,6 +77,8 @@ export class RoomWatch {
   private arrived:{id:string;at:number;until:number}|null=null;
   /** 목표 없이 간 관찰 자리에 도착한 때(냉장고 → 주방 입구 뒤 식탁 관찰 자리로 넘길 때 쓴다). */
   private watching:{id:string;at:number}|null=null;
+  /** 지난 tick의 cupCarried(거짓 → 참일 때만 주방 입구로 간다). */
+  private carried=false;
   private attempted="";
   private mealAt:number|null=null;
   private doorAt:number|null=null;
@@ -127,6 +138,8 @@ export class RoomWatch {
     const seated=meal.value===true && meal.observed_ms!==this.mealAt;
     if (opened) this.doorAt=door.observed_ms;
     if (seated) this.mealAt=meal.observed_ms;
+    const carry=input.cupCarried && !this.carried;
+    this.carried=input.cupCarried;
     if (this.busy || (checking && now>=checking.until)) {this.interrupt();return;}
     if (checking && input.personSeen) {
       this.withdraw();
@@ -142,10 +155,10 @@ export class RoomWatch {
       this.send(this.pending);
     };
     if (!checking) {
-      // 주방 입구는 냉장고를 봐 식탁이 등 뒤다: 도착 뒤 찍은 사진에 사람이 없으면(냉장고 앞을 떠남) 식탁 관찰 자리로 간다
+      // 주방 입구는 냉장고·싱크대를 봐 식탁이 등 뒤다: 도착 뒤 찍은 사진에 사람이 없으면(냉장고·싱크대 앞을 떠남) 식탁 관찰 자리로 간다
       const left=!opened && this.watching?.id===map.kitchen_entry && facts.seesNobody(this.watching.id,this.watching.at);
       if (left) this.watching=null;
-      const id=seated?map.meal_watch:opened?map.kitchen_entry:left?map.meal_watch:null;
+      const id=seated?map.meal_watch:opened || carry?map.kitchen_entry:left?map.meal_watch:null;
       if (id) offer(id,{kind:"visit"});
       return;
     }
