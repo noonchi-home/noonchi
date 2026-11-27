@@ -73,7 +73,7 @@ describe("관찰 학습", () => {
     const sent: GoalIntent[] = [];
     const w = new TvWatch((i) => sent.push(i), { held: () => held });
     w.observe("tv", { power: "on", generation: 1, command_id: null });
-    const e = { empty: true, watch: false, photo: 5000, seen: true, by: "yolo" as const };
+    const e = { empty: true, watch: false, photo: 5000, seen: true, by: "yolo" as const, since: null };
     w.tick("tv", e, 7, 5100);
     expect(sent).toEqual([]);
     expect(w.watching()).toBe(true);

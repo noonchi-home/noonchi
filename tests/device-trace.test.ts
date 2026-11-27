@@ -1,0 +1,34 @@
+// 가전 도구 실행 줄(src/server/home/device-trace.ts tracedRun): 서버와 시험 재생이 같이 쓴다. 어느 활동에 묶이는지를 본다.
+import { describe, expect, it } from "vitest";
+import type { PlanView } from "../src/contract/plan.js";
+import { tracedRun } from "../src/server/home/device-trace.js";
+import { HomeTrace } from "../src/server/home/trace.js";
+
+const plan = (status: PlanView["status"]) => ({ id: "plan:pam-3", status, steps: [{ id: "plan:pam-3:2", status: "active" }] }) as unknown as PlanView;
+const runner = { run: async () => ({ ok: true }), confirm: async () => ({ ok: true }), cancel: () => {} };
+
+describe("가전 도구 줄의 활동", () => {
+  it("TV 규칙 끄기는 컵 계획이 열려 있어도 그 요청 활동의 「끄기 실행」이고, 까닭 없는 가전 도구는 열린 계획 단계에 붙는다", async () => {
+    const t = new HomeTrace("b:h#1", () => 1, () => {});
+    t.event("pick", { plan_id: "plan:pam-3", step_id: "plan:pam-3:1", object_id: "cup_1" }, "step_done");
+    const run = tracedRun({ trace: () => t, plans: { current: () => plan("running") }, kindOf: () => "tv" }, runner);
+    await run.run("turn_off", "tv_1", {}, () => true, "tv:4", "tv_rule");
+    await run.run("turn_on", "tv_1", {}, () => true, "tv:5");
+    const rows = t.snapshot().rows;
+    const off = rows.find((r) => r.name === "끄기 실행")!;
+    expect(off).toMatchObject({ input: "TV", output: "가전 응답 확인", refs: { request_id: "tv:4", object_id: "tv_1" } });
+    expect(off.refs.plan_id).toBeUndefined();
+    expect(off.activity_id).not.toBe(rows[0]!.activity_id);
+    expect(rows.find((r) => r.name === "가전 도구")).toMatchObject({ refs: { plan_id: "plan:pam-3", step_id: "plan:pam-3:2" }, activity_id: rows[0]!.activity_id });
+  });
+  it("끝난 계획에는 붙이지 않고 요청 id로 묶는다", async () => {
+    const t = new HomeTrace("b:h#1", () => 1, () => {});
+    t.event("pick", { plan_id: "plan:pam-3", step_id: "plan:pam-3:1", object_id: "cup_1" }, "step_done");
+    const run = tracedRun({ trace: () => t, plans: { current: () => plan("done") }, kindOf: () => "tv" }, runner);
+    await run.run("turn_on", "tv_1", {}, () => true, "tv:5");
+    const row = t.snapshot().rows.find((r) => r.name === "가전 도구")!;
+    expect(row.refs).toMatchObject({ request_id: "tv:5", object_id: "tv_1" });
+    expect(row.refs.plan_id).toBeUndefined();
+    expect(row.activity_id).not.toBe(t.snapshot().rows[0]!.activity_id);
+  });
+});

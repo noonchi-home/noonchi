@@ -6,7 +6,7 @@ import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
 import { CALL_ACTION, lookTargets, taskOf, type TaskSpec } from "../../act/tasks.js";
-import { PRESS_REMOTE, callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
+import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
@@ -25,10 +25,10 @@ import { type HomeCore } from "./core.js";
 import { sendAgain } from "./history-writes.js";
 import { inTraceContext } from "./agent.js";
 import { walkingCache } from "./walking.js";
-import { measuredTrace } from "../../shared/trace.js";
 import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
 import { HomeCup } from "./cup.js";
+import { tracedRun } from "./device-trace.js";
 
 /** 명령 대상·가까이 볼 자리(이름과 트윈 자리 [x, 높이, y]): 면(식탁·싱크대처럼 윗면이 있는 배치)이면 윗면 가운데(싱크볼이 있으면 윗면 높이의 싱크볼 가운데),
  *  그 밖은 배치 가운데. 배치 가운데는 싱크대면 높이 약 0.45m라, 대상을 겨눈 폰 사진에서 윗면(컵이 놓이는 곳)보다 한참 아래다.
@@ -557,19 +557,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     },
     events,
     appliances: {
-      run: {
-        ...devices,
-        run: (tool, deviceId, args, live, commandId) => {
-          const plan = plans.current();
-          const step = plan?.steps.find(candidate => candidate.status === "active");
-          const refs = { plan_id: plan?.id, step_id: step?.id, object_id: deviceId };
-          // 시험 모드 리모컨 단추(sent 없음)는 신호를 보내지 않았으니 확인 못 함으로 닫는다. 계획 단계는 결과(ok) 그대로 끝난다
-          return measuredTrace(core.trace, "device_tool", refs, undefined, () => devices.run(tool, deviceId, args, live, commandId),
-            result => result.needsConfirmation ? "approval_needed" : !result.ok ? null
-              : result.unverified || (tool === PRESS_REMOTE && result.sent !== true) ? "unconfirmed" : "device_ack",
-            { device: core.specOf.get(deviceId)?.kind });
-        },
-      },
+      // 가전 도구 줄(src/server/home/device-trace.ts): TV 규칙 끄기는 「끄기 실행」으로 그 요청 활동에, 그 밖은 열린 계획 단계에
+      run: tracedRun({ trace: () => core.trace, plans, kindOf: (id) => core.specOf.get(id)?.kind }, devices),
       // 손으로 켜는 단계가 위험 목록 가전인지(켜기 전에 묻는다)와 묻는 글의 가전 이름
       handDevices: () => deviceViews(signals),
     },

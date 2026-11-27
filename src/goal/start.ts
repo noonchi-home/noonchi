@@ -9,7 +9,7 @@ import { startWorldMirror, type WorldMirror } from "../world/index.js";
 import { goalRoutes } from "./node.js";
 import { RoomWatch, cupCarried, type CheckingVisit } from "./room-watch.js";
 import type { GoalTriggers, TriggerFacts } from "./triggers.js";
-import { TvWatch, viewerAt } from "./tv-watch.js";
+import { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
 import { HabitWatch } from "./habit-watch.js";
 import type { HelpRoutine } from "../brain/index.js";
 
@@ -45,11 +45,13 @@ export async function startGoalNode(o: {
   hold: () => boolean;
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
   learning: () => boolean;
+  /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
+  onTvOffer: (n: TvOfferNote) => void;
 }): Promise<GoalNode> {
   let out: Outbox | null = null, mirror: WorldMirror | null = null;
   let evaluateGoals: (() => void) | null = null, evaluateTv: (() => void) | null = null;
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
-  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning });
+  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning, note: o.onTvOffer });
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
   mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "goal", clock: o.clock, log: o.log,
