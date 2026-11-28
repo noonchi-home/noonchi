@@ -4,7 +4,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 interface FilmPosition {url:string; seconds:number}
 export interface SessionPoint {
   key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery;
-  recording?:FilmPosition | null; playback?:FilmPosition; timeMs?:number;
+  recording?:FilmPosition | null; playback?:FilmPosition; timeMs?:number; segment?:number; scene?:string;
 }
 export const START: SessionPoint = { key: "start", seq: 0, atMs: 0 };
 export function lastWhere<T>(rows: readonly T[], matches: (row: T) => boolean) {
@@ -13,13 +13,14 @@ export function lastWhere<T>(rows: readonly T[], matches: (row: T) => boolean) {
 }
 
 export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelivery[]): SessionPoint[] {
-  const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,recording:entryRecording(e)}));
+  const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,recording:entryRecording(e),scene:e.observation?.scene}));
   for (const e of events) {
     if (e.seq >= 0) points.push({key:"delivery-" + e.id,seq:e.seq,atMs:e.received_ms,delivery:e,recording:deliveryRecording(e)});
   }
   points.sort((a, b) => a.seq - b.seq || (a.delivery?.id ?? 0) - (b.delivery?.id ?? 0));
   let previous = -1;
   let latestCapture = -Infinity;
+  let scene:string|undefined;
   for (let i=0;i<points.length;i++) {
     const p = points[i]!;
     const capture = p.delivery ? p.delivery.observed_ms : p.atMs;
@@ -28,16 +29,23 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
       if (capture < latestCapture) continue;
       latestCapture = capture;
     }
+    if (p.scene) {
+      if (scene !== undefined && scene !== p.scene) previous=-1;
+      scene=p.scene;
+    }
     if (p.recording === null) { previous=-1; continue; }
     if (!p.recording) continue;
     p.playback = p.recording;
     const left = points[previous];
     const start = left?.playback;
-    if (left && start?.url === p.playback.url && start.seconds <= p.playback.seconds && p.atMs > left.atMs) {
+    const continuous=left && start?.url === p.playback.url && start.seconds <= p.playback.seconds;
+    p.segment=continuous ? left.segment : i;
+    if (continuous && p.atMs > left.atMs) {
       for (let j=previous+1;j<i;j++) {
         const between = points[j]!;
         const fraction = Math.max(0,Math.min(1,(between.atMs-left.atMs)/(p.atMs-left.atMs)));
         between.playback = {url:start.url,seconds:start.seconds + fraction*(p.playback.seconds-start.seconds)};
+        between.segment=p.segment;
       }
     }
     previous = i;
@@ -45,7 +53,7 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
   let timeMs = 0;
   for (let i=0;i<points.length;i++) {
     const p=points[i]!, before=points[i-1];
-    if (before?.playback && p.playback && before.playback.url === p.playback.url)
+    if (before?.playback && p.playback && before.segment === p.segment)
       timeMs += Math.max(0,(p.playback.seconds-before.playback.seconds)*1000);
     else if (before && !p.playback && !before.playback && p.seq === before.seq)
       timeMs += Math.max(0,p.atMs-before.atMs);
@@ -64,8 +72,9 @@ function entryRecording(entry?: ManualEntry) {
   return evidence.medium === "external" || evidence.medium === "video" ? position(evidence) : null;
 }
 function deliveryRecording(event: StoredNodeDelivery) {
+  if (event.topic !== "/perception/frame" && event.topic !== "/perception/scene") return undefined;
   if (event.recording !== undefined) return position(event.recording);
-  return event.topic === "/perception/frame" || event.topic === "/perception/scene" ? null : undefined;
+  return event.frame_id === null ? undefined : null;
 }
 export function recordingAt(snapshot: ManualSnapshot, point: SessionPoint) {
   if (point.key === START.key) return null;

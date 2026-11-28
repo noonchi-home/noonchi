@@ -13,6 +13,7 @@ export interface NodeDelivery {
   received_ms: number;
   message: string;
   observed_ms?: number;
+  frame_id?: string | null;
   /** When the received message identifies a camera frame, null records that its source clip was unavailable. */
   recording?: Pick<ManualEvidence,"ref"|"offsetMs"> | null;
   device_id?: string;

@@ -102,6 +102,10 @@ it("과거 관찰은 원본 SHA와 그 장의 재생 시각으로 찾는다", ()
   const view = {...current,entries:[{...entry,observation}]};
   expect(recordingAt(view,START)).toBeNull();
   expect(recordingAt(view,{seq:1,key:"entry-1",atMs:9000})).toEqual({url:"/api/manual-learning/video/"+sha+".mp4",seconds:24.1});
+  const next = {...entry, seq:2, atMs:3000, observation:{...observation, scene:"다음 장면",evidence:{...observation.evidence,offsetMs:43000}}};
+  const points=sessionTimeline([...view.entries,next],[{...received,received_ms:2200}]);
+  expect(points[2]!.playback).toBeUndefined();
+  expect(points[3]!.segment).not.toBe(points[1]!.segment);
 });
 
 it("명시적으로 누른 한 번만 반성을 요청한다", async () => {
