@@ -167,7 +167,7 @@ export function RecordedHome({ session, layout }: { session: SessionController; 
 
 export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> }) {
   const video = useRef<HTMLVideoElement>(null);
-  const previous = useRef<{url:string;seconds:number;point:string|null;segment?:number} | null>(null);
+  const previous = useRef<{url:string;seconds:number;point:string|null;segment?:string} | null>(null);
   const clip = session.seekKey === session.point.key && session.latest
     ? recordingAt(session.latest,session.point) : session.point.playback;
   useEffect(() => {

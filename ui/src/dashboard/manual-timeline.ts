@@ -4,7 +4,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 interface FilmPosition {url:string; seconds:number}
 export interface SessionPoint {
   key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery;
-  recording?:FilmPosition | null; playback?:FilmPosition; timeMs?:number; segment?:number; scene?:string;
+  recording?:FilmPosition | null; playback?:FilmPosition; timeMs?:number; segment?:string; scene?:string;
 }
 export const START: SessionPoint = { key: "start", seq: 0, atMs: 0 };
 export function lastWhere<T>(rows: readonly T[], matches: (row: T) => boolean) {
@@ -26,7 +26,10 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
     const capture = p.delivery ? p.delivery.observed_ms : p.atMs;
     // A delayed result still has its exact frame on manual seek. It cannot rewind continuous playback.
     if (p.recording !== undefined && capture !== undefined) {
-      if (capture < latestCapture) continue;
+      if (capture < latestCapture) {
+        if (!p.recording || p.recording.url !== points[previous]?.playback?.url) previous=-1;
+        continue;
+      }
       latestCapture = capture;
     }
     if (p.scene) {
@@ -39,7 +42,7 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
     const left = points[previous];
     const start = left?.playback;
     const continuous=left && start?.url === p.playback.url && start.seconds <= p.playback.seconds;
-    p.segment=continuous ? left.segment : i;
+    p.segment=continuous ? left.segment : p.key;
     if (continuous && p.atMs > left.atMs) {
       for (let j=previous+1;j<i;j++) {
         const between = points[j]!;
