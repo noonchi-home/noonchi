@@ -21,10 +21,15 @@ export class ManualLearning {
       CREATE TABLE IF NOT EXISTS manual_versions (
         scope TEXT NOT NULL, kind TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL,
         PRIMARY KEY(scope,kind,version));
+      CREATE TABLE IF NOT EXISTS manual_click_aliases (
+        scope TEXT NOT NULL, event_key TEXT NOT NULL, expected_seq INTEGER NOT NULL, seq INTEGER NOT NULL,
+        PRIMARY KEY(scope,event_key));
       CREATE TABLE IF NOT EXISTS manual_dispatches (
-        scope TEXT NOT NULL, decision_id TEXT NOT NULL, at_ms INTEGER NOT NULL,
+        scope TEXT NOT NULL, decision_id TEXT NOT NULL, at_ms INTEGER NOT NULL, selection_seq INTEGER,
         PRIMARY KEY(scope,decision_id));`);
     this.transaction(() => {
+      if (!this.db.prepare("PRAGMA table_info(manual_dispatches)").all().some(column => column.name === "selection_seq"))
+        this.db.exec("ALTER TABLE manual_dispatches ADD COLUMN selection_seq INTEGER");
       const add = this.db.prepare("INSERT OR IGNORE INTO manual_versions VALUES(?,?,0,?)");
       add.run(this.scope, "fsm", JSON.stringify(emptyFsm()));
       add.run(this.scope, "policy", JSON.stringify(basePolicy()));
@@ -47,19 +52,25 @@ export class ManualLearning {
   }
   latest(): ManualEntry { return this.current(); }
   hasLiveObservation(key: string): boolean { return this.existing("observation:" + key)?.live === true; }
-  claimDispatch(id: string, at: number): boolean {
-    return Number(this.db.prepare("INSERT OR IGNORE INTO manual_dispatches VALUES(?,?,?)").run(this.scope, id, at).changes) === 1;
+  claimDispatch(id: string, at: number, priorId?: string): boolean {
+    return this.transaction(() => {
+      if (priorId && this.db.prepare("SELECT 1 FROM manual_dispatches WHERE scope=? AND decision_id=?").get(this.scope, priorId)) return false;
+      return Number(this.db.prepare("INSERT OR IGNORE INTO manual_dispatches (scope,decision_id,at_ms,selection_seq) VALUES(?,?,?,?)").run(this.scope,id,at,this.cursor).changes) === 1;
+    });
   }
   receipt(receipt: ManualReceipt, atMs: number, request: string): ManualEntry | undefined {
     if (!receipt.planId.startsWith("plan:manual-")) return;
     return this.transaction(() => {
       const id = receipt.planId.slice("plan:".length);
-      if (!this.db.prepare("SELECT 1 FROM manual_dispatches WHERE scope=? AND decision_id=?").get(this.scope, id)) return;
+      const linked = this.db.prepare("SELECT e.entry FROM manual_dispatches d LEFT JOIN manual_entries e ON e.scope=d.scope AND e.seq=d.selection_seq WHERE d.scope=? AND d.decision_id=?").get(this.scope, id);
+      if (!linked) return;
       const key = "receipt:" + JSON.stringify([id,receipt.kind,request]);
       const prior = this.existing(key);
       if (prior) return prior;
       const last = this.current();
-      return this.save(key, {seq:last.seq + 1, atMs, versions:last.versions, runtime:last.runtime, receipt});
+      const selected: ManualEntry | undefined = linked.entry ? JSON.parse(String(linked.entry)) : undefined;
+      return this.save(key, {seq:last.seq + 1, atMs, versions:last.versions, runtime:last.runtime,
+        receipt: selected ? {...receipt, selection:{seq:selected.seq,versions:selected.versions}} : receipt});
     });
   }
   tick(now: number): void {
@@ -118,11 +129,22 @@ export class ManualLearning {
           throw new StaleManualCursor("같은 원본 기록에 다른 행동 주체나 출처가 들어왔습니다.");
         return duplicate;
       }
-      const last = this.current();
+      let last = this.current();
       // Capture clocks and wall-clock reflection clicks are independent. Enforce order between observations.
       const previous = this.db.prepare("SELECT entry FROM manual_entries WHERE scope=? AND event_key LIKE 'observation:%' ORDER BY seq DESC LIMIT 1").get(this.scope);
       if (previous && o.atMs < (JSON.parse(String(previous.entry)) as ManualEntry).atMs) throw new StaleManualCursor("앞선 관찰보다 이른 시각입니다.");
-      const runtime = advance(last.runtime, this.version("fsm", last.versions.fsm), this.version("policy", last.versions.policy), o);
+      const fsm = this.version("fsm", last.versions.fsm);
+      const policy = this.version("policy", last.versions.policy);
+      const timer = last.runtime.timer;
+      if (timer && o.signal !== "timeout" && o.atMs > timer.dueMs) {
+        const start = this.existing("observation:" + timer.id);
+        if (start?.observation && !start.live) {
+          const timeout: ManualObservation = {atMs:timer.dueMs,signal:"timeout",actor:"agent",target:timer.target,scene:start.observation.scene,timerId:timer.id,
+            evidence:{ref:timer.id,offsetMs:timer.dueMs,medium:"clock"}};
+          last = this.save("observation:" + sourceKey(timeout), {seq:last.seq+1,atMs:timeout.atMs,observation:timeout,versions:last.versions,runtime:advance(last.runtime,fsm,policy,timeout)});
+        }
+      }
+      const runtime = advance(last.runtime, fsm, policy, o);
       return this.save(key, { seq: last.seq+1, atMs: o.atMs, observation: o, versions: last.versions, runtime, ...(live ? {live:true} : {}) });
     });
   }
@@ -136,13 +158,21 @@ export class ManualLearning {
       }
       const old = this.snapshot();
       const last = old.entries.at(-1);
-      if (last?.reflection && (expectedSeq === old.seq || expectedSeq + 1 === old.seq)) return last;
+      const alias = this.db.prepare("SELECT expected_seq, seq FROM manual_click_aliases WHERE scope=? AND event_key=?").get(this.scope, key);
+      if (alias) {
+        if (expectedSeq !== Number(alias.expected_seq)) throw new StaleManualCursor("다른 입력에 사용한 요청 번호입니다.");
+        return old.entries[Number(alias.seq) - 1]!;
+      }
+      if (last?.reflection && (expectedSeq === old.seq || expectedSeq + 1 === old.seq)) {
+        this.db.prepare("INSERT INTO manual_click_aliases VALUES(?,?,?,?)").run(this.scope, key, expectedSeq, last.seq);
+        return last;
+      }
       if (expectedSeq !== old.seq) throw new StaleManualCursor("새 관찰이 들어왔습니다. 지금 시점을 다시 확인하세요.");
       const proposal = propose(old.entries, old.versions, old.fsm, old.policy);
       const versions = { fsm: this.revision("fsm", old.versions.fsm, old.fsm, proposal.fsm), policy: this.revision("policy", old.versions.policy, old.policy, proposal.policy) };
       const reflection: ManualReflection = { before: old.versions, after: versions, evidence: proposal.evidence, reason: proposal.reason,
         comparisons: proposal.comparisons, independentValidation: proposal.independentValidation,
-        evaluation: "offline_replay", executionEntries: old.entries.filter(e => !!e.receipt).map(e => e.seq) };
+        evaluation: "offline_replay", executionEntries: old.entries.filter(e => !!e.receipt).map(e => e.seq), reviewedEvidence: proposal.reviewedEvidence };
       return this.save(key, { seq: old.seq+1, atMs: now, versions, runtime: this.atRevision(old.runtime, proposal.fsm), reflection });
     });
   }
