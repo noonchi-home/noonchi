@@ -158,6 +158,8 @@ export interface PhoneServer {
   /** 위치 맞춤 모듈 상태. */
   syncState(): SyncState;
   videoEvidenceAt(atMs: number): ManualEvidence | null;
+  cameraEvidence(liveRef: string, observedMs: number, captureMs?: number | null): ManualEvidence | null;
+  acceptsLiveActions(): boolean;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
   ready(): boolean;
   /** 말의 답 메시지(pending 없음)를 판본이 맞는 붙은 폰 모두에 보낸다. 폰은 명령 줄을 건드리지 않고 소리로 읽고 잠깐 알림 줄에 남긴다.
@@ -194,6 +196,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const assetLinks = opts.androidAssetLinks?.length ? JSON.stringify(opts.androidAssetLinks) : null;
   const log = opts.log ?? ((m: string) => console.log(m));
   const session = new PhoneSession({ fallback: opts.fallback, eyeHeightM: opts.eyeHeightM, floorAt: opts.floorAt, sync: opts.sync });
+  let recordedCamera = false;
+  const acceptsLiveActions = () => !recordedCamera && session.syncState().source !== "video";
 
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
@@ -281,6 +285,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       const view = header.position && header.orientation ? session.viewAt(header.position, header.orientation, header.projection, header.epoch) : null;
       // 영상 모드: held
       const original=engineHeader(header,video);
+      recordedCamera = video;
       if (original.media) evidence?.mark(captureTime({ receivedAtMs, capturedAt: header.captured_at, timeErrMs: header.time_err_ms }).atMs, original.media);
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs);
@@ -531,6 +536,9 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     },
     syncState: () => session.syncState(),
     videoEvidenceAt: (atMs) => evidence?.at(atMs) ?? null,
+    acceptsLiveActions,
+    cameraEvidence: (liveRef, observedMs, captureMs) => acceptsLiveActions() ? {ref:liveRef,offsetMs:observedMs,medium:"phone"}
+      : evidence?.at(observedMs) ?? (captureMs == null ? null : evidence?.at(captureMs) ?? null),
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
