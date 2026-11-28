@@ -28,6 +28,7 @@ export const TALK_QUIET_MS = 10_000;
 
 /** 집 하나를 띄우는 동안의 공유 상태. */
 export class HomeCore {
+  manual: import("../../brain/index.js").ManualLearning | null = null;
   // 가전(devices.ts)
   twin!: TwinData;
   started!: StartedHub;

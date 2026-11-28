@@ -210,6 +210,7 @@ const prediction = z.strictObject({ observation: z.string(), reasoning: z.string
   state: id.optional(), from: maybeText.optional(), next_index: z.int().optional() });
 const fsmStep = z.strictObject({ state: id, from: maybeText, next_index: z.int(), to: maybeText, on: maybeText, when: maybeText, action: maybeText, learned: z.boolean() });
 const decisionRecord = z.strictObject({
+  manualCup: z.strictObject({target: z.string(), episode: z.string(), policyVersion: z.number().int().nonnegative()}).optional(),
   request_rev: rev.optional(),
   assistanceRevision: z.strictObject({ room: id, objectId: maybeText, completed: rev }).optional(),
   id, seq: rev, atMs: at, finalTime: id, textSent: z.string(), status: z.enum(["valid", "failed"]), prediction: prediction.nullable(), action: maybeText,

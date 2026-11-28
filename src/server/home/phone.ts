@@ -130,6 +130,7 @@ export function applyPhoneProgress(core: HomeCore, b: Body<"/phone/progress">): 
   if (!picked) return { req, status: heard?.kind === "stale" || b.kind === "button" ? "stale" : "passed" };
   if (open) {
     const data = { choice: picked.id, via: b.kind };
+    core.manual?.receipt({kind:"phone_response", planId:open.planId, step:open.stepId, choice:picked.id, via:b.kind}, core.nowMs(), req);
     // 원문 보관을 끈 집에는 실제 답과 정확히 같은 등록 문구만 남긴다.
     const answer = b.kind === "button" ? picked.label : core.keepHeard ? b.text : picked.words.find((word) => word === b.text) ?? picked.label;
     const text = FEEDBACK_TEXT.answer(answer, open.kind, open.text);
@@ -168,6 +169,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
   // 맞추기 전에도 원뿔이 보이게: 창가 고정 위치 + 폰 방향(추정, 사진에는 쓰지 않음)
   const fallback = estimateViewpoint(JSON.parse(readFileSync(home.scenePath, "utf8").replace(/^﻿/, "")));
   const phone = createPhoneServer({
+    recordVideoEvidence: !!core.manual,
     eyeHeightM: core.eyeHeightM, feed, log, fallback, floorAt: floorLookup(core.plan.rooms), videoDir: phoneVideoDir(env),
     androidAssetLinks: androidTwaStatements(env.ANDROID_TWA_SHA256_FINGERPRINTS),
     sync: { landmarks: core.landmarksNow(), walls: wallSegments(core.plan), start: startStore?.get() ?? null },
@@ -273,5 +275,6 @@ export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void
   // 안전 명령(끄기 안내·부탁)은 실제 폰에서 승인 대기 카드보다 먼저 보인다: 가린 동안 승인 시간 제한을 멈춘다
   syncPhoneClaims(core);
   core.phone?.command(m);
+  if (m.type === "command" && core.phone?.ready()) core.manual?.receipt({kind:"phone_command",planId:m.id,step:m.step,text:m.text}, core.nowMs(), JSON.stringify([m.step,m.text]));
   if (m.type === "command") core.speak();
 }

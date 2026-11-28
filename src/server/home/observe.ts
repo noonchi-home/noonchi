@@ -130,6 +130,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       node.on("/brain/nudge", ({ rev }, ctx) => afterRev(rev, ctx, () => { if (!core.closed) core.decider?.nudge(); }));
       node.on("/act/status", (s) => { core.brainStatus = s; });
       node.on("/perception/frame_seen", () => core.decider?.onFrame());
+      if (core.manual) node.every(1000, () => { if (!core.closed) core.manual?.tick(core.nowMs()); });
       node.every(250, () => { if (!core.closed && core.pipeline && core.brainMirror?.view()) core.decider?.tick(); });
     },
     onChanges: (changes, view, rev) => {

@@ -46,6 +46,7 @@ export class ManualLearning {
     return Number(this.db.prepare("SELECT COALESCE(MAX(seq),0) AS seq FROM manual_entries WHERE scope=?").get(this.scope)!.seq);
   }
   latest(): ManualEntry { return this.current(); }
+  hasLiveObservation(key: string): boolean { return this.existing("observation:" + key)?.live === true; }
   claimDispatch(id: string, at: number): boolean {
     return Number(this.db.prepare("INSERT OR IGNORE INTO manual_dispatches VALUES(?,?,?)").run(this.scope, id, at).changes) === 1;
   }

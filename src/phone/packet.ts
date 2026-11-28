@@ -30,6 +30,7 @@ const HeaderSchema = z.object({
   projection: z.array(num).length(16).optional(),
   /** 엔진 프레임: 붙잡은 장면 다시 보내기(true만). 관찰 흐름이 같은 사진도 VLM 간격마다 받는다. */
   held: z.literal(true).optional(),
+  media: z.object({ clip: z.string().regex(/^[A-Za-z0-9_-]{1,64}\.(mp4|webm)$/), offsetMs: z.number().int().nonnegative() }).optional(),
 });
 // 코덱 이름은 대시보드가 VideoDecoder에 그대로 넘기므로 avc1.42E01F 같은 모양만 받는다
 const VideoHeaderSchema = z.discriminatedUnion("kind", [
@@ -57,6 +58,7 @@ export interface FrameHeader {
   /** 엔진 프레임: 붙잡은 장면을 다시 보낸 것(영상 시험의 단계 영상 끝 장면). 같은 사진이어도 VLM 간격마다 새 관찰로 받는다(src/observe/ring.ts).
    *  폰 서버는 영상 모드 연결(src/phone/server.ts videoSession)에서 온 것만 넘기고 실제 폰의 것은 지운다. */
   held?: true;
+  media?: { clip: string; offsetMs: number };
 }
 
 /** 표시 영상 패킷 헤더. ts는 폰 인코더 시각(µs), width·height는 인코딩 크기. captured_at·time_err_ms는 서버 시계 촬영 시각과 오차(시계를 못 맞춘 폰은 없다). */
