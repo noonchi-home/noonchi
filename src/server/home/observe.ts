@@ -10,7 +10,7 @@ import { applyPhoneProgress, showPhoneCommand, syncPhoneClaims } from "./phone.j
 // 주기 타이머(관찰·판단·실행 추적·보기 담당·말풍선 카드). 관찰 흐름은 BRAIN=1이고 PHONE_PORT가 있을 때만 켠다(폰 카메라가 입력).
 import { join } from "node:path";
 import type { HelpRoutine } from "../../brain/index.js";
-import { GoalTriggers, startGoalNode, watchEndPlace, type GoalNode } from "../../goal/index.js";
+import { GoalTriggers, startGoalNode, publishTvHabit, watchEndPlace, type GoalNode } from "../../goal/index.js";
 import { managerRoutes } from "../../manage/index.js";
 import { BrainPlans, planningRoutes } from "../../brain/index.js";
 import { BusNode, Outbox } from "../../bus/index.js";
@@ -190,7 +190,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     home: core.twin.home.id,
     // TV 시청 종료: 기록(「TV 시청 관측」, 밤 반성이 센다)과 Agent Trace 「시청 종료」·「사용자 이동」(저장된 구역·방 이름)
     onTvHabit: (e, view) => {
-      core.out.act?.push("/act/tv_habit", { ...e, originId: JSON.stringify([epoch.boot, epoch.home, e.originId]) });
+      publishTvHabit(core.out.act, epoch, e);
       const place = watchEndPlace(core.scene?.stations ?? null, e.device, view, e.atMs);
       const roomName = (id: string | null) => (id ? core.twin.rooms.find((r) => r.id === id)?.label ?? null : null);
       core.trace?.tvHabit(e, { zone: place.zone, room: roomName(place.room), to: roomName(place.to) });
