@@ -24,10 +24,11 @@ import type { StartPose } from "../phone/index.js";
 import { repoPath } from "../shared/paths.js";
 import type { PlanHub } from "../act/index.js";
 import { listenRetry } from "../shared/net.js";
-import { serveFile } from "../shared/static.js";
+import { serveFile, serveRange } from "../shared/static.js";
 import { HttpError, type Handler, type RouteKit } from "./routes/kit.js";
 import { agentRoutes } from "./routes/agent.js";
 import { brainRoutes } from "./routes/brain.js";
+import { manualRoutes } from "./routes/manual-learning.js";
 import { devicesRoutes, type MatterControl, type MatterInfoView } from "./routes/devices.js";
 import { serveMokryeonFloorPlan } from "./routes/home-floor-plan.js";
 import { homeRoutes, layoutRoutes } from "./routes/layout.js";
@@ -46,6 +47,8 @@ export interface AppOptions {
   rooms?: RoomSpec[];
   /** 대시보드·설정 화면 폴더(기본: React 빌드 ui/dist/). */
   webDir?: string;
+  /** Private, prepared clips shared with the phone input for this manual session. */
+  manualVideoDir?: string;
   /** 고른 집의 twin-studio 산출물 폴더(scene.json·assets/). 있으면 /twin/에 붙인다(요청 때마다 확인). */
   twinDir?: string;
   /** 모든 집이 함께 쓰는 뷰어 폴더(/twin/viewer/). 없으면 twinDir/viewer. */
@@ -116,6 +119,8 @@ export interface AppOptions {
   offTrack?: () => OffTrack | null;
   /** 기록 DB(src/brain/history/db.ts). 있으면 GET /api/history·/api/history/day/{날짜}·/api/decisions. */
   history?: HistoryDb;
+  manual?: import("../brain/index.js").ManualLearning;
+  nodeDeliveries?: (q: import("./home/node-deliveries.js").DeliveryQuery) => import("../contract/node-delivery.js").StoredNodeDelivery[];
   /** 그날 반성(src/brain/history/reflect.ts). 있으면 POST /api/reflection/run. */
   reflect?: (day: string) => Promise<ReflectResult>;
   /** 시스템 날짜 상태(GET /api/day, 접속 때 {type:"day"}). */
@@ -205,6 +210,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
   const kit: RouteKit = { route, opts, hub, agent, policy, closed: () => closed, sameHome, matterInfo };
   observeRoutes(kit);
   brainRoutes(kit);
+  manualRoutes(kit);
   layoutRoutes(kit);
   phoneRoutes(kit);
   planRoutes(kit);
@@ -246,6 +252,10 @@ export function createApp(opts: AppOptions): TwinHomeApp {
       return;
     }
     const path = url.pathname;
+    if (opts.manualVideoDir && (req.method === "GET" || req.method === "HEAD")) {
+      const clip = /^\/api\/manual-learning\/video\/([a-f0-9]{64}\.mp4)$/.exec(path);
+      if (clip && serveRange(req, res, opts.manualVideoDir, clip[1]!, req.method === "HEAD")) return;
+    }
     // 눈 화면은 JSON이 아니라 JPEG·MJPEG 스트림이라 일반 API 라우팅 앞에서 넘긴다
     if (opts.eye && path.startsWith("/api/eye/") && opts.eye.handle(req, res, path)) return;
     if (path === MOKRYEON_FLOOR_PLAN_PATH) {

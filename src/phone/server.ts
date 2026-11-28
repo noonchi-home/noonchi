@@ -35,6 +35,8 @@ import type { SyncState } from "./sync/aligner.js";
 import type { TwinLandmark } from "./sync/landmarks.js";
 import type { StartPose } from "./sync/start.js";
 import { ANDROID_ASSET_LINKS_PATH, type AndroidAssetLink } from "./android-twa.js";
+import { cameraInput, VideoEvidence } from "./video-evidence.js";
+import type { CameraInput, ManualEvidence } from "../contract/manual-learning.js";
 
 export type { FocusTarget } from "../contract/events.js";
 
@@ -64,13 +66,15 @@ export function videoSession(url: string | undefined, videoDir: string | null): 
 /** 붙잡은 장면 표시(held)는 영상 모드 연결의 엔진 프레임에만 둔다. 실제 폰은 같은 사진을 새 관찰로 쌓지 않는다(관찰 흐름이 중복으로 버린다). */
 // 영상 모드: held
 export function engineHeader(header: FrameHeader, video: boolean): FrameHeader {
-  if (video || header.held === undefined) return header;
-  const { held: _held, ...rest } = header;
+  if (video || (header.held === undefined && !header.media)) return header;
+  const { held: _held, media: _media, ...rest } = header;
   return rest;
 }
 
 export interface PhoneServerOptions {
+  recordVideoEvidence?: boolean;
   onReady?: (ready: boolean) => void;
+  onCommandSent?: (id: string, step: string) => void;
   onEye: (eye: EyeEvent) => void;
   onNavigationPose?: (p:import("../contract/phone.js").NavigationPose)=>void;
   /** 카메라 프레임·사진을 받을 곳. 없으면 바이너리 메시지를 무시한다. */
@@ -154,6 +158,9 @@ export interface PhoneServer {
   landmarks(header: FrameHeader, boxes: readonly LandmarkBoxIn[]): void;
   /** 위치 맞춤 모듈 상태. */
   syncState(): SyncState;
+  cameraInput(liveRef: string, observedMs: number, captureMs?: number | null): CameraInput;
+  recordingAt(captureMs: number): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
+  acceptsLiveActions(): boolean;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
   ready(): boolean;
   /** 말의 답 메시지(pending 없음)를 판본이 맞는 붙은 폰 모두에 보낸다. 폰은 명령 줄을 건드리지 않고 소리로 읽고 잠깐 알림 줄에 남긴다.
@@ -186,9 +193,12 @@ export function localPhoneUrls(port: number, host: string): string[] {
 export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const uiDir = resolve(opts.uiDir ?? DEFAULT_UI_DIR);
   const videoDir = opts.videoDir ? resolve(opts.videoDir) : null;
+  const evidence = opts.recordVideoEvidence && videoDir ? new VideoEvidence(videoDir) : null;
   const assetLinks = opts.androidAssetLinks?.length ? JSON.stringify(opts.androidAssetLinks) : null;
   const log = opts.log ?? ((m: string) => console.log(m));
   const session = new PhoneSession({ fallback: opts.fallback, eyeHeightM: opts.eyeHeightM, floorAt: opts.floorAt, sync: opts.sync });
+  let recordedCamera = false;
+  const acceptsLiveActions = () => !recordedCamera && session.syncState().source !== "video";
 
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
@@ -213,7 +223,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     // 영상은 같은 출처로 준다(폰 페이지가 영상을 canvas에 그려 보낸다). 이름이 틀리거나 없으면 404
     if (path.startsWith("/phone/videos/")) {
       const video = VIDEO_PATH.exec(path);
-      if (videoDir && video && serveRange(req, res, videoDir, video[1]!, head)) return;
+      if (videoDir && video && serveRange(req, res, videoDir, video[1]!, head)) {
+        void evidence?.open(video[1]!);
+        return;
+      }
     } else if (path.startsWith("/phone/")) {
       if (serveFile(res, join(uiDir, "phone"), path.slice("/phone/".length), head)) return;
       if (!existsSync(join(uiDir, "phone", "index.html"))) {
@@ -273,6 +286,11 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       const view = header.position && header.orientation ? session.viewAt(header.position, header.orientation, header.projection, header.epoch) : null;
       // 영상 모드: held
       const original=engineHeader(header,video);
+      recordedCamera = video;
+      const captureMs=captureTime({receivedAtMs,capturedAt:header.captured_at,timeErrMs:header.time_err_ms}).atMs;
+      // 영상 모드: 카메라 입력
+      if (video) evidence?.mark(captureMs,original.media);
+      else evidence?.markCamera(captureMs);
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs);
       return;
@@ -336,7 +354,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const invalidate=()=>{
     navGen++;navAt=-Infinity;
     opts.onNavigationPose?.({quality:"unavailable",position:null,pose_gen:navGen,observed_ms:Date.now()});
-    if(current?.guide) for(const client of wss.clients) if(ok(client)) reply(client,wire(current,false,client));
+    if(current?.guide) for(const client of wss.clients) if(ok(client)) sendCommand(client,current,false);
   };
   const wire = (c: PlannedCommand, speak = c.speak, client?:WebSocket): PhoneCommand => {
     const ar = c.target ? session.toAr(c.target.position) : null;
@@ -348,10 +366,16 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     const look = c.target?.look ? session.toAr(c.target.look) : null;
     return { ...command, vision, ...(guide===undefined?{}:{guide:wireGuide}), target: c.target && ar ? { id: c.target.id, label: c.target.label, ar, ...(look ? { look } : {}) } : null, speak };
   };
+  const sendCommand = (ws: WebSocket, cmd: PlannedCommand, speak: boolean) => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const message = wire(cmd, speak, ws);
+    if (!opts.onCommandSent) { reply(ws, message); return; }
+    ws.send(JSON.stringify(message), error => { if (!error) opts.onCommandSent?.(cmd.id, cmd.step); });
+  };
   /** 맞춤이 바뀌었으면(moved: 맞춘 변환이 움직였어도) 지금 명령을 새 대상 자리로 다시 보낸다. */
   const resendIf = (wasAligned: boolean, moved = false) => {
     if (!current || (session.aligned === wasAligned && !(moved && session.aligned))) return;
-    for (const ws of wss.clients) if (ok(ws)) reply(ws,wire(current,false,ws));
+    for (const ws of wss.clients) if (ok(ws)) sendCommand(ws,current,false);
   };
   /** 위치 맞춤 상태가 바뀌면 붙은 폰 모두에 상태를 보낸다. */
   const broadcastStatus = () => {
@@ -391,7 +415,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       phase.set(ws, "ok");
       notifyReady();
       if (was === "old") reply(ws, { type: "command_clear", id: REFRESH_COMMAND.id });
-      reply(ws, current ? wire(current, false, ws) : { type: "command_clear" });
+      if (current) sendCommand(ws, current, false);
+      else reply(ws, { type: "command_clear" });
       // 지금 승인 대기 목록도 보낸다(새로 연 폰도 이미 대기 중인 질문을 보고 답한다)
       if (opts.pending) reply(ws, { type: "reply", text: "", pending: opts.pending() } satisfies PhoneTalkReply);
     };
@@ -521,6 +546,9 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       resendIf(wasAligned, true);
     },
     syncState: () => session.syncState(),
+    acceptsLiveActions,
+    cameraInput: (liveRef, observedMs, captureMs) => cameraInput(evidence, acceptsLiveActions(), liveRef, observedMs, captureMs),
+    recordingAt: captureMs => evidence?.at(captureMs) ?? null,
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
@@ -528,7 +556,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     command(msg) {
       if (msg.type === "command") current = msg;
       else if (msg.id === undefined || msg.id === current?.id) current = null;
-      for (const ws of wss.clients) if (ok(ws)) reply(ws, msg.type==="command"?wire(msg,msg.speak,ws):msg);
+      for (const ws of wss.clients) if (ok(ws)) {
+        if (msg.type === "command") sendCommand(ws, msg, msg.speak);
+        else reply(ws, msg);
+      }
     },
     async listen(port, host) {
       const addr = await listenRetry(server, port, host, { log });

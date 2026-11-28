@@ -1,0 +1,115 @@
+import type { Body, Bus, Envelope, NodeName, TopicName } from "../../bus/index.js";
+import type { NodeDelivery, StoredNodeDelivery } from "../../contract/node-delivery.js";
+import { observedPower } from "../../devices/index.js";
+import type { HistoryDb } from "../../brain/index.js";
+
+type Details = Pick<NodeDelivery, "message"> & Partial<NodeDelivery>;
+function details(e: Envelope<TopicName>, to: NodeName): Details | null {
+  // A recorder subscribes to state transitions that have no other receiver. It does not represent a product node.
+  if (to === "recorder" && e.topic !== "/robot/changes" && e.topic !== "/brain/goal_changes" && e.topic !== "/device/power_intent" && e.topic !== "/act/directive_result" && e.topic !== "/phone/command_sent") return null;
+  switch (e.topic) {
+    case "/device/command": {
+      const b = e.body as Body<"/device/command">;
+      return { device_id:typeof b.device_id === "string" ? b.device_id : undefined, command_id:b.command_id, status:"requested", message:b.tool === "turn_on" ? "TV 켜기 요청" : "TV 끄기 요청" };
+    }
+    case "/device/power_intent": {
+      const b = e.body as Body<"/device/power_intent">;
+      return { device_id:b.device_id, command_id:b.command_id ?? undefined, status:"requested", observed_ms:b.at_ms, message:"가전 어댑터 전원 요청" };
+    }
+    case "/act/directive_result": {
+      const b = e.body as Body<"/act/directive_result">;
+      return { task_id:b.id, command_id:b.outcome === "applied" ? b.command_id : undefined, status:b.outcome, observed_ms:b.at_ms, message:"실행 지시 결과" };
+    }
+    case "/device/result": {
+      const b = e.body as Body<"/device/result">;
+      return { device_id:typeof b.device_id === "string" ? b.device_id : undefined, command_id:b.command_id, status:b.status, disposition:typeof b.disposition === "string" ? b.disposition : undefined, message:"가전 명령 결과" };
+    }
+    case "/device/changes": {
+      const event = e.body as Body<"/device/changes">;
+      const fact = observedPower(event);
+      if (!fact) return null;
+      return { device_id:event.id, observed_ms:fact.observed, command_id:fact.commandId ?? undefined,
+        power:fact.power, state_source:fact.source, status:fact.status, message:(event.note.label ?? event.id) + (fact.power === "on" ? " 켜짐" : " 꺼짐") };
+    }
+    case "/goal/tv_evidence": {
+      const b = e.body as Body<"/goal/tv_evidence">;
+      return { device_id:b.device_id, observed_ms:b.observed_ms, message:({watching:"TV 시청 확인",viewer_left:"시청 자리 이탈",viewer_present:"시청 자리 사람 있음",viewing_area_empty:"빈 시청 자리 확인"})[b.signal] };
+    }
+    case "/brain/tv_intent":
+    case "/goal/intent":
+    case "/manager/directive": {
+      const b = e.body as Body<"/manager/directive"> | Body<"/goal/intent">;
+      return { task_id:b.id, goal_id:"goal_id" in b ? b.goal_id ?? undefined : undefined, status:b.op, message:"kind" in b ? ({tv_off:"TV 끄기",tv_on:"TV 켜기",visit:"관찰 자리 방문",choose_station:"관찰 자리 선택"})[b.kind] : "요청 취소" };
+    }
+    case "/brain/goal_changes": {
+      const { goal:g } = e.body as Body<"/brain/goal_changes">;
+      return { goal_id:g.id, task_id:g.id, status:g.status, goal:{id:g.id,status:g.status,action:g.action,object:g.object}, message:g.action };
+    }
+    case "/robot/changes": {
+      const r = e.body as Body<"/robot/changes">;
+      return { robot_state:r.state, step:r.step, task_id:r.step?.plan_id, message:r.step?.label ?? "로봇 상태 변경" };
+    }
+    case "/act/phone_changes": {
+      const b = e.body as Body<"/act/phone_changes">;
+      if ("plan" in b) return b.plan ? { task_id:b.plan.id, status:b.plan.status, message:"계획 상태 변경" } : null;
+      if (!("cmd" in b) || !b.cmd || b.cmd.type !== "command") return null;
+      return { task_id:b.cmd.id, step_id:b.cmd.step, message:b.cmd.text, status:"received" };
+    }
+    case "/phone/command_sent": {
+      const b = e.body as Body<"/phone/command_sent">;
+      return { task_id:b.plan_id, step_id:b.step, observed_ms:b.at_ms, status:"sent", message:"폰 연결에 명령 전송" };
+    }
+    case "/phone/progress": {
+      const p = e.body as Body<"/phone/progress">;
+      const step = p.kind === "button" ? {id:p.plan_id, step:p.step} : p.at?.kind === "command" ? p.at : null;
+      return { command_id:p.req, task_id:step?.id, step_id:step?.step, status:"received", message:"폰 응답 수신" };
+    }
+    case "/act/progress_result": {
+      const p = e.body as Body<"/act/progress_result">;
+      return { command_id:p.req, status:p.status, message:"폰 응답 처리 결과" };
+    }
+    case "/manager/order": {
+      const r = e.body as Body<"/manager/order">;
+      return { task_id:r.input.decision.id, status:r.gate, message:r.input.decision.action ?? "대기" };
+    }
+    case "/brain/decision": {
+      const r = e.body as Body<"/brain/decision">;
+      return { task_id:r.decision.id, status:r.decision.status, message:r.decision.action ?? "대기" };
+    }
+    case "/perception/scene": {
+      const s = e.body as Body<"/perception/scene">;
+      return {frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
+        observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과"};
+    }
+    case "/world/changes": return { message:"집 상태 변경" };
+    case "/perception/frame": return { observed_ms:(e.body as Body<"/perception/frame">).observed_ms, message:"카메라 프레임 수신" };
+    default: return null;
+  }
+}
+
+export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, session: { readonly session:string; readonly cursor:number }, now: () => number,
+  write: (event: NodeDelivery) => void, recordingAt?: (captureMs:number) => NodeDelivery["recording"]): Bus {
+  return {
+    publish:e => bus.publish(e), subscribe:(t,n,f,o) => bus.subscribe(t,n,f,o), close:() => bus.close(),
+    didReceive(e, to) {
+      bus.didReceive?.(e, to);
+      if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
+      const d = details(e, to);
+      if (!d) return;
+      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene") && d.observed_ms !== undefined) {
+        const clip = recordingAt(d.observed_ms);
+        d.recording = clip ? {ref:clip.ref,offsetMs:clip.offsetMs} : null;
+      }
+      write({event:"node_delivery", session:session.session, seq:session.cursor, from:e.header.node, to, topic:e.topic,
+        issued_ms:e.header.stamp, received_ms:now(), ...d});
+    },
+  };
+}
+
+export interface DeliveryQuery { seq?:number; atMs?:number; afterId:number; limit:number }
+export function deliveries(db: HistoryDb, session: string, home: string, q: DeliveryQuery): StoredNodeDelivery[] {
+  const rows = db.db.prepare(`SELECT id,data FROM events WHERE kind='household' AND subject=? AND json_extract(data,'$.home_id')=? AND json_extract(data,'$.event')='node_delivery'
+    AND id>? AND at_ms<=? AND json_extract(data,'$.seq')<=? ORDER BY id LIMIT ?`)
+    .all(session,home,q.afterId,q.atMs ?? Number.MAX_SAFE_INTEGER,q.seq ?? Number.MAX_SAFE_INTEGER,q.limit);
+  return rows.map(row => ({ ...(JSON.parse(String(row.data)) as NodeDelivery), id:Number(row.id) }));
+}

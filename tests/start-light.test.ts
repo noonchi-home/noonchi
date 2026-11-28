@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 // 성공 경로 시험이 서버 묶음을 시험 안에서 처음 불러오지 않게, 파일을 모을 때 불러 둔다(다른 서버 시험과 같다)
 import "../src/server/start.js";
+import { fetchRetry } from "../src/shared/net.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -32,6 +33,8 @@ describe("서버 입구", () => {
       const srv = await bootServer({ env: { HUB: "memory", PORT: "0", HOME_ID: "oneroom", RUNTIME_DIR: dir, REFLECT_AT: "off" }, log: () => {} });
       try {
         expect(srv.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+        const response = await fetchRetry(srv.url + "/api/manual-learning?seq=0");
+        expect(await response.json()).toMatchObject({ session: "resident", fsm: { states: [], edges: [] } });
       } finally {
         await srv.close();
       }
@@ -45,6 +48,24 @@ describe("서버 입구", () => {
       await import("../src/server/boot.js");
       expect(loaded()).toBe(false);
     });
+  });
+
+  it("일별 기록이 있는 런타임을 다시 열면 기존 기록을 사용한다", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "boot-history-"));
+    const env = { HUB: "memory", PORT: "0", HOME_ID: "oneroom", RUNTIME_DIR: dir, REFLECT_AT: "off" };
+    const { bootServer } = await import("../src/server/boot.js");
+    try {
+      const original = await bootServer({ env: { ...env, NOONCHI_LEARNING_SESSION: "" }, log: () => {} });
+      await original.close();
+      const reopened = await bootServer({ env, log: () => {} });
+      try {
+        expect((await fetchRetry(reopened.url + "/api/manual-learning")).status).toBe(404);
+      } finally {
+        await reopened.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("와이파이 주소로 들으려 하면 서버 묶음을 불러오기 전에 멈춘다", async () => {

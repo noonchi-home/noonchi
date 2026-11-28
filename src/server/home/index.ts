@@ -4,7 +4,8 @@
 // 파일 나눔(src/server/home/): index.ts 조립(도메인별 잇기를 차례대로 부름)·앱·닫기 차례, core.ts 안쪽 공유 객체 HomeCore, devices.ts 가전·허브·ThinQ,
 // agent.ts 정책·에이전트·외부 연락·계획 모드·관찰 모드·초점, phone.ts 실제 폰, act.ts 계획·판단·실행 추적·보기 담당, observe.ts World State·관찰 흐름·주기 타이머, say.ts 말풍선 카드.
 
-import { publicReflection, type DeviceNote, type HistoryDb, type ReflectResult } from "../../brain/index.js";
+import { join } from "node:path";
+import { ManualLearning, publicReflection, type DeviceNote, type HistoryDb, type ReflectResult } from "../../brain/index.js";
 import type { HistoryWriter } from "../../record/index.js";
 import type { Bus, Clock } from "../../bus/index.js";
 import type { BrainLog, ReadyView } from "../../contract/events.js";
@@ -28,6 +29,7 @@ import { onReflection, sayTimer, startSay } from "./say.js";
 import { setLink, setRelay, startDevices } from "./devices.js";
 import { shotSigner } from "../routes/home-shots.js";
 import { HomeCore } from "./core.js";
+import { deliveries } from "./node-deliveries.js";
 import { listHomes, validateStations, withFootprints } from "../../layout/index.js";
 import { createApp, type TwinHomeApp } from "../app.js";
 import { HomeTrace } from "./trace.js";
@@ -144,6 +146,8 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
   core.trace.currentSafety = () => homeSafety(core);
   for (const state of core.signals.states()) core.trace.device(state, core.specOf.get(state.id)?.kind, true);
   try {
+    const session = ctx.env.NOONCHI_LEARNING_SESSION?.trim();
+    if (session) core.manual = new ManualLearning(join(ctx.runtimeDir, "manual-learning.db"), session, core.twin.home.id);
     startAgent(core);
     preparePhone(core);
     startPlans(core);
@@ -179,6 +183,7 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
     core.unsubWorld();
     await core.pipeline?.close().catch(() => {});
     await stopNodes(core).catch(() => {});
+    core.manual?.close();
     core.unsubHistory();
     await core.signals.stop().catch(() => {});
     throw e;
@@ -209,12 +214,14 @@ function startApp(core: HomeCore): void {
   const observe = core.pipeline;
   const worldNow = core.world ? (() => core.view()!) : undefined;
   core.app = createApp({
+    nodeDeliveries: core.manual ? q => deliveries(history.db, core.manual!.session, home.id, q) : undefined,
+    manualVideoDir: core.manual ? ctx.env.PHONE_VIDEO_DIR?.trim() : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,
     phonePortal: () => core.phone ?? null, mode: ctx.mode, learning: () => ctx.learning(), webDir: ctx.webDir, allowOrigin: ctx.allowOrigin, planToken: ctx.planToken, ready: ctx.ready,
     start: startStore && { get: () => startStore.get(), save: (raw) => startStore.save(raw), preview: (raw) => startStore.preview(raw), clear: () => startStore.clear() },
-    sceneRuntimeDir:ctx.runtimeDir, signShot:shotSigner(ctx.runtimeDir,ctx.env),
+    manual: core.manual ?? undefined, sceneRuntimeDir:ctx.runtimeDir, signShot:shotSigner(ctx.runtimeDir,ctx.env),
     localizeStatus: () => core.localizer?.status() ?? null,
     phoneSync: () => core.phone?.syncState() ?? null,
     plan: plans, offTrack: () => core.tracker?.offTrack() ?? null, history: history.db, reflect: history.reflect, day: history.day, finishDay: history.finishDay, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
@@ -294,7 +301,7 @@ function runtime(core: HomeCore): HomeRuntime {
         // 노드: 새 일을 만드는 쪽(인식) → 집 상태 → 거울·폰·가전 차례(그 뒤 변화가 대시보드로 가지 않는다)
         ["노드", () => stopNodes(core)], ["눈 화면", () => feed?.close()],
         ["폰 서버", () => phoneNow?.close()], ["추적", () => core.trace?.close()], ["앱", () => appNow.close()], ["배치", () => layout?.editor.close()], ["ThinQ", () => core.link?.stop()], ["TV 중계", () => core.relay?.stop()],
-        ["기록", core.unsubHistory], ["허브", () => signals.stop()],
+        ["기록", core.unsubHistory], ["학습 세션", () => core.manual?.close()], ["허브", () => signals.stop()],
       ];
       for (const [name, step] of steps) {
         try {

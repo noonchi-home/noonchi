@@ -1,11 +1,11 @@
 // 집 실행 묶음의 판단·검사·실행 잇기(src/act·src/brain 판단 호출): 클로이드 계획(PlanHub), 실행 설정·수업 기록, 생각 메시지·판단 호출(PAM)·실행 추적, 보기 담당(관찰 모드).
 // 판단 → 계획(에이전트 계획 모드) → 실행 전 검사 → 실행 추적이 실제 폰에 명령을 낸다. 생각 메시지는 판단 기록 뒤에 따로 만들어 대시보드로 보내고 기록 DB(thought)에 남긴다.
-import { viewerAt } from "../../goal/index.js";
+import { manualViewer, viewerAt } from "../../goal/index.js";
 import { ExecutionTracker, LessonStore, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, lessonsPath, loadActConfig, pamTasks } from "../../act/index.js";
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { CALL_ACTION, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, goalEdgeOf, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
@@ -29,6 +29,7 @@ import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
 import { HomeCup } from "./cup.js";
 import { tracedRun } from "./device-trace.js";
+import { TvPowerWire } from "./tv-power-wire.js";
 
 /** 명령 대상·가까이 볼 자리(이름과 트윈 자리 [x, 높이, y]): 면(식탁·싱크대처럼 윗면이 있는 배치)이면 윗면 가운데(싱크볼이 있으면 윗면 높이의 싱크볼 가운데),
  *  그 밖은 배치 가운데. 배치 가운데는 싱크대면 높이 약 0.45m라, 대상을 겨눈 폰 사진에서 윗면(컵이 놓이는 곳)보다 한참 아래다.
@@ -156,6 +157,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   });
   core.thoughts = feed;
   const emit = (event: BrainLog) => {
+    if (event.type === "execution") core.manual?.receipt({kind:"execution",planId:event.plan_id,state:event.state,text:event.text}, event.at_ms, JSON.stringify([event.at_ms,event.state,event.text]));
     if (event.type === "decision") core.lastDecision = event;
     // 판단이 PAM에 보낸 기억(판본)의 습관 FSM 그림: 판단 기록보다 먼저, 판본이 바뀔 때만
     const habit = event.type === "decision" ? core.decider?.habit() : null;
@@ -218,7 +220,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     // 목표가 고른 판단의 행동 선택 줄: 그 목표 화살표(컵 습관 규칙의 까닭 글, 배운 전이)
     goalEdge: () => goalEdgeOf(core.tracker?.goal()),
   });
-  core.decider = decide;
+  core.decider = core.manual ? null : decide;
   // 시간 줄 사람 줄(src/brain/person.ts): 판단의 PAM 답 상태와 판단 사이 World State 하는 일(판단이 쓰는 기억으로)로 지금 사람 상태를 갖고 바뀔 때만 대시보드로 보낸다
   core.person = new PersonLane({
     emit: (m) => {
@@ -235,7 +237,13 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   const deviceSteps = (p: PlanView) => p.steps.flatMap((s) => (s.target?.deviceId
     ? [{ deviceId: s.target.deviceId, paired: ["thinq", "relay"].includes(signals.sources()[s.target.deviceId]?.kind ?? "") }] : []));
   // 기기 단계(src/act/devices.ts): 말 요청과 같은 기기 도구·정책(위험 목록은 승인 토큰). 보내기 바로 앞에서 그 계획 단계가 아직인지 본다
-  const devices = deviceRunner(signals, policy, twin.rooms);
+  const direct = deviceRunner(signals, policy, twin.rooms);
+  const tvPower = core.tvPower = new TvPowerWire(core.busClock(), () => core.out.act);
+  const devices: typeof direct = { ...direct, run: (tool, id, args, live, commandId, why) => {
+    if (commandId && core.specOf.get(id)?.kind === "tv" && (tool === "turn_off" || tool === "turn_on"))
+      return tvPower.request(id, tool, commandId, live);
+    return direct.run(tool, id, args, live, commandId, why);
+  } };
   // 명령 대상 자리는 배치(면이면 윗면 가운데, 싱크볼이 있으면 싱크볼)에서
   const placeAt = placeLocator(layout?.editor, core.surfaces);
   // 계획 입력: 계획 모드·미리 만든 계획 다시 내기가 같은 맥락을 쓴다(이미 치운 물건 placed는 그때 것)
@@ -291,13 +299,14 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   };
   const discardLeftover = (world: WorldView) => answers.allowDiscard(home.id, resident(world));
   const planCtx = (d: DecisionRecord, task: TaskSpec, world: WorldView, ahead?: PlanAhead): PlanContext => ({
-    decision: d, task, world, floor: plans.floor(), places: core.places(), names: placeNames, rooms: twin.rooms, devices: deviceViews(signals), nowIso: new Date(now()).toISOString(),
+    decision: d, task: d.manualCup ? { ...task, topLook: true } : task,
+    world, floor: plans.floor(), places: core.places(), names: placeNames, rooms: twin.rooms, devices: deviceViews(signals), nowIso: new Date(now()).toISOString(),
     placed: new Map(core.tracker?.placed() ?? []), ...(task.coach ? { lesson: lessons.get(task.name) } : {}), ...(ahead ? { ahead } : {}),
     // 계획 길은 폰 안내와 같은 이동 가능 점 격자를 따른다(src/layout/walk-grid.ts)
     ...(walk.way() ? { way: walk.way()! } : {}),
     // 관찰 흐름이 위에서 본 사진으로 안을 본다(topReady·lookContents top): 집기 전에 안을 보는 행동(TaskSpec.topLook)의 계획에 안 보기 단계가 든다
     topLook: true,
-    discardLeftover: !!task.topLook && discardLeftover(world),
+    discardLeftover: !d.manualCup && !!task.topLook && discardLeftover(world),
     // 부름의 목적지는 코드가 사용자 방으로 정한다(계획 모델은 그 목적지로 가는 계획만 낸다)
     ...(task.name === CALL_ACTION ? { call: callDestination(world, core.scene?.stations ?? null, plans.floor(), now()) } : {}),
   });
@@ -310,7 +319,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     const cue = beer ? core.beer?.available(action) : null;
     if (beer && !cue) return { ok: false, error: "현재 맥주를 도울 근거가 없어요." };
     const current = brainView();
-    const planningWorld = cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
+    const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target)) }
+      : cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
     const basins = cue?.object ? (core.beer?.basinIds() ?? []) : [];
     if (cue?.object && !basins.length) return { ok: false, error: "놓을 싱크볼을 확인할 수 없어요." };
     const destination = cue?.object ? ` 마지막 놓기 대상은 싱크볼이 있는 싱크대 ${basins.join(", ")} 중 하나이며, ${cue.object}만 집어 놓는다.`
@@ -417,6 +427,10 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       tvAllowed:job=>{
         const fact=viewerAt(core.goalFacts,job.target_id,now());
         const latest=view().household_photo;
+        if (core.manual) {
+          const empty = manualViewer(fact, latest, now(), core.goalFacts?.photoValidUntil) === "viewing_area_empty";
+          return !!core.phone?.acceptsLiveActions() && !!core.manualTv?.permits(job, empty);
+        }
         // 근거가 지금 것이어야 한다: VLM 사진이면 가장 새 집 사진, YOLO 프레임이면 지금 World State에도 시청 자리에서 사용자를 못 본 구간이 이어진다
         const fresh=fact.by==="yolo" ? !!view().person.vacant : !!(latest?.proof && latest.at_ms===fact.photo);
         return !!(fresh &&
@@ -437,6 +451,13 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     askFirst: ctx.askFirst,
     check: (d, p, seenSince) => {
       const world = view();
+      if (d.manualCup) {
+        const original = d.manualCup;
+        const cup = core.manual?.latest().runtime.cup;
+        const targets = planObjectsOf(p, world, "cup", true);
+        if (!core.phone?.acceptsLiveActions() || !cup?.left || (!original.inspectOnly && !cup.pending) || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
+          return { ok: false, reason: "no_target", text: "계획을 세울 때 확인한 컵이 달라졌어요." };
+      }
       if (d.source !== "speech" && isBeerAction(d.action) && !core.beer?.valid(d, world, p))
         return { ok: false, reason: "unknown_task", text: "현재 맥주를 도울 근거가 없어요." };
       const input = {

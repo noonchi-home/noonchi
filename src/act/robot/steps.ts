@@ -421,7 +421,7 @@ export class Steps extends Part {
 
   private finishTop(r: Run, step: AgentStep, value: "empty" | "has_contents"): true {
     this.endTop(r);
-    if (value === "empty") this.advance(r);
+    if (value === "empty" || r.decision.manualCup?.inspectOnly) this.advance(r);
     else {
       r.helped = true;
       this.core.approval.ask(r, { why: "leftover" }, TOP_TEXT.ask, `${step.id}:leftover`);

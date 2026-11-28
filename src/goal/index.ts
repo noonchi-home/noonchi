@@ -8,3 +8,4 @@ export { BeerObservation, viewerSurface, type BeerAction, type BeerPower } from 
 export { CUP_WINDOW_MS, CupObservation } from "./cup.js";
 export { TvHabitWatch, publishTvHabit, watchEndPlace } from "./tv-habit.js";
 export { startGoalNode, type GoalNode } from "./start.js";
+export { manualViewer } from "./tv-evidence.js";
