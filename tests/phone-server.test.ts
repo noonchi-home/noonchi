@@ -610,12 +610,13 @@ describe("폰 판본(hello)과 옛 탭", () => {
 });
 
 describe("폰 대화·승인·초점", () => {
-  async function talkSetup() {
+  async function talkSetup(onCommandSent?: (id: string, step: string) => void) {
     const said: string[] = [];
     const confirmed: [string, string][] = [];
     const picked: string[][] = [];
     const phone = createPhoneServer({
       sync: SYNC, onEye: () => {}, log: () => {},
+      onCommandSent,
       onChoice: (id, step, choice) => picked.push([id, step, choice]),
       onSay: async (text) => {
         said.push(text);
@@ -714,6 +715,18 @@ describe("폰 대화·승인·초점", () => {
         .toEqual([[1, true], [2, false], [3, true]]);
       expect((await connect(phoneBase, 2)).box[1]).toMatchObject({ text: command.text, speech_id: { ...identity, revision: 3 }, speak: false });
     } finally { await bridge.stop(); await act.stop(); await bus.close(); }
+  });
+
+  it("폰 연결에 쓰기 전에는 단계 전송을 기록하지 않고, 연결 뒤 실제 명령과 요청 번호를 맞춘다", async () => {
+    const sent = vi.fn();
+    const { phone, phoneBase } = await talkSetup(sent);
+    const command: PlannedCommand = {type:"command", id:"plan", step:"pick", text:"컵을 집어 주세요",
+      vision:null, choices:[], target:null, speak:true};
+    phone.command(command);
+    expect(sent).not.toHaveBeenCalled();
+    const client = await connect(phoneBase, 2);
+    expect(client.box[1]).toMatchObject({id:"plan", step:"pick", speak:false});
+    await expect.poll(() => sent.mock.calls).toEqual([["plan","pick"]]);
   });
 
   it("command: 실제 폰 모두에 보내고 지금 명령으로 둔다. 새로 붙은 폰은 상태 다음에 지금 명령을 읽지 않게 받고, 그 명령을 지우면 command_clear", async () => {

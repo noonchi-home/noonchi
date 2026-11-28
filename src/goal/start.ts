@@ -10,6 +10,7 @@ import { goalRoutes } from "./node.js";
 import { RoomWatch, cupCarried, type CheckingVisit } from "./room-watch.js";
 import type { GoalTriggers, TriggerFacts } from "./triggers.js";
 import { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
+import { manualViewer, TvEvidencePublisher } from "./tv-evidence.js";
 import { HabitWatch } from "./habit-watch.js";
 import { TvHabitWatch } from "./tv-habit.js";
 import type { TvHabitEvent } from "../contract/tv-habit.js";
@@ -48,6 +49,7 @@ export async function startGoalNode(o: {
   hold: () => boolean;
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
   learning: () => boolean;
+  manualLearning?: () => boolean;
   /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
   onTvOffer: (n: TvOfferNote) => void;
   /** 이 집 id(TV 시청 종료 사건). */
@@ -58,7 +60,8 @@ export async function startGoalNode(o: {
   let out: Outbox | null = null, mirror: WorldMirror | null = null;
   let evaluateGoals: (() => void) | null = null, evaluateTv: (() => void) | null = null;
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
-  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: o.learning, note: o.onTvOffer });
+  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: () => !!o.manualLearning?.() || o.learning(), note: o.onTvOffer });
+  const tvEvidence = new TvEvidencePublisher(e => out?.push("/goal/tv_evidence", e));
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
   let habitView: WorldView | null = null;
   const tvHabit = new TvHabitWatch(o.home, (e) => { if (habitView) o.onTvHabit(e, habitView); });
@@ -80,6 +83,10 @@ export async function startGoalNode(o: {
         for (const id of o.viewers()) {
           const evidence = viewerAt(goalFacts, id, now);
           tv.tick(id, evidence, rev, now);
+          if (o.manualLearning?.()) {
+            const v = manualViewer(evidence, view.household_photo, now, goalFacts.photoValidUntil);
+            tvEvidence.sample(id, v, v === "viewing_area_empty" ? evidence.photo : view.household_photo?.at_ms ?? null, evidence.since, rev);
+          }
           // TV 시청 종료: 그 TV의 지금 전원(World State 가전 상태 낱말 on·off)
           const state = view.devices.find((d) => d.id === id)?.state ?? [];
           tvHabit.tick(id, state.includes("on") ? "on" : state.includes("off") ? "off" : null, evidence, now);
@@ -100,7 +107,7 @@ export async function startGoalNode(o: {
             cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand"),
           cupCarried: cupCarried(view.person, goalFacts.meal, view.objects, now) });
         // 배운 도움 습관의 시각이면 확인하러 간다(확인 중인 목표·실행 중이면 미룬다)
-        habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning(), dayOf: o.dayOf });
+        habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning() || !!o.manualLearning?.(), dayOf: o.dayOf });
         o.afterTick?.();
       });
     },

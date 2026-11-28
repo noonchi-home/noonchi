@@ -41,6 +41,7 @@ const refused = (error: string): CommandResult => ({ ok: false, outcome: "not_se
 /** A transmission only starts the readback window. Neither an echo nor a remote key proves power. */
 export class IrTv {
   power: Power | null = null;
+  confirmedBy: "camera" | "light_sensor" | null = null;
   online = false;
   updatedAt = Date.now();
   private confirmedAt = -Infinity;
@@ -70,9 +71,10 @@ export class IrTv {
     this.connection?.close();
   }
 
-  private invalidate(reason: string) {
-    this.finish({ ok: false, outcome: "failed", error: reason });
+  private invalidate(reason: string, missingConfirmation = false) {
+    this.finish({ ok: false, outcome: missingConfirmation && this.pending?.sentAt != null ? "unverified" : "failed", error: reason });
     this.power = null;
+    this.confirmedBy = null;
     this.confirmedAt = -Infinity;
     this.evidenceAfter = Date.now();
     this.photoAfterReset = null;
@@ -104,7 +106,7 @@ export class IrTv {
     return new Promise(resolve => {
       // An unknown starting state cannot establish ownership of a transition. A last known power that is only old (the phone looked away) still can.
       this.pending = { target, code, id: this.power === null ? null : id, sentAt: null, finish: resolve,
-        timer: setTimeout(() => this.invalidate("보낸 뒤 TV 전원을 확인하지 못했어요."),
+        timer: setTimeout(() => this.invalidate("보낸 뒤 TV 전원을 확인하지 못했어요.", true),
           target === "on" ? this.config.confirmOnMs : this.config.confirmOffMs) };
       this.band = null;
       if (!id) this.change(null);
@@ -156,7 +158,7 @@ export class IrTv {
     const power = value >= this.config.onAbove ? "on" : value <= this.config.offBelow ? "off" : null;
     if (!power) { this.band = null; return; }
     if (this.band?.power !== power || elapsed > SAMPLE_GAP_MS) this.band = { power, since: now };
-    if (now - this.band.since >= this.config.holdMs) this.confirm(power, this.band.since, now);
+    if (now - this.band.since >= this.config.holdMs) this.confirm(power, this.band.since, now, "light_sensor");
   }
 
   see(power: unknown, capturedAt: number, evidence?: SightEvidence) {
@@ -173,18 +175,19 @@ export class IrTv {
       const previous = this.photoAfterReset;
       this.photoAfterReset = {power, first:evidence.seenAt};
       if (!previous || previous.power !== power || previous.first !== evidence.seenAt) return;
-      this.confirm(power, cutoff, capturedAt);
+      this.confirm(power, cutoff, capturedAt, "camera");
     } else {
       this.photoAfterReset = null;
-      this.confirm(power, evidence.seenAt, capturedAt);
+      this.confirm(power, evidence.seenAt, capturedAt, "camera");
     }
   }
 
-  private confirm(power: Power, from: number, at: number) {
+  private confirm(power: Power, from: number, at: number, source: "camera" | "light_sensor") {
     if (at < this.confirmedAt || from < this.evidenceAfter) return;
     const p = this.pending;
     if (p && (p.sentAt === null || from < p.sentAt)) return;
     this.confirmedAt = at;
+    this.confirmedBy = source;
     const matched = p?.target === power;
     const changed = this.power !== power;
     this.power = power;
