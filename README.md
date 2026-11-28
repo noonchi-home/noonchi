@@ -224,7 +224,7 @@ The code is licensed under AGPL-3.0. The YOLO26 models in `models/` are distribu
 
 ## Getting Started
 
-For a new manual learning session, set `NOONCHI_LEARNING_SESSION` to a stable session ID and use a separate `RUNTIME_DIR`. Reuse the same values across TV, cup and combined scenes. To prepare recordings on a machine with Python 3.11+, FFmpeg and FFprobe, run `npm run heavy -- python scripts/import-session-videos.py SOURCE OUTPUT` and point `PHONE_VIDEO_DIR` at the output directory. Its private `sources.json` lists each original recording, duration and phone input URL. Keep both directories outside version control.
+Starting NOONCHI with a fresh runtime opens the manual dashboard and resumes its `resident` session on later launches. Existing daily histories reopen in their original mode. To name a separate filming session, set `NOONCHI_LEARNING_SESSION` to a stable ID and use a separate `RUNTIME_DIR`. Reuse both values across TV, cup and combined scenes. To prepare recordings on a machine with Python 3.11+, FFmpeg and FFprobe, run `npm run heavy -- python scripts/import-session-videos.py SOURCE OUTPUT` and point `PHONE_VIDEO_DIR` at the output directory. Its private `sources.json` lists each original recording, duration and phone input URL. Keep both directories outside version control.
 
 ```bash
 npm install
