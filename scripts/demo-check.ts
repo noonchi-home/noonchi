@@ -41,15 +41,16 @@ export function tvLines(t: TvCheck, tzMinutes = 540): string[] {
 
 /** 인자 → 부를 API 경로. 틀리면 null. */
 export function requestOf(argv: readonly string[]): { path: string; kind: "cup" | "tv" } | null {
-  const [kind, ...rest] = argv;
+  // 첫 인자는 확인할 장면 이름(cup·tv)이다(가전 종류가 아니다)
+  const [scene, ...rest] = argv;
   const opt = (name: string) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest[i + 1] ?? null : null; };
-  if (kind === "cup") {
+  if (scene === "cup") {
     const to = opt("to"), from = opt("from");
-    return to ? { kind, path: `/api/leave-compare?${new URLSearchParams({ ...(from ? { from } : {}), to })}` } : null;
+    return to ? { kind: scene, path: `/api/leave-compare?${new URLSearchParams({ ...(from ? { from } : {}), to })}` } : null;
   }
-  if (kind === "tv") {
+  if (scene === "tv") {
     const day = opt("day");
-    return day ? { kind, path: `/api/tv-check?${new URLSearchParams({ day })}` } : null;
+    return day ? { kind: scene, path: `/api/tv-check?${new URLSearchParams({ day })}` } : null;
   }
   return null;
 }

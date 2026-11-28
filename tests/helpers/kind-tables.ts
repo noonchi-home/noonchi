@@ -32,6 +32,8 @@ export const TABLE_ALLOW: readonly { file: string; name: string; why: string }[]
   { file: "src/act/labels.ts", name: "PLACE_SHORT", why: "평면도 물건 트윈 type → 짧은 이름 표(가구 포함)" },
   { file: "src/devices/mapping.ts", name: "MODEL_KEY", why: "Matter 모델 → 요약 키 표(모델 이름이 종류 이름과 겹친다)" },
   { file: "src/devices/kinds-check.ts", name: "CAPABILITY_COMMANDS", why: "기능(capability) → 낼 수 있는 명령 표(기능 이름 fan·covering·lock·valve가 종류 이름과 겹친다)" },
+  { file: "ui/src/dashboard/Dashboard.tsx", name: "place", why: "반성 화면 트윈 자리(식탁·싱크대·TV 시청 자리): 자리 이름 tv가 종류 이름과 겹친다" },
+  { file: "ui/src/dashboard/use-reflection.ts", name: "NO_PLACE", why: "반성 화면 트윈 자리의 빈 값(식탁·싱크대·TV 시청 자리)" },
 ];
 
 /** 종류 이름과 견주는 비교(compare-kind·array-kinds의 includes 꼴)를 허용하는 파일: 말 꾸밈 갈래(밝기·음량·냉방 모드 글, 제어·승인 길이 아니다). */
