@@ -120,6 +120,7 @@ export function applyPhoneProgress(core: HomeCore, b: Body<"/phone/progress">): 
   if (preferenceReply instanceof Promise) return preferenceReply.then((reply) => ({ req, status: "answer" as const, reply }));
   if (preferenceReply) return { req, status: "answer", reply: preferenceReply };
   const open = tracker.openCommand();
+  if (open?.planId.startsWith("plan:manual-") && !core.phone?.acceptsLiveActions()) return {req,status:"stale"};
   const at = b.kind === "voice" && b.at ? { ...b.at, pending: [] } : undefined;
   const before = core.speechOrder;
   const heard = b.kind === "voice" ? tracker.onHeard(b.text, at) : null;
@@ -248,6 +249,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
     ...(observe ? {
       engineMs: observe.config.engineMs,
       onEngine: (jpeg, h, eye, view, at) => {
+        if (core.manual && core.phone && !core.phone.acceptsLiveActions()) core.tracker?.cancelManualCup({kind:"replay"});
         engineHeaders.set(jpeg, h);
         observe.onEngine(jpeg, h, eye, view, at);
       },
@@ -266,6 +268,8 @@ export async function startPhone(core: HomeCore): Promise<void> {
 
 /** 로봇이 보낸 명령을 이 집의 실제 폰과 대시보드 자막에 반영한다. */
 export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void {
+  if (m.type === "command" && m.id.startsWith("plan:manual-") && !core.phone?.acceptsLiveActions())
+    m = {type:"command_clear",id:m.id};
   const shown = captionOf(core.command);
   if (m.type === "command") core.command = m;
   else if (!m.id || core.command?.id === m.id) core.command = null;

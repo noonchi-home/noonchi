@@ -447,7 +447,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         const original = d.manualCup;
         const cup = core.manual?.latest().runtime.cup;
         const targets = planObjectsOf(p, world, "cup", true);
-        if (!cup?.pending || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
+        if (!core.phone?.acceptsLiveActions() || !cup?.left || (!original.inspectOnly && !cup.pending) || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
           return { ok: false, reason: "no_target", text: "계획을 세울 때 확인한 컵이 달라졌어요." };
       }
       if (d.source !== "speech" && isBeerAction(d.action) && !core.beer?.valid(d, world, p))

@@ -418,8 +418,15 @@ export class PlanDraft {
         steps.forEach((s, i) => { s.id = `${id}:${i + 1}`; });
       }
     }
+    if (decision.manualCup?.inspectOnly) {
+      const look = steps.findIndex(s => s.look === "top");
+      const go = steps.slice(0, look).reverse().find(s => s.kind === "go");
+      if (look < 0 || !go) return { ok: false, error: "원래 컵으로 가서 안을 볼 수 없어요." };
+      steps.splice(0, steps.length, go, steps[look]!);
+      steps.forEach((s, i) => { s.id = `${id}:${i+1}`; });
+    }
     const draft: DraftStep[] = steps.map((s, i) => ({ kind: VIEW_KIND[s.kind], label: s.label, ...this.viewTarget(s, steps[i + 1]) }));
-    const head: PlanHead = { id, goal: task.name, judgment: decision.prediction?.reasoning ?? "", source: "brain", dryRun: !steps.some((s) => s.kind === "device"), nowIso };
+    const head: PlanHead = { id, goal: decision.manualCup?.inspectOnly ? "컵 안 확인" : task.name, judgment: decision.prediction?.reasoning ?? "", source: "brain", dryRun: !steps.some((s) => s.kind === "device"), nowIso };
     this.done = { view: assemblePlan(walkable(floor), head, draft, this.ctx.way), steps, task: task.name };
     return { ok: true, plan: this.done };
   }
