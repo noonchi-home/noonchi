@@ -201,7 +201,7 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
         <span>{W[kind]}</span><span>{kind === "robot" ? robotState : s?.runtime.current ? W.states[s.runtime.current] : s ? W.empty : W.loading}</span>
       </Button>)}</div>
     <NodeBus event={deliveries.at(-1)} />
-    <Item variant="outline" size="sm"><ItemContent className="grid gap-1"><span>{W.decision}</span><ItemTitle>{decision ? W.actions[decision.action] : W.idle}</ItemTitle>
+    <Item variant="outline" size="decision" aria-label={W.decision}><ItemContent className="grid gap-1"><span>{W.decision}</span><ItemTitle>{decision ? W.actions[decision.action] : W.idle}</ItemTitle>
       {decision && <p>{decision.reason}</p>}{raw && <p>{evidenceLabel(raw)}</p>}
       {s?.runtime.timer && <p>{W.timer} · {new Date(s.runtime.timer.dueMs).toLocaleTimeString()}</p>}</ItemContent></Item>
     <section><ItemTitle>{W.task}</ItemTitle>
