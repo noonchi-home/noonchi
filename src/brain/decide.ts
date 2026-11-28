@@ -6,9 +6,10 @@ import type { BrainLog, DecisionRecord, ExecState, PamUsage } from "../contract/
 import type { Intervention } from "./history/intervention.js";
 import type { WorldChange, WorldView } from "../contract/world.js";
 import type { EvidenceRef } from "../contract/assistance.js";
+import type { PendingGoal } from "../contract/goal.js";
 import type { TracePort } from "../contract/trace.js";
 import { modeOf, planIdOf } from "../act/tasks.js";
-import { checkInput, fsmStep, isoWithOffset, type PamMemory } from "./decision.js";
+import { checkInput, edgeLearned, fsmStep, isoWithOffset, type PamMemory } from "./decision.js";
 import { cupRuleOf } from "./history/cup-rules.js";
 import { PamLinkError, type PamClient } from "./pam/index.js";
 import { CHANGE_TEXT, HEARD_MAX, LINK_TEXT, TRIGGER_TEXT, redactHeard, redactSaid, saidIn } from "../world/labels.js";
@@ -81,6 +82,12 @@ export interface DeciderOptions {
   goalFired?: () => boolean;
   /** PAM이 고른 화살표 행동을 지금 할 수 있는가(습관 화살표는 그 시각 창 안만, src/brain/history/routines.ts routineAllows). 거짓이면 행동 없이 기록한다. 없으면 참. */
   edgeAllowed?: (edge: { on: string | null; action: string | null }, atMs: number) => boolean;
+}
+
+export function goalEdgeOf(goal: PendingGoal | null | undefined) {
+  if (!goal) return null;
+  const { state, trigger, action } = goal;
+  return { from: state, on: trigger, action, learned: edgeLearned(state, { on: trigger, action }) };
 }
 
 /** 판단 기록 하나의 Agent Trace 줄(행동 선택 · 대기 판단). 판단기(Decider)와 합성 재생(tests/helpers/scenario1-replay.ts)이 함께 쓴다. */
