@@ -12,7 +12,7 @@ const { getAssetData } = createRequire(import.meta.url)("metro/private/Assets") 
 for (const screen of ["App.tsx", "ConnectedHome.tsx"]) {
   test(`${screen} bundles sufficiently detailed artwork in the mascot's original proportions`, async () => {
     const code = readFileSync(new URL(screen, import.meta.url), "utf8");
-    assert.match(code, /<Image source=\{mascot\}/);
+    assert.match(code, /<(Animated\.)?Image source=\{mascot\}/);
     const assetPath = /const mascot = require\("(\.\/assets\/[^"\r\n]+\.webp)"\)/.exec(code)?.[1];
     assert.ok(assetPath);
     const asset = await getAssetData(fileURLToPath(new URL(assetPath, import.meta.url)), assetPath, [], "android", "/assets");
