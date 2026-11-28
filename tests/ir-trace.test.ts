@@ -38,7 +38,7 @@ describe("누가 TV를 껐나", () => {
     expect(pressLogLine(null, "off", "거실 TV")).toBeNull();
   });
 
-  it("기록 줄은 누가를 싣고 글을 가른다(사용자는 리모컨을 누름, 눈치는 끔·켬)", () => {
+  it("기록 줄은 누가를 싣고 글을 가른다(사용자는 끔·켬, 눈치는 끔·켬)", () => {
     const db = HistoryDb.open(":memory:");
     try {
       const rec = deviceRecorder(db, () => 1);
@@ -49,7 +49,7 @@ describe("누가 TV를 껐나", () => {
       rec(s("off", "2026-11-27T10:03:00Z"), { label: "거실 TV", kind: "tv", by: "noonchi", commandId: "tv:3" });
       rec(s("on", "2026-11-27T10:04:00Z"), { label: "거실 TV", kind: "tv" });
       const rows = db.list({ kinds: ["device"], limit: 10 });
-      expect(rows.map((r) => r.text)).toEqual(["거실 TV 꺼짐 · 사용자가 리모컨을 누름", "거실 TV 켜짐 · 눈치가 켬", "거실 TV 꺼짐 · 눈치가 끔", "거실 TV 켜짐"]);
+      expect(rows.map((r) => r.text)).toEqual(["거실 TV 꺼짐 · 사용자가 끔", "거실 TV 켜짐 · 눈치가 켬", "거실 TV 꺼짐 · 눈치가 끔", "거실 TV 켜짐"]);
       expect(rows[0]!.data).toMatchObject({ attr: "power", to: "off", by: "resident" });
       expect(rows[2]!.data).toMatchObject({ attr: "power", to: "off", by: "noonchi", command_id: "tv:3" });
       expect(rows[3]!.data).not.toHaveProperty("by");

@@ -42,7 +42,7 @@ describe("밤 반성의 TV 습관", () => {
     db.add("world", at(day, "19:59:00"), "사람 TV 보는 중", {});
     for (const [end, off, by] of pairs) {
       db.add("household", at(day, end), "TV 시청 관측", { subject: "tv_1", data: { event: "tv_habit", observation: { home: "h", device: "tv_1", kind: "watch_end", atMs: at(day, end), originId: `${day}${end}` } } });
-      db.add("device", at(day, off), by === "resident" ? "거실 TV 꺼짐 · 사용자가 리모컨을 누름" : "거실 TV 꺼짐 · 눈치가 끔", { subject: "tv_1", data: { attr: "power", from: "on", to: "off", by } });
+      db.add("device", at(day, off), by === "resident" ? "거실 TV 꺼짐 · 사용자가 끔" : "거실 TV 꺼짐 · 눈치가 끔", { subject: "tv_1", data: { attr: "power", from: "on", to: "off", by } });
     }
   }
   it("시청 종료 뒤 사용자가 두 번 끄면 검사 줄(tv_off_after_watch)을 싣고 TV 보는 중 → 자리에 없음 화살표를 쓰며, 그날 사람이 한 일에 「TV 끄기」 둘", async () => {
