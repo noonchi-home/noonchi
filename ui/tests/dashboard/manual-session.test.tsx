@@ -72,6 +72,10 @@ it("plays matched camera frames at their original speed and seeks the exact capt
   expect(points[4]!.playback?.seconds).toBe(13);
   expect(points[6]!.playback).toBeUndefined();
   expect(points[7]!.playback).toBeUndefined();
+  const delayedOther=camera(3,1050,890,other,400);
+  const crossed=sessionTimeline([],[events[0]!,delayedOther,events[3]!]);
+  expect(crossed[2]!.playback).toBeUndefined();
+  expect(recordingAt(current,crossed[2]!)?.url).toContain(other);
   const seeks:number[]=[];
   let time=0;
   vi.spyOn(HTMLMediaElement.prototype,"currentTime","set").mockImplementation(s=>{time=s;seeks.push(s);});
