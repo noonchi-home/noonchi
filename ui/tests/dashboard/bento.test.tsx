@@ -45,6 +45,26 @@ describe("장면 중심 대시보드", () => {
     expect(tokens).toContain("--on-brand: #ffffff");
   });
 
+  it("시스템 상태가 있으면 오른쪽 열 위 2/3이 「System State」, 아래 1/3이 Agent Trace이고 칸 사이는 16이다", () => {
+    size(1440, 900);
+    const system = { person: { prev: "마시는 중", now: "자리에 없음", edge: "컵 치우기" }, agent: { action: "컵 치우기", state: "다음 활동 관찰 중", next: [] }, robot: { state: "지켜봄", step: null, device: null } };
+    render(<DashboardScreen {...scene()} system={system} />);
+    expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(["Vision", "Digital Twin", "System State", "Agent Trace"]);
+    const top = box("System State"), bottom = box("Agent Trace");
+    expect([bottom.x, bottom.w]).toEqual([top.x, top.w]);
+    expect(bottom.y).toBe(top.y + top.h + 16);
+    expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);
+  });
+
+  it.each([[1440, 900], [1366, 768]])("%d×%d: 들어온 영상이 2400×1080이면 Vision 칸 높이가 영상 비율이고 트윈이 그 아래 남은 높이를 다 쓴다", (width, height) => {
+    size(width, height);
+    render(<DashboardScreen {...scene({ phone: { kind: "image", src: "/eye.jpg", width: 2400, height: 1080 } })} />);
+    const phone = box("Vision"), twin = box("Digital Twin");
+    expect(Math.abs(phone.h - (phone.w * 1080) / 2400)).toBeLessThanOrEqual(1);
+    expect(twin.y).toBe(phone.y + phone.h + 16);
+    expect(twin.y + twin.h).toBe(height - 16);
+  });
+
   // 2026-11-25 사용자 확인 배치 시안(work/dashboard-sketch/layout.html): 왼쪽 열 55%, Vision 16:9 위·트윈 아래, 오른쪽 Agent Trace 전체 높이, 여백·칸 사이 16
   it.each([[1280, 720], [1440, 900], [1920, 1080]])(
     "%d×%d: 왼쪽 열에 Vision(16:9) 위·트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",
