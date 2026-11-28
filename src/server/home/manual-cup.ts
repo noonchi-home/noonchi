@@ -87,8 +87,9 @@ export class ManualCupFeed {
     };
     const check = checkDecision({ decision: record, tasks: record.tasks!, world, nowMs: core.nowMs(), placed: core.tracker?.placed() });
     if (!check.ok) return;
-    this.submitted = id;
-    if (!core.manual!.claimDispatch(id, record.atMs, "manual-" + digest.toString("hex"))) return;
-    core.out.brain.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(record.action), at_ms: record.atMs });
+    const out = core.out.brain;
+    const accepted = core.manual!.claimDispatch(id, record.atMs, "manual-" + digest.toString("hex"), () =>
+      out.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(record.action), at_ms: record.atMs }));
+    if (accepted) this.submitted = id;
   }
 }
