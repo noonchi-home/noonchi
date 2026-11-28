@@ -260,7 +260,7 @@ async function returnsAndHolds(replay: Replay) {
   const old = replay.phoneCommands().at(-1);
   if (old?.type !== "command") throw new Error("Expected the issued navigation step");
   const initial = replay.phoneCommands().length;
-  await photo(replay, "back-ambiguous", "ambiguous");
+  await photo(replay, "back-wide", "wide");
   await photo(replay, "back-held-1", "held");
   await photo(replay, "back-held-2", "held");
   expect(worldOf(replay).person.holding).toEqual([CUP]);
