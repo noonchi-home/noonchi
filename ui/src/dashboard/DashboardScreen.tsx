@@ -134,11 +134,16 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
   const view = useBoxSize(main, !tiled);
   // 가짜 단계 화면만 영상 비율로 칸 높이를 정한다. 기본 라이브 보기의 Vision 칸은 16:9 고정이다
   const [feedAspect, setFeedAspect] = useState(() => nextAspect(0, phone.kind === "image" ? phone : null));
-  const onVideoSize = useCallback((size: BoxSize | null) => setFeedAspect(nextAspect(0, size)), []);
+  // 라이브 보기 Vision 칸은 들어온 영상 비율(모르면 16:9): 영상이 빈 띠 없이 칸을 채우고 트윈이 남은 높이를 쓴다. 1% 넘게 바뀔 때만 배치를 바꾼다
+  const [liveAspect, setLiveAspect] = useState(() => (phone.kind === "image" && phone.width > 0 && phone.height > 0 ? phone.width / phone.height : 16 / 9));
+  const onVideoSize = useCallback((size: BoxSize | null) => {
+    setFeedAspect(nextAspect(0, size));
+    if (size && size.width > 0 && size.height > 0) { const next = size.width / size.height; setLiveAspect((now) => (Math.abs(next / now - 1) > 0.01 ? next : now)); }
+  }, []);
   const traceHeight = trace === undefined ? 0 : 192;
   // 밤 반성 보기는 들어갈 때·나올 때만 배치가 바뀐다(단계마다 바뀌지 않는다)
   const inReflection = !!reflection;
-  const scene = useMemo(() => (tiled ? null : inReflection ? reflectionLayout(view, MASCOT) : sceneLayout(view, MASCOT)), [view, tiled, inReflection]);
+  const scene = useMemo(() => (tiled ? null : inReflection ? reflectionLayout(view, MASCOT, liveAspect) : sceneLayout(view, MASCOT, liveAspect)), [view, tiled, inReflection, liveAspect]);
   const L = useMemo(() => scene ?? bentoLayout(view, MASCOT, feedAspect, traceHeight), [scene, view, feedAspect, traceHeight]);
   const [settings, setSettings] = useSettings(!!settingsOpen);
   // 하루 마치기가 반성 전에 막히면(409) 설정 창을 다시 열어 까닭 줄을 보인다
