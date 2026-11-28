@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { liveManualMedium, MANUAL_STATES, MANUAL_ACTIONS, MANUAL_SIGNALS } from "../../contract/manual-learning.js";
+import { liveManualMedium, MANUAL_STATES, MANUAL_ACTIONS, MANUAL_SIGNALS } from "../../shared/manual-learning.js";
 import type { ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualReceipt, ManualReflection, ManualRuntime, ManualSnapshot, ManualVersions } from "../../contract/manual-learning.js";
 import { propose } from "./reflection.js";
 import { advance, basePolicy, emptyFsm, idle, sourceKey } from "./runtime.js";

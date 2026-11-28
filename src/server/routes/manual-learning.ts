@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { StaleManualCursor } from "../../brain/index.js";
-import { MANUAL_SIGNALS } from "../../contract/manual-learning.js";
+import { MANUAL_SIGNALS } from "../../shared/manual-learning.js";
 import { HttpError, readJson, type RouteKit } from "./kit.js";
 
 const id = z.string().trim().min(1).max(512);
