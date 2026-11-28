@@ -26,6 +26,7 @@ export class ManualCupFeed {
     if (!actual || actual.status !== "present") return;
     const place = actual.facts.place;
     const held = world.person.count === 1 && world.person.holding.includes(actual.id);
+    if (e.kind === "reused" && (world.person.facts.activity?.certainty !== "confirmed" || world.person.facts.activity.value !== "drinking")) return;
     if (e.kind === "put_away" && (place?.certainty !== "confirmed" || place.value !== "in_sink")) return;
     if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
     const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
@@ -44,7 +45,7 @@ export class ManualCupFeed {
     const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && now-o.last_seen_ms <= period);
     const activity = world.person.facts.activity;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
-    const drinking = atTable && activity?.value === "drinking" && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
+    const drinking = atTable && activity?.certainty === "confirmed" && activity.value === "drinking" && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
     if (drinking && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", activity!.at_ms);
     this.facts.set("drinking", drinking ?? "");
     const cup = manual.latest().runtime.cup;
@@ -71,7 +72,9 @@ export class ManualCupFeed {
     const actual = world.objects.find(o => o.id === followedId(world, cup.id));
     if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed" || actual.facts.place.value !== "on_table"
       || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id)) return;
-    const id = "manual-" + createHash("sha256").update(JSON.stringify([core.manual!.session, cup.episode])).digest("hex");
+    // The phone accepts plan IDs up to 64 characters, including "plan:".
+    const digest = createHash("sha256").update(JSON.stringify([core.manual!.session, cup.episode])).digest();
+    const id = "manual-" + digest.toString("base64url");
     const record: DecisionRecord = {
       id, seq: latest.seq, atMs: core.nowMs(), textSent: decision.reason, finalTime: new Date(latest.atMs).toISOString(),
       status: "valid", prediction: null, action: "컵 치우기", tasks: ["컵 치우기"], world: decisionWorld(world), memoryVersion: latest.versions.fsm,
@@ -80,7 +83,7 @@ export class ManualCupFeed {
     const check = checkDecision({ decision: record, tasks: record.tasks!, world, nowMs: core.nowMs(), placed: core.tracker?.placed() });
     if (!check.ok) return;
     this.submitted = cup.episode;
-    if (!core.manual!.claimDispatch(id, record.atMs)) return;
+    if (!core.manual!.claimDispatch(id, record.atMs, "manual-" + digest.toString("hex"))) return;
     core.out.brain.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(record.action), at_ms: record.atMs });
   }
 }
