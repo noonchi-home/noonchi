@@ -6,10 +6,10 @@ import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, Pulse, S
 import type { ConnectedHub } from "./connected-hub";
 import {
   POLL_MS, ROLE_CHOICES, addPreset, buttonNameProblem, canPreset, cancelLearn, choosePort, deleteButton, deleteRemote, deviceTitle, firmwareLabel,
-  learnLines, portLine, readIr, readPorts, remoteValue, roleLabel, saveRemote, startLearn, testButton, waitLearn,
+  learnLines, portLine, readIr, readPorts, remoteParent, remoteValue, roleLabel, saveRemote, startLearn, testButton, waitLearn, type RemoteInner,
 } from "./ir-remotes";
 
-type Inner = { kind: "port" } | { kind: "add" } | { kind: "remote"; id: string } | { kind: "learn"; id: string };
+type Inner = RemoteInner;
 type Task = ReturnType<typeof useSettingTask>;
 type Shared = { hub: ConnectedHub; home: string; view: IrView; setView: (view: IrView) => void; onBlock: (busy: boolean) => void };
 
@@ -49,10 +49,10 @@ export function ConnectedRemotes({ hub, home, onBlock, onBack }: {
     setInner(next);
   }
   const toList = () => slide.leave(() => setInner(undefined));
-  // 안쪽 화면이 열려 있으면 폰 뒤로가기는 그 앞 화면(배우기 → 리모컨, 그 밖 → 목록)으로 간다. 진행 중인 설정이 있으면 머문다
+  // 안쪽 화면이 열려 있으면 폰 뒤로가기 · 「이전」은 그 앞 화면(배우기 · 바꾸기 → 리모컨, 그 밖 → 목록)으로 간다. 진행 중인 설정이 있으면 머문다
   const toParent = () => {
     if (!inner || busy) return;
-    slide.leave(() => setInner(inner.kind === "learn" ? { kind: "remote", id: inner.id } : undefined));
+    slide.leave(() => setInner(remoteParent(inner)));
   };
   useBackStep(!!inner, toParent);
   if (!view) return <Panel>
@@ -70,8 +70,11 @@ export function ConnectedRemotes({ hub, home, onBlock, onBack }: {
       onPort={() => go({ kind: "port" })} onAdd={() => go({ kind: "add" })} onRemote={id => go({ kind: "remote", id })} />
       : inner.kind === "port" ? <PortPicker {...shared} onDone={toList} />
         : inner.kind === "add" ? <RemoteAdder {...shared} onSaved={id => go({ kind: "remote", id })} />
-          : remote && inner.kind === "remote" ? <RemoteButtons {...shared} remote={remote} onLearn={() => go({ kind: "learn", id: remote.id })} onDeleted={toList} />
-            : remote && <ButtonLearner {...shared} remote={remote} />}
+          : remote && inner.kind === "remote" ? <RemoteButtons {...shared} remote={remote} onLearn={() => go({ kind: "learn", id: remote.id })}
+            onEdit={() => go({ kind: "edit", id: remote.id })} onDeleted={toList} />
+            : remote && inner.kind === "edit" ? <RemoteAdder {...shared} editing={remote} onSaved={id => slide.leave(() => setInner({ kind: "remote", id }))} />
+              : remote && <ButtonLearner {...shared} remote={remote} />}
+    {inner && remoteParent(inner) && <Action title="이전" secondary disabled={busy} onPress={toParent} />}
     {inner && <Action title="리모컨 목록으로" secondary disabled={busy} onPress={toList} />}
   </Panel></SlidePage>;
 }
@@ -110,12 +113,13 @@ function PortPicker({ hub, home, view, setView, onBlock, onDone }: Shared & { on
   </>;
 }
 
-function RemoteAdder({ hub, home, view, setView, onBlock, onSaved }: Shared & { onSaved: (id: string) => void }) {
-  const [label, setLabel] = useState("");
-  const [device, setDevice] = useState<string>();
+/** 리모컨 추가, 또는 editing이 있으면 그 리모컨의 이름 · 가전 바꾸기(같은 id로 저장). */
+function RemoteAdder({ hub, home, view, setView, onBlock, onSaved, editing }: Shared & { onSaved: (id: string) => void; editing?: IrRemoteView }) {
+  const [label, setLabel] = useState(editing?.label ?? "");
+  const [device, setDevice] = useState<string | undefined>(editing?.device);
   const task = useSettingTask(onBlock);
   return <>
-    <Heading>리모컨 추가</Heading>
+    <Heading>{editing ? "리모컨 바꾸기" : "리모컨 추가"}</Heading>
     <Field label="리모컨 이름" value={label} placeholder="거실 TV 리모컨" onChangeText={setLabel} />
     <Copy>가전 고르기</Copy>
     {view.devices.map(item => <Choice key={item.id} title={deviceTitle(item)} selected={device === item.id}
@@ -123,9 +127,9 @@ function RemoteAdder({ hub, home, view, setView, onBlock, onSaved }: Shared & { 
     <Failure>{task.error}</Failure>
     <Action title="리모컨 저장" disabled={!label.trim() || !device || task.busy} onPress={() => void task.run(async () => {
       if (!device) return;
-      const next = await saveRemote(hub, home, label.trim(), device);
+      const next = await saveRemote(hub, home, label.trim(), device, editing?.id);
       setView(next);
-      const made = next.remotes.find(item => item.device === device);
+      const made = editing ? next.remotes.find(item => item.id === editing.id) : next.remotes.find(item => item.device === device);
       if (made) onSaved(made.id);
     })} />
   </>;
@@ -138,8 +142,8 @@ function confirmTest(task: Task, hub: ConnectedHub, home: string, remote: string
   ]);
 }
 
-function RemoteButtons({ hub, home, remote, setView, onBlock, onLearn, onDeleted }: Shared & {
-  remote: IrRemoteView; onLearn: () => void; onDeleted: () => void;
+function RemoteButtons({ hub, home, remote, setView, onBlock, onLearn, onEdit, onDeleted }: Shared & {
+  remote: IrRemoteView; onLearn: () => void; onEdit: () => void; onDeleted: () => void;
 }) {
   const task = useSettingTask(onBlock);
   return <>
@@ -152,6 +156,7 @@ function RemoteButtons({ hub, home, remote, setView, onBlock, onLearn, onDeleted
       ])} />)}
     <Failure>{task.error}</Failure>
     <Action title="단추 배우기" disabled={task.busy} onPress={onLearn} />
+    <Action title="이름·가전 바꾸기" secondary disabled={task.busy} onPress={onEdit} />
     {canPreset(remote) && <Action title="LG TV 켜기·끄기 신호 넣기" secondary disabled={task.busy}
       onPress={() => void task.run(async () => { setView(await addPreset(hub, home, remote.id)); })} />}
     <Action title="리모컨 지우기" secondary disabled={task.busy} onPress={() => Alert.alert("리모컨을 지울까요?", "배운 단추도 모두 지워져요.", [
