@@ -12,6 +12,8 @@ const LEAVE_CLEAR = withCupRule(CUP_FSM_MEMORY, "cup_leave_clear");
 const cupKinds = (r: ReplayView) => r.cupEvents.map((e) => (e.kind === "put_away" ? `put_away:${e.by}` : e.kind));
 const goalLog = (r: ReplayView) => r.history.filter((h) => h.kind === "goal").map((h) => h.text);
 const drinkingFirst = (m: { states: { id: string; next: unknown[] }[] }) => m.states.find((s) => s.id === "drinking")!.next[0];
+/** Agent Trace 줄 「이름:입력:출력」. */
+const lines = (r: ReplayView) => r.rows.map((x) => `${x.name}:${x.input}:${x.output}`);
 
 describe("오프닝", { timeout: 120_000 }, () => {
   it("관찰 학습 중 식탁에서 마시면 장소 · 자세 · 하는 일 칸이 나오고 계획 단계 명령은 없다", async () => {
@@ -39,10 +41,12 @@ describe("시나리오 1 컵", { timeout: 600_000 }, () => {
     expect(drinkingFirst(c.memoryAfter(0))).toEqual(drinkingFirst(LEAVE_CLEAR));
   });
 
-  it("② 바로 정리 FSM: 떠나면 확인 없이 식탁 → 집기 → 싱크대 → 놓기, 컵 사건은 cup_left · put_away", async () => {
+  it("② 바로 정리 FSM: 떠나면 확인 없이 첫 선택 「컵을 내려놓고 자리에서 일어남 → 컵 정리 시작 · 배운 전이」, 폰은 네 단계, 컵 사건은 cup_left · put_away", async () => {
     const r = await replayTraceRows("direct", { memory: LEAVE_CLEAR });
     expect(goalLog(r)).not.toContain(GOAL_LOG.checking);
-    expect(r.commands.map((m) => m.kind)).toEqual(["go", "pick", "go", "place"]);
+    expect(lines(r)).toContain("행동 선택:컵을 내려놓고 자리에서 일어남:컵 정리 시작 · 배운 전이");
+    expect(r.rows.some((x) => x.output === "다음 활동 관찰 중")).toBe(false);
+    expect(r.commands.map((m) => m.text)).toEqual(["식탁으로 이동해 주세요", "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"]);
     expect(cupKinds(r)).toEqual(["cup_left", "put_away:assistance"]);
   });
 
@@ -52,8 +56,10 @@ describe("시나리오 1 컵", { timeout: 600_000 }, () => {
     expect(cupKinds(r)).toEqual(["cup_left", "put_away:assistance", "missed"]);
   });
 
-  it("⑤ 다음 활동 관찰 FSM: 떠나면 확인 중, 돌아와 마시면 「컵 사용 계속」으로 거두고 컵 명령 없음", async () => {
+  it("⑤ 다음 활동 관찰 FSM: 첫 선택 「컵 사용 종료 여부 미확정 → 사용자의 다음 활동 관찰」, 돌아와 마시면 「컵 사용 계속」으로 거두고 컵 명령 없음", async () => {
     const r = await replayTraceRows("resume", { memory: AFTER_NEXT_FSM_MEMORY });
+    expect(lines(r)).toContain("대기 판단:컵 사용 종료 여부 미확정:사용자의 다음 활동 관찰");
+    expect(r.rows.some((x) => x.name === "목표 준비" && x.output === "컵 사용 계속")).toBe(true);
     expect(goalLog(r)).toEqual(expect.arrayContaining([GOAL_LOG.checking, GOAL_LOG.dropped(GOAL_LOG.why.resumed)]));
     expect(cupKinds(r)).toEqual(["cup_left", "reused"]);
     expect(r.commands).toEqual([]);

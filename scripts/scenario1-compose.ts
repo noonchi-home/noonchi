@@ -185,8 +185,6 @@ const VARIANTS: VariantSpec[] = [
     value: (j) => (j < 5 ? { scene: "tv", value: ["standing", "empty", "watching", "empty", "empty"][j]! } : undefined),
   },
   { name: "manual", from: (b) => b.left - 1, head: (b) => [{ at: b.left, kind: "left" }, { at: b.left - 1, kind: "manual_off" }], lagFrom: 3 },
-  // TV ①: 관찰 학습이라 TV 규칙이 끄지 않고, 떠난 지 20초에 사용자가 리모컨으로 끈다
-  { name: "remote_off", from: (b) => b.left, head: (b) => [{ at: b.left, kind: "left" }, { at: b.left + 20_000, kind: "manual_off" }], lagFrom: 3, replay: { learning: true } },
   {
     name: "cadence_wrong", from: (b) => b.left - 1, head: (b) => [{ at: b.left, kind: "left" }, { at: b.left - 1, kind: "manual_off" }], lagFrom: 3,
     times: (b) => Array.from({ length: 13 }, (_, j) => b.left + 550 + j * 1000),
@@ -220,6 +218,10 @@ interface SceneSpec {
   end: (b: Base) => number;
   /** TV가 꺼진 채 시작한다(빈 시청 자리 TV 규칙이 폰을 데려가지 않게). */
   tv?: "off";
+  /** 폰이 처음 선 자리(있으면 기본 줄의 폰 자리를 쓰지 않는다: from은 처음 자리 줄 앞이어야 한다). */
+  start?: string;
+  /** 사진 밖 줄(떠남 · 사용자 끔 등). */
+  extra?: (b: Base) => Row[];
   /** 사용자가 식탁을 떠난 뒤 첫 사진의 답 PAM_LEFT_MS 뒤에 PAM이 「마시는 중 → 떠남」(drinking 첫 화살표)으로 답한다(바로 정리 기억의 판단 부름). */
   pamLeft?: true;
 }
@@ -233,7 +235,14 @@ const RESUME = (b: Base): ReturnType<SceneSpec["scenes"]> => [
   { from: b.rise, scene: "fridge", value: "standing", frames: [] },
   { from: b.rise + 90_000, scene: "table", value: "drinking", frames: DRINK_HELD, hand: "resident" },
 ];
+/** TV ①(날 E, 관찰 학습): 폰은 거실 대기 자리에서 시작하고 사용자는 소파에서 TV를 본다. 40초에 일어나 방으로 가고, 떠난 지 20초에 리모컨으로 끈다. */
+const TV_LEFT_MS = 40_000, TV_REMOTE_AFTER_MS = 20_000;
 const SCENE_VARIANTS: SceneSpec[] = [
+  {
+    name: "remote_off", replay: { learning: true, memory: AFTER_NEXT_FSM_MEMORY }, from: () => 100, start: "living_standby", end: () => TV_LEFT_MS + 40_000,
+    scenes: () => [{ from: 0, scene: "tv", value: "watching", frames: [] }, { from: TV_LEFT_MS, scene: "tv", value: "empty", frames: [] }],
+    extra: () => [{ at: TV_LEFT_MS, kind: "left" }, { at: TV_LEFT_MS + TV_REMOTE_AFTER_MS, kind: "manual_off" }],
+  },
   {
     name: "carry", replay: { learning: true, memory: CUP_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 30_000,
     scenes: (b) => [
@@ -267,8 +276,8 @@ const spotOfGo = (target: string) => (target === TABLE ? "table" : target === SI
 
 function sceneVariantRow(spec: SceneSpec, base: Base, seen: ReplaySeen | null): Row {
   const from = spec.from(base);
-  const baseEyes = base.rows.filter((r) => r.kind === "eye" && (r.at as number) < from) as unknown as { at: number; value: string; depart?: number }[];
-  const last = baseEyes.at(-1)!;
+  const baseEyes = spec.start ? [{ at: 150, value: spec.start }] : base.rows.filter((r) => r.kind === "eye" && (r.at as number) < from) as unknown as { at: number; value: string; depart?: number }[];
+  const last: { at: number; value: string; depart?: number } = baseEyes.at(-1)!;
   const eyes: { at: number; value: string; depart: number }[] = [];
   // 걷는 시간은 처음 자리부터 이은 길로 잰다(가구 앞에서는 도착 반경에서 멈춘 자리에서 다음 구간을 걷는다, composedWalkMs)
   const chain = baseEyes.map((e) => e.value);
@@ -302,6 +311,8 @@ function sceneVariantRow(spec: SceneSpec, base: Base, seen: ReplaySeen | null): 
   return {
     kind: "variant", name: spec.name, replace_from: from, ...(spec.tv ? { tv: spec.tv } : {}),
     rows: [
+      ...(spec.start ? [{ at: 150, kind: "eye", value: spec.start }] : []),
+      ...(spec.extra?.(base) ?? []),
       ...eyes.map((e) => ({ at: e.at, kind: "eye", value: e.value, depart: e.depart })),
       ...photos.map(({ photo, hand }) => ({ ...photoRow(photo, false), ...(hand ? { hand } : {}) })),
       ...(spec.pamLeft && leftPhoto ? [{ at: leftPhoto.at + leftPhoto.lag + PAM_LEFT_MS, kind: "pam", value: "away", response: PAM_LEFT }] : []),
