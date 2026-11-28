@@ -46,7 +46,7 @@ import { HomeTrace } from "../../src/server/home/trace.js";
 import { wireDeviceTrace } from "../../src/server/home/devices.js";
 import { deviceRecorder } from "../../src/brain/history/recorder.js";
 import { PersonLane } from "../../src/brain/person.js";
-import { REACH_M } from "../../src/world/state/sceneobjects.js";
+import { LIFT_SEEN_M } from "../../src/world/state/sceneobjects.js";
 import { CupObservation } from "../../src/goal/cup.js";
 import { personKeywords } from "../../src/world/keywords.js";
 import type { CupEvent } from "../../src/contract/cup.js";
@@ -84,7 +84,8 @@ const tvSpec: DeviceSpec = {
   sensors: [],
   twinAttrs: { power: ["off", "on"] },
 };
-let raw = readFileSync(new URL("../fixtures/scenario1/judgment-composed.ndjson", import.meta.url), "utf8")
+// SCENARIO1_COMPOSED: 다른 합성 기록 파일 경로(다시 만든 기록을 저장소 파일에 넣기 전에 시험으로 볼 때)
+let raw = readFileSync(process.env.SCENARIO1_COMPOSED ?? new URL("../fixtures/scenario1/judgment-composed.ndjson", import.meta.url), "utf8")
   .trim()
   .split(/\r?\n/)
   .map((s) => JSON.parse(s));
@@ -389,10 +390,10 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         visible = there && sight.visible,
         located = there && sight.located,
         seated = r.value !== "standing" && r.kind !== "fridge";
-      // 사용자 손의 컵 답은 World State처럼 잇는다(src/world/state/sceneobjects.ts liftTarget): 이미 손에 있음인 컵이거나 폰 눈에서 REACH_M 안의 컵일 때만.
-      // 아니면 그 답은 물건에 닿지 않는다(컵 자리·든 물건 그대로)
+      // 사용자 손의 컵 답은 World State처럼 잇는다(src/world/state/sceneobjects.ts liftTarget): 이미 손에 있음인 컵이거나 폰 눈에서 LIFT_SEEN_M 안의 컵일 때만.
+      // 합성 사진에는 상자가 없다: 사용자 손 답(hand resident)은 그 사람 자리에서 든 컵이라 들어 올린 자리가 상자에 비친다고 본다. 한도 밖이면 그 답은 물건에 닿지 않는다
       const known = world.objects.find((o) => o.id === cupId);
-      const reach = !!known && (known.facts.place?.value === "in_hand" || (!!known.position && Math.hypot(known.position[0] - phone.position[0], known.position[2] - phone.position[1]) <= REACH_M));
+      const reach = !!known && (known.facts.place?.value === "in_hand" || (!!known.position && Math.hypot(known.position[0] - phone.position[0], known.position[2] - phone.position[1]) <= LIFT_SEEN_M));
       const residentHand = place === "in_hand" && r.hand === "resident";
       const residentHolds = residentHand && there && reach;
       if (place && (!residentHand || residentHolds)) {
