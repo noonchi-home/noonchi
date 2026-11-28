@@ -64,21 +64,24 @@ describe("폰 세션 위치 맞춤", () => {
     expect(out.eye).toMatchObject({ position: [1, 1], estimated: true });
   });
 
-  it("「여기서 시작」: 그 자세로 바로 어림 변환. 눈은 시작 자리에 estimated, 사진·카메라·고리·「여기」에는 쓰지 않는다", () => {
+  it("「여기서 시작」: 그 자세로 바로 맞춤(벽 · 물건 없이). 눈은 시작 자리에 맞춘 눈이고 사진 · 카메라 · 트윈 → AR에 쓴다", () => {
     const env = setup();
     const p = env.sim.pose(START.position, 0, deg(-10));
     const out = env.s.handle({ type: "start", position: p.position, orientation: p.orientation, epoch: "e1" });
-    expect(syncOf(out)).toMatchObject({ state: "estimated", source: "start", started: true });
-    expect(out.reply!.aligned).toBe(false);
+    expect(syncOf(out)).toMatchObject({ state: "aligned", source: "start", started: true });
+    expect(out.reply!.aligned).toBe(true);
     const eye = env.s.handle({ type: "pose", position: p.position, orientation: p.orientation, epoch: "e1" }).eye!;
-    expect(eye.estimated).toBe(true);
+    expect(eye.estimated).not.toBe(true);
     expect(eye.position[0]).toBeCloseTo(2.5, 3);
     expect(eye.position[1]).toBeCloseTo(2.5, 3);
     expect(eye.yaw_deg).toBeCloseTo(0, 0);
-    expect(env.s.eyeAt(p.position, p.orientation, "ok", "e1")).toBeNull();
-    expect(env.s.viewAt(p.position, p.orientation, new Array(16).fill(1), "e1")).toBeNull();
+    expect(env.s.eyeAt(p.position, p.orientation, "ok", "e1")).not.toBeNull();
+    expect(env.s.viewAt(p.position, p.orientation, new Array(16).fill(1), "e1")).not.toBeNull();
+    expect(env.s.toAr([1, 0, 1])).not.toBeNull();
+    // AR 세션이 끊기면(reset) 맞춤이 풀려 눈은 다시 어림이다(대시보드가 원뿔을 숨긴다)
+    env.s.handle({ type: "reset", epoch: "e1" });
+    expect(env.s.status().aligned).toBe(false);
     expect(env.s.toAr([1, 0, 1])).toBeNull();
-    expect(env.s.here()).toMatchObject({ error: expect.stringContaining("맞추는 중") });
   });
 
   it("걸으며 벽 hit을 보내면 맞춤이 되고(바뀜 알림), 눈·사진 위치가 실제 자리다", () => {
