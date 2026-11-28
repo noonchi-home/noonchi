@@ -364,6 +364,8 @@ export type ServerMessage =
   | { type: "phone_command"; text: string | null };
 
 export interface DecisionRecord {
+  /** Manually reflected resident rule, bound to the original cup and evidence before the planner runs. */
+  manualCup?: { target: string; episode: string; policyVersion: number; inspectOnly?: true };
   /** World snapshot at request dispatch; older recordings omit it. */
   request_rev?: number;
   id: string;

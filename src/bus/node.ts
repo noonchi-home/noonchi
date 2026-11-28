@@ -222,6 +222,7 @@ export class BusNode {
       this.#push({
         latest,
         run: async ({ signal, defer }) => {
+          this.#bus.didReceive?.(e, this.name);
           let deferred = false;
           await s.cb(e.body as never, {
             e, signal,

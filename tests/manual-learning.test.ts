@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+import { ManualLearning } from "../src/brain/index.js";
+import type { ManualObservation, ManualSignal } from "../src/contract/manual-learning.js";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApp } from "../src/server/app.js";
+import { makeHome } from "./helpers/home.js";
+import { VideoEvidence } from "../src/phone/video-evidence.js";
+import { engineHeader } from "../src/phone/server.js";
+import { fetchRetry } from "../src/shared/net.js";
+
+describe("수동 자기반성 세션", () => {
+  it("빈 상태에서 사용자가 끈 관찰을 보존하고 버튼을 누른 뒤에만 TV를 한 번 끈다", () => {
+    const store = new ManualLearning(":memory:", "one", "home");
+    const input = (signal: ManualSignal, atMs: number, ref = "take1"): ManualObservation =>
+      ({ atMs, signal, target: "living-tv", actor: "resident", scene: "거실", evidence: { ref, offsetMs: atMs, medium: "video" } });
+    try {
+      expect(store.snapshot().fsm).toEqual({ states: [], edges: [] });
+      for (const [at, signal] of (["tv_on", "watching", "viewer_left", "viewing_area_empty", "tv_off"] as const).entries()) {
+        expect(store.observe(input(signal, at)).runtime.decision?.action).not.toBe("turn_off");
+      }
+      const before = store.snapshot();
+      const accepted = store.reflect("click1", before.seq, 10);
+      expect(accepted.versions).toEqual({ fsm: 1, policy: 0 });
+      expect(store.reflect("click1", before.seq, 20)).toEqual(accepted);
+      expect(store.reflect("double-click", before.seq, 20)).toEqual(accepted);
+      expect(store.snapshot(before.seq).fsm.states).toEqual([]);
+      expect(store.observe({ ...input("watching", 1), atMs: 21 }).seq).toBe(2);
+      for (const [i, signal] of (["tv_on", "watching", "viewer_left", "viewer_present"] as const).entries()) {
+        expect(store.observe(input(signal, 30 + i,"take2")).runtime.decision?.action).not.toBe("turn_off");
+      }
+      const off = store.observe(input("viewing_area_empty", 40,"take2"));
+      expect(off.runtime.decision?.action).toBe("turn_off");
+      expect(store.reflect("double-click", before.seq, 40)).toEqual(accepted);
+      expect(store.observe(input("viewing_area_empty", 41,"take2")).runtime.decision?.action).not.toBe("turn_off");
+      expect(store.restore("undo", store.snapshot().seq, before.versions, 45).versions).toEqual(before.versions);
+    } finally { store.close(); }
+  });
+
+  it("반례를 나중에 알고도 옛 판단을 바꾸지 않으며, 다른 촬영의 재사용과 실제로 도운 장면을 함께 비교한다", () => {
+    const store = new ManualLearning(":memory:", "one", "home");
+    let at = 100;
+    let ref = "direct";
+    const input = (signal: ManualSignal, actor: ManualObservation["actor"] = "resident", target = "cup_1") =>
+      store.observe({ atMs: ++at, scene: ref, actor, signal, target, evidence: { ref, offsetMs: at, medium: "external" } });
+    try {
+      input("drinking"); input("cup_on_table"); input("cup_left"); input("drink_finished"); input("cup_empty"); input("cup_in_sink");
+      expect(store.reflect("first", store.cursor, at).versions).toEqual({ fsm: 1, policy: 0 });
+      ref = "helped";
+      input("drinking"); input("cup_on_table");
+      expect(input("cup_left").runtime.decision?.action).toBe("inspect_cup");
+      input("drink_finished"); expect(input("cup_empty").runtime.decision?.action).toBe("carry_cup");
+      input("cup_in_sink", "performer");
+      ref = "intervention";
+      input("drinking"); input("cup_on_table");
+      const early = input("cup_left");
+      expect(early.runtime.cup?.pending).toBe(true);
+      input("cup_empty"); input("cup_in_sink","performer"); input("cup_missing_on_return");
+      ref = "reuse";
+      input("drinking"); input("cup_on_table"); input("cup_left"); input("cup_reused");
+      const changed = store.reflect("again", store.cursor, at);
+      expect(changed.versions).toEqual({ fsm: 2, policy: 1 });
+      expect(changed.reflection?.comparisons).toHaveLength(4);
+      expect(changed.reflection?.independentValidation).toBe(false);
+      expect(store.snapshot(early.seq).runtime.cup?.pending).toBe(true);
+      ref = "after";
+      input("drinking"); input("cup_on_table"); const leave = input("cup_left");
+      expect(leave.runtime).toMatchObject({ current:"drinking", decision:{action:"observe_next"}, cup:{pending:false} });
+      expect(input("cup_left").runtime.timer?.id).toBe(leave.runtime.timer?.id);
+      const timer = leave.runtime.timer!;
+      expect(input("cup_reused").runtime.timer).toBeNull();
+      expect(store.observe({ atMs: ++at, signal:"timeout", scene:ref, actor:"agent", target:"cup_1", timerId:timer.id,
+        evidence:{ref:"clock",offsetMs:at,medium:"clock"} }).runtime.cup?.pending).toBe(false);
+    } finally { store.close(); }
+  });
+
+  it("한 세션에서 TV 습관을 보존한 채 컵 반례를 배우고 두 작업을 차례로 판단한다", () => {
+    const store = new ManualLearning(":memory:", "combined", "home");
+    let at = 0;
+    let scene = "tv-example";
+    const record = (target: string, signal: ManualSignal, actor: ManualObservation["actor"] = "resident") =>
+      store.observe({ scene, actor, signal, target, atMs: ++at, evidence: { ref: scene, offsetMs: at, medium: "external" } });
+    const tv = (signal: ManualSignal) => record("tv", signal);
+    const cup = (signal: ManualSignal, actor?: ManualObservation["actor"]) => record("cup", signal, actor);
+    const leaveCup = () => { cup("drinking"); cup("cup_on_table"); return cup("cup_left"); };
+    try {
+      tv("tv_on"); tv("watching"); tv("viewer_left"); tv("viewing_area_empty"); tv("tv_off");
+      expect(store.reflect("tv", store.cursor, at).versions).toEqual({ fsm: 1, policy: 0 });
+      const tvRules = store.snapshot().fsm.edges;
+      scene = "personal-cleanup";
+      leaveCup(); cup("drink_finished"); cup("cup_empty"); cup("cup_in_sink");
+      expect(store.reflect("cup", store.cursor, at).versions).toEqual({ fsm: 2, policy: 0 });
+      scene = "helpful-cleanup";
+      leaveCup(); cup("drink_finished"); cup("cup_empty"); cup("cup_in_sink", "performer");
+      scene = "premature-cleanup";
+      expect(leaveCup().runtime.decision?.action).toBe("inspect_cup");
+      cup("cup_empty"); cup("cup_in_sink", "performer"); cup("cup_missing_on_return");
+      scene = "reuse-example";
+      leaveCup();
+      at += 10_000;
+      cup("cup_reused");
+      expect(store.reflect("counterexamples", store.cursor, at).versions).toEqual({ fsm: 3, policy: 1 });
+      expect(store.snapshot().fsm.edges.filter(e => e.from === "watching")).toEqual(tvRules);
+      scene = "combined-replay";
+      expect(leaveCup().runtime).toMatchObject({ current: "drinking", decision: { action: "observe_next" } });
+      tv("tv_on");
+      expect(tv("watching").runtime).toMatchObject({ current: "watching", timer: null, decision: { action: "inspect_cup" } });
+      expect(cup("cup_empty").runtime.decision?.action).toBe("carry_cup");
+      expect(cup("cup_in_sink", "performer").runtime.current).toBe("watching");
+      expect(tv("viewer_left").runtime.timer?.target).toBe("tv");
+      expect(tv("viewing_area_empty").runtime).toMatchObject({ current: "watch_ended", decision: { action: "turn_off" } });
+      expect(tv("viewing_area_empty").runtime.decision?.action).not.toBe("turn_off");
+      expect(store.snapshot().versions).toEqual({ fsm: 3, policy: 1 });
+    } finally { store.close(); }
+  });
+
+  it("실제 HTTP 진입점에서 관찰·반성·과거 시점 조회를 분리한다", async () => {
+    const home = makeHome();
+    const manual = new ManualLearning(":memory:", "session", "home");
+    const app = createApp({ hub: home.hub, policy: home.policy, manual });
+    const { url } = await app.listen(0, "127.0.0.1");
+    const request = (path: string, body?: unknown) => fetchRetry(url + "/api/manual-learning" + path, body === undefined ? {} : {
+      method: "POST", headers: { "content-type":"application/json" }, body: JSON.stringify(body),
+    });
+    try {
+      expect(await (await request("")).json()).toMatchObject({ seq:0, fsm:{states:[],edges:[]} });
+      expect((await request("/observation", { signal:"cup_empty" })).status).toBe(400);
+      const observation = { atMs:2, signal:"watching", actor:"resident", target:"tv", scene:"living", evidence:{ref:"external",offsetMs:10,medium:"device"} };
+      expect(await (await request("/observation",observation)).json()).toMatchObject({seq:1, observation});
+      expect(manual.latest().live).toBeUndefined();
+      expect((await request("/reflect",{requestId:"stale",expectedSeq:0})).status).toBe(409);
+      const click = {requestId:"ok",expectedSeq:1};
+      const reflected = await (await request("/reflect",click)).json();
+      expect(await (await request("/reflect",click)).json()).toEqual(reflected);
+      expect(await (await request("?seq=0")).json()).toMatchObject({seq:0,entries:[]});
+      expect((await request("?seq=3")).status).toBe(409);
+      expect(manual.cursor).toBe(2);
+    } finally { await app.close(); manual.close(); }
+  });
+
+  it("퇴장 전에 화면이 꺼졌거나 소등 주체를 모르면 퇴장 뒤의 개인 습관을 만들지 않는다", () => {
+    const store = new ManualLearning(":memory:", "uncertain", "home");
+    let at = 0;
+    const take = (ref: string, signals: ManualSignal[], actor: ManualObservation["actor"], medium: ManualObservation["evidence"]["medium"] = "video") => {
+      for (const signal of signals) store.observe({signal, target:"tv", atMs:++at, actor: signal === "tv_off" ? actor : "resident",
+        scene:ref, evidence:{ref,offsetMs:at,medium}});
+    };
+    try {
+      take("off-first", ["tv_on","watching","tv_off","viewer_left","viewing_area_empty"], "resident");
+      take("unknown", ["tv_on","watching","viewer_left","viewing_area_empty","tv_off"], "unknown");
+      take("simulation", ["tv_on","watching","viewer_left","viewing_area_empty","tv_off"], "resident", "simulated");
+      const entry = store.reflect("review", store.cursor, at);
+      expect(entry.versions).toEqual({fsm:0,policy:0});
+      expect(entry.reflection?.evidence).toEqual([]);
+      expect(store.snapshot().fsm).toEqual({states:[],edges:[]});
+    } finally { store.close(); }
+  });
+
+  it("마신 컵을 직접 들고 간 기록과 식탁에 남기고 떠난 기록을 구별한다", () => {
+    const store = new ManualLearning(":memory:", "carry", "home");
+    try {
+      const observations = ["drinking","cup_on_table","cup_carried_by_resident","cup_in_sink"] as const;
+      for (const [atMs, signal] of observations.entries()) store.observe({atMs,signal,target:"cup",actor:"resident",scene:"kitchen",evidence:{ref:"recording",offsetMs:atMs,medium:"external"}});
+      const learned = store.reflect("reflect", store.cursor, 20);
+      expect(learned.versions).toEqual({fsm:1,policy:0});
+      expect(store.snapshot().fsm.edges.flatMap(e=>e.signals)).not.toContain("cup_left");
+      expect(learned.reflection?.comparisons[0]?.scores.missedHelp).toBe(0);
+      expect(learned.reflection?.comparisons[2]?.unrecognizedPersonalCleanup).toBe(0);
+    } finally { store.close(); }
+  });
+
+  it("폰 안내·응답을 소유한 계획에 멱등 기록하고 컵 운반 결과는 따로 기다린다", () => {
+    const store = new ManualLearning(":memory:", "phone", "home");
+    try {
+      const command = {kind:"phone_command",planId:"plan:manual-123",step:"pick",text:"컵을 들어 주세요"} as const;
+      expect(store.receipt(command, 2, "step")).toBeUndefined();
+      expect(store.claimDispatch("manual-123",1,undefined,()=>false)).toBe(false);
+      expect(store.claimDispatch("manual-123", 1)).toBe(true);
+      expect(store.claimDispatch("manual-123",1,undefined,()=>{ throw new Error("duplicate"); })).toBe(false);
+      const sent = store.receipt(command, 2, "step");
+      expect(store.receipt(command, 3, "step")).toEqual(sent);
+      const answer = store.receipt({kind:"phone_response",planId:command.planId,step:"pick",choice:"done",via:"button"}, 4, "button1");
+      expect(answer?.receipt?.kind).toBe("phone_response");
+      expect(store.snapshot().entries.some(e=>e.receipt?.kind==="execution")).toBe(false);
+    } finally { store.close(); }
+  });
+
+  it("변환 영상은 등록된 원본 영상 해시·재생 시점으로 조회하고 물리 폰 패킷의 영상 표시는 버린다", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "media-source-"));
+    const digest = "4".repeat(64);
+    const clip = digest + ".mp4";
+    try {
+      writeFileSync(join(folder,clip),"converted");
+      writeFileSync(join(folder,"alias.mp4"),"converted");
+      writeFileSync(join(folder,"sources.json"),JSON.stringify([{source:"original.mov",ref:digest,durationMs:2000,phone:"/phone/?clip="+clip}]));
+      const video = new VideoEvidence(folder);
+      expect(await video.open(clip)).toBe("sha256:"+digest);
+      expect(await video.open("alias.mp4")).not.toBe("sha256:"+digest);
+      const frame = {kind:"engine",width:128,height:64,media:{clip,offsetMs:777}} as const;
+      video.mark(100,frame.media); video.mark(999,frame.media);
+      expect(video.at(100)).toEqual({ref:"sha256:"+digest,offsetMs:777,medium:"video"});
+      expect(video.at(999)).toEqual(video.at(100));
+      expect(video.at(500)).toBeNull();
+      video.mark(501);
+      expect(video.recorded(501)).toBe(true);
+      expect(video.at(501)).toBeNull();
+      video.markCamera(999);
+      video.mark(999,frame.media);
+      expect(video.at(999)).toBeNull();
+      video.mark(100,{clip:"alias.mp4",offsetMs:777});
+      expect(video.at(100)).toBeNull();
+      expect(engineHeader(frame,false).media).toBeUndefined();
+    } finally { rmSync(folder,{recursive:true,force:true}); }
+  });
+
+  it("한 SQLite 파일에서 세션·집을 분리하고 원래 입력을 다시 가져와도 새 증거가 생기지 않는다", () => {
+    const folder = mkdtempSync(join(tmpdir(),"noonchi-learner-"));
+    const path = join(folder,"sessions.db");
+    const one = new ManualLearning(path, "one","a");
+    const two = new ManualLearning(path, "two","a");
+    const otherHome = new ManualLearning(path, "one","b");
+    const input: ManualObservation = { atMs:2,scene:"s",actor:"resident",target:"cup",signal:"drinking",evidence:{ ref:"digest",offsetMs:4,medium:"video" } };
+    try {
+      one.observe(input);
+      expect(one.observe({...input,atMs:20,scene:"replay"}).seq).toBe(1);
+      expect(() => one.observe({...input,actor:"performer"})).toThrow();
+      expect(two.cursor).toBe(0);
+      expect(otherHome.cursor).toBe(0);
+      expect(() => one.reflect("obsolete",0,3)).toThrow();
+      expect(() => one.restore("unseen",1,{fsm:77,policy:22},4)).toThrow();
+      expect(one.cursor).toBe(1);
+    } finally { one.close(); two.close(); otherHome.close(); }
+    const reopened = new ManualLearning(path,"one","a");
+    try { expect(reopened.snapshot().entries[0]?.observation).toEqual(input); }
+    finally { reopened.close(); rmSync(folder,{recursive:true,force:true}); }
+  });
+});

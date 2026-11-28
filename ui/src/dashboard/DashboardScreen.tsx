@@ -27,6 +27,7 @@ import type { CompareDays } from "./SettingsDialog";
 import type { FsmPaneState } from "./reflection";
 import { RW } from "./reflection-words";
 import { SystemStatePane } from "./SystemStatePane";
+import { ManualFilm, ManualSessionPane, RecordedHome, type RecordedLayout, type SessionController } from "./ManualSessionPane";
 import type { SystemStateView } from "./system-state";
 
 /** 대시보드 화면이 받는 것. 화면은 이것만 보고 배치·모양을 정한다. 입력창은 없다. */
@@ -75,6 +76,8 @@ export interface ScreenProps {
   reflection?: { pane: FsmPaneState } | null;
   /** 「시스템 상태」 세 줄(라이브 보기 오른쪽 위 2/3). null이면 Agent Trace가 오른쪽 전체다. */
   system: SystemStateView | null;
+  manual?: SessionController;
+  recordedLayout?: RecordedLayout;
   /** Vision 영상 위 관찰 키워드(장소 · 자세 · 물체 · 행동). */
   keywords: Keywords | null;
   /** 관찰 학습 중(명령이 없으면 Vision 위 줄에 알린다). */
@@ -128,7 +131,7 @@ const systemBox = (b: Box): Box => ({ ...b, height: Math.round(((b.height - SPLI
 const traceBelow = (b: Box): Box => { const top = systemBox(b).height + SPLIT_GAP; return { ...b, top: b.top + top, height: Math.max(0, b.height - top) }; };
 
 export function DashboardScreen({ index, plan, step, robotKnown, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare, system }: ScreenProps) {
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare, system, manual, recordedLayout }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -169,12 +172,12 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
     return (
       <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
         <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>
-          <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} keywords={keywords} />
+          {manual && !manual.live ? <ManualFilm session={manual} /> : <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} keywords={keywords} />}
         </ScenePanel>
         <ScenePanel name="Digital Twin" box={scene.twin}>
-          {twin}
+          {manual && !manual.live ? <RecordedHome session={manual} layout={recordedLayout}/> : twin}
         </ScenePanel>
-        {reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
+        {manual ? <ScenePanel name={WORDS.manual.title} box={scene.trace}><ManualSessionPane session={manual}/></ScenePanel> : reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
           {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
         </ScenePanel> : <>
           {/* 오른쪽 열: 위 2/3 시스템 상태, 아래 1/3 Agent Trace(칸 사이 16) */}
