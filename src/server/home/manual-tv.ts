@@ -1,6 +1,7 @@
 import type { Body, Outbox } from "../../bus/index.js";
 import type { PowerStamp } from "../../contract/devices.js";
-import { liveManualMedium, type CameraInput, type ManualEvidence } from "../../contract/manual-learning.js";
+import type { CameraInput, ManualEvidence } from "../../contract/manual-learning.js";
+import { liveManualMedium } from "../../shared/manual-learning.js";
 import type { HouseholdOffer } from "../../contract/machines.js";
 
 type Signal = Body<"/goal/tv_evidence">["signal"] | "tv_on" | "tv_off";
