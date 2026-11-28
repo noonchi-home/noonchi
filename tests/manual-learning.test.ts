@@ -205,6 +205,11 @@ describe("수동 자기반성 세션", () => {
       video.mark(501);
       expect(video.recorded(501)).toBe(true);
       expect(video.at(501)).toBeNull();
+      video.markCamera(999);
+      video.mark(999,frame.media);
+      expect(video.at(999)).toBeNull();
+      video.mark(100,{clip:"alias.mp4",offsetMs:777});
+      expect(video.at(100)).toBeNull();
       expect(engineHeader(frame,false).media).toBeUndefined();
     } finally { rmSync(folder,{recursive:true,force:true}); }
   });

@@ -12,6 +12,8 @@ export function useManualSession(enabled: boolean, connection: number) {
   const [events, setEvents] = useState<StoredNodeDelivery[]>([]);
   const [key, setKey] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [seekKey, setSeekKey] = useState<string | null>(null);
+  const clock = useRef<{offset:number; started:number|null}>({offset:0,started:null});
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
@@ -33,7 +35,7 @@ export function useManualSession(enabled: boolean, connection: number) {
         }
         const snapshot = r.json;
         if (current !== snapshot.session) {
-          if (current) { setKey(null); setPlaying(false); }
+          if (current) { setKey(null); setSeekKey(null); setPlaying(false); clock.current={offset:0,started:null}; }
           current = snapshot.session; afterId = 0; deliveries = [];
         }
         for (;;) {
@@ -75,16 +77,28 @@ export function useManualSession(enabled: boolean, connection: number) {
   const through = useMemo(() => deliveriesThrough(events, point), [events, point]);
   const next = points[index + 1];
   useEffect(() => {
-    if (!playing || !shown) return;
-    if (!next) { setPlaying(false); return; }
-    const nowObservation = latest?.entries.find(e => e.seq === point.seq)?.observation;
-    const nextObservation = latest?.entries.find(e => e.seq === next.seq)?.observation;
-    const sameScene = point.seq === next.seq || (nowObservation && nextObservation && nowObservation.scene === nextObservation.scene);
-    const elapsed = sameScene ? Math.max(0, next.atMs - point.atMs) : 0;
-    const timer = setTimeout(() => setKey(next.key), Math.min(elapsed, 2_147_483_647));
+    if (!playing || clock.current.started === null) return;
+    if (!next) { clock.current={offset:point.timeMs??0,started:null}; setPlaying(false); return; }
+    const elapsed = clock.current.offset + performance.now() - clock.current.started;
+    const remaining = Math.max(0,(next.timeMs??0)-elapsed);
+    const timer = setTimeout(() => setKey(next.key), Math.min(remaining, 2_147_483_647));
     return () => clearTimeout(timer);
-  }, [playing, shown?.seq, next?.key, next?.atMs, point.key, point.atMs]);
-  const seek = (i: number) => { setPlaying(false); setKey(points[i]?.key ?? null); };
+  }, [playing, next?.key, next?.timeMs, point.key, point.timeMs]);
+  const seek = (i: number) => {
+    const target=points[i];
+    clock.current={offset:target?.timeMs??0,started:null};
+    setPlaying(false); setKey(target?.key??null); setSeekKey(target?.key??null);
+  };
+  const toggle = () => {
+    if (playing) {
+      const current=clock.current;
+      if (current.started !== null) current.offset+=performance.now()-current.started;
+      current.started=null; setPlaying(false); return;
+    }
+    if (!next) { setKey(START.key); clock.current.offset=0; }
+    else if (seekKey !== null) clock.current.offset=point.timeMs??0;
+    clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
+  };
   const reflect = useCallback(async () => {
     if (!latest || key !== null || busy.current) return;
     busy.current = true; setSending(true); setError("");
@@ -100,6 +114,5 @@ export function useManualSession(enabled: boolean, connection: number) {
     finally { busy.current = false; setSending(false); }
   }, [latest, key]);
   return { latest, shown, point, through, index, count: points.length, live: key === null, playing, sending, error,
-    reflect, seek, goLive: () => { setPlaying(false); setKey(null); },
-    toggle: () => { if (!playing && !next) setKey(START.key); setPlaying(!playing); } };
+    reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

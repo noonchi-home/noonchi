@@ -165,16 +165,26 @@ export function RecordedHome({ session, layout }: { session: SessionController; 
     </div></div>;
 }
 
-export function ManualFilm({ session }: { session: SessionController }) {
+export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> }) {
   const video = useRef<HTMLVideoElement>(null);
-  const clip = session.shown && recordingAt(session.shown, session.point);
+  const previous = useRef<{url:string;seconds:number;point:string|null;segment?:string} | null>(null);
+  const clip = session.seekKey === session.point.key && session.latest
+    ? recordingAt(session.latest,session.point) : session.point.playback;
   useEffect(() => {
     const el = video.current;
-    if (!el || !clip) return;
-    const sync = () => { el.currentTime = clip.seconds; if (session.playing) void el.play().catch(() => {}); else el.pause(); };
+    if (!el || !clip) { previous.current=null; return; }
+    const sync = () => {
+      const old=previous.current;
+      const seek = !old || old.url !== clip.url || old.segment !== session.point.segment || (session.seekKey !== null && old.point !== session.seekKey)
+        || (session.playing && old.seconds !== clip.seconds && (old.seconds > clip.seconds || el.currentTime < clip.seconds-.25));
+      if (seek) el.currentTime=clip.seconds;
+      if (session.playing) { el.playbackRate=1; if (el.paused) void el.play().catch(() => {}); }
+      else el.pause();
+      previous.current={...clip,point:session.seekKey,segment:session.point.segment};
+    };
     if (el.readyState >= 1) sync(); else el.addEventListener("loadedmetadata", sync, {once:true});
     return () => el.removeEventListener("loadedmetadata", sync);
-  }, [clip?.url, clip?.seconds, session.playing, session.point.key]);
+  }, [clip?.url, clip?.seconds, session.playing, session.seekKey, session.point.segment]);
   return clip ? <video ref={video} aria-label={W.replayVideo} src={clip.url} muted playsInline className="h-full w-full object-contain" /> : <p>{W.noVideo}</p>;
 }
 
