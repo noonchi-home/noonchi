@@ -1,20 +1,20 @@
 import { createHash } from "node:crypto";
 import { createReadStream, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import type { ManualEvidence } from "../contract/manual-learning.js";
 
 interface VideoFile { stamp: string; digest: Promise<string | null>; ref: string | null }
 /** Links a World State capture to its source frame. Clock time alone cannot distinguish a second playback. */
 export class VideoEvidence {
   private readonly files = new Map<string, VideoFile>();
-  private readonly frames = new Map<number, { file: VideoFile; offsetMs: number }>();
+  private readonly frames = new Map<number, { file?: VideoFile; offsetMs: number }>();
   constructor(private readonly dir: string) {}
   private originalRef(name: string): string | null {
     if (!/^[0-9a-f]{64}\.mp4$/.test(name)) return null;
     try {
       const manifest: unknown = JSON.parse(readFileSync(join(this.dir, "sources.json"), "utf8"));
       if (!Array.isArray(manifest)) return null;
-      const digest = name.slice(0, -4);
+      const digest = parse(name).name;
       const match = manifest.find(row => row && !row.excluded && row.ref === digest && row.phone === "/phone/?clip=" + name
         && typeof row.source === "string" && row.source.length > 0 && Number.isFinite(row.durationMs) && row.durationMs > 0);
       return match ? "sha256:" + digest : null;
@@ -43,15 +43,15 @@ export class VideoEvidence {
       return file.digest;
     } catch { return Promise.resolve(null); }
   }
-  mark(at: number, media: { clip: string; offsetMs: number }): void {
-    let file = this.files.get(media.clip);
-    if (!file) { void this.open(media.clip); file = this.files.get(media.clip); }
-    if (!file) return;
-    this.frames.set(at, { file, offsetMs: media.offsetMs });
+  mark(at: number, media?: { clip: string; offsetMs: number }): void {
+    let file = media && this.files.get(media.clip);
+    if (media && !file) { void this.open(media.clip); file = this.files.get(media.clip); }
+    this.frames.set(at, { file, offsetMs: media?.offsetMs ?? 0 });
     if (this.frames.size > 2048) this.frames.delete(this.frames.keys().next().value!);
   }
   at(captureMs: number): ManualEvidence | null {
     const frame = this.frames.get(captureMs);
-    return frame?.file.ref ? { ref: frame.file.ref, offsetMs: frame.offsetMs, medium: "video" } : null;
+    return frame?.file?.ref ? { ref: frame.file.ref, offsetMs: frame.offsetMs, medium: "video" } : null;
   }
+  recorded(captureMs: number): boolean { return this.frames.has(captureMs); }
 }

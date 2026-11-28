@@ -33,8 +33,9 @@ const premature = (e: Episode) => after(e.rows, is("cup_left", "resident"), is("
 const reuse = (e: Episode) => after(e.rows, is("cup_left", "resident"), is("cup_reused", "resident"));
 function observedWait(cases: Episode[], start: ManualSignal, finish: ManualSignal): number | null {
   const waits = cases.flatMap(e => {
-    const left = e.rows.find(is(start, "resident"));
-    const back = left && e.rows.find(o => o.atMs > left.atMs && o.signal === finish);
+    const index = e.rows.findIndex(is(start, "resident"));
+    const left = e.rows[index];
+    const back = left && e.rows.slice(index + 1).find(is(finish));
     if (!left || !back) return [];
     const elapsed = left.evidence.ref === back.evidence.ref ? back.evidence.offsetMs - left.evidence.offsetMs : back.atMs - left.atMs;
     return elapsed > 0 ? [elapsed] : [];

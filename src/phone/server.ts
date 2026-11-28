@@ -287,7 +287,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       // 영상 모드: held
       const original=engineHeader(header,video);
       recordedCamera = video;
-      if (original.media) evidence?.mark(captureTime({ receivedAtMs, capturedAt: header.captured_at, timeErrMs: header.time_err_ms }).atMs, original.media);
+      // 영상 모드: 카메라 입력
+      if (video) evidence?.mark(captureTime({ receivedAtMs, capturedAt: header.captured_at, timeErrMs: header.time_err_ms }).atMs, original.media);
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs);
       return;
@@ -545,8 +546,11 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     syncState: () => session.syncState(),
     videoEvidenceAt: (atMs) => evidence?.at(atMs) ?? null,
     acceptsLiveActions,
-    cameraEvidence: (liveRef, observedMs, captureMs) => acceptsLiveActions() ? {ref:liveRef,offsetMs:observedMs,medium:"phone"}
-      : evidence?.at(observedMs) ?? (captureMs == null ? null : evidence?.at(captureMs) ?? null),
+    cameraEvidence: (liveRef, observedMs, captureMs) => {
+      if (evidence?.recorded(observedMs)) return evidence.at(observedMs);
+      if (captureMs != null && evidence?.recorded(captureMs)) return evidence.at(captureMs);
+      return acceptsLiveActions() ? {ref:liveRef,offsetMs:observedMs,medium:"phone"} : null;
+    },
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
