@@ -75,6 +75,46 @@ describe("수동 자기반성 세션", () => {
     } finally { store.close(); }
   });
 
+  it("한 세션에서 TV 습관을 보존한 채 컵 반례를 배우고 두 작업을 차례로 판단한다", () => {
+    const store = new ManualLearning(":memory:", "combined", "home");
+    let at = 0;
+    let scene = "tv-example";
+    const record = (target: string, signal: ManualSignal, actor: ManualObservation["actor"] = "resident") =>
+      store.observe({ scene, actor, signal, target, atMs: ++at, evidence: { ref: scene, offsetMs: at, medium: "external" } });
+    const tv = (signal: ManualSignal) => record("tv", signal);
+    const cup = (signal: ManualSignal, actor?: ManualObservation["actor"]) => record("cup", signal, actor);
+    const leaveCup = () => { cup("drinking"); cup("cup_on_table"); return cup("cup_left"); };
+    try {
+      tv("tv_on"); tv("watching"); tv("viewer_left"); tv("viewing_area_empty"); tv("tv_off");
+      expect(store.reflect("tv", store.cursor, at).versions).toEqual({ fsm: 1, policy: 0 });
+      const tvRules = store.snapshot().fsm.edges;
+      scene = "personal-cleanup";
+      leaveCup(); cup("drink_finished"); cup("cup_empty"); cup("cup_in_sink");
+      expect(store.reflect("cup", store.cursor, at).versions).toEqual({ fsm: 2, policy: 0 });
+      scene = "helpful-cleanup";
+      leaveCup(); cup("drink_finished"); cup("cup_empty"); cup("cup_in_sink", "performer");
+      scene = "premature-cleanup";
+      expect(leaveCup().runtime.decision?.action).toBe("inspect_cup");
+      cup("cup_empty"); cup("cup_in_sink", "performer"); cup("cup_missing_on_return");
+      scene = "reuse-example";
+      leaveCup();
+      at += 10_000;
+      cup("cup_reused");
+      expect(store.reflect("counterexamples", store.cursor, at).versions).toEqual({ fsm: 3, policy: 1 });
+      expect(store.snapshot().fsm.edges.filter(e => e.from === "watching")).toEqual(tvRules);
+      scene = "combined-replay";
+      expect(leaveCup().runtime).toMatchObject({ current: "drinking", decision: { action: "observe_next" } });
+      tv("tv_on");
+      expect(tv("watching").runtime).toMatchObject({ current: "watching", timer: null, decision: { action: "inspect_cup" } });
+      expect(cup("cup_empty").runtime.decision?.action).toBe("carry_cup");
+      expect(cup("cup_in_sink", "performer").runtime.current).toBe("watching");
+      expect(tv("viewer_left").runtime.timer?.target).toBe("tv");
+      expect(tv("viewing_area_empty").runtime).toMatchObject({ current: "watch_ended", decision: { action: "turn_off" } });
+      expect(tv("viewing_area_empty").runtime.decision?.action).not.toBe("turn_off");
+      expect(store.snapshot().versions).toEqual({ fsm: 3, policy: 1 });
+    } finally { store.close(); }
+  });
+
   it("실제 HTTP 진입점에서 관찰·반성·과거 시점 조회를 분리한다", async () => {
     const home = makeHome();
     const manual = new ManualLearning(":memory:", "session", "home");
