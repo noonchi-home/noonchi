@@ -171,6 +171,9 @@ export async function startPhone(core: HomeCore): Promise<void> {
     eyeHeightM: core.eyeHeightM, feed, log, fallback, floorAt: floorLookup(core.plan.rooms), videoDir: phoneVideoDir(env),
     androidAssetLinks: androidTwaStatements(env.ANDROID_TWA_SHA256_FINGERPRINTS),
     sync: { landmarks: core.landmarksNow(), walls: wallSegments(core.plan), start: startStore?.get() ?? null },
+    onCommandSent: core.tvLearning ? (plan_id, step) => {
+      if (!core.closed) core.out.phone?.push("/phone/command_sent", { plan_id, step, at_ms: core.nowMs() });
+    } : undefined,
     onReady: (ready) => { core.out.phone?.push("/phone/link", { ready }); },
     onNavigationPose:p=>{ if(!core.closed) core.out.phone?.push("/phone/pose",p); },
     onEye: (eye) => {

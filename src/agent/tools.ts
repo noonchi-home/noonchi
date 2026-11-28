@@ -176,7 +176,7 @@ function commandTool(
       if (r.needsConfirmation) {
         return { ok: false, device, command: cmd, needsConfirmation: r.needsConfirmation, message: `${r.needsConfirmation.reason} 사용자가 승인하면 실행됩니다.` };
       }
-      return { ok: false, device, command: cmd, error: r.error ?? "명령에 실패했습니다.", state: r.state?.twin };
+      return { ok: false, device, command: cmd, ...(r.outcome === "unverified" ? {unverified: true as const} : {}), error: r.error ?? "명령에 실패했습니다.", state: r.state?.twin };
     },
   };
 }

@@ -13,6 +13,10 @@ export function managerRoutes(node: BusNode, clock: Clock) {
   const send = (items:Body<"/manager/directive">[]) => { for (const item of items) out.push("/manager/directive",item); };
   const dispatch = () => { if (work) send(manager.directives(work,clock.now())); };
   node.on("/goal/intent", i=>{send(manager.intent(i));dispatch();});
+  node.on("/brain/tv_intent", i=>{
+    if (i.op === "offer" && (i.kind !== "tv_off" || i.source !== "manual_fsm")) return;
+    send(manager.intent(i));dispatch();
+  });
   node.on("/act/directive_result", r=>{manager.finishDirective(r.id);dispatch();});
   node.every(250,dispatch);
   const sample = (at: number) => {
