@@ -38,6 +38,8 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     return r;
   }
   if (o.signal === "timeout") r.timer = null;
+  const repeatedDeparture = (o.signal === "cup_left" && r.cup?.id === o.target && r.cup.left)
+    || (o.signal === "viewer_left" && r.tv?.id === o.target && r.tv.left);
   const changeState = (to: ManualState) => {
     if (r.current !== to) r.timer = null;
     r.current = to;
@@ -48,7 +50,7 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (o.signal === "tv_off") { r.tv.power = "off"; r.tv.sent = false; }
     if (o.signal === "watching") { r.tv.viewers = "present"; r.tv.left = false; r.tv.sent = false; }
     if (o.signal === "viewer_present") r.tv.viewers = "present";
-    if (o.signal === "viewer_left") { r.tv.left = true; r.tv.viewers = "unknown"; }
+    if (o.signal === "viewer_left" && !repeatedDeparture) { r.tv.left = true; r.tv.viewers = "unknown"; }
     if (o.signal === "viewing_area_empty") r.tv.viewers = "empty";
   }
   if (o.signal === "drinking" && (!r.cup || r.cup.id !== o.target || r.cup.sent)) {
@@ -81,7 +83,7 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
   const edge = validTarget ? fsm.edges.find(e => e.from === r.current && e.signals.includes(o.signal)) : undefined;
   if (edge) {
     changeState(edge.to);
-    if (edge.action === "start_timer" && !r.timer) r.timer = { target: o.target, id: evidenceId, state: edge.to, dueMs: o.atMs + edge.delayMs! };
+    if (edge.action === "start_timer" && !r.timer && !repeatedDeparture) r.timer = { target: o.target, id: evidenceId, state: edge.to, dueMs: o.atMs + edge.delayMs! };
     if (edge.action === "stop_timer" || o.signal === "timeout") r.timer = null;
     if (edge.action === "consider_cup_cleanup" && cup?.left) cup.pending = true;
     if (edge.action === "consider_tv_off" && r.tv?.power === "on" && r.tv.left && r.tv.viewers === "empty" && !r.tv.sent) {
@@ -91,8 +93,9 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     }
   } else if (watching && o.actor === "resident" && fsm.states.includes("watching")) changeState("watching");
   else if ((o.signal === "drinking" || (o.signal === "cup_reused" && cup?.id === o.target)) && o.actor === "resident" && fsm.states.includes("drinking")) changeState("drinking");
-  if (cup?.left && cup.nextKnown && fsm.states.includes("drinking")) cup.pending = true;
-  if (cup?.left && !cup.sent && fsm.states.includes("drinking")
+  const considersLeftCup = fsm.edges.some(e => e.from === "drinking" && e.signals.includes("cup_left"));
+  if (cup?.left && cup.nextKnown && considersLeftCup) cup.pending = true;
+  if (cup?.left && !cup.sent && (cup.pending || considersLeftCup)
     && (o.signal === "cup_left" || policy.reconsiderOn.includes(o.signal))) {
     if (!cup.onTable) select("observe_next", "원래 컵이 식탁에 남았는지 확인", cup.id);
     else if (!cup.pending && !cup.nextKnown && (policy.priority[0] === "observe_next" || cup.contents !== "unknown")) {
