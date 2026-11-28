@@ -132,7 +132,7 @@ export const wholeOf = (shapes: RoomShape[]): Bounds | null => boundsOf(shapes.f
  * whole이 없으면 그림이 상자를 빈 곳 없이 덮는 배율(cover)부터이고, 그림 가장자리가 상자 안으로 들어오지 않게 가운데를 당긴다(clampCamera).
  */
 /** 밤 반성 보기 확대 상한: 집 전체 보기 배율의 maxZoom배, 그림 maxScale배까지(트윈이 왼쪽 열 전체라 더 당긴다). */
-export const REFLECT_ZOOM = { maxZoom: 6, maxScale: 1.3 } as const;
+export const REFLECT_ZOOM = { maxZoom: 6, maxScale: 2.3 } as const;
 
 export function wideCamera(image: BoxSize, box: BoxSize, focus: Bounds | null, pad: Pad, whole: Bounds | null = null, maxZoom = MAX_ZOOM, maxScale = MAX_SCALE): Camera {
   const c0 = coverScale(image, box);

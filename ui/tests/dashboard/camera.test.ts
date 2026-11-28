@@ -241,6 +241,6 @@ describe("밤 반성 확대 상한", () => {
     const small = { x0: 900, y0: 700, x1: 1100, y1: 860 };
     expect(wideCamera(image, box, small, pad, whole).scale).toBeCloseTo(MAX_SCALE);
     expect(wideCamera(image, box, small, pad, whole, 6, 2.3).scale).toBeGreaterThan(MAX_SCALE);
-    expect(REFLECT_ZOOM).toEqual({ maxZoom: 6, maxScale: 1.3 });
+    expect(REFLECT_ZOOM).toEqual({ maxZoom: 6, maxScale: 2.3 });
   });
 });
