@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { join, parse } from "node:path";
-import type { ManualEvidence } from "../contract/manual-learning.js";
+import type { CameraInput, ManualEvidence } from "../contract/manual-learning.js";
 
 interface VideoFile { stamp: string; digest: Promise<string | null>; ref: string | null }
 /** Links a World State capture to its source frame. Clock time alone cannot distinguish a second playback. */
@@ -49,9 +49,16 @@ export class VideoEvidence {
     this.frames.set(at, { file, offsetMs: media?.offsetMs ?? 0 });
     if (this.frames.size > 2048) this.frames.delete(this.frames.keys().next().value!);
   }
-  at(captureMs: number): ManualEvidence | null {
+  at(captureMs: number): (ManualEvidence & { medium: "video" }) | null {
     const frame = this.frames.get(captureMs);
     return frame?.file?.ref ? { ref: frame.file.ref, offsetMs: frame.offsetMs, medium: "video" } : null;
   }
   recorded(captureMs: number): boolean { return this.frames.has(captureMs); }
+}
+
+/** A delayed camera answer belongs to its captured frame even after the phone changes inputs. */
+export function cameraInput(frames: VideoEvidence | null, live: boolean, liveRef: string, observedMs: number, captureMs?: number | null): CameraInput {
+  if (frames?.recorded(observedMs)) return {source:"video", evidence:frames.at(observedMs)};
+  if (captureMs != null && frames?.recorded(captureMs)) return {source:"video", evidence:frames.at(captureMs)};
+  return live ? {source:"camera", evidence:{ref:liveRef, offsetMs:observedMs, medium:"phone"}} : {source:"video", evidence:null};
 }
