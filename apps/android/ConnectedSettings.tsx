@@ -5,7 +5,7 @@ import type { ControlMode, SetupView, ThinqDevicesView } from "../../src/contrac
 import { ConnectedPlan } from "./ConnectedPlan";
 import { ConnectedRemotes } from "./ConnectedRemotes";
 import { ConnectedStations } from "./ConnectedStations";
-import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, useResource, useSettingTask, useSlide } from "./ConnectedUi";
+import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, useBackStep, useResource, useSettingTask, useSlide } from "./ConnectedUi";
 import { connectedHouse, readForHome, type ConnectedHub, type StartPosition } from "./connected-hub";
 import { viewCone } from "./plan-lines";
 import { applianceSummary, demoSettings, listedPages, pageLabels, previousPage, type SettingsPage } from "./settings-menu";
@@ -27,6 +27,9 @@ export function ConnectedSettings({ hub, setup, onSaved, onBlock, onDisconnect, 
     slide.enter();
     setPage(next);
   }
+  // 설정 쪽이 열려 있으면 폰 뒤로가기는 아래 「설정 목록으로」(또는 홈·집 관리·가전 연결)와 같다. 진행 중인 설정이 있으면 머문다
+  const back = () => { if (!page || busy) return; slide.leave(backToHome ?? backToHouse ?? (() => setPage(previousPage(page)))); };
+  useBackStep(!!page, back);
   if (page) return <Animated.View style={slide.style}>
     {page === "remotes" && <ConnectedRemotes hub={hub} home={context.home} onBlock={block}
       onBack={() => slide.leave(() => setPage(previousPage(page)))} />}
