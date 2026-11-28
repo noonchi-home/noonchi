@@ -98,7 +98,7 @@ export async function startGoalNode(o: {
             view.household_photo.at_ms >= checking.since && view.household_photo.proof.person_count > 0),
           cupSeen: !!(checking && cup?.status === "present" && cup.surface === checking.surface &&
             cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand"),
-          cupCarried: cupCarried(view.person, goalFacts.meal) });
+          cupCarried: cupCarried(view.person, goalFacts.meal, view.objects, now) });
         // 배운 도움 습관의 시각이면 확인하러 간다(확인 중인 목표·실행 중이면 미룬다)
         habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning(), dayOf: o.dayOf });
         o.afterTick?.();
