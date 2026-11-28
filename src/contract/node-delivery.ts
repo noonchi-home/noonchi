@@ -1,5 +1,6 @@
 import type { RobotState, RobotStep } from "./machines.js";
 import type { PendingGoal } from "./goal.js";
+import type { ManualEvidence } from "./manual-learning.js";
 
 export interface NodeDelivery {
   event: "node_delivery";
@@ -12,6 +13,8 @@ export interface NodeDelivery {
   received_ms: number;
   message: string;
   observed_ms?: number;
+  /** When the received message identifies a camera frame, null records that its source clip was unavailable. */
+  recording?: Pick<ManualEvidence,"ref"|"offsetMs"> | null;
   device_id?: string;
   goal_id?: string;
   command_id?: string;

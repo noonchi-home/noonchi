@@ -286,8 +286,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       // 영상 모드: held
       const original=engineHeader(header,video);
       recordedCamera = video;
+      const captureMs=captureTime({receivedAtMs,capturedAt:header.captured_at,timeErrMs:header.time_err_ms}).atMs;
       // 영상 모드: 카메라 입력
-      if (video) evidence?.mark(captureTime({ receivedAtMs, capturedAt: header.captured_at, timeErrMs: header.time_err_ms }).atMs, original.media);
+      if (video) evidence?.mark(captureMs,original.media);
+      else evidence?.markCamera(captureMs);
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs);
       return;

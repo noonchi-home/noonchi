@@ -4,10 +4,11 @@ import { join, parse } from "node:path";
 import type { CameraInput, ManualEvidence } from "../contract/manual-learning.js";
 
 interface VideoFile { stamp: string; digest: Promise<string | null>; ref: string | null }
+type Capture = {kind:"video"; file?:VideoFile; clip?:string; offsetMs:number} | {kind:"camera" | "ambiguous"};
 /** Links a World State capture to its source frame. Clock time alone cannot distinguish a second playback. */
 export class VideoEvidence {
   private readonly files = new Map<string, VideoFile>();
-  private readonly frames = new Map<number, { file?: VideoFile; offsetMs: number }>();
+  private readonly frames = new Map<number,Capture>();
   constructor(private readonly dir: string) {}
   private originalRef(name: string): string | null {
     if (!/^[0-9a-f]{64}\.mp4$/.test(name)) return null;
@@ -43,17 +44,24 @@ export class VideoEvidence {
       return file.digest;
     } catch { return Promise.resolve(null); }
   }
+  private remember(at: number, capture: Capture): void {
+    const old=this.frames.get(at);
+    const same=old?.kind === capture.kind && (capture.kind !== "video" || (old.kind === "video"
+      && old.clip === capture.clip && old.offsetMs === capture.offsetMs && old.file === capture.file));
+    this.frames.set(at,old && !same ? {kind:"ambiguous"} : capture);
+    if (this.frames.size > 2048) this.frames.delete(this.frames.keys().next().value!);
+  }
+  markCamera(at:number): void { this.remember(at,{kind:"camera"}); }
   mark(at: number, media?: { clip: string; offsetMs: number }): void {
     let file = media && this.files.get(media.clip);
     if (media && !file) { void this.open(media.clip); file = this.files.get(media.clip); }
-    this.frames.set(at, { file, offsetMs: media?.offsetMs ?? 0 });
-    if (this.frames.size > 2048) this.frames.delete(this.frames.keys().next().value!);
+    this.remember(at,{kind:"video",file,clip:media?.clip,offsetMs:media?.offsetMs??0});
   }
   at(captureMs: number): (ManualEvidence & { medium: "video" }) | null {
     const frame = this.frames.get(captureMs);
-    return frame?.file?.ref ? { ref: frame.file.ref, offsetMs: frame.offsetMs, medium: "video" } : null;
+    return frame?.kind === "video" && frame.file?.ref ? {ref:frame.file.ref,offsetMs:frame.offsetMs,medium:"video"} : null;
   }
-  recorded(captureMs: number): boolean { return this.frames.has(captureMs); }
+  recorded(captureMs: number): boolean { const frame=this.frames.get(captureMs); return !!frame && frame.kind !== "camera"; }
 }
 
 /** A delayed camera answer belongs to its captured frame even after the phone changes inputs. */

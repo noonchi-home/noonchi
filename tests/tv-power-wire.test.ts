@@ -41,6 +41,34 @@ async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noRepl
 }
 
 describe("TV power command on the node bus", () => {
+  it("records an original movie offset only for a corresponding received camera frame", async () => {
+    const db = HistoryDb.open(":memory:");
+    const epoch={boot:"one",home:"house#1"}, clock=new VirtualClock(9000);
+    const raw=new MemoryBus({clock});
+    const ref="sha256:"+"a1".repeat(32);
+    const lookup=vi.fn((at:number)=>at===1000 ? {ref,offsetMs:8900} : null);
+    const bus=sessionBus(raw,epoch,{session:"resident",cursor:0},()=>clock.now(), e=>
+      db.add("household",e.received_ms,e.message,{subject:e.session,data:{...e,home_id:"house"}}),lookup);
+    const nodes=(["perception","world","act","devices"] as const).map(name=>new BusNode({name,bus,clock,epoch}));
+    const [perception,world,act,devices]=nodes;
+    world!.on("/perception/scene",()=>{});
+    devices!.on("/device/command",()=>{});
+    try {
+      for (const n of nodes) {await n.prepare();n.start();}
+      const frame={id:"first",capturedAtMs:1000,latestAtMs:1030,width:100,height:100,eye:null,view:null};
+      await perception!.publish("/perception/scene",{kind:"frame",frame,dets:[]});
+      await perception!.publish("/perception/scene",{kind:"scene",frame_id:"first",observed_ms:1000,scene:{scene:"room",summary:"",observations:[]}});
+      await perception!.publish("/perception/scene",{kind:"frame",frame:{...frame,id:"new",capturedAtMs:1001},dets:[]});
+      await act!.publish("/device/command",{command_id:"req",device_id:"tv",deadline_ms:9900,tool:"turn_off"});
+      await settle(raw,nodes);
+      const rows=deliveries(db,"resident","house",{seq:0,afterId:0,limit:20});
+      expect(rows.filter(e=>e.topic==="/perception/scene").map(e=>[e.observed_ms,e.recording])).toEqual([
+        [1000,{ref,offsetMs:8900}],[1000,{ref,offsetMs:8900}],[1001,null],
+      ]);
+      expect(rows.find(e=>e.topic==="/device/command")).not.toHaveProperty("recording");
+      expect(lookup.mock.calls.flat()).toEqual([1000,1000,1001]);
+    } finally {for(const n of nodes) await n.stop();await raw.close();db.close();}
+  });
   it("correlates actual device receipt, result and duplicate delivery with one operation", async () => {
     const h = await house();
     const request = h.wire.request("tv","turn_off","choice",() => true);
