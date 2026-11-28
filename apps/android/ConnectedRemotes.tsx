@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState } from "react-native";
 import type { IrRemoteView, IrView, RemoteRole } from "../../src/contract/ir";
-import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, Pulse, SlidePage, message, useResource, useSettingTask, useSlide } from "./ConnectedUi";
+import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, Pulse, SlidePage, message, useBackStep, useResource, useSettingTask, useSlide } from "./ConnectedUi";
 import type { ConnectedHub } from "./connected-hub";
 import {
   POLL_MS, ROLE_CHOICES, addPreset, buttonNameProblem, canPreset, cancelLearn, choosePort, deleteButton, deleteRemote, firmwareLabel,
@@ -49,6 +49,12 @@ export function ConnectedRemotes({ hub, home, onBlock, onBack }: {
     setInner(next);
   }
   const toList = () => slide.leave(() => setInner(undefined));
+  // 안쪽 화면이 열려 있으면 폰 뒤로가기는 그 앞 화면(배우기 → 리모컨, 그 밖 → 목록)으로 간다. 진행 중인 설정이 있으면 머문다
+  const toParent = () => {
+    if (!inner || busy) return;
+    slide.leave(() => setInner(inner.kind === "learn" ? { kind: "remote", id: inner.id } : undefined));
+  };
+  useBackStep(!!inner, toParent);
   if (!view) return <Panel>
     <Heading>리모컨</Heading>
     {source.error ? <><Failure>{source.error}</Failure><Action title="다시 불러오기" onPress={refresh} /></> : <Loading />}
