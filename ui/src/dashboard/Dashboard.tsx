@@ -14,6 +14,7 @@ import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
+import { useManualSession } from "./use-manual-session";
 import { currentStatusRowsOf } from "./timeline";
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
@@ -206,6 +207,7 @@ export function Dashboard() {
   const { devices, apply } = useDevices();
   // 서버에 다시 붙을 때(hello)마다 health를 다시 받는다: 서버를 다른 설정(기록 시간대 등)으로 다시 띄웠을 수 있다
   const [hellos, setHellos] = useState(0);
+  const manual = useManualSession(scene, hellos);
   const health = useHealth(hellos);
   const { checks, onMessage: toChecks } = useChecks();
   const { dash, seen, onMessage: toDash, load } = useDash({ hold: debug !== null });
@@ -359,6 +361,7 @@ export function Dashboard() {
   const system = useMemo(() => systemState({ people: dash.people, decision: dash.decision, goal: dash.goal, learning: dash.learning,
     robot: dash.robots.at(-1) ?? null, command: command ?? null, step: currentStep(plan)?.label ?? null, trace: dash.trace }),
   [dash.people, dash.decision, dash.goal, dash.learning, dash.robots, command, plan, dash.trace]);
+  const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
   return (
     <DashboardScreen
       index={stepIndex(plan)} plan={plan} step={currentStep(plan)} robotKnown={dash.eye !== null} connected={online} map={map} mapReady={mapReady}
@@ -368,7 +371,9 @@ export function Dashboard() {
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
       learning={dash.learning} onLearning={scene ? onLearning : null} keywords={keywords}
-      compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null}
+      compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null} manual={manual.latest ? manual : undefined}
+      recordedLayout={manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,table:homeData.tableId,sink:homeData.sinkId,
+        tv: televisions.length === 1 ? televisions[0]!.id : null} : undefined}
     />
   );
 }
