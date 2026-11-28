@@ -68,7 +68,7 @@ const json = async (path: string, body?: unknown) => {
 };
 
 describe("시작 위치 REST와 폰", () => {
-  it("저장하면 이름을 채우고 폰 상태에 실린다. 폰이 「여기서 시작」하면 어림, 지우면 이름이 사라진다", async () => {
+  it("저장하면 이름을 채우고 폰 상태에 실린다. 폰이 「여기서 시작」하면 맞춤, 지우면 이름이 사라진다", async () => {
     srv = await startServer({ env: env() });
     expect((await json("/api/phone/start-pose")).json).toEqual({ ok: true, start: null });
     const p = await phone(srv);
@@ -86,9 +86,9 @@ describe("시작 위치 REST와 폰", () => {
     const mark2 = p.wait.mark();
     p.ws.send(JSON.stringify({ type: "start", position: [0, 0.05, 0], orientation: look(0, -0.2), epoch: "ep1" }));
     const started = await p.wait((m) => m.type === "status" && m.sync?.started, mark2);
-    expect(started).toMatchObject({ aligned: false, sync: { state: "estimated", source: "start" } });
+    expect(started).toMatchObject({ aligned: true, sync: { state: "aligned", source: "start" } });
     const sync = (await json("/api/phone/sync")).json.sync;
-    expect(sync).toMatchObject({ aligned: false, started: true, source: "start" });
+    expect(sync).toMatchObject({ aligned: true, started: true, source: "start" });
     expect(sync.rigid.tx).toBeCloseTo(8.3, 6);
     expect(sync.rigid.ty).toBeCloseTo(10.6, 6);
 
