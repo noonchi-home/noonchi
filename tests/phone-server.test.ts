@@ -289,7 +289,7 @@ describe("phone server", () => {
     let first!: ReturnType<typeof next>;
     const phone = await openWebSocket(`${phoneBase.replace(/^http/, "ws")}/phone/events`, { options: { origin: phoneBase }, setup: (s) => { first = next(s, (m) => m.type === "status"); return first.cancel; } });
     expect((await first).aligned).toBe(false);
-    const done = next(phone, (m) => m.type === "status" && m.aligned);
+    const done = next(phone, (m) => m.type === "status" && m.aligned && (m as { sync?: { source?: string } }).sync?.source === "walls");
     sendAlign(phone);
     expect((await done).sync).toMatchObject({ state: "aligned", source: "walls", started: true });
     const eye = next(dash, (m) => m.type === "eye");
@@ -750,7 +750,8 @@ describe("폰 대화·승인·초점", () => {
     let got = next(first.ws, (m) => m.type === "command");
     phone.command(cmd);
     expect(await got).toEqual({ ...cmd, target: null });
-    got = next(first.ws, (m) => m.type === "command" && m.target !== null);
+    // 시작 뒤(바닥 어림) 한 번, 바닥 · 벽을 본 뒤 한 번 다시 보낸다: 바닥을 안 뒤의 자리
+    got = next(first.ws, (m) => m.type === "command" && JSON.stringify((m as { target?: { ar?: unknown } }).target?.ar) === "[1,0.9,3.7]");
     sendAlign(first.ws);
     expect(await got).toEqual({ ...cmd, target: { id: "cup_1", label: "컵", ar: [1, 0.9, 3.7] }, speak: false });
     const later = await connect(phoneBase, 2);
@@ -764,7 +765,7 @@ describe("폰 대화·승인·초점", () => {
       type: "command", id: "visit:1", step: "visit:1:go", text: "주방 입구로 이동해 냉장고 앞을 비춰 주세요.", vision: null, choices: [], kind: "go",
       target: { id: "kitchen_entry", label: "주방 입구", position: [1, 0, 3.7], look: [0.5, 0.6, 3.2] }, speak: true,
     };
-    const got = next(first.ws, (m) => m.type === "command" && m.target !== null);
+    const got = next(first.ws, (m) => m.type === "command" && JSON.stringify((m as { target?: { ar?: unknown } }).target?.ar) === "[1,0,3.7]");
     sendAlign(first.ws);
     phone.command(cmd);
     expect(await got).toMatchObject({ target: { id: "kitchen_entry", label: "주방 입구", ar: [1, 0, 3.7], look: [0.5, 0.6, 3.2] } });
