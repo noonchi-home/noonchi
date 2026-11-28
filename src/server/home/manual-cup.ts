@@ -31,7 +31,7 @@ export class ManualCupFeed {
     if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
     const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
     this.send(signal, e.cup, e.kind === "put_away" && e.by === "assistance" ? "performer" : "resident", e.atMs);
-    if (e.kind === "reused" && this.core.phone?.acceptsLiveActions()) this.core.tracker?.cancelManualCup(e.cup);
+    if (e.kind === "reused" && this.core.phone?.acceptsLiveActions()) this.core.tracker?.cancelManualCup({kind:"reuse",target:e.cup});
   }
   see(world: WorldView): void {
     const {core} = this;
@@ -66,23 +66,28 @@ export class ManualCupFeed {
     const {core} = this;
     const latest = core.manual!.latest();
     const {cup, decision} = latest.runtime;
-    if (!latest.live || !decision || !cup?.pending || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
+    if (!latest.live || !decision || !cup?.left || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
+    const inspectOnly = !cup.pending;
+    if (inspectOnly && decision.action !== "inspect_cup") return;
     if (!cup.leftEvidence || !core.manual!.hasLiveObservation(cup.episode) || !core.manual!.hasLiveObservation(cup.leftEvidence)) return;
-    if (this.submitted === cup.episode || !core.out.brain || !core.phoneReady || !core.phone?.acceptsLiveActions() || core.nowMs()-latest.atMs > 10000) return;
+    if (!core.out.brain || !core.phoneReady || !core.phone?.acceptsLiveActions() || core.nowMs()-latest.atMs > 10000) return;
     const actual = world.objects.find(o => o.id === followedId(world, cup.id));
     if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed" || actual.facts.place.value !== "on_table"
       || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id)) return;
     // The phone accepts plan IDs up to 64 characters, including "plan:".
-    const digest = createHash("sha256").update(JSON.stringify([core.manual!.session, cup.episode])).digest();
+    const key = [core.manual!.session, cup.episode];
+    if (inspectOnly) key.push("inspect");
+    const digest = createHash("sha256").update(JSON.stringify(key)).digest();
     const id = "manual-" + digest.toString("base64url");
+    if (this.submitted === id) return;
     const record: DecisionRecord = {
       id, seq: latest.seq, atMs: core.nowMs(), textSent: decision.reason, finalTime: new Date(latest.atMs).toISOString(),
       status: "valid", prediction: null, action: "컵 치우기", tasks: ["컵 치우기"], world: decisionWorld(world), memoryVersion: latest.versions.fsm,
-      manualCup: { target: cup.id, episode: cup.episode, policyVersion: latest.versions.policy },
+      manualCup: { target: cup.id, episode: cup.episode, policyVersion: latest.versions.policy, ...(inspectOnly ? {inspectOnly:true} : {}) },
     };
     const check = checkDecision({ decision: record, tasks: record.tasks!, world, nowMs: core.nowMs(), placed: core.tracker?.placed() });
     if (!check.ok) return;
-    this.submitted = cup.episode;
+    this.submitted = id;
     if (!core.manual!.claimDispatch(id, record.atMs, "manual-" + digest.toString("hex"))) return;
     core.out.brain.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(record.action), at_ms: record.atMs });
   }

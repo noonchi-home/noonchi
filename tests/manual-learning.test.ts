@@ -8,6 +8,7 @@ import { createApp } from "../src/server/app.js";
 import { makeHome } from "./helpers/home.js";
 import { VideoEvidence } from "../src/phone/video-evidence.js";
 import { engineHeader } from "../src/phone/server.js";
+import { fetchRetry } from "../src/shared/net.js";
 
 describe("수동 자기반성 세션", () => {
   it("빈 상태에서 사용자가 끈 관찰을 보존하고 버튼을 누른 뒤에만 TV를 한 번 끈다", () => {
@@ -79,7 +80,7 @@ describe("수동 자기반성 세션", () => {
     const manual = new ManualLearning(":memory:", "session", "home");
     const app = createApp({ hub: home.hub, policy: home.policy, manual });
     const { url } = await app.listen(0, "127.0.0.1");
-    const request = (path: string, body?: unknown) => fetch(url + "/api/manual-learning" + path, body === undefined ? {} : {
+    const request = (path: string, body?: unknown) => fetchRetry(url + "/api/manual-learning" + path, body === undefined ? {} : {
       method: "POST", headers: { "content-type":"application/json" }, body: JSON.stringify(body),
     });
     try {
@@ -159,6 +160,9 @@ describe("수동 자기반성 세션", () => {
       expect(video.at(100)).toEqual({ref:"sha256:"+digest,offsetMs:777,medium:"video"});
       expect(video.at(999)).toEqual(video.at(100));
       expect(video.at(500)).toBeNull();
+      video.mark(501);
+      expect(video.recorded(501)).toBe(true);
+      expect(video.at(501)).toBeNull();
       expect(engineHeader(frame,false).media).toBeUndefined();
     } finally { rmSync(folder,{recursive:true,force:true}); }
   });
