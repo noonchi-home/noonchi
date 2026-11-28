@@ -27,11 +27,10 @@ const at = (r: Replay, kind: ScenarioEvent["kind"]) => r.trace.find((e) => e.kin
 const kinds = (r: Replay) => r.trace.map((e) => e.kind);
 
 let live: Replay;
-let learning: Replay;
 let remote: ReplayView;
 beforeAll(async () => {
   live = await run(false);
-  learning = await run(true);
+  // 관찰 학습 TV ①: 폰은 거실 대기 자리에서 시작한다(촬영 진행표 날 E). 「normal」은 실제 모드 기록이라 관찰 학습으로 다시 돌리지 않는다(목표가 서지 않아 사진 간격이 다르다)
   remote = await replayTraceRows("remote_off", { learning: true, remotePress: "manual_off" });
 }, 180_000);
 
@@ -102,9 +101,9 @@ describe("시나리오 2 ① 관찰 학습 · 사용자가 리모컨으로 끔",
 
 describe("시나리오 2 ① 관찰 학습", () => {
   it("관찰 학습 중에는 TV 규칙이 끄지 않는다: 「사용자 퇴장 확인」 · 「끄기 실행」 줄과 끄기 명령이 없고, 「시청 종료 · <구역> → 자리 떠남」은 뜬다", () => {
-    expect(learning.rows.some((r) => r.name === "사용자 퇴장 확인" || r.name === "끄기 실행")).toBe(false);
-    expect(kinds(learning)).not.toContain("tv_off");
-    expect(learning.rows.find((r) => r.name === "시청 종료")).toMatchObject({ output: "자리 떠남" });
+    expect(remote.rows.some((r) => r.name === "사용자 퇴장 확인" || r.name === "끄기 실행")).toBe(false);
+    expect(remote.at("tv_off")).toBeNaN();
+    expect(remote.rows.find((r) => r.name === "시청 종료")).toMatchObject({ output: "자리 떠남" });
   });
 });
 
