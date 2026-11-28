@@ -131,7 +131,7 @@ function ReflectionDetails({ snap }: { snap: ManualSnapshot }) {
 
 export type SessionController = ReturnType<typeof useManualSession>;
 
-export interface RecordedLayout { home: string; index: HomeIndex; table: string | null; sink: string | null; tv: string | null }
+export interface RecordedLayout { home: string; index: HomeIndex; tableId: string | null; sinkId: string | null; tvId: string | null }
 export function RecordedHome({ session, layout }: { session: SessionController; layout?: RecordedLayout }) {
   const r = session.shown?.runtime;
   if (!r) return <p>{W.loading}</p>;
@@ -154,9 +154,9 @@ export function RecordedHome({ session, layout }: { session: SessionController; 
     {!!all.length && <div className="relative mx-auto aspect-square min-h-0 max-w-full flex-1">
       {rooms.map(room => <LineDrawSvg key={room.id} width={100} height={100} stretch tone="routeAheadEdge" strokeWidth={1}
         className="absolute inset-0 h-full w-full" path={room.polygon.map((p,i)=>(i?"L":"M")+mapPoint(p).join(",")).join(" ")+" Z"}/>)}
-      {r.tv && anchor(index?.objects.has(r.tv.id) ? r.tv.id : layout?.tv, "TV · "+W.power[r.tv.power])}
-      {place === "cup_on_table" && anchor(layout?.table,W.signals.cup_on_table)}
-      {place === "cup_in_sink" && anchor(layout?.sink,W.signals.cup_in_sink)}
+      {r.tv && anchor(index?.objects.has(r.tv.id) ? r.tv.id : layout?.tvId, "TV · "+W.power[r.tv.power])}
+      {place === "cup_on_table" && anchor(layout?.tableId,W.signals.cup_on_table)}
+      {place === "cup_in_sink" && anchor(layout?.sinkId,W.signals.cup_in_sink)}
     </div>}
     <div className="flex flex-wrap gap-2">
     {r.current && <Status>{W.states[r.current]}</Status>}
