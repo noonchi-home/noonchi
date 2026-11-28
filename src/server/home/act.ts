@@ -7,7 +7,7 @@ import { assistanceContext, assistanceOutcome } from "../../shared/assistance-ou
 import type { Intervention } from "../../brain/index.js";
 import { CALL_ACTION, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
-import { Decider, PamClient, PersonLane, dailyMemory, edgeLearned, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
+import { Decider, PamClient, PersonLane, dailyMemory, goalEdgeOf, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { HabitFsm } from "../../contract/habit.js";
@@ -216,10 +216,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     // 화살표 없는 답의 미리 세운 목표 트리거(src/goal/watch.ts triggerOf): 판단 기록에도 그 목표 행동이 남는다
     goalTrigger: (d) => core.tracker?.goalTrigger(d) ?? null,
     // 목표가 고른 판단의 행동 선택 줄: 그 목표 화살표(컵 습관 규칙의 까닭 글, 배운 전이)
-    goalEdge: () => {
-      const g = core.tracker?.goal();
-      return g ? { from: g.state, on: g.trigger, action: g.action, learned: edgeLearned(g.state, { on: g.trigger, action: g.action }) } : null;
-    },
+    goalEdge: () => goalEdgeOf(core.tracker?.goal()),
   });
   core.decider = decide;
   // 시간 줄 사람 줄(src/brain/person.ts): 판단의 PAM 답 상태와 판단 사이 World State 하는 일(판단이 쓰는 기억으로)로 지금 사람 상태를 갖고 바뀔 때만 대시보드로 보낸다

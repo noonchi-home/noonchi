@@ -10,7 +10,7 @@ import { HistoryDb } from "../src/brain/history/db.js";
 import { runNight } from "../src/brain/history/night.js";
 import { reflectionDetail } from "../src/brain/history/reflection-detail.js";
 import type { TraceRow } from "../src/contract/trace.js";
-import { machineWrites } from "../src/record/machines.js";
+import type { TvHabitEvent } from "../src/contract/tv-habit.js";
 import { CANDIDATES_ASK_THEN_CLEAR, markLeaveAt, oneChunkPerLine, tmp } from "./helpers/night-fakes.js";
 import { pamClientFor, startFakePamLlm } from "./helpers/pam.js";
 import { replayScenario, replayTraceRows, type ReplayCapture, type ReplayView } from "./helpers/scenario1-replay.js";
@@ -19,7 +19,7 @@ const line = (r: TraceRow) => `${r.name} · ${r.input} → ${r.output}`;
 type Replay = { trace: ScenarioEvent[]; rows: TraceRow[]; personStates: ReplayCapture["personStates"] };
 async function run(learning: boolean): Promise<Replay> {
   let rows: TraceRow[] = [];
-  const capture: ReplayCapture = { personStates: [], commands: [], cupEvents: [], tvHabit: [], keywords: [], history: [], trace: [] };
+  const capture: ReplayCapture = { personStates: [], commands: [], cupEvents: [], keywords: [], history: [], trace: [] };
   const trace = await replayScenario("normal", undefined, undefined, undefined, { learning, rows: (r) => { rows = r; }, capture });
   return { trace, rows, personStates: capture.personStates };
 }
@@ -69,18 +69,25 @@ describe("시나리오 2 ① 관찰 학습 · 사용자가 리모컨으로 끔",
   it("기록에는 사용자가 리모컨으로 끈 TV 전원 줄(바꾼 쪽 resident)과 시청 종료 사건 하나가 남는다", () => {
     const offs = remote.history.filter((h) => h.kind === "device" && (h.data as { attr?: string; to?: string } | null)?.attr === "power" && (h.data as { to?: string }).to === "off");
     expect(offs.map((h) => [h.text, (h.data as { by?: string }).by])).toEqual([["거실 TV 꺼짐 · 사용자가 끔", "resident"]]);
-    expect(remote.tvHabit.map((e) => e.kind)).toEqual(["watch_end"]);
+    const habits = remote.history.filter(h => h.kind === "household" && h.text === "TV 시청 관측");
+    expect(habits).toHaveLength(1);
+    expect(habits[0]!.data).toMatchObject({ event: "tv_habit", observation: { kind: "watch_end", device: habits[0]!.subject, atMs: habits[0]!.at_ms } });
   });
 
   it("두 번(TV ①×2) 기록한 날의 밤 반성은 TV 습관 검사 2 / 2 통과, 행동 없는 TV 보는 중 → 자리에 없음 화살표, 반성 화면 자료(후보 「TV 끄기」, 사람이 한 일 둘)를 낸다", async () => {
     const day = "2026-11-29";
     const db = HistoryDb.open(join(tmp(), "noonchi.db"));
-    const writes = machineWrites(db);
     const first = remote.history[0]!.at_ms;
     for (const i of [0, 1]) {
       const shift = (ms: number) => Date.parse(`${day}T08:00:00+09:00`) + i * 3_600_000 + (ms - first);
-      for (const h of remote.history) db.add(h.kind, shift(h.at_ms), h.text, { ...(h.subject ? { subject: h.subject } : {}), data: h.data });
-      for (const e of remote.tvHabit) writes["/act/tv_habit"]!({ ...e, atMs: shift(e.atMs), originId: `${e.originId}:${i}` } as never);
+      for (const h of remote.history) {
+        let data = h.data;
+        if (h.kind === "household" && h.text === "TV 시청 관측") {
+          const row = h.data as { event: "tv_habit"; observation: TvHabitEvent };
+          data = { ...row, observation: { ...row.observation, atMs: shift(row.observation.atMs), originId: row.observation.originId + ":" + i } };
+        }
+        db.add(h.kind, shift(h.at_ms), h.text, { subject: h.subject ?? undefined, data });
+      }
     }
     const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => CANDIDATES_ASK_THEN_CLEAR, check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
     try {
@@ -120,6 +127,7 @@ describe("시나리오 3 한 저녁(실제 모드, 관찰 학습 끔)", () => {
     expect(at("목표 준비 → 다음 활동 관찰 중")).toBeGreaterThanOrEqual(0);
     expect(at("사용자 활동 변화 → TV 시청")).toBeGreaterThan(at("목표 준비 → 다음 활동 관찰 중"));
     expect(at("목표 준비 → 다른 활동 확인")).toBeGreaterThan(at("사용자 활동 변화 → TV 시청"));
+    expect(live.rows.map(line)).toContain("행동 선택 · 다른 활동 시작 → 컵 정리 시작 · 배운 전이");
     expect(line(goal.find((r) => r.name === "사용자 활동 변화")!)).toBe("사용자 활동 변화 · 식사 → TV 시청");
     expect(goal.filter((r) => r.name === "목표 준비").every((r) => r.input.startsWith("컵 치우기"))).toBe(true);
   });
