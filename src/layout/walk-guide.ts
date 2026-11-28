@@ -11,7 +11,7 @@ export function edgeDistance(p: Vec2, a: Vec2, b: Vec2) {
   const t = len2 ? Math.min(1, Math.max(0, ((p[0]-a[0])*dx + (p[1]-a[1])*dz) / len2)) : 0;
   return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dz);
 }
-function segmentsCross(a:Vec2,b:Vec2,c:Vec2,d:Vec2) {
+export function segmentsCross(a:Vec2,b:Vec2,c:Vec2,d:Vec2) {
   const side=(p:Vec2,q:Vec2,r:Vec2)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
   return side(a,b,c)*side(a,b,d)<0 && side(c,d,a)*side(c,d,b)<0;
 }

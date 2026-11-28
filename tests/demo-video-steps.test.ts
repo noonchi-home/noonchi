@@ -56,6 +56,7 @@ describe("시나리오 1 컵", { timeout: 600_000 }, () => {
 
   it("⑤ 다음 활동 관찰 FSM: 첫 선택 「컵 사용 종료 여부 미확정 → 사용자의 다음 활동 관찰」, 돌아와 마시면 「컵 사용 계속」으로 거두고 컵 명령 없음", async () => {
     const r = await replayTraceRows("resume", { memory: AFTER_NEXT_FSM_MEMORY });
+    expect(r.visits).toEqual(["kitchen_entry", "meal_watch", "kitchen_entry", "meal_watch"]);
     expect(lines(r)).toContain("대기 판단:컵 사용 종료 여부 미확정:사용자의 다음 활동 관찰");
     expect(r.rows.some((x) => x.name === "목표 준비" && x.output === "컵 사용 계속")).toBe(true);
     expect(goalLog(r)).toEqual(expect.arrayContaining([GOAL_LOG.checking, GOAL_LOG.dropped(GOAL_LOG.why.resumed)]));
