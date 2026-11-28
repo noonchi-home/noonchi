@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.browser.customtabs.CustomTabsCallback
 import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsService
 import androidx.browser.customtabs.CustomTabsServiceConnection
 import androidx.browser.customtabs.CustomTabsSession
@@ -23,7 +24,6 @@ import expo.modules.kotlin.modules.ModuleDefinition
 private const val CHROME = "com.android.chrome"
 private const val RELATION = CustomTabsService.RELATION_HANDLE_ALL_URLS
 private const val CANCELED = "클로이드 열기를 취소했어요."
-private const val LINK_FAILED = "Chrome에서 AR 서버와 앱의 서명을 확인하지 못했어요."
 
 class NoonchiTwaModule : Module() {
     private val handler = Handler(Looper.getMainLooper())
@@ -80,12 +80,13 @@ class NoonchiTwaModule : Module() {
         val promise: Promise,
     ) {
         var bound = false
-        val timeout = Runnable { finish(this, "Chrome에서 연결을 확인하는 시간이 지났어요.") }
+        // 확인을 기다리다 시간이 지나면 확인 없이 Custom Tab으로 연다
+        val timeout = Runnable { openTab(this, session = null) }
         val connection = object : CustomTabsServiceConnection() {
             override fun onCustomTabsServiceConnected(name: ComponentName, client: CustomTabsClient) {
                 if (pending !== this@Attempt) return
                 if (name.packageName != CHROME || !client.warmup(0L)) {
-                    finish(this@Attempt, LINK_FAILED)
+                    openTab(this@Attempt, null)
                     return
                 }
                 val callback = object : CustomTabsCallback() {
@@ -93,7 +94,7 @@ class NoonchiTwaModule : Module() {
                         if (pending !== this@Attempt || relation != RELATION || !sameOrigin(requestedOrigin, origin)) return
                         val verified = session
                         if (!result || verified == null) {
-                            finish(this@Attempt, LINK_FAILED)
+                            openTab(this@Attempt, verified)
                             return
                         }
                         if (activity !== appContext.currentActivity || activity.isDestroyed || !activity.hasWindowFocus()) {
@@ -101,8 +102,7 @@ class NoonchiTwaModule : Module() {
                             return
                         }
                         val opened = runCatching {
-                            val cameraUrl = url.buildUpon().appendQueryParameter("launch", "android").build()
-                            TrustedWebActivityIntentBuilder(cameraUrl)
+                            TrustedWebActivityIntentBuilder(cameraUrl(url))
                                 .setDisplayMode(TrustedWebActivityDisplayMode.DefaultMode())
                                 .setScreenOrientation(ScreenOrientation.LANDSCAPE)
                                 .build(verified)
@@ -112,7 +112,7 @@ class NoonchiTwaModule : Module() {
                     }
                 }
                 session = client.newSession(callback)
-                if (session?.validateRelationship(RELATION, origin, null) != true) finish(this@Attempt, LINK_FAILED)
+                if (session?.validateRelationship(RELATION, origin, null) != true) openTab(this@Attempt, session)
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
@@ -121,6 +121,25 @@ class NoonchiTwaModule : Module() {
 
             private var session: CustomTabsSession? = null
         }
+    }
+
+    /**
+     * Chrome이 앱과 AR 서버의 연결(Digital Asset Links)을 확인하지 못하면(tailnet 전용 주소라 확인이 실패하는 때 등)
+     * 같은 카메라 주소를 같은 Chrome의 Custom Tab으로 열고 성공으로 끝낸다. 카메라 권한은 Chrome이 묻는다.
+     */
+    private fun openTab(attempt: Attempt, session: CustomTabsSession?) {
+        if (pending !== attempt) return
+        val activity = attempt.activity
+        if (activity !== appContext.currentActivity || activity.isDestroyed || !activity.hasWindowFocus()) {
+            finish(attempt, CANCELED)
+            return
+        }
+        val opened = runCatching {
+            val tab = (if (session != null) CustomTabsIntent.Builder(session) else CustomTabsIntent.Builder()).build()
+            tab.intent.setPackage(CHROME)
+            tab.launchUrl(activity, cameraUrl(attempt.url))
+        }.isSuccess
+        finish(attempt, if (opened) null else "Chrome에서 클로이드를 열지 못했어요.")
     }
 
     private fun finish(attempt: Attempt, message: String?) {
@@ -132,6 +151,9 @@ class NoonchiTwaModule : Module() {
         else attempt.promise.reject("ERR_NOONCHI_TWA", message, null)
     }
 }
+
+/** 카메라 주소(앱에서 연 것을 알리는 launch=android). */
+private fun cameraUrl(url: Uri): Uri = url.buildUpon().appendQueryParameter("launch", "android").build()
 
 private fun sameOrigin(left: Uri, right: Uri): Boolean =
     left.scheme == "https" && right.scheme == "https" && left.userInfo == null && right.userInfo == null &&
