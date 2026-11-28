@@ -198,6 +198,34 @@ describe("밤 반성 단계 순간", () => {
     expect(reflectionMoments(tv, PLACE).find((m) => m.step === 2)!.marks.map((m) => m.text)).not.toContain("시청 종료");
   });
 
+  it("TV 습관이 통과한 새 판본의 행동 없는 시청 종료 화살표는 FSM 바뀜에 따로 그리지 않는다: TV 보는 중 → 자리에 없음 실선은 「TV 끄기 · 관찰한 습관」 하나다", () => {
+    const tv = { ...DETAIL, learned: [], candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }],
+      after_graph: { states: GRAPH.states, edges: [...GRAPH.edges, { from: "watching_tv", to: "away", action: null }] },
+      checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+        moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }] } satisfies ReflectionDetail;
+    const ms = reflectionMoments(tv, PLACE);
+    for (const step of [6, 7] as const) {
+      const lines = ms.find((m) => m.step === step)!.pane.edges.filter((e) => e.from === "watching_tv" && e.to === "away");
+      expect(lines.map((e) => e.key)).toEqual(["cand:watching_tv>away:TV 끄기"]);
+    }
+    const otherNight = { ...tv, checks: [{ ...tv.checks[0]!, today: false }] };
+    for (const detail of [otherNight, { ...tv, after: null }]) {
+      const edges = reflectionMoments(detail, PLACE).find((m) => m.step === 6)!.pane.edges;
+      expect(edges.filter((e) => e.from === "watching_tv" && e.to === "away").map((e) => e.key)).toEqual(["cur:watching_tv>away"]);
+    }
+  });
+
+  it("그날 발생이 없는 검사의 후보는 후보 · 날마다 셈 · FSM 바뀜에 내지 않는다: 날 E(TV ①×2)에 지난 날 컵 검사가 함께 와도 컵 후보와 컵 날이 없다", () => {
+    const cup = { state: "drinking", to: "*", action: CUP, rule: "cup_leave_clear", today: false, n: 7, k: 4, unknown: 1, rate: 4 / 7, p_value: 0.01, passed: false,
+      moments: [{ day: "2026-11-25", at: "10:00:00", verdict: "followed", action_at: "10:00:40", via: "person", outcome: "put_away" }, { day: "2026-11-26", at: "10:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "reused" }] } satisfies ReflectionDetail["checks"][number];
+    const tv = { state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+      moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }, { day: "2026-11-27", at: "22:00:00", verdict: "followed", action_at: "22:00:30", via: "person" }] } satisfies ReflectionDetail["checks"][number];
+    const dayE = { ...DETAIL, learned: [], checks: [cup, tv], candidates: [{ state: "drinking", to: "*", action: CUP }, { state: "watching_tv", to: "away", action: "TV 끄기" }] } satisfies ReflectionDetail;
+    const ms = reflectionMoments(dayE, PLACE);
+    for (const step of [3, 6] as const) expect(edge(ms.find((m) => m.step === step)!, `cand:drinking>*:${CUP}`)).toBeUndefined();
+    expect(ms.filter((m) => m.step === 4)).toHaveLength(1);
+  });
+
   it("비율은 넘었는데 우연일 확률로 못 지나면 그 숫자가 까닭이다", () => {
     const one = reflectionMoments({ ...DETAIL, learned: [], after_graph: GRAPH, candidates: [DETAIL.candidates[0]!],
       checks: [{ ...DETAIL.checks[0]!, n: 1, k: 1, p_value: 0.01, passed: false, moments: [DETAIL.checks[0]!.moments[1]!] }] }, PLACE);
