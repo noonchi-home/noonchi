@@ -24,7 +24,9 @@ NOONCHI is a prototype of the decision-making system for LG’s home robot CLOiD
 | Routine | An action the resident repeatedly performs around an activity transition | Carrying the used cup to the sink after a drink |
 | Proactive assistance | A learned task that the current scene shows is still pending | Starting cleanup when the resident leaves the same empty cup behind |
 
-In our **Agentic FSM** design, the agent consults and revises this memory. During the day, it compares observations with the FSM to decide whether to act, wait, or look again. At night, it reviews the day’s record and proposes changes to the transition rules.
+The agent compares observations with the resident’s FSM to decide when to act, wait, or look again. In a manual learning session, the resident begins with no activity states or transitions. Selecting **자기반성하기** on the dashboard reviews the observations and can revise the FSM, the agent’s decision policy, or both. Previously recorded nightly sessions retain their original memory and update schedule.
+
+All scenes in a manual session use the same right-hand dashboard. The header identifies the scene and both versions. The resident and robot state cards open their transition diagrams. Below them, the Node Bus keeps eight nodes in four fixed rows and highlights the sender and receiver of a recorded message. The decision, task progress and playback controls follow underneath. Stepping back shows the versions and messages available at that point.
 
 ## I. Background
 
@@ -51,6 +53,8 @@ The robot needs three pieces of context: what the resident was doing just before
 - **Act on current evidence.** Prepare a plan and check its conditions before execution. Look again or ask when evidence is missing, and stop when the situation changes.
 
 ## II. Data
+
+Each observation in a manual session has a source, actor, object and time. An annotated recording identifies the original file by its SHA-256 digest and the observation by its offset in that file. Replaying a recording preserves those identifiers. A filmed appliance switching off records a visible outcome. A device acknowledgement and a confirmed power reading each require their own records.
 
 | Dataset | Contents | What it tests |
 |---|---|---|
@@ -116,6 +120,8 @@ In the first demonstration ending, the resident continues another activity and t
 
 ### F. Learning: Nightly Reflection and FSM Updates
 
+For a manual session, a reflection compares a proposed change with the stored versions using only the information available at each decision. Later observations supply the outcomes used for evaluation. The comparison counts premature cleanup, missed help, unnecessary moves and questions, and duplicate commands. The FSM and policy versions are saved together. A review can retain either version. Evidence from another viewing of the same recording does not establish generalization.
+
 At the end of the day, PAM groups observations into activity episodes and identifies **tasks the resident performed that the robot could have taken over**. It examines which activities preceded those tasks and proposes a new association or a revision to an existing transition condition.
 
 **Current implementation.** Reflection generates candidates. The server checks their structure and meaning, then compares the fraction of observable trigger occurrences followed by the task within five minutes with the task’s background rate. Adoption requires a follow-through rate of at least 75% and a one-sided binomial test with `p < 0.001`. Periods that were out of view are handled separately. A task performed by the robot is not counted again as a demonstration by the resident. [Adoption test](src/brain/pam/adopt.ts) · [Assistance outcomes](src/contract/assistance-outcome.ts)
@@ -133,6 +139,7 @@ At the end of the day, PAM groups observations into activity episodes and identi
 | Vision | The person, objects, and interactions visible to the robot |
 | Digital Twin | Appliance states, the planned route, and the object the current task targets |
 | Agent Trace | The sequence of observations, decisions, and execution steps |
+| Manual session dashboard | The recorded FSM and policy versions, user and robot states, actual Node Bus deliveries, the current decision and task progress. The playback controls select historical records. |
 
 The cup demonstration is designed to expose the point where the two runs diverge. In the first, confirmation that the empty cup remains on the table supports execution. In the second, seeing the resident refill the cup explains why the plan should be cancelled. [Dashboard reference](docs/reference.md#dashboard-and-agent-trace)
 
@@ -200,6 +207,10 @@ The prototype covers one resident in one home. Actions outside the camera’s vi
 
 ## Sources
 
+- Kaelbling and Lozano-Pérez coupled perception to manipulation decisions in simulation and on a PR2. NOONCHI uses the narrower idea of requesting a view of the original cup when its contents matter. [IJRR, 2013](https://lis.csail.mit.edu/pubs/tlp/IJRRBelFinal.pdf)
+- Cakmak and Thomaz compared question types in robot teaching experiments. NOONCHI reserves the question about a remaining drink for a resident preference and uses observation for visible facts. The teaching experiment did not measure home cleanup performance. [HRI, 2012](https://sites.cc.gatech.edu/social-machines/papers/cakmak12_hri_active.pdf)
+- Reflexion carried feedback between trials, and ExpeL extracted reusable guidance from prior experiences. NOONCHI evaluates structured changes to a versioned decision policy against recorded episodes. The cited experiments used other tasks. Household performance requires separate evidence. [Reflexion, NeurIPS 2023](https://proceedings.neurips.cc/paper/2023/file/1b44b878bb782e6954cd888628510e90-Paper-Conference.pdf) · [ExpeL, AAAI 2024](https://ojs.aaai.org/index.php/AAAI/article/view/29936)
+
 - M. Philipose et al., *Inferring Activities from Interactions with Objects*, 2004. [Paper](https://ics.uci.edu/~djpatter/classes/2012_09_INF241/papers/JR-001.pdf)
 - E. M. Tapia, S. S. Intille, and K. Larson, *Activity Recognition in the Home Using Simple and Ubiquitous Sensors*, 2004. [Paper](https://www.khoury.northeastern.edu/home/intille/papers-files/TapiaIntilleLarson04.pdf)
 - A. Zeng et al., *Socratic Models: Composing Zero-Shot Multimodal Reasoning with Language*, ICLR 2023. [Project and paper](https://socraticmodels.github.io/)
@@ -212,6 +223,8 @@ The prototype covers one resident in one home. Actions outside the camera’s vi
 The code is licensed under AGPL-3.0. The YOLO26 models in `models/` are distributed under AGPL-3.0 by Ultralytics. The seven PAM prompts in `src/brain/pam/prompts/paper/` are quoted from Lee et al., arXiv:2610.21211, under CC BY 4.0. [License](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
 ## Getting Started
+
+For a new manual learning session, set `NOONCHI_LEARNING_SESSION` to a stable session ID and use a separate `RUNTIME_DIR`. Reuse the same values across TV, cup and combined scenes. To prepare recordings on a machine with Python 3.11+, FFmpeg and FFprobe, run `npm run heavy -- python scripts/import-session-videos.py SOURCE OUTPUT` and point `PHONE_VIDEO_DIR` at the output directory. Its private `sources.json` lists each original recording, duration and phone input URL. Keep both directories outside version control.
 
 ```bash
 npm install
