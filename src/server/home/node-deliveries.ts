@@ -76,7 +76,11 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
       const r = e.body as Body<"/brain/decision">;
       return { task_id:r.decision.id, status:r.decision.status, message:r.decision.action ?? "대기" };
     }
-    case "/perception/scene": return { observed_ms:"observed_ms" in e.body ? Number(e.body.observed_ms) : undefined, message:"사진 관찰 결과" };
+    case "/perception/scene": {
+      const s = e.body as Body<"/perception/scene">;
+      return {frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
+        observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과"};
+    }
     case "/world/changes": return { message:"집 상태 변경" };
     case "/perception/frame": return { observed_ms:(e.body as Body<"/perception/frame">).observed_ms, message:"카메라 프레임 수신" };
     default: return null;
@@ -84,7 +88,7 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
 }
 
 export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, session: { readonly session:string; readonly cursor:number }, now: () => number,
-  write: (event: NodeDelivery) => void): Bus {
+  write: (event: NodeDelivery) => void, recordingAt?: (captureMs:number) => NodeDelivery["recording"]): Bus {
   return {
     publish:e => bus.publish(e), subscribe:(t,n,f,o) => bus.subscribe(t,n,f,o), close:() => bus.close(),
     didReceive(e, to) {
@@ -92,6 +96,10 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
       if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
       const d = details(e, to);
       if (!d) return;
+      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene") && d.observed_ms !== undefined) {
+        const clip = recordingAt(d.observed_ms);
+        d.recording = clip ? {ref:clip.ref,offsetMs:clip.offsetMs} : null;
+      }
       write({event:"node_delivery", session:session.session, seq:session.cursor, from:e.header.node, to, topic:e.topic,
         issued_ms:e.header.stamp, received_ms:now(), ...d});
     },
@@ -100,7 +108,6 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
 
 export interface DeliveryQuery { seq?:number; atMs?:number; afterId:number; limit:number }
 export function deliveries(db: HistoryDb, session: string, home: string, q: DeliveryQuery): StoredNodeDelivery[] {
-  if (q.seq === 0) return [];
   const rows = db.db.prepare(`SELECT id,data FROM events WHERE kind='household' AND subject=? AND json_extract(data,'$.home_id')=? AND json_extract(data,'$.event')='node_delivery'
     AND id>? AND at_ms<=? AND json_extract(data,'$.seq')<=? ORDER BY id LIMIT ?`)
     .all(session,home,q.afterId,q.atMs ?? Number.MAX_SAFE_INTEGER,q.seq ?? Number.MAX_SAFE_INTEGER,q.limit);
