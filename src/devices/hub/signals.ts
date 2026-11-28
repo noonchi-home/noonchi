@@ -135,6 +135,11 @@ export class SignalHub implements DeviceHub {
     }
     return {...this.power.get(id)!};
   }
+  powerSource(state: DeviceState): "thinq" | "relay" | "camera" | "light_sensor" | "twin" | "unknown" {
+    if (this.infrared?.config.device === state.id) return this.infrared.confirmedBy ?? "unknown";
+    if (state.signal === "none" || !state.online) return "unknown";
+    return state.readback?.source ?? (state.vision?.applied ? "camera" : "twin");
+  }
   private powerOf(state:DeviceState|undefined) {
     const p=state?.twin.power;
     return state?.online && !state.signal && !state.vision?.applied && (p==="on" || p==="off") ? p : null;

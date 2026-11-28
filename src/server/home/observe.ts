@@ -1,7 +1,9 @@
 import { openLocalizer } from "../../localize/index.js";
+import { ManualTv, observedPower } from "./manual-tv.js";
+import { sessionBus } from "./node-deliveries.js";
 import { phoneCommandRoutes, phoneOwnerRoutes } from "../../phone/index.js";
 import { showStatus } from "./say.js";
-import { progressRoutes } from "../../act/index.js";
+import { deviceRunner, progressRoutes } from "../../act/index.js";
 import { applyPhoneProgress, showPhoneCommand, syncPhoneClaims } from "./phone.js";
 // 집 실행 묶음의 관찰 흐름·World State 잇기(src/observe·src/world): 트윈 윗면·침대 소파(쓰러짐 의심에서 뺄 자리), World State, 관찰 흐름(YOLO·VLM),
 // 주기 타이머(관찰·판단·실행 추적·보기 담당·말풍선 카드). 관찰 흐름은 BRAIN=1이고 PHONE_PORT가 있을 때만 켠다(폰 카메라가 입력).
@@ -113,9 +115,16 @@ const FIRST_STATE_MS = 5000;
  *  가전 시작 상태는 첫 상태(변화로 내지 않음)로, 그 뒤 바뀜은 변화로 넣는다. 실행 추적을 만든 뒤, 관찰 흐름을 열기 전에 부른다. */
 export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void): Promise<void> {
   const { ctx, signals, specOf } = core;
-  const { bus, log } = ctx;
+  const { log } = ctx;
   const epoch = core.epoch;
   const clock = core.busClock();
+  const bus = core.manual ? sessionBus(ctx.bus, epoch, core.manual, () => clock.now(), e => {
+    void ctx.history.write.add("household", e.received_ms, e.message, {subject:e.session, data:{...e, home_id:core.twin.home.id}})
+      .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
+  }) : ctx.bus;
+  if (core.manual) core.manualTv = new ManualTv({learning:core.manual, epoch, now:() => clock.now(),
+    videoAt: ms => core.phone?.videoEvidenceAt(ms) ?? null,
+    rev:() => core.brainMirror?.rev() ?? 0, stamp:id => signals.powerStamp(id), out:() => core.out.brain});
   core.worldNode = await startWorldNode({ bus, epoch, world: core.world!, clock, log });
   core.perception = await startPerceptionNode({ bus, epoch, clock, log, routes: (n) => lookRoutes(n, () => core.pipeline, clock) });
   let first: () => void = () => {};
@@ -126,6 +135,19 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     bus, epoch, name: "brain", clock, log,
     routes: (node, afterRev) => {
       core.out.brain = new Outbox(node, { clock, log });
+      if (core.manualTv) {
+        node.on("/goal/tv_evidence", e => {
+          const evidence = core.phone?.cameraEvidence("live:" + epoch.boot, e.observed_ms);
+          if (evidence?.medium === "phone" || evidence?.medium === "video") core.manualTv!.viewer(e, evidence.medium);
+        });
+        node.on("/device/changes", event => {
+          if (event.note.kind !== HOUSEHOLD_KINDS.viewerPower) return;
+          const fact = observedPower(event);
+          if (!fact) return;
+          const medium = fact.source === "twin" ? "simulated" : fact.source === "video" ? "video" : fact.source === "camera" ? "phone" : "device";
+          core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown", medium, fact.observed);
+        });
+      }
       planningRoutes(node, core.makePlan, clock);
       node.on("/brain/nudge", ({ rev }, ctx) => afterRev(rev, ctx, () => { if (!core.closed) core.decider?.nudge(); }));
       node.on("/act/status", (s) => { core.brainStatus = s; });
@@ -162,6 +184,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     viewers: () => core.twin.devices.filter((d) => d.kind === HOUSEHOLD_KINDS.viewerPower).map((d) => d.id),
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
+    manualLearning: () => !!core.manual,
     onTvOffer: (n) => core.trace?.tvOffer(n, core.specOf.get(n.offer.target_id)?.kind),
     home: core.twin.home.id,
     // TV 시청 종료: 기록(「TV 시청 관측」, 밤 반성이 센다)과 Agent Trace 「시청 종료」·「사용자 이동」(저장된 구역·방 이름)
@@ -186,6 +209,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     bus, epoch, name: "act", clock, log,
     routes: (node, afterRev) => {
       core.out.act = new Outbox(node, { clock, log });
+      core.tvPower?.listenAct(node);
       core.brainPlans = new BrainPlans(core.out.act, clock);
       core.brainPlans.routes(node);
       node.on("/manager/directive", (d, ctx) => {
@@ -260,13 +284,17 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   historyRoutesVia(recorder, ctx.history.write, { now: () => clock.now(), machinesOnly: true, keepHeard: core.keepHeard, log });
   await recorder.prepare();
   const deviceOut = core.out.devices!;
+  core.tvPower?.listenDevices(devices, deviceOut, deviceRunner(signals, core.policy, core.twin.rooms), id => signals.powerStamp(id));
   await phone.prepare();
   await devices.prepare();
   for (const n of [core.worldNode.node, core.perception.node, core.mirror.node, core.brainMirror.node, goal.mirror.node, manager, phone, devices, recorder]) n.start();
   const send = (s: Parameters<Parameters<typeof signals.subscribe>[0]>[0], initial: boolean) => {
     const spec = specOf.get(s.id);
     const power=signals.powerStamp(s.id);
-    const note = { ...(power ? {power} : {}), ...(initial ? { initial: true } : {}), ...(spec ? { label: spec.label, kind: spec.kind } : {}) };
+    const source = signals.powerSource(s);
+    const input = source === "camera" && core.phone && !core.phone.acceptsLiveActions() ? "video" as const : source;
+    const note = { ...(power ? {power, source:input, power_actor:power.command_id ? "agent" as const : core.tvPowerActor?.(s.id) ?? "unknown" as const} : {}),
+      ...(initial ? { initial: true } : {}), ...(spec ? { label: spec.label, kind: spec.kind } : {}) };
     deviceOut.push("/device/changes", { id: s.id, state: s, note });
   };
   for (const s of signals.states()) send(s, true); // 시작 상태는 변화로 내지 않는다
@@ -303,14 +331,19 @@ export async function drainNodes(core: HomeCore, ms = DRAIN_MS): Promise<boolean
   const goals = (await core.out.goal?.drain(left())) ?? true;
   const applied = (await core.mirror?.node.settled(left())) ?? true;
   const transitions = (await core.out.act?.drain(left())) ?? true;
+  const device = (await core.devicesNode?.settled(left())) ?? true;
+  const replies = (await core.out.devices?.drain(left())) ?? true;
+  const confirmed = (await core.mirror?.node.settled(left())) ?? true;
+  const outcomes = (await core.out.act?.drain(left())) ?? true;
   const delivered = (await core.phoneNode?.settled(left())) ?? true;
   const recorded = (await core.machineRecorder?.settled(left())) ?? true;
-  return inputs.every((x) => x !== false) && world && brain && mirror && goal && manager && orders && goals && applied && transitions && delivered && recorded;
+  return inputs.every((x) => x !== false) && world && brain && mirror && goal && manager && orders && goals && applied && transitions && device && replies && confirmed && outcomes && delivered && recorded;
 }
 
 /** 노드를 끝낸다. 먼저 닫기 전 비우기(drainNodes, 기한을 넘겨도 멈춘다: 닫기가 걸리지 않게)를 하고,
  *  그다음 새 일을 만드는 쪽(인식) → 집 상태 → 거울·폰·가전 차례로 끝낸다. 관찰 흐름을 닫고 가전 구독을 끊은 뒤 부른다. */
 export async function stopNodes(core: HomeCore): Promise<void> {
+  core.tvPower?.close();
   for (const feedback of core.followupFeedback.values()) core.out.act?.push("/act/log", feedback);
   core.followupFeedback.clear();
   await core.localizer?.close();

@@ -67,7 +67,9 @@ export async function startDevices(core: HomeCore, homeId: string | undefined): 
   const specOf = new Map(twin.devices.map((d) => [d.id, d]));
   const { history } = ctx;
   for (const s of signals.states()) history.device(s, { initial: true, label: specOf.get(s.id)?.label, kind: specOf.get(s.id)?.kind });
-  const unsubHistory = wireDeviceTrace(signals, { trace: () => core.trace, history, specOf, nowMs: () => core.nowMs(), log });
+  const presses = new PressLink();
+  core.tvPowerActor = device => presses.who(device, signals.powerStamp(device), core.nowMs())?.by === "resident" ? "resident" : "unknown";
+  const unsubHistory = wireDeviceTrace(signals, { trace: () => core.trace, history, specOf, nowMs: () => core.nowMs(), log }, presses);
   core.twin = twin;
   core.started = started;
   core.signals = signals;
@@ -82,9 +84,8 @@ export function wireDeviceTrace(signals: SignalHub, o: {
   specOf: Map<string, TwinData["devices"][number]>;
   nowMs: () => number;
   log: (m: string) => void;
-}): () => void {
+}, presses = new PressLink()): () => void {
   const { history, specOf, log } = o;
-  const presses = new PressLink();
   // 가전마다 앞서 알린 전원(카메라로 본 변화인지 볼 때 앞 값)
   const lastPower = new Map<string, unknown>(signals.states().map((s) => [s.id, s.twin.power]));
   const unsub = signals.subscribe((s) => {

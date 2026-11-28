@@ -20,6 +20,7 @@ export interface Subscription {
   lost(): number;
 }
 export interface Bus {
+  didReceive?(message: Envelope<TopicName>, receiver: NodeName): void;
   publish<N extends TopicName>(e: Envelope<N>): Promise<void>;
   subscribe<N extends TopicName>(topic: N, node: NodeName, deliver: Deliver<N>, o?: { mode?: ReadMode }): Promise<Subscription>;
   close(): Promise<void>;
