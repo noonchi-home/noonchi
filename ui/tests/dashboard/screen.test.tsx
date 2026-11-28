@@ -367,6 +367,19 @@ describe("대시보드 하루 마치기", () => {
 });
 
 describe("대시보드 밤 반성 보기", () => {
+  it("시스템 상태 칸은 세 줄(사람 상태 FSM · 에이전트 판단 · 로봇 동작)을 칩으로 보이고, 반성 보기에서는 숨긴다", () => {
+    const system = { person: { prev: "마시는 중", now: "자리에 없음", edge: "컵 치우기" }, agent: { action: "컵 치우기", state: "다음 활동 관찰 중", next: ["다른 활동 확인", "컵 사용 계속"] },
+      robot: { state: "실행 중", step: "식탁으로 가 주세요", device: "TV · 가전 응답 확인" } };
+    const { rerender } = draw(screenAt(2, { system }));
+    const pane = document.querySelector<HTMLElement>("[data-system-state]")!;
+    const row = (name: string) => [...pane.querySelectorAll<HTMLElement>(`[data-row="${name}"] [data-chip]`)].map((c) => `${c.dataset.chip}:${c.textContent}`);
+    expect(row("사람 상태 FSM")).toEqual(["prev:마시는 중", "edge:컵 치우기", "now:자리에 없음"]);
+    expect(row("에이전트 판단")).toEqual(["action:컵 치우기", "now:다음 활동 관찰 중", "next:다른 활동 확인", "next:컵 사용 계속"]);
+    expect(row("로봇 동작")).toEqual(["now:실행 중", "step:식탁으로 가 주세요", "device:TV · 가전 응답 확인"]);
+    rerender(<DashboardScreen {...screenAt(2, { system, reflection: { pane: { step: "후보", states: ["drinking"], edges: [] } } })} />);
+    expect(document.querySelector("[data-system-state]")).toBeNull();
+  });
+
   it("반성 자료가 있으면 오른쪽 칸은 「FSM 바뀜」이고 Agent Trace는 없으며 Vision 칸은 숨긴다(폰 칸은 떼지 않는다). 없으면 Agent Trace로 돌아온다", () => {
     const reflection = { pane: { step: "후보", states: ["drinking"], edges: [] } };
     const { rerender } = draw(screenAt(2, { reflection }));

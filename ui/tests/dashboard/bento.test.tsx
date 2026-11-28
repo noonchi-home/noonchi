@@ -45,6 +45,17 @@ describe("장면 중심 대시보드", () => {
     expect(tokens).toContain("--on-brand: #ffffff");
   });
 
+  it("시스템 상태가 있으면 오른쪽 열 위 2/3이 「시스템 상태」, 아래 1/3이 Agent Trace이고 칸 사이는 16이다", () => {
+    size(1440, 900);
+    const system = { person: { prev: "마시는 중", now: "자리에 없음", edge: "컵 치우기" }, agent: { action: "컵 치우기", state: "다음 활동 관찰 중", next: [] }, robot: { state: "지켜봄", step: null, device: null } };
+    render(<DashboardScreen {...scene()} system={system} />);
+    expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(["Vision", "Digital Twin", "시스템 상태", "Agent Trace"]);
+    const top = box("시스템 상태"), bottom = box("Agent Trace");
+    expect([bottom.x, bottom.w]).toEqual([top.x, top.w]);
+    expect(bottom.y).toBe(top.y + top.h + 16);
+    expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);
+  });
+
   // 왼쪽 열은 55%다. 위에는 16:9 Vision, 아래에는 트윈을 두고 오른쪽 Agent Trace는 전체 높이를 차지한다. 여백과 간격은 16px다.
   it.each([[1280, 720], [1440, 900], [1920, 1080]])(
     "%d×%d: 왼쪽 열에 Vision(16:9) 위·트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",

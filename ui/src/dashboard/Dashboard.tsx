@@ -13,6 +13,7 @@ import { TwinStage, useAnchors, type TwinEngine, LiveQueue, attachLive, BAKE_VIE
 import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
+import { systemState } from "./system-state";
 import { currentStatusRowsOf } from "./timeline";
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
@@ -335,6 +336,10 @@ export function Dashboard() {
   const tracePlans = useMemo(() => [goal?.plan, ...dash.plans], [goal?.plan, dash.plans]);
   // 관찰 키워드: World State 사람 사실(장소·자세·물체·행동). World State를 받기 전이면 칩이 없다
   const keywords = useMemo(() => (checks.world ? personKeywords(checks.world) : null), [checks.world]);
+  // 시스템 상태 세 줄: 받은 사람 상태 · 마지막 판단 · 목표 · 로봇 · 지금 폰 명령 · 트레이스 줄
+  const system = useMemo(() => systemState({ people: dash.people, decision: dash.decision, goal: dash.goal, learning: dash.learning,
+    robot: dash.robots.at(-1) ?? null, command: command ?? null, step: currentStep(plan)?.label ?? null, trace: dash.trace }),
+  [dash.people, dash.decision, dash.goal, dash.learning, dash.robots, command, plan, dash.trace]);
   return (
     <DashboardScreen
       index={stepIndex(plan)} plan={plan} step={currentStep(plan)} robotKnown={dash.eye !== null} connected={online} map={map} mapReady={mapReady}
@@ -344,7 +349,7 @@ export function Dashboard() {
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
       learning={dash.learning} onLearning={scene ? onLearning : null} keywords={keywords}
-      compare={compare} onCompare={scene && today ? onCompare : null}
+      compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null}
     />
   );
 }

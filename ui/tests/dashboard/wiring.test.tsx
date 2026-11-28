@@ -142,7 +142,7 @@ describe("대시보드 자료 연결", () => {
   it("기본 대시보드는 실제 계획과 Trace를 세 칸에 받아 집을 다시 열면 이전 줄을 지운다", async () => {
     await mount(false);
     send(moment(2));
-    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "Agent Trace"]);
+    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "시스템 상태", "Agent Trace"]);
     const active = [...moment(2)].reverse().find(m => m.type === "plan");
     expect(active?.type).toBe("plan");
     if (active?.type !== "plan" || !active.plan) throw new Error("컵 집기 계획이 있어야 한다");
@@ -166,7 +166,7 @@ describe("대시보드 자료 연결", () => {
     history.replaceState(null, "", "/?view=overview");
     await mount(false);
     send(moment(2));
-    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "Agent Trace"]);
+    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "시스템 상태", "Agent Trace"]);
     expect(screen.queryByRole("link", { name: "집 전체" })).toBeNull();
     expect(screen.queryByRole("region", { name: "마스코트" })).toBeNull();
     expect(document.querySelector("[data-talk], [data-timeline-card], [data-mode-text]")).toBeNull();
@@ -230,7 +230,8 @@ describe("대시보드 자료 연결", () => {
     send([{ type: "phone_command", text: "식탁으로 가 주세요" }]);
     const line = phonePane().querySelector<HTMLElement>("[data-phone-line]")!;
     expect(line).toHaveTextContent("식탁으로 가 주세요");
-    expect(screen.getAllByText("식탁으로 가 주세요")).toHaveLength(1);
+    // 영상 칸 안에는 한 번(시스템 상태 로봇 줄의 지금 단계 칩은 따로 있다)
+    expect(within(phonePane()).getAllByText("식탁으로 가 주세요")).toHaveLength(1);
     expect(line.closest("[data-video]")).toBe(phonePane().querySelector("[data-video]"));
     send([{ type: "phone_command", text: null }]);
     expect(line).not.toHaveTextContent("식탁으로 가 주세요");

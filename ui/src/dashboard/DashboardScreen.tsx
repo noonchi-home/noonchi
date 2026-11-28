@@ -26,6 +26,8 @@ import type { LeaveCompare } from "../../../src/contract/leave.ts";
 import type { CompareDays } from "./SettingsDialog";
 import type { FsmPaneState } from "./reflection";
 import { RW } from "./reflection-words";
+import { SystemStatePane } from "./SystemStatePane";
+import type { SystemStateView } from "./system-state";
 
 /** 대시보드 화면이 받는 것. 화면은 이것만 보고 배치·모양을 정한다. 입력창은 없다. */
 export interface ScreenProps {
@@ -71,6 +73,8 @@ export interface ScreenProps {
   finishReopen?: number;
   /** 밤 반성 보기: 있으면 트윈이 왼쪽 열 전체(Vision 숨김)이고 오른쪽 칸은 「FSM 바뀜」이다. */
   reflection?: { pane: FsmPaneState } | null;
+  /** 「시스템 상태」 세 줄(라이브 보기 오른쪽 위 2/3). null이면 Agent Trace가 오른쪽 전체다. */
+  system: SystemStateView | null;
   /** Vision 영상 위 관찰 키워드(장소 · 자세 · 물체 · 행동). */
   keywords: Keywords | null;
   /** 관찰 학습 중(명령이 없으면 Vision 위 줄에 알린다). */
@@ -116,8 +120,15 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
 
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
+type Box = { left: number; top: number; width: number; height: number };
+const SPLIT_GAP = 16;
+/** 오른쪽 열 위 2/3(시스템 상태). */
+const systemBox = (b: Box): Box => ({ ...b, height: Math.round(((b.height - SPLIT_GAP) * 2) / 3) });
+/** 오른쪽 열 아래 1/3(Agent Trace). */
+const traceBelow = (b: Box): Box => { const top = systemBox(b).height + SPLIT_GAP; return { ...b, top: b.top + top, height: Math.max(0, b.height - top) }; };
+
 export function DashboardScreen({ index, plan, step, robotKnown, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare }: ScreenProps) {
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare, system }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -158,9 +169,13 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
         <ScenePanel name="Digital Twin" box={scene.twin}>
           {twin}
         </ScenePanel>
-        <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
+        {reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
           {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
-        </ScenePanel>
+        </ScenePanel> : <>
+          {/* 오른쪽 열: 위 2/3 시스템 상태, 아래 1/3 Agent Trace(칸 사이 16) */}
+          <ScenePanel name={WORDS.system.title} box={systemBox(scene.trace)}><SystemStatePane state={system} /></ScenePanel>
+          <ScenePanel name="Agent Trace" box={traceBelow(scene.trace)}><TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} /></ScenePanel>
+        </>}
         <Dialog open={settings} onOpenChange={setSettings}>
           <SettingsDialog hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} compare={compare} onCompare={onCompare ?? undefined} />
         </Dialog>
