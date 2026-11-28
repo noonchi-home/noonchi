@@ -56,6 +56,15 @@ describe("장면 중심 대시보드", () => {
     expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);
   });
 
+  it.each([[1440, 900], [1366, 768]])("%d×%d: 들어온 영상이 2400×1080이면 Vision 칸 높이가 영상 비율이고 트윈이 그 아래 남은 높이를 다 쓴다", (width, height) => {
+    size(width, height);
+    render(<DashboardScreen {...scene({ phone: { kind: "image", src: "/eye.jpg", width: 2400, height: 1080 } })} />);
+    const phone = box("Vision"), twin = box("Digital Twin");
+    expect(Math.abs(phone.h - (phone.w * 1080) / 2400)).toBeLessThanOrEqual(1);
+    expect(twin.y).toBe(phone.y + phone.h + 16);
+    expect(twin.y + twin.h).toBe(height - 16);
+  });
+
   // 왼쪽 열은 55%다. 위에는 16:9 Vision, 아래에는 트윈을 두고 오른쪽 Agent Trace는 전체 높이를 차지한다. 여백과 간격은 16px다.
   it.each([[1280, 720], [1440, 900], [1920, 1080]])(
     "%d×%d: 왼쪽 열에 Vision(16:9) 위·트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",

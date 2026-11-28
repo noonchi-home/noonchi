@@ -222,3 +222,22 @@ describe("밤 반성 보기 배치", () => {
     expect(r.focus).toEqual({ left: 32, top: 32, width: 998, height: 996 });
   });
 });
+
+describe("라이브 보기 Vision 칸은 들어온 영상 비율", () => {
+  it.each([[1440, 900], [1366, 768]])("%d×%d: 폰 가로 영상(2400×1080)이면 Vision 칸이 영상 크기와 같고 트윈이 남은 높이를 다 쓴다. 오른쪽 칸과 반성 배치는 그대로", (width, height) => {
+    const view = { width, height };
+    const wide = sceneLayout(view, MASCOT, 2400 / 1080), base = sceneLayout(view, MASCOT);
+    expect(wide.video.width).toBe(base.video.width);
+    expect(wide.video.height).toBe(Math.round((wide.video.width * 1080) / 2400));
+    expect(wide.twin.top).toBe(wide.video.top + wide.video.height + 16);
+    expect(wide.twin.top + wide.twin.height).toBe(height - 16);
+    expect(wide.twin.height).toBeGreaterThan(base.twin.height);
+    expect(wide.trace).toEqual(base.trace);
+    expect(reflectionLayout(view, MASCOT, 2400 / 1080)).toMatchObject({ twin: reflectionLayout(view, MASCOT).twin, trace: base.trace });
+  });
+
+  it("영상 비율을 모르면 16:9다", () => {
+    const L = sceneLayout({ width: 1440, height: 900 }, MASCOT);
+    expect(L.video.height).toBe(Math.round((L.video.width * 9) / 16));
+  });
+});
