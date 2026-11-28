@@ -28,7 +28,7 @@ describe("행동 목록", () => {
       expect(Object.keys(t).sort()).toEqual(["allow", "description", "name", ...more].sort());
       expect(t.allow.kinds.length).toBeGreaterThan(0);
     }
-    // 컵 치우기는 컵 안을 보지 않는다
+    // 컵 안 보기를 뺐다: 컵 치우기는 위에서 보기 단계가 없다
     expect(TASKS["컵 치우기"]!.topLook).toBeUndefined();
     expect(TASKS["컵 치우기"]!.allow.kinds).toEqual(["go", "pick", "place"]);
     expect(TASKS["사용자에게 물어보기"]!.allow).toEqual({ kinds: ["ask", "say"], need: ["ask"] });
