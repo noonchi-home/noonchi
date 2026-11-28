@@ -103,10 +103,10 @@ describe("여기(조준점)와 트윈 → AR", () => {
     expect(s.here()).toEqual({ error: expect.stringMatching(/맞추기 전/) });
   });
 
-  it("시작 위치만이면(어림) 「맞추는 중」", () => {
+  it("시작 위치만이어도 맞춤이라 「맞추는 중」이 아니다", () => {
     const s = session();
     s.handle(alignMessages(BOX_WALLS, BOX_START)[0]!);
-    expect(s.here()).toEqual({ error: expect.stringMatching(/맞추는 중/) });
+    expect(s.here()).not.toEqual({ error: expect.stringMatching(/맞추는 중/) });
   });
 
   it("toAr는 트윈 점(x, 높이, y)을 AR 공간으로 되돌린다(돌아간 AR 공간)", () => {
