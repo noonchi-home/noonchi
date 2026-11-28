@@ -5,7 +5,7 @@ import { managerRoutes } from "../src/manage/node.js";
 import { goalRoutes } from "../src/goal/node.js";
 import { RoomWatch,cupCarried,selectSearchStation,type WatchInput } from "../src/goal/room-watch.js";
 import type { DirectiveResult } from "../src/contract/machines.js";
-import type { WorldView } from "../src/contract/world.js";
+import type { WorldObject, WorldView } from "../src/contract/world.js";
 import type { MealEvidence } from "../src/goal/triggers.js";
 import type { GoalIntent } from "../src/contract/machines.js";
 import type { Station,StationMap } from "../src/contract/stations.js";
@@ -173,14 +173,28 @@ describe("컵을 들고 식탁을 떠남",()=>{
   it("컵을 든 채 구역 밖: 구역 밖(outsideZones)이거나 식탁 아닌 구역이면 참, 구역을 모르거나 식탁 구역·사람 둘·컵 아닌 것이면 거짓",()=>{
     const meal=(zone:string|null,outside=false):MealEvidence=>({rev:1,count:1,zone,...(outside?{outsideZones:true}:{}),watching:false,dining:["dining_seat"],surfaces:["table_1"]});
     const person=(o:{visible?:boolean;count?:number;holding?:string[]}={})=>({visible:o.visible??true,count:o.count??1,holding:o.holding??["cup_1"]}) as WorldView["person"];
-    expect(cupCarried(person(),meal(null,true))).toBe(true);
-    expect(cupCarried(person(),meal("kitchen_entry"))).toBe(true);
-    expect(cupCarried(person(),meal(null))).toBe(false);
-    expect(cupCarried(person(),meal("dining_seat"))).toBe(false);
-    expect(cupCarried(person({count:2}),meal(null,true))).toBe(false);
-    expect(cupCarried(person({holding:["remote_1"]}),meal(null,true))).toBe(false);
-    expect(cupCarried(person({visible:false}),meal(null,true))).toBe(false);
-    expect(cupCarried(person(),undefined)).toBe(false);
+    const now=20_000;
+    const held=(o:{id?:string;at?:number;seen?:number}={})=>({id:o.id??"cup_1",cls:"cup",status:"present",last_seen_ms:o.seen??o.at??now,
+      facts:{place:{value:"in_hand",at_ms:o.at??now,since_ms:o.at??now,certainty:"confirmed"}}}) as unknown as WorldObject;
+    const carried=(p:WorldView["person"],m:MealEvidence|undefined,objects=[held()])=>cupCarried(p,m,objects,now);
+    expect(carried(person(),meal(null,true))).toBe(true);
+    expect(carried(person(),meal("kitchen_entry"))).toBe(true);
+    expect(carried(person(),meal(null))).toBe(false);
+    expect(carried(person(),meal("dining_seat"))).toBe(false);
+    expect(carried(person({count:2}),meal(null,true))).toBe(false);
+    expect(carried(person({holding:["remote_1"]}),meal(null,true),[held({id:"remote_1"})])).toBe(false);
+    expect(carried(person({visible:false}),meal(null,true))).toBe(false);
+    expect(carried(person(),undefined)).toBe(false);
+  });
+  it("든 컵은 6초 안의 손에 있음만 센다: 싱크대에 둔 뒤 다시 보인 사람의 낡은 손에 있음으로 주방 입구를 다시 가지 않는다",()=>{
+    const meal:MealEvidence={rev:1,count:1,zone:null,outsideZones:true,watching:false,dining:["dining_seat"],surfaces:["table_1"]};
+    const person={visible:true,count:1,holding:["cup_1"]} as WorldView["person"];
+    const cup=(at:number,seen=at)=>({id:"cup_1",cls:"cup",status:"present",last_seen_ms:seen,
+      facts:{place:{value:"in_hand",at_ms:at,since_ms:at,certainty:"confirmed"}}}) as unknown as WorldObject;
+    expect(cupCarried(person,meal,[cup(14_000)],20_000)).toBe(true);
+    expect(cupCarried(person,meal,[cup(13_000)],20_000)).toBe(false);
+    // 그 뒤에 본 사진에 손에 있음 답이 없었다(사실이 마지막으로 본 때보다 앞섬)
+    expect(cupCarried(person,meal,[cup(19_000,19_500)],20_000)).toBe(false);
   });
 });
 

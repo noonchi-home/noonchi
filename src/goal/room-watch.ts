@@ -2,7 +2,7 @@ import { HOUSEHOLD_KINDS } from "../devices/kinds.js";
 import type { DirectiveResult, GoalIntent, HouseholdAction } from "../contract/machines.js";
 import type { StationMap, Station } from "../contract/stations.js";
 import type { Vec2 } from "../contract/layout.js";
-import type { WorldView } from "../contract/world.js";
+import type { WorldObject, WorldView } from "../contract/world.js";
 import type { MealEvidence, TriggerFacts } from "./triggers.js";
 
 type Trail=TriggerFacts["trail"];
@@ -57,9 +57,15 @@ export interface WatchInput {
   cupCarried:boolean;
 }
 
-/** 보이는 한 사람이 컵(id cup_)을 들고 식탁 구역 밖에 있다: 구역 밖(outsideZones)이거나 식탁 아닌 구역. 구역을 모르면(zone null) 아니다. */
-export function cupCarried(person:Pick<WorldView["person"],"visible"|"count"|"holding">, meal:MealEvidence|null|undefined):boolean {
-  if (!meal || !person.visible || person.count!==1 || !person.holding.some(id=>id.startsWith("cup_"))) return false;
+/** 든 컵으로 세는 손에 있음 사실의 나이(ms): 싱크대에 둔 뒤 사람이 다시 보이기까지 6~12초라, 그보다 낡은 손에 있음은 세지 않는다. */
+const CARRY_FRESH_MS=6000;
+/** 보이는 한 사람이 컵(id cup_)을 들고 식탁 구역 밖에 있다: 구역 밖(outsideZones)이거나 식탁 아닌 구역. 구역을 모르면(zone null) 아니다.
+ *  든 컵은 지금 있는 컵이고, 마지막으로 본 사진의 손에 있음이며 CARRY_FRESH_MS 안이어야 한다. */
+export function cupCarried(person:Pick<WorldView["person"],"visible"|"count"|"holding">, meal:MealEvidence|null|undefined, objects:readonly WorldObject[], now:number):boolean {
+  if (!meal || !person.visible || person.count!==1) return false;
+  const held=objects.some(o=>o.id.startsWith("cup_") && person.holding.includes(o.id) && o.status==="present" && o.facts.place?.value==="in_hand"
+    && o.facts.place.at_ms>=o.last_seen_ms && now-o.facts.place.at_ms<=CARRY_FRESH_MS);
+  if (!held) return false;
   return meal.outsideZones===true || (meal.zone!==null && !meal.dining.includes(meal.zone));
 }
 type Offer=Extract<GoalIntent,{op:"offer"}>;
