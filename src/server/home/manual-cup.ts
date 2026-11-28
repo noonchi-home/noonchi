@@ -16,9 +16,7 @@ export class ManualCupFeed {
   private send(signal: ManualSignal, target: string, actor: ManualObservation["actor"], observed: number): void {
     const {core} = this;
     const liveRef = "live:" + core.epoch.boot;
-    const video = core.phone?.syncState().source === "video";
-    const evidence = video ? core.phone?.videoEvidenceAt(observed) ?? (this.captureMs === null ? null : core.phone?.videoEvidenceAt(this.captureMs))
-      : {ref: liveRef, offsetMs: observed, medium: "phone" as const};
+    const evidence = core.phone?.cameraEvidence(liveRef, observed, this.captureMs);
     if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence });
   }
   event(e: CupEvent, world: WorldView): void {
@@ -32,7 +30,7 @@ export class ManualCupFeed {
     if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
     const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
     this.send(signal, e.cup, e.kind === "put_away" && e.by === "assistance" ? "performer" : "resident", e.atMs);
-    if (e.kind === "reused" && this.core.phone?.syncState().source !== "video") this.core.tracker?.cancelManualCup(e.cup);
+    if (e.kind === "reused" && this.core.phone?.acceptsLiveActions()) this.core.tracker?.cancelManualCup(e.cup);
   }
   see(world: WorldView): void {
     const {core} = this;
@@ -69,7 +67,7 @@ export class ManualCupFeed {
     const {cup, decision} = latest.runtime;
     if (!latest.live || !decision || !cup?.pending || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
     if (!cup.leftEvidence || !core.manual!.hasLiveObservation(cup.episode) || !core.manual!.hasLiveObservation(cup.leftEvidence)) return;
-    if (this.submitted === cup.episode || !core.out.brain || !core.phoneReady || core.phone?.syncState().source === "video" || core.nowMs()-latest.atMs > 10000) return;
+    if (this.submitted === cup.episode || !core.out.brain || !core.phoneReady || !core.phone?.acceptsLiveActions() || core.nowMs()-latest.atMs > 10000) return;
     const actual = world.objects.find(o => o.id === followedId(world, cup.id));
     if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed" || actual.facts.place.value !== "on_table"
       || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id)) return;
