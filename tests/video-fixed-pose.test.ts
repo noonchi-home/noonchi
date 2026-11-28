@@ -158,17 +158,17 @@ describe("영상 모드 고정 자세", () => {
     expect(env.s.aligned).toBe(false);
   });
 
-  it("fixed 없는 start는 지금처럼 어림이고, 고정 뒤에 온 보통 start도 고정을 푼다", () => {
+  it("fixed 없는 start도 바로 맞춤(source start)이고, 고정 뒤에 온 보통 start는 고정(source video)을 푼다", () => {
     const env = setup();
     env.s.handle({ type: "reset", epoch: "v1" });
     const out = env.s.handle({ type: "start", position: POSITION, orientation: PITCH, epoch: "v1" });
-    expect(out.reply!.sync).toMatchObject({ state: "estimated", source: "start", started: true });
-    expect(out.reply!.aligned).toBe(false);
+    expect(out.reply!.sync).toMatchObject({ state: "aligned", source: "start", started: true });
+    expect(out.reply!.aligned).toBe(true);
     env.s.handle(fixedStart());
-    expect(env.s.status().sync.state).toBe("aligned");
+    expect(env.s.status().sync).toMatchObject({ state: "aligned", source: "video" });
     env.s.handle({ type: "start", position: POSITION, orientation: PITCH, epoch: "v1" });
-    expect(env.s.status().sync).toMatchObject({ state: "estimated", source: "start" });
-    expect(env.s.eyeAt(POSITION, PITCH, "ok", "v1")).toBeNull();
+    expect(env.s.status().sync).toMatchObject({ state: "aligned", source: "start" });
+    expect(env.s.eyeAt(POSITION, PITCH, "ok", "v1")).not.toBeNull();
   });
 
   it("고정은 reset·보통 start에서 풀린다: 그 뒤 같은 증거로 다시 물건·벽으로 맞춘다", () => {
