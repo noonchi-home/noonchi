@@ -28,7 +28,8 @@ describe("행동 목록", () => {
       expect(Object.keys(t).sort()).toEqual(["allow", "description", "name", ...more].sort());
       expect(t.allow.kinds.length).toBeGreaterThan(0);
     }
-    expect(TASKS["컵 치우기"]!.topLook).toBe(true);
+    // 컵 안 보기를 뺐다(사용자 결정 2026-11-28 「안전규칙 다빼라」): 컵 치우기는 위에서 보기 단계가 없다
+    expect(TASKS["컵 치우기"]!.topLook).toBeUndefined();
     expect(TASKS["컵 치우기"]!.allow.kinds).toEqual(["go", "pick", "place"]);
     expect(TASKS["사용자에게 물어보기"]!.allow).toEqual({ kinds: ["ask", "say"], need: ["ask"] });
     expect(TASKS["컵 치우기"]!.allow.need).toEqual(["go", "pick", "place"]);
