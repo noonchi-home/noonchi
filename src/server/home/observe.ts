@@ -124,10 +124,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const bus = core.manual ? sessionBus(ctx.bus, epoch, core.manual, () => clock.now(), e => {
     void ctx.history.write.add("household", e.received_ms, e.message, {subject:e.session, data:{...e, home_id:core.twin.home.id}})
       .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
-  }, at => {
-    const input = cameraAt(at);
-    return input?.source === "video" ? input.evidence : null;
-  }) : ctx.bus;
+  }, at => core.phone?.recordingAt(at) ?? null) : ctx.bus;
   if (core.manual) core.manualTv = new ManualTv({learning:core.manual, now:() => clock.now(),
     rev:() => core.brainMirror?.rev() ?? 0, stamp:id => signals.powerStamp(id), out:() => core.out.brain});
   core.worldNode = await startWorldNode({ bus, epoch, world: core.world!, clock, log });
