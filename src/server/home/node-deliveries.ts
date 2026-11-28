@@ -1,6 +1,6 @@
 import type { Body, Bus, Envelope, NodeName, TopicName } from "../../bus/index.js";
 import type { NodeDelivery, StoredNodeDelivery } from "../../contract/node-delivery.js";
-import { observedPower } from "../../devices/power-evidence.js";
+import { observedPower } from "../../devices/index.js";
 import type { HistoryDb } from "../../brain/index.js";
 
 type Details = Pick<NodeDelivery, "message"> & Partial<NodeDelivery>;
