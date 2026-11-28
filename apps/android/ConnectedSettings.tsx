@@ -5,9 +5,10 @@ import type { ControlMode, SetupView, ThinqDevicesView } from "../../src/contrac
 import { ConnectedPlan } from "./ConnectedPlan";
 import { ConnectedRemotes } from "./ConnectedRemotes";
 import { ConnectedStations } from "./ConnectedStations";
-import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, useResource, useSettingTask, useSlide } from "./ConnectedUi";
+import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, useBackStep, useResource, useSettingTask, useSlide } from "./ConnectedUi";
 import { connectedHouse, readForHome, type ConnectedHub, type StartPosition } from "./connected-hub";
 import { viewCone } from "./plan-lines";
+import { deviceTitle } from "./ir-remotes";
 import { applianceSummary, demoSettings, listedPages, pageLabels, previousPage, type SettingsPage } from "./settings-menu";
 
 type Page = SettingsPage;
@@ -27,6 +28,9 @@ export function ConnectedSettings({ hub, setup, onSaved, onBlock, onDisconnect, 
     slide.enter();
     setPage(next);
   }
+  // 설정 쪽이 열려 있으면 폰 뒤로가기는 아래 「설정 목록으로」(또는 홈·집 관리·가전 연결)와 같다. 진행 중인 설정이 있으면 머문다
+  const back = () => { if (!page || busy) return; slide.leave(backToHome ?? backToHouse ?? (() => setPage(previousPage(page)))); };
+  useBackStep(!!page, back);
   if (page) return <Animated.View style={slide.style}>
     {page === "remotes" && <ConnectedRemotes hub={hub} home={context.home} onBlock={block}
       onBack={() => slide.leave(() => setPage(previousPage(page)))} />}
@@ -89,7 +93,7 @@ function DevicesSetting({ setup, hub, home, onSaved, onBlock }: Context & { setu
   const [sources, setSources] = useState(() => Object.fromEntries(setup.devices.map(device => [device.id, device.source.kind])));
   const task = useSettingTask(onBlock);
   return <><Copy>트윈 가전에서 가상 신호를 사용할 기기를 골라 주세요.</Copy>
-    {setup.devices.map(device => <Choice key={device.id} title={`${device.roomLabel} · ${device.label}`}
+    {setup.devices.map(device => <Choice key={device.id} title={deviceTitle(device)}
       value={sources[device.id] === "virtual" ? "가상 신호" : "신호 없음"} selected={sources[device.id] === "virtual"}
       disabled={task.busy} onPress={() => setSources(previous => ({
         ...previous, [device.id]: previous[device.id] === "virtual" ? "none" : "virtual",
