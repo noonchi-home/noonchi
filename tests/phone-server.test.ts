@@ -475,6 +475,28 @@ describe("폰 판본(hello)과 옛 탭", () => {
     await vi.waitFor(()=>expect(poses.at(-1)?.quality).toBe("unavailable"));
   });
 
+  it("먼저 자세를 보낸 연결(앱 화면 · 이전 탭)이 열려 있어도 새 탭에서 「여기서 시작」을 누르면 그 탭이 위치 맞춤을 맡는다. 앞 연결의 자세는 더 받지 않는다", async () => {
+    const poses: import("../src/contract/phone.js").NavigationPose[] = [];
+    const { phone, base } = await protoSetup((p) => poses.push(p));
+    const pose = { position: [0, 1.5, 0], orientation: [0, 0, 0, 1] };
+    const old = await tab(base);
+    old.ws.send(JSON.stringify({ type: "hello", protocol: PHONE_PROTOCOL }));
+    old.ws.send(JSON.stringify({ type: "pose", epoch: "app", ...pose, captured_at: Date.now(), tracking: "ok" }));
+    await wait(200);
+    const chrome = await tab(base);
+    const send = (m: unknown) => chrome.ws.send(JSON.stringify(m));
+    send({ type: "hello", protocol: PHONE_PROTOCOL });
+    send({ type: "start", epoch: "chrome", ...pose, fixed: true });
+    await vi.waitFor(() => expect(phone.syncState()).toMatchObject({ started: true, aligned: true }));
+    send({ type: "pose", epoch: "chrome", ...pose, captured_at: Date.now(), tracking: "ok" });
+    await vi.waitFor(() => expect(poses.at(-1)?.quality).toBe("usable"));
+    const seen = poses.length;
+    old.ws.send(JSON.stringify({ type: "pose", epoch: "app", position: [3, 1.5, 3], orientation: [0, 0, 0, 1], captured_at: Date.now(), tracking: "ok" }));
+    await wait(200);
+    expect(poses.length).toBe(seen);
+    expect(phone.syncState()).toMatchObject({ started: true, aligned: true });
+  });
+
   const answers = (ws: WebSocket) => {
     ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", step: "plan:pam-1:2", choice: "done" }));
     ws.send(JSON.stringify({ type: "say", text: "완료", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } }));

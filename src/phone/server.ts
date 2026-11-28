@@ -444,7 +444,11 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
         if(ok(ws) && origin && navSources.get(ws)===origin && Number.isFinite(navAt)) invalidate();
         return;
       }
-      if(ok(ws) && origin && (type==="start" || type==="pose") && navSources.get(ws)!==origin){
+      // 「여기서 시작」을 누른 연결이 위치 맞춤을 맡는다: 앞서 자세를 보낸 연결(앱 화면 · 이전 탭)이 열려 있어도 그 연결의 자세는 더 받지 않는다.
+      // 자세만으로는 맡은 연결이 없을 때만 맡는다(한 폰이 연결을 여럿 열어도 새 탭의 시작이 버려지지 않게)
+      if(ok(ws) && origin && type==="start" && (navSources.size!==1 || navSources.get(ws)!==origin)){
+        navSources.clear();navSources.set(ws,origin);invalidate();
+      } else if(ok(ws) && origin && type==="pose" && navSources.get(ws)!==origin && (!navSources.size || navSources.has(ws))){
         navSources.set(ws,origin);invalidate();
       }
       if(type==="reset" && navSources.get(ws)===origin){navSources.delete(ws);invalidate();}
