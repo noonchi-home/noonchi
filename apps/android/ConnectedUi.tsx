@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Pressable, StyleSheet, View, useWindowDimensions, type KeyboardTypeOptions, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Pressable, StyleSheet, View, useWindowDimensions, type KeyboardTypeOptions, type NativeEventSubscription, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { backStack } from "./back-steps";
 import { Text, TextInput } from "./AppText";
 import { font } from "./fonts";
 import { pressMotion, pulseMotion, reduceMotionStore, savedMotion, slideMotion } from "./motion";
@@ -115,6 +116,27 @@ export function Pulse({ children }: { children: string }) {
 }
 
 export type Slide = ReturnType<typeof useSlide>;
+
+const backSteps = backStack();
+let backListener: NativeEventSubscription | null = null;
+/**
+ * 하위 화면이 열려 있는 동안(active) 폰 뒤로가기를 onBack(앞 화면으로)으로 보낸다. 가장 나중에 열린 화면이 먼저 받는다.
+ * 열린 화면이 없으면 듣지 않아 맨 위 화면에서는 Android 기본 동작이다.
+ */
+export function useBackStep(active: boolean, onBack: () => void): void {
+  const run = useRef(onBack);
+  run.current = onBack;
+  useEffect(() => {
+    if (!active) return;
+    const close = backSteps.push(() => run.current());
+    // 쌓인 화면이 생길 때 듣기 시작한다: 그때 가장 나중에 붙은 듣기라 다른 화면의 뒤로가기 처리보다 먼저 받는다
+    backListener ??= BackHandler.addEventListener("hardwareBackPress", () => backSteps.handle());
+    return () => {
+      close();
+      if (!backSteps.size()) { backListener?.remove(); backListener = null; }
+    };
+  }, [active]);
+}
 
 /** useSlide가 움직이는 쪽 하나. */
 export function SlidePage({ slide, children }: { slide: Slide; children: ReactNode }) {

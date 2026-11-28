@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { pressMotion, pulseMotion, reduceMotionStore, savedMotion, slideMotion } from "./motion.ts";
+import { launchMotion, pressMotion, pulseMotion, reduceMotionStore, savedMotion, slideMotion } from "./motion.ts";
 
 const source = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -134,4 +134,20 @@ test("no app code vibrates", () => {
   const code = readdirSync(new URL(".", import.meta.url)).filter(name => /\.tsx?$/.test(name) && !name.endsWith(".test.ts"));
   assert(code.includes("ConnectedUi.tsx"));
   for (const name of code) assert.doesNotMatch(source(name), /Vibration|Haptics|vibrate/, name);
+});
+
+test("the loading mascot rises like the web launch hero: from 53% of its height lower to its place in 600 ms on cubic-bezier(0.22, 1, 0.36, 1), and with reduce motion it does not move", () => {
+  // 웹 phone-launch-hero__mascot: translateY(100%) → translateY(47%), 600ms cubic-bezier(0.22, 1, 0.36, 1)
+  assert.deepEqual(launchMotion(false), { fromRatio: 0.53, ms: 600, bezier: [0.22, 1, 0.36, 1] });
+  assert.deepEqual(launchMotion(true), { fromRatio: 0, ms: 0, bezier: [0.22, 1, 0.36, 1] });
+});
+
+test("the app loading screen animates only the mascot with the shared reduce motion value, and has no vibration", () => {
+  const app = source("App.tsx");
+  const body = app.slice(app.indexOf("function Loading("), app.indexOf("\n}\n", app.indexOf("function Loading(")));
+  assert.match(body, /const motion = launchMotion\(useReduceMotion\(\)\);/);
+  assert.match(body, /Easing\.bezier\(\.\.\.motion\.bezier\)/);
+  assert.match(body, /<Animated\.Image source=\{mascot\}/);
+  assert.match(body, /translateY: rise\.interpolate\(\{ inputRange: \[0, 1\], outputRange: \[motion\.fromRatio \* body\.height, 0\] \}\)/);
+  assert.doesNotMatch(app, /Vibration|Haptics/);
 });

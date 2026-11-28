@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { listedPages, pageLabels, previousPage } from "./settings-menu.ts";
+import { remoteParent } from "./ir-remotes.ts";
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -51,4 +52,21 @@ test("시험 쏘기·리모컨 지우기·단추 지우기는 확인 창 뒤에�
   assert.match(screen, /Alert\.alert\("리모컨을 지울까요\?", "배운 단추도 모두 지워져요\.", \[[^\]]*onPress: \(\) => void task\.run\(async \(\) => \{\s*setView\(await deleteRemote\(/);
   assert.match(screen, /Alert\.alert\(button\.label, undefined, \[[^\]]*text: "지우기", style: "destructive", onPress: \(\) => void task\.run\(async \(\) => \{ setView\(await deleteButton\(/);
   for (const name of ["testButton", "deleteRemote", "deleteButton"]) assert.equal(screen.match(new RegExp(`\\b${name}\\(`, "g"))?.length, 1, name);
+});
+
+test("the screen before a remote's learn or edit screen is that remote; the port, add and remote screens go back to the list", () => {
+  assert.deepEqual(remoteParent({ kind: "learn", id: "r1" }), { kind: "remote", id: "r1" });
+  assert.deepEqual(remoteParent({ kind: "edit", id: "r1" }), { kind: "remote", id: "r1" });
+  for (const inner of [{ kind: "port" }, { kind: "add" }, { kind: "remote", id: "r1" }] as const) assert.equal(remoteParent(inner), undefined);
+});
+
+test("a saved remote opens again to change its name and device (saved with its id), and the learn and edit screens have 「이전」 to the remote", () => {
+  const screen = read("./ConnectedRemotes.tsx");
+  assert.match(screen, /<Action title="이름·가전 바꾸기"[^>]*onPress=\{onEdit\}/);
+  assert.match(screen, /inner\.kind === "edit" \? <RemoteAdder \{\.\.\.shared\} editing=\{remote\}/);
+  assert.match(screen, /saveRemote\(hub, home, label\.trim\(\), device, editing\?\.id\)/);
+  assert.match(screen, /useState\(editing\?\.label \?\? ""\)/);
+  assert.match(screen, /useState<string \| undefined>\(editing\?\.device\)/);
+  assert.match(screen, /<Action title="이전" secondary disabled=\{busy\} onPress=\{toParent\} \/>/);
+  assert.match(screen, /remoteParent\(inner\)/);
 });

@@ -7,6 +7,18 @@ import type {
 } from "../../src/contract/ir";
 import type { ConnectedHub } from "./connected-hub";
 
+/** 리모컨 화면 안쪽: 포트 고르기 · 리모컨 추가 · 리모컨(단추) · 단추 배우기 · 이름·가전 바꾸기. */
+export type RemoteInner = { kind: "port" } | { kind: "add" } | { kind: "remote"; id: string } | { kind: "learn"; id: string } | { kind: "edit"; id: string };
+/** 안쪽 화면의 앞 화면(뒤로가기 · 「이전」): 배우기 · 바꾸기 → 그 리모컨, 그 밖 → 리모컨 목록(undefined). */
+export function remoteParent(inner: RemoteInner): RemoteInner | undefined {
+  return inner.kind === "learn" || inner.kind === "edit" ? { kind: "remote", id: inner.id } : undefined;
+}
+
+/** 가전 줄 글: 허브 이름(label)에 방 이름이 이미 들어 있으면(「거실·복도 에어컨」) 이름만, 아니면 「방 · 이름」. */
+export function deviceTitle(device: { label: string; roomLabel: string }): string {
+  return !device.roomLabel || device.label.includes(device.roomLabel) ? device.label : `${device.roomLabel} · ${device.label}`;
+}
+
 export const PATHS: typeof IR_PATHS = {
   view: "/api/setup/ir",
   ports: "/api/setup/ir/ports",

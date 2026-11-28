@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Alert, AppState, Image, Linking, Pressable, StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Animated, AppState, Easing, Image, Linking, Pressable, StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import ConnectedHome from "./ConnectedHome";
@@ -11,6 +11,8 @@ import { FontsMissing, Text } from "./AppText";
 import { font } from "./fonts";
 import { useAppFonts } from "./dev-fonts";
 import { launchLayout } from "./launch-layout";
+import { launchMotion } from "./motion";
+import { useReduceMotion } from "./ConnectedUi";
 import { ScreenBoundary } from "./screen-boundary";
 import { clientErrorReport, reportClientError } from "./client-error";
 import { createConnectedHub } from "./connected-hub";
@@ -38,12 +40,21 @@ function Loading() {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const { width, height } = size ?? window;
   const { wordmark, mascot: body } = launchLayout(width, height, insets.top);
+  // 웹 첫 실행 화면처럼 마스코트가 아래에서 올라온다(동작 줄이기면 제자리)
+  const motion = launchMotion(useReduceMotion());
+  const [rise] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const run = Animated.timing(rise, { toValue: 1, duration: motion.ms, easing: Easing.bezier(...motion.bezier), useNativeDriver: true });
+    run.start();
+    return () => run.stop();
+  }, [rise, motion]);
   return <View style={styles.launch} onLayout={({ nativeEvent: { layout } }) => {
     if (layout.width !== size?.width || layout.height !== size?.height) setSize({ width: layout.width, height: layout.height });
   }}>
     <StatusBar barStyle="light-content" />
     <View style={[styles.launchMark, { left: wordmark.left, top: wordmark.top }]}><BrandWordmark width={wordmark.width} /></View>
-    <Image source={mascot} accessible={false} resizeMode="contain" style={[styles.mascot, body]} />
+    <Animated.Image source={mascot} accessible={false} resizeMode="contain" style={[styles.mascot, body,
+      { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motion.fromRatio * body.height, 0] }) }] }]} />
   </View>;
 }
 
