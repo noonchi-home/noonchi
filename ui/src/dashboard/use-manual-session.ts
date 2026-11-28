@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { api } from "../lib/api";
-import { deliveriesThrough, sessionTimeline, START } from "./manual-timeline";
+import { deliveriesThrough, historyAt, sessionTimeline, START } from "./manual-timeline";
 import { WORDS } from "./words";
 
 const BASE = "/api/manual-learning";
@@ -62,19 +62,23 @@ export function useManualSession(enabled: boolean, connection: number) {
   const point = points[index] ?? START;
   const latestSeq = latest?.seq;
   const session = latest?.session;
+  const {seq, captureMs} = useMemo(() => key === null ? {seq:point.seq,captureMs:undefined}
+    : historyAt(latest?.entries ?? [],point,seekKey === point.key), [key, latest, point, seekKey]);
   useEffect(() => {
     let active = true;
-    if (session && point.seq !== latestSeq) {
-      void api<ManualSnapshot>(BASE + "?seq=" + point.seq).then(r => {
+    if (session && seq !== latestSeq) {
+      void api<ManualSnapshot>(BASE + "?seq=" + seq).then(r => {
         if (!active) return;
         if (r.ok && r.json?.session === session) setPast(r.json);
         else setError(WORDS.manual.unavailable);
       }).catch(() => { if (active) setError(WORDS.manual.unavailable); });
     }
     return () => { active = false; };
-  }, [point.seq, latestSeq, session]);
-  const shown = point.seq === latestSeq ? latest : past?.session === session && past?.seq === point.seq ? past : null;
+  }, [seq, latestSeq, session]);
+  const shown = seq === latestSeq ? latest : past?.session === session && past?.seq === seq ? past : null;
   const through = useMemo(() => deliveriesThrough(events, point), [events, point]);
+  const stateDeliveries = useMemo(() => captureMs === undefined ? through
+    : through.filter(e => e.seq <= seq && e.received_ms <= captureMs), [through, seq, captureMs]);
   const next = points[index + 1];
   useEffect(() => {
     if (!playing || clock.current.started === null) return;
@@ -113,6 +117,6 @@ export function useManualSession(enabled: boolean, connection: number) {
     } catch { setError(WORDS.manual.reflectError); }
     finally { busy.current = false; setSending(false); }
   }, [latest, key]);
-  return { latest, shown, point, through, index, count: points.length, live: key === null, playing, sending, error,
+  return { latest, shown, point, through, stateDeliveries, index, count: points.length, live: key === null, playing, sending, error,
     reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

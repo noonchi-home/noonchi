@@ -191,7 +191,7 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
 export function ManualSessionPane({ session }: { session: SessionController }) {
   const [dialog, setDialog] = useState<"person"|"robot"|"details"|null>(null);
   const s = session.shown;
-  const deliveries = session.through;
+  const deliveries = session.stateDeliveries;
   const robot = lastWhere(deliveries, e => e.robot_state !== undefined);
   const goal = lastWhere(deliveries, e => e.goal !== undefined)?.goal;
   const latestReceipt = s && lastWhere(s.entries, e => !!e.receipt)?.receipt;
@@ -199,7 +199,7 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   const command = lastWhere(deliveries, e => e.topic === "/act/phone_changes" && !!e.step_id && e.task_id === (robot?.step?.plan_id ?? latestReceipt?.planId));
   const raw = s && lastWhere(s.entries, e => !!e.observation)?.observation;
   const decision = s?.runtime.decision;
-  const robotState = robot?.robot_state ? WORDS.system.robot[robot.robot_state] : session.point.seq === 0 ? W.idle : W.waitingRobot;
+  const robotState = robot?.robot_state ? WORDS.system.robot[robot.robot_state] : s?.seq === 0 ? W.idle : W.waitingRobot;
   return <div className="grid h-full content-start gap-3 overflow-y-auto p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><ItemTitle>{raw?.scene ?? W.start}</ItemTitle>{s && <p>{W.versions(s.versions.fsm,s.versions.policy)}</p>}</div>
@@ -210,7 +210,7 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
       <Button key={kind} variant="outline" className="h-auto flex-col" onClick={() => setDialog(kind)} disabled={!s}>
         <span>{W[kind]}</span><span>{kind === "robot" ? robotState : s?.runtime.current ? W.states[s.runtime.current] : s ? W.empty : W.loading}</span>
       </Button>)}</div>
-    <NodeBus event={lastWhere(deliveries, e => positions.has(e.from) && positions.has(e.to))} />
+    <NodeBus event={lastWhere(session.through, e => positions.has(e.from) && positions.has(e.to))} />
     <Item variant="outline" size="decision" aria-label={W.decision}><ItemContent className="grid gap-1"><span>{W.decision}</span><ItemTitle>{decision ? W.actions[decision.action] : W.idle}</ItemTitle>
       {decision && <p>{decision.reason}</p>}{raw && <p>{evidenceLabel(raw)}</p>}
       {s?.runtime.timer && <p>{W.timer} · {new Date(s.runtime.timer.dueMs).toLocaleTimeString()}</p>}</ItemContent></Item>
