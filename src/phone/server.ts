@@ -74,6 +74,7 @@ export function engineHeader(header: FrameHeader, video: boolean): FrameHeader {
 export interface PhoneServerOptions {
   recordVideoEvidence?: boolean;
   onReady?: (ready: boolean) => void;
+  onCommandSent?: (id: string, step: string) => void;
   onEye: (eye: EyeEvent) => void;
   onNavigationPose?: (p:import("../contract/phone.js").NavigationPose)=>void;
   /** 카메라 프레임·사진을 받을 곳. 없으면 바이너리 메시지를 무시한다. */
@@ -350,7 +351,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const invalidate=()=>{
     navGen++;navAt=-Infinity;
     opts.onNavigationPose?.({quality:"unavailable",position:null,pose_gen:navGen,observed_ms:Date.now()});
-    if(current?.guide) for(const client of wss.clients) if(ok(client)) reply(client,wire(current,false,client));
+    if(current?.guide) for(const client of wss.clients) if(ok(client)) sendCommand(client,current,false);
   };
   const wire = (c: PlannedCommand, speak = c.speak, client?:WebSocket): PhoneCommand => {
     const ar = c.target ? session.toAr(c.target.position) : null;
@@ -362,10 +363,16 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     const look = c.target?.look ? session.toAr(c.target.look) : null;
     return { ...command, vision, ...(guide===undefined?{}:{guide:wireGuide}), target: c.target && ar ? { id: c.target.id, label: c.target.label, ar, ...(look ? { look } : {}) } : null, speak };
   };
+  const sendCommand = (ws: WebSocket, cmd: PlannedCommand, speak: boolean) => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const message = wire(cmd, speak, ws);
+    if (!opts.onCommandSent) { reply(ws, message); return; }
+    ws.send(JSON.stringify(message), error => { if (!error) opts.onCommandSent?.(cmd.id, cmd.step); });
+  };
   /** 맞춤이 바뀌었으면(moved: 맞춘 변환이 움직였어도) 지금 명령을 새 대상 자리로 다시 보낸다. */
   const resendIf = (wasAligned: boolean, moved = false) => {
     if (!current || (session.aligned === wasAligned && !(moved && session.aligned))) return;
-    for (const ws of wss.clients) if (ok(ws)) reply(ws,wire(current,false,ws));
+    for (const ws of wss.clients) if (ok(ws)) sendCommand(ws,current,false);
   };
   /** 위치 맞춤 상태가 바뀌면 붙은 폰 모두에 상태를 보낸다. */
   const broadcastStatus = () => {
@@ -405,7 +412,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       phase.set(ws, "ok");
       notifyReady();
       if (was === "old") reply(ws, { type: "command_clear", id: REFRESH_COMMAND.id });
-      reply(ws, current ? wire(current, false, ws) : { type: "command_clear" });
+      if (current) sendCommand(ws, current, false);
+      else reply(ws, { type: "command_clear" });
       // 지금 승인 대기 목록도 보낸다(새로 연 폰도 이미 대기 중인 질문을 보고 답한다)
       if (opts.pending) reply(ws, { type: "reply", text: "", pending: opts.pending() } satisfies PhoneTalkReply);
     };
@@ -546,7 +554,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     command(msg) {
       if (msg.type === "command") current = msg;
       else if (msg.id === undefined || msg.id === current?.id) current = null;
-      for (const ws of wss.clients) if (ok(ws)) reply(ws, msg.type==="command"?wire(msg,msg.speak,ws):msg);
+      for (const ws of wss.clients) if (ok(ws)) {
+        if (msg.type === "command") sendCommand(ws, msg, msg.speak);
+        else reply(ws, msg);
+      }
     },
     async listen(port, host) {
       const addr = await listenRetry(server, port, host, { log });

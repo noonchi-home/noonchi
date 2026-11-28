@@ -28,6 +28,12 @@ export function brainRoutes({ route, opts, hub }: RouteKit): void {
     return v;
   };
   // since가 없으면 최근 limit줄, 있으면 since부터 limit줄(둘 다 시각 순)
+  route("GET", /^\/api\/manual-learning\/bus$/, async (_req, url) => {
+    if (!opts.nodeDeliveries) throw new HttpError(404, "활성 학습 세션이 없습니다.");
+    const seq = msParam(url, "seq"), afterId = msParam(url, "afterId") ?? 0;
+    if ((seq !== undefined && !Number.isSafeInteger(seq)) || !Number.isSafeInteger(afterId)) throw new HttpError(400, "기록 번호는 정수여야 합니다.");
+    return { events: opts.nodeDeliveries({seq, afterId, atMs:msParam(url,"atMs"), limit:limitParam(url,200,1000)}) };
+  });
   route("GET", /^\/api\/history$/, async (_req, url) => {
     const db = requireHistory();
     const kinds = (url.searchParams.get("kinds") ?? "").split(",").map((k) => k.trim()).filter(Boolean);

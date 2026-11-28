@@ -118,6 +118,7 @@ export interface AppOptions {
   /** 기록 DB(src/brain/history/db.ts). 있으면 GET /api/history·/api/history/day/{날짜}·/api/decisions. */
   history?: HistoryDb;
   manual?: import("../brain/index.js").ManualLearning;
+  nodeDeliveries?: (q: import("./home/node-deliveries.js").DeliveryQuery) => import("../contract/node-delivery.js").StoredNodeDelivery[];
   /** 그날 반성(src/brain/history/reflect.ts). 있으면 POST /api/reflection/run. */
   reflect?: (day: string) => Promise<ReflectResult>;
   /** 시스템 날짜 상태(GET /api/day, 접속 때 {type:"day"}). */

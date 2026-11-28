@@ -146,6 +146,8 @@ const DEVICE_KEY_SET: ReadonlySet<string> = new Set(DEVICE_KEYS);
 const deviceChange = z.strictObject({
   id, state: z.custom<DeviceState>((v) => isObj(v) && onlyKeys(v, DEVICE_KEY_SET) && typeof v.id === "string" && typeof v.online === "boolean" && isObj(v.twin) && isObj(v.matter) && typeof v.updatedAt === "string"),
   note: z.strictObject({ initial: z.boolean().optional(), label: z.string().optional(), kind: z.string().optional(),
+    source: z.enum(["thinq","relay","camera","video","light_sensor","twin","unknown"]).optional(),
+    power_actor: z.enum(["resident","agent","unknown"]).optional(),
     power: z.strictObject({power:z.enum(["on","off"]).nullable(),generation:rev,command_id:id.nullable()}).optional() }),
 });
 /** /brain/goal·/brain/goal_changes: 미리 세운 목표 하나. 계획 보기는 실행 추적이 타입으로 만든 객체라 깊이 보지 않는다(최상위 id·steps만). */
@@ -284,7 +286,7 @@ function offerBody<O extends "grant"|"offer">(op:O) {
   const fields = {...offerFields,op:z.literal(op)};
   return z.discriminatedUnion("kind",[
     z.strictObject({...fields,kind:z.literal("visit"),note:z.string().min(1).max(120).optional()}),
-    z.strictObject({...fields,kind:z.enum(["tv_off","tv_on"])}),
+    z.strictObject({...fields,kind:z.enum(["tv_off","tv_on"]), source:z.literal("manual_fsm").optional()}),
     z.strictObject({...fields,kind:z.literal("choose_station"),candidates:z.array(id).min(2),direction:z.string(),visited:z.array(id)}),
   ]);
 }
@@ -292,7 +294,7 @@ const goalIntent = z.union([offerBody("offer"),z.strictObject({op:z.literal("wit
 const managerDirective = z.union([offerBody("grant"),z.strictObject({op:z.literal("revoke"),id,rev})]);
 const resultFields = {id,at_ms:at,target_id:id,evidence_rev:rev};
 const directiveResult = z.discriminatedUnion("outcome",[
-  z.strictObject({...resultFields,outcome:z.enum(["arrived","selected","cancelled","failed","unknown"])}),
+  z.strictObject({...resultFields,outcome:z.enum(["arrived","selected","cancelled","failed","unknown","already_set"])}),
   z.strictObject({...resultFields,outcome:z.literal("applied"),command_id:id,expected_power:z.enum(["on","off"])}),
 ]);
 export type TopicBodiesSame = [
@@ -363,6 +365,8 @@ export const TOPICS = {
   "/perception/localize": {qos:{kind:"reliable"}, body:photoRequest, key:by("frame_id"), order:null, from:["perception"]},
   "/perception/localized": {qos:{kind:"reliable"}, body:localized, key:by("frame_id"), order:null, from:["localize"]},
   "/goal/intent": { qos:{kind:"reliable"}, body:goalIntent, key:one, order:null, from:["goal"] },
+  "/goal/tv_evidence": { qos:{kind:"reliable"}, body:z.strictObject({ device_id:id, signal:z.enum(["watching","viewer_left","viewing_area_empty","viewer_present"]), observed_ms:at, rev }), key:by("device_id"), order:null, from:["goal"] },
+  "/brain/tv_intent": { qos:{kind:"reliable"}, body:goalIntent, key:one, order:null, from:["brain"] },
   "/manager/directive": { qos:{kind:"reliable"}, body:managerDirective, key:one, order:null, from:["manager"] },
   "/act/directive_result": { qos:{kind:"reliable"}, body:directiveResult, key:one, order:null, from:["act"] },
   "/brain/person": { qos: { kind: "state" }, body: personState, key: one, order: "stamp", from: ["brain"] },
@@ -430,6 +434,7 @@ export const TOPICS = {
   "/act/progress_result": { qos: { kind: "reliable" }, body: progressResult, key: by("req"), order: null, from: ["act"] },
   "/phone/heard": { qos: { kind: "reliable" }, body: heard, key: one, order: "observed_ms", from: ["phone"] },
   "/phone/say": { qos: { kind: "reliable" }, body: z.strictObject({ text: z.string(), grade: z.literal("safety").optional() }), key: one, order: null, from: ["act", "brain"] },
+  "/phone/command_sent": { qos: { kind: "reliable" }, body: z.strictObject({ plan_id:id, step:id, at_ms:at }), key: one, order: null, from: ["phone"] },
   "/phone/link": { qos: { kind: "state" }, body: z.strictObject({ ready: z.boolean() }), key: one, order: "stamp", from: ["phone"] },
   "/device/command": { qos: { kind: "reliable" }, body: z.looseObject({ command_id: z.string().min(1), deadline_ms: z.number().finite() }), key: by("command_id"), order: null, from: ["act", "phone"] },
   "/device/result": { qos: { kind: "reliable" }, body: z.looseObject({ command_id: z.string().min(1), status: z.enum(["done", "failed", "expired", "unknown"]) }), key: by("command_id"), order: null, from: ["devices"] },

@@ -120,6 +120,9 @@ export class HomeCore {
   /** 하루 마치기 중(판단·습관 방문을 멈춘다). */
   finishing = false;
   tvWatch?: import("../../goal/index.js").TvWatch;
+  tvPower?: import("./tv-power-wire.js").TvPowerWire;
+  tvPowerActor?: (device: string) => "resident" | "unknown";
+  manualTv?: import("./manual-tv.js").ManualTv;
   goalFacts: import("../../goal/index.js").TriggerFacts | null = null;
   checkingVisit: (import("../../goal/index.js").CheckingVisit & {cup:string;surface:string}) | null = null;
   managerNode: BusNode | null = null;

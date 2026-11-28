@@ -68,6 +68,9 @@ export function machineWrites(db: HistoryDb, memo: RecordMemo = newRecordMemo())
     "/act/directive_result": (b) => {
       if(b.outcome==="applied" && b.command_id && b.expected_power) db.add("household",Number(b.at_ms),"TV 전원 확인",{subject:String(b.target_id),data:{event:"power_confirm",power:b.expected_power,command_id:b.command_id}});
     },
+    "/phone/command_sent": (b) => db.add("household", Number(b.at_ms), "폰 연결에 명령 전송", {
+      subject: String(b.plan_id), data: { event: "phone_command_sent", step: b.step },
+    }),
     "/act/phone_changes": (b,stamp) => {
       const cmd=b.cmd as import("../contract/phone.js").PlannedCommand|undefined;
       if(!cmd || cmd.type!=="command" || !["go","pick","place"].includes(cmd.kind??"") || !cmd.target) return;

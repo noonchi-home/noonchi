@@ -59,7 +59,9 @@ export function stationDirectives(core:TrackCore) {
       if (!runner || !live()) return false;
       const power=job.kind==="tv_on" ? "on" : "off";
       const result=await runner.run(power==="on" ? "turn_on" : "turn_off",job.target_id,{},live,job.id,power==="off" ? "tv_rule" : undefined);
-      return result.ok && !result.unverified && typeof result.state==="object" && result.state?.power===power;
+      if (result.unverified) return "unknown";
+      if (result.data === "already_set") return "already_set";
+      return result.ok && typeof result.state==="object" && result.state?.power===power;
     },
     choose:(job,signal)=>port?.choose?.(job,signal) ?? Promise.resolve(null),
     result:r=>port?.result(r),
@@ -75,7 +77,7 @@ interface DirectivePort {
   shown?(id:string):import("../../contract/phone.js").PlannedCommand|null;
   clear(id:string):void;
   choose?(job:Extract<HouseholdOffer,{kind:"choose_station"}>,signal:AbortSignal):Promise<string|null>;
-  tv?(job:HouseholdOffer,live:()=>boolean):Promise<boolean>;
+  tv?(job:HouseholdOffer,live:()=>boolean):Promise<boolean | "unknown" | "already_set">;
   result(result:DirectiveResult):void;
 }
 
@@ -119,6 +121,7 @@ export class DirectiveRunner {
     } else if ((message.kind==="tv_on" || message.kind==="tv_off") && this.port.tv) {
       const live=()=>this.active.has(message.id) && !this.interruption(message);
       void this.port.tv(message,live).then(ok=>{
+        if (ok === "unknown" || ok === "already_set") return this.finish(message,ok);
         if (!ok || !live()) return this.finish(message,"failed");
         if (!this.active.delete(message.id)) return;
         this.finished.add(message.id);

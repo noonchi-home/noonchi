@@ -1,0 +1,99 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BusNode, MemoryBus, Outbox, VirtualClock } from "../src/bus/index.js";
+import type { PowerStamp } from "../src/contract/devices.js";
+import type { ToolResult } from "../src/agent/index.js";
+import { settle } from "../src/record/replay.js";
+import { TvPowerWire } from "../src/server/home/tv-power-wire.js";
+import type { StoredNodeDelivery } from "../src/contract/node-delivery.js";
+import { deliveries, sessionBus } from "../src/server/home/node-deliveries.js";
+import { HistoryDb } from "../src/brain/history/db.js";
+
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of cleanup.splice(0)) await close(); });
+
+async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noReply?: boolean } = {}) {
+  const db = HistoryDb.open(":memory:");
+  const epoch = {boot:"one", home:"house#1"};
+  const clock = new VirtualClock(10);
+  const log = () => {};
+  const raw = new MemoryBus({clock, warn:log});
+  const session = {session:"private-test", cursor:1};
+  const bus = sessionBus(raw, epoch, session, () => clock.now(), event =>
+    db.add("household", event.received_ms, event.message, {subject:session.session, data:{...event, home_id:"house"}}));
+  const act = new BusNode({name:"act", bus, clock, epoch, log});
+  const devices = new BusNode({name:"devices", bus, clock, epoch, log});
+  const out = new Outbox(act, {clock, log});
+  const wire = new TvPowerWire(clock, () => out);
+  let power: PowerStamp = {power:opts.initial ?? "on", generation:3, command_id:null};
+  const run = vi.fn(async (_tool: string, _device: string, _args: Record<string,unknown>, _live:()=>boolean, id?:string): Promise<ToolResult> => {
+    if (opts.result) return opts.result;
+    power = {power:"off", generation:3, command_id:id ?? null};
+    return {ok:true, state:{power:"off"}};
+  });
+  wire.listenAct(act);
+  if (!opts.noReply) wire.listenDevices(devices, new Outbox(devices, {clock, log}), {run}, () => power);
+  const nodes = [act, devices];
+  for (const n of nodes) { await n.prepare(); n.start(); }
+  cleanup.push(async () => { wire.close(); for (const n of nodes) await n.stop(); await raw.close(); db.close(); });
+  const read = (q: {seq?:number; atMs?:number; afterId?:number; limit?:number} = {}): StoredNodeDelivery[] =>
+    deliveries(db, session.session, "house", {afterId:0, limit:50, ...q});
+  return {raw, nodes, wire, run, act, clock, out, read, session, devices};
+}
+
+describe("TV power command on the node bus", () => {
+  it("correlates actual device receipt, result and duplicate delivery with one operation", async () => {
+    const h = await house();
+    const request = h.wire.request("tv","turn_off","choice",() => true);
+    await settle(h.raw, h.nodes);
+    expect(await request).toMatchObject({ok:true, state:{power:"off"}});
+    const rows = h.read();
+    expect(rows.map(e => [e.from,e.to,e.topic,e.status,e.device_id,e.command_id])).toEqual([
+      ["act","devices","/device/command","requested","tv","choice"],
+      ["devices","act","/device/result","done","tv","choice"],
+    ]);
+    expect(rows.some(e => e.status === "confirmed")).toBe(false);
+    expect(h.read({seq:0})).toEqual([]);
+    expect(h.read({atMs:9})).toEqual([]);
+    expect(h.read({afterId:rows[0]!.id})).toEqual([rows[1]]);
+    h.clock.set(11);
+    h.session.cursor = 2;
+    await h.act.publish("/device/command",{command_id:"choice", device_id:"tv", deadline_ms:12_010, tool:"turn_off"});
+    await settle(h.raw, h.nodes);
+    expect(h.run).toHaveBeenCalledTimes(1);
+    expect(h.read({seq:1,atMs:11})).toEqual(rows);
+    expect(h.read({seq:2,atMs:10})).toEqual(rows);
+    expect(h.read().at(-1)?.status).toBe("done");
+  });
+
+  it.each([
+    [{initial:"off" as const}, "done", "already_set", 0],
+    [{result:{ok:false,error:"disconnected"}}, "failed", "requested", 1],
+    [{result:{ok:true,unverified:true as const}}, "unknown", "requested", 1],
+    [{result:{ok:true,state:{power:"off"}}}, "unknown", "requested", 1],
+  ])("preserves ACK, no-op and unavailable confirmation separately", async (options, status, disposition, calls) => {
+    const h = await house(options);
+    const request = h.wire.request("tv","turn_off","choice",() => true);
+    await settle(h.raw, h.nodes);
+    expect(h.read().at(-1)).toMatchObject({topic:"/device/result",status,disposition});
+    expect(h.run).toHaveBeenCalledTimes(calls);
+    const response = await request;
+    if (disposition === "already_set") expect(response.data).toBe("already_set");
+    else expect(response).toMatchObject({ok:false, ...(status === "unknown" ? {unverified:true} : {})});
+  });
+
+  it("drops revoked work at the receiver, and times out without inventing a reply", async () => {
+    const h = await house();
+    let live = true;
+    const request = h.wire.request("tv","turn_off","cancelled",() => live);
+    live = false;
+    await settle(h.raw, h.nodes);
+    expect((await request).ok).toBe(false);
+    expect(h.run).not.toHaveBeenCalled();
+    expect(h.read().at(-1)).toMatchObject({status:"failed",disposition:"not_sent"});
+    const disconnected = await house({noReply:true});
+    const missing = disconnected.wire.request("tv","turn_off","no-receiver",() => true);
+    await disconnected.clock.advanceTo(12_010);
+    expect(await missing).toMatchObject({ok:false,unverified:true});
+    expect(disconnected.read()).toEqual([]);
+  });
+});
