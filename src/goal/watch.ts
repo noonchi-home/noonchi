@@ -345,7 +345,8 @@ export class GoalWatch {
     const outside = !!(evidence?.outsideZones || (evidence?.zone && evidence.zone !== meal.zone));
     const found = person.visible && person.count === 1 && evidence?.count === 1 && (outside || evidence.watching);
     const left = !person.visible || outside;
-    if (held && left) return this.drop("took");
+    // 세운 목표(armed)는 내려놓음이 확인될 때까지 기다린다: 컵을 내려놓고 바로 일어난 첫 사진은 아직 손에 있음이다. 진짜 들고 나가면 컵이 사라져 위에서 took
+    if (held && left && v.status !== "armed") return this.drop("took");
     // 확인 중 식탁 구역의 한 사람이 그 컵을 다시 들면 컵 사용을 이어 간다(돌아와 다시 마심)
     if (held && v.status === "checking" && person.visible && evidence?.count === 1 && evidence.zone === meal.zone) return this.drop("resumed");
     if (held && v.checking_ms !== undefined) return this.drop("took");

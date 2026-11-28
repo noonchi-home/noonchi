@@ -185,6 +185,21 @@ describe("식탁에서 떠난 뒤 새 활동 확인", () => {
     expect(s.goals.at(-1)).toMatchObject({ status: "dropped", reason: "resumed" });
     expect(s.commands()).toHaveLength(0);
   });
+  it("컵을 든 채 마시다 내려놓고 바로 일어나면 내려놓음이 보이기 전 첫 사진에서 들고 나감으로 버리지 않고, 식탁 위 컵이 보이면 확인 중이 된다", async () => {
+    const evidence = { zone: "dining" as string | null, dining: ["dining"], surfaces: ["table_1"], rev: 7, watching: false, count: 1 };
+    const s = goalSetup({ memory: AFTER_NEXT_FSM_MEMORY, objects: [cupOn({ seen: 10_000, place: "in_hand" })], over: { meal: () => evidence } });
+    s.person({ act: "drinking" });
+    s.tick();
+    await s.t.idle();
+    expect(s.t.goal()?.status).toBe("armed");
+    s.gone();
+    evidence.zone = null;
+    s.tick();
+    expect(s.t.goal()?.status).toBe("armed");
+    s.setObjects(() => [cupOn({ seen: s.clock.t, surface: "table_1" })]);
+    s.tick();
+    expect(s.goals.at(-1)).toMatchObject({ status: "checking", object: "cup_1" });
+  });
   it("확인 중 판단이 임시 상태(~walking)를 답하면 다른 활동 확인이 아니고, TV 보는 중이면 다른 활동이다", async () => {
     const { s, evidence } = await setup();
     s.person({});
