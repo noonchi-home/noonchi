@@ -11,9 +11,10 @@ import { RW } from "./reflection-words";
 
 const LINE: Record<PaneTone, LineTone> = { current: "routeAheadEdge", candidate: "routeCore", adopted: "routeCore", rejected: "routePassedCore" };
 const CHIP: Record<PaneTone, "default" | "brand" | "success"> = { current: "default", candidate: "brand", adopted: "success", rejected: "default" };
-const nameOf = (id: string) => (id === ANY ? RW.otherActivity : RW.stateName[id] ?? RW.newState);
+const legacyName = (id: string) => (id === ANY ? RW.otherActivity : RW.stateName[id] ?? RW.newState);
 
-export function FsmPane({ pane }: { pane: FsmPaneState }) {
+export function FsmPane({ pane, names }: { pane: FsmPaneState; names?: Readonly<Record<string, string>> }) {
+  const nameOf = (id: string) => names?.[id] ?? legacyName(id);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 842, height: 988 });
   useLayoutEffect(() => {

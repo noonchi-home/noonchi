@@ -16,6 +16,7 @@ const N = TWIN.bubble.numberFill;
 
 /** 선 색 토큰. */
 const TONES = {
+  delivery: paint({ ref: "brand-portal" }),
   routeEdge: paint(TWIN.route.edge), routeCasing: paint(TWIN.route.casing), routeCore: paint(TWIN.route.core),
   routeAheadEdge: paint(TWIN.routeAhead.edge), routeAheadCasing: paint(TWIN.routeAhead.casing), routeAheadCore: paint(TWIN.routeAhead.core),
   routePassedEdge: paint(TWIN.routePassed.edge), routePassedCasing: paint(TWIN.routePassed.casing), routePassedCore: paint(TWIN.routePassed.core),
@@ -31,6 +32,7 @@ const TONES = {
 export type LineTone = keyof typeof TONES;
 
 interface LineDrawSvgProps {
+  stretch?: boolean;
   /** SVG path d(그림 픽셀). */
   path?: string;
   /** 선 색 토큰. dimRoom은 칠한다. */
@@ -44,6 +46,7 @@ interface LineDrawSvgProps {
 }
 
 export function LineDrawSvg({
+  stretch = false,
   path = "",
   tone = "routeCore",
   className,
@@ -59,6 +62,7 @@ export function LineDrawSvg({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio={stretch ? "none" : undefined}
       className={cn("overflow-visible", className)}
       aria-hidden={true}
     >
@@ -69,6 +73,7 @@ export function LineDrawSvg({
         stroke={fill ? "none" : p.color}
         strokeOpacity={fill ? undefined : p.opacity}
         strokeWidth={strokeWidth}
+        vectorEffect={stretch ? "non-scaling-stroke" : undefined}
         strokeDasharray={dashed && !fill ? `${strokeWidth * 3} ${strokeWidth * 2.5}` : undefined}
         strokeLinecap="round"
         strokeLinejoin="round"

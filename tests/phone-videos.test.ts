@@ -52,4 +52,23 @@ describe("영상 모드 영상 폴더", () => {
     const res = await fetchRetry(`${origin}/phone/videos/a.mp4`);
     expect(res.status).toBe(200);
   });
+
+  it("수동 학습 대시보드와 폰이 같은 원본의 준비 영상 구간을 재생한다", async () => {
+    const rt = mkdtempSync(join(tmpdir(), "manual-clips-"));
+    cleanups.push(() => rmSync(rt, { recursive: true, force: true }));
+    const clips = join(rt, "videos");
+    mkdirSync(clips);
+    const file = "ab".repeat(32) + ".mp4";
+    writeFileSync(join(clips, file), Buffer.from([11, 12, 13, 14]));
+    writeFileSync(join(clips, "unlisted.mp4"), Buffer.from([99]));
+    const origin = await start({ RUNTIME_DIR: rt, PHONE_VIDEO_DIR: clips, NOONCHI_LEARNING_SESSION: "media-range" });
+    const dashboard = new URL(srv!.url).origin + "/api/manual-learning/video/";
+    for (const url of [origin+"/phone/videos/"+file,dashboard+file]) {
+      const res = await fetchRetry(url,{headers:{range:"bytes=1-2"}});
+      expect(res.status).toBe(206);
+      expect(res.headers.get("content-range")).toBe("bytes 1-2/4");
+      expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([12,13]);
+    }
+    expect((await fetchRetry(dashboard+"unlisted.mp4")).status).toBe(404);
+  });
 });
