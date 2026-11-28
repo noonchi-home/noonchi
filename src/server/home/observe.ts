@@ -1,6 +1,6 @@
 import { openLocalizer } from "../../localize/index.js";
 import { ManualTv } from "./manual-tv.js";
-import { observedPower, powerEvidence, powerInputSource } from "../../devices/power-evidence.js";
+import { observedPower, powerEvidence, powerInputSource } from "../../devices/index.js";
 import { sessionBus } from "./node-deliveries.js";
 import { phoneCommandRoutes, phoneOwnerRoutes } from "../../phone/index.js";
 import { showStatus } from "./say.js";
