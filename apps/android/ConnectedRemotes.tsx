@@ -5,7 +5,7 @@ import type { IrRemoteView, IrView, RemoteRole } from "../../src/contract/ir";
 import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, Pulse, SlidePage, message, useBackStep, useResource, useSettingTask, useSlide } from "./ConnectedUi";
 import type { ConnectedHub } from "./connected-hub";
 import {
-  POLL_MS, ROLE_CHOICES, addPreset, buttonNameProblem, canPreset, cancelLearn, choosePort, deleteButton, deleteRemote, firmwareLabel,
+  POLL_MS, ROLE_CHOICES, addPreset, buttonNameProblem, canPreset, cancelLearn, choosePort, deleteButton, deleteRemote, deviceTitle, firmwareLabel,
   learnLines, portLine, readIr, readPorts, remoteValue, roleLabel, saveRemote, startLearn, testButton, waitLearn,
 } from "./ir-remotes";
 
@@ -118,7 +118,7 @@ function RemoteAdder({ hub, home, view, setView, onBlock, onSaved }: Shared & { 
     <Heading>리모컨 추가</Heading>
     <Field label="리모컨 이름" value={label} placeholder="거실 TV 리모컨" onChangeText={setLabel} />
     <Copy>가전 고르기</Copy>
-    {view.devices.map(item => <Choice key={item.id} title={`${item.roomLabel} · ${item.label}`} selected={device === item.id}
+    {view.devices.map(item => <Choice key={item.id} title={deviceTitle(item)} selected={device === item.id}
       disabled={task.busy} onPress={() => setDevice(item.id)} />)}
     <Failure>{task.error}</Failure>
     <Action title="리모컨 저장" disabled={!label.trim() || !device || task.busy} onPress={() => void task.run(async () => {

@@ -7,6 +7,11 @@ import type {
 } from "../../src/contract/ir";
 import type { ConnectedHub } from "./connected-hub";
 
+/** 가전 줄 글: 허브 이름(label)에 방 이름이 이미 들어 있으면(「거실·복도 에어컨」) 이름만, 아니면 「방 · 이름」. */
+export function deviceTitle(device: { label: string; roomLabel: string }): string {
+  return !device.roomLabel || device.label.includes(device.roomLabel) ? device.label : `${device.roomLabel} · ${device.label}`;
+}
+
 export const PATHS: typeof IR_PATHS = {
   view: "/api/setup/ir",
   ports: "/api/setup/ir/ports",

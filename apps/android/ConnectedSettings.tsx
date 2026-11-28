@@ -8,6 +8,7 @@ import { ConnectedStations } from "./ConnectedStations";
 import { Action, Choice, Copy, Failure, Field, Heading, Loading, Panel, useBackStep, useResource, useSettingTask, useSlide } from "./ConnectedUi";
 import { connectedHouse, readForHome, type ConnectedHub, type StartPosition } from "./connected-hub";
 import { viewCone } from "./plan-lines";
+import { deviceTitle } from "./ir-remotes";
 import { applianceSummary, demoSettings, listedPages, pageLabels, previousPage, type SettingsPage } from "./settings-menu";
 
 type Page = SettingsPage;
@@ -92,7 +93,7 @@ function DevicesSetting({ setup, hub, home, onSaved, onBlock }: Context & { setu
   const [sources, setSources] = useState(() => Object.fromEntries(setup.devices.map(device => [device.id, device.source.kind])));
   const task = useSettingTask(onBlock);
   return <><Copy>트윈 가전에서 가상 신호를 사용할 기기를 골라 주세요.</Copy>
-    {setup.devices.map(device => <Choice key={device.id} title={`${device.roomLabel} · ${device.label}`}
+    {setup.devices.map(device => <Choice key={device.id} title={deviceTitle(device)}
       value={sources[device.id] === "virtual" ? "가상 신호" : "신호 없음"} selected={sources[device.id] === "virtual"}
       disabled={task.busy} onPress={() => setSources(previous => ({
         ...previous, [device.id]: previous[device.id] === "virtual" ? "none" : "virtual",

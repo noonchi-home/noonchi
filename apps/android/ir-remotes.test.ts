@@ -1,8 +1,10 @@
 // apps/android/ir-remotes.test.ts
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IrRemoteView, IrView } from "../../src/contract/ir.ts";
 import type { ConnectedHub } from "./connected-hub.ts";
+import { deviceTitle } from "./ir-remotes.ts";
 import { buttonNameProblem, canPreset, learnLines, portLine, readIr, remoteValue, roleLabel, startLearn, testButton, waitLearn } from "./ir-remotes.ts";
 import { IR_LABEL_MAX, IR_PATHS } from "../../src/shared/ir.ts";
 import {
@@ -153,4 +155,16 @@ test("포트 상태와 펌웨어 글", () => {
   for (const [state, text] of Object.entries(states)) assert.equal(portLine({ name: "COM7", state: state as keyof typeof states }), `적외선 장치 · COM7 · ${text}`);
   assert.deepEqual([firmwareLabel("ir_bridge"), firmwareLabel("other"), firmwareLabel("silent"), firmwareLabel("in_use")],
     ["적외선 장치", "다른 펌웨어", "답 없음", "다른 프로그램이 사용 중"]);
+});
+
+test("a device row does not repeat the room: the hub label already holds it, so the row is the label alone", () => {
+  assert.equal(deviceTitle({ label: "거실·복도 에어컨", roomLabel: "거실·복도" }), "거실·복도 에어컨");
+  assert.equal(deviceTitle({ label: "에어컨", roomLabel: "안방" }), "안방 · 에어컨");
+  assert.equal(deviceTitle({ label: "거실 TV", roomLabel: "" }), "거실 TV");
+});
+
+test("the remote device picker and the device settings list use the device row title", () => {
+  assert.match(readFileSync(new URL("ConnectedRemotes.tsx", import.meta.url), "utf8"), /title=\{deviceTitle\(item\)\}/);
+  assert.match(readFileSync(new URL("ConnectedSettings.tsx", import.meta.url), "utf8"), /title=\{deviceTitle\(device\)\}/);
+  assert.doesNotMatch(readFileSync(new URL("ConnectedRemotes.tsx", import.meta.url), "utf8") + readFileSync(new URL("ConnectedSettings.tsx", import.meta.url), "utf8"), /roomLabel\} · \$\{/);
 });
