@@ -27,7 +27,9 @@ it("집 상태에 컵 집기가 들어오면 실제 폰에 다음 명령이 기�
     try {
       const { scene, people, dash, pump, said, ws } = session;
       people.push(det("person", 0.9, [40, 40, 120, 280]));
-      await pump(() => dash.some((m) => m.type === "brain" && m.event.type === "decision" && m.event.fsm?.state === "drinking"));
+      // 미리 세운 목표(Agent Trace 「준비 시작」)가 선 뒤에 떠난다(noonchi-e2e drinkThenLeave와 같음). 목표 전에 떠나면 치우기가 시작되지 않는다
+      await pump(() => dash.some((m) => m.type === "brain" && m.event.type === "decision" && m.event.fsm?.state === "drinking")
+        && dash.some((m) => m.type === "trace" && (m.rows as { output?: string }[]).some((r) => r.output === "준비 시작")));
       people.splice(0);
       await pump(() => !!said("식탁으로 이동해 주세요"));
       const first = said("식탁으로 이동해 주세요")!;
