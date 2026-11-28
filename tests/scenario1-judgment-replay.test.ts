@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composedPhotos, composedStates, guideBetween, heldCupAt, map, personSight, phoneCamera, replayScenario, replayTraceRows, scene, variantLines, walkProblem } from "./helpers/scenario1-replay.js";
+import { cameraAt, clearSight } from "./helpers/home-realism.js";
 import { edgeDistance, walkingGeometry } from "../src/layout/walk-guide.js";
 import { stationSeen } from "../src/act/robot/station-arrival.js";
 import type { TrackCore } from "../src/act/track/core.js";
@@ -83,8 +84,20 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     };
     // 주방 입구에서 1.4m 앞 냉장고 앞 사람: 몸통은 보이지만 발이 화면 아래로 잘린다
     expect(personSight(phoneCamera("kitchen_entry"), middle("fridge_front"))).toEqual({ visible: true, located: false });
+    const tableCamera = phoneCamera("meal_watch");
+    const fridge = middle("fridge_front");
+    expect(inView(tableCamera, [fridge[0], 0.9, fridge[1]])).toBe(true);
+    expect(personSight(tableCamera, fridge)).toEqual({ visible: false, located: false });
     expect(personSight(phoneCamera("living_standby"), middle("sofa_watch"))).toEqual({ visible: true, located: true });
     expect(personSight(phoneCamera("kitchen_entry"), middle("dining_seat"))).toEqual({ visible: false, located: false });
+  });
+  it("같은 벽에서 문 폭 안은 건너다볼 수 있고 문 옆의 벽은 가린다", () => {
+    const { floor, doors } = walkingGeometry(scene);
+    const door = doors.find(d => d.id === "door_alpha")!;
+    const [x, z] = floor.portals.find(p => p.id === door.id)!.point;
+    const across = (at: number) => clearSight(cameraAt([x - 0.25, at], [x + 0.25, at]), [x + 0.25, at]);
+    expect(across(z)).toBe(true);
+    expect(across(z + door.width / 2 + 0.1)).toBe(false);
   });
   it("손에 든 컵은 폰을 든 사람이 카메라 앞에 들어 올린 자리다: 바라볼 곳을 비추면 화면 안, 위를 보는 폰에는 찍히지 않는다", () => {
     const at = { position: map.surface_fronts.find((f) => f.surface_id.startsWith("dining_table"))!.position, look: [0, 0] as [number, number] };
@@ -246,10 +259,13 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     expect(v.firstMismatch, JSON.stringify(trace)).toBeNull();
     expect(v.passed).toBe(true);
     expect(v.tvConfirmToCupCommandMs).toBeGreaterThanOrEqual(0);
-    // 벽 쪽 복귀 후 떠남 91.15초(이동 가능 점 격자 안내로 걸은 합성 장면, scripts/scenario1-compose.ts). YOLO가 시청 자리에서 사용자를 못 본 구간이
-    // 91.2초(첫 빈 사진 촬영)부터 이어져 93.7초에 2.5초를 넘고, 집 상태 노드가 사람 없음을 250ms 틱(93.75초)에 내서 93.8초에 끈다
-    expect(v.leftToOffMs).toBe(2650);
+    const frames = variantLines("normal");
+    const leftAt = frames.find(row => row.kind === "left")!.at;
+    const firstEmpty = frames.find(row => row.kind === "tv" && row.value === "empty" && row.at >= leftAt)!;
+    // 91.3초부터 빈 자리다. 93.75초 집 상태 틱은 2.5초 기준보다 이르고, 다음 사진 답이 93.9초에 상태를 갱신한다.
+    expect(trace.find(e => e.kind === "empty")?.at).toBe(firstEmpty.at);
     expect(v.noViewerToOffMs).toBe(2600);
+    expect(v.leftToOffMs).toBe(firstEmpty.at - leftAt + v.noViewerToOffMs!);
     expect(v.noViewerToAckMs).toBeGreaterThanOrEqual(v.noViewerToOffMs!);
     // TV 끄기를 떠남 뒤 5초 한도보다 1ms 늦게 옮기면 늦음이다
     const overLimit = 5000 - v.leftToOffMs! + 1;
