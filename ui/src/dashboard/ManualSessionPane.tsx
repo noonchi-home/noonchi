@@ -57,7 +57,7 @@ function StateDetails({ snap, graph = true }: { snap: ManualSnapshot; graph?: bo
     {graph && snap.fsm.states.length > 0 && <div className="h-96"><FsmPane names={W.states}
       pane={{step: W.personGraph, states:snap.fsm.states, edges}}/></div>}
     {snap.fsm.states.length ? <div className="flex flex-wrap gap-2">{snap.fsm.states.map(s =>
-      <Status key={s} variant={s === snap.runtime.current ? "delivery" : "default"}>{W.states[s]}</Status>)}</div> : <p>{W.empty}</p>}
+      <Status key={s} variant={s === snap.runtime.current ? "delivery" : "default"}>{W.states[s]}</Status>)}</div> : <p>{W.noLearnedActivity}</p>}
     {snap.fsm.edges.map(e => <p key={[e.from,e.to,e.signals.join("|")].join(":")}>
       {W.states[e.from]} → {W.states[e.to]} · {e.signals.map(s => W.signals[s]).join(" / ")} / {W.edgeActions[e.action]}
       {e.delayMs != null && ` · ${e.delayMs / 1000}s`}</p>)}
@@ -208,7 +208,7 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
     {session.error && <p role="alert">{session.error}</p>}
     <div className="grid grid-cols-2 gap-2">{(["person","robot"] as const).map(kind =>
       <Button key={kind} variant="outline" className="h-auto flex-col" onClick={() => setDialog(kind)} disabled={!s}>
-        <span>{W[kind]}</span><span>{kind === "robot" ? robotState : s?.runtime.current ? W.states[s.runtime.current] : s ? W.empty : W.loading}</span>
+        <span>{W[kind]}</span><span>{kind === "robot" ? robotState : s?.runtime.current ? W.states[s.runtime.current] : s ? W.noLearnedActivity : W.loading}</span>
       </Button>)}</div>
     <NodeBus event={lastWhere(session.through, e => positions.has(e.from) && positions.has(e.to))} />
     <Item variant="outline" size="decision" aria-label={W.decision}><ItemContent className="grid gap-1"><span>{W.decision}</span><ItemTitle>{decision ? W.actions[decision.action] : W.idle}</ItemTitle>

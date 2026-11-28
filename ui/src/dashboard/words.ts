@@ -1,9 +1,9 @@
 // 대시보드 화면 글: 칩 이름과 지금 상태 한 줄, YOLO 이름(감지 종류 → 화면 이름, 낱말 표 src/world/vocab.ts).
-import { CLASSES } from "../../../src/world/vocab.ts";
+import { CLASSES, STATES } from "../../../src/world/vocab.ts";
 
 export const WORDS = {
   manual: {
-    title: "시스템 상태", empty: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
+    title: "시스템 상태", noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus", groups: ["현장 입출력", "관찰·상황", "판단·목표", "실행"],
     decision: "현재 판단", task: "작업 진행", idle: "대기", noTask: "진행 중인 작업 없음",
     reflect: "자기반성하기", details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
@@ -26,7 +26,7 @@ export const WORDS = {
     evaluatedOffline: "저장된 관찰로 비교", actualResults: "실행 기록", observationLog: "검토한 관찰",
     unrecognizedCleanup: "인식하지 못한 직접 정리", taskGoal: "작업 목표", taskStep: "현재 단계", response: "폰 응답",
     execution: {decided: "준비", planned: "계획 준비", running: "진행", verifying: "결과 확인 중", done: "완료", failed: "실패"},
-    contents: { empty: "빈 컵", drink: "음료 남음", unknown: "내용물 미확인" },
+    contents: { empty: STATES.empty.label, drink: "음료 남음", unknown: "내용물 미확인" },
     stage: { requested: "명령 요청", received: "노드 수신", sent: "폰에 전송", confirmed: "상태 확인", observed: "영상에서 관찰", simulated: "트윈 모의 신호", done: "실행 응답", failed: "실행 실패", expired: "응답 기한 지남", unknown: "결과 미확인", cancelled: "취소" },
   },
   waiting: "기다리는 중",
