@@ -16,7 +16,7 @@ const drinkingFirst = (m: { states: { id: string; next: unknown[] }[] }) => m.st
 const lines = (r: ReplayView) => r.rows.map((x) => `${x.name}:${x.input}:${x.output}`);
 
 describe("오프닝", { timeout: 120_000 }, () => {
-  // 식탁 관찰 자리에서 컵까지 2.5m: 손에 있음 답은 LIFT_SEEN_M 안이라 그 컵에 잇는다(src/world/state/sceneobjects.ts liftTarget)
+  // 손에 있음 답은 VLM 해석 그대로 식탁의 그 컵에 잇는다(src/world/state/sceneobjects.ts liftTarget)
   it("관찰 학습 중 식탁에서 컵을 들고 마시면 키워드 네 칸 「식탁 식사 자리 · 앉아 있음 · 컵 · 컵을 들어 마심」이 나오고 계획 단계 명령은 없다", async () => {
     const r = await replayTraceRows("carry", { learning: true, memory: CUP_FSM_MEMORY });
     expect(r.keywords).toContainEqual({ place: "식탁 식사 자리", posture: "앉아 있음", object: "컵", action: "컵을 들어 마심" });

@@ -246,7 +246,7 @@ const SCENE_VARIANTS: SceneSpec[] = [
   {
     name: "carry", replay: { learning: true, memory: CUP_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 30_000,
     scenes: (b) => [
-      // 식탁 위 컵을 본 뒤 들어 마신다(식탁 관찰 자리에서 컵까지 2.5m: 손에 든 답은 LIFT_SEEN_M 안이라 그 컵에 닿는다)
+      // 식탁 위 컵을 본 뒤 들어 마신다(손에 든 답은 VLM 해석 그대로 그 컵에 닿는다)
       { from: 9400, scene: "table", value: "drinking", frames: ["e93", ...DRINK_HELD], hand: "resident" },
       { from: b.rise, scene: "fridge", value: "standing", frames: CUP_IN_HAND, hand: "resident" },
       { from: b.rise + 14_000, scene: "fridge", value: "standing", frames: FRAMES.S },
