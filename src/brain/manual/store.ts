@@ -52,10 +52,16 @@ export class ManualLearning {
   }
   latest(): ManualEntry { return this.current(); }
   hasLiveObservation(key: string): boolean { return this.existing("observation:" + key)?.live === true; }
-  claimDispatch(id: string, at: number, priorId?: string): boolean {
+  claimDispatch(id: string, at: number, priorId?: string, enqueue?: () => boolean): boolean {
     return this.transaction(() => {
       if (priorId && this.db.prepare("SELECT 1 FROM manual_dispatches WHERE scope=? AND decision_id=?").get(this.scope, priorId)) return false;
-      return Number(this.db.prepare("INSERT OR IGNORE INTO manual_dispatches (scope,decision_id,at_ms,selection_seq) VALUES(?,?,?,?)").run(this.scope,id,at,this.cursor).changes) === 1;
+      const result = this.db.prepare("INSERT OR IGNORE INTO manual_dispatches (scope,decision_id,at_ms,selection_seq) VALUES(?,?,?,?)").run(this.scope,id,at,this.cursor);
+      if (!result.changes) return false;
+      if (enqueue && !enqueue()) {
+        this.db.prepare("DELETE FROM manual_dispatches WHERE scope=? AND decision_id=?").run(this.scope, id);
+        return false;
+      }
+      return true;
     });
   }
   receipt(receipt: ManualReceipt, atMs: number, request: string): ManualEntry | undefined {

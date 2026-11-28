@@ -135,7 +135,9 @@ describe("수동 자기반성 세션", () => {
     try {
       const command = {kind:"phone_command",planId:"plan:manual-123",step:"pick",text:"컵을 들어 주세요"} as const;
       expect(store.receipt(command, 2, "step")).toBeUndefined();
+      expect(store.claimDispatch("manual-123",1,undefined,()=>false)).toBe(false);
       expect(store.claimDispatch("manual-123", 1)).toBe(true);
+      expect(store.claimDispatch("manual-123",1,undefined,()=>{ throw new Error("duplicate"); })).toBe(false);
       const sent = store.receipt(command, 2, "step");
       expect(store.receipt(command, 3, "step")).toEqual(sent);
       const answer = store.receipt({kind:"phone_response",planId:command.planId,step:"pick",choice:"done",via:"button"}, 4, "button1");
