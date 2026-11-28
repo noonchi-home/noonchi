@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { manualViewer, TvEvidencePublisher } from "../src/goal/tv-evidence.js";
-import { ManualTv, observedPower, type LiveTvLearning } from "../src/server/home/manual-tv.js";
+import { observedPower, powerEvidence, powerInputSource } from "../src/devices/power-evidence.js";
+import { cameraInput, VideoEvidence } from "../src/phone/video-evidence.js";
+import { ManualTv, type LiveTvLearning } from "../src/server/home/manual-tv.js";
 import type { Body } from "../src/bus/index.js";
 import type { HouseholdOffer } from "../src/contract/machines.js";
 import type { PowerStamp } from "../src/contract/devices.js";
 
+const liveCamera = (at: number) => cameraInput(null, true, "live:boot", at).evidence;
 const vacant = {empty:true,watch:false,seen:true,since:40,photo:60};
 const event = (signal: Body<"/goal/tv_evidence">["signal"], observed_ms:number) =>
   ({device_id:"screen", signal, observed_ms, rev:3});
@@ -24,8 +27,27 @@ describe("viewer evidence and learned authority", () => {
         vision:{applied:true, at:"1970-01-01T00:00:00.090Z", twin:{power:"off"}, evidence:{power:{seenAt:80,explicit:true}}}},
       note:{source:"video", power:{power:null,generation:2,command_id:null}},
     };
-    expect(observedPower(event)).toEqual({power:"off", source:"video", observed:80, commandId:null});
+    expect(observedPower(event)).toEqual({power:"off", source:"video", status:"observed", observed:80, commandId:null});
     expect(observedPower({ ...event, state:{...event.state, vision:{...event.state.vision!, evidence:{}}} })).toBeNull();
+    const {vision: _vision, ...cameraReadback} = event.state;
+    expect(observedPower({...event, state:cameraReadback, note:{source:"video",power:{power:"off",command_id:"old-request",generation:2}}}))
+      .toMatchObject({status:"observed",commandId:null});
+  });
+
+  it("keeps a delayed recording distinct from a live readback even when its original is unavailable", () => {
+    const frames = new VideoEvidence("");
+    frames.mark(80);
+    const cameraAt = (at: number) => cameraInput(frames, true, "live:boot", at);
+    const event: Body<"/device/changes"> = {id:"tv", state:{id:"tv",online:true,updatedAt:new Date(90).toISOString(),
+      twin:{power:"on"},matter:{},vision:{applied:true,at:new Date(90).toISOString(),twin:{power:"on"},evidence:{power:{seenAt:80,explicit:true}}}},
+      note:{source:"camera",power:{power:"on",generation:1,command_id:null}}};
+    event.note.source = powerInputSource(event.state, "camera", cameraAt);
+    expect(event.note.source).toBe("video");
+    const fact = observedPower(event)!;
+    expect(fact).toMatchObject({status:"observed",observed:80,commandId:null});
+    expect(powerEvidence(fact,"live:boot",cameraAt)).toBeNull();
+    expect(powerEvidence(fact,"live:boot",at => cameraInput(null,true,"live:boot",at))).toBeNull();
+    expect(cameraAt(90)).toEqual({source:"camera",evidence:{medium:"phone",ref:"live:boot",offsetMs:90}});
   });
 
   it("emits distinct watching, departure and vacancy exactly once", () => {
@@ -57,42 +79,42 @@ describe("viewer evidence and learned authority", () => {
     };
     const stamp:PowerStamp = {power,generation:10,command_id:null};
     const push = vi.fn(() => true);
-    const feed = new ManualTv({learning,epoch:{boot:"boot",home:"house"},now:()=>100,videoAt:n=>n === 60 ? {ref:"sha256:original",offsetMs:120} : null,rev:()=>3,stamp:()=>stamp,out:()=>({push})});
-    feed.power("screen",power,"device",source,2);
-    feed.viewer(event("watching",20),"phone");
-    feed.viewer(event("viewer_left",40),"phone");
+    const feed = new ManualTv({learning,now:()=>100,rev:()=>3,stamp:()=>stamp,out:()=>({push})});
+    feed.power("screen",power,"device",{ref:"live:boot",offsetMs:2,medium:source},2);
+    feed.viewer(event("watching",20),liveCamera(20));
+    feed.viewer(event("viewer_left",40),liveCamera(40));
     return {feed, push, inputs, stamp};
   }
 
   it("records an empty FSM, and never actuates from video, a simulated state or an already-off screen", () => {
     for (const h of [house(false), house(true,"off"), house(true,"on","simulated")]) {
-      h.feed.viewer(event("viewing_area_empty",60),"phone");
+      h.feed.viewer(event("viewing_area_empty",60),liveCamera(60));
       expect(h.inputs.at(-1)?.signal).toBe("viewing_area_empty");
       expect(h.push).not.toHaveBeenCalled();
     }
     const h=house(true);
-    h.feed.viewer(event("viewing_area_empty",60),"video");
+    h.feed.viewer(event("viewing_area_empty",60),{medium:"video",ref:"sha256:original",offsetMs:120});
     expect(h.inputs.at(-1)?.evidence).toEqual({medium:"video",ref:"sha256:original",offsetMs:120});
     const count=h.inputs.length;
-    h.feed.viewer(event("watching",80),"video");
+    h.feed.viewer(event("watching",80),null);
     expect(h.inputs).toHaveLength(count);
     expect(h.push).not.toHaveBeenCalled();
   });
 
   it("grants only once, rechecks power generation, and cancels on another viewer", () => {
     const h=house(true);
-    h.feed.viewer(event("viewing_area_empty",60),"phone");
-    h.feed.viewer(event("viewing_area_empty",61),"phone");
+    h.feed.viewer(event("viewing_area_empty",60),liveCamera(60));
+    h.feed.viewer(event("viewing_area_empty",61),liveCamera(61));
     expect(h.push).toHaveBeenCalledTimes(1);
     const offer:HouseholdOffer = {kind:"tv_off",source:"manual_fsm",id:"off-1",rev:3,until_ms:12000,target_id:"screen",goal_id:null};
     expect(h.feed.permits(offer,true)).toBe(true);
     expect(h.feed.permits(offer,false)).toBe(false);
     h.stamp.generation++;
     expect(h.feed.permits(offer,true)).toBe(false);
-    h.feed.viewer(event("viewer_present",62),"phone");
+    h.feed.viewer(event("viewer_present",62),liveCamera(62));
     expect(h.push).toHaveBeenLastCalledWith("/brain/tv_intent",{op:"withdraw",id:"off-1",rev:3});
     const count=h.inputs.length;
-    h.feed.viewer(event("viewing_area_empty",50),"phone");
+    h.feed.viewer(event("viewing_area_empty",50),liveCamera(50));
     expect(h.inputs).toHaveLength(count);
     expect(h.feed.permits(offer,true)).toBe(false);
   });

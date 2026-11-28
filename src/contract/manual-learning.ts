@@ -16,6 +16,12 @@ export interface ManualEvidence {
   offsetMs: number;
   medium: "phone" | "device" | "video" | "external" | "simulated" | "clock";
 }
+export function liveManualMedium(medium: ManualEvidence["medium"]): boolean {
+  return medium === "phone" || medium === "device";
+}
+export type CameraInput =
+  | { source: "camera"; evidence: ManualEvidence & { medium: "phone" } }
+  | { source: "video"; evidence: (ManualEvidence & { medium: "video" }) | null };
 export interface ManualObservation {
   atMs: number;
   scene: string;

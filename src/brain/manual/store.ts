@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { MANUAL_STATES, MANUAL_ACTIONS, MANUAL_SIGNALS } from "../../contract/manual-learning.js";
+import { liveManualMedium, MANUAL_STATES, MANUAL_ACTIONS, MANUAL_SIGNALS } from "../../contract/manual-learning.js";
 import type { ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualReceipt, ManualReflection, ManualRuntime, ManualSnapshot, ManualVersions } from "../../contract/manual-learning.js";
 import { propose } from "./reflection.js";
 import { advance, basePolicy, emptyFsm, idle, sourceKey } from "./runtime.js";
@@ -124,7 +124,7 @@ export class ManualLearning {
     return { session: this.session, home: this.home, seq: last.seq, versions: last.versions, fsm: this.version("fsm",last.versions.fsm), policy: this.version("policy",last.versions.policy),
       catalog: { states: MANUAL_STATES, signals: MANUAL_SIGNALS, actions: MANUAL_ACTIONS }, runtime: last.runtime, entries };
   }
-  observe(o: ManualObservation, live = o.evidence.medium === "phone" || o.evidence.medium === "device"): ManualEntry {
+  observe(o: ManualObservation, live = liveManualMedium(o.evidence.medium)): ManualEntry {
     return this.transaction(() => {
       const key = "observation:" + sourceKey(o);
       const duplicate = this.existing(key);
