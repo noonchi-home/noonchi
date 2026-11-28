@@ -46,7 +46,7 @@ export interface ManualDecision {
 export interface ManualRuntime {
   current: ManualState | null;
   timer: { id: string; target: string; dueMs: number; state: ManualState } | null;
-  cup: { id: string; episode: string; onTable: boolean; contents: "unknown" | "empty" | "drink"; left: boolean; leftEvidence?: string; nextKnown: boolean; pending: boolean; sent: boolean } | null;
+  cup: { id: string; episode: string; scene?: string; onTable: boolean; contents: "unknown" | "empty" | "drink"; left: boolean; leftEvidence?: string; nextKnown: boolean; pending: boolean; sent: boolean } | null;
   tv: { id: string; power: "unknown" | "on" | "off"; viewers: "unknown" | "present" | "empty"; left: boolean; sent: boolean } | null;
   decision: ManualDecision | null;
 }

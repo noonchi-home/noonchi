@@ -53,8 +53,9 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (o.signal === "viewer_left" && !repeatedDeparture) { r.tv.left = true; r.tv.viewers = "unknown"; }
     if (o.signal === "viewing_area_empty") r.tv.viewers = "empty";
   }
-  if (o.signal === "drinking" && (!r.cup || r.cup.id !== o.target || r.cup.sent)) {
-    r.cup = { id: o.target, episode: evidenceId, contents: "unknown", onTable: false, left: false, nextKnown: false, pending: false, sent: false };
+  if (o.signal === "drinking" && (!r.cup || r.cup.id !== o.target || r.cup.sent || r.cup.scene !== o.scene)) {
+    if (r.cup && r.timer?.target === r.cup.id) r.timer = null;
+    r.cup = { id: o.target, episode: evidenceId, scene: o.scene, contents: "unknown", onTable: false, left: false, nextKnown: false, pending: false, sent: false };
   }
   const cup = r.cup;
   if (cup?.id === o.target) {
