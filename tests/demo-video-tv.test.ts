@@ -68,7 +68,7 @@ describe("시나리오 2 ① 관찰 학습 · 사용자가 리모컨으로 끔",
 
   it("기록에는 사용자가 리모컨으로 끈 TV 전원 줄(바꾼 쪽 resident)과 시청 종료 사건 하나가 남는다", () => {
     const offs = remote.history.filter((h) => h.kind === "device" && (h.data as { attr?: string; to?: string } | null)?.attr === "power" && (h.data as { to?: string }).to === "off");
-    expect(offs.map((h) => [h.text, (h.data as { by?: string }).by])).toEqual([["거실 TV 꺼짐 · 사용자가 리모컨을 누름", "resident"]]);
+    expect(offs.map((h) => [h.text, (h.data as { by?: string }).by])).toEqual([["거실 TV 꺼짐 · 사용자가 끔", "resident"]]);
     expect(remote.tvHabit.map((e) => e.kind)).toEqual(["watch_end"]);
   });
 
