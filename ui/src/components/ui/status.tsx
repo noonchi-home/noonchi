@@ -12,6 +12,7 @@ const statusVariants = cva(
   {
     variants: {
       variant: {
+        delivery: "border-transparent bg-brand-portal text-on-brand",
         default:
           "border-transparent bg-muted text-muted-foreground **:data-[slot=status-indicator]:bg-muted-foreground",
         success:

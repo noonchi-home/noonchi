@@ -215,6 +215,7 @@ function startApp(core: HomeCore): void {
   const worldNow = core.world ? (() => core.view()!) : undefined;
   core.app = createApp({
     nodeDeliveries: core.manual ? q => deliveries(history.db, core.manual!.session, home.id, q) : undefined,
+    manualVideoDir: core.manual ? ctx.env.PHONE_VIDEO_DIR?.trim() : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,
