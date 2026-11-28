@@ -36,7 +36,7 @@ import type { TwinLandmark } from "./sync/landmarks.js";
 import type { StartPose } from "./sync/start.js";
 import { ANDROID_ASSET_LINKS_PATH, type AndroidAssetLink } from "./android-twa.js";
 import { cameraInput, VideoEvidence } from "./video-evidence.js";
-import type { CameraInput } from "../contract/manual-learning.js";
+import type { CameraInput, ManualEvidence } from "../contract/manual-learning.js";
 
 export type { FocusTarget } from "../contract/events.js";
 
@@ -159,6 +159,7 @@ export interface PhoneServer {
   /** 위치 맞춤 모듈 상태. */
   syncState(): SyncState;
   cameraInput(liveRef: string, observedMs: number, captureMs?: number | null): CameraInput;
+  recordingAt(captureMs: number): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
   acceptsLiveActions(): boolean;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
   ready(): boolean;
@@ -547,6 +548,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     syncState: () => session.syncState(),
     acceptsLiveActions,
     cameraInput: (liveRef, observedMs, captureMs) => cameraInput(evidence, acceptsLiveActions(), liveRef, observedMs, captureMs),
+    recordingAt: captureMs => evidence?.at(captureMs) ?? null,
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
