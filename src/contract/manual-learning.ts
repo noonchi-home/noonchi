@@ -62,13 +62,14 @@ export type ManualReceipt =
 export interface ManualReflection {
   before: ManualVersions; after: ManualVersions; evidence: string[];
   reason: string[]; comparisons: ManualComparison[]; independentValidation: boolean;
-  evaluation: "offline_replay"; executionEntries: number[];
+  evaluation: "offline_replay"; executionEntries: number[]; reviewedEvidence: string[];
 }
 export interface ManualEntry {
   seq: number; atMs: number; versions: ManualVersions; runtime: ManualRuntime;
   /** Local device/phone adapter supplied this observation during the live session. */
   live?: true;
-  observation?: ManualObservation; reflection?: ManualReflection; restore?: ManualVersions; receipt?: ManualReceipt;
+  observation?: ManualObservation; reflection?: ManualReflection; restore?: ManualVersions;
+  receipt?: ManualReceipt & { selection?: {seq:number; versions:ManualVersions} };
 }
 export interface ManualSnapshot {
   session: string; home: string; seq: number; versions: ManualVersions; fsm: ManualFsm; policy: ManualPolicy;

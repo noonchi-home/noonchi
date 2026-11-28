@@ -35,7 +35,9 @@ function observedWait(cases: Episode[], start: ManualSignal, finish: ManualSigna
   const waits = cases.flatMap(e => {
     const left = e.rows.find(is(start, "resident"));
     const back = left && e.rows.find(o => o.atMs > left.atMs && o.signal === finish);
-    return left && back ? [back.atMs - left.atMs] : [];
+    if (!left || !back) return [];
+    const elapsed = left.evidence.ref === back.evidence.ref ? back.evidence.offsetMs - left.evidence.offsetMs : back.atMs - left.atMs;
+    return elapsed > 0 ? [elapsed] : [];
   }).sort((a, b) => a - b);
   return waits[Math.floor(waits.length / 2)] ?? null;
 }
@@ -149,5 +151,13 @@ export function propose(records: ManualEntry[], before: ManualVersions, fsm: Man
   const pol = best.policy === "candidate" ? candidate : policy;
   const evidence = [...new Set(cases.filter(e => personalTv(e) || personalCup(e) || carriedCup(e) || premature(e) || reuse(e)).flatMap(e => e.rows.map(sourceKey)))];
   const reason = best === original ? ["관찰 근거 또는 기존 판본 대비 개선이 부족함"] : reasons;
-  return { fsm: fs, policy: pol, before, evidence, reason, comparisons: combinations, independentValidation: false };
+  if (!directTv.length && cases.some(e => after(e.rows, is("tv_off"), is("viewer_left", "resident"))))
+    reason.push("화면이 먼저 꺼진 기록으로는 자리 이탈 뒤 소등을 배울 수 없음");
+  if (!directTv.length && cases.some(e => after(e.rows, is("viewer_left", "resident"), is("tv_off", "unknown"))))
+    reason.push("소등한 주체가 확인되지 않음");
+  if (cases.some(carriedCup) && !cases.some(personalCup))
+    reason.push("사용자가 컵을 들고 정리함 · 식탁에 남기고 떠난 뒤 도움을 받은 근거는 별도 확인");
+  if ((early.length || returned.length) && !separate)
+    reason.push("도움 뒤의 반응과 다른 촬영에서의 재사용을 함께 확인할 근거가 부족함");
+  return { fsm: fs, policy: pol, before, evidence, reviewedEvidence: events.map(sourceKey), reason, comparisons: combinations, independentValidation: false };
 }

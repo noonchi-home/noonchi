@@ -23,6 +23,7 @@ describe("수동 자기반성 세션", () => {
       const accepted = store.reflect("click1", before.seq, 10);
       expect(accepted.versions).toEqual({ fsm: 1, policy: 0 });
       expect(store.reflect("click1", before.seq, 20)).toEqual(accepted);
+      expect(store.reflect("double-click", before.seq, 20)).toEqual(accepted);
       expect(store.snapshot(before.seq).fsm.states).toEqual([]);
       expect(store.observe({ ...input("watching", 1), atMs: 21 }).seq).toBe(2);
       for (const [i, signal] of (["tv_on", "watching", "viewer_left", "viewer_present"] as const).entries()) {
@@ -30,6 +31,7 @@ describe("수동 자기반성 세션", () => {
       }
       const off = store.observe(input("viewing_area_empty", 40,"take2"));
       expect(off.runtime.decision?.action).toBe("turn_off");
+      expect(store.reflect("double-click", before.seq, 40)).toEqual(accepted);
       expect(store.observe(input("viewing_area_empty", 41,"take2")).runtime.decision?.action).not.toBe("turn_off");
       expect(store.restore("undo", store.snapshot().seq, before.versions, 45).versions).toEqual(before.versions);
     } finally { store.close(); }
