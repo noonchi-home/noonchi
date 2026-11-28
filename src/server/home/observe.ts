@@ -1,5 +1,6 @@
 import { openLocalizer } from "../../localize/index.js";
-import { ManualTv, observedPower } from "./manual-tv.js";
+import { ManualTv } from "./manual-tv.js";
+import { observedPower, powerEvidence, powerInputSource } from "../../devices/power-evidence.js";
 import { sessionBus } from "./node-deliveries.js";
 import { phoneCommandRoutes, phoneOwnerRoutes } from "../../phone/index.js";
 import { showStatus } from "./say.js";
@@ -122,8 +123,9 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     void ctx.history.write.add("household", e.received_ms, e.message, {subject:e.session, data:{...e, home_id:core.twin.home.id}})
       .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
   }) : ctx.bus;
-  if (core.manual) core.manualTv = new ManualTv({learning:core.manual, epoch, now:() => clock.now(),
-    videoAt: ms => core.phone?.videoEvidenceAt(ms) ?? null,
+  const liveRef = "live:" + epoch.boot;
+  const cameraAt = (at: number) => core.phone?.cameraInput(liveRef, at);
+  if (core.manual) core.manualTv = new ManualTv({learning:core.manual, now:() => clock.now(),
     rev:() => core.brainMirror?.rev() ?? 0, stamp:id => signals.powerStamp(id), out:() => core.out.brain});
   core.worldNode = await startWorldNode({ bus, epoch, world: core.world!, clock, log });
   core.perception = await startPerceptionNode({ bus, epoch, clock, log, routes: (n) => lookRoutes(n, () => core.pipeline, clock) });
@@ -137,15 +139,14 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       core.out.brain = new Outbox(node, { clock, log });
       if (core.manualTv) {
         node.on("/goal/tv_evidence", e => {
-          const evidence = core.phone?.cameraEvidence("live:" + epoch.boot, e.observed_ms);
-          if (evidence?.medium === "phone" || evidence?.medium === "video") core.manualTv!.viewer(e, evidence.medium);
+          core.manualTv!.viewer(e, cameraAt(e.observed_ms)?.evidence ?? null);
         });
         node.on("/device/changes", event => {
           if (event.note.kind !== HOUSEHOLD_KINDS.viewerPower) return;
           const fact = observedPower(event);
           if (!fact) return;
-          const medium = fact.source === "twin" ? "simulated" : fact.source === "video" ? "video" : fact.source === "camera" ? "phone" : "device";
-          core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown", medium, fact.observed);
+          const evidence = powerEvidence(fact, liveRef, cameraAt);
+          if (evidence) core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown", evidence, fact.observed);
         });
       }
       planningRoutes(node, core.makePlan, clock);
@@ -291,9 +292,8 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const send = (s: Parameters<Parameters<typeof signals.subscribe>[0]>[0], initial: boolean) => {
     const spec = specOf.get(s.id);
     const power=signals.powerStamp(s.id);
-    const source = signals.powerSource(s);
-    const input = source === "camera" && core.phone && !core.phone.acceptsLiveActions() ? "video" as const : source;
-    const note = { ...(power ? {power, source:input, power_actor:power.command_id ? "agent" as const : core.tvPowerActor?.(s.id) ?? "unknown" as const} : {}),
+    const source = powerInputSource(s, signals.powerSource(s), cameraAt);
+    const note = { ...(power ? {power, source, power_actor:power.command_id ? "agent" as const : core.tvPowerActor?.(s.id) ?? "unknown" as const} : {}),
       ...(initial ? { initial: true } : {}), ...(spec ? { label: spec.label, kind: spec.kind } : {}) };
     deviceOut.push("/device/changes", { id: s.id, state: s, note });
   };
