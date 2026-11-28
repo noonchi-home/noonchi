@@ -3,7 +3,7 @@
 // VLM 촬영 간격(빠름 1초·보통 2초)과 답 지연 하한, 폰 자세 간격·걷기 빠르기.
 import { readFileSync } from "node:fs";
 import { FAST_VLM_MS, loadObserveConfig, vlmStepMs } from "../../src/observe/pipeline.js";
-import { walkingMap } from "../../src/layout/walk-guide.js";
+import { segmentsCross, walkingGeometry, walkingMap } from "../../src/layout/walk-guide.js";
 import { floorPlanFrom } from "../../src/layout/floor.js";
 import { loadScene } from "../../src/layout/scene.js";
 import { resolveHome } from "../../src/layout/homes.js";
@@ -49,9 +49,36 @@ export function cameraAt(p: Vec2, look: Vec2): CameraView {
   const yaw = Math.atan2(-(look[0] - p[0]), -(look[1] - p[1]));
   return { origin: [p[0], PHONE.heightM, p[1]], orientation: yawPitchQuat(yaw, PHONE.pitchDeg), theta: 0, projection: [...PHONE_PROJECTION] };
 }
+const geometry = walkingGeometry(scene);
+const opaqueEdges = geometry.walls.flatMap(({ id, a, b }) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+  if (!length) return [];
+  const openings = geometry.doors.filter(d => d.wall === id).flatMap(d => {
+    const portal = floor.portals.find(p => p.id === d.id);
+    if (!portal) return [];
+    const center = ((portal.point[0] - a[0]) * dx + (portal.point[1] - a[1]) * dz) / length;
+    return [[Math.max(0, center - d.width / 2), Math.min(length, center + d.width / 2)] as const];
+  }).sort(([left], [right]) => left - right);
+  const point = (s: number): Vec2 => [a[0] + dx * s / length, a[1] + dz * s / length];
+  const edges: [Vec2, Vec2][] = [];
+  let start = 0;
+  for (const [left, right] of openings) {
+    if (left > start) edges.push([point(start), point(left)]);
+    start = Math.max(start, right);
+  }
+  if (start < length) edges.push([point(start), b]);
+  return edges;
+});
+export function clearSight(camera: CameraView, target: Vec2): boolean {
+  const origin: Vec2 = [camera.origin[0], camera.origin[2]];
+  return !opaqueEdges.some(([a, b]) => segmentsCross(origin, target, a, b));
+}
+export function seenFrom(camera: CameraView, p: Vec2, height: number): boolean {
+  return inView(camera, [p[0], height, p[1]]) && clearSight(camera, p);
+}
 /** 사람이 그 사진에 어떻게 찍히나: 몸통(PERSON_M)이 화면 안이면 보임(사람 수), 발(바닥 점)까지 화면 아래 끝보다 위에 보이면 발 자리·방도 안다. */
 export function personSight(camera: CameraView, p: Vec2): { visible: boolean; located: boolean } {
-  const visible = inView(camera, [p[0], PERSON_M, p[1]]);
+  const visible = seenFrom(camera, p, PERSON_M);
   const n = ndc(camera, [p[0], 0, p[1]]);
   return { visible, located: visible && !!n && Math.abs(n[0]) <= 1 && n[1] >= FEET_NDC_Y && n[1] <= 1 };
 }

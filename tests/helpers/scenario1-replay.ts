@@ -29,11 +29,10 @@ import type { DeviceSpec } from "../../src/contract/devices.js";
 import type { WorldView, WorldDevice, WorldObject } from "../../src/contract/world.js";
 import type { Vec2 } from "../../src/contract/layout.js";
 import type { CameraView, SceneObservation } from "../../src/contract/observe.js";
-import { inView } from "../../src/world/place.js";
 import { spotInCameraView } from "../../src/world/state/people.js";
 import { testTracker } from "./tracker-ports.js";
 import {
-  OBSERVE, PHONE, VLM_LAG_MIN_MS, VLM_STEP_MS, POSE_MS, WALK_MPS, cameraAt, center, fact, floor, heldCupAt, map, nextVlmCapture, pathBetween, pathLength, personSight, scene, walkMap, walkProblem,
+  OBSERVE, PHONE, VLM_LAG_MIN_MS, VLM_STEP_MS, POSE_MS, WALK_MPS, cameraAt, center, clearSight, fact, floor, heldCupAt, map, nextVlmCapture, pathBetween, pathLength, personSight, scene, seenFrom, walkMap, walkProblem,
 } from "./home-realism.js";
 export { guideBetween, heldCupAt, map, personSight, scene, walkProblem } from "./home-realism.js";
 import { planContext } from "./planner.js";
@@ -60,9 +59,10 @@ import { tracedRun } from "../../src/server/home/device-trace.js";
 export type Variant = "normal" | "back" | "brief" | "manual" | "remote_off" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
   | "carry" | "direct" | "early_back" | "resume" | "resume_learn";
 /** at: 촬영(또는 사건) 시각. 사진 줄(fridge·table·away·tv)은 lag가 반드시 있고, VLM 답이 at + lag에 도착한다(집 상태가 그때 바뀐다).
+ *  사진 줄의 position은 사용자의 실제 바닥 좌표다. 없으면 장면 구역 가운데에 있다.
  *  폰 도착 줄(eye)은 depart(그 자리로 걷기 시작한 때)를 싣는다(처음 선 자리는 없음). */
 /** hand: resident면 사진의 손에 든 컵(in_hand)은 사용자 손의 컵이다(없으면 폰을 든 사람이 카메라 앞에 든 컵). */
-type Line = { at: number; kind: string; value?: string; frame?: string; hand?: "resident"; response?: object; source: string; lag?: number; depart?: number };
+type Line = { at: number; kind: string; value?: string; position?: Vec2; frame?: string; hand?: "resident"; response?: object; source: string; lag?: number; depart?: number };
 /** 재생에 넣은 사진: 촬영 시각(절대 ms), 그때 폰 자리(평면 m)와 사진 카메라. */
 export type Photo = { at: number; phone: Vec2; look: Vec2; camera: CameraView };
 const table = map.surface_fronts.find((f) => f.surface_id.startsWith("dining_table"))!,
@@ -232,7 +232,8 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
     // 집 상태 노드처럼 사용자가 안 보이고 마지막 발 자리가 지금 폰 카메라 화면 밖이면 화면 밖(out_of_view, src/world/state/world.ts)이다
     const { out_of_view: _was, ...person } = world.person;
     const phone = phoneAt(stops, at - base);
-    const out = !person.visible && !!person.position && !spotInCameraView(cameraAt(phone.position, phone.look), person.position, () => 0);
+    const camera = cameraAt(phone.position, phone.look);
+    const out = !person.visible && !!person.position && (!spotInCameraView(camera, person.position, () => 0) || !clearSight(camera, person.position));
     world.person = out ? { ...person, out_of_view: true } : person;
     const sig = JSON.stringify([
       world.objects.map((o) => [o.id, o.status, o.surface, o.surface_part ?? null, o.facts.place?.value ?? null]),
@@ -275,7 +276,7 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
     const since = vacantSince(t), p = world.person.position;
     if (since === null || !p) return undefined;
     const phone = phoneAt(stops, t);
-    return inView(cameraAt(phone.position, phone.look), [p[0], 0.9, p[1]]) ? { since_ms: base + since, position: p, room: world.person.room } : undefined;
+    return seenFrom(cameraAt(phone.position, phone.look), p, 0.9) ? { since_ms: base + since, position: p, room: world.person.room } : undefined;
   };
   // 집 상태는 도착 차례로 쌓는다: 늦게 온 VLM 답은 그 사이 사건 뒤에 들어간다(사진 시각은 촬영 시각 그대로)
   const arrival = (r: Line) => r.at + (r.lag ?? 0);
@@ -376,7 +377,7 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
       // 줄은 집에서 실제로 일어난 일(사람·컵 자리)이고, 사진에는 그때 폰 카메라 화면 안에 든 것만 찍힌다
       const phone = phoneAt(stops, r.at);
       const camera = cameraAt(phone.position, phone.look);
-      const seen = (p: Vec2, h: number) => inView(camera, [p[0], h, p[1]]);
+      const seen = (p: Vec2, h: number) => seenFrom(camera, p, h);
       photos.push({ at, phone: phone.position, look: phone.look, camera });
       world.eye = eyeOf(r.at);
       const record = r.frame ? recordedFrame(r.frame) : null;
@@ -387,13 +388,15 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
       )?.state;
       const dining = r.kind === "table",
         zone = dining ? "dining_seat" : r.kind === "fridge" ? "fridge_front" : "sofa_watch",
-        pos = center(zone),
-        room = map.zones.find((z) => z.id === zone)!.room,
+        pos = r.position ?? center(zone),
+        room = roomAt(floor, pos),
         there = r.kind !== "away" && r.value !== "empty",
         // 발 자리는 발이 화면 아래 끝보다 위에 보일 때만 안다(아니면 사진에는 사람 수만)
         sight = personSight(camera, pos),
         visible = there && sight.visible,
         located = there && sight.located,
+        zoneId = located ? locateZone(map, room, pos, 0) : null,
+        observedZone = zoneId ? map.zones.find(z => z.id === zoneId) : null,
         seated = r.value !== "standing" && r.kind !== "fridge";
       // 사용자 손의 컵 답은 World State처럼 VLM 해석 그대로 잇는다(src/world/state/sceneobjects.ts liftTarget): 확인된 그 컵이 있으면 그 컵이다
       const known = world.objects.find((o) => o.id === cupId);
@@ -455,7 +458,7 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         position_ms: located ? at : world.person.position_ms,
         holding: visible && residentHolds ? [cupId] : [],
         // 구역은 발이 보일 때만(src/world/state/people.ts), 자세는 보일 때 VLM 답의 앉음·섬
-        zone: located ? { id: zone, name: map.zones.find((z) => z.id === zone)!.name } : null,
+        zone: observedZone ? { id: observedZone.id, name: observedZone.name } : null,
         facts: visible ? { ...(activity ? { activity: fact(activity, at) } : {}), posture: fact(seated ? "sitting" : "standing", at) } : {},
       };
       // 합성 VLM 근거: 배치된 가전 가운데가 그 촬영의 화면에 들어올 때만 같은 촬영 시각의 설비 사실을 넣는다.
