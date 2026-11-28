@@ -23,6 +23,13 @@ export function powerBy(stamp: PowerStamp | undefined, lastPress: number | null,
   return lastPress !== null && now - lastPress <= PRESS_LINK_MS ? "resident" : null;
 }
 
+/** 카메라로 본 TV 전원 변화를 사용자가 바꾼 것으로 보는가(사용자 결정 2026-11-28 「사용자가 끔은 비전으로 확인」): 앞 전원을 알고(켜짐·꺼짐),
+ *  카메라 사진이 본 새 전원(seen)으로 바뀌었고, NOONCHI 명령 도장이 없으면 사용자. 리모컨 전원 단추를 배우지 않아도 된다. 그 밖은 null. */
+export function cameraBy(prev: unknown, now: unknown, seen: unknown, stamp: PowerStamp | undefined): "resident" | null {
+  const known = (v: unknown) => v === "on" || v === "off";
+  return stamp && !stamp.command_id && known(prev) && known(now) && prev !== now && seen === now ? "resident" : null;
+}
+
 /** 가전마다 마지막 전원 단추 누름(시각·Agent Trace 리모컨 누름 줄). 전원 변화가 오면 누가 바꿨는지와 그 원인 줄을 준다. */
 export class PressLink {
   private readonly last = new Map<string, { at: number; row: string | undefined }>();
@@ -39,8 +46,8 @@ export class PressLink {
 
 /** 리허설 측정 로그 「리모컨 누름 → 전원 변화」: 사람이 바꾼 변화이고 TV 전원이 켜짐·꺼짐으로 정해졌을 때만.
  *  리모컨을 누르면 적외선 TV가 앞선 확인을 멈추며 전원을 모름으로 먼저 내므로(src/devices/hub/ir.ts invalidate) 그 변화는 재지 않는다. */
-export function pressLogLine(who: { by: "resident"; pressMs: number } | { by: "noonchi" } | null, power: unknown, label: string): string | null {
-  return who?.by === "resident" && (power === "on" || power === "off") ? `리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${label}` : null;
+export function pressLogLine(who: { by: "resident"; pressMs?: number } | { by: "noonchi" } | null, power: unknown, label: string): string | null {
+  return who?.by === "resident" && who.pressMs !== undefined && (power === "on" || power === "off") ? `리모컨 누름 → 전원 변화 ${who.pressMs}ms: ${label}` : null;
 }
 
 /** twin 데이터를 읽고 허브를 띄워 신호 출처로 감싼 뒤 가전 변화를 기록에 잇는다. homeId가 없으면 기본 집. 실패하면 그대로 던진다(아직 닫을 것이 없다). */
@@ -78,11 +85,17 @@ export function wireDeviceTrace(signals: SignalHub, o: {
 }): () => void {
   const { history, specOf, log } = o;
   const presses = new PressLink();
+  // 가전마다 앞서 알린 전원(카메라로 본 변화인지 볼 때 앞 값)
+  const lastPower = new Map<string, unknown>(signals.states().map((s) => [s.id, s.twin.power]));
   const unsub = signals.subscribe((s) => {
     const spec = specOf.get(s.id);
     const stamp = signals.powerStamp(s.id);
-    // TV 전원을 누가 바꿨나(사람이 리모컨 전원 단추 · 눈치 명령): 기록 줄 글·data.by(TV 습관 셈)와 Agent Trace 「사용자가 끔」
-    const who = spec?.kind === HOUSEHOLD_KINDS.viewerPower ? presses.who(s.id, stamp, o.nowMs()) : null;
+    const prev = lastPower.get(s.id);
+    lastPower.set(s.id, s.twin.power);
+    // TV 전원을 누가 바꿨나(사람이 리모컨 전원 단추 · 카메라로 본 변화 · 눈치 명령): 기록 줄 글·data.by(TV 습관 셈)와 Agent Trace 「사용자가 끔」
+    const tv = spec?.kind === HOUSEHOLD_KINDS.viewerPower;
+    const who: { by: "resident"; causeId?: string; pressMs?: number } | { by: "noonchi" } | null = !tv ? null : presses.who(s.id, stamp, o.nowMs())
+      ?? (cameraBy(prev, s.twin.power, signals.seenPower(s.id), stamp) ? { by: "resident" as const } : null);
     history.device(s, { label: spec?.label, kind: spec?.kind, ...(who ? { by: who.by } : {}),
       ...(who?.by === "noonchi" && stamp?.command_id ? { commandId: stamp.command_id } : {}) });
     const pressed = pressLogLine(who, s.twin.power, spec?.label ?? s.id);

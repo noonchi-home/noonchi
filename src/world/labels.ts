@@ -72,9 +72,9 @@ export const CHANGE_TEXT = {
   /** 마시기·따르기 사건이나 따르기 단계로 내용물을 다시 확인한다(판단 계기 아님). */
   contentsAgain: (name: string, why: keyof typeof AGAIN_WHY) => `${name} ${AGAIN_WHY[why]} · 내용물 다시 확인`,
   device: (label: string, status: string) => `${label} ${status}`,
-  /** TV 전원을 누가 바꿨나(기록 줄, 반성 입력): 사람이 리모컨 전원 단추를 누름 · 눈치가 끔·켬. */
+  /** TV 전원을 누가 바꿨나(기록 줄, 반성 입력): 사용자가 끔·켬(리모컨 누름이나 카메라로 본 변화) · 눈치가 끔·켬. */
   deviceBy: (label: string, status: string, by: "resident" | "noonchi", to: unknown) =>
-    `${label} ${status} · ${by === "resident" ? "사용자가 리모컨을 누름" : to === "off" ? "눈치가 끔" : "눈치가 켬"}`,
+    `${label} ${status} · ${by === "resident" ? (to === "off" ? "사용자가 끔" : "사용자가 켬") : to === "off" ? "눈치가 끔" : "눈치가 켬"}`,
   /** 사람이 등록한 리모컨 전원 단추를 누름(기록 줄). */
   remotePressed: (label: string) => `${label} 리모컨 전원 누름`,
   deviceAttr: (label: string, attr: string, to: unknown) => `${label} ${attr} ${String(to)}`,

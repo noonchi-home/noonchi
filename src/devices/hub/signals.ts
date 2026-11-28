@@ -319,6 +319,11 @@ export class SignalHub implements DeviceHub {
     return this.view(this.world.get(id));
   }
 
+  /** 카메라 사진으로 마지막에 본 그 가전의 전원 값(observe가 받은 것, 적외선 TV 포함). 본 적 없으면 null. */
+  seenPower(id: string): unknown {
+    return this.vision.get(id)?.twin.power ?? null;
+  }
+
   states(): DeviceState[] {
     return this.world.states().map((s) => this.view(s)!);
   }
