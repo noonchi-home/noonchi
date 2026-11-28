@@ -33,7 +33,8 @@ test("the loading screen draws from launchLayout and leaves only through the flo
   const { readFileSync } = await import("node:fs");
   const app = readFileSync(new URL("App.tsx", import.meta.url), "utf8");
   assert.match(app, /launchLayout\(width, height, insets\.top\)/);
-  assert.match(app, /style=\{\[styles\.mascot, body\]\}/);
+  // 마스코트는 그 배치 상자에 올라오는 움직임(motion.ts launchMotion)만 더한다
+  assert.match(app, /style=\{\[styles\.mascot, body,/);
   assert.match(app, /launch: \{[^}]*overflow: "hidden"/);
   assert.match(app, /flow\.finishLaunch\(\);/);
   assert.doesNotMatch(app, /setTimeout\(flow\.finishLaunch/);
