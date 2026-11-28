@@ -15,6 +15,7 @@ export { goalRecorder } from "../../record/index.js";
 import { AGAIN, APPROVE } from "../../act/prompts.js";
 import type { WorldInput, WorldView } from "../../contract/world.js";
 import type { SignalHub } from "../../devices/index.js";
+import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { PlanView } from "../../contract/plan.js";
 import type { TraceRefs } from "../../contract/trace.js";
 import { floorLookup, floorPlanFrom, loadScene, LOOK_HEIGHT_M, type LayoutEditor, type PlaceNames } from "../../layout/index.js";
@@ -240,7 +241,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   const direct = deviceRunner(signals, policy, twin.rooms);
   const tvPower = core.tvPower = new TvPowerWire(core.busClock(), () => core.out.act);
   const devices: typeof direct = { ...direct, run: (tool, id, args, live, commandId, why) => {
-    if (commandId && core.specOf.get(id)?.kind === "tv" && (tool === "turn_off" || tool === "turn_on"))
+    if (commandId && core.specOf.get(id)?.kind === HOUSEHOLD_KINDS.viewerPower && (tool === "turn_off" || tool === "turn_on"))
       return tvPower.request(id, tool, commandId, live);
     return direct.run(tool, id, args, live, commandId, why);
   } };

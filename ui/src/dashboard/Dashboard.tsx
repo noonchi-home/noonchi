@@ -353,8 +353,8 @@ export function Dashboard() {
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
       learning={dash.learning} onLearning={scene ? onLearning : null} keywords={keywords}
       compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null} manual={manual.latest ? manual : undefined}
-      recordedLayout={manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,table:homeData.tableId,sink:homeData.sinkId,
-        tv: televisions.length === 1 ? televisions[0]!.id : null} : undefined}
+      recordedLayout={manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,tableId:homeData.tableId,sinkId:homeData.sinkId,
+        tvId: televisions.length === 1 ? televisions[0]!.id : null} : undefined}
     />
   );
 }
