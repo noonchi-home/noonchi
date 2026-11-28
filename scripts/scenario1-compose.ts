@@ -30,7 +30,7 @@ const SOURCE = {
   photo: "composed resident place; the VLM answer arrives lag ms after capture",
   pam: "composed: PAM answers 350 ms after the first watching answer",
   framePhoto: (frame: string) => `wide-mug-v1#${frame} (VLM cup/drinking observation); composed resident place; answer arrives lag ms after capture`,
-  variants: {"back": "composed: the resident leaves the table and comes back to the same meal; the phone stays at the table watch spot", "brief": "composed: the viewer stands, is briefly hidden, then sits again; the zone is never empty for 2 s", "manual": "composed external power off; the TV rule stops watching, so photos return to 2 s", "remote_off": "composed TV scene 1 (observation learning): the viewer leaves the sofa and 20 s later turns the TV off with the registered remote power key; the replay presses the key 1 s before the power change", "cadence_wrong": "deliberately wrong: keeps 1 s photos after a manual off, when the TV rule no longer watches", "lag_missing": "deliberately wrong: a photo row without lag would arrive at its capture time", "lag_zero": "deliberately wrong: an answer cannot arrive at its capture time", "arrive_early": "deliberately wrong: the phone reaches the table watch spot before it could walk there after the go command", "carry": "composed cup scene 1 (observation learning): the resident drinks holding the cup (wide-tall-q2#e56), stands at the fridge holding it, puts it in the sink (wide-mug-v1#e727) and leaves; the phone follows the system go commands", "direct": "composed cup scene 2 (clear-on-leave habit): the resident leaves the cup on the table and watches TV on the sofa; the phone follows the system go commands", "early_back": "composed cup scene 3: as direct, then the resident comes back to the table 200 s after leaving, holding a water bottle (wide-tall-q2#e75)", "resume_learn": "composed cup scene 4: the resume scene replayed under observation learning (no goal, so no 1 s VLM cadence)", "resume": "composed cup scenes 4 and 5: the resident leaves the cup on the table, stands at the fridge in view of the table watch spot, comes back 90 s after leaving and drinks holding the cup (wide-tall-q2#e56)", "pam_seated": "after the 2026-11-25 example run: the resident sits at the table with the cup set down (VLM 쉬거나 자는 중) and PAM answers drinking[0] (to away, the learned clear-after-next edge) while the resident is still there; the resident leaves 3 s after the cup is ready, as in normal"} as Record<string, string>,
+  variants: {"back": "composed: the resident leaves the table and comes back to the same meal; the phone stays at the table watch spot", "brief": "composed: the viewer stands, is briefly hidden, then sits again; the zone is never empty for 2 s", "manual": "composed external power off; the TV rule stops watching, so photos return to 2 s", "remote_off": "composed TV scene 1 (observation learning): the viewer leaves the sofa and 20 s later turns the TV off with the registered remote power key; the replay presses the key 1 s before the power change", "cadence_wrong": "deliberately wrong: keeps 1 s photos after a manual off, when the TV rule no longer watches", "lag_missing": "deliberately wrong: a photo row without lag would arrive at its capture time", "lag_zero": "deliberately wrong: an answer cannot arrive at its capture time", "arrive_early": "deliberately wrong: the phone reaches the table watch spot before it could walk there after the go command", "carry": "composed cup scene 1 (observation learning): the resident drinks holding the cup (wide-tall-q2#e56), stands at the fridge holding it, puts it in the sink (wide-mug-v1#e727) and leaves; the phone follows the system go commands", "direct": "composed cup scene 2 (clear-on-leave habit): the resident leaves the cup on the table and watches TV on the sofa; the phone follows the system go commands", "early_back": "composed cup scene 3: as direct, then the resident comes back to the table 200 s after leaving, holding a water bottle (wide-tall-q2#e75)", "resume_learn": "composed cup scene 4: the resume scene replayed under observation learning (no goal, so no 1 s VLM cadence)", "resume": "composed cup scenes 4 and 5: the resident leaves the cup on the table, walks through the kitchen entrance to the fridge, leaves the kitchen view after 24 s, comes back to the table 42 s after leaving and drinks holding the cup (wide-tall-q2#e56)", "pam_seated": "after the 2026-11-25 example run: the resident sits at the table with the cup set down (VLM 쉬거나 자는 중) and PAM answers drinking[0] (to away, the learned clear-after-next edge) while the resident is still there; the resident leaves 3 s after the cup is ready, as in normal"} as Record<string, string>,
 };
 
 const TABLE = "dining_table_978b20c7", SINK = "sink_counter_kitchen";
@@ -213,7 +213,7 @@ interface SceneSpec {
   name: Variant;
   replay: { learning?: boolean; memory: FsmMemory };
   from: (b: Base) => number;
-  scenes: (b: Base) => { from: number; scene: string; value: string; frames?: string[]; hand?: "resident" }[];
+  scenes: (b: Base) => { from: number; scene: string; value: string; position?: [number, number]; frames?: string[]; hand?: "resident" }[];
   /** 마지막 촬영 앞(폰 마지막 도착 6초 뒤보다 이르면 그때까지). */
   end: (b: Base) => number;
   /** TV가 꺼진 채 시작한다(빈 시청 자리 TV 규칙이 폰을 데려가지 않게). */
@@ -230,10 +230,13 @@ const PAM_LEFT_MS = 2500;
 const PAM_LEFT = { observation: "사용자가 컵을 식탁에 두고 자리에서 일어나 떠남", reasoning: "마시기를 끝내고 자리를 떠남", state: "away", from: "drinking", next_index: 0 };
 const LEAVE_CLEAR = withCupRule(CUP_FSM_MEMORY, "cup_leave_clear");
 const DRINK_HELD = ["wide-tall-q2:e56"], CUP_IN_HAND = ["wide-tall-q2:e490", "wide-tall-q2:e510"], BOTTLE = ["wide-tall-q2:e75"];
-/** 컵 ④·⑤: 컵을 식탁에 두고 냉장고 앞에 서 있다가(식탁 관찰 자리에서 보임) 떠난 지 90초에 돌아와 컵을 들어 마신다. */
+/** 컵 ④·⑤: 식탁에서 가려지는 주방을 거쳐 시야에서 사라졌다가 식탁으로 돌아온다. */
 const RESUME = (b: Base): ReturnType<SceneSpec["scenes"]> => [
-  { from: b.rise, scene: "fridge", value: "standing", frames: [] },
-  { from: b.rise + 90_000, scene: "table", value: "drinking", frames: DRINK_HELD, hand: "resident" },
+  { from: b.rise, scene: "fridge", value: "standing", position: [8.75, 3.7], frames: [] },
+  { from: b.rise + 1000, scene: "fridge", value: "standing", position: [8.25, 3.4], frames: [] },
+  { from: b.rise + 2000, scene: "fridge", value: "standing", frames: [] },
+  { from: b.rise + 24_000, scene: "away", value: "kitchen", frames: [] },
+  { from: b.rise + 42_000, scene: "table", value: "drinking", frames: DRINK_HELD, hand: "resident" },
 ];
 /** TV ①(날 E, 관찰 학습): 폰은 거실 대기 자리에서 시작하고 사용자는 소파에서 TV를 본다. 40초에 일어나 방으로 가고, 떠난 지 20초에 리모컨으로 끈다. */
 const TV_LEFT_MS = 40_000, TV_REMOTE_AFTER_MS = 20_000;
@@ -248,7 +251,8 @@ const SCENE_VARIANTS: SceneSpec[] = [
     scenes: (b) => [
       // 식탁 위 컵을 본 뒤 들어 마신다(손에 든 답은 VLM 해석 그대로 그 컵에 닿는다)
       { from: 9400, scene: "table", value: "drinking", frames: ["e93", ...DRINK_HELD], hand: "resident" },
-      { from: b.rise, scene: "fridge", value: "standing", frames: CUP_IN_HAND, hand: "resident" },
+      { from: b.rise, scene: "fridge", value: "standing", position: [8.75, 3.7], frames: CUP_IN_HAND, hand: "resident" },
+      { from: b.rise + 2500, scene: "fridge", value: "standing", frames: CUP_IN_HAND, hand: "resident" },
       { from: b.rise + 14_000, scene: "fridge", value: "standing", frames: FRAMES.S },
       { from: b.rise + 18_000, scene: "away", value: "kitchen", frames: [] },
     ],
@@ -265,11 +269,11 @@ const SCENE_VARIANTS: SceneSpec[] = [
     ],
   },
   {
-    name: "resume", replay: { memory: AFTER_NEXT_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off",
+    name: "resume", replay: { memory: AFTER_NEXT_FSM_MEMORY }, from: () => 9400, end: (b) => b.rise + 52_000, tv: "off",
     scenes: (b) => RESUME(b),
   },
   // 같은 장면을 바로 정리 기억 · 관찰 학습으로(날 C의 ④): 목표가 서자마자 버려져 VLM 간격이 달라 사진 시각이 다르다
-  { name: "resume_learn", replay: { learning: true, memory: LEAVE_CLEAR }, from: () => 9400, end: (b) => b.rise + 100_000, tv: "off", scenes: (b) => RESUME(b) },
+  { name: "resume_learn", replay: { learning: true, memory: LEAVE_CLEAR }, from: () => 9400, end: (b) => b.rise + 52_000, tv: "off", scenes: (b) => RESUME(b) },
 ];
 /** 가기 명령 목적지 → 폰 자리(eye 줄 값). */
 const spotOfGo = (target: string) => (target === TABLE ? "table" : target === SINK ? "sink" : target);
@@ -305,7 +309,7 @@ function sceneVariantRow(spec: SceneSpec, base: Base, seen: ReplaySeen | null): 
     const n = turn.get(k) ?? 0;
     turn.set(k, n + 1);
     const frame = s.frames ? s.frames[n % Math.max(1, s.frames.length)] : frameOf(p, c, cup);
-    return { photo: { ...p, lag: LAGS[(c.photos + j) % LAGS.length]!, ...(frame ? { frame } : {}) }, hand: s.hand };
+    return { photo: { ...p, lag: LAGS[(c.photos + j) % LAGS.length]!, ...(frame ? { frame } : {}) }, hand: s.hand, position: "position" in s ? s.position : undefined };
   });
   const leftPhoto = photos.find(({ photo }) => photo.at >= base.rise)?.photo;
   return {
@@ -314,7 +318,7 @@ function sceneVariantRow(spec: SceneSpec, base: Base, seen: ReplaySeen | null): 
       ...(spec.start ? [{ at: 150, kind: "eye", value: spec.start }] : []),
       ...(spec.extra?.(base) ?? []),
       ...eyes.map((e) => ({ at: e.at, kind: "eye", value: e.value, depart: e.depart })),
-      ...photos.map(({ photo, hand }) => ({ ...photoRow(photo, false), ...(hand ? { hand } : {}) })),
+      ...photos.map(({ photo, hand, position }) => ({ ...photoRow(photo, false), ...(hand ? { hand } : {}), ...(position ? { position } : {}) })),
       ...(spec.pamLeft && leftPhoto ? [{ at: leftPhoto.at + leftPhoto.lag + PAM_LEFT_MS, kind: "pam", value: "away", response: PAM_LEFT }] : []),
     ],
     source: SOURCE.variants[spec.name as keyof typeof SOURCE.variants],
