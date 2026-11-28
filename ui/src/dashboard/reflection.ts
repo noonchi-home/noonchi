@@ -63,7 +63,7 @@ function baseOf(graph: FsmGraphData | null): Base[] {
 }
 const plain = (b: readonly Base[]): PaneEdge[] => b.map(({ actions: _, ...e }) => ({ ...e, chips: [...e.chips] }));
 /** 쌍 (from, to)의 행동 목록에서 action 하나를 지우고, 비면 그 화살표를 뺀다. */
-function dropAction(b: Base[], from: string, to: string, action: string): Base[] {
+function dropAction(b: Base[], from: string, to: string, action: string | null): Base[] {
   return b.flatMap((e) => {
     if (e.from !== from || e.to !== to) return [e];
     const i = e.actions.indexOf(action);
@@ -92,19 +92,23 @@ const countChips = ({ n, k, u }: { n: number; k: number; u: number }) =>
 
 export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): ReflectionMoment[] {
   if (d.state !== "done") return [failedMoment(d.graph, d.rejected)];
+  const checkOf = (c: ReflectionDetail["candidates"][number]) => d.checks.find((x) => x.state === c.state && x.to === c.to && x.action === c.action);
+  const shown = d.candidates.filter((c) => {
+    const check = checkOf(c);
+    return !check || todayOf(check);
+  });
   const states = [...d.graph.states];
   // 새 판본에만 있는 상태(반성이 더한 상태)도 원을 그린다
-  for (const id of [...(d.after_graph?.states ?? []), ...d.candidates.flatMap((c) => [c.state, c.to ?? ANY]), ...d.dropped.flatMap((x) => [x.from, x.to]), ...d.learned.flatMap((x) => [x.from, x.to])]) {
+  for (const id of [...(d.after_graph?.states ?? []), ...shown.flatMap((c) => [c.state, c.to ?? ANY]), ...d.dropped.flatMap((x) => [x.from, x.to]), ...d.learned.flatMap((x) => [x.from, x.to])]) {
     if (id !== ANY && !states.includes(id)) states.push(id);
   }
   const base = baseOf(d.graph);
-  const checkOf = (c: { state: string; to: string | null; action: string }) => d.checks.find((x) => x.state === c.state && x.to === c.to && x.action === c.action) ?? null;
   const candKey = (c: { state: string; to: string | null; action: string }) => `cand:${c.state}>${c.to ?? ANY}:${c.action}`;
   const dropReason = (x: ReflectionDetail["dropped"][number]) =>
     x.p !== null ? RW.chance(x.p) : x.fired !== null && x.seen !== null ? RW.followCount(x.fired, x.seen) : RW.dropReason[x.reason];
   const drops: PaneEdge[] = d.dropped.map((x) => ({ key: `drop:${x.from}>${x.to}:${x.action}`, from: x.from, to: x.to, line: "dashed", tone: "rejected", chips: [x.action, dropReason(x)] }));
   const cands = (chips: (c: ReflectionDetail["candidates"][number]) => string[], tone: (c: ReflectionDetail["candidates"][number]) => PaneTone = () => "candidate"): PaneEdge[] =>
-    d.candidates.map((c) => ({ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: tone(c), chips: chips(c) }));
+    shown.map((c) => ({ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: tone(c), chips: chips(c) }));
   const pane = (step: string, edges: PaneEdge[]): FsmPaneState => ({ step, states: [...states], edges: edges.map((e) => ({ ...e, chips: [...e.chips] })) });
 
   // 트윈: 고른 검사(그날 발생이 있는 것 가운데 통과한 것, 없으면 첫 것)가 컵 치우기일 때만 식탁·싱크대에 맞추고 표시한다
@@ -171,7 +175,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
 
   if (d.checks.length) {
     // 4) 날마다 셈: 발생 날 차례로(마지막 MAX_DAYS일, 그 앞 날은 첫 날 수에 들어간다)
-    const days = [...new Set(d.checks.flatMap((c) => c.moments.map((m) => m.day)))].sort().slice(-MAX_DAYS);
+    const days = [...new Set(today.flatMap((c) => c.moments.map((m) => m.day)))].sort().slice(-MAX_DAYS);
     for (const day of days) {
       const today = pick ? pick.moments.filter((m) => m.day === day) : [];
       const followed = today.find((m) => m.verdict === "followed");
@@ -223,13 +227,14 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
       for (const l of d.learned) if (l.was) after = dropAction(after, l.from, l.was_to ?? l.to, l.was);
     }
     // 후보 없이 배운 화살표(맥주 규칙·도움 습관 등)는 그 화살표로 실선을 그린다
-    const loose: PaneEdge[] = d.after ? d.learned.filter((l) => !d.candidates.some((c) => l.from === c.state && l.to === (c.to ?? ANY) && l.action === c.action))
+    const loose: PaneEdge[] = d.after ? d.learned.filter((l) => !shown.some((c) => l.from === c.state && l.to === (c.to ?? ANY) && l.action === c.action))
       .map((l) => ({ key: `learn:${l.from}>${l.to}:${l.action}`, from: l.from, to: l.to, line: "solid", tone: "adopted", chips: [l.action, RW.from(md(d.after!.applies_day))] })) : [];
-    const sixth: PaneEdge[] = d.candidates.flatMap((c): PaneEdge[] => {
+    const sixth: PaneEdge[] = shown.flatMap((c): PaneEdge[] => {
       const x = checkOf(c);
       if (learnedOf(c) && d.after) return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [c.action, RW.from(md(d.after.applies_day))] }];
       // TV 습관은 행동 없는 시청 종료 화살표로 FSM에 들어간다(「TV 끄기」는 FSM 행동이 아니다): 그 화살표에 관찰한 습관 칩
       if (x?.passed && x.rule === "tv_off_after_watch" && d.after) {
+        after = dropAction(after, c.state, c.to ?? ANY, null);
         return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [RW.tv.habit, RW.from(md(d.after.applies_day))] }];
       }
       if (x?.passed) return [];
