@@ -78,7 +78,8 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     }
     case "/perception/scene": {
       const s = e.body as Body<"/perception/scene">;
-      return { observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined, message:"사진 관찰 결과" };
+      return {frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
+        observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과"};
     }
     case "/world/changes": return { message:"집 상태 변경" };
     case "/perception/frame": return { observed_ms:(e.body as Body<"/perception/frame">).observed_ms, message:"카메라 프레임 수신" };
