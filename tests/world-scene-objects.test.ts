@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { Detection, SceneObservation } from "../src/contract/observe.js";
 import type { SceneState } from "../src/observe/scene.js";
 import { WorldState } from "../src/world/state/world.js";
+import { LIFT_SEEN_M } from "../src/world/state/sceneobjects.js";
+import { center as zoneCenter, map as homeMap } from "./helpers/home-realism.js";
 import type { DetLabel } from "../src/world/vocab.js";
 import { engineFrame, LOOK_SIZE, LOOK_VIEW } from "./helpers/camera.js";
 import { det as mkDet } from "./helpers/detectors.js";
@@ -88,6 +90,43 @@ describe("든 컵 잇기(1인칭 집기)", () => {
     expect(w.view(4000).objects.find((o) => o.id === "cup_1")!.facts.place?.value).toBe("in_hand");
     for (let t = 4500; t <= 8000; t += 500) full(w, `e${t}`, t, [lifted], [1, 0]);
     expect(objs(w, 8000)).toEqual([["cup_1", "cup", "present"]]);
+  });
+
+  // 식탁 관찰 자리(폰 눈)에서 식탁 컵까지 2.5m: 사용자가 식탁에서 컵을 들어 마시는 장면(시연 오프닝 · 컵 ①)
+  const far = { ...look, eye: [4, 0] as [number, number] };
+  const liftTwice = (w: WorldState, box: [number, number, number, number], eye = far) => {
+    const ids = new Map<string, string>();
+    w.applyScene("e3000", 3000, scene({ box, facts: ["in_hand"] }), ids, eye);
+    w.applyScene("e4000", 4000, scene({ box, facts: ["in_hand"] }), new Map(), eye);
+    return { ids, place: w.view(4000).objects.find((o) => o.id === "cup_1")!.facts.place?.value };
+  };
+  it("폰 눈에서 2.5m 떨어진 식탁 컵도 손에 있음 상자가 그 컵을 들어 올린 자리에 비치면 그 컵으로 잇고 손에 있음을 넣는다", () => {
+    const w = ws();
+    for (let t = 0; t <= 2000; t += 500) vfull(w, `e${t}`, t, [cupIn]);
+    // 식탁 컵(사진 가운데 240, 180)을 들어 올려 그 위에 비친 상자
+    const r = liftTwice(w, [228, 120, 24, 40]);
+    expect(r.ids.get("v1")).toBe("cup_1");
+    expect(r.place).toBe("in_hand");
+  });
+  it("한도(LIFT_SEEN_M)는 목련 집의 관찰 자리마다 그 자리가 보는 구역 가운데와 식탁 관찰 자리 → 식탁을 덮는다", () => {
+    const reach = (from: readonly number[], to: readonly number[]) => Math.hypot(to[0]! - from[0]!, to[1]! - from[1]!);
+    const spots = homeMap.stations.flatMap((s) => s.observes_zone_ids.map((z) => [s.id, z, reach(s.position, zoneCenter(z))] as const));
+    const meal = homeMap.stations.find((s) => s.id === homeMap.meal_watch)!;
+    const table = homeMap.surface_fronts.find((f) => f.surface_id.startsWith("dining"))!;
+    expect(spots.length).toBeGreaterThan(0);
+    for (const [, , d] of [...spots, ["meal_watch", "table", reach(meal.position, table.look_at)] as const]) expect(d).toBeLessThanOrEqual(LIFT_SEEN_M);
+  });
+  it("멀리서 본 손에 있음 상자가 그 컵 자리와 떨어져 있거나, 컵이 한도(LIFT_SEEN_M) 밖이면 잇지 않는다", () => {
+    const apart = ws();
+    for (let t = 0; t <= 2000; t += 500) vfull(apart, `e${t}`, t, [cupIn]);
+    const r = liftTwice(apart, [60, 300, 40, 20]);
+    expect(r.ids.get("v1")).toBeUndefined();
+    expect(r.place).not.toBe("in_hand");
+    const beyond = ws();
+    for (let t = 0; t <= 2000; t += 500) vfull(beyond, `e${t}`, t, [cupIn]);
+    const b = liftTwice(beyond, [228, 120, 24, 40], { ...look, eye: [6, 0] });
+    expect(b.ids.get("v1")).toBeUndefined();
+    expect(b.place).not.toBe("in_hand");
   });
 });
 
