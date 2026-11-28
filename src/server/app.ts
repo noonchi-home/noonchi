@@ -28,6 +28,7 @@ import { serveFile } from "../shared/static.js";
 import { HttpError, type Handler, type RouteKit } from "./routes/kit.js";
 import { agentRoutes } from "./routes/agent.js";
 import { brainRoutes } from "./routes/brain.js";
+import { manualRoutes } from "./routes/manual-learning.js";
 import { devicesRoutes, type MatterControl, type MatterInfoView } from "./routes/devices.js";
 import { serveMokryeonFloorPlan } from "./routes/home-floor-plan.js";
 import { homeRoutes, layoutRoutes } from "./routes/layout.js";
@@ -116,6 +117,7 @@ export interface AppOptions {
   offTrack?: () => OffTrack | null;
   /** 기록 DB(src/brain/history/db.ts). 있으면 GET /api/history·/api/history/day/{날짜}·/api/decisions. */
   history?: HistoryDb;
+  manual?: import("../brain/index.js").ManualLearning;
   /** 그날 반성(src/brain/history/reflect.ts). 있으면 POST /api/reflection/run. */
   reflect?: (day: string) => Promise<ReflectResult>;
   /** 시스템 날짜 상태(GET /api/day, 접속 때 {type:"day"}). */
@@ -205,6 +207,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
   const kit: RouteKit = { route, opts, hub, agent, policy, closed: () => closed, sameHome, matterInfo };
   observeRoutes(kit);
   brainRoutes(kit);
+  manualRoutes(kit);
   layoutRoutes(kit);
   phoneRoutes(kit);
   planRoutes(kit);

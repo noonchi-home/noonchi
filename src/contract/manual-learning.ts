@@ -1,0 +1,77 @@
+/** A stable source plus media offset identifies the original observation across replays. */
+export const MANUAL_SIGNALS = [
+  "watching", "viewer_left", "viewing_area_empty", "viewer_present", "tv_on", "tv_off",
+  "drinking", "cup_left", "cup_on_table", "cup_carried_by_resident", "cup_reused", "cup_missing_on_return", "cup_in_sink",
+  "cup_empty", "cup_contains_drink", "cup_contents_unknown", "drink_finished", "timeout",
+] as const;
+export type ManualSignal = typeof MANUAL_SIGNALS[number];
+export const MANUAL_ACTIONS = [
+  "observe", "wait", "consider_tv_off", "consider_cup_cleanup", "start_timer", "stop_timer",
+] as const;
+export type ManualAction = typeof MANUAL_ACTIONS[number];
+export const MANUAL_STATES = ["watching", "watch_ended", "drinking", "drink_ended"] as const;
+export type ManualState = typeof MANUAL_STATES[number];
+export interface ManualEvidence {
+  ref: string;
+  offsetMs: number;
+  medium: "phone" | "device" | "video" | "external" | "simulated" | "clock";
+}
+export interface ManualObservation {
+  atMs: number;
+  scene: string;
+  actor: "resident" | "performer" | "agent" | "device" | "unknown";
+  signal: ManualSignal;
+  /** The same physical cup or TV retains its identifier across observations. */
+  target: string;
+  evidence: ManualEvidence;
+  /** Required for timeout. Matches the timer that originally fired. */
+  timerId?: string;
+}
+export interface ManualEdge { from: ManualState; to: ManualState; signals: ManualSignal[]; action: ManualAction; delayMs?: number }
+export interface ManualFsm { states: ManualState[]; edges: ManualEdge[] }
+export interface ManualPolicy {
+  context: "cup_left_on_table";
+  compare: ["contents", "next_activity"];
+  priority: ("inspect_cup" | "observe_next")[];
+  reconsiderOn: ManualSignal[];
+}
+export interface ManualVersions { fsm: number; policy: number }
+export interface ManualDecision {
+  action: "observe_next" | "inspect_cup" | "ask_resident" | "carry_cup" | "turn_off" | "wait";
+  reason: string;
+  target: string | null;
+  /** Stable choice ID for a single command. Its presence does not acknowledge execution. */
+  id: string;
+}
+export interface ManualRuntime {
+  current: ManualState | null;
+  timer: { id: string; target: string; dueMs: number; state: ManualState } | null;
+  cup: { id: string; episode: string; onTable: boolean; contents: "unknown" | "empty" | "drink"; left: boolean; nextKnown: boolean; pending: boolean; sent: boolean } | null;
+  tv: { id: string; power: "unknown" | "on" | "off"; viewers: "unknown" | "present" | "empty"; left: boolean; sent: boolean } | null;
+  decision: ManualDecision | null;
+}
+export interface ManualScores { earlyCleanup: number; missedHelp: number; unnecessaryMoves: number; unnecessaryQuestions: number; duplicates: number }
+export interface ManualComparison {
+  fsm: "before" | "candidate"; policy: "before" | "candidate"; scores: ManualScores;
+  unrecognizedPersonalCleanup: number; servedEvidence: string[];
+}
+export type ManualReceipt =
+  | { kind: "phone_command"; planId: string; step: string; text: string }
+  | { kind: "phone_response"; planId: string; step: string; choice: string; via: "voice" | "button" }
+  | { kind: "execution"; planId: string; state: import("./events.js").ExecState; text: string };
+export interface ManualReflection {
+  before: ManualVersions; after: ManualVersions; evidence: string[];
+  reason: string[]; comparisons: ManualComparison[]; independentValidation: boolean;
+  evaluation: "offline_replay"; executionEntries: number[];
+}
+export interface ManualEntry {
+  seq: number; atMs: number; versions: ManualVersions; runtime: ManualRuntime;
+  /** Local device/phone adapter supplied this observation during the live session. */
+  live?: true;
+  observation?: ManualObservation; reflection?: ManualReflection; restore?: ManualVersions; receipt?: ManualReceipt;
+}
+export interface ManualSnapshot {
+  session: string; home: string; seq: number; versions: ManualVersions; fsm: ManualFsm; policy: ManualPolicy;
+  catalog: { states: readonly ManualState[]; signals: readonly ManualSignal[]; actions: readonly ManualAction[] };
+  runtime: ManualRuntime; entries: ManualEntry[];
+}

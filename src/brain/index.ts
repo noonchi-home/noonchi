@@ -25,3 +25,4 @@ export { BrainPlans, NightReflection, dailyMemory, planningRoutes, type MakePlan
 export { decisionLog } from "./decide.js";
 export { findRoutines, minuteOfDay, routineAllows, routineEdge, withRoutines, ROUTINE_WINDOW_MIN, STUDY_STATE, type HelpRoutine } from "./history/routines.js";
 export { readDayMemory } from "./history/reflect.js";
+export { ManualLearning, StaleManualCursor } from "./manual/store.js";
