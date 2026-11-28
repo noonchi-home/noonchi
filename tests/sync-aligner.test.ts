@@ -74,13 +74,13 @@ describe("시작 위치", () => {
   const dirs: string[] = [];
   afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
 
-  it("그 자리에 그 방향으로 서서 누르면 변환이 바로 정해지고 어림이다", () => {
+  it("그 자리에 그 방향으로 서서 누르면 벽 · 물건 없이도 변환이 바로 정해지고 맞춤이다(시작 자리 + WebXR 추적, 사용자 결정 2026-11-28)", () => {
     const sim = new SimHome({ truth: TRUTH, floorY: -1.4, walls: WALLS });
     const al = new SyncAligner({ landmarks: MARKS, walls: WALLS });
     expect(al.state()).toMatchObject({ rigid: null, aligned: false, source: null, started: false });
     startOff(sim, al, 0, 0, 0);
     const s = al.state();
-    expect(s).toMatchObject({ aligned: false, source: "start", started: true });
+    expect(s).toMatchObject({ aligned: true, source: "start", started: true, anchors: 0, wallPoints: 0 });
     expect(errAt(s.rigid!).shiftM).toBeLessThan(1e-6);
     // 바닥 점이 없으면 폰 높이 − 1.5m로 어림
     expect(s.floorY).toBeCloseTo(-1.4 + 1.45 - 1.5, 6);
@@ -193,7 +193,8 @@ describe("벽 모양", () => {
       al.addPose({ ...pose, hit: hit?.hit ?? null, hitNormal: hit?.normal ?? null });
     }
     expect(al.state().rigid).toEqual(was);
-    expect(al.state().aligned).toBe(false);
+    // 벽 · 물건으로 고치지 않았다(시작 자리 맞춤 그대로)
+    expect(al.state().source).toBe("start");
   });
 
   it("맞춘 뒤 AR이 0.4m 밀리면 한 번에 0.3m까지만 옮기며 따라간다", () => {
@@ -226,6 +227,8 @@ describe("지우기", () => {
     const sim = new SimHome({ truth: TRUTH, floorY: -1.4, walls: WALLS });
     const al = new SyncAligner({ landmarks: MARKS, walls: WALLS });
     startOff(sim, al, 0, 0, 0);
+    expect(al.state().aligned).toBe(true);
+    // AR 세션이 끊기면(폰이 reset) 맞춤이 풀린다
     al.reset();
     expect(al.state()).toMatchObject({ rigid: null, aligned: false, started: false, source: null, wallPoints: 0, anchors: 0 });
   });

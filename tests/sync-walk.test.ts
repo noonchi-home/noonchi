@@ -111,7 +111,7 @@ describe("목련 걷기 모의", () => {
     walk(sim, al, c, { path: LOOP, steps: 900 }, (pose) => {
       const now = al.state();
       const g = rigidGap(prev.rigid!, now.rigid!, [[pose.position[0], pose.position[2]]]);
-      if (g.shiftM > 1e-6) jumps.push({ aligned: prev.aligned, shift: g.shiftM, rot: g.rotDeg });
+      if (g.shiftM > 1e-6) jumps.push({ aligned: prev.confirmed, shift: g.shiftM, rot: g.rotDeg });
       prev = now;
     });
     expect(jumps.length).toBeGreaterThan(3);
@@ -152,7 +152,7 @@ describe("목련 걷기 모의", () => {
       keepHit: (n) => Math.abs(n[1]) > 0.9 || Math.abs(n[2]) > 0.95,
     });
     const s = al.state();
-    expect(s.aligned).toBe(false);
+    expect(s.confirmed).toBe(false);
     expect(s.twoD).toBe(false);
     expect(s.source).toBe("walls");
     const probe = applyRigid(invertRigid(TRUTH), [6.5, 6.9]);
@@ -175,7 +175,7 @@ describe("목련 걷기 모의", () => {
       al.addPose({ ...pose, hit: hit?.hit ?? null, hitNormal: hit?.normal ?? null });
     }
     expect(al.state().rigid).toEqual(was);
-    expect(al.state().aligned).toBe(false);
+    expect(al.state().confirmed).toBe(false);
   });
 
   it("한 번 다시 풀기는 이 PC에서 50ms 안(벽 점 1200개 상한)", () => {

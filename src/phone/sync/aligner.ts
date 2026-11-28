@@ -2,7 +2,8 @@
 // 바닥 평면 2D 강체 변환(AR → 평면) 하나와 품질을 낸다. 웹(ui/src/phone)이든 앱이든 같은 메시지만 보내면 된다(src/phone/session.ts).
 //
 // 세 겹이 한 변환을 고친다.
-// 1. 시작 위치(confirmStart): 그 순간 자세로 변환을 바로 정한다. 어림(aligned false). 그 뒤로는 약한 사전값이다
+// 1. 시작 위치(confirmStart): 그 순간 자세로 변환을 바로 정한다. 내보내는 맞춤(state().aligned)은 이때부터 참이다(WebXR 추적으로 이어 간다).
+//    벽 · 물건 판정(아래 기준)은 그대로 어림에서 고치는 길로 둔다. 그 뒤로는 약한 사전값이다
 //    (자리 시그마 0.3m, 1분마다 0.1m씩 커짐, 방향 시그마 10°).
 // 2. 물건 기준점(addLandmarks): 관찰을 종류·자리로 묶고, 트윈 물건과 짝지어(하나뿐인 종류 먼저, 변환이 있으면 가장 가까운 같은 종류)
 //    관찰마다 점-점 항(시그마 0.15m + 거리 1m마다 0.04m, 물건 하나에 관찰 8개가 넘으면 그만큼 키움). 변환이 없으면 하나뿐인 종류
@@ -69,8 +70,10 @@ export interface SyncState {
   rigid: Rigid | null;
   /** 트윈 높이 0의 AR y. 모르면 null. */
   floorY: number | null;
-  /** 맞춤(기준을 넘었음). false면 어림이거나 없음. */
+  /** 맞춤: 「여기서 시작」을 했거나 벽 · 물건이 기준을 넘었음. false면 시작 전 어림이거나 없음. */
   aligned: boolean;
+  /** 벽 · 물건이 맞춤 기준을 넘었음(시작 자리만이면 false). */
+  confirmed: boolean;
   /** 마지막으로 변환을 정한 것. */
   source: SyncSource | null;
   /** 이 AR에서 「여기서 시작」을 했다. */
@@ -325,7 +328,9 @@ export class SyncAligner {
     return {
       rigid: this.rigid ? { ...this.rigid } : null,
       floorY: this.floorY(),
-      aligned: this.aligned,
+      // 맞춤: 벽 · 물건으로 맞췄거나, 「여기서 시작」 자세가 있다(시작 자리 + WebXR 추적, 사용자 결정 2026-11-28). AR 세션이 끊겨 reset이면 시작도 지워져 풀린다
+      aligned: this.aligned || this.start !== null,
+      confirmed: this.aligned,
       source: this.source,
       started: this.start !== null,
       anchors: q.anchors,
