@@ -6,8 +6,8 @@
 // - 사라짐: 그 자리가 시야 안인 장면 VLM 사진 VLM_GONE_PHOTOS장(원본 프레임마다 하나, 마지막으로 본 촬영보다 새 것)이 그 물건을 목록에 넣지 않으면.
 //   시야 밖 사진은 세지 않고 시야 밖으로 둔다. 손에 있음·지킴·실행 추적 대상은 세지 않는다. 늦게 온 옛 사진이 그 뒤에 봤으면 다시 세어 거둔다.
 // - 손에 있음·가림으로 답했거나 상자가 사진 끝에 닿으면 놓인 자리가 아니라 자리를 고치지 않는다.
-//   손에 있음으로 답한 물건은 든 물건(같은 무리, 손에 있음)이나 폰 눈 REACH_M 안의 확인된 같은 무리 물건으로 잇는다.
-//   REACH_M 안에 없으면 LIFT_SEEN_M 안에서, 그 물건을 들어 올린 자리가 그 답의 상자에 비치는 물건 하나로 잇는다(관찰 자리에서 본 사용자가 든 컵).
+//   손에 있음으로 답한 물건은 VLM 해석 그대로 잇는다: VLM이 답한 종류와 같은 확인 물건이 하나면 그것, 둘 이상이면 손에 있음인 것(liftTarget).
+//   사진 상자 자리 · 폰 눈 거리로 고르지 않는다.
 import type { Facet, WorldChange } from "../../contract/world.js";
 import type { CameraView, SceneObservation } from "../../contract/observe.js";
 import type { Plan2 } from "../../contract/events.js";
@@ -22,27 +22,8 @@ export interface LookDet { id: string; box: readonly [number, number, number, nu
 /** 장면 VLM 답을 본 사진: 원래 엔진 프레임의 카메라·크기와 그 사진을 찍은 때의 폰 눈 수평 자리(모르면 null), 그 사진의 YOLO 감지.
  *  VLM 물건 상자(사진 비율)나 이어진 감지의 바닥 점을 트윈 자리로 바꾼다. */
 export interface SceneLook { localized_position?: [number,number,number]; view: CameraView; width: number; height: number; eye?: Plan2 | null; dets?: readonly LookDet[]; fresh?: boolean; person_ids?: string[] }
-/** 놓인 자리 p의 물건을 사람이 들어 올린 자리(위로 LIFT_UP_M, 카메라에서 본 옆으로 LIFT_SIDE_M 안)가 그 사진의 상자(한쪽 LIFT_PAD 넓힘) 안에 비치는가. */
-function liftedInBox(look: SceneLook, px: Px, p: V3): boolean {
-  const [x, y, w, h] = px;
-  const dx = p[0] - look.view.origin[0], dz = p[2] - look.view.origin[2], len = Math.hypot(dx, dz) || 1;
-  for (const up of [0, 0.25, 0.5, 0.75, 1].map((k) => k * LIFT_UP_M))
-    for (const side of [-LIFT_SIDE_M, 0, LIFT_SIDE_M]) {
-      const q = pixelOf(look.view, [p[0] - (dz / len) * side, p[1] + up, p[2] + (dx / len) * side], look);
-      if (q && q[0] >= x - w * LIFT_PAD && q[0] <= x + w * (1 + LIFT_PAD) && q[1] >= y - h * LIFT_PAD && q[1] <= y + h * (1 + LIFT_PAD)) return true;
-    }
-  return false;
-}
-/** 손에 있음으로 답한 물건을 폰 눈에서 이만큼(m, 수평) 안의 물건으로 잇는다(폰을 든 사람이 집음). */
+/** 냉장고 캔을 내려놓은 자리가 손에 든 캔의 마지막 자리에서 이만큼(m) 안이면 그 캔이다(beerPutDown). */
 export const REACH_M = NEAR_M;
-/** 폰 눈에서 REACH_M 밖, 이만큼(m, 수평) 안의 물건은 손에 있음 상자가 그 물건을 들어 올린 자리에 비칠 때 잇는다:
- *  관찰 자리에서 그 자리가 보는 식탁 · 구역까지(목련 집에서 가장 먼 거실 대기 자리 → 소파 시청 자리 3.51m, 식탁 관찰 자리 → 식탁 2.5m) + 여유 0.5m.
- *  상자 조건이 먼 다른 컵 · 다른 사람 손의 물건으로 잘못 잇기를 막는다. */
-export const LIFT_SEEN_M = 4;
-/** 사람이 놓인 물건을 들어 올린 자리: 놓인 자리에서 위로 이만큼, 옆으로 이만큼(m) 안. */
-const LIFT_UP_M = 0.6, LIFT_SIDE_M = 0.3;
-/** 들어 올린 자리가 상자에 비치는지 볼 때 상자를 넓히는 비율(한쪽). */
-const LIFT_PAD = 0.25;
 /** 장면 VLM 새 물건을 확정하는 두 장의 폰 눈은 이만큼(m) 안이어야 한다(걷는 동안 찍힌 상자 투영은 틀린다). */
 const VLM_STILL_M = 0.3;
 /** 상자가 사진 끝에서 이만큼(비율) 안이면 잘린 것으로 본다(아랫변이 놓인 자리가 아닐 수 있다). */
@@ -110,7 +91,7 @@ export class SceneObjects extends Part {
     // 0차: 든 물건은 실행 추적의 집기 대상이 먼저다(들린 근거: 이 답의 손에 있음). 이을 컵이 모호하면 미룬다(liftTarget null)
     for (const it of items) {
       if (!it.lifted) continue;
-      it.obj = core.focusTarget(it.cls, null, used, true) ?? this.liftTarget(it.cls, eye, used, at, look && it.px ? { look, px: it.px } : null);
+      it.obj = core.focusTarget(it.cls, null, used, true) ?? this.liftTarget(it.cls, used, at);
       // A fridge may hide a can until it is in hand. Two fresh, separate captures can establish a can without assigning it a surface.
       if (!it.obj && it === heldBeer && eye && look?.fresh) {
         it.obj = this.confirmHeldBeer(at, frameId, eye, used);
@@ -252,21 +233,20 @@ export class SceneObjects extends Part {
     return Math.hypot(near.position[0] - p0.position[0], near.position[2] - p0.position[2]) > LOOSE_M ? null : p0;
   }
 
-  /** 손에 있음으로 답한 물건이 이을 물건: 손에 있는 같은 무리 확인 물건이 하나면 그것(둘 이상이면 모호), 아니면 그 사진의 폰 눈 REACH_M 안의 확인된 같은 무리 물건,
-   *  그것도 없으면 LIFT_SEEN_M 안에서 들어 올린 자리가 그 답의 상자에 비치는(liftedInBox) 확인된 같은 무리 물건.
-   *  고른 무리에서 하나일 때 그것(같은 종류가 있으면 같은 종류 중에서). 모호하면 null(잇기를 미룬다). */
-  private liftTarget(cls: ObjClass, eye: Plan2 | null, used: ReadonlySet<string>, at: number, seen: { look: SceneLook; px: Px } | null): Obj | null {
-    const kin = [...this.core.objects.values()].filter((x) => x.confirmed && !used.has(x.id) && sameDrinkware(x.cls, cls));
-    const held = cls === "beer_can" ? this.recentHeldBeers(at, used) : kin.filter((x) => x.facts.place?.value === POSE_HOLD.object);
-    if (held.length) return held.length === 1 ? held[0]! : null;
-    if (!eye) return null;
-    const away = (x: Obj) => (x.position ? Math.hypot(x.position[0] - eye[0], x.position[2] - eye[1]) : Infinity);
-    const near = kin.filter((x) => away(x) <= REACH_M);
-    const far = near.length || !seen ? [] : kin.filter((x) => away(x) <= LIFT_SEEN_M && liftedInBox(seen.look, seen.px, x.position!));
-    const found = near.length ? near : far;
-    const same = found.filter((x) => x.cls === cls);
-    const pool = same.length ? same : found;
-    return pool.length === 1 ? pool[0]! : null;
+  /** 손에 있음으로 답한 물건이 이을 물건(VLM 해석 그대로).
+   *  VLM이 답한 종류와 같은 확인 물건만 본다(물병 답은 컵에 잇지 않는다). 사라지지 않은 것이 하나면 그것, 없으면 사라진 것 하나(든 채 돌아옴).
+   *  둘 이상이면 그중 손에 있음인 것 하나, 그것도 아니면 모호해 null(잇지 않는다). 캔은 냉장고 캔 흐름(recentHeldBeers)이 정한다. */
+  private liftTarget(cls: ObjClass, used: ReadonlySet<string>, at: number): Obj | null {
+    if (cls === "beer_can") {
+      const held = this.recentHeldBeers(at, used);
+      return held.length === 1 ? held[0]! : null;
+    }
+    const same = [...this.core.objects.values()].filter((x) => x.confirmed && !used.has(x.id) && x.cls === cls);
+    const live = same.filter((x) => x.status !== "gone");
+    if (live.length === 1) return live[0]!;
+    if (!live.length) return same.length === 1 ? same[0]! : null;
+    const held = live.filter((x) => x.facts.place?.value === POSE_HOLD.object);
+    return held.length === 1 ? held[0]! : null;
   }
 
   private recentHeldBeers(at: number, used: ReadonlySet<string>): Obj[] {
