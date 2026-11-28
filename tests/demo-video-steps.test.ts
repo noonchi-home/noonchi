@@ -16,24 +16,22 @@ const drinkingFirst = (m: { states: { id: string; next: unknown[] }[] }) => m.st
 const lines = (r: ReplayView) => r.rows.map((x) => `${x.name}:${x.input}:${x.output}`);
 
 describe("오프닝", { timeout: 120_000 }, () => {
-  it("관찰 학습 중 식탁에서 마시면 장소 · 자세 · 하는 일 칸이 나오고 계획 단계 명령은 없다", async () => {
+  // 식탁 관찰 자리에서 컵까지 2.5m: 손에 있음 답은 LIFT_SEEN_M 안이라 그 컵에 잇는다(src/world/state/sceneobjects.ts liftTarget)
+  it("관찰 학습 중 식탁에서 컵을 들고 마시면 키워드 네 칸 「식탁 식사 자리 · 앉아 있음 · 컵 · 컵을 들어 마심」이 나오고 계획 단계 명령은 없다", async () => {
     const r = await replayTraceRows("carry", { learning: true, memory: CUP_FSM_MEMORY });
-    expect(r.keywords).toContainEqual({ place: "식탁 식사 자리", posture: "앉아 있음", object: null, action: "마시는 중" });
+    expect(r.keywords).toContainEqual({ place: "식탁 식사 자리", posture: "앉아 있음", object: "컵", action: "컵을 들어 마심" });
     expect(r.commands).toEqual([]);
   });
-  // World State는 폰 눈에서 1.5m(REACH_M) 안이거나 이미 손에 있음인 컵만 손에 든 컵으로 잇는다(src/world/state/sceneobjects.ts liftTarget).
-  // 식탁 관찰 자리에서 컵까지 2.5m라 든 물건 칸 「컵」과 「컵을 들어 마심」이 나오지 않는다
-  it.todo("관찰 학습 중 식탁에서 컵을 들고 마시면 든 물건 「컵」 · 「컵을 들어 마심」");
 });
 
 describe("시나리오 1 컵", { timeout: 600_000 }, () => {
-  it("① 관찰 학습: 사용자가 컵을 들고 가 싱크대에 놓으면 cup_left 다음 put_away resident, 컵 명령 없음", async () => {
+  it("① 관찰 학습: 사용자가 컵을 든 채 떠나 싱크대에 놓으면 손에 든 컵의 cup_left 다음 put_away resident, 폰은 주방 입구로 갔다가 식탁 관찰 자리로 돌아오고 컵 명령은 없다", async () => {
     const r = await replayTraceRows("carry", { learning: true, memory: CUP_FSM_MEMORY });
     expect(cupKinds(r)).toEqual(["cup_left", "put_away:resident"]);
+    // 냉장고 문 → 주방 입구, 앉음 → 식탁 관찰 자리, 컵 든 채 떠남 → 주방 입구, 주방 입구에 아무도 없음 → 식탁 관찰 자리
+    expect(r.visits).toEqual(["kitchen_entry", "meal_watch", "kitchen_entry", "meal_watch"]);
     expect(r.commands).toEqual([]);
   });
-  // 같은 까닭(든 컵을 잇지 않음)으로 cupCarried가 참이 되지 않아 주방 입구 방문이 나가지 않는다
-  it.todo("① 컵을 든 사람이 식탁 구역을 떠나면 폰이 주방 입구로 갔다가 돌아온다");
 
   it("①×2 → 밤 반성 → 바로 정리 FSM, 검사 2/2", async () => {
     const c = await daysChain([[{ variant: "carry", learning: true }, { variant: "carry", learning: true }]], CUP_FSM_MEMORY);
