@@ -93,9 +93,11 @@ World State groups evidence by person, object, and appliance. It records what wa
 
 For cup clearing, the system must identify **the cup the resident used**, verify **whether it is still on the table**, and distinguish **an empty cup from one whose contents are out of view**.
 
-The current implementation maintains these facts in a shared vocabulary and turns them into timestamped observation text for PAM. The proposed interface passes the same structured fields to daytime decisions and nightly reflection. This would make it possible to trace a transition back to the posture, object, and interaction that supported it. [World State vocabulary](src/world/vocab.ts) · [Current observation format](src/world/text.ts)
+World State maintains a shared vocabulary for the recorded facts. A manual session links each observation to its actor, target, source and time. The daily workflow also produces timestamped observation text for the decision model. [World State vocabulary](src/world/vocab.ts) · [Observation text](src/world/text.ts) · [Manual observation contract](src/contract/manual-learning.ts)
 
-### D. Behavior Prediction: Person-State FSM and PAM
+<a id="d-behavior-prediction-person-state-fsm-and-pam"></a>
+
+### D. Behavior Prediction: Person-State FSM and Decision Policy
 
 The dashboard calls this step **FSM decision (FSM 판단)**. In the original Procedural Assistance Memory (PAM) workflow, the model interprets the observation record and the FSM to identify the resident’s activity and its transition. The server looks up the task associated with that transition. A manual session reads its stored FSM and decision policy at each recorded observation.
 
@@ -118,13 +120,15 @@ The prototype uses the phone to guide a person through the physical steps. After
 
 In the first demonstration ending, the resident continues another activity and the cup stays on the table, so clearing can proceed. In the second, the resident returns with a water bottle before pickup. Although the same FSM supported preparation of the same plan, the new evidence of cup reuse calls for cancellation.
 
-### F. Learning: Nightly Reflection and FSM Updates
+<a id="f-learning-nightly-reflection-and-fsm-updates"></a>
+
+### F. Learning: Reflection and FSM Updates
 
 For a manual session, a reflection compares a proposed change with the stored versions using only the information available at each decision. Later observations supply the outcomes used for evaluation. The comparison counts premature cleanup, missed help, unnecessary moves and questions, and duplicate commands. The FSM and policy versions are saved together. A review can retain either version. Evidence from another viewing of the same recording does not establish generalization.
 
-At the end of the day, PAM groups observations into activity episodes and identifies **tasks the resident performed that the robot could have taken over**. It examines which activities preceded those tasks and proposes a new association or a revision to an existing transition condition.
+In an existing daily session, nightly reflection groups observations into activity episodes and identifies **tasks the resident performed that the robot could have taken over**. It examines which activities preceded those tasks and proposes a new association or a revision to an existing transition condition.
 
-**Current implementation.** Reflection generates candidates. The server checks their structure and meaning, then compares the fraction of observable trigger occurrences followed by the task within five minutes with the task’s background rate. Adoption requires a follow-through rate of at least 75% and a one-sided binomial test with `p < 0.001`. Periods that were out of view are handled separately. A task performed by the robot is not counted again as a demonstration by the resident. [Adoption test](src/brain/pam/adopt.ts) · [Assistance outcomes](src/contract/assistance-outcome.ts)
+**Daily-session adoption test.** The server checks candidate structure and meaning, then compares the fraction of observable trigger occurrences followed by the task within five minutes with the task’s background rate. Adoption requires a follow-through rate of at least 75% and a one-sided binomial test with `p < 0.001`. The calculation distinguishes periods outside the camera’s view and counts only the resident’s demonstrations. [Daily adoption test](src/brain/pam/adopt.ts) · [Assistance outcomes](src/contract/assistance-outcome.ts)
 
 **Planned reinforcement learning.** The learning decision is which FSM edit to make during nightly reflection: retain a rule, refine its conditions, or associate a task with another transition. Later activity records can reveal the value of the revision. For example, a revised rule should earn a higher reward if it still identifies cups left behind and reduces clearing proposals when the resident is fetching more water. The reward design and the evaluation of this learning process are future work.
 
