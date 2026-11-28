@@ -97,7 +97,7 @@ The current implementation maintains these facts in a shared vocabulary and turn
 
 ### D. Behavior Prediction: Person-State FSM and PAM
 
-Procedural Assistance Memory (PAM) interprets the observation record and the FSM to identify the resident’s activity and its transition. The server looks up the task associated with that transition.
+The dashboard calls this step **FSM decision (FSM 판단)**. In the original Procedural Assistance Memory (PAM) workflow, the model interprets the observation record and the FSM to identify the resident’s activity and its transition. The server looks up the task associated with that transition. A manual session reads its stored FSM and decision policy at each recorded observation.
 
 **The initial person-state FSM does not assign cup clearing to the end of a drink.** Picking up a cup and moving it to the sink is already an available task. What the system learns is when that task belongs in a particular resident’s routine. [Initial FSM and validation rules](src/brain/decision.ts)
 

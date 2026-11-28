@@ -44,6 +44,10 @@ export const USER_SIZES = [
     where: "대시보드 메시지 상자 문장 줄(Item size talk)",  
   },
   {
+    part: "components/ui/item.tsx", line: /^\s*decision\s*:/, size: "text-lg", px: 18,
+    where: "현재 판단에서 선택한 행동 제목",  
+  },
+  {
     part: "components/ui/item.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
     where: "설정 1~3단계 검색 결과 줄·ThinQ 짝 줄(Item size setup)",  
   },
