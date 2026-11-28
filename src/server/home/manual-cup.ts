@@ -16,7 +16,7 @@ export class ManualCupFeed {
   private send(signal: ManualSignal, target: string, actor: ManualObservation["actor"], observed: number): void {
     const {core} = this;
     const liveRef = "live:" + core.epoch.boot;
-    const evidence = core.phone?.cameraEvidence(liveRef, observed, this.captureMs);
+    const evidence = core.phone?.cameraInput(liveRef, observed, this.captureMs).evidence;
     if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence });
   }
   event(e: CupEvent, world: WorldView): void {

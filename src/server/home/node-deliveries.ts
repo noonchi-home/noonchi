@@ -1,6 +1,6 @@
 import type { Body, Bus, Envelope, NodeName, TopicName } from "../../bus/index.js";
 import type { NodeDelivery, StoredNodeDelivery } from "../../contract/node-delivery.js";
-import { observedPower } from "./manual-tv.js";
+import { observedPower } from "../../devices/power-evidence.js";
 import type { HistoryDb } from "../../brain/index.js";
 
 type Details = Pick<NodeDelivery, "message"> & Partial<NodeDelivery>;
@@ -28,9 +28,8 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
       const event = e.body as Body<"/device/changes">;
       const fact = observedPower(event);
       if (!fact) return null;
-      const status = fact.source === "twin" ? "simulated" : fact.source === "video" ? "observed" : "confirmed";
       return { device_id:event.id, observed_ms:fact.observed, command_id:fact.commandId ?? undefined,
-        power:fact.power, state_source:fact.source, status, message:(event.note.label ?? event.id) + (fact.power === "on" ? " 켜짐" : " 꺼짐") };
+        power:fact.power, state_source:fact.source, status:fact.status, message:(event.note.label ?? event.id) + (fact.power === "on" ? " 켜짐" : " 꺼짐") };
     }
     case "/goal/tv_evidence": {
       const b = e.body as Body<"/goal/tv_evidence">;
