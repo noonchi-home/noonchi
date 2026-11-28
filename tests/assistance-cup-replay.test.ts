@@ -25,10 +25,11 @@ const WIDE = viewLooking([8.04, 1.85, 3.55], [8.04, .8, 2.7]);
 const BY_CUP = viewLooking([6.75, 1.85, 3.55], [7.9, .8, 2.7]);
 type Replay = Awaited<ReturnType<typeof assistanceReplay>>;
 
-async function photo(replay: Replay, id: string, mode: "table" | "hidden" | "ambiguous" | "held" = "table") {
+/** 식탁 컵 두 개를 본 사진 한 장. wide: 넓게 본 사진에서 v1을 든 채, held: 컵 가까이에서 v1을 든 채(둘 다 v2는 식탁 위). */
+async function photo(replay: Replay, id: string, mode: "table" | "hidden" | "wide" | "held" = "table") {
   const captured = replay.clock.now() + 2000;
   const view = mode === "held" ? BY_CUP : WIDE;
-  const isHeld = mode === "held" || mode === "ambiguous";
+  const isHeld = mode === "held" || mode === "wide";
   const person = det("person", .99, cylinderBox(view, [7.68, 0, 2.42], .14, 1.65));
   const cup = (id: string, center: [number, number, number]) => {
     const [x, y, w, h] = cylinderBox(view, center, .05, .13);
@@ -202,10 +203,9 @@ it("clears delivery before pickup when the resident resolves it and records the 
     const old = replay.phoneCommands().at(-1);
     if (old?.type !== "command") throw new Error("Expected the issued navigation step");
     const initial = replay.phoneCommands().length;
-    await photo(replay, "ambiguous-cup", "ambiguous");
+    // 같은 답이 다른 컵(v2)을 식탁 위로 말하므로 넓게 본 사진의 든 컵도 cup_1이다(VLM 해석 그대로). 손에 있음은 두 장째에 켜진다
+    await photo(replay, "first-held-cup", "wide");
     expect(worldOf(replay).person.holding).toEqual([]);
-    expect(replay.output("/act/assistance_outcome")).toEqual([]);
-    await photo(replay, "first-unambiguous-cup", "held");
     expect(replay.output("/act/assistance_outcome")).toEqual([]);
     const proof = await photo(replay, "confirmed-held-cup", "held");
     expect(worldOf(replay).person.holding).toEqual([CUP]);

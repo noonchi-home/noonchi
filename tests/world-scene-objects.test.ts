@@ -148,6 +148,16 @@ describe("든 컵 잇기(1인칭 집기)", () => {
     expect(two.view(2000).objects.map((o) => o.id).sort()).toEqual(["cup_1", "cup_2"]);
     expect(liftTwice(two, [60, 300, 40, 20]).ids.get("v1")).toBeUndefined();
   });
+  it("컵이 둘일 때 같은 답이 다른 컵을 제자리(식탁 위)로 말하면 손에 있음 답은 남은 컵이다", () => {
+    const w = ws();
+    for (let t = 0; t <= 2000; t += 500) vfull(w, `e${t}`, t, [cupIn, det("cup", [330, 170, 20, 10])]);
+    const ids = new Map<string, string>();
+    w.applyScene("e3000", 3000, { scene: "k", summary: "s",
+      objects: [{ id: "v1", cls: "cup", box: frac([60, 300, 40, 20]), det: null }, { id: "v2", cls: "cup", box: frac([330, 170, 20, 10]), det: null }],
+      observations: [{ object_id: "v1", state: "in_hand" }, { object_id: "v2", state: "on_table" }] }, ids, far);
+    expect(ids.get("v2")).toBe("cup_2");
+    expect(ids.get("v1")).toBe("cup_1");
+  });
 
   // 식탁 관찰 자리 폰 카메라(목련 집 자리 · 바라볼 곳)와 식탁 면 위 컵
   const station = homeMap.stations.find((s) => s.id === homeMap.meal_watch)!;

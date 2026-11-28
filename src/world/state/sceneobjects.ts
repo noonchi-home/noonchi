@@ -88,14 +88,10 @@ export class SceneObjects extends Part {
     const beers = items.filter(it => it.cls === "beer_can");
     const heldBeer = beers.length === 1 && beers[0]!.lifted && !beers[0]!.hidden && !beers[0]!.edge ? beers[0] : null;
     if (!heldBeer && look?.fresh && this.heldBeerCandidate && at > this.heldBeerCandidate.lastSeen) this.heldBeerCandidate = null;
-    // 0차: 든 물건은 실행 추적의 집기 대상이 먼저다(들린 근거: 이 답의 손에 있음). 이을 컵이 모호하면 미룬다(liftTarget null)
+    // 0차: 든 물건은 실행 추적의 집기 대상이 먼저다(들린 근거: 이 답의 손에 있음)
     for (const it of items) {
       if (!it.lifted) continue;
-      it.obj = core.focusTarget(it.cls, null, used, true) ?? this.liftTarget(it.cls, used, at);
-      // A fridge may hide a can until it is in hand. Two fresh, separate captures can establish a can without assigning it a surface.
-      if (!it.obj && it === heldBeer && eye && look?.fresh) {
-        it.obj = this.confirmHeldBeer(at, frameId, eye, used);
-      }
+      it.obj = core.focusTarget(it.cls, null, used, true);
       if (it.obj) used.add(it.obj.id);
     }
     // 1차: 자리로 잇기(core.matchAt, VLM_MATCH_M 안)를 가까운 짝부터 한다. 같은 답의 먼 상자가 시야 안 물건을 먼저 가져가 가까운 상자가 새 id가 되지 않게(가로 키 큰 컵 v1)
@@ -107,6 +103,16 @@ export class SceneObjects extends Part {
     for (const it of [...items].sort((x, y) => near(x) - near(y))) {
       if (!it.spot?.position || it.lifted) continue;
       it.obj = core.matchAt(it.cls, it.spot.position, used, VLM_MATCH_M);
+      if (it.obj) used.add(it.obj.id);
+    }
+    // 2차: 남은 든 물건은 VLM 해석으로 잇는다(liftTarget): 같은 답에서 VLM이 제자리에 있다고 한 물건(1차)은 빼고 남은 같은 종류 확인 물건
+    for (const it of items) {
+      if (!it.lifted || it.obj) continue;
+      it.obj = this.liftTarget(it.cls, used, at);
+      // A fridge may hide a can until it is in hand. Two fresh, separate captures can establish a can without assigning it a surface.
+      if (!it.obj && it === heldBeer && eye && look?.fresh) {
+        it.obj = this.confirmHeldBeer(at, frameId, eye, used);
+      }
       if (it.obj) used.add(it.obj.id);
     }
     for (const it of items) {
@@ -235,11 +241,11 @@ export class SceneObjects extends Part {
 
   /** 손에 있음으로 답한 물건이 이을 물건(VLM 해석 그대로, 사용자 결정 2026-11-29: 사진 상자 자리 · 폰 눈 거리로 고르지 않는다).
    *  VLM이 답한 종류와 같은 확인 물건만 본다(물병 답은 컵에 잇지 않는다). 사라지지 않은 것이 하나면 그것, 없으면 사라진 것 하나(든 채 돌아옴).
-   *  둘 이상이면 그중 손에 있음인 것 하나, 그것도 아니면 모호해 null(잇지 않는다). 캔은 냉장고 캔 흐름(recentHeldBeers)이 정한다. */
+   *  둘 이상이면 그중 손에 있음인 것 하나, 그것도 아니면 모호해 null(잇지 않는다). 캔은 방금 손에 있던 캔(recentHeldBeers)이 먼저다. */
   private liftTarget(cls: ObjClass, used: ReadonlySet<string>, at: number): Obj | null {
     if (cls === "beer_can") {
       const held = this.recentHeldBeers(at, used);
-      return held.length === 1 ? held[0]! : null;
+      if (held.length) return held.length === 1 ? held[0]! : null;
     }
     const same = [...this.core.objects.values()].filter((x) => x.confirmed && !used.has(x.id) && x.cls === cls);
     const live = same.filter((x) => x.status !== "gone");
