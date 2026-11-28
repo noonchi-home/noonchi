@@ -1,4 +1,5 @@
-import { MANUAL_ACTIONS, MANUAL_SIGNALS, MANUAL_STATES, type ManualDecision, type ManualFsm, type ManualObservation, type ManualPolicy, type ManualRuntime, type ManualState } from "../../contract/manual-learning.js";
+import type { ManualDecision, ManualFsm, ManualObservation, ManualPolicy, ManualRuntime, ManualState } from "../../contract/manual-learning.js";
+import { MANUAL_ACTIONS, MANUAL_SIGNALS, MANUAL_STATES } from "../../shared/manual-learning.js";
 
 export const emptyFsm = (): ManualFsm => ({ states: [], edges: [] });
 export const basePolicy = (): ManualPolicy => ({ context: "cup_left_on_table", compare: ["contents", "next_activity"],
