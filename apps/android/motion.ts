@@ -22,6 +22,14 @@ export function slideMotion(direction: "in" | "out", width: number, reduce: bool
   return direction === "in" ? { from: width, to: 0, ms: SLIDE_MS } : { from: 0, to: width, ms: SLIDE_MS };
 }
 
+/** 로딩 화면 마스코트: 웹 첫 실행 화면(ui/src/components/phone-portal-chrome.css phone-launch-in)처럼 제 키의 53% 아래에서 제자리로 600ms 동안 올라온다. */
+const LAUNCH = { fromRatio: 0.53, ms: 600, bezier: [0.22, 1, 0.36, 1] as [number, number, number, number] };
+
+/** 로딩 화면 마스코트가 올라오는 움직임. 동작 줄이기가 켜지면 처음부터 제자리다. */
+export function launchMotion(reduce: boolean) {
+  return reduce ? { ...LAUNCH, fromRatio: 0, ms: 0 } : LAUNCH;
+}
+
 /** 기다림 안내 깜빡임. 동작 줄이기가 켜지면 깜빡이지 않고 그대로 보인다. */
 export function pulseMotion(reduce: boolean) {
   return reduce ? { low: 1, halfMs: 0 } : PULSE;
