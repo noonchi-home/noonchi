@@ -75,3 +75,14 @@ it("이전으로 돌아가면 당시 빈 FSM을 읽고 반성·가전 명령을 
   expect(screen.getByRole("dialog")).not.toHaveTextContent("TV 시청 끝");
   expect(fetcher.mock.calls.every(([,init]) => !init?.method || init.method === "GET")).toBe(true);
 });
+
+it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 사이 마지막 명령을 유지한다", async () => {
+  const robot: StoredNodeDelivery = { ...received, id: 3, from: "act", to: "recorder", topic: "/robot/changes",
+    message: "로봇 상태 변경", robot_state: "move" };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+    url.includes("/bus?") ? { events: [received, robot] } : current))));
+  render(<Screen/>);
+  expect(await screen.findByText("act → devices · TV 끄기 요청")).toBeInTheDocument();
+  expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중");
+  expect(screen.queryByText(/→ recorder/)).toBeNull();
+});
