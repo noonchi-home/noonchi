@@ -6,7 +6,7 @@ import { Bag, replay } from "../../src/record/index.js";
 import { GoalTriggers, type TriggerFacts } from "../../src/goal/triggers.js";
 import { NO_VIEWER_MS, YOLO_NO_VIEWER_MS, viewerAt } from "../../src/goal/tv-watch.js";
 import { startGoalNode } from "../../src/goal/start.js";
-import { watchEndPlace } from "../../src/goal/tv-habit.js";
+import { publishTvHabit, watchEndPlace } from "../../src/goal/tv-habit.js";
 import { managerRoutes } from "../../src/manage/node.js";
 import { PlanHub } from "../../src/act/hub.js";
 import { checkPlan } from "../../src/act/check.js";
@@ -19,8 +19,8 @@ import { MemoryHub, SignalHub } from "../../src/devices/index.js";
 import { roomAt } from "../../src/layout/route.js";
 import { LOOK_HEIGHT_M, locateZone } from "../../src/layout/stations.js";
 import { WORLD_TICK_MS, WorldState } from "../../src/world/index.js";
-import { edgeLearned, fsmStep } from "../../src/brain/decision.js";
-import { traceDecision } from "../../src/brain/decide.js";
+import { fsmStep } from "../../src/brain/decision.js";
+import { goalEdgeOf, traceDecision } from "../../src/brain/decide.js";
 import { parsePrediction } from "../../src/brain/pam/answer.js";
 import { AFTER_NEXT_FSM_MEMORY } from "../../scripts/learned-memory.js";
 import type { FsmMemory } from "../../src/brain/decision.js";
@@ -50,11 +50,10 @@ import { PersonLane } from "../../src/brain/person.js";
 import { CupObservation } from "../../src/goal/cup.js";
 import { personKeywords } from "../../src/world/keywords.js";
 import type { CupEvent } from "../../src/contract/cup.js";
-import type { TvHabitEvent } from "../../src/contract/tv-habit.js";
 import type { HistoryRow } from "../../src/contract/history.js";
 
 /** 재생이 모은 것(replayTraceRows): 폰에 간 명령, 컵 사건(src/goal/cup.ts를 재생 World State로 돌림), TV 시청 종료, 키워드 네 칸(바뀔 때만), 기록 줄, 판정 사건. */
-export interface ReplayCapture { personStates: { at: number; state: string }[]; commands: PlannedCommand[]; cupEvents: CupEvent[]; tvHabit: TvHabitEvent[]; keywords: ReturnType<typeof personKeywords>[]; history: HistoryRow[]; trace: ScenarioEvent[] }
+export interface ReplayCapture { personStates: { at: number; state: string }[]; commands: PlannedCommand[]; cupEvents: CupEvent[]; keywords: ReturnType<typeof personKeywords>[]; history: HistoryRow[]; trace: ScenarioEvent[] }
 import { tracedRun } from "../../src/server/home/device-trace.js";
 
 export type Variant = "normal" | "back" | "brief" | "manual" | "remote_off" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
@@ -517,7 +516,6 @@ export interface ReplayView {
   /** 시간 줄 사람 상태(바뀔 때만, 재생 시작부터 ms). */
   personStates: { at: number; state: string }[];
   cupEvents: CupEvent[];
-  tvHabit: TvHabitEvent[];
   /** World State마다 키워드 네 칸(바뀔 때만). */
   keywords: ReturnType<typeof personKeywords>[];
   /** 재생 동안 기록 DB에 쓴 줄. */
@@ -528,7 +526,7 @@ export interface ReplayView {
 /** 합성 재생을 돌리고 그 동안 본 것을 돌려준다. learning: 관찰 학습, memory: 배운 기억(기본 「사용이 끝난 뒤 정리」). */
 export async function replayTraceRows(variant: Variant, o: { learning?: boolean; memory?: FsmMemory; remotePress?: "manual_off" } = {}): Promise<ReplayView> {
   let rows: TraceRow[] = [];
-  const capture: ReplayCapture = { personStates: [], commands: [], cupEvents: [], tvHabit: [], keywords: [], history: [], trace: [] };
+  const capture: ReplayCapture = { personStates: [], commands: [], cupEvents: [], keywords: [], history: [], trace: [] };
   await replayScenario(variant, undefined, undefined, undefined, { ...o, rows: (r) => { rows = r; }, capture });
   // 같은 단계를 안내만 바꿔 다시 보낸 것은 한 명령이다
   const steps = new Set<string>();
@@ -541,7 +539,7 @@ export async function replayTraceRows(variant: Variant, o: { learning?: boolean;
     seen.add(key);
     return [m.target.id];
   });
-  return { rows, commands: plan, visits, personStates: capture.personStates, cupEvents: capture.cupEvents, tvHabit: capture.tvHabit, keywords: capture.keywords, history: capture.history,
+  return { rows, commands: plan, visits, personStates: capture.personStates, cupEvents: capture.cupEvents, keywords: capture.keywords, history: capture.history,
     at: (kind) => capture.trace.find((e) => e.kind === kind)?.at ?? NaN };
 }
 
@@ -659,9 +657,9 @@ export async function replayScenario(
           learning: () => o.learning ?? false,
           onTvOffer: (n) => homeTrace?.tvOffer(n, n.offer.target_id === tvId ? tvSpec.kind : undefined),
           home: raw[0].home,
-          // TV 시청 종료: 서버(src/server/home/observe.ts)처럼 Agent Trace 줄을 단다(이 재생은 기록 DB에 쓰지 않는다)
+          // 서버와 같은 실행 출구에서 기록 노드로 보낸다.
           onTvHabit: (e, view) => {
-            o.capture?.tvHabit.push(e);
+            publishTvHabit(out, epoch, e);
             const place = watchEndPlace(map, e.device, view, e.atMs);
             homeTrace?.tvHabit(e, { zone: place.zone, room: place.room, to: place.to });
           },
@@ -984,10 +982,7 @@ export async function replayScenario(
         act.on("/brain/decision", (b) => {
           lane?.onDecision(b.decision);
           // 판단기(src/brain/decide.ts)처럼 판단의 행동 선택 · 대기 판단 줄. 목표가 고른 판단이면 그 목표 화살표(src/server/home/act.ts goalEdge)
-          if (homeTrace) traceDecision(homeTrace, b.decision, () => {
-            const g = tracker.goal();
-            return g ? { from: g.state, on: g.trigger, action: g.action, learned: edgeLearned(g.state, { on: g.trigger, action: g.action }) } : null;
-          });
+          if (homeTrace) traceDecision(homeTrace, b.decision, () => goalEdgeOf(tracker.goal()));
           if (b.decision.fsm?.state === "watching_tv") add("watch");
         });
         act.on("/manager/order", async (order) => {

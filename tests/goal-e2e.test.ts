@@ -169,6 +169,7 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
     expect(planned()).toBe(1);
     expect(goals().slice(-2)).toEqual(["fired/ready", "used/ready"]);
     const trace = [...new Map<string, Msg>(dash.filter(m => m.type === "trace").flatMap(m => m.rows.map((r: Msg) => [r.id, r]))).values()];
+    expect(trace).toContainEqual(expect.objectContaining({ name: "행동 선택", input: "다른 활동 시작", output: "컵 정리 시작 · 배운 전이" }));
     const cupGoal = trace.find(r => r.name === "목표 준비" && r.refs.object_id === cup.id)!;
     expect(cupGoal).toMatchObject({ kind: "AGENT", input: expect.stringContaining("컵 치우기") });
     expect(trace).toEqual(expect.arrayContaining([
@@ -190,6 +191,7 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
     const viewer=scene.dets;
     scene.dets=[]; scene.facts={};
     await pump(()=>srv!.signals.get(tv.id)?.twin.power==="off","시청자 부재로 허브 TV 끄기",15_000);
+    await until(() => srv!.history.list({ kinds: ["household"], since: started }).some(row => row.text === "TV 시청 관측" && row.subject === tv.id), "TV 시청 관측 기록");
     scene.dets=viewer; scene.facts={person:["sitting","watching_tv"]};
     await pump(()=>srv!.signals.get(tv.id)?.twin.power==="on","다시 보는 사람이 있어 허브 TV 켜기",10_000);
     // 4 직접 끈 TV는 TV 규칙이 지켜보지 않는다: 계획이 도는 동안 VLM 사진 간격은 다시 2초
