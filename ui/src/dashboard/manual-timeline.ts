@@ -4,7 +4,8 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 interface FilmPosition {url:string; seconds:number}
 export interface SessionPoint {
   key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery;
-  recording?:FilmPosition | null; playback?:FilmPosition; timeMs?:number; segment?:string; scene?:string;
+  recording?:FilmPosition | null; playback?:FilmPosition; playbackCaptureMs?:number;
+  timeMs?:number; segment?:string; scene?:string;
 }
 export const START: SessionPoint = { key: "start", seq: 0, atMs: 0 };
 export function lastWhere<T>(rows: readonly T[], matches: (row: T) => boolean) {
@@ -39,6 +40,7 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
     if (p.recording === null) { previous=-1; continue; }
     if (!p.recording) continue;
     p.playback = p.recording;
+    p.playbackCaptureMs = capture;
     const left = points[previous];
     const start = left?.playback;
     const continuous=left && start?.url === p.playback.url && start.seconds <= p.playback.seconds;
@@ -48,6 +50,8 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
         const between = points[j]!;
         const fraction = Math.max(0,Math.min(1,(between.atMs-left.atMs)/(p.atMs-left.atMs)));
         between.playback = {url:start.url,seconds:start.seconds + fraction*(p.playback.seconds-start.seconds)};
+        if (left.playbackCaptureMs !== undefined && capture !== undefined)
+          between.playbackCaptureMs = left.playbackCaptureMs + fraction*(capture-left.playbackCaptureMs);
         between.segment=p.segment;
       }
     }
@@ -84,6 +88,29 @@ export function recordingAt(snapshot: ManualSnapshot, point: SessionPoint) {
   if (point.recording !== undefined) return point.recording;
   if (point.delivery) return deliveryRecording(point.delivery) ?? null;
   return entryRecording(snapshot.entries.find(e => e.seq === point.seq)) ?? null;
+}
+
+/** A receipt keeps its own sequence. Only the picture sets a separate cursor for the historical state. */
+export function historyAt(entries: ManualEntry[], point: SessionPoint, exact: boolean): {seq:number; captureMs?:number} {
+  const clip = exact ? point.recording : point.playback;
+  const captureMs = exact ? point.delivery?.observed_ms : point.playbackCaptureMs;
+  if (!clip || captureMs === undefined) return {seq:point.seq};
+  let seq = 0;
+  let beforeLaterOffset:number | undefined;
+  let lastPosition:FilmPosition | null | undefined;
+  for (const e of entries) {
+    if (e.seq > point.seq || e.atMs > captureMs) break;
+    const recorded = entryRecording(e);
+    if (recorded !== undefined) {
+      // A different source or a rewind starts another pass through a recording.
+      const rewind = recorded && lastPosition?.url === recorded.url && recorded.seconds < lastPosition.seconds;
+      if (recorded?.url !== clip.url || rewind) beforeLaterOffset=undefined;
+      if (recorded?.url === clip.url && recorded.seconds > clip.seconds) beforeLaterOffset ??= seq;
+      lastPosition=recorded;
+    }
+    seq=e.seq;
+  }
+  return {seq:beforeLaterOffset ?? seq, captureMs};
 }
 
 export function deliveriesThrough(events: StoredNodeDelivery[], point: SessionPoint) {

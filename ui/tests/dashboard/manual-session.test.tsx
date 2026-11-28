@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
+import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
-import { deliveriesThrough, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
+import { deliveriesThrough, historyAt, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
 import { useManualSession } from "../../src/dashboard/use-manual-session";
 
 const initial: ManualSnapshot = {
@@ -22,6 +22,77 @@ function Screen() {
 }
 afterEach(() => vi.unstubAllGlobals());
 afterEach(() => vi.restoreAllMocks());
+
+const original = "cb".repeat(32);
+function observed(seq:number, atMs:number, offsetMs:number, signal:ManualSignal, ref=original):ManualEntry {
+  return {...entry,seq,atMs,observation:{atMs,scene:"거실",actor:"resident",target:"tv",signal,
+    evidence:{medium:"external",ref:"sha256:"+ref,offsetMs}},
+    runtime:{...initial.runtime,tv:{id:"tv",power:signal==="tv_off"?"off":"on",viewers:"empty",left:true,sent:false}}};
+}
+function captured(id:number, seq:number, observedMs:number, receivedMs:number, offsetMs:number):StoredNodeDelivery {
+  return {...received,id,seq,from:"perception",to:"world",message:"장면 수신",topic:"/perception/scene",
+    observed_ms:observedMs,received_ms:receivedMs,recording:{ref:original,offsetMs}};
+}
+
+it("steps to the snapshot known at capture, preserving the later bus receipt and the live policy", async () => {
+  const empty=observed(59,1795900595837,108020,"viewing_area_empty");
+  const on=observed(60,1795900597952,112017,"tv_on");
+  const off=observed(61,1795900598066,112517,"tv_off");
+  const clicked:ManualEntry={...off,seq:62,atMs:1795900598098,observation:undefined,versions:{fsm:2,policy:1},
+    reflection:{before:off.versions,after:{fsm:2,policy:1},reason:[],comparisons:[],reviewedEvidence:[],evidence:[],
+      independentValidation:false,evaluation:"offline_replay",executionEntries:[]}};
+  const entries=[empty,on,off,clicked];
+  const robot={...received,id:500,seq:59,received_ms:1795900597000,robot_state:"move" as const};
+  const events=[{...robot,id:499,received_ms:1795900596100},robot,
+    captured(939,61,1795900596927,1795900598096,110478),captured(941,62,1795900596927,1795900598099,110478)];
+  const fetcher=vi.fn(async(url:string,init?:RequestInit)=>{
+    if(init?.method==="POST") throw new Error("unexpected write");
+    const seq=Number(url.match(/\?seq=(\d+)$/)?.[1]??62);
+    const e=entries.find(row=>row.seq===seq);
+    return new Response(JSON.stringify(url.includes("/bus?")?{events}:e?{...current,seq,
+      runtime:e.runtime,versions:e.versions,entries:entries.filter(row=>row.seq<=seq)}:initial));
+  });
+  vi.stubGlobal("fetch",fetcher);
+  const hook=renderHook(()=>useManualSession(true,0));
+  await waitFor(()=>expect(hook.result.current.shown?.versions.policy).toBe(1));
+  act(()=>hook.result.current.seek(hook.result.current.count-1));
+  await waitFor(()=>expect(hook.result.current.shown?.seq).toBe(59));
+  const view=hook.result.current;
+  expect(view.through.at(-1)?.id).toBe(941);
+  expect(view.stateDeliveries.map(e=>e.id)).toEqual([499]);
+  expect(view.shown?.runtime.tv?.power).toBe("on");
+  expect(view.shown?.entries.at(-1)?.observation?.signal).toBe("viewing_area_empty");
+  expect(view.shown?.versions.policy).toBe(0);
+  expect(view.shown?.entries.some(row=>row.reflection)).toBe(false);
+  act(()=>hook.result.current.seek(view.index-1));
+  await waitFor(()=>expect(hook.result.current.shown?.seq).toBe(62));
+  expect(hook.result.current.shown?.entries.at(-1)?.reflection).toBeTruthy();
+  act(()=>hook.result.current.seek(view.index-2));
+  await waitFor(()=>expect(hook.result.current.shown?.seq).toBe(59));
+  expect(hook.result.current.through.at(-1)?.id).toBe(939);
+  act(()=>hook.result.current.goLive());
+  expect(hook.result.current.shown?.versions.policy).toBe(1);
+  expect(fetcher.mock.calls.every(([,init])=>!init?.method||init.method==="GET")).toBe(true);
+  hook.unmount();
+});
+
+it("uses the displayed original and clock during playback, without comparing offsets across recordings", () => {
+  const entries=[observed(1,500,130000,"tv_on","ab".repeat(32)),observed(2,1000,10000,"tv_on"),
+    observed(3,1100,12000,"tv_off")];
+  const events=[captured(4,3,1050,1150,11000),captured(5,3,1200,1200,14000)];
+  const point=sessionTimeline(entries,events).find(p=>p.delivery?.id===4)!;
+  expect(recordingAt(current,point)?.seconds).toBe(11);
+  expect(historyAt(entries,point,true).seq).toBe(2);
+  expect(point.playback?.seconds).toBe(13);
+  expect(historyAt(entries,point,false).seq).toBe(3);
+  const ahead=captured(6,3,1150,1200,11000);
+  const exact=sessionTimeline(entries,[ahead]).at(-1)!;
+  expect(historyAt(entries,exact,true).seq).toBe(2);
+  const unverified=sessionTimeline(entries,[{...ahead,recording:null}]).at(-1)!;
+  expect(historyAt(entries,unverified,true).seq).toBe(3);
+  const different=sessionTimeline(entries,[{...ahead,recording:{ref:"ef".repeat(32),offsetMs:1}}]).at(-1)!;
+  expect(historyAt(entries,different,true).seq).toBe(3);
+});
 
 it("advances on the original media clock and resumes the remaining interval after pause", async () => {
   vi.useFakeTimers();
