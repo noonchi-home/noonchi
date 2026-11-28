@@ -370,6 +370,13 @@ export class ExecutionTracker {
   onDecision(d: DecisionRecord, prechecked?: CheckResult): void {
     this.core.start.onDecision(d, false, prechecked);
   }
+  cancelManualCup(target: string): void {
+    const core = this.core;
+    const reason = "같은 컵을 다시 사용하고 있어요.";
+    if (core.planning?.decision.manualCup?.target === target) core.start.dropPlanning(reason);
+    const open = core.open();
+    if (open?.decision.manualCup?.target === target && !open.carried.size) core.steps.finish(open, "failed", reason, "cancelled");
+  }
 
   /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 PAM 판단과 같다). */
   onRequest(r: SpeechRequest): void {

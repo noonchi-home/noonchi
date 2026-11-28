@@ -60,12 +60,12 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (o.signal === "cup_empty") cup.contents = "empty";
     if (o.signal === "cup_contains_drink") cup.contents = "drink";
     if (o.signal === "cup_contents_unknown") cup.contents = "unknown";
-    if (o.signal === "cup_left") cup.left = true;
+    if (o.signal === "cup_left" && !cup.left) { cup.left = true; cup.leftEvidence = evidenceId; }
     if (o.signal === "cup_carried_by_resident") { cup.onTable = false; cup.left = false; cup.pending = false; r.timer = null; }
     if (o.signal === "cup_in_sink") { cup.onTable = false; cup.pending = false; cup.sent = true; }
     if (o.signal === "cup_reused" || (o.signal === "drinking" && cup.left)) {
       const newUse = cup.left || cup.sent;
-      cup.left = false; cup.pending = false; cup.sent = false; cup.nextKnown = false; cup.contents = "unknown";
+      cup.left = false; delete cup.leftEvidence; cup.pending = false; cup.sent = false; cup.nextKnown = false; cup.contents = "unknown";
       if (newUse) cup.episode = evidenceId;
       if (r.timer?.target === o.target) r.timer = null;
     }

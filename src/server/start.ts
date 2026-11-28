@@ -2,7 +2,7 @@
 // 설정 흐름(집 → 가전 → 운영 모드 → 위치 동기화 → 대시보드): 집을 고르면 묶음을 닫고 새 집으로 다시 만든다. 포트는 그대로다.
 // 운영 모드에서만 짝지은 가전을 실제로 다룬다. 목련의 기본 연결은 테스트 모드에서도 가전 목록을 읽을 수 있다.
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Worker } from "node:worker_threads";
 import type { Agent, Policy } from "../agent/index.js";
@@ -180,7 +180,8 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   for (const w of endpoints.warnings) log(w);
   // PAM 설정은 반성 작업 스레드가 같은 env로 다시 읽는다. 여기서는 틀렸는지만 본다
   pamSettings(env);
-  const reflectAt = loadReflectAt(env);
+  const manualSession = env.NOONCHI_LEARNING_SESSION?.trim();
+  const reflectAt = manualSession ? null : loadReflectAt(env);
   const retention = loadRetention(env);
   // 이 런타임 폴더를 쓰는 서버라는 표시(RUNTIME_DIR/server.lock.db의 SQLite 배타 잠금, src/server/lock.ts). DB를 열기 전에 잡는다:
   // 같은 폴더를 쓰는 서버·시연 준비가 이미 있으면 여기서 멈춘다. 끌 때·시작이 실패할 때 놓고, 프로세스가 죽으면 OS가 푼다
@@ -195,7 +196,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   // 쓰기는 기록 작업 스레드 하나가 쓰기 연결로 하고(src/record/thread-writer.ts: 메인 스레드는 FULL 커밋의 fsync를 기다리지 않는다),
   // 메인 스레드는 읽기 전용 연결만 연다(빠뜨린 쓰기 경로는 SQLite 오류로 바로 드러난다). 표는 서버가 돌기 전에 여기서 한 번 만든다.
   // 작업 스레드는 모듈을 불러오는 데 2초쯤 걸려 집을 여는 동안 띄워 두고, 듣기 전에 준비를 기다린다(그사이 쓰기는 모아 두었다가 보낸다)
-  const dbPath = join(runtimeDir, "noonchi.db");
+  const dbPath = manualSession ? join(runtimeDir, "manual-sessions", createHash("sha256").update(manualSession).digest("hex"), "noonchi.db") : join(runtimeDir, "noonchi.db");
   const tz = historyTzMinutes(env);
   let db: HistoryDb;
   try {
@@ -252,11 +253,12 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   const closing = new AbortController();
   let reflecting: Promise<ReflectResult> | null = null;
   // 하루 마치기(FINISH_DAY=1, src/server/finish-day.ts): 오늘을 반성하고 시스템 날짜를 하루 넘긴다
-  const finishOn = env.FINISH_DAY?.trim() === "1";
+  const finishOn = !manualSession && env.FINISH_DAY?.trim() === "1";
   const nowMs = () => (opts.clock ? opts.clock.now() : Date.now());
   let finish: FinishRunner | null = null;
   const dayView = () => dayViewOf(db, nowMs(), finishOn, (finish?.closing() ?? null) !== null);
   const reflect = async (day: string, life?: AbortSignal, o?: { finish?: true }): Promise<ReflectResult> => {
+    if (manualSession) throw new HttpError(409, "이 세션의 자기반성하기를 사용하세요.");
     if (reflectBlocked({ reflecting: reflecting !== null, closing: finish?.closing() ?? null, finish: !!o?.finish })) throw new HttpError(409, REFLECT_TEXT.running);
     // 반성 사건은 지금 집의 대시보드로 보내고 집 묶음에도 넘긴다(말풍선 카드가 배운 습관을 말한다)
     const job = reflectInThread({
@@ -578,6 +580,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
         return view();
       },
       setLearning(body) {
+        if (manualSession) throw new HttpError(409, "이 세션은 관찰을 계속합니다.");
         learning.set(learningBody(body));
         return { ok: true, learning: learning.get() };
       },

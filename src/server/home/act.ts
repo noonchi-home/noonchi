@@ -5,7 +5,7 @@ import { ExecutionTracker, LessonStore, Looker, PlanHub, publishAssistanceOutcom
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { CALL_ACTION, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, edgeLearned, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
@@ -156,6 +156,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   });
   core.thoughts = feed;
   const emit = (event: BrainLog) => {
+    if (event.type === "execution") core.manual?.receipt({kind:"execution",planId:event.plan_id,state:event.state,text:event.text}, event.at_ms, JSON.stringify([event.at_ms,event.state,event.text]));
     if (event.type === "decision") core.lastDecision = event;
     // 판단이 PAM에 보낸 기억(판본)의 습관 FSM 그림: 판단 기록보다 먼저, 판본이 바뀔 때만
     const habit = event.type === "decision" ? core.decider?.habit() : null;
@@ -221,7 +222,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       return g ? { from: g.state, on: g.trigger, action: g.action, learned: edgeLearned(g.state, { on: g.trigger, action: g.action }) } : null;
     },
   });
-  core.decider = decide;
+  core.decider = core.manual ? null : decide;
   // 시간 줄 사람 줄(src/brain/person.ts): 판단의 PAM 답 상태와 판단 사이 World State 하는 일(판단이 쓰는 기억으로)로 지금 사람 상태를 갖고 바뀔 때만 대시보드로 보낸다
   core.person = new PersonLane({
     emit: (m) => {
@@ -294,13 +295,14 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   };
   const discardLeftover = (world: WorldView) => answers.allowDiscard(home.id, resident(world));
   const planCtx = (d: DecisionRecord, task: TaskSpec, world: WorldView, ahead?: PlanAhead): PlanContext => ({
-    decision: d, task, world, floor: plans.floor(), places: core.places(), names: placeNames, rooms: twin.rooms, devices: deviceViews(signals), nowIso: new Date(now()).toISOString(),
+    decision: d, task: d.manualCup ? { ...task, topLook: true } : task,
+    world, floor: plans.floor(), places: core.places(), names: placeNames, rooms: twin.rooms, devices: deviceViews(signals), nowIso: new Date(now()).toISOString(),
     placed: new Map(core.tracker?.placed() ?? []), ...(task.coach ? { lesson: lessons.get(task.name) } : {}), ...(ahead ? { ahead } : {}),
     // 계획 길은 폰 안내와 같은 이동 가능 점 격자를 따른다(src/layout/walk-grid.ts)
     ...(walk.way() ? { way: walk.way()! } : {}),
     // 관찰 흐름이 위에서 본 사진으로 안을 본다(topReady·lookContents top): 집기 전에 안을 보는 행동(TaskSpec.topLook)의 계획에 안 보기 단계가 든다
     topLook: true,
-    discardLeftover: !!task.topLook && discardLeftover(world),
+    discardLeftover: !d.manualCup && !!task.topLook && discardLeftover(world),
     // 부름의 목적지는 코드가 사용자 방으로 정한다(계획 모델은 그 목적지로 가는 계획만 낸다)
     ...(task.name === CALL_ACTION ? { call: callDestination(world, core.scene?.stations ?? null, plans.floor(), now()) } : {}),
   });
@@ -313,7 +315,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     const cue = beer ? core.beer?.available(action) : null;
     if (beer && !cue) return { ok: false, error: "현재 맥주를 도울 근거가 없어요." };
     const current = brainView();
-    const planningWorld = cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
+    const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target)) }
+      : cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
     const basins = cue?.object ? (core.beer?.basinIds() ?? []) : [];
     if (cue?.object && !basins.length) return { ok: false, error: "놓을 싱크볼을 확인할 수 없어요." };
     const destination = cue?.object ? ` 마지막 놓기 대상은 싱크볼이 있는 싱크대 ${basins.join(", ")} 중 하나이며, ${cue.object}만 집어 놓는다.`
@@ -440,6 +443,13 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     askFirst: ctx.askFirst,
     check: (d, p, seenSince) => {
       const world = view();
+      if (d.manualCup) {
+        const original = d.manualCup;
+        const cup = core.manual?.latest().runtime.cup;
+        const targets = planObjectsOf(p, world, "cup", true);
+        if (!cup?.pending || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
+          return { ok: false, reason: "no_target", text: "계획을 세울 때 확인한 컵이 달라졌어요." };
+      }
       if (d.source !== "speech" && isBeerAction(d.action) && !core.beer?.valid(d, world, p))
         return { ok: false, reason: "unknown_task", text: "현재 맥주를 도울 근거가 없어요." };
       const input = {

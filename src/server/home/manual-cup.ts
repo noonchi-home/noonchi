@@ -1,0 +1,88 @@
+import { createHash } from "node:crypto";
+import { decisionWorld } from "../../brain/index.js";
+import { checkDecision, followedId } from "../../act/index.js";
+import type { CupEvent } from "../../contract/cup.js";
+import type { DecisionRecord } from "../../contract/events.js";
+import type { ManualObservation, ManualSignal } from "../../contract/manual-learning.js";
+import type { WorldView } from "../../contract/world.js";
+import type { HomeCore } from "./core.js";
+
+/** Changes of a confirmed cup fact enter the same learner as annotated footage. Only live camera facts dispatch work. */
+export class ManualCupFeed {
+  private readonly facts = new Map<string, string>();
+  private submitted: string | null = null;
+  private captureMs: number | null = null;
+  constructor(private readonly core: HomeCore) {}
+  private send(signal: ManualSignal, target: string, actor: ManualObservation["actor"], observed: number): void {
+    const {core} = this;
+    const liveRef = "live:" + core.epoch.boot;
+    const video = core.phone?.syncState().source === "video";
+    const evidence = video ? core.phone?.videoEvidenceAt(observed) ?? (this.captureMs === null ? null : core.phone?.videoEvidenceAt(this.captureMs))
+      : {ref: liveRef, offsetMs: observed, medium: "phone" as const};
+    if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence });
+  }
+  event(e: CupEvent, world: WorldView): void {
+    // A person returning to the table alone does not establish they needed the removed cup.
+    if (e.kind === "stayed" || e.kind === "missed") return;
+    const actual = world.objects.find(o => o.id === followedId(world, e.cup));
+    if (!actual || actual.status !== "present") return;
+    const place = actual.facts.place;
+    const held = world.person.count === 1 && world.person.holding.includes(actual.id);
+    if (e.kind === "put_away" && (place?.certainty !== "confirmed" || place.value !== "in_sink")) return;
+    if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
+    const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
+    this.send(signal, e.cup, e.kind === "put_away" && e.by === "assistance" ? "performer" : "resident", e.atMs);
+    if (e.kind === "reused" && this.core.phone?.syncState().source !== "video") this.core.tracker?.cancelManualCup(e.cup);
+  }
+  see(world: WorldView): void {
+    const {core} = this;
+    const manual = core.manual!;
+    const now = core.nowMs();
+    const meal = core.goalFacts?.meal;
+    this.captureMs = world.household_photo?.at_ms ?? null;
+    if (!meal) return;
+    const period = 10_000;
+    const atTable = world.person.visible && world.person.count === 1 && meal.zone !== null && meal.dining.includes(meal.zone);
+    const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && now-o.last_seen_ms <= period);
+    const activity = world.person.facts.activity;
+    const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
+    const drinking = atTable && activity?.value === "drinking" && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
+    if (drinking && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", activity!.at_ms);
+    this.facts.set("drinking", drinking ?? "");
+    const cup = manual.latest().runtime.cup;
+    const model = cup && cups.find(o => o.id === followedId(world, cup.id));
+    if (!cup || !model) return;
+    const onTable = !!model.surface && meal.surfaces.includes(model.surface) && model.facts.place?.certainty === "confirmed" && model.facts.place.value === "on_table";
+    if (onTable && this.facts.get("table") !== cup.episode) this.send("cup_on_table", cup.id, "unknown", model.facts.place!.at_ms);
+    this.facts.set("table", onTable ? cup.episode : "");
+    const contents = model.facts.contents;
+    const value = contents?.certainty === "confirmed" ? contents.value : "unknown";
+    const mark = cup.episode + ":" + value;
+    if (this.facts.get("contents") !== mark) {
+      this.send(value === "empty" ? "cup_empty" : value === "has_contents" ? "cup_contains_drink" : "cup_contents_unknown", cup.id, "unknown", contents?.at_ms ?? model.last_seen_ms);
+      this.facts.set("contents", mark);
+    }
+  }
+  dispatch(world: WorldView): void {
+    const {core} = this;
+    const latest = core.manual!.latest();
+    const {cup, decision} = latest.runtime;
+    if (!latest.live || !decision || !cup?.pending || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
+    if (!cup.leftEvidence || !core.manual!.hasLiveObservation(cup.episode) || !core.manual!.hasLiveObservation(cup.leftEvidence)) return;
+    if (this.submitted === cup.episode || !core.out.brain || !core.phoneReady || core.phone?.syncState().source === "video" || core.nowMs()-latest.atMs > 10000) return;
+    const actual = world.objects.find(o => o.id === followedId(world, cup.id));
+    if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed" || actual.facts.place.value !== "on_table"
+      || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id)) return;
+    const id = "manual-" + createHash("sha256").update(JSON.stringify([core.manual!.session, cup.episode])).digest("hex");
+    const record: DecisionRecord = {
+      id, seq: latest.seq, atMs: core.nowMs(), textSent: decision.reason, finalTime: new Date(latest.atMs).toISOString(),
+      status: "valid", prediction: null, action: "컵 치우기", tasks: ["컵 치우기"], world: decisionWorld(world), memoryVersion: latest.versions.fsm,
+      manualCup: { target: cup.id, episode: cup.episode, policyVersion: latest.versions.policy },
+    };
+    const check = checkDecision({ decision: record, tasks: record.tasks!, world, nowMs: core.nowMs(), placed: core.tracker?.placed() });
+    if (!check.ok) return;
+    this.submitted = cup.episode;
+    if (!core.manual!.claimDispatch(id, record.atMs)) return;
+    core.out.brain.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(record.action), at_ms: record.atMs });
+  }
+}

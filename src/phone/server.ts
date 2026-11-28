@@ -35,6 +35,8 @@ import type { SyncState } from "./sync/aligner.js";
 import type { TwinLandmark } from "./sync/landmarks.js";
 import type { StartPose } from "./sync/start.js";
 import { ANDROID_ASSET_LINKS_PATH, type AndroidAssetLink } from "./android-twa.js";
+import { VideoEvidence } from "./video-evidence.js";
+import type { ManualEvidence } from "../contract/manual-learning.js";
 
 export type { FocusTarget } from "../contract/events.js";
 
@@ -64,12 +66,13 @@ export function videoSession(url: string | undefined, videoDir: string | null): 
 /** 붙잡은 장면 표시(held)는 영상 모드 연결의 엔진 프레임에만 둔다. 실제 폰은 같은 사진을 새 관찰로 쌓지 않는다(관찰 흐름이 중복으로 버린다). */
 // 영상 모드: held
 export function engineHeader(header: FrameHeader, video: boolean): FrameHeader {
-  if (video || header.held === undefined) return header;
-  const { held: _held, ...rest } = header;
+  if (video || (header.held === undefined && !header.media)) return header;
+  const { held: _held, media: _media, ...rest } = header;
   return rest;
 }
 
 export interface PhoneServerOptions {
+  recordVideoEvidence?: boolean;
   onReady?: (ready: boolean) => void;
   onEye: (eye: EyeEvent) => void;
   onNavigationPose?: (p:import("../contract/phone.js").NavigationPose)=>void;
@@ -154,6 +157,7 @@ export interface PhoneServer {
   landmarks(header: FrameHeader, boxes: readonly LandmarkBoxIn[]): void;
   /** 위치 맞춤 모듈 상태. */
   syncState(): SyncState;
+  videoEvidenceAt(atMs: number): ManualEvidence | null;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
   ready(): boolean;
   /** 말의 답 메시지(pending 없음)를 판본이 맞는 붙은 폰 모두에 보낸다. 폰은 명령 줄을 건드리지 않고 소리로 읽고 잠깐 알림 줄에 남긴다.
@@ -186,6 +190,7 @@ export function localPhoneUrls(port: number, host: string): string[] {
 export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const uiDir = resolve(opts.uiDir ?? DEFAULT_UI_DIR);
   const videoDir = opts.videoDir ? resolve(opts.videoDir) : null;
+  const evidence = opts.recordVideoEvidence && videoDir ? new VideoEvidence(videoDir) : null;
   const assetLinks = opts.androidAssetLinks?.length ? JSON.stringify(opts.androidAssetLinks) : null;
   const log = opts.log ?? ((m: string) => console.log(m));
   const session = new PhoneSession({ fallback: opts.fallback, eyeHeightM: opts.eyeHeightM, floorAt: opts.floorAt, sync: opts.sync });
@@ -213,7 +218,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     // 영상은 같은 출처로 준다(폰 페이지가 영상을 canvas에 그려 보낸다). 이름이 틀리거나 없으면 404
     if (path.startsWith("/phone/videos/")) {
       const video = VIDEO_PATH.exec(path);
-      if (videoDir && video && serveRange(req, res, videoDir, video[1]!, head)) return;
+      if (videoDir && video && serveRange(req, res, videoDir, video[1]!, head)) {
+        void evidence?.open(video[1]!);
+        return;
+      }
     } else if (path.startsWith("/phone/")) {
       if (serveFile(res, join(uiDir, "phone"), path.slice("/phone/".length), head)) return;
       if (!existsSync(join(uiDir, "phone", "index.html"))) {
@@ -273,6 +281,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       const view = header.position && header.orientation ? session.viewAt(header.position, header.orientation, header.projection, header.epoch) : null;
       // 영상 모드: held
       const original=engineHeader(header,video);
+      if (original.media) evidence?.mark(captureTime({ receivedAtMs, capturedAt: header.captured_at, timeErrMs: header.time_err_ms }).atMs, original.media);
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs);
       return;
@@ -521,6 +530,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       resendIf(wasAligned, true);
     },
     syncState: () => session.syncState(),
+    videoEvidenceAt: (atMs) => evidence?.at(atMs) ?? null,
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
