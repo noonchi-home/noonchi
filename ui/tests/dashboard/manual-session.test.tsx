@@ -148,26 +148,29 @@ it("plays matched camera frames at their original speed and seeks the exact capt
   expect(crossed[2]!.playback).toBeUndefined();
   expect(recordingAt(current,crossed[2]!)?.url).toContain(other);
   const seeks:number[]=[];
-  let time=0;
-  vi.spyOn(HTMLMediaElement.prototype,"currentTime","set").mockImplementation(s=>{time=s;seeks.push(s);});
-  vi.spyOn(HTMLMediaElement.prototype,"currentTime","get").mockImplementation(()=>time);
+  const setTime=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"currentTime")!.set!;
+  vi.spyOn(HTMLMediaElement.prototype,"currentTime","set").mockImplementation(function(this:HTMLMediaElement,s:number){
+    seeks.push(s);
+    setTime.call(this,s);
+  });
   vi.spyOn(HTMLMediaElement.prototype,"readyState","get").mockReturnValue(1);
   vi.spyOn(HTMLMediaElement.prototype,"play").mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype,"pause").mockImplementation(()=>{});
   const show=(i:number,playing:boolean,exact=false)=><ManualFilm session={{latest:current,point:points[i]!,playing,seekKey:exact?points[i]!.key:null}}/>;
   const page=render(show(0,true));
-  time=10.2;
+  const video=()=>page.container.querySelector("video")!;
+  setTime.call(video(),10.2);
   page.rerender(show(1,true));
   expect(seeks).toEqual([10]);
-  time=12;
+  setTime.call(video(),12);
   page.rerender(show(3,true));
   page.rerender(show(4,false,true));
-  expect(time).toBe(10);
+  expect(video().currentTime).toBe(10);
   page.rerender(show(6,false,true));
   expect(page.container.querySelector("video")).toBeNull();
   page.rerender(show(8,false,true));
   expect(page.container.querySelector("video")?.src).toContain(other+".mp4");
-  expect(time).toBe(3);
+  expect(video().currentTime).toBe(3);
 });
 
 it("keeps the same original running across its first scene label and a source-timed simulated device signal", () => {
