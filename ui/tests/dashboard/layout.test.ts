@@ -44,10 +44,6 @@ describe.each([[1920, 1080], [1440, 900], [1522, 722]])("%i×%i", (width, height
     expect(near(L.video.top, L.twin.top + space.panelPadding)).toBe(true);
   });
 
-  it("트윈 오른쪽 위 칩은 미니맵 왼쪽에 둔다(미니맵에 가리지 않는다)", () => {
-    expect(near(L.chipsRight, right(L.twin) - L.video.left + L.gap)).toBe(true);
-  });
-
   it("마스코트 단추 아래 끝이 화면 밑 선이고, 그림은 그 아래로 이어져 밑 선에서 올라온 모습이다(빈틈 없음)", () => {
     expect(near(bottom(L.mascot), height)).toBe(true);
     expect(L.image.top + L.image.height).toBeGreaterThan(L.mascot.height);

@@ -37,8 +37,6 @@ export interface ScreenProps {
   index: number;
   plan: PlanView | null;
   step: PlanStep | null;
-  /** 클로이드(맞춘 폰 눈) 자리를 아는가. */
-  robotKnown: boolean;
   /** 서버와 실시간 연결: 이어짐 true, 끊김 false, 모름 null. */
   connected: boolean | null;
   /** 트윈 칸을 꽉 채우는 지도(3D 트윈). 함수면 화면 배치(지도 카메라 칸·가린 자리)를 받아 그린다. */
@@ -131,7 +129,7 @@ const systemBox = (b: Box): Box => ({ ...b, height: Math.round(((b.height - SPLI
 /** 오른쪽 열 아래 1/3(Agent Trace). */
 const traceBelow = (b: Box): Box => { const top = systemBox(b).height + SPLIT_GAP; return { ...b, top: b.top + top, height: Math.max(0, b.height - top) }; };
 
-export function DashboardScreen({ index, plan, step, robotKnown, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
+export function DashboardScreen({ index, plan, step, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
   day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare, system, manual, recordedLayout }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
@@ -165,7 +163,7 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
 
   const twin = (
     <PreDrawing.Provider value={phase === "drawing"}>
-      <TwinPane robotKnown={robotKnown} connected={connected} map={typeof map === "function" ? map(L) : map} chipsRight={L.chipsRight} tiled />
+      <TwinPane map={typeof map === "function" ? map(L) : map} />
     </PreDrawing.Provider>
   );
   if (scene) {

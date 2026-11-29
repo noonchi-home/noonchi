@@ -33,8 +33,6 @@ export interface PageLayout {
   blocked: Rect[];
   /** 비전 미니맵(대시보드 폰 칸): 트윈 오른쪽 위. 너비는 화면 너비 몫이고 높이는 영상 비율을 따른다(영상이 없으면 16:9, 세로 영상은 높이 상한까지). */
   video: Rect;
-  /** 트윈 오른쪽 위 칩(위치 모름·연결 끊김)의 트윈 오른쪽 끝 기준 띄움(px): 미니맵 왼쪽. */
-  chipsRight: number;
   /** 마스코트 단추: 트윈 오른쪽 아래, 아래 끝은 화면 밑 선. */
   mascot: Rect;
   /** 단추 안 마스코트 그림 자리(단추 왼쪽 위 기준 px). 단추 아래로 넘친 몸은 단추가 자른다. */
@@ -94,7 +92,7 @@ export function pageLayout(view: BoxSize, mascot: Pick<MascotImage, "width" | "h
   const pad = space.gutter;
   const gap = space.gap;
   if (view.width <= 0 || view.height <= 0) {
-    return { pad, gap, scale: 0, twin: ZERO, focus: ZERO, camPad: { top: 0, right: 0, bottom: 0, left: 0 }, blocked: [], video: ZERO, chipsRight: 0, mascot: ZERO, image: ZERO, logo: ZERO, bubble: ZERO, timeline: ZERO };
+    return { pad, gap, scale: 0, twin: ZERO, focus: ZERO, camPad: { top: 0, right: 0, bottom: 0, left: 0 }, blocked: [], video: ZERO, mascot: ZERO, image: ZERO, logo: ZERO, bubble: ZERO, timeline: ZERO };
   }
   // 트윈: 여백 안 화면 전체
   const twin: Rect = { left: pad, top: pad, width: Math.max(0, view.width - 2 * pad), height: Math.max(0, view.height - 2 * pad) };
@@ -134,7 +132,7 @@ export function pageLayout(view: BoxSize, mascot: Pick<MascotImage, "width" | "h
   const focus: Rect = { left: fx, top: fy, width: Math.max(0, edge - gap - fx), height: Math.max(0, Math.min(bubble.top, timeline.top) - gap - fy) };
   const camPad: Pad = { left: focus.left - twin.left, top: focus.top - twin.top, right: right(twin) - right(focus), bottom: bottom(twin) - bottom(focus) };
 
-  return { pad, gap, scale, twin, focus, camPad, blocked, video, chipsRight: right(twin) - video.left + gap, mascot: m, image, logo, bubble, timeline };
+  return { pad, gap, scale, twin, focus, camPad, blocked, video, mascot: m, image, logo, bubble, timeline };
 }
 
 /** 마스코트 그림 픽셀 [x, y] → 화면 자리. */
