@@ -213,27 +213,28 @@ describe("밤 반성 보기 배치", () => {
   it("안 B: 트윈이 왼쪽 열 전체, 오른쪽 칸은 라이브 보기의 Agent Trace 자리", () => {
     const live = sceneLayout({ width: 1920, height: 1080 }, MASCOT);
     const r = reflectionLayout({ width: 1920, height: 1080 }, MASCOT);
-    expect(r.twin).toEqual({ left: 16, top: 16, width: 1030, height: 1048 });
+    expect(r.twin).toEqual({ left: 16, top: 16, width: live.twin.width, height: 1048 });
     expect(r.trace).toEqual(live.trace);
-    expect(r.focus).toEqual({ left: 32, top: 32, width: 998, height: 996 });
+    expect(r.focus).toEqual({ left: 32, top: 32, width: live.twin.width - 32, height: 996 });
   });
 });
 
 describe("라이브 보기 Vision 칸은 들어온 영상 비율", () => {
-  it.each([[1440, 900], [1366, 768]])("%d×%d: 폰 가로 영상(2400×1080)이면 Vision 칸이 영상 크기와 같고 트윈이 남은 높이를 다 쓴다. 오른쪽 칸과 반성 배치는 그대로", (width, height) => {
+  it.each([[1440, 900], [1366, 768], [1920, 720], [1024, 1366]])("%d×%d: 전체 열 높이의 60% 이상을 트윈에 확보하고 넓은 영상의 남는 공간도 트윈에 준다", (width, height) => {
     const view = { width, height };
     const wide = sceneLayout(view, MASCOT, 2400 / 1080), base = sceneLayout(view, MASCOT);
     expect(wide.video.width).toBe(base.video.width);
-    expect(wide.video.height).toBe(Math.round((wide.video.width * 1080) / 2400));
+    expect(wide.video.height).toBeLessThanOrEqual(Math.round((wide.video.width * 1080) / 2400));
     expect(wide.twin.top).toBe(wide.video.top + wide.video.height + 16);
     expect(wide.twin.top + wide.twin.height).toBe(height - 16);
-    expect(wide.twin.height).toBeGreaterThan(base.twin.height);
+    expect(wide.twin.height).toBeGreaterThanOrEqual(base.twin.height);
+    expect(base.twin.height / (base.video.height + base.twin.height)).toBeGreaterThanOrEqual(0.6);
     expect(wide.trace).toEqual(base.trace);
     expect(reflectionLayout(view, MASCOT, 2400 / 1080)).toMatchObject({ twin: reflectionLayout(view, MASCOT).twin, trace: base.trace });
   });
 
-  it("영상 비율을 모르면 16:9다", () => {
-    const L = sceneLayout({ width: 1440, height: 900 }, MASCOT);
+  it("높이가 충분하고 영상 비율을 모르면 Vision은 16:9다", () => {
+    const L = sceneLayout({ width: 1024, height: 1366 }, MASCOT);
     expect(L.video.height).toBe(Math.round((L.video.width * 9) / 16));
   });
 });

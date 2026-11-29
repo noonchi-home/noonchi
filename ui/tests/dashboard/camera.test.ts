@@ -10,7 +10,9 @@ import { pageLayout, type Rect } from "../../src/dashboard/layout";
 import { MASCOT } from "../../src/lib/mascot-image";
 import { LABEL_BOX, mapScene, type Box } from "../../src/dashboard/scene";
 import { conePixelBox } from "../../src/twin/3d/eye";
-import { anchorOf, CAM, HOME, IMAGE, moment, PLAN_CHECKS } from "./cup-run";
+import { planToPixel } from "../../src/twin/3d/projection";
+import { observedFocus } from "../../src/dashboard/RecordedHome";
+import { anchorOf, CAM, HOME, IMAGE, moment, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
 
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 const around = (p: { x: number; y: number }, r: number): Box => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
@@ -28,6 +30,23 @@ const LINE_R = 6;
 
 const checksAt = (n: number) => (n > 0 ? PLAN_CHECKS : []);
 const frameAt = (n: number) => twinFrame({ ...moment(n), checks: checksAt(n), anchor: anchorOf, home: HOME, cam: CAM });
+
+it("관찰된 식탁과 싱크대가 트윈 가운데에 확대되어 나타난다", () => {
+  const layout = {home:"mokryeon_180b",index:HOME,zones:SCENE.stations.zones,projection:CAM,tableId:TABLE,sinkId:SINK,tvId:null,baked:true};
+  const box = {width:680,height:420};
+  const pad = {top:6,right:16,bottom:6,left:16};
+  const whole = wholeOf(HOME.shapes);
+  const overview = wideCamera(IMAGE,box,livedOf(HOME.shapes),pad,whole);
+  expect(observedFocus([],layout)).toBeNull();
+  for (const [object, id] of [["table", TABLE], ["sink", SINK]] as const) {
+    const focus = observedFocus([{id:"cup",spot:{object}}],layout);
+    const cam = wideCamera(IMAGE,box,focus,pad,whole);
+    const target = toScreen(cam,box,planToPixel(CAM, HOME.objects.get(id)!.position));
+    expect(cam.scale).toBeGreaterThan(overview.scale);
+    expect(target.x).toBeCloseTo(box.width / 2);
+    expect(target.y).toBeCloseTo(box.height / 2);
+  }
+});
 
 it("작은 트윈은 지금 집는 물건 둘레를 확대하고 다음 목적지가 멀어도 끌려가지 않는다", () => {
   const frame = frameAt(2);
