@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { Status } from "../components/ui/status";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { BAKE_VIEWS, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { livedOf, toScreen, wholeOf, wideCamera } from "./camera";
 import type { HomeIndex } from "./home";
 import { recordingAt } from "./manual-timeline";
@@ -12,7 +12,7 @@ import { recordedEntities, type RecordedEntity } from "./recorded-entities";
 import { WORDS } from "./words";
 
 export interface RecordedLayout {
-  home: string; index: HomeIndex; zones: Zone[]; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
+  home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
 }
 const symbols = {tv:Monitor, cup:Coffee, seat:UsersRound, resident:UserRound, performer:UserRound, detection:UserRound, camera:Camera, command:Radio, robot:ScanEye};
 const marks = {tv:"brand",seat:"delivery",cup:"warning",resident:"delivery",performer:"warning",camera:"scrim"} as const;
@@ -21,10 +21,10 @@ const zero = {top:6, right:16, bottom:6, left:16};
 export function filmClock(session: Pick<SessionController,"latest"|"seekKey"|"point">) {
   return session.seekKey === session.point.key && session.latest ? recordingAt(session.latest,session.point) : session.point.playback;
 }
-function useRecordedFrame(session: SessionController) {
+function useRecordedFrame(session: SessionController, television?: string | null) {
   const clip = session.live ? null : filmClock(session);
-  return useMemo(() => session.latest ? recordedEntities({entries:session.latest.entries,session:session.latest.session,seq:session.seq},session.stateDeliveries,clip,session.through) : null,
-    [session.latest,session.seq,session.through,session.stateDeliveries,clip?.url,clip?.seconds]);
+  return useMemo(() => session.latest ? recordedEntities({entries:session.latest.entries,session:session.latest.session,seq:session.seq},session.stateDeliveries,clip,session.through,television) : null,
+    [session.latest,session.seq,session.through,session.stateDeliveries,clip?.url,clip?.seconds,television]);
 }
 
 function entityPoint(entity: RecordedEntity, layout: RecordedLayout, projection: OrthoCamera) {
@@ -46,8 +46,8 @@ function entityPoint(entity: RecordedEntity, layout: RecordedLayout, projection:
 
 type Box = {width:number;height:number};
 function Markers({entities,layout,cam,box}: {entities:RecordedEntity[];layout:RecordedLayout;cam:MapCamera;box:Box}) {
-  const projection = BAKE_VIEWS[layout.home];
-  if (!projection || !box.width || !box.height) return null;
+  const projection = layout.projection;
+  if (!box.width || !box.height) return null;
   const pins: {entities:RecordedEntity[]; x:number; y:number; left:boolean; tagY:number}[] = [];
   for (const entity of entities) {
     const p = entityPoint(entity,layout,projection);
@@ -100,7 +100,7 @@ function Evidence({entities}: {entities:RecordedEntity[]}) {
 }
 
 export function LiveManualEvidence({session,layout,cam,box}: {session:SessionController;layout:RecordedLayout;cam:MapCamera;box:Box}) {
-  const frame = useRecordedFrame(session);
+  const frame = useRecordedFrame(session,layout.tvId);
   return frame && <><Markers entities={frame.entities} layout={layout} cam={cam} box={box}/>
     <div className="pointer-events-none absolute inset-x-0 bottom-0"><Evidence entities={frame.entities}/></div></>;
 }
@@ -109,9 +109,9 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const area = useRef<HTMLDivElement>(null);
   const box = useLayoutBox(area);
   const [engine,setEngine] = useState<TwinEngine|null>(null);
-  const frame = useRecordedFrame(session);
   const matching = layout && layout.home === session.latest?.home ? layout : null;
-  const projection = matching && BAKE_VIEWS[matching.home];
+  const frame = useRecordedFrame(session,matching?.tvId);
+  const projection = matching?.projection;
   const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
   const camera = frame?.camera;
   useEffect(() => {
