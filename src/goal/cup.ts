@@ -14,10 +14,11 @@ const FRESH_MS = 10_000;
 const USE = new Set(["drinking", "eating"]);
 const confirmed = (o: WorldObject, place: string) => o.facts.place?.certainty === "confirmed" && o.facts.place.value === place;
 
-interface Open { cup: string; surface: string; at: number; sink: Set<string>; assisted: boolean; cleared: boolean }
+interface Use { cup: string; surface: string; zone: string }
+interface Open extends Use { at: number; returnedAt: number | null; assisted: boolean; cleared: boolean }
 
 export class CupObservation {
-  private using: { cup: string; surface: string } | null = null;
+  private using: Use | null = null;
   private leaving: { since: number; photo: number | null } | null = null;
   private open: Open | null = null;
   constructor(private readonly home: string, private readonly publish: (e: CupEvent) => void) {}
@@ -33,24 +34,19 @@ export class CupObservation {
       this.leaving = null;
       if (!open?.assisted) { this.open = null; return; }
     }
-    const atTable = p.visible && meal.zone !== null && meal.dining.includes(meal.zone);
+    const atTable = p.visible && p.count === 1 && meal.zone !== null && meal.dining.includes(meal.zone);
     const left = !p.visible || !!meal.outsideZones || (meal.zone !== null && !meal.dining.includes(meal.zone));
     const act = p.facts.activity;
-    const drinking = atTable && !!act && USE.has(act.value) && now - act.at_ms <= FRESH_MS;
+    const drinking = atTable && act?.certainty === "confirmed" && USE.has(act.value) && now - act.at_ms <= FRESH_MS;
     const cups = world.objects.filter((o) => o.cls === "cup" && o.status === "present");
     const inHand = (o: WorldObject) => confirmed(o, "in_hand") || p.holding.includes(o.id);
     const onTable = (o: WorldObject) => !!o.surface && meal.surfaces.includes(o.surface) && confirmed(o, "on_table");
     const tableCups = cups.filter((o) => onTable(o) || inHand(o));
-    // 한 사람 · 한 컵: 옮김 표시를 따라가고, 그래도 없으면 식탁 위·손에 컵이 하나뿐일 때 그 컵이 같은 컵이다
-    const same = (id: string): string => {
-      const f = followedId(world, id);
-      return cups.some((o) => o.id === f) || tableCups.length !== 1 ? f : tableCups[0]!.id;
-    };
     const send = (kind: "cup_left" | "reused" | "missed" | "stayed", o: Open, atMs = now) =>
       this.publish({ home: this.home, cup: o.cup, surface: o.surface, atMs, originId: `${kind}:${o.cup}:${atMs}`, kind });
     if (open) {
+      const id = followedId(world, open.cup);
       if (now - open.at > CUP_WINDOW_MS) {
-        const id = same(open.cup);
         // 창 끝 시각으로 낸다: 창이 지난 뒤 첫 사진 시각이면 밤 셈(떠난 초 + 300까지)에 들기도 빠지기도 한다
         if (!open.cleared && cups.some((o) => o.id === id && onTable(o))) send("stayed", open, open.at + CUP_WINDOW_MS);
         this.open = null;
@@ -58,32 +54,45 @@ export class CupObservation {
         if (atTable) { send("missed", open); this.open = null; }
         return;
       } else {
-        const id = same(open.cup);
-        const sunk = cups.find((o) => confirmed(o, "in_sink") && (o.id === id || !open.sink.has(o.id)));
-        if (sunk) {
+        const target = cups.find(o => o.id === id);
+        const place = target?.facts.place;
+        if (place?.value === "in_sink" && place.certainty === "confirmed" && place.at_ms > open.at) {
           const by = open.assisted ? "assistance" : "resident";
-          this.publish({ home: this.home, cup: open.cup, surface: open.surface, atMs: now, originId: `put_away:${open.cup}:${now}`, kind: "put_away", by });
+          this.publish({ home: this.home, cup: open.cup, surface: open.surface, atMs: place.at_ms, originId: `put_away:${open.cup}:${place.at_ms}`, kind: "put_away", by });
           if (open.assisted) open.cleared = true; else this.open = null;
           return;
         }
-        if (drinking && tableCups.some((o) => o.id === id)) { send("reused", open); this.open = null; }
+        if (!atTable || p.last_seen_ms === null || p.last_seen_ms <= open.at) {
+          open.returnedAt = null;
+          return;
+        }
+        open.returnedAt ??= p.last_seen_ms;
+        if (!target) return;
+        const originalTable = onTable(target) && target.surface === open.surface;
+        if (!originalTable && !(inHand(target) && meal.zone === open.zone)) return;
+        const use = target.last_use;
+        const vesselUsed = use && use.from_ms >= open.returnedAt && use.at_ms <= now && now - use.at_ms <= FRESH_MS;
+        const residentDrank = drinking && act.value === "drinking" && act.at_ms >= open.returnedAt && tableCups.length === 1;
+        const reuseAt = vesselUsed ? use.at_ms : residentDrank ? act.at_ms : null;
+        if (reuseAt !== null) { send("reused", open, reuseAt); this.open = null; }
         return;
       }
     }
     if (atTable) this.leaving = null;
     if (drinking && tableCups.length === 1) {
       const c = tableCups[0]!;
-      this.using = { cup: c.id, surface: c.surface ?? meal.surfaces[0]! };
+      this.using = { cup: c.id, surface: c.surface ?? meal.surfaces[0]!, zone: meal.zone! };
       return;
     }
     const u = this.using;
     if (!u || !left) return;
-    const cup = tableCups.find((o) => o.id === same(u.cup));
+    const id = followedId(world, u.cup);
+    const cup = tableCups.find(o => o.id === id);
     if (!cup) return;
     const photo = world.household_photo?.at_ms ?? null;
     const l = this.leaving ??= { since: now, photo };
     if (now - l.since < CUP_LEAVE_MS && (photo === null || l.photo === null || photo === l.photo)) return;
-    const next: Open = { cup: cup.id, surface: u.surface, at: l.since, sink: new Set(cups.filter((o) => confirmed(o, "in_sink")).map((o) => o.id)), assisted: assisting, cleared: false };
+    const next: Open = { ...u, at: l.since, returnedAt: null, assisted: assisting, cleared: false };
     this.open = next;
     this.using = null;
     this.leaving = null;

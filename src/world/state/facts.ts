@@ -2,7 +2,7 @@
 // 지금만 맞는 면은 그 대상을 본 프레임의 VLM 답에 없으면 지운다. VLM 답은 원본 프레임·대상·면마다 한 번만 세고, 같은 원본 프레임이면 잘라 본 사진의 답이 앞선다.
 // 관절이 붙인 사실·들고 가는 중인 물건의 자리·쓰러짐 의심 중 자세는 VLM 답이 덮지 않는다.
 // 물건 안 내용(contents)은 이 규칙이 아니라 내용물 갱신기(contents.ts)가 정한다. 몸통(body) 답을 받은 물건은 갱신기가 내용물을 다시 쓴다(불투명이면 「안이 안 보임」).
-import type { Facet, WorldChange } from "../../contract/world.js";
+import type { Facet, WorldChange, WorldObject } from "../../contract/world.js";
 import type { SceneObservation } from "../../contract/observe.js";
 import { CHANGE_TEXT, OBJECT_NAME, fixtureName } from "../labels.js";
 import { FACT_FRESH_MS, INSIDE_VISIBLE, NOW_FACETS, POSE_HOLD, STATES, VLM_ONLY, type ClassKey, type StateKey, type StateOf, type Target } from "../vocab.js";
@@ -39,6 +39,18 @@ export class SceneFacts extends Part {
   private readonly answers = new Map<string, "full" | "crop">();
   /** 그릇·순간 값(「cup_1|drank」)마다 낸 사건의 구간(가장 옛 사진 ~ 가장 새 사진 촬영)과 연 뒤 내용물 세대(최근 EVENT_KEEP개). */
   private readonly events = new Map<string, MomentEvent[]>();
+
+  lastUse(id: string): Pick<WorldObject, "last_use"> {
+    let latest: WorldObject["last_use"];
+    for (const kind of ["drank", "poured"] as const) {
+      const history = this.events.get(`${id}|${kind}`);
+      if (!history) continue;
+      for (const e of history) {
+        if (!latest || e.to > latest.at_ms) latest = { kind, from_ms: e.from, at_ms: e.to };
+      }
+    }
+    return latest ? {last_use:latest} : {};
+  }
 
   /** 마시기·따르기 사건: 같은 그릇·같은 값의 사건과 구간이 겹치고, 넓힌 구간이 EVENT_SPAN_MS 안이고, 연 뒤 내용물이 다시 확인되지 않았으면(세대 그대로)
    *  한 사건이라 구간만 넓힌다(최근 5장을 보내 이웃 답의 구간이 겹친다). 새 사건이면 그 답의 가장 새 사진 촬영 시각으로 내용물을 다시 연다(그 뒤 사진만 새 값을 정한다).

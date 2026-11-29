@@ -26,7 +26,6 @@ export class ManualCupFeed {
     if (!actual || actual.status !== "present") return;
     const place = actual.facts.place;
     const held = world.person.count === 1 && world.person.holding.includes(actual.id);
-    if (e.kind === "reused" && (world.person.facts.activity?.certainty !== "confirmed" || world.person.facts.activity.value !== "drinking")) return;
     if (e.kind === "put_away" && (place?.certainty !== "confirmed" || place.value !== "in_sink")) return;
     if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
     const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
@@ -45,7 +44,9 @@ export class ManualCupFeed {
     const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && now-o.last_seen_ms <= period);
     const activity = world.person.facts.activity;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
-    const drinking = atTable && activity?.certainty === "confirmed" && activity.value === "drinking" && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
+    let drinking = atTable && activity?.certainty === "confirmed" && activity.value === "drinking" && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
+    const previous = manual.latest().runtime.cup;
+    if (previous && followedId(world, previous.id) === drinking) drinking = previous.id;
     if (drinking && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", activity!.at_ms);
     this.facts.set("drinking", drinking ?? "");
     const cup = manual.latest().runtime.cup;
