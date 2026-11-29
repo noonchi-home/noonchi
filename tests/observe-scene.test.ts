@@ -4,6 +4,7 @@ import { VlmClient } from "../src/infer/vlm.js";
 import { analyzeScene, CLOSER_NOTE, parseScene, SCENE_JSON_SCHEMA, SCENE_PROMPT } from "../src/observe/scene.js";
 import { CLASSES, VLM_FIND, VLM_SKIP } from "../src/world/vocab.js";
 import { sha256 } from "../src/observe/ring.js";
+import { TOPICS } from "../src/bus/index.js";
 import type { EngineFrame } from "../src/contract/observe.js";
 
 let fake: FakeServer | undefined;
@@ -23,9 +24,18 @@ describe("VLM 장면 분석", () => {
   });
   it("JSON Schema는 엄격 모드(모든 칸 필수, 다른 칸 없음)", () => {
     expect(SCENE_JSON_SCHEMA).toMatchObject({ type: "object", additionalProperties: false, required: ["household", "scene", "observations", "objects", "summary"] });
-    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_handling"]}}});
+    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_handling","cup_free_table_arrival"]}}});
     const previous = {seats:"clear",people:[],dining_food:"unknown"};
     expect(parseScene(JSON.stringify({household:previous,scene:"room",observations:[],summary:""}),new Set()).household).toEqual(previous);
+  });
+  it("장면 모델의 컵 운반·빈 식탁 복귀 관찰이 World 토픽까지 보존된다", () => {
+    const household={seats:"unknown",people:[{id:"d1",attention:"elsewhere"}],dining_food:"no",
+      remote_off_tv:null,cup_handling:{cup:"d2",by:"d1",action:"carry"},cup_free_table_arrival:null};
+    for(const facts of [household,{...household,cup_handling:null,cup_free_table_arrival:"d1"}]) {
+      const scene=parseScene(JSON.stringify({household:facts,scene:"kitchen",observations:[],summary:""}),new Set(["d1","d2"]));
+      const packet={kind:"scene",frame_id:"e1",observed_ms:1,scene};
+      expect(TOPICS["/perception/scene"].body.parse(packet)).toEqual(packet);
+    }
   });
 
   // 가로 유리컵 실제 판: 잘라 본 칸의 YOLO가 컵을 못 잡아 found가 비었지만 VLM은 컵을 봤다. VLM이 대상 종류 물건을 상자와 함께 답한다
