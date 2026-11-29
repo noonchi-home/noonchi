@@ -9,7 +9,7 @@ import { useChecks } from "./checks/use-checks";
 import { useDevices } from "../lib/use-devices";
 import { useEvents } from "../lib/use-events";
 import { useHealth } from "../lib/use-health";
-import { TwinStage, useAnchors, type TwinEngine, LiveQueue, attachLive, BAKE_VIEWS, Twin3D, useLayoutBox, planToPixel } from "../twin";
+import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, Twin3D, useLayoutBox, planToPixel } from "../twin";
 import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
@@ -79,16 +79,17 @@ function useTwinKind(homeId: string | null, known: boolean): "three" | "iframe" 
   return kind;
 }
 
-interface HomeData { index: HomeIndex; zones: Zone[]; tableId: string | null; sinkId: string | null; names: Map<string, string> }
+interface HomeData { index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; names: Map<string, string> }
+const planView: OrthoCamera = {target:[0,0,0],azimuth:90,elevation:90,orthoScale:20,shiftX:0,shiftY:0,width:1200,height:960};
 type SceneJson = Parameters<typeof homeIndexOf>[0] & {stations?: {zones?:Zone[]}};
 
 /** 구운 트윈 집의 평면 색인(/api/scene), 식탁·싱크대 id, 물건 이름. 집을 모르거나 장면을 받지 못하면 null. */
 function useHomeData(home: string | null): HomeData | null {
   const [data, setData] = useState<HomeData | null>(null);
   useEffect(() => {
-    const cam = home ? BAKE_VIEWS[home] : undefined;
     setData(null);
-    if (!cam) return;
+    if (!home) return;
+    const cam = BAKE_VIEWS[home] ?? planView;
     let live = true;
     fetch("/api/scene")
       .then(async (r) => (r.ok ? ((await r.json()) as { scene?: SceneJson }).scene ?? null : null))
@@ -96,7 +97,7 @@ function useHomeData(home: string | null): HomeData | null {
         if (!live || !scene?.plan || !Array.isArray(scene.objects)) return;
         const index = homeIndexOf(scene, cam);
         const idOf = (type: string) => { const o = (scene.objects as { id?: unknown; type?: unknown }[]).find((x) => x.type === type); return typeof o?.id === "string" ? o.id : null; };
-        setData({ index, zones:scene.stations?.zones ?? [], tableId: idOf("dining_table"), sinkId: idOf("sink_counter"), names: new Map([...index.objects].map(([id, o]) => [id, o.name])) });
+        setData({ index, zones:scene.stations?.zones ?? [], projection:cam, tableId: idOf("dining_table"), sinkId: idOf("sink_counter"), names: new Map([...index.objects].map(([id, o]) => [id, o.name])) });
       }, () => {});
     return () => { live = false; };
   }, [home]);
@@ -275,7 +276,7 @@ export function Dashboard() {
   const hub = useMemo(() => hubOf(health, online, mobileUrl), [health, online, mobileUrl]);
   const phone: PhoneSlot = health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
   const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
-  const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,
+  const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,projection:homeData.projection,
     tableId:homeData.tableId,sinkId:homeData.sinkId,tvId:televisions.length === 1 ? televisions[0]!.id : null,baked:kind === "three"} : undefined;
   const map = kind === "iframe"
     ? (
