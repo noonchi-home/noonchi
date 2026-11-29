@@ -86,8 +86,8 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   if (observation) facts.push([W.observation, signalLabel(observation)]);
   const personState = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : W.waitingPerson;
   const robotState = robot ? WORDS.system.robot[robot] : snapshot?.seq === 0 ? W.idle : W.waitingRobot;
-  return <div data-system-state className="grid h-full content-start gap-3 overflow-y-auto px-[clamp(12px,3%,24px)] pt-14 pb-4">
-    {snapshot && session.live && <Button className="absolute top-3.5 right-[3%]" variant="outline" size="sm"
+  return <div data-system-state className="grid h-full content-start gap-3 overflow-y-auto px-[clamp(12px,3%,24px)] pt-5 pb-4">
+    {snapshot && session.live && <Button className="justify-self-end" variant="outline" size="sm"
       disabled={session.sending} onClick={session.reflect}>{W.reflect}</Button>}
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
