@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { Button } from "../components/ui/button";
-import { Item, ItemContent, ItemTitle } from "../components/ui/item";
+import { DecisionCard, NodeBus, StatePair } from "./MonitorPane";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
-import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { Status } from "../components/ui/status";
-import { api } from "../lib/api";
 import { lastWhere } from "./manual-timeline";
 import type { useManualSession } from "./use-manual-session";
 import { WORDS } from "./words";
@@ -15,47 +13,16 @@ import type { PaneEdge } from "./reflection";
 import { filmClock } from "./RecordedHome";
 
 const W = WORDS.manual;
-const groups = [["phone","devices"], ["perception","world"], ["brain","goal"], ["manager","act"]];
-const positions = new Map(groups.flatMap((pair, row) => pair.map((name, col) =>
-  [name, { x: 50 + col * 32, y: 12.5 + row * 25 }] as const)));
-
-function NodeBus({ event }: { event?: StoredNodeDelivery }) {
-  const from = positions.get(event?.from ?? "");
-  const to = positions.get(event?.to ?? "");
-  let wire = "";
-  if (from && to && from !== to) {
-    const dx = to.x - from.x, dy = to.y - from.y;
-    const end = { x: from.x + dx * .76, y: from.y + dy * .76 };
-    const a = Math.atan2(dy, dx);
-    const tip = (angle: number) => `${end.x - 3 * Math.cos(angle)},${end.y - 3 * Math.sin(angle)}`;
-    wire = `M${from.x},${from.y} L${end.x},${end.y} M${tip(a - .55)} L${end.x},${end.y} L${tip(a + .55)}`;
-  }
-  return <section aria-label={W.bus}><ItemTitle>{W.bus}</ItemTitle>
-    <div className="relative grid gap-0">
-      {wire && <LineDrawSvg path={wire} width={100} height={100} stretch tone="delivery" className="absolute inset-0 h-full w-full" />}
-      {groups.map((pair, row) => <div className="relative grid h-9 grid-cols-[34%_32%_32%] items-center" key={row}>
-        <span>{W.groups[row]}</span>{pair.map(node => <div key={node} className="flex justify-center">
-          <Status variant={node === event?.from || node === event?.to ? "delivery" : "default"}>{node}</Status>
-        </div>)}
-      </div>)}
-    </div>
-    <p aria-live="off">{event ? `${event.from} → ${event.to} · ${event.message}` : W.noDelivery}</p>
-    {event?.status && <Status>{W.stage[event.status as keyof typeof W.stage] ?? event.status}</Status>}
-    {event?.power && <p>{event.device_id} · {W.power[event.power]} · {event.state_source}</p>}
-  </section>;
+function signalLabel(o: ManualObservation) {
+  return o.signal === "cup_carried" && o.actor !== "performer" ? W.actors[o.actor] + " · " + W.signals[o.signal] : W.signals[o.signal];
 }
 
-function evidenceLabel(o: ManualObservation) {
-  const signal = o.signal === "cup_carried" ? W.actors[o.actor]+" · "+W.signals[o.signal] : W.signals[o.signal];
-  return `${o.scene} · ${signal} · ${W.source[o.evidence.medium]} · ${(o.evidence.offsetMs/1000).toFixed(2)}s`;
-}
-
-function StateDetails({ snap, graph = true }: { snap: ManualSnapshot; graph?: boolean }) {
+function StateDetails({ snap }: { snap: ManualSnapshot }) {
   const edges: PaneEdge[] = snap.fsm.edges.map(e => ({
     key: JSON.stringify([e.from,e.to,e.signals]), from: e.from, to: e.to, line: "solid", tone: "current", chips: [],
   }));
   return <div className="grid gap-2">
-    {graph && snap.fsm.states.length > 0 && <div className="h-96"><FsmPane names={W.states}
+    {snap.fsm.states.length > 0 && <div className="h-96"><FsmPane names={W.states}
       pane={{step: W.personGraph, states:snap.fsm.states, edges}}/></div>}
     {snap.fsm.states.length ? <div className="flex flex-wrap gap-2">{snap.fsm.states.map(s =>
       <Status key={s} variant={s === snap.runtime.current ? "delivery" : "default"}>{W.states[s]}</Status>)}</div> : <p>{W.noLearnedActivity}</p>}
@@ -63,7 +30,7 @@ function StateDetails({ snap, graph = true }: { snap: ManualSnapshot; graph?: bo
       {W.states[e.from]} → {W.states[e.to]} · {e.signals.map(s => W.signals[s]).join(" / ")} / {W.edgeActions[e.action]}
       {e.delayMs != null && ` · ${e.delayMs / 1000}s`}</p>)}
     {snap.entries.filter((e,i,all) => e.observation && e.runtime.current && e.runtime.current !== all[i-1]?.runtime.current).map(e =>
-      <p key={e.seq}>{evidenceLabel(e.observation!)} → {W.states[e.runtime.current!]}</p>)}
+      <p key={e.seq}>{signalLabel(e.observation!)} → {W.states[e.runtime.current!]}</p>)}
   </div>;
 }
 
@@ -80,53 +47,6 @@ function RobotDetails({ events }: { events: StoredNodeDelivery[] }) {
   return <div className="grid gap-2"><div className="h-96"><FsmPane names={{...WORDS.system.robot,idle:W.idle}}
     pane={{step:W.robotGraph,states,edges:[...edges.values()]}}/></div>
     {transitions.length ? transitions.map(e => <p key={e.id}>{new Date(e.received_ms).toLocaleTimeString()} · {e.message} · {e.step?.label ?? WORDS.system.robot[e.robot_state!]}</p>) : <p>{W.noStates}</p>}
-  </div>;
-}
-
-function ReflectionDetails({ snap }: { snap: ManualSnapshot }) {
-  const entry = lastWhere(snap.entries, e => !!e.reflection);
-  const ref = entry?.reflection;
-  const [pair, setPair] = useState<{seq: number; before: ManualSnapshot; after: ManualSnapshot} | null>(null);
-  useEffect(() => {
-    let active = true;
-    if (entry) void Promise.all([entry.seq-1, entry.seq].map(seq => api<ManualSnapshot>("/api/manual-learning?seq=" + seq))).then(([before,after]) => {
-      if (active && before.ok && after.ok && before.json?.session === snap.session && after.json?.session === snap.session) {
-        setPair({seq: entry.seq, before: before.json, after: after.json});
-      }
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [entry?.seq, snap.session]);
-  if (!ref) return <p>{W.noReflection}</p>;
-  return <div className="grid gap-2">
-    <p>{W.versions(ref.before.fsm, ref.before.policy)} → {W.versions(ref.after.fsm, ref.after.policy)}</p>
-    <p>{ref.reason.join(" · ")}</p>
-    {ref.before.fsm === ref.after.fsm && <p>FSM · {W.unchanged}</p>}
-    {ref.before.policy === ref.after.policy && <p>{W.policy} · {W.unchanged}</p>}
-    {pair?.seq === entry?.seq && pair && <div className="grid grid-cols-2 gap-2">
-      {([["before",pair.before],["after",pair.after]] as const).map(([key,value]) => <div key={key}>
-        <ItemTitle>{W.versions(value.versions.fsm,value.versions.policy)}</ItemTitle>
-        <p>{W.policy} · {value.policy.priority.map(a => W.actions[a]).join(" → ")}</p>
-        <StateDetails snap={value} graph={false}/>
-      </div>)}
-    </div>}
-    <ItemTitle>{W.evaluatedOffline}</ItemTitle>
-    {ref.comparisons.map(c => <div key={c.fsm + c.policy}>
-      <p>FSM {W[c.fsm]} · {W.policy} {W[c.policy]}</p>
-      <p>{[c.scores.earlyCleanup,c.scores.missedHelp,c.scores.unnecessaryMoves,c.scores.unnecessaryQuestions,c.scores.duplicates]
-        .map((count,i) => W.cost[i] + " " + count).join(" · ")} · {W.unrecognizedCleanup} {c.unrecognizedPersonalCleanup}</p></div>)}
-    <p>{ref.independentValidation ? W.independentlyChecked : W.generalization}</p>
-    <details><summary>{W.observationLog}</summary>{snap.entries.flatMap(e => {
-      const o = e.observation;
-      if (!o) return [];
-      const key = JSON.stringify([o.evidence.ref,o.evidence.offsetMs,o.target,o.signal]);
-      if (!(ref.reviewedEvidence ?? ref.evidence).includes(key)) return [];
-      return [<p key={e.seq}>{evidenceLabel(o)} {ref.evidence.includes(key) && <Status>{W.evidence}</Status>}</p>];
-    })}</details>
-    {!!ref.executionEntries?.length && <details><summary>{W.actualResults}</summary>{snap.entries.flatMap(e => {
-      if (!e.receipt || !ref.executionEntries.includes(e.seq)) return [];
-      const r = e.receipt;
-      return [<p key={e.seq}>{r.planId} · {r.kind === "phone_response" ? r.choice : r.text}</p>];
-    })}</details>}
   </div>;
 }
 
@@ -156,50 +76,28 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
 }
 
 export function ManualSessionPane({ session }: { session: SessionController }) {
-  const [dialog, setDialog] = useState<"person"|"robot"|"details"|null>(null);
-  const s = session.shown;
-  const deliveries = session.stateDeliveries;
-  const robot = lastWhere(deliveries, e => e.robot_state !== undefined);
-  const goal = lastWhere(deliveries, e => e.goal !== undefined)?.goal;
-  const latestReceipt = s && lastWhere(s.entries, e => !!e.receipt)?.receipt;
-  const terminal = latestReceipt?.kind === "execution" && (latestReceipt.state === "done" || latestReceipt.state === "failed");
-  const command = lastWhere(deliveries, e => e.topic === "/act/phone_changes" && !!e.step_id && e.task_id === (robot?.step?.plan_id ?? latestReceipt?.planId));
-  const raw = s && lastWhere(s.entries, e => !!e.observation)?.observation;
-  const decision = s?.runtime.decision;
-  const robotState = robot?.robot_state ? WORDS.system.robot[robot.robot_state] : s?.seq === 0 ? W.idle : W.waitingRobot;
-  return <div className="grid h-full content-start gap-3 overflow-y-auto p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><ItemTitle>{raw?.scene ?? W.start}</ItemTitle>{s && <p>{W.versions(s.versions.fsm,s.versions.policy)}</p>}</div>
-      <Button size="sm" disabled={!s || !session.live || session.sending} onClick={session.reflect}>{W.reflect}</Button>
-    </div>
+  const [dialog, setDialog] = useState<"person" | "robot" | null>(null);
+  const snapshot = session.shown;
+  const robot = lastWhere(session.stateDeliveries, e => e.robot_state !== undefined)?.robot_state;
+  const observation = snapshot && lastWhere(snapshot.entries, e => !!e.observation)?.observation;
+  const decision = snapshot?.runtime.decision;
+  const facts: [string, string][] = [];
+  if (decision?.reason) facts.push([W.decisionBasis, decision.reason]);
+  if (observation) facts.push([W.observation, signalLabel(observation)]);
+  const personState = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : W.waitingPerson;
+  const robotState = robot ? WORDS.system.robot[robot] : snapshot?.seq === 0 ? W.idle : W.waitingRobot;
+  return <div data-system-state className="grid h-full content-start gap-3 overflow-y-auto px-[clamp(12px,3%,24px)] pt-14 pb-4">
+    {snapshot && session.live && <Button className="absolute top-3.5 right-[3%]" variant="outline" size="sm"
+      disabled={session.sending} onClick={session.reflect}>{W.reflect}</Button>}
     {session.error && <p role="alert">{session.error}</p>}
-    <div className="grid grid-cols-2 gap-2">{(["person","robot"] as const).map(kind =>
-      <Button key={kind} variant="outline" className="h-auto flex-col" onClick={() => setDialog(kind)} disabled={!s}>
-        <span>{W[kind]}</span><span>{kind === "robot" ? robotState : s?.runtime.current ? W.states[s.runtime.current] : s ? W.noLearnedActivity : W.loading}</span>
-      </Button>)}</div>
-    <NodeBus event={lastWhere(session.through, e => positions.has(e.from) && positions.has(e.to))} />
-    <Item variant="outline" size="decision" aria-label={W.decision}><ItemContent className="grid gap-1"><span>{W.decision}</span><ItemTitle>{decision ? W.actions[decision.action] : W.idle}</ItemTitle>
-      {decision && <p>{decision.reason}</p>}{raw && <p>{evidenceLabel(raw)}</p>}
-      {s?.runtime.timer && <p>{W.timer} · {new Date(s.runtime.timer.dueMs).toLocaleTimeString()}</p>}</ItemContent></Item>
-    <section><ItemTitle>{W.task}</ItemTitle>
-      {goal && <p>{W.taskGoal} · {goal.action} <Status>{WORDS.system.goal[goal.status]}</Status></p>}
-      {!goal && !robot?.step && !latestReceipt && <p>{s?.runtime.cup?.left && !s.runtime.cup.sent ? W.beforeMove : W.noTask}</p>}
-      {!terminal && robot?.step && <p>{W.taskStep} · {robot.step.number} · {robot.step.label}</p>}
-      {!terminal && command && <p>{command.message}</p>}
-      {latestReceipt?.kind === "execution" && <p><Status>{W.execution[latestReceipt.state]}</Status> {latestReceipt.text}</p>}
-      {latestReceipt?.kind === "phone_response" && <p>{W.response} · {latestReceipt.choice}</p>}
-    </section>
-    <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={!session.index} onClick={() => session.seek(session.index-1)}>{W.previous}</Button>
-      <Button size="sm" disabled={session.count < 2} onClick={session.toggle}>{session.playing ? W.pause : W.play}</Button>
-      <Button size="sm" variant="outline" disabled={session.index+1 >= session.count} onClick={() => session.seek(session.index+1)}>{W.next}</Button>
-      {!session.live && <Button size="sm" variant="ghost" onClick={session.goLive}>{W.live}</Button>}
-      <Button size="sm" variant="ghost" onClick={() => setDialog("details")}>{W.details}</Button>
-    </div>
-    <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}><DialogContent className="max-h-[80vh] overflow-y-auto">
-      <DialogTitle>{dialog && W[dialog]}</DialogTitle>
-      {s && (dialog === "person" ? <StateDetails snap={s}/> : dialog === "details" ? <ReflectionDetails snap={s}/> :
-        <RobotDetails events={deliveries}/>)}
-    </DialogContent></Dialog>
+    <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
+    <NodeBus events={session.through} />
+    <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts} />
+    <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
+      <DialogContent className="max-h-[80vh] overflow-y-auto">
+        <DialogTitle>{dialog && W[dialog]}</DialogTitle>
+        {snapshot && (dialog === "person" ? <StateDetails snap={snapshot}/> : <RobotDetails events={session.stateDeliveries}/>)}
+      </DialogContent>
+    </Dialog>
   </div>;
 }

@@ -251,23 +251,37 @@ it("요청과 결과는 수신 순서로만 나타나며 초기 시점에는 메
   expect(deliveriesThrough([received,reply],points[3]!)).toEqual([received,reply]);
 });
 
-it("이전으로 돌아가면 당시 빈 FSM을 읽고 반성·가전 명령을 보내지 않는다", async () => {
-  const fetcher=vi.fn(async (url:string, init?:RequestInit) => {
+it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오를 표시하지 않는다", async () => {
+  const observedCup = observed(1, 1000, 40000, "drinking");
+  observedCup.observation!.scene = "연속 시연";
+  const later = { ...current, entries: [observedCup] };
+  const fetcher = vi.fn(async (url:string, init?:RequestInit) => {
     if (init?.method === "POST") throw new Error("unexpected write");
-    const value = url.includes("/bus?") ? {events:[received]} : url.endsWith("?seq=0") ? initial : current;
-    return new Response(JSON.stringify(value), {status:200});
+    const value = url.includes("/bus?") ? {events:[received]} : url.endsWith("?seq=0") ? initial : later;
+    return new Response(JSON.stringify(value));
   });
-  vi.stubGlobal("fetch",fetcher);
-  render(<Screen/>);
-  expect(await screen.findByText("act → devices · TV 끄기 요청")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"이전"}));
-  fireEvent.click(screen.getByRole("button",{name:"이전"}));
-  await waitFor(() => expect(screen.getByText("FSM v0 · 정책 v0")).toBeInTheDocument());
-  expect(screen.getByRole("button",{name:"자기반성하기"})).toBeDisabled();
+  vi.stubGlobal("fetch", fetcher);
+  const hook = renderHook(() => useManualSession(true, 0));
+  await waitFor(() => expect(hook.result.current.latest?.seq).toBe(1));
+  act(() => hook.result.current.seek(0));
+  await waitFor(() => expect(hook.result.current.shown?.seq).toBe(0));
+  const page = render(<ManualSessionPane session={hook.result.current} />);
+  expect(screen.getByText("수신 기록 없음")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:/사용자 상태/}));
   expect(screen.getByRole("dialog")).toHaveTextContent("아직 학습한 활동 없음");
   expect(screen.getByRole("dialog")).not.toHaveTextContent("TV 시청 끝");
-  expect(fetcher.mock.calls.every(([,init]) => !init?.method || init.method === "GET")).toBe(true);
+  page.unmount();
+  act(() => hook.result.current.seek(hook.result.current.count - 1));
+  await waitFor(() => expect(hook.result.current.shown?.seq).toBe(1));
+  render(<ManualSessionPane session={hook.result.current} />);
+  expect(screen.getByText("act → devices")).toBeInTheDocument();
+  expect(screen.getByText("TV 끄기 요청")).toBeInTheDocument();
+  expect(screen.getByText("음수")).toBeInTheDocument();
+  for (const name of ["이전", "일시정지", "재생", "다음", "현재로", "반성 기록", "자기반성하기"]) {
+    expect(screen.queryByRole("button", {name})).toBeNull();
+  }
+  expect(screen.queryByText(/연속 시연|FSM v|40\.00s|외부 관찰 기록|작업 진행/)).toBeNull();
+  expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
 });
 
 it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 사이 마지막 명령을 유지한다", async () => {
@@ -276,7 +290,9 @@ it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 �
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
     url.includes("/bus?") ? { events: [received, robot] } : current))));
   render(<Screen/>);
-  expect(await screen.findByText("act → devices · TV 끄기 요청")).toBeInTheDocument();
+  expect(await screen.findByText("act → devices")).toBeInTheDocument();
+  expect(screen.getByText("TV 끄기 요청")).toBeInTheDocument();
+  expect([...document.querySelectorAll("[data-bus-node][data-variant=delivery]")].map(node => node.textContent)).toEqual(["devices", "act"]);
   expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중");
   expect(screen.queryByText(/→ recorder/)).toBeNull();
 });

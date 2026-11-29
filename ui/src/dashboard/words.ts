@@ -3,7 +3,8 @@ import { CLASSES, STATES } from "../../../src/world/vocab.ts";
 
 export const WORDS = {
   manual: {
-    title: "시스템 상태", noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
+    statesLabel: "현재 상태", activeNodes: "활성 노드", decisionBasis: "판단 근거", observation: "최근 관찰", checkNext: "확인할 점", waitingPerson: "활동 확인 중",
+    noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus", groups: ["현장 입출력", "관찰·상황", "판단·목표", "실행"],
     decision: "현재 판단", task: "작업 진행", idle: "대기", noTask: "진행 중인 작업 없음",
     reflect: "자기반성하기", details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
@@ -56,7 +57,7 @@ export const WORDS = {
   learning: "관찰 학습 중",
   /** 「System State」 칸(이름은 다른 칸처럼 영어): 줄 이름, 목표가 없을 때, 목표 상태 글(Agent Trace 목표 준비 줄과 같은 말), 로봇 상태 글(기록 DB 로봇 줄과 같은 말). */
   system: {
-    title: "System State", rows: { person: "Person FSM", agent: "Agent", robot: "Robot FSM" }, watching: "일상 관찰 중",
+    title: "System Monitor", rows: { person: "Person FSM", agent: "Agent", robot: "Robot FSM" }, watching: "일상 관찰 중",
     goal: { armed: "준비 시작", planning: "미리 계획 작성 중", ready: "미리 만든 계획 준비됨", checking: "다음 활동 관찰 중", fired: "자리 이탈 확인", used: "준비한 목표 사용", dropped: "목표 종료" },
     robot: { idle: "지켜봄", observe: "살펴보는 중", move: "이동 중", run: "실행 중", return: "충전 자리로 가는 중", return_room: "대기 자리로 가는 중", standby: "대기 중", recover: "다시 확인하는 중" },
   },

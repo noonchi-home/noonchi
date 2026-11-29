@@ -19,6 +19,10 @@ const TOKENS = JSON.parse(readFileSync(join(ROOT, "src/design/tokens.json"), "ut
 /** 사용자가 허락한 큰 글: 부품 파일(components/ui/…)의 그 줄(line)에 있는 그 크기(size)만 원래 크기보다 커도 된다. */
 export const USER_SIZES = [
   {
+    part: "components/ui/item.tsx", line: /^\s*states\s*:/, size: "text-lg", px: 18,
+    where: "System Monitor 상태 카드의 현재 값", quote: "오른쪽 대시보드 이런 스타일로 수정", date: "2026-11-30",
+  },
+  {
     part: "components/ui/item.tsx", line: /^\s*say\s*:/, size: "text-base", px: 16,
     where: "마스코트 말풍선 카드 글(Item size say: 굵게·가운데)",
     quote: "말풍선 안에 글씨만 가운데 정렬 + 좀 더 크게 + 굵은글씨 가자", date: "2026-11-09",
