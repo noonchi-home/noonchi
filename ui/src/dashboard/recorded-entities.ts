@@ -23,16 +23,18 @@ function placeOf(signal: ManualObservation["signal"]): RecordedSpot | undefined 
 }
 
 export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entries"|"seq">, events: readonly StoredNodeDelivery[],
-  film: FilmClock | null | undefined, frameEvents: readonly StoredNodeDelivery[] = events) {
+  film: FilmClock | null | undefined, frameEvents: readonly StoredNodeDelivery[] = events, television?: string | null) {
   const ref = film?.url.match(/\/([a-f0-9]{64})\.mp4$/)?.[1];
   const latest = lastWhere(snapshot.entries, e => e.seq <= snapshot.seq && !!e.observation)?.observation;
   const observations: ManualObservation[] = [];
+  let earlierThan = Infinity;
   for (let i = snapshot.entries.length - 1; i >= 0; i--) {
     const entry = snapshot.entries[i]!;
     if (entry.seq > snapshot.seq) continue;
     const o = entry.observation;
     if (!o) continue;
-    if (o.scene !== latest?.scene || (ref && refOf(o.evidence.ref) !== ref)) break;
+    if (o.scene !== latest?.scene || (ref && (refOf(o.evidence.ref) !== ref || o.evidence.offsetMs > earlierThan))) break;
+    if (ref) earlierThan = o.evidence.offsetMs;
     if (!film || o.evidence.offsetMs <= Math.round(film.seconds * 1000)) observations.push(o);
   }
   observations.reverse();
@@ -53,7 +55,8 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
   const resident = lastWhere(observations, o => o.actor === "resident");
   const performer = lastWhere(observations, o => o.actor === "performer");
   const entities: RecordedEntity[] = [];
-  const device = lastWhere(timeline,e => e.topic === "/device/changes" && !!e.power && !!e.device_id &&
+  const televisionId = power?.target ?? seat?.target ?? television;
+  const device = lastWhere(timeline,e => e.topic === "/device/changes" && !!e.power && e.device_id === televisionId && !!televisionId &&
     (!power || (e.device_id === power.target && (e.observed_ms ?? e.received_ms) > power.atMs)) &&
     (!film || (sceneStart !== undefined && (e.observed_ms ?? e.received_ms) >= sceneStart)));
   const tv = device?.device_id && device.power ? {id:device.device_id,value:device.power,source:W.stage[device.status as keyof typeof W.stage] ?? W.source.device}
@@ -61,6 +64,8 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
       (power.actor === "resident" || power.actor === "performer" ? " · "+actorLabel[power.actor] : "")} : null;
   if (tv) {
     entities.push({id:"tv",label:"TV · "+W.power[tv.value],spot:{object:tv.id}, detail:tv.source});
+  } else if (televisionId) {
+    entities.push({id:"tv",label:"TV · 전원 미확인",spot:{object:televisionId}});
   }
   if (seat) {
     const occupied = seat.signal === "watching" || seat.signal === "viewer_present";
