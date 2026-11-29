@@ -90,14 +90,18 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
   if (performer) entities.push({id:"performer",label:"시연자 · "+W.signals[performer.signal],spot:placeOf(performer.signal),detail:"마지막 관찰"});
   if (spatial?.person.visible) {
     const p = spatial.person;
-    entities.push({id:"detection",label:"사람 감지 · "+(p.room_label ?? "위치 미확인"),spot:p.position ? {position:p.position} : undefined});
+    entities.push({id:"detection",label:"사람 감지 · "+(p.room_label ?? "위치 미확인"),
+      spot:p.position && p.room_label ? {position:p.position} : undefined});
   }
   for (const object of spatial?.objects ?? []) {
     if (object.status === "gone") continue;
     const spot: RecordedSpot | undefined = object.position ? {position:[object.position[0],object.position[2]],height:object.position[1]} : object.surface ? {object:object.surface} : undefined;
     entities.push({id:"object-"+object.id,label:OBJECT_NAME[object.cls]+" · "+(object.status === "out_of_view" ? "마지막 위치" : object.surface_label ?? "관찰됨"),spot});
   }
-  entities.push({id:"robot",label:"로봇 · "+(robot?.robot_state ? WORDS.system.robot[robot.robot_state] : "상태 미확인"), detail:robot?.step?.label ? robot.step.label+" · 위치 미측정" : "위치 미측정"});
+  const robotEye = cameraRow?.camera_source === "localized" && camera ? {position:camera.position,height:camera.height_m} : undefined;
+  const robotLocation = robotEye ? "폰으로 확인한 로봇 시점" : "위치 미측정";
+  entities.push({id:"robot",label:"로봇 · "+(robot?.robot_state ? WORDS.system.robot[robot.robot_state] : "상태 미확인"),
+    spot:robotEye,detail:robot?.step?.label ? robot.step.label+" · "+robotLocation : robotLocation});
   entities.push({id:"camera",label:camera ? (cameraRow?.camera_source === "video" ? "폰 · 재생 설정 위치" : cameraRow?.camera_source === "estimated" ? "폰 · 추정 위치" : "폰 · 기록 위치") : "폰 위치 미확인",
     spot:camera ? {position:camera.position,height:camera.height_m} : undefined});
   const tvId = tv?.id ?? seat?.target;
