@@ -14,6 +14,7 @@ export function useManualSession(enabled: boolean, connection: number) {
   const [playing, setPlaying] = useState(false);
   const [seekKey, setSeekKey] = useState<string | null>(null);
   const clock = useRef<{offset:number; started:number|null}>({offset:0,started:null});
+  const videoClock = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
@@ -83,6 +84,24 @@ export function useManualSession(enabled: boolean, connection: number) {
   useEffect(() => {
     if (!playing || clock.current.started === null) return;
     if (!next) { clock.current={offset:point.timeMs??0,started:null}; setPlaying(false); return; }
+    if (videoClock.current && point.segment && point.segment === next.segment && next.playback) {
+      const target=next.playback;
+      let timer: ReturnType<typeof setTimeout>;
+      const advance = () => {
+        const video=videoClock.current;
+        if (video?.readyState && !video.seeking && video.currentSrc.endsWith(target.url)) {
+          const remaining=(target.seconds-video.currentTime)*1000;
+          if (remaining<=0) {
+            clock.current={offset:(next.timeMs??0)-remaining,started:performance.now()};
+            setKey(next.key);
+            return;
+          }
+          timer=setTimeout(advance,Math.max(8,Math.min(remaining,200)));
+        } else timer=setTimeout(advance,30);
+      };
+      advance();
+      return () => clearTimeout(timer);
+    }
     const elapsed = clock.current.offset + performance.now() - clock.current.started;
     const remaining = Math.max(0,(next.timeMs??0)-elapsed);
     const timer = setTimeout(() => setKey(next.key), Math.min(remaining, 2_147_483_647));
@@ -117,6 +136,6 @@ export function useManualSession(enabled: boolean, connection: number) {
     } catch { setError(WORDS.manual.reflectError); }
     finally { busy.current = false; setSending(false); }
   }, [latest, key]);
-  return { latest, shown, seq, point, through, stateDeliveries, index, count: points.length, live: key === null, playing, sending, error,
+  return { latest, shown, seq, point, through, stateDeliveries, videoClock, index, count: points.length, live: key === null, playing, sending, error,
     reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

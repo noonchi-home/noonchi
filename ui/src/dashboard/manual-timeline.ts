@@ -19,12 +19,31 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
     if (e.seq >= 0) points.push({key:"delivery-" + e.id,seq:e.seq,atMs:e.received_ms,delivery:e,recording:deliveryRecording(e)});
   }
   points.sort((a, b) => a.seq - b.seq || (a.delivery?.id ?? 0) - (b.delivery?.id ?? 0));
+  const hints = new Map<string,FilmPosition>();
+  for (const e of entries) {
+    const evidence = e.observation?.evidence;
+    if (evidence?.medium !== "simulated" && evidence?.medium !== "device") continue;
+    const hint = position(evidence);
+    if (hint) hints.set("entry-"+e.seq,hint);
+  }
   let previous = -1;
   let latestCapture = -Infinity;
   let scene:string|undefined;
   for (let i=0;i<points.length;i++) {
     const p = points[i]!;
     const capture = p.delivery ? p.delivery.observed_ms : p.atMs;
+    const left = points[previous], start = left?.playback;
+    const hint = hints.get(p.key);
+    let anchor = p.recording;
+    if (hint && start?.url === hint.url && start.seconds <= hint.seconds) {
+      for (let j=i+1;j<points.length;j++) {
+        const next=points[j]!;
+        if (hints.has(next.key) || next.recording===undefined) continue;
+        if (next.recording?.url===hint.url && (next.delivery?.observed_ms ?? next.atMs)<p.atMs) continue;
+        if (next.recording?.url===hint.url && next.recording.seconds>=hint.seconds) anchor=hint;
+        break;
+      }
+    }
     // A delayed result still has its exact frame on manual seek. It cannot rewind continuous playback.
     if (p.recording !== undefined && capture !== undefined) {
       if (capture < latestCapture) {
@@ -34,16 +53,14 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
       latestCapture = capture;
     }
     if (p.scene) {
-      if (scene !== undefined && scene !== p.scene) previous=-1;
+      if (scene !== undefined && scene !== p.scene && !(left?.delivery && anchor?.url === start?.url)) previous=-1;
       scene=p.scene;
     }
-    if (p.recording === null) { previous=-1; continue; }
-    if (!p.recording) continue;
-    p.playback = p.recording;
+    if (anchor === null) { previous=-1; continue; }
+    if (!anchor) continue;
+    p.playback = anchor;
     p.playbackCaptureMs = capture;
-    const left = points[previous];
-    const start = left?.playback;
-    const continuous=left && start?.url === p.playback.url && start.seconds <= p.playback.seconds;
+    const continuous=previous>=0 && left && start?.url === p.playback.url && start.seconds <= p.playback.seconds;
     p.segment=continuous ? left.segment : p.key;
     if (continuous && p.atMs > left.atMs) {
       for (let j=previous+1;j<i;j++) {

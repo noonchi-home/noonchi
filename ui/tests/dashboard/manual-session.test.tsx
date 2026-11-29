@@ -170,6 +170,45 @@ it("plays matched camera frames at their original speed and seeks the exact capt
   expect(time).toBe(3);
 });
 
+it("keeps the same original running across its first scene label and a source-timed simulated device signal", () => {
+  const previous=observed(1,100,15000,"tv_on","ab".repeat(32));
+  const first=observed(2,200,20000,"drinking"), cue=observed(3,390,39005,"tv_on"), next=observed(4,410,41007,"watching");
+  for (const e of [first,cue,next]) e.observation!.scene="연속 시연";
+  cue.observation!.evidence.medium="simulated";
+  const lateFrame=captured(3,3,360,400,36000);
+  const points=sessionTimeline([previous,first,cue,next],[captured(1,1,160,170,16864),captured(2,2,330,340,33757),lateFrame]);
+  const start=points.find(p=>p.delivery?.id===1)!;
+  const event=points.find(p=>p.key==="entry-3")!;
+  const end=points.at(-1)!;
+  expect(event.playback?.seconds).toBe(39.005);
+  expect(recordingAt(current,event)).toBeNull();
+  expect(end.segment).toBe(start.segment);
+  expect(end.timeMs!-start.timeMs!).toBeCloseTo(41007-16864);
+});
+
+it("keeps the TV on while the source video stalls before the first dark frame", async()=>{
+  vi.useFakeTimers();
+  try {
+    const on=observed(1,1000,112017,"tv_on"),off=observed(2,1030,112200,"tv_off");
+    vi.stubGlobal("fetch",vi.fn(async(url:string)=>new Response(JSON.stringify(url.includes("/bus?")
+      ? {events:[]} : url.endsWith("?seq=1") ? {...current,seq:1,entries:[on]} : {...current,seq:2,entries:[on,off]}))));
+    const hook=renderHook(()=>useManualSession(true,0));
+    await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
+    act(()=>hook.result.current.seek(1));
+    const video=document.createElement("video");
+    Object.defineProperties(video,{currentSrc:{value:"http://localhost/api/manual-learning/video/"+original+".mp4"},readyState:{value:3}});
+    video.currentTime=112.064;
+    hook.result.current.videoClock.current=video;
+    act(()=>hook.result.current.toggle());
+    await act(async()=>{await vi.advanceTimersByTimeAsync(1200);});
+    expect(hook.result.current.point.key).toBe("entry-1");
+    video.currentTime=112.201;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(150);});
+    expect(hook.result.current.point.key).toBe("entry-2");
+    hook.unmount();
+  } finally {vi.useRealTimers();}
+});
+
 it("과거 관찰은 원본 SHA와 그 장의 재생 시각으로 찾는다", () => {
   const sha = "a7".repeat(32);
   const observation = {scene:"식탁",atMs:1200,actor:"resident" as const,signal:"drinking" as const,target:"cup",

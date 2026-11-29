@@ -131,8 +131,9 @@ function ReflectionDetails({ snap }: { snap: ManualSnapshot }) {
 
 export type SessionController = ReturnType<typeof useManualSession>;
 
-export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> }) {
-  const video = useRef<HTMLVideoElement>(null);
+export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> & Partial<Pick<SessionController,"videoClock">> }) {
+  const localVideo = useRef<HTMLVideoElement>(null);
+  const video = session.videoClock ?? localVideo;
   const previous = useRef<{url:string;seconds:number;point:string|null;segment?:string} | null>(null);
   const clip = filmClock(session);
   useEffect(() => {
@@ -141,7 +142,7 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
     const sync = () => {
       const old=previous.current;
       const seek = !old || old.url !== clip.url || old.segment !== session.point.segment || (session.seekKey !== null && old.point !== session.seekKey)
-        || (session.playing && old.seconds !== clip.seconds && (old.seconds > clip.seconds || el.currentTime < clip.seconds-.25));
+        || (old.point !== null && session.seekKey === null && old.seconds !== clip.seconds);
       if (seek) el.currentTime=clip.seconds;
       if (session.playing) { el.playbackRate=1; if (el.paused) void el.play().catch(() => {}); }
       else el.pause();
