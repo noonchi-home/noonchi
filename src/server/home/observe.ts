@@ -1,6 +1,6 @@
 import { openLocalizer } from "../../localize/index.js";
 import { ManualTv } from "./manual-tv.js";
-import { observedPower, powerEvidence, powerInputSource } from "../../devices/index.js";
+import { observedPower, powerEvidence, powerInputSource, sawRemoteOff } from "../../devices/index.js";
 import { sessionBus } from "./node-deliveries.js";
 import { phoneCommandRoutes, phoneOwnerRoutes } from "../../phone/index.js";
 import { showStatus } from "./say.js";
@@ -147,7 +147,8 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
           const fact = observedPower(event);
           if (!fact) return;
           const evidence = powerEvidence(fact, liveRef, cameraAt);
-          if (evidence) core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown", evidence, fact.observed);
+          if (evidence) core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown",
+            evidence, fact.observed, sawRemoteOff(event.state, evidence, cameraAt));
         });
       }
       planningRoutes(node, core.makePlan, clock);

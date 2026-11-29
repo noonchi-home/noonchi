@@ -23,6 +23,9 @@ describe("VLM 장면 분석", () => {
   });
   it("JSON Schema는 엄격 모드(모든 칸 필수, 다른 칸 없음)", () => {
     expect(SCENE_JSON_SCHEMA).toMatchObject({ type: "object", additionalProperties: false, required: ["household", "scene", "observations", "objects", "summary"] });
+    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv"]}}});
+    const previous = {seats:"clear",people:[],dining_food:"unknown"};
+    expect(parseScene(JSON.stringify({household:previous,scene:"room",observations:[],summary:""}),new Set()).household).toEqual(previous);
   });
 
   // 가로 유리컵 실제 판(2026-11-18): 잘라 본 칸의 YOLO가 컵을 못 잡아 found가 비었지만 VLM은 컵을 봤다. VLM이 대상 종류 물건을 상자와 함께 답한다

@@ -59,6 +59,7 @@ const scene = z.strictObject({
     seats: z.enum(["clear","obscured","unknown"]),
     people: z.array(z.strictObject({id:z.string().nullable(), attention:z.enum(["toward_tv","elsewhere","unknown"])})),
     dining_food: z.enum(["yes","no","unknown"]),
+    remote_off_tv: z.string().nullable().optional(),
   }).optional(),
   scene: z.string(), observations: z.array(z.strictObject({ object_id: z.string(), state: z.enum(SCENE_STATES) })), objects: z.array(sceneObject).optional(), summary: z.string(),
 });

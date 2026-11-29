@@ -15,7 +15,7 @@ export type { IrConfig, IrPort } from "./hub/ir.js";
 export { MemoryHub } from "./hub/memory.js";
 export { isUnknown, SignalHub, type RealLinkLike, type SignalSource } from "./hub/signals.js";
 export { checkKinds } from "./kinds-check.js";
-export { observedPower, powerEvidence, powerInputSource } from "./power-evidence.js";
+export { observedPower, powerEvidence, powerInputSource, sawRemoteOff } from "./power-evidence.js";
 export { loadMatterHub } from "./matter/load.js";
 export { describeDevice, KIND_LABELS, findTypeRule, checkCommand, normalizeCommand, twinChange } from "./mapping.js";
 export { PAIRABLE_KINDS, fitsKind } from "./thinq/appliance.js";

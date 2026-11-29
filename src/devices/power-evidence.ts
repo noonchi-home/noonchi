@@ -41,3 +41,13 @@ export function powerEvidence(fact: NonNullable<ReturnType<typeof observedPower>
   }
   return {ref:liveRef, offsetMs:fact.observed, medium:fact.source === "twin" ? "simulated" : "device"};
 }
+
+export function sawRemoteOff(state: PowerChange["state"], evidence: ManualEvidence, cameraAt: CameraAt): boolean {
+  const proof = state.vision?.evidence?.power;
+  if (!state.vision?.applied || state.vision.twin.power !== "off" || !proof?.explicit || proof.remoteOffAt === undefined) return false;
+  const operation = cameraAt(proof.remoteOffAt)?.evidence;
+  const confirmed = cameraAt(Date.parse(state.vision.at))?.evidence;
+  return !!operation && !!confirmed && operation.medium === evidence.medium && confirmed.medium === evidence.medium
+    && operation.ref === evidence.ref && confirmed.ref === evidence.ref
+    && operation.offsetMs >= evidence.offsetMs && confirmed.offsetMs >= operation.offsetMs;
+}
