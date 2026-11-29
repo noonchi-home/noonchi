@@ -32,6 +32,25 @@ function run(steps: Step[]): string[] {
   for (const [at, v, meal, assisting] of steps) w.observe(v, meal, assisting, at);
   return out.map((e) => (e.kind === "put_away" ? `put_away:${e.by}` : e.kind));
 }
+function observeHome(steps: Step[], ref = (_at: number) => "one-take") {
+  const manual = new ManualLearning(":memory:", "resident", "h");
+  let now = 0;
+  const wiring = {
+    manual, epoch:{boot:"test",home:"h"}, twin:{home:{id:"h"}}, scene:{stations:{meal_watch:"dining"}},
+    out:{}, nowMs:()=>now, goalFacts:{meal:MEAL(null)},
+    phone:{acceptsLiveActions:()=>false, videoRun:()=>undefined,
+      cameraInput:(_:string,at:number)=>({source:"video",evidence:{ref:ref(at),offsetMs:at,medium:"video"}})},
+  };
+  const home = new HomeCup(wiring as unknown as HomeCore);
+  try {
+    for (const [at, v, meal] of steps) {
+      now = at;
+      wiring.goalFacts.meal = meal!;
+      home.see(v);
+    }
+    return manual.snapshot().entries.flatMap(e=>e.observation ? [e.observation] : []);
+  } finally { manual.close(); }
+}
 const drinking = (t: number, id = "cup_1"): Step => [t, view(t, { visible: true, act: "drinking", objects: [cup("on_table", t, id)] }), MEAL("dining_seat"), false];
 const away = (t: number, place: Place = "on_table", assisting = false, count?: number): Step =>
   [t, view(t, { visible: count !== undefined, count, objects: [cup(place, t)] }), MEAL(null), assisting];
@@ -73,27 +92,24 @@ describe("컵 사건", () => {
     expect(run([drinking(1000), ...left(5000), seen])).toEqual(["cup_left"]);
   });
   it("새 촬영본에 싱크대 컵이 보여도 이전 촬영에서 떠난 컵과 이어 붙이지 않는다", () => {
-    const manual = new ManualLearning(":memory:", "resident", "h");
-    let now = 0;
     const ref = (at:number) => at < 10_000 ? "take-one" : "take-two";
-    const wiring = {
-      manual, epoch:{boot:"test",home:"h"}, twin:{home:{id:"h"}}, scene:{stations:{meal_watch:"dining"}},
-      out:{}, nowMs:()=>now, goalFacts:{meal:MEAL(null)},
-      phone:{acceptsLiveActions:()=>false, videoRun:()=>undefined,
-        cameraInput:(_:string,at:number)=>({source:"video",evidence:{ref:ref(at),offsetMs:at % 10_000,medium:"video"}})},
-    };
-    const home = new HomeCup(wiring as unknown as HomeCore);
-    try {
-      for (const [at, v, meal] of [drinking(1000), ...left(3000), away(11_000,"in_sink"), drinking(12_000), ...left(13_000)]) {
-        now = at;
-        wiring.goalFacts.meal = meal!;
-        home.see(v);
-      }
-      const signals = manual.snapshot().entries.map(e=>e.observation).filter(o=>o?.scene === "take-two").map(o=>o!.signal);
-      expect(signals).not.toContain("cup_in_sink");
-      expect(signals).toContain("drinking");
-      expect(signals).toContain("cup_left");
-    } finally { manual.close(); }
+    const observations = observeHome([drinking(1000), ...left(3000), away(11_000,"in_sink"), drinking(12_000), ...left(13_000)], ref);
+    const signals = observations.filter(o=>o.scene === "take-two").map(o=>o.signal);
+    expect(signals).not.toContain("cup_in_sink");
+    expect(signals).toContain("drinking");
+    expect(signals).toContain("cup_left");
+  });
+  it.each(["resident","performer",undefined] as const)("확인된 컵 운반·놓기 주체 %s를 학습 원장에 기록한다", actor => {
+    const steps: Step[] = [drinking(1000), ...left(3000)];
+    for (const [at,action,place] of [[6500,"carry","in_hand"],[9000,"place_in_sink","in_sink"]] as const) {
+      const target = cup(place, at);
+      if (actor) target.handling = {actor,action,at_ms:at};
+      steps.push([at,view(at,{visible:false,objects:[target]}),MEAL(null),false]);
+    }
+    const observations = observeHome(steps);
+    const carries = observations.filter(o=>o.signal.startsWith("cup_carried"));
+    expect(carries.map(o=>o.actor)).toEqual(actor ? [actor] : []);
+    expect(observations.find(o=>o.signal === "cup_in_sink")?.actor).toBe(actor ?? "unknown");
   });
   it("③ 컵 치우기 계획이 치운 뒤 300초 안에 돌아옴: put_away assistance 다음 missed", () => {
     expect(run([drinking(1000), ...left(5000), away(20_000, "in_sink", true),
