@@ -139,7 +139,7 @@ describe("수동 자기반성 세션", () => {
     } finally { await app.close(); manual.close(); }
   });
 
-  it("퇴장 전에 화면이 꺼졌거나 소등 주체를 모르면 퇴장 뒤의 개인 습관을 만들지 않는다", () => {
+  it("소등 주체를 모르거나 모의 전원만 있으면 개인 습관을 만들지 않는다", () => {
     const store = new ManualLearning(":memory:", "uncertain", "home");
     let at = 0;
     const take = (ref: string, signals: ManualSignal[], actor: ManualObservation["actor"], medium: ManualObservation["evidence"]["medium"] = "video") => {
@@ -147,13 +147,50 @@ describe("수동 자기반성 세션", () => {
         scene:ref, evidence:{ref,offsetMs:at,medium}});
     };
     try {
-      take("off-first", ["tv_on","watching","tv_off","viewer_left","viewing_area_empty"], "resident");
+      take("off-first", ["tv_on","watching","tv_off","viewer_left","viewing_area_empty"], "unknown");
       take("unknown", ["tv_on","watching","viewer_left","viewing_area_empty","tv_off"], "unknown");
       take("simulation", ["tv_on","watching","viewer_left","viewing_area_empty","tv_off"], "resident", "simulated");
       const entry = store.reflect("review", store.cursor, at);
       expect(entry.versions).toEqual({fsm:0,policy:0});
       expect(entry.reflection?.evidence).toEqual([]);
       expect(store.snapshot().fsm).toEqual({states:[],edges:[]});
+    } finally { store.close(); }
+  });
+
+  it("같은 사용자의 직접 소등·직접 정리·같은 컵 재사용으로 판본을 차례로 갱신한다", () => {
+    const store = new ManualLearning(":memory:", "resident-one", "home");
+    let at = 0;
+    let scene = "direct-off";
+    const see = (target: string, signal: ManualSignal, actor: ManualObservation["actor"] = "resident") =>
+      store.observe({ atMs: ++at, scene, target, signal, actor, evidence: { ref: scene, offsetMs: at, medium: "video" } });
+    try {
+      see("tv", "tv_on", "unknown"); see("tv", "watching"); see("tv", "tv_off");
+      expect(see("tv", "viewer_left").versions.fsm).toBe(0);
+      expect(store.reflect("tv", store.cursor, at).versions.fsm).toBe(1);
+      const television = store.snapshot().fsm.edges;
+      expect(television.some(edge => edge.from === "watching" && edge.action === "start_timer")).toBe(false);
+      scene = "cleanup";
+      see("cup", "drinking"); see("cup", "cup_on_table", "unknown"); see("cup", "cup_carried_by_resident"); see("cup", "cup_in_sink");
+      expect(store.reflect("cleanup", store.cursor, at).versions.fsm).toBe(2);
+      scene = "reuse";
+      see("cup", "drinking"); see("cup", "cup_on_table", "unknown");
+      expect(see("cup", "cup_left").runtime.decision?.action).toBe("inspect_cup");
+      see("other-cup", "cup_reused");
+      expect(store.reflect("other-cup", store.cursor, at).versions.fsm).toBe(2);
+      see("cup", "cup_reused");
+      expect(store.reflect("reuse", store.cursor, at).versions).toEqual({fsm:3,policy:1});
+      const start = store.cursor;
+      scene = "combined";
+      see("cup", "drinking"); see("cup", "cup_on_table", "unknown");
+      expect(see("cup", "cup_left").runtime.decision?.action).toBe("observe_next");
+      see("tv", "tv_on", "unknown");
+      expect(see("tv", "watching").runtime.decision?.action).toBe("inspect_cup");
+      expect(see("cup", "cup_empty", "unknown").runtime.decision?.action).toBe("carry_cup");
+      see("cup", "cup_in_sink", "performer"); see("tv", "viewer_left");
+      expect(see("tv", "viewing_area_empty", "unknown").runtime.decision?.action).toBe("turn_off");
+      see("tv", "tv_off", "agent");
+      expect(store.snapshot().entries.filter(e => e.seq > start).every(e => e.versions.fsm === 3)).toBe(true);
+      expect(store.snapshot().fsm.edges.filter(e => e.from === "watching")).toEqual(television);
     } finally { store.close(); }
   });
 
@@ -164,7 +201,10 @@ describe("수동 자기반성 세션", () => {
       for (const [atMs, signal] of observations.entries()) store.observe({atMs,signal,target:"cup",actor:"resident",scene:"kitchen",evidence:{ref:"recording",offsetMs:atMs,medium:"external"}});
       const learned = store.reflect("reflect", store.cursor, 20);
       expect(learned.versions).toEqual({fsm:1,policy:0});
-      expect(store.snapshot().fsm.edges.flatMap(e=>e.signals)).not.toContain("cup_left");
+      for (const [i, signal] of (["drinking","cup_on_table",carried,"cup_empty"] as const).entries()) {
+        const e = store.observe({ atMs:21+i,signal,target:"cup",actor:"resident",scene:"next",evidence:{ref:"next",offsetMs:i,medium:"video"} });
+        expect(e.runtime.decision?.action).not.toBe("carry_cup");
+      }
       expect(learned.reflection?.comparisons[0]?.scores.missedHelp).toBe(0);
       expect(learned.reflection?.comparisons[2]?.unrecognizedPersonalCleanup).toBe(0);
     } finally { store.close(); }
