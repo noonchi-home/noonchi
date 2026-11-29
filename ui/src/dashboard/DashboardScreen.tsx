@@ -118,7 +118,7 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
 }
 
 /**
- * 기본 라이브 보기(세 칸, sceneLayout): 왼쪽 열에 Vision(16:9) 위·트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 둔다.
+ * 기본 라이브 보기(세 칸, sceneLayout): 왼쪽에 Vision과 트윈, 오른쪽에 시스템 모니터를 둔다.
 
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
@@ -134,9 +134,7 @@ export function DashboardScreen({ index, plan, step, connected, map, mapReady, n
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
-  
   const [feedAspect, setFeedAspect] = useState(() => nextAspect(0, phone.kind === "image" ? phone : null));
-  // 라이브 보기 Vision 칸은 들어온 영상 비율(모르면 16:9): 영상이 빈 띠 없이 칸을 채우고 트윈이 남은 높이를 쓴다. 1% 넘게 바뀔 때만 배치를 바꾼다
   const [liveAspect, setLiveAspect] = useState(() => (phone.kind === "image" && phone.width > 0 && phone.height > 0 ? phone.width / phone.height : 16 / 9));
   const onVideoSize = useCallback((size: BoxSize | null) => {
     setFeedAspect(nextAspect(0, size));
@@ -171,7 +169,7 @@ export function DashboardScreen({ index, plan, step, connected, map, mapReady, n
     return (
       <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
         <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>
-          {manual && !manual.live ? <ManualFilm session={manual} /> : <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} keywords={keywords} />}
+          {manual && !manual.live ? <ManualFilm session={manual} /> : <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} keywords={keywords} />}
         </ScenePanel>
         <ScenePanel name="Digital Twin" box={scene.twin}>
           {manual && !manual.live ? <RecordedHome session={manual} layout={recordedLayout}/> : twin}

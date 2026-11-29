@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { MeerkatFace, PhoneTopLine } from "../components/phone-top-line";
+import { VisionPhoneLine } from "../components/phone-top-line";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "../components/ui/item";
 import { LiquidGlass } from "../components/ui/liquid-glass";
 import { QRCode } from "../components/ui/qr-code";
@@ -110,9 +110,7 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
           {live && <EyeVideo connected={connected} onShown={setShown} onSize={setStreamed} sync={sync} />}
           {visible ? <MaskLayer seen={live ? sync.store : seen} fallback={image} size={size} ceiling={0} /> : slot.kind === "none" ? null : <ConnectQr url={slot.url} live={live} slot={size} />}
           {keywords && slot.kind !== "none" && <KeywordChips k={keywords} />}
-          {command !== undefined && slot.kind !== "none" && <div data-phone-line className="absolute inset-x-0 top-0 z-50">
-            <PhoneTopLine lead={<MeerkatFace />} text={command} />
-          </div>}
+          {command !== undefined && (slot.kind !== "none" || command) && <VisionPhoneLine text={command} />}
         </div>
   );
   return (

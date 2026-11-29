@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ClaimKind } from "../../phone/index.js";
 import type { PlannedCommandMessage } from "../../contract/phone.js";
-import { captionOf } from "./act.js";
+import { captionOf } from "../../act/prompts.js";
 // 집 실행 묶음의 실제 폰 잇기(src/phone): 눈 화면(사진)·폰 위치 맞추기 준비(시작 위치·물건 기준점·벽 모양), 실제 폰 서버와 그 답(말·단추·승인), 들은 말.
 // 실제 폰은 늘 듣는다: 지금 명령의 답이 아닌 말은 관찰 텍스트 한 줄로 판단 호출에 넘기고, 영상 모드 영상 폴더(phoneVideoDir)는 저장소 뿌리 기준이다.
 import { existsSync, readFileSync } from "node:fs";
@@ -174,8 +174,10 @@ export async function startPhone(core: HomeCore): Promise<void> {
     eyeHeightM: core.eyeHeightM, feed, log, fallback, floorAt: floorLookup(core.plan.rooms), videoDir: phoneVideoDir(env),
     androidAssetLinks: androidTwaStatements(env.ANDROID_TWA_SHA256_FINGERPRINTS),
     sync: { landmarks: core.landmarksNow(), walls: wallSegments(core.plan), start: startStore?.get() ?? null },
-    onCommandSent: core.manual ? (plan_id, step) => {
-      if (!core.closed) core.out.phone?.push("/phone/command_sent", { plan_id, step, at_ms: core.nowMs() });
+    onCommandSent: core.manual ? command => {
+      if (!core.closed) core.out.phone?.push("/phone/command_sent", {
+        plan_id:command.id, step:command.step, caption:captionOf(command), at_ms:core.nowMs(),
+      });
     } : undefined,
     onReady: (ready) => { core.out.phone?.push("/phone/link", { ready }); },
     onNavigationPose:p=>{ if(!core.closed) core.out.phone?.push("/phone/pose",p); },

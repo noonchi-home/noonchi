@@ -58,6 +58,11 @@ export const AGAIN: ActionChoice[] = [
   { id: "stop", label: "그만", words: ["그만"], reply: "알겠어요. 그만할게요", whole: true },
 ];
 
+const approvalChoices = new Set([...APPROVE, ...AGAIN].map(choice => choice.id));
+export function captionOf(command: { text: string; choices: readonly { id: string }[] } | null): string | null {
+  return command && !command.choices.some(choice => approvalChoices.has(choice.id)) ? command.text : null;
+}
+
 /** 컵 안 보기 뒤 음료가 남았을 때 묻는 답: 치워 주세요면 이어서 치우고, 그대로 둬요면 치우지 않고 끝낸다. 단추 글은 물어보기 답과 같다. */
 export const LEFTOVER: ActionChoice[] = ASK_PROMPT.choices;
 

@@ -1,4 +1,5 @@
 import type { Body, Bus, Envelope, NodeName, TopicName } from "../../bus/index.js";
+import { captionOf } from "../../act/prompts.js";
 import type { NodeDelivery, StoredNodeDelivery } from "../../contract/node-delivery.js";
 import type { CameraInput } from "../../contract/manual-learning.js";
 import type { WorldView } from "../../contract/world.js";
@@ -54,12 +55,14 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     case "/act/phone_changes": {
       const b = e.body as Body<"/act/phone_changes">;
       if ("plan" in b) return b.plan ? { task_id:b.plan.id, status:b.plan.status, message:"계획 상태 변경" } : null;
-      if (!("cmd" in b) || !b.cmd || b.cmd.type !== "command") return null;
-      return { task_id:b.cmd.id, step_id:b.cmd.step, message:b.cmd.text, status:"received" };
+      if (!("cmd" in b) || !b.cmd) return null;
+      if (b.cmd.type === "command_clear")
+        return to === "phone" ? { task_id:b.cmd.id, status:"cleared", message:"폰 명령 해제" } : null;
+      return { task_id:b.cmd.id, step_id:b.cmd.step, message:captionOf(b.cmd) ?? "폰 요청 수신", status:"received" };
     }
     case "/phone/command_sent": {
       const b = e.body as Body<"/phone/command_sent">;
-      return { task_id:b.plan_id, step_id:b.step, observed_ms:b.at_ms, status:"sent", message:"폰 연결에 명령 전송" };
+      return { task_id:b.plan_id, step_id:b.step, caption:b.caption, observed_ms:b.at_ms, status:"sent", message:"폰 연결에 명령 전송" };
     }
     case "/phone/progress": {
       const p = e.body as Body<"/phone/progress">;

@@ -12,7 +12,6 @@ import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { HabitFsm } from "../../contract/habit.js";
 export { goalRecorder } from "../../record/index.js";
-import { AGAIN, APPROVE } from "../../act/prompts.js";
 import type { WorldInput, WorldView } from "../../contract/world.js";
 import type { SignalHub } from "../../devices/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
@@ -81,13 +80,6 @@ export function triggerConfigOf(env: Record<string, string | undefined>): Trigge
 
 /** 미리 세운 목표(src/goal/watch.ts)를 보낸다: 전환은 /brain/goal_changes(RELIABLE, 녹화·재생에 하나하나), 최신 보기는 /brain/goal(STATE, 늦게 붙은 노드),
  *  대시보드에는 {type:"goal"}. 접속한 대시보드에 다시 보내려고 마지막 것을 둔다. 거울 노드(act)의 차례대로 보내기 줄로 낸다(src/bus/outbox.ts). */
-/** 승인 흐름 질문의 답 id(승인·거절, 계속·그만, src/act/prompts.ts). */
-const APPROVAL_IDS = new Set([...APPROVE, ...AGAIN].map((c) => c.id));
-/** 대시보드 비전 미니맵 자막 글: 지금 실제 폰 명령 글, 승인 흐름 질문이거나 명령이 없으면 null. */
-export function captionOf(c: { text: string; choices: readonly { id: string }[] } | null): string | null {
-  return c && !c.choices.some((x) => APPROVAL_IDS.has(x.id)) ? c.text : null;
-}
-
 export function publishGoal(core: Pick<HomeCore, "out" | "app" | "goal">, g: PendingGoal): void {
   core.goal = g;
   core.out.goal?.push("/brain/goal_changes", { goal: g });

@@ -23,6 +23,12 @@ export function PhoneTopLine({ lead, text, trailing, className }: { lead: ReactN
   );
 }
 
+export function VisionPhoneLine({ text }: { text: string | null }) {
+  return <div data-phone-line className="pointer-events-none absolute inset-x-0 top-0 z-50">
+    <PhoneTopLine lead={<MeerkatFace />} text={text} />
+  </div>;
+}
+
 /** 위 줄 미어캣 얼굴(실제 폰은 설정 단추 안). */
 export function MeerkatFace() {
   return <Avatar shape="logo" className="size-10"><AvatarImage src="/brand/face-128.png" alt="" /></Avatar>;

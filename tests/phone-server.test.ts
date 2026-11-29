@@ -610,7 +610,7 @@ describe("폰 판본(hello)과 옛 탭", () => {
 });
 
 describe("폰 대화·승인·초점", () => {
-  async function talkSetup(onCommandSent?: (id: string, step: string) => void) {
+  async function talkSetup(onCommandSent?: (command: PlannedCommand) => void) {
     const said: string[] = [];
     const confirmed: [string, string][] = [];
     const picked: string[][] = [];
@@ -726,7 +726,7 @@ describe("폰 대화·승인·초점", () => {
     expect(sent).not.toHaveBeenCalled();
     const client = await connect(phoneBase, 2);
     expect(client.box[1]).toMatchObject({id:"plan", step:"pick", speak:false});
-    await expect.poll(() => sent.mock.calls).toEqual([["plan","pick"]]);
+    await expect.poll(() => sent.mock.calls).toEqual([[command]]);
   });
 
   it("command: 실제 폰 모두에 보내고 지금 명령으로 둔다. 새로 붙은 폰은 상태 다음에 지금 명령을 읽지 않게 받고, 그 명령을 지우면 command_clear", async () => {
