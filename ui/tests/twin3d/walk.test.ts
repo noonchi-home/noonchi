@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 원뿔 그릴 자리 보정: 방 밖·벽 속 점은 방 안으로, 벽 가까운 점은 벽 반 두께 + 표시 반지름(원뿔 꼭짓점 공 0.11 m) 밖으로 옮긴다. 방 한가운데 점은 그대로다.
+// 원뿔 그릴 자리 보정: 방 밖·벽 속 점은 방 안으로, 벽 가까운 점은 벽 반 두께 + 여유 거리(0.11 m) 밖으로 옮긴다. 방 한가운데 점은 그대로다.
 // 두 자리 사이 길은 계획 선·폰 안내와 같은 이동 가능 점 격자 길이다: 문을 지나고 길 위 모든 점이 방 안이며, 멀면 x·z 축과 나란하게 꺾이고 가구 상자 + 0.18m를 지나지 않는다.
 // 격자가 없는 방(로봇이 못 가는 욕실)은 길이 없다(원뿔은 바로 옮겨 간다).
 import { readFileSync } from "node:fs";
@@ -22,8 +22,8 @@ const SCENE = JSON.parse(readFileSync(fileURLToPath(new URL("../../../twin/apart
 /** 선분 벽(기둥 같은 덩어리 solid는 a·b가 없다). */
 const WALLS = SCENE.plan.walls.filter((w): w is { a: Plan2; b: Plan2; thickness: number } => !!w.a && !!w.b);
 const FP = floorPlanFrom(SCENE);
-const guide = walkGuide(SCENE, CONE.apex);
-const KEEP = (w: { thickness: number }) => w.thickness / 2 + CONE.apex;
+const guide = walkGuide(SCENE, CONE.wallClearance);
+const KEEP = (w: { thickness: number }) => w.thickness / 2 + CONE.wallClearance;
 const toWall = (p: Plan2, w: { a: Plan2; b: Plan2 }) => {
   const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1];
   const t = Math.min(1, Math.max(0, ((p[0] - w.a[0]) * dx + (p[1] - w.a[1]) * dy) / (dx * dx + dy * dy)));
@@ -53,10 +53,10 @@ describe("원뿔 그릴 자리 보정", () => {
     }
   });
 
-  it("벽에 붙은 점은 벽 반 두께 + 꼭짓점 공 반지름(0.11 m)만큼 떨어뜨리고 같은 방에 둔다", () => {
+  it("벽에 붙은 점은 벽 반 두께 + 여유 거리(0.11 m)만큼 떨어뜨리고 같은 방에 둔다", () => {
     const q = guide.stand([7.15, 9]);
     expect(roomAt(FP, q)).toBe("living_room");
-    expect(CONE.apex).toBe(0.11);
+    expect(CONE.wallClearance).toBe(0.11);
     expect(q[0]).toBeCloseTo(7.2 - 0.06 - 0.11, 6);
     expect(q[1]).toBeCloseTo(9, 6);
   });
@@ -105,7 +105,7 @@ describe("원뿔 그릴 자리 보정", () => {
     const [hw, hd] = [dims[0] / 2 + 0.18, dims[1] / 2 + 0.18];
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
     const box = ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Vec2[]).map(([u, v]) => [table.plan.position[0] + u * c + v * s, table.plan.position[1] - u * s + v * c] as Vec2);
-    const path = walkGuide(scene, CONE.apex).path(from, front)!;
+    const path = walkGuide(scene, CONE.wallClearance).path(from, front)!;
     expect(path[0]).toEqual(from);
     expect(path.at(-1)).toEqual(front);
     for (let i = 1; i < path.length; i++) {
@@ -129,7 +129,7 @@ describe("원뿔 그릴 자리 보정", () => {
     const [hw, hd] = [dims[0] / 2, dims[1] / 2];
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
     const body = ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Vec2[]).map(([u, v]) => [desk.plan.position[0] + u * c + v * s, desk.plan.position[1] - u * s + v * c] as Vec2);
-    const path = walkGuide(scene, CONE.apex).path([5.7, 11.6], to)!;
+    const path = walkGuide(scene, CONE.wallClearance).path([5.7, 11.6], to)!;
     expect(path[0]).toEqual([5.7, 11.6]);
     expect(path.at(-1)).toEqual(to);
     for (const p of samples(path)) expect(insidePolygon(p, body), `${p} 책상`).toBe(false);
@@ -138,7 +138,7 @@ describe("원뿔 그릴 자리 보정", () => {
   it("한양목련 가구 여유 안에서 0.6m 안 움직임은 곧은 선이다: 식탁 옆 14cm·싱크대 앞 15cm(검토 R6)", () => {
     const home = resolveHome(resolve(dirname(fileURLToPath(import.meta.url)), "../../../twin"), "mokryeon_180b");
     const catalog = loadCatalog(home.catalogDir);
-    const g = walkGuide(withFootprints(loadScene(home)!, (type: string) => catalog.get(type)?.footprint), CONE.apex);
+    const g = walkGuide(withFootprints(loadScene(home)!, (type: string) => catalog.get(type)?.footprint), CONE.wallClearance);
     expect(g.path([9.96, 3.4], [10.1, 3.4])).toEqual([[9.96, 3.4], [10.1, 3.4]]);
     expect(g.path([6.3, 0.4], [6.45, 0.42])).toEqual([[6.3, 0.4], [6.45, 0.42]]);
   });
@@ -161,7 +161,7 @@ describe("원뿔 그릴 자리 보정", () => {
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
     const box = ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Vec2[]).map(([u, v]) => [8.2 + u * c + v * s, 6.3 - u * s + v * c] as Vec2);
     const hits = (path: Plan2[]) => samples(path).some((p) => insidePolygon(p, box));
-    const g = liveWalkGuide(before, CONE.apex, async () => after);
+    const g = liveWalkGuide(before, CONE.wallClearance, async () => after);
     expect(hits(g.path(from, to)!)).toBe(true);
     await g.reload();
     const path = g.path(from, to)!;
@@ -171,7 +171,7 @@ describe("원뿔 그릴 자리 보정", () => {
   });
 
   it("방이 없는 장면이면 자리를 바꾸지 않고 길도 없다", () => {
-    const g = walkGuide({ plan: {}, objects: [] }, CONE.apex);
+    const g = walkGuide({ plan: {}, objects: [] }, CONE.wallClearance);
     expect(g.stand([3, 4])).toEqual([3, 4]);
     expect(g.path([0, 0], [1, 1])).toBeNull();
   });

@@ -168,8 +168,8 @@ export class TwinEngine {
     this.root.updateMatrixWorld(true);
     this.merge = bakedMerge(this.scene, this.root, data.objects, { clip: manifest.view.clip, dynamic: Object.keys(manifest.dynamic ?? {}), keep: [...shown.uppers, ...shown.rails] }, find);
     const merged = this.merge.build();
-    // 맞춘 눈: 합치기 뒤 따로 둔 층이라 합쳐지지 않는다. 벽에서는 꼭짓점 공 반지름만큼 띄운다
-    this.guide = liveWalkGuide(layout, CONE.apex, () => json<{ scene: SceneData }>(SCENE_PATH).then((r) => r.scene));
+    // 맞춘 눈: 합치기 뒤 따로 둔 층이라 합쳐지지 않는다. 벽에서는 여유 거리만큼 띄운다
+    this.guide = liveWalkGuide(layout, CONE.wallClearance, () => json<{ scene: SceneData }>(SCENE_PATH).then((r) => r.scene));
     this.eye = createEyeCone({ guide: this.guide });
     this.eyeLayer.add(this.eye.group);
     this.info = { raised: shown.raised, actions: shown.actions, materials: { ...materials }, merged };
