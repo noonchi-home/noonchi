@@ -7,6 +7,8 @@ import { TvPowerWire } from "../src/server/home/tv-power-wire.js";
 import type { StoredNodeDelivery } from "../src/contract/node-delivery.js";
 import { deliveries, sessionBus } from "../src/server/home/node-deliveries.js";
 import { HistoryDb } from "../src/brain/history/db.js";
+import { WorldState } from "../src/world/index.js";
+import type { WorldObject } from "../src/contract/world.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanup.splice(0)) await close(); });
@@ -55,7 +57,8 @@ describe("TV power command on the node bus", () => {
     devices!.on("/device/command",()=>{});
     try {
       for (const n of nodes) {await n.prepare();n.start();}
-      const frame={id:"first",capturedAtMs:1000,latestAtMs:1030,width:100,height:100,eye:null,view:null};
+      const eye={position:[2,4] as [number,number],height_m:1.4,yaw_deg:55,pitch_deg:0};
+      const frame={id:"first",capturedAtMs:1000,latestAtMs:1030,width:100,height:100,eye,view:null};
       await perception!.publish("/perception/scene",{kind:"frame",frame,dets:[]});
       await perception!.publish("/perception/scene",{kind:"scene",frame_id:"first",observed_ms:1000,scene:{scene:"room",summary:"",observations:[]}});
       await perception!.publish("/perception/scene",{kind:"frame",frame:{...frame,id:"new",capturedAtMs:1001},dets:[]});
@@ -66,8 +69,35 @@ describe("TV power command on the node bus", () => {
         [1000,{ref,offsetMs:8900}],[1000,{ref,offsetMs:8900}],[1001,null],
       ]);
       expect(rows.find(e=>e.topic==="/device/command")).not.toHaveProperty("recording");
+      expect(rows[0]).toMatchObject({camera:eye,camera_source:"video"});
+      expect(rows[1]).not.toHaveProperty("camera");
       expect(lookup.mock.calls.flat()).toEqual([1000,1000,1001]);
     } finally {for(const n of nodes) await n.stop();await raw.close();db.close();}
+  });
+
+  it("archives same-film world positions once per change and clears stale positions on a new clip or rewind", async () => {
+    const epoch={boot:"one",home:"house"}, clock=new VirtualClock(9000), raw=new MemoryBus({clock});
+    const clips=new Map([[10,{ref:"a",offsetMs:10}],[20,{ref:"b",offsetMs:10}],[30,{ref:"b",offsetMs:20}],[40,{ref:"b",offsetMs:5}]]);
+    const rows:StoredNodeDelivery[]=[];
+    const bus=sessionBus(raw,epoch,{session:"resident",cursor:0},()=>clock.now(), e=>rows.push({...e,id:rows.length+1}),at=>clips.get(at));
+    const world=new BusNode({name:"world",bus,clock,epoch}), brain=new BusNode({name:"brain",bus,clock,epoch});
+    brain.on("/world/state",()=>{});
+    const empty=new WorldState({surfaces:()=>[],floorAt:()=>0,roomAt:()=>null,devices:()=>[]}).view(0);
+    const cup:WorldObject={id:"cup_1",cls:"cup",status:"present",position:[2,.7,1],error_m:null,surface:"desk",surface_label:"식탁",room:null,
+      first_seen_ms:10,last_seen_ms:10,last_in_view_ms:10,answered_ms:null,facts:{},devices:[],closer_hold:false,followed_by:null};
+    let rev=0;
+    async function sample(at:number, last:number) {
+      await world.publish("/world/state",{rev:++rev,view:{...empty,at_ms:clock.now(),frame_ms:at,objects:[{...cup,last_seen_ms:last}],
+        person:{...empty.person,visible:true,last_seen_ms:at,position_ms:last,position:[1,2],room_label:"거실"}}});
+      await settle(raw,[world,brain]);
+    }
+    try {
+      for (const node of [world,brain]) {await node.prepare();node.start();}
+      await sample(10,10); await sample(10,10); await sample(20,10); await sample(30,30); await sample(40,30);
+      expect(rows.map(row=>[row.recording,row.spatial?.person.position,row.spatial?.objects.map(o=>o.id)])).toEqual([
+        [clips.get(10),[1,2],["cup_1"]], [clips.get(20),null,[]], [clips.get(30),[1,2],["cup_1"]], [clips.get(40),null,[]],
+      ]);
+    } finally {await brain.stop();await world.stop();await raw.close();}
   });
   it("correlates actual device receipt, result and duplicate delivery with one operation", async () => {
     const h = await house();

@@ -1,6 +1,8 @@
 import type { RobotState, RobotStep } from "./machines.js";
 import type { PendingGoal } from "./goal.js";
 import type { ManualEvidence } from "./manual-learning.js";
+import type { EyePose } from "./events.js";
+import type { WorldObject, WorldPerson } from "./world.js";
 
 export interface NodeDelivery {
   event: "node_delivery";
@@ -16,6 +18,12 @@ export interface NodeDelivery {
   frame_id?: string | null;
   /** When the received message identifies a camera frame, null records that its source clip was unavailable. */
   recording?: Pick<ManualEvidence,"ref"|"offsetMs"> | null;
+  camera?: EyePose | null;
+  camera_source?: "video" | "localized" | "estimated";
+  spatial?: {
+    person: Pick<WorldPerson,"visible"|"position"|"room_label">;
+    objects: Pick<WorldObject,"id"|"cls"|"position"|"surface"|"surface_label"|"status">[];
+  };
   device_id?: string;
   goal_id?: string;
   command_id?: string;

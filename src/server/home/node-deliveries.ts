@@ -1,5 +1,7 @@
 import type { Body, Bus, Envelope, NodeName, TopicName } from "../../bus/index.js";
 import type { NodeDelivery, StoredNodeDelivery } from "../../contract/node-delivery.js";
+import type { CameraInput } from "../../contract/manual-learning.js";
+import type { WorldView } from "../../contract/world.js";
 import { observedPower } from "../../devices/index.js";
 import type { HistoryDb } from "../../brain/index.js";
 
@@ -79,6 +81,7 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     case "/perception/scene": {
       const s = e.body as Body<"/perception/scene">;
       return {frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
+        ...(s.kind === "frame" ? {camera:s.frame.eye, camera_source:s.frame.fresh_position ? "localized" : "estimated"} : {}),
         observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과"};
     }
     case "/world/changes": return { message:"집 상태 변경" };
@@ -87,18 +90,58 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
   }
 }
 
+function spatialState(view: WorldView, belongs: (at: number | null) => boolean): NonNullable<NodeDelivery["spatial"]> {
+  const { person } = view;
+  const visible = person.visible && belongs(person.last_seen_ms);
+  const positioned = visible && belongs(person.position_ms);
+  return {
+    person: {visible, position:positioned ? person.position : null, room_label:positioned ? person.room_label : null},
+    objects: view.objects.filter(object => belongs(object.last_seen_ms)).map(({id,cls,position,surface,surface_label,status}) =>
+      ({id,cls,position,surface,surface_label,status})),
+  };
+}
+
 export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, session: { readonly session:string; readonly cursor:number }, now: () => number,
-  write: (event: NodeDelivery) => void, recordingAt?: (captureMs:number) => NodeDelivery["recording"]): Bus {
+  write: (event: NodeDelivery) => void, recordingAt?: (captureMs:number) => NodeDelivery["recording"],
+  inputAt?: (captureMs:number) => CameraInput["source"] | undefined): Bus {
+  let previousWorld: { rev:number; at:number } | undefined;
+  let previousSpatial: { source:string; offset:number; start:number; value:string } | undefined;
+  function worldDetails(body: Body<"/world/state">, to: NodeName): Details | null {
+    if (to !== "brain" || !recordingAt || body.view.frame_ms === null) return null;
+    const at = Math.max(body.view.frame_ms, body.view.household_photo?.at_ms ?? body.view.frame_ms);
+    if (previousWorld?.rev === body.rev && previousWorld.at === at) return null;
+    previousWorld = {rev:body.rev, at};
+    const recording = recordingAt(at) ?? null;
+    const input = recording ? "video" : inputAt?.(at);
+    if (!recording && input !== "camera") return null;
+    const source = recording?.ref ?? "camera";
+    const offset = recording?.offsetMs ?? at;
+    const continuing = previousSpatial?.source === source && previousSpatial.offset <= offset;
+    const start = continuing ? previousSpatial!.start : at;
+    const spatial = spatialState(body.view, time => {
+      if (time === null || time < start || time > at) return false;
+      if (time === at) return true;
+      if (!recording) return inputAt?.(time) === "camera";
+      const earlier = recordingAt(time);
+      return earlier?.ref === recording.ref && earlier.offsetMs <= offset;
+    });
+    // The world node republishes its state every 250 ms. A seek needs the first state of each clip and changes only.
+    const value = JSON.stringify(spatial);
+    const same = continuing && previousSpatial?.value === value;
+    previousSpatial = {source,offset,start,value};
+    return same ? null : {message:"촬영 시점 집 상태",observed_ms:at,recording,spatial};
+  }
   return {
     publish:e => bus.publish(e), subscribe:(t,n,f,o) => bus.subscribe(t,n,f,o), close:() => bus.close(),
     didReceive(e, to) {
       bus.didReceive?.(e, to);
       if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
-      const d = details(e, to);
+      const d = e.topic === "/world/state" ? worldDetails(e.body as Body<"/world/state">, to) : details(e, to);
       if (!d) return;
       if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene") && d.observed_ms !== undefined) {
         const clip = recordingAt(d.observed_ms);
         d.recording = clip ? {ref:clip.ref,offsetMs:clip.offsetMs} : null;
+        if ("camera" in d && (clip || inputAt?.(d.observed_ms) === "video")) d.camera_source = "video";
       }
       write({event:"node_delivery", session:session.session, seq:session.cursor, from:e.header.node, to, topic:e.topic,
         issued_ms:e.header.stamp, received_ms:now(), ...d});
