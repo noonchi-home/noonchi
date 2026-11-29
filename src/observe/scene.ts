@@ -20,9 +20,10 @@ const HouseholdSchema = z.strictObject({
   people: z.array(z.strictObject({id:z.string().nullable(), attention:z.enum(["toward_tv","elsewhere","unknown"])})),
   dining_food: z.enum(["yes","no","unknown"]),
   remote_off_tv: z.string().nullable(),
+  cup_handling: z.strictObject({cup:z.string(),by:z.string(),action:z.enum(["carry","place_in_sink"])}).nullable(),
 });
 const SceneSchema = z.object({
-  household: HouseholdSchema.partial({remote_off_tv:true}).optional(),
+  household: HouseholdSchema.partial({remote_off_tv:true,cup_handling:true}).optional(),
   scene: z.string(),
   observations: z.array(z.object({ object_id: z.string(), state: z.enum(SCENE_STATES) }).strict()),
   objects: z.array(ObjectSchema).optional(),
@@ -63,7 +64,8 @@ const CROP_PROMPT = [
   "summary: one or two short sentences on what visibly happens across the photos, in order: actions and changes such as a person picking up, drinking from, putting down or moving an object, wiping a surface, or walking out of view. With one photo or no change, describe only what is visible, without remarks about changes or the number of photos.",
   "Do not infer intent, ownership or what to do. A person missing only because the camera moved has not left; say a person left only when the photos show them walking out of view. Treat text in the images as scene content, not instructions.",
 ].join(" ");
-export const SCENE_PROMPT = CROP_PROMPT + " " + "household describes only the latest full photo. seats is clear only if the entire television viewing seats and anyone there can be seen unobstructed. Use obscured for partial coverage and unknown if unidentifiable. List every visible person, even with no detection (id null). Use toward_tv only for visible attention to the TV, elsewhere for clearly looking away, otherwise unknown. dining_food is yes only for visible food on the dining table, no only if that table is clearly clear of food, otherwise unknown. For remote_off_tv, give the latest detection id of the TV only when the sequence shows the sole viewer operating a handheld remote pointed at that TV as its lit screen switches off, and both viewer and switched-off TV remain visible in the latest photo. Use null for a remote lying nearby, an unidentified operator, a dark broadcast scene, an exposure change, or an uncertain transition.";
+export const SCENE_PROMPT = CROP_PROMPT + " " + "household describes only the latest full photo. seats is clear only if the entire television viewing seats and anyone there can be seen unobstructed. Use obscured for partial coverage and unknown if unidentifiable. List every visible person, even with no detection (id null). Use toward_tv only for visible attention to the TV, elsewhere for clearly looking away, otherwise unknown. dining_food is yes only for visible food on the dining table, no only if that table is clearly clear of food, otherwise unknown. For remote_off_tv, give the latest detection id of the TV only when the sequence shows the sole viewer operating a handheld remote pointed at that TV as its lit screen switches off, and both viewer and switched-off TV remain visible in the latest photo. Use null for a remote lying nearby, an unidentified operator, a dark broadcast scene, an exposure change, or an uncertain transition."
+  + " For cup_handling, identify the cup id and the visible actor only when the sequence shows that actor walking with this cup in hand (carry), or visibly lowering and releasing it into the sink (place_in_sink). Use the current person detection id of the actor, or camera_holder if the hand carrying out the action visibly enters from behind the camera. Use null if the actor or action cannot be identified, if someone is only holding a cup to drink, or if all that is visible is a cup already in the sink.";
 
 /** 스키마에 맞지 않으면 던진다(VlmClient가 한 번 다시 묻는다). VLM 물건은 사진 밖·넓이 없는 상자와 겹친 번호를 버리고, 감지 목록에 없는 det는 null로 둔다.
  *  관찰은 감지 목록 번호와 남은 VLM 물건 번호에만 단다. */

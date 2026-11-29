@@ -50,6 +50,17 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
     expect(w.view(10000).objects.find(o => o.id === "cup_1")).toMatchObject({last_use:{kind:"poured",from_ms:2000,at_ms:10000}});
   });
 
+  it.each([
+    ["d1", "resident"], ["camera_holder", "performer"], ["unknown", undefined], ["d2", undefined],
+  ] as const)("같은 컵을 싱크대에 놓은 손이 %s인 전체 사진의 조작자를 보존한다", (by, actor) => {
+    const w = filled();
+    const photo = scene([["v1","in_sink"]]);
+    photo.household = {seats:"unknown", dining_food:"unknown",people:[{id:"d1",attention:"unknown"}],
+      cup_handling:{cup:"v1",by,action:"place_in_sink"}};
+    w.applyScene("release", 10_000, photo, new Map([["d1","person"]]), look);
+    expect(w.view(10_000).objects[0]?.handling?.actor).toBe(actor);
+  });
+
   it("사람의 마시는 중은 VLM 장면 사실로 그대로 나오고, 그것만으로는 내용물을 다시 열지 않는다", () => {
     const w = filled();
     const lines = [10000, 12000].flatMap((t) => again(answer(w, t, [["d1", "drinking"]])));

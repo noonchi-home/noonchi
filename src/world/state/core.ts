@@ -66,6 +66,7 @@ export interface Obj {
   lastInView: number;
   goneAt: number | null;
   facts: Facts;
+  handling?: WorldObject["handling"];
   answered: number | null;
   /** 가까이 보기로 마지막에 찾거나 고친 촬영 시각(지킴의 시작). 지킴이 풀리면 null. */
   closerAt: number | null;

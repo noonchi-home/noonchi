@@ -39,6 +39,7 @@ export interface WorldObject {
   facts: Partial<Record<Facet, WorldFact>>;
   /** Most recent VLM observation of drinking from, or pouring into, this vessel and the capture window that showed it. */
   last_use?: { kind: "drank" | "poured"; from_ms: number; at_ms: number };
+  handling?: { actor: "resident" | "performer"; action: "carry" | "place_in_sink"; at_ms: number };
   /** 이 물건이 든 마지막 VLM 답의 촬영 시각(없으면 null). */
   answered_ms: number | null;
   /** 관계표로 붙인 관련 가전 id. */

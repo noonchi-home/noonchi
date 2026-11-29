@@ -34,10 +34,17 @@ export class ManualCupFeed {
     if (!actual || actual.status !== "present") return;
     const place = actual.facts.place;
     const held = world.person.count === 1 && world.person.holding.includes(actual.id);
+    const handling = actual.handling;
+    const recent = handling && handling.at_ms >= this.sourceStart && handling.at_ms <= this.core.nowMs() && this.core.nowMs() - handling.at_ms <= 10_000 ? handling : null;
     if (e.kind === "put_away" && (place?.certainty !== "confirmed" || place.value !== "in_sink")) return;
-    if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
-    const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
-    this.send(signal, e.cup, e.kind === "put_away" && e.by === "assistance" ? "performer" : "resident", e.atMs);
+    if (e.kind === "put_away") {
+      const placed = recent?.action === "place_in_sink" ? recent : null;
+      this.send("cup_in_sink", e.cup, placed?.actor ?? (e.by === "assistance" ? "performer" : "unknown"), placed?.at_ms ?? e.atMs);
+      return;
+    }
+    if (e.kind === "cup_left" && (held || place?.value === "in_hand")) return;
+    if (e.kind === "cup_left" && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
+    this.send(e.kind === "reused" ? "cup_reused" : "cup_left", e.cup, "resident", e.atMs);
     if (e.kind === "reused" && this.core.phone?.acceptsManualActions()) this.core.tracker?.cancelManualCup({kind:"reuse",target:e.cup});
   }
   see(world: WorldView): void {
@@ -60,6 +67,15 @@ export class ManualCupFeed {
     const cup = manual.latest().runtime.cup;
     const model = cup && cups.find(o => o.id === followedId(world, cup.id));
     if (!cup || !model || (this.source && cup.scene !== this.source)) return;
+    const handling = model.handling;
+    const place = model.facts.place;
+    if (handling && handling.at_ms >= this.sourceStart && handling.at_ms <= now && now-handling.at_ms <= period
+      && place?.certainty === "confirmed" && place.value === (handling.action === "carry" ? "in_hand" : "in_sink")) {
+      const signal = handling.action === "place_in_sink" ? "cup_in_sink" : handling.actor === "resident" ? "cup_carried_by_resident" : "cup_carried";
+      const observed = JSON.stringify([cup.episode, signal, handling.actor]);
+      if (this.facts.get("handling") !== observed) this.send(signal, cup.id, handling.actor, handling.at_ms);
+      this.facts.set("handling", observed);
+    }
     const onTable = !!model.surface && meal.surfaces.includes(model.surface) && model.facts.place?.certainty === "confirmed" && model.facts.place.value === "on_table";
     if (onTable && this.facts.get("table") !== cup.episode) this.send("cup_on_table", cup.id, "unknown", model.facts.place!.at_ms);
     this.facts.set("table", onTable ? cup.episode : "");

@@ -225,6 +225,7 @@ export class WorldState {
     else delete t.facts.contents;
     d.contents = null;
     core.vlm.moveEvents(d.id, t.id);
+    if (d.handling && d.handling.at_ms > (t.handling?.at_ms ?? -Infinity)) t.handling = d.handling;
     t.confirmed = true;
     t.status = d.status;
     t.goneAt = null;
@@ -366,6 +367,7 @@ export class WorldState {
       id: x.id, cls: x.cls, position: x.position, surface: x.surface, surface_label: x.surfaceLabel, ...(x.part ? { surface_part: x.part } : {}), room: x.room, error_m: x.errorM, status: x.status,
       first_seen_ms: x.firstSeen, last_seen_ms: x.lastSeen, last_in_view_ms: x.lastInView, facts: { ...x.facts }, answered_ms: x.answered, devices: relatedDeviceIds(x.cls, devices),
       ...core.vlm.lastUse(x.id),
+      ...(x.handling ? {handling:{...x.handling}} : {}),
       closer_hold: core.held(x, nowMs), followed_by: x.followed?.id ?? null, ...(Object.keys(x.closerRev).length ? { closer_rev: { ...x.closerRev } } : {}),
       ...(x.carried ? { carried: true as const } : {}),
       ...(x.sizes.length && x.position ? { size_m: sizeView(x.sizes, x.position, x.posFrom) } : {}),

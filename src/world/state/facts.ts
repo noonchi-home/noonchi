@@ -52,6 +52,21 @@ export class SceneFacts extends Part {
     return latest ? {last_use:latest} : {};
   }
 
+  private cupHandling(scene: SceneObservation, ids: Map<string,string>, captured: number): void {
+    const home = scene.household;
+    const action = home?.cup_handling;
+    if (!home || !action) return;
+    const target = this.core.objects.get(ids.get(action.cup) ?? "");
+    if (target?.cls !== "cup" || target.status === "gone" || captured < (target.handling?.at_ms ?? -Infinity)) return;
+    const actor = action.by === "camera_holder" ? "performer"
+      : home.people.length === 1 && home.people[0]?.id === action.by && ids.get(action.by) === PERSON ? "resident" : null;
+    const place = action.action === "carry" ? "in_hand" : "in_sink";
+    const facts = scene.observations.filter(o => ids.get(o.object_id) === target.id).map(o => o.state);
+    const conflict = facts.some(state => state === "not_visible" || state in STATES && STATES[state as StateKey].facet === "place" && state !== place);
+    if (actor && facts.includes(place) && !conflict)
+      target.handling = {actor,action:action.action,at_ms:captured};
+  }
+
   /** 마시기·따르기 사건: 같은 그릇·같은 값의 사건과 구간이 겹치고, 넓힌 구간이 EVENT_SPAN_MS 안이고, 연 뒤 내용물이 다시 확인되지 않았으면(세대 그대로)
    *  한 사건이라 구간만 넓힌다(최근 5장을 보내 이웃 답의 구간이 겹친다). 새 사건이면 그 답의 가장 새 사진 촬영 시각으로 내용물을 다시 연다(그 뒤 사진만 새 값을 정한다).
    *  확인 근거(가장 새 확인 사진)보다 옛 사건은 늦게 와도 열지 않는다(Codex P2 caf638f). */
@@ -186,6 +201,7 @@ export class SceneFacts extends Part {
     core.start(capturedAtMs);
     const changes: WorldChange[] = [];
     const summary = scene.summary.trim();
+    this.cupHandling(scene, ids, capturedAtMs);
     if (capturedAtMs >= this.summaryAt) {
       this.summaryAt = capturedAtMs;
       if (summary && summary !== this.summary) {
