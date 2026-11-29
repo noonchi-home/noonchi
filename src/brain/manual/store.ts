@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { liveManualMedium, MANUAL_STATES, MANUAL_ACTIONS, MANUAL_SIGNALS } from "../../shared/manual-learning.js";
 import type { ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualReceipt, ManualReflection, ManualRuntime, ManualSnapshot, ManualVersions } from "../../contract/manual-learning.js";
 import { propose } from "./reflection.js";
-import { advance, basePolicy, emptyFsm, idle, sourceKey } from "./runtime.js";
+import { advance, basePolicy, emptyFsm, idle, recordingRef, sourceKey } from "./runtime.js";
 
 export class StaleManualCursor extends Error {}
 const zero = (): ManualVersions => ({ fsm: 0, policy: 0 });
@@ -138,7 +138,11 @@ export class ManualLearning {
       let last = this.current();
       // Capture clocks and wall-clock reflection clicks are independent. Enforce order between observations.
       const previous = this.db.prepare("SELECT entry FROM manual_entries WHERE scope=? AND event_key LIKE 'observation:%' ORDER BY seq DESC LIMIT 1").get(this.scope);
-      if (previous && o.atMs < (JSON.parse(String(previous.entry)) as ManualEntry).atMs) throw new StaleManualCursor("앞선 관찰보다 이른 시각입니다.");
+      const previousObservation = previous && (JSON.parse(String(previous.entry)) as ManualEntry).observation;
+      if (previousObservation && o.atMs < previousObservation.atMs) throw new StaleManualCursor("앞선 관찰보다 이른 시각입니다.");
+      const ref = recordingRef(o);
+      if (previousObservation && ref && (previousObservation.scene !== o.scene ||
+        (recordingRef(previousObservation) && recordingRef(previousObservation) !== ref))) last = { ...last, runtime: idle() };
       const fsm = this.version("fsm", last.versions.fsm);
       const policy = this.version("policy", last.versions.policy);
       const timer = last.runtime.timer;

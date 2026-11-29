@@ -6,6 +6,8 @@ export const basePolicy = (): ManualPolicy => ({ context: "cup_left_on_table", c
   priority: ["inspect_cup", "observe_next"], reconsiderOn: ["cup_on_table", "cup_empty", "cup_contains_drink", "cup_reused", "watching", "drink_finished", "timeout"] });
 export const idle = (): ManualRuntime => ({ current: null, timer: null, cup: null, tv: null, decision: null });
 export const sourceKey = (o: ManualObservation): string => JSON.stringify([o.evidence.ref, o.evidence.offsetMs, o.target, o.signal]);
+export const recordingRef = (o: ManualObservation): string | null =>
+  o.evidence.medium === "video" || o.evidence.medium === "external" ? o.evidence.ref : null;
 
 export function validateManualFsm(fsm: ManualFsm): void {
   const states = new Set(fsm.states);
