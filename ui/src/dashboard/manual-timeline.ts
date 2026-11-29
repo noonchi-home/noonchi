@@ -107,6 +107,10 @@ function deliveryRecording(event: StoredNodeDelivery) {
   if (event.recording !== undefined) return position(event.recording);
   return event.frame_id === null ? undefined : null;
 }
+export function filmClock({ latest, seekKey, point }: { latest: ManualSnapshot | null; seekKey: string | null; point: SessionPoint }) {
+  return seekKey === point.key && latest ? recordingAt(latest, point) : point.playback;
+}
+
 export function recordingAt(snapshot: ManualSnapshot, point: SessionPoint) {
   if (point.key === START.key) return null;
   if (point.recording !== undefined) return point.recording;

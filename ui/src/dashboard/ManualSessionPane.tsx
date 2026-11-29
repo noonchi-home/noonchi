@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { Button } from "../components/ui/button";
-import { DecisionCard, NodeBus, StatePair } from "./MonitorPane";
+import { DecisionCard, NodeBus, SpaceState, StatePair } from "./MonitorPane";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
-import { lastWhere } from "./manual-timeline";
+import { filmClock, lastWhere } from "./manual-timeline";
 import type { useManualSession } from "./use-manual-session";
 import { WORDS } from "./words";
 import { FsmPane } from "./FsmPane";
 import type { PaneEdge } from "./reflection";
-import { filmClock } from "./RecordedHome";
 
 const W = WORDS.manual;
 function signalLabel(o: ManualObservation) {
@@ -91,6 +90,7 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
       disabled={session.sending} onClick={session.reflect}>{W.reflect}</Button>}
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
+    {session.space && <SpaceState entities={session.space.entities} />}
     <NodeBus events={session.through} />
     <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>

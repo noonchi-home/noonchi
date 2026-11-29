@@ -1,14 +1,13 @@
 import { Coffee, MapPin, Monitor, UserRound, UsersRound } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { Status } from "../components/ui/status";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { livedOf, toScreen, wholeOf, wideCamera } from "./camera";
 import type { HomeIndex } from "./home";
-import { recordingAt } from "./manual-timeline";
 import type { SessionController } from "./ManualSessionPane";
-import { recordedEntities, type RecordedEntity } from "./recorded-entities";
+import type { RecordedEntity } from "./recorded-entities";
 
 export interface RecordedLayout {
   home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
@@ -17,15 +16,6 @@ const symbols: Partial<Record<RecordedEntity["id"], typeof MapPin>> = {
   tv:Monitor, cup:Coffee, "cup-last-place":Coffee, seat:UsersRound, resident:UserRound, detection:UserRound,
 };
 const zero = {top:6, right:16, bottom:6, left:16};
-
-export function filmClock(session: Pick<SessionController,"latest"|"seekKey"|"point">) {
-  return session.seekKey === session.point.key && session.latest ? recordingAt(session.latest,session.point) : session.point.playback;
-}
-function useRecordedFrame(session: SessionController, television?: string | null) {
-  const clip = session.live ? null : filmClock(session);
-  return useMemo(() => session.latest ? recordedEntities({entries:session.latest.entries,session:session.latest.session,seq:session.seq},session.stateDeliveries,clip,session.through,television) : null,
-    [session.latest,session.seq,session.through,session.stateDeliveries,clip?.url,clip?.seconds,television]);
-}
 
 function entityPoint(entity: RecordedEntity, layout: RecordedLayout, projection: OrthoCamera) {
   const spot = entity.spot;
@@ -89,7 +79,7 @@ function Markers({entities,layout,cam,box}: {entities:RecordedEntity[];layout:Re
 }
 
 export function LiveManualEvidence({session,layout,cam,box}: {session:SessionController;layout:RecordedLayout;cam:MapCamera;box:Box}) {
-  const frame = useRecordedFrame(session,layout.tvId);
+  const frame = session.space;
   return frame && <Markers entities={frame.entities} layout={layout} cam={cam} box={box}/>;
 }
 
@@ -98,7 +88,7 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const box = useLayoutBox(area);
   const [engine,setEngine] = useState<TwinEngine|null>(null);
   const matching = layout && layout.home === session.latest?.home ? layout : null;
-  const frame = useRecordedFrame(session,matching?.tvId);
+  const frame = session.space;
   const projection = matching?.projection;
   const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
   const camera = frame?.camera;
