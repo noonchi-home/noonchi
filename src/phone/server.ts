@@ -12,6 +12,7 @@
 // 말(say)의 at(말할 때 떠 있던 명령·보인 승인 대기)은 모양을 본 뒤 onAnswer에 넘긴다(틀리면 칸 없음).
 
 import { existsSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
@@ -72,6 +73,7 @@ export function engineHeader(header: FrameHeader, video: boolean): FrameHeader {
 }
 
 export interface PhoneServerOptions {
+  videoExecution?: boolean;
   recordVideoEvidence?: boolean;
   onReady?: (ready: boolean) => void;
   onCommandSent?: (command: PlannedCommand) => void;
@@ -160,7 +162,8 @@ export interface PhoneServer {
   syncState(): SyncState;
   cameraInput(liveRef: string, observedMs: number, captureMs?: number | null): CameraInput;
   recordingAt(captureMs: number): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
-  acceptsLiveActions(): boolean;
+  acceptsManualActions(): boolean;
+  videoRun(evidence?: ManualEvidence): string | undefined;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
   ready(): boolean;
   /** 말의 답 메시지(pending 없음)를 판본이 맞는 붙은 폰 모두에 보낸다. 폰은 명령 줄을 건드리지 않고 소리로 읽고 잠깐 알림 줄에 남긴다.
@@ -199,6 +202,10 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const session = new PhoneSession({ fallback: opts.fallback, eyeHeightM: opts.eyeHeightM, floorAt: opts.floorAt, sync: opts.sync });
   let recordedCamera = false;
   const acceptsLiveActions = () => !recordedCamera && session.syncState().source !== "video";
+  const runs = new WeakMap<ManualEvidence, string>();
+  let owner: { client: WebSocket; clip: string; run: string; active: boolean } | null = null;
+  const videoRun = (input?: ManualEvidence) => owner?.active && owner.client.readyState === WebSocket.OPEN &&
+    (!input || runs.get(input) === owner.run) ? owner.run : undefined;
 
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
@@ -286,11 +293,13 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       const view = header.position && header.orientation ? session.viewAt(header.position, header.orientation, header.projection, header.epoch) : null;
       // 영상 모드: held
       const original=engineHeader(header,video);
+      if (opts.videoExecution && (owner?.client !== ws || !ok(ws) || original.media?.clip !== owner.clip)) return;
       recordedCamera = video;
       const captureMs=captureTime({receivedAtMs,capturedAt:header.captured_at,timeErrMs:header.time_err_ms}).atMs;
       // 영상 모드: 카메라 입력
-      if (video) evidence?.mark(captureMs,original.media);
+      if (video) evidence?.mark(captureMs,original.media,owner?.run);
       else evidence?.markCamera(captureMs);
+      if (owner) owner.active = true;
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs);
       return;
@@ -386,8 +395,14 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     // 이 서버가 내주는 영상으로 연 연결(영상 시험·영상 폰 페이지)만 영상 모드다
     // 영상 모드: 카메라 입력
     const video = videoSession(req.url, videoDir);
+    if (opts.videoExecution) {
+      // 영상 모드: 카메라 입력
+      if (!video || owner) { ws.close(1008, "A recording run accepts one clip source."); return; }
+      owner = {client:ws,clip:new URL(req.url!, "http://phone").searchParams.get("video")!,run:randomUUID(),active:false};
+    }
     log(`[phone] 폰 연결(지금 ${wss.clients.size}대)`);
     ws.on("close", () => {
+      if (owner?.client === ws) { owner = null; current = null; }
       if(navSources.delete(ws)) invalidate();
       notifyReady();
       opts.feed?.video.endSource(source);
@@ -546,14 +561,22 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       resendIf(wasAligned, true);
     },
     syncState: () => session.syncState(),
-    acceptsLiveActions,
-    cameraInput: (liveRef, observedMs, captureMs) => cameraInput(evidence, acceptsLiveActions(), liveRef, observedMs, captureMs),
+    acceptsManualActions: () => opts.videoExecution ? !!videoRun() : acceptsLiveActions(),
+    videoRun,
+    cameraInput: (liveRef, observedMs, captureMs) => {
+      const input = cameraInput(evidence, !opts.videoExecution && acceptsLiveActions(), liveRef, observedMs, captureMs);
+      const at = evidence?.recorded(observedMs) ? observedMs : captureMs;
+      const run = at != null ? evidence?.runAt(at) : undefined;
+      if (run && input.evidence) runs.set(input.evidence, run);
+      return input;
+    },
     recordingAt: captureMs => evidence?.at(captureMs) ?? null,
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
     },
     command(msg) {
+      if (msg.type === "command" && opts.videoExecution && !videoRun()) return;
       if (msg.type === "command") current = msg;
       else if (msg.id === undefined || msg.id === current?.id) current = null;
       for (const ws of wss.clients) if (ok(ws)) {

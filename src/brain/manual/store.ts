@@ -51,7 +51,10 @@ export class ManualLearning {
     return Number(this.db.prepare("SELECT COALESCE(MAX(seq),0) AS seq FROM manual_entries WHERE scope=?").get(this.scope)!.seq);
   }
   latest(): ManualEntry { return this.current(); }
-  hasLiveObservation(key: string): boolean { return this.existing("observation:" + key)?.live === true; }
+  canDispatchFrom(key: string, videoRun?: string): boolean {
+    const entry = this.existing("observation:" + key);
+    return videoRun ? entry?.videoRun === videoRun : entry?.live === true;
+  }
   claimDispatch(id: string, at: number, priorId?: string, enqueue?: () => boolean): boolean {
     return this.transaction(() => {
       if (priorId && this.db.prepare("SELECT 1 FROM manual_dispatches WHERE scope=? AND decision_id=?").get(this.scope, priorId)) return false;
@@ -79,14 +82,14 @@ export class ManualLearning {
         receipt: selected ? {...receipt, selection:{seq:selected.seq,versions:selected.versions}} : receipt});
     });
   }
-  tick(now: number): void {
+  tick(now: number, videoRun?: string): void {
     const entry = this.current();
     const timer = entry.runtime.timer;
     if (!timer || timer.dueMs > now) return;
     const start = this.existing("observation:" + timer.id);
-    if (!start?.live || !start.observation) return;
+    if (!start?.observation || !(videoRun ? start.videoRun === videoRun : start.live)) return;
     this.observe({ atMs: now, actor: "agent", signal: "timeout", target: timer.target, scene: start.observation.scene,
-      timerId: timer.id, evidence: { ref: timer.id, medium: "clock", offsetMs: timer.dueMs } }, true);
+      timerId: timer.id, evidence: { ref: timer.id, medium: "clock", offsetMs: timer.dueMs } }, start.videoRun ?? true);
   }
   private current(): ManualEntry {
     const row = this.db.prepare("SELECT entry FROM manual_entries WHERE scope=? ORDER BY seq DESC LIMIT 1").get(this.scope);
@@ -124,7 +127,7 @@ export class ManualLearning {
     return { session: this.session, home: this.home, seq: last.seq, versions: last.versions, fsm: this.version("fsm",last.versions.fsm), policy: this.version("policy",last.versions.policy),
       catalog: { states: MANUAL_STATES, signals: MANUAL_SIGNALS, actions: MANUAL_ACTIONS }, runtime: last.runtime, entries };
   }
-  observe(o: ManualObservation, live = liveManualMedium(o.evidence.medium)): ManualEntry {
+  observe(o: ManualObservation, execution: boolean | string = liveManualMedium(o.evidence.medium)): ManualEntry {
     return this.transaction(() => {
       const key = "observation:" + sourceKey(o);
       const duplicate = this.existing(key);
@@ -148,14 +151,15 @@ export class ManualLearning {
       const timer = last.runtime.timer;
       if (timer && o.signal !== "timeout" && o.atMs > timer.dueMs) {
         const start = this.existing("observation:" + timer.id);
-        if (start?.observation && !start.live) {
+        if (start?.observation && !start.live && !start.videoRun) {
           const timeout: ManualObservation = {atMs:timer.dueMs,signal:"timeout",actor:"agent",target:timer.target,scene:start.observation.scene,timerId:timer.id,
             evidence:{ref:timer.id,offsetMs:timer.dueMs,medium:"clock"}};
           last = this.save("observation:" + sourceKey(timeout), {seq:last.seq+1,atMs:timeout.atMs,observation:timeout,versions:last.versions,runtime:advance(last.runtime,fsm,policy,timeout)});
         }
       }
       const runtime = advance(last.runtime, fsm, policy, o);
-      return this.save(key, { seq: last.seq+1, atMs: o.atMs, observation: o, versions: last.versions, runtime, ...(live ? {live:true} : {}) });
+      return this.save(key, { seq: last.seq+1, atMs: o.atMs, observation: o, versions: last.versions, runtime,
+        ...(typeof execution === "string" ? {videoRun:execution} : execution ? {live:true} : {}) });
     });
   }
   reflect(requestId: string, expectedSeq: number, now: number): ManualEntry {

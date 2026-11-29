@@ -38,7 +38,7 @@ export class TvPowerWire {
     });
   }
 
-  listenDevices(node: BusNode, out: Outbox, runner: Pick<DeviceRunner, "run">, stamp: (device: string) => PowerStamp | undefined): void {
+  listenDevices(node: BusNode, out: Outbox, runner: Pick<DeviceRunner, "run"> | null, stamp: (device: string) => PowerStamp | undefined): void {
     node.on("/device/command", async (c, ctx) => {
       if (ctx.e.header.node !== "act" || typeof c.device_id !== "string" || (c.tool !== "turn_on" && c.tool !== "turn_off")) return;
       const now = this.clock.now();
@@ -56,6 +56,7 @@ export class TvPowerWire {
       let status: Reply["status"] = "unknown", error: string | undefined, disposition = "not_sent";
       if (c.deadline_ms <= now) status = "expired";
       else if (!live() || !before) status = "failed";
+      else if (!runner) disposition = "recording_received";
       else if (before.power === expected) { status = "done"; disposition = "already_set"; }
       else {
         try {

@@ -7,7 +7,7 @@ import type { ManualObservation, ManualSignal } from "../../contract/manual-lear
 import type { WorldView } from "../../contract/world.js";
 import type { HomeCore } from "./core.js";
 
-/** Changes of a confirmed cup fact enter the same learner as annotated footage. Only live camera facts dispatch work. */
+/** Changes of a confirmed cup fact enter the same learner as annotated footage. */
 export class ManualCupFeed {
   private readonly facts = new Map<string, string>();
   private submitted: string | null = null;
@@ -17,7 +17,7 @@ export class ManualCupFeed {
     const {core} = this;
     const liveRef = "live:" + core.epoch.boot;
     const evidence = core.phone?.cameraInput(liveRef, observed, this.captureMs).evidence;
-    if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence });
+    if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence }, core.phone?.videoRun(evidence));
   }
   event(e: CupEvent, world: WorldView): void {
     // A person returning to the table alone does not establish they needed the removed cup.
@@ -31,7 +31,7 @@ export class ManualCupFeed {
     if (e.kind === "cup_left" && !held && (place?.certainty !== "confirmed" || place.value !== "on_table")) return;
     const signal = e.kind === "put_away" ? "cup_in_sink" : e.kind === "reused" ? "cup_reused" : held ? "cup_carried_by_resident" : "cup_left";
     this.send(signal, e.cup, e.kind === "put_away" && e.by === "assistance" ? "performer" : "resident", e.atMs);
-    if (e.kind === "reused" && this.core.phone?.acceptsLiveActions()) this.core.tracker?.cancelManualCup({kind:"reuse",target:e.cup});
+    if (e.kind === "reused" && this.core.phone?.acceptsManualActions()) this.core.tracker?.cancelManualCup({kind:"reuse",target:e.cup});
   }
   see(world: WorldView): void {
     const {core} = this;
@@ -66,11 +66,12 @@ export class ManualCupFeed {
     const {core} = this;
     const latest = core.manual!.latest();
     const {cup, decision} = latest.runtime;
-    if (!latest.live || !decision || !cup?.left || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
+    const run = core.phone?.videoRun();
+    if (!(run ? latest.videoRun === run : latest.live) || !decision || !cup?.left || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
     const inspectOnly = !cup.pending;
     if (inspectOnly && decision.action !== "inspect_cup") return;
-    if (!cup.leftEvidence || !core.manual!.hasLiveObservation(cup.episode) || !core.manual!.hasLiveObservation(cup.leftEvidence)) return;
-    if (!core.out.brain || !core.phoneReady || !core.phone?.acceptsLiveActions() || core.nowMs()-latest.atMs > 10000) return;
+    if (!cup.leftEvidence || !core.manual!.canDispatchFrom(cup.episode, run) || !core.manual!.canDispatchFrom(cup.leftEvidence, run)) return;
+    if (!core.out.brain || !core.phoneReady || !core.phone?.acceptsManualActions() || core.nowMs()-latest.atMs > 10000) return;
     const actual = world.objects.find(o => o.id === followedId(world, cup.id));
     if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed" || actual.facts.place.value !== "on_table"
       || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id)) return;

@@ -13,7 +13,7 @@ import type { WorldObject } from "../src/contract/world.js";
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanup.splice(0)) await close(); });
 
-async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noReply?: boolean } = {}) {
+async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noReply?: boolean; recording?: boolean } = {}) {
   const db = HistoryDb.open(":memory:");
   const epoch = {boot:"one", home:"house#1"};
   const clock = new VirtualClock(10);
@@ -33,7 +33,7 @@ async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noRepl
     return {ok:true, state:{power:"off"}};
   });
   wire.listenAct(act);
-  if (!opts.noReply) wire.listenDevices(devices, new Outbox(devices, {clock, log}), {run}, () => power);
+  if (!opts.noReply) wire.listenDevices(devices, new Outbox(devices, {clock, log}), opts.recording ? null : {run}, () => power);
   const nodes = [act, devices];
   for (const n of nodes) { await n.prepare(); n.start(); }
   cleanup.push(async () => { wire.close(); for (const n of nodes) await n.stop(); await raw.close(); db.close(); });
@@ -43,6 +43,17 @@ async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noRepl
 }
 
 describe("TV power command on the node bus", () => {
+  it("acknowledges a recording request at devices without a physical operation or a claimed power change", async () => {
+    const h = await house({recording:true});
+    const requested = h.wire.request("tv","turn_off","learned-choice",()=>true);
+    await settle(h.raw,h.nodes);
+    expect(await requested).toMatchObject({ok:false,unverified:true});
+    expect(h.run).not.toHaveBeenCalled();
+    expect(h.read()).toEqual(expect.arrayContaining([
+      expect.objectContaining({topic:"/device/command",from:"act",to:"devices",command_id:"learned-choice"}),
+      expect.objectContaining({topic:"/device/result",from:"devices",to:"act",command_id:"learned-choice",status:"unknown",disposition:"recording_received"}),
+    ]));
+  });
   it("records an original movie offset only for a corresponding received camera frame", async () => {
     const db = HistoryDb.open(":memory:");
     const epoch={boot:"one",home:"house#1"}, clock=new VirtualClock(9000);

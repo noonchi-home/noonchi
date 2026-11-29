@@ -67,6 +67,8 @@ export interface ManualEntry {
   seq: number; atMs: number; versions: ManualVersions; runtime: ManualRuntime;
   /** Local device/phone adapter supplied this observation during the live session. */
   live?: true;
+  /** Isolated playback socket which supplied this observation. */
+  videoRun?: string;
   observation?: ManualObservation; reflection?: ManualReflection; restore?: ManualVersions;
   receipt?: ManualReceipt & { selection?: {seq:number; versions:ManualVersions} };
 }

@@ -16,22 +16,25 @@ export interface LiveTvLearning {
   readonly session: string;
   readonly cursor: number;
   claimDispatch(id: string, at: number): boolean;
-  observe(input: TvInput): { seq: number; live?: true; runtime: { decision: Decision | null } };
+  observe(input: TvInput, run?: string): { seq: number; live?: true; videoRun?: string; runtime: { decision: Decision | null } };
   latest(): { runtime: { decision: Decision | null } };
 }
 
 export class ManualTv {
-  private issued: { id: string; device: string; generation: number } | null = null;
-  private readonly priorPower = new Map<string, { power: "on" | "off"; medium: ManualEvidence["medium"]; observed: number }>();
+  private issued: { id: string; device: string; generation: number; run?: string } | null = null;
+  private readonly priorPower = new Map<string, { power: "on" | "off"; medium: ManualEvidence["medium"]; observed: number; generation: number; run?: string }>();
+  private readonly watchedIn = new Map<string, string | undefined>();
   private readonly lastFrame = new Map<string, number>();
   constructor(private readonly o: {
     learning: LiveTvLearning; now: () => number;
+    videoRun?: (input?: ManualEvidence) => string | undefined;
     rev: () => number; stamp: (id: string) => PowerStamp | undefined; out: () => Pick<Outbox, "push"> | undefined;
   }) {}
 
   viewer(e: Body<"/goal/tv_evidence">, evidence: CameraInput["evidence"]) {
     if (!evidence || e.observed_ms < (this.lastFrame.get(e.device_id) ?? -Infinity)) return;
     this.lastFrame.set(e.device_id, e.observed_ms);
+    if (e.signal === "watching") this.watchedIn.set(e.device_id, this.o.videoRun?.(evidence));
     this.record(e.device_id, e.signal, e.signal === "viewer_present" ? "unknown" : "resident", evidence, e.rev);
   }
 
@@ -39,16 +42,26 @@ export class ManualTv {
     const {medium} = evidence;
     const before = this.priorPower.get(device);
     if (before && observed < before.observed) return;
-    this.priorPower.set(device, {power, medium, observed});
-    if (before?.power === power && before.medium === medium) return;
+    const run = this.o.videoRun?.(evidence);
+    const changed = before?.power !== power || before.medium !== medium || before.run !== run;
+    this.priorPower.set(device, {power, medium, observed, run, generation:(before?.generation ?? 0) + Number(changed)});
+    if (!changed) return;
     this.record(device, power === "on" ? "tv_on" : "tv_off", actor, evidence, this.o.rev());
+  }
+
+  recordedStamp(device: string): PowerStamp | undefined {
+    const seen = this.priorPower.get(device);
+    if (seen?.run && seen.run === this.o.videoRun?.())
+      return {power:seen.power,generation:seen.generation,command_id:null};
+    return undefined;
   }
 
   private record(device: string, signal: Signal, actor: Actor, evidence: ManualEvidence, rev: number) {
     const { learning } = this.o;
     const before = learning.cursor;
     const previous = learning.latest().runtime.decision;
-    const entry = learning.observe({ scene:evidence.ref, atMs: this.o.now(), signal, target: device, actor, evidence });
+    const run = this.o.videoRun?.(evidence);
+    const entry = learning.observe({ scene:evidence.ref, atMs: this.o.now(), signal, target: device, actor, evidence }, run);
     const decision = entry.runtime.decision;
     if (entry.seq <= before) return;
     if (this.issued && this.issued.device === device && (decision?.id !== this.issued.id || signal === "viewer_present" || signal === "watching" || signal === "tv_off")) {
@@ -57,19 +70,21 @@ export class ManualTv {
       this.issued = null;
     }
     if (!decision || decision.action !== "turn_off" || decision.target !== device || decision.id === previous?.id || this.issued) return;
-    const stamp = this.o.stamp(device);
-    const physical = this.priorPower.get(device);
-    if (!entry.live || signal !== "viewing_area_empty" || !liveManualMedium(evidence.medium) || stamp?.power !== "on" ||
-        !physical || physical.power !== "on" || !liveManualMedium(physical.medium) || !this.o.out()) return;
+    const stamp = run ? this.recordedStamp(device) : this.o.stamp(device);
+    const seen = this.priorPower.get(device);
+    const eligible = run ? entry.videoRun === run && this.watchedIn.get(device) === run :
+      entry.live && liveManualMedium(evidence.medium) && seen && liveManualMedium(seen.medium);
+    if (!eligible || signal !== "viewing_area_empty" || stamp?.power !== "on" || seen?.power !== "on" || !this.o.out()) return;
     if (!learning.claimDispatch(decision.id, this.o.now())) return;
-    this.issued = { id:decision.id, device, generation:stamp.generation };
+    this.issued = { id:decision.id, device, generation:stamp.generation, run };
     this.o.out()?.push("/brain/tv_intent", { op:"offer", source:"manual_fsm", kind:"tv_off", id:decision.id,
       rev, until_ms:this.o.now()+12_000, target_id:device, goal_id:null });
   }
 
   permits(job: HouseholdOffer, empty: boolean): boolean {
     if (job.kind !== "tv_off" || job.source !== "manual_fsm" || !empty || !this.issued || this.issued.id !== job.id || this.issued.device !== job.target_id || this.o.now() >= job.until_ms) return false;
-    const stamp = this.o.stamp(job.target_id);
+    if (this.issued.run !== this.o.videoRun?.()) return false;
+    const stamp = this.issued.run ? this.recordedStamp(job.target_id) : this.o.stamp(job.target_id);
     return stamp?.power === "on" && stamp.generation === this.issued.generation;
   }
 }
