@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
@@ -33,6 +33,27 @@ function captured(id:number, seq:number, observedMs:number, receivedMs:number, o
   return {...received,id,seq,from:"perception",to:"world",message:"장면 수신",topic:"/perception/scene",
     observed_ms:observedMs,received_ms:receivedMs,recording:{ref:original,offsetMs}};
 }
+
+it("keeps the empty seat in the monitor when the TV changes, then updates it when someone returns", async () => {
+  const entries = [observed(1, 1000, 1000, "viewing_area_empty"), observed(2, 2000, 2000, "tv_off")];
+  const returned = observed(3, 3000, 3000, "viewer_present");
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    new Response(JSON.stringify(url.includes("/bus?") ? { events: [] } :
+      { ...current, seq: entries.at(-1)!.seq, entries }))));
+  const hook = renderHook(({ connection }) => useManualSession(true, connection), { initialProps: { connection: 0 } });
+  await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));
+  const pane = render(<ManualSessionPane session={hook.result.current}/>);
+  const space = () => within(screen.getByRole("region", { name: "공간 상태" }));
+  expect(space().getByText("빈 시청 자리")).toBeVisible();
+  expect(space().getByText("TV 꺼짐")).toBeVisible();
+  entries.push(returned);
+  hook.rerender({ connection: 1 });
+  await waitFor(() => expect(hook.result.current.shown?.seq).toBe(3));
+  pane.rerender(<ManualSessionPane session={hook.result.current}/>);
+  expect(space().queryByText("빈 시청 자리")).toBeNull();
+  expect(space().getByText("시청 자리에 사람 있음")).toBeVisible();
+  expect(space().getByText("TV 꺼짐")).toBeVisible();
+});
 
 it("steps to the snapshot known at capture, preserving the later bus receipt and the live policy", async () => {
   const empty=observed(59,1795900595837,108020,"viewing_area_empty");

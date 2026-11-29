@@ -210,7 +210,9 @@ export function Dashboard() {
   // 서버에 다시 붙을 때(hello)마다 health를 다시 받는다: 서버를 다른 설정(기록 시간대 등)으로 다시 띄웠을 수 있다
   const [hellos, setHellos] = useState(0);
   const film = useMemo(() => new URLSearchParams(location.search).get("film"), []);
-  const manual = useManualSession(scene, hellos, film);
+  const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
+  const tvId = televisions.length === 1 ? televisions[0]!.id : null;
+  const manual = useManualSession(scene, hellos, film, tvId);
   const health = useHealth(hellos);
   const { checks, onMessage: toChecks } = useChecks();
   const { dash, seen, onMessage: toDash, } = useDash();
@@ -276,9 +278,8 @@ export function Dashboard() {
   const mobileUrl = useMobileUrl(hellos);
   const hub = useMemo(() => hubOf(health, online, mobileUrl), [health, online, mobileUrl]);
   const phone: PhoneSlot = health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
-  const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
   const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,projection:homeData.projection,
-    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId:televisions.length === 1 ? televisions[0]!.id : null,baked:kind === "three"} : undefined;
+    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three"} : undefined;
   const map = kind === "iframe"
     ? (
       <TwinStage>

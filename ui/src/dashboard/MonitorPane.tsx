@@ -6,6 +6,7 @@ import { Item, ItemContent, ItemTitle } from "../components/ui/item";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { Status, StatusIndicator } from "../components/ui/status";
 import { lastWhere } from "./manual-timeline";
+import type { RecordedEntity } from "./recorded-entities";
 import { WORDS } from "./words";
 
 const W = WORDS.manual;
@@ -23,6 +24,23 @@ export function StatePair({ person, robot, onOpen }: {
         ? <Button key={kind} type="button" variant="state" aria-haspopup="dialog" className="grid h-auto min-w-0 justify-stretch gap-2 whitespace-normal px-4 py-3 text-left" onClick={() => onOpen(kind)}>{label}{value}</Button>
         : <div key={kind} className="grid min-w-0 gap-2 px-4 py-3">{label}{value}</div>;
     })}</section>
+  </Item>;
+}
+
+export function SpaceState({ entities }: { entities: readonly RecordedEntity[] }) {
+  if (!entities.length) return null;
+  const seat = entities.find(e => "zone" in e.spot && e.spot.zone === "sofa_watch");
+  const ordered = seat ? [seat, ...entities.filter(e => e !== seat)] : entities;
+  const labels: Partial<Record<RecordedEntity["id"], string>> = W.spaceFields;
+  return <Item asChild variant="monitor" aria-label={W.space} className="block">
+    <section><h2>{W.space}</h2>
+      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-4 gap-y-3">
+        {ordered.map(e => <div key={e.id} data-space-entity={e.id} className="grid content-start gap-1">
+          <dt><small>{e === seat ? W.spaceFields.seat : labels[e.id] ?? W.spaceFields.object}</small></dt>
+          <dd className="font-bold">{e.label}</dd>
+        </div>)}
+      </dl>
+    </section>
   </Item>;
 }
 

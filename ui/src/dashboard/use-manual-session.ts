@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { api } from "../lib/api";
-import { deliveriesThrough, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
+import { deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
+import { recordedEntities } from "./recorded-entities";
 import { WORDS } from "./words";
 
 const BASE = "/api/manual-learning";
-export function useManualSession(enabled: boolean, connection: number, film: string | null = null) {
+export function useManualSession(enabled: boolean, connection: number, film: string | null = null, television: string | null = null) {
   const [latest, setLatest] = useState<ManualSnapshot | null>(null);
   const [past, setPast] = useState<ManualSnapshot | null>(null);
   const [events, setEvents] = useState<StoredNodeDelivery[]>([]);
@@ -93,6 +94,11 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const through = useMemo(() => deliveriesThrough(events, point), [events, point]);
   const stateDeliveries = useMemo(() => captureMs === undefined ? through
     : through.filter(e => e.seq <= seq && e.received_ms <= captureMs), [through, seq, captureMs]);
+  const space = useMemo(() => {
+    if (!latest) return null;
+    const clip = live ? null : filmClock({ latest, seekKey, point });
+    return recordedEntities({ entries: latest.entries, session: latest.session, seq }, stateDeliveries, clip, through, television);
+  }, [latest, live, seekKey, point, seq, stateDeliveries, through, television]);
   const next = points[index + 1];
   useEffect(() => {
     if (!playing || clock.current.started === null) return;
@@ -149,6 +155,6 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     } catch { setError(WORDS.manual.reflectError); }
     finally { busy.current = false; setSending(false); }
   }, [latest, live]);
-  return { latest, shown, seq, point, through, stateDeliveries, videoClock, index, count: points.length, live, playing, sending, error,
+  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, index, count: points.length, live, playing, sending, error,
     reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }
