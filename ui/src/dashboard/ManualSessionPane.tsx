@@ -46,7 +46,8 @@ function NodeBus({ event }: { event?: StoredNodeDelivery }) {
 }
 
 function evidenceLabel(o: ManualObservation) {
-  return `${o.scene} · ${W.signals[o.signal]} · ${W.source[o.evidence.medium]} · ${(o.evidence.offsetMs/1000).toFixed(2)}s`;
+  const signal = o.signal === "cup_carried" ? W.actors[o.actor]+" · "+W.signals[o.signal] : W.signals[o.signal];
+  return `${o.scene} · ${signal} · ${W.source[o.evidence.medium]} · ${(o.evidence.offsetMs/1000).toFixed(2)}s`;
 }
 
 function StateDetails({ snap, graph = true }: { snap: ManualSnapshot; graph?: boolean }) {

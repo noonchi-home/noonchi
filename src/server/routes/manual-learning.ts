@@ -9,7 +9,8 @@ const observation = z.strictObject({
   atMs: integer, scene: id, actor: z.enum(["resident","performer","agent","device","unknown"]), signal: z.enum(MANUAL_SIGNALS),
   target: id, timerId: z.string().max(2048).optional(),
   evidence: z.strictObject({ ref: id, offsetMs: integer, medium: z.enum(["phone","device","video","external","simulated","clock"]) }),
-}).refine(o => o.signal === "timeout" ? !!o.timerId && o.evidence.medium === "clock" : o.timerId === undefined);
+}).refine(o => o.signal === "timeout" ? !!o.timerId && o.evidence.medium === "clock" : o.timerId === undefined)
+  .refine(o => o.signal !== "cup_carried" || o.actor === "resident" || o.actor === "performer" || o.actor === "agent");
 const request = z.strictObject({ requestId: id, expectedSeq: integer });
 const restore = request.extend({ versions: z.strictObject({ fsm: integer, policy: integer }) });
 

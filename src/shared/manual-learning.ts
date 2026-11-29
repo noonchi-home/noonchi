@@ -2,7 +2,7 @@ import type { ManualAction, ManualEvidence, ManualSignal, ManualState } from "..
 
 export const MANUAL_SIGNALS = [
   "watching", "viewer_left", "viewing_area_empty", "viewer_present", "tv_on", "tv_off",
-  "drinking", "cup_left", "cup_on_table", "cup_carried_by_resident", "cup_reused", "cup_missing_on_return", "cup_in_sink",
+  "drinking", "cup_left", "cup_on_table", "cup_carried", "cup_carried_by_resident", "cup_reused", "cup_missing_on_return", "cup_in_sink",
   "cup_empty", "cup_contains_drink", "cup_contents_unknown", "drink_finished", "timeout",
 ] as const satisfies readonly ManualSignal[];
 export const MANUAL_ACTIONS = [

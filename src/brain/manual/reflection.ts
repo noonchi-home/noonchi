@@ -28,7 +28,8 @@ const is = (signal: ManualSignal, actor?: ManualObservation["actor"]) =>
   (o: ManualObservation) => o.signal === signal && (!actor || o.actor === actor);
 const personalTv = (e: Episode) => after(e.rows, is("watching", "resident"), is("viewer_left", "resident"), is("tv_off", "resident"));
 const personalCup = (e: Episode) => after(e.rows, is("drinking", "resident"), is("cup_left", "resident"), is("cup_in_sink", "resident"));
-const carriedCup = (e: Episode) => after(e.rows, is("drinking", "resident"), is("cup_carried_by_resident", "resident"), is("cup_in_sink", "resident"));
+const carriedCup = (e: Episode) => after(e.rows, is("drinking", "resident"),
+  o => o.actor === "resident" && (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried"), is("cup_in_sink", "resident"));
 const premature = (e: Episode) => after(e.rows, is("cup_left", "resident"), is("cup_in_sink", "performer"), is("cup_missing_on_return", "resident"));
 const reuse = (e: Episode) => after(e.rows, is("cup_left", "resident"), is("cup_reused", "resident"));
 function observedWait(cases: Episode[], start: ManualSignal, finish: ManualSignal): number | null {

@@ -23,6 +23,16 @@ const entries=[
 ];
 const snapshot={session:"one",entries,seq:6};
 const frame=(seconds:number,events:StoredNodeDelivery[]=[]) => recordedEntities(snapshot,events,{url,seconds});
+it("shows the carrier between the last observed table position and arrival at the sink",()=>{
+  const steps = [entry(1,100,"cup_on_table","unknown","cup"),entry(2,200,"cup_carried","performer","cup"),entry(3,300,"cup_in_sink","performer","cup")];
+  const at = (seconds:number) => recordedEntities({session:"one",entries:steps,seq:3},[],{url,seconds}).entities;
+  expect(at(.19).find(e=>e.id==="cup")?.spot).toEqual({object:"table"});
+  expect(at(.20).find(e=>e.id==="cup")).toMatchObject({label:"컵 · 시연자 운반 중",spot:undefined});
+  expect(at(.25).find(e=>e.id==="cup-last-place")).toMatchObject({label:"컵 마지막 확인 위치 · 식탁",spot:{object:"table"}});
+  expect(at(.25).find(e=>e.id==="performer")?.label).toBe("시연자 · 컵을 들고 이동");
+  expect(at(.30).find(e=>e.id==="cup")?.spot).toEqual({object:"sink"});
+  expect(at(.30).some(e=>e.id==="cup-last-place")).toBe(false);
+});
 it("places the viewer in the observed zone, then leaves the empty seat and the performer's earlier cup placement on the map",()=>{
   const seated=frame(.12).entities;
   expect(seated.find(e=>e.id==="resident")?.spot).toEqual({zone:"sofa_watch"});
