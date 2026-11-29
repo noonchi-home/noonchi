@@ -1,13 +1,14 @@
 import { Coffee, MapPin, Monitor, UserRound, UsersRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { Status } from "../components/ui/status";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
-import { livedOf, toScreen, wholeOf, wideCamera } from "./camera";
+import { atLeast, boundsOf, livedOf, MIN_FOCUS, toScreen, wholeOf, wideCamera } from "./camera";
+import { CAMERA_MS, useReducedMotionNow } from "./motion";
 import type { HomeIndex } from "./home";
 import type { SessionController } from "./ManualSessionPane";
-import type { RecordedEntity } from "./recorded-entities";
+import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 
 export interface RecordedLayout {
   home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
@@ -17,7 +18,7 @@ const symbols: Partial<Record<RecordedEntity["id"], typeof MapPin>> = {
 };
 const zero = {top:6, right:16, bottom:6, left:16};
 
-function entityPoint(entity: RecordedEntity, layout: RecordedLayout, projection: OrthoCamera) {
+function entityPoint(entity: RecordedLocation, layout: RecordedLayout, projection: OrthoCamera) {
   const spot = entity.spot;
   if ("position" in spot) return planToPixel(projection,spot.position,spot.height);
   if ("zone" in spot) {
@@ -34,14 +35,26 @@ function entityPoint(entity: RecordedEntity, layout: RecordedLayout, projection:
 }
 
 type Box = {width:number;height:number};
-function Markers({entities,layout,cam,box}: {entities:RecordedEntity[];layout:RecordedLayout;cam:MapCamera;box:Box}) {
+export function observedFocus(locations: RecordedLocation[], layout: RecordedLayout) {
+  const points = locations.map(location => entityPoint(location, layout, layout.projection))
+    .filter(p => p !== null);
+  return atLeast(boundsOf(points), MIN_FOCUS);
+}
+
+function Markers({entities,layout,cam,box,engine}: {entities:RecordedEntity[];layout:RecordedLayout;cam:MapCamera;box:Box;engine:TwinEngine|null}) {
+  const [drawn,setDrawn] = useState<MapCamera|null>(null);
+  useLayoutEffect(() => {
+    setDrawn(engine?.current() ?? null);
+    return engine?.onView(setDrawn);
+  }, [engine]);
+  const view = engine && drawn ? drawn : cam;
   const projection = layout.projection;
   if (!box.width || !box.height) return null;
   const pins: {entities:RecordedEntity[]; x:number; y:number; left:boolean; tagY:number}[] = [];
   for (const entity of entities) {
     const p = entityPoint(entity,layout,projection);
     if (!p) continue;
-    const {x,y} = toScreen(cam,box,p);
+    const {x,y} = toScreen(view,box,p);
     if (x < 0 || x > box.width || y < 0 || y > box.height) continue;
     const at = pins.find(pin => pin.x === x && pin.y === y);
     if (at) at.entities.push(entity);
@@ -78,9 +91,9 @@ function Markers({entities,layout,cam,box}: {entities:RecordedEntity[];layout:Re
   </div>;
 }
 
-export function LiveManualEvidence({session,layout,cam,box}: {session:SessionController;layout:RecordedLayout;cam:MapCamera;box:Box}) {
+export function LiveManualEvidence({session,layout,cam,box,engine}: {session:SessionController;layout:RecordedLayout;cam:MapCamera;box:Box;engine:TwinEngine|null}) {
   const frame = session.space;
-  return frame && <Markers entities={frame.entities} layout={layout} cam={cam} box={box}/>;
+  return frame && <Markers entities={frame.entities} layout={layout} cam={cam} box={box} engine={engine}/>;
 }
 
 export function RecordedHome({session,layout}: {session:SessionController;layout?:RecordedLayout}) {
@@ -90,7 +103,9 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const matching = layout && layout.home === session.latest?.home ? layout : null;
   const frame = session.space;
   const projection = matching?.projection;
-  const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
+  const focus = frame && matching ? observedFocus(frame.focus, matching) : null;
+  const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
+  const reducedMotion = useReducedMotionNow();
   const camera = frame?.camera;
   useEffect(() => {
     engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null);
@@ -108,11 +123,11 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   return <section aria-label="집 평면도" className="flex h-full min-h-0 flex-col">
     <div ref={area} className="relative min-h-0 flex-1 overflow-hidden">
       {matching && projection && cam && <>
-        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} moveMs={0} onEngine={setEngine}/>}
+        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} moveMs={reducedMotion || !session.playing ? 0 : CAMERA_MS} onEngine={setEngine}/>}
         {!engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
-        {frame && <Markers entities={frame.entities} layout={matching} cam={cam} box={box}/>}
+        {frame && <Markers entities={frame.entities} layout={matching} cam={cam} box={box} engine={engine}/>}
       </>}
     </div>
   </section>;

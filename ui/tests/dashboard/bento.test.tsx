@@ -56,18 +56,18 @@ describe("장면 중심 대시보드", () => {
     expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);
   });
 
-  it.each([[1440, 900], [1366, 768]])("%d×%d: 들어온 영상이 2400×1080이면 Vision 칸 높이가 영상 비율이고 트윈이 그 아래 남은 높이를 다 쓴다", (width, height) => {
+  it.each([[1440, 900], [1366, 768]])("%d×%d: 가로 영상이 들어와도 트윈이 왼쪽 열에서 더 큰 칸이다", (width, height) => {
     size(width, height);
     render(<DashboardScreen {...scene({ phone: { kind: "image", src: "/eye.jpg", width: 2400, height: 1080 } })} />);
     const phone = box("Vision"), twin = box("Digital Twin");
-    expect(Math.abs(phone.h - (phone.w * 1080) / 2400)).toBeLessThanOrEqual(1);
+    expect(phone.h).toBeLessThanOrEqual(Math.round((phone.w * 1080) / 2400));
+    expect(twin.h).toBeGreaterThan(phone.h);
     expect(twin.y).toBe(phone.y + phone.h + 16);
     expect(twin.y + twin.h).toBe(height - 16);
   });
 
-  // 2026-11-25 사용자 확인 배치 시안(work/dashboard-sketch/layout.html): 왼쪽 열 55%, Vision 16:9 위·트윈 아래, 오른쪽 Agent Trace 전체 높이, 여백·칸 사이 16
   it.each([[1280, 720], [1440, 900], [1920, 1080]])(
-    "%d×%d: 왼쪽 열에 Vision(16:9) 위·트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",
+    "%d×%d: 왼쪽 열에 Vision 위·큰 트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",
     (width, height) => {
       size(width, height);
       const mounted = render(<DashboardScreen {...scene()} />);
@@ -75,8 +75,8 @@ describe("장면 중심 대시보드", () => {
       expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(names);
       expect([twin.x, twin.w]).toEqual([phone.x, phone.w]);
       expect(twin.y).toBe(phone.y + phone.h + 16);
-      expect(Math.abs(phone.h - (phone.w * 9) / 16)).toBeLessThanOrEqual(1);
-      expect(phone.w / (phone.w + trace.w)).toBeCloseTo(0.55, 2);
+      expect(twin.h / (twin.h + phone.h)).toBeGreaterThanOrEqual(0.6);
+      expect(phone.w / (phone.w + trace.w)).toBeCloseTo(0.62, 2);
       expect(trace.x).toBe(phone.x + phone.w + 16);
       expect(trace.y).toBe(phone.y);
       expect(trace.y + trace.h).toBe(twin.y + twin.h);
@@ -89,23 +89,23 @@ describe("장면 중심 대시보드", () => {
     },
   );
 
-  it("1920×1080은 배치 시안 자리 그대로다", () => {
+  it("1920×1080에서 트윈이 Vision보다 넓은 면적을 쓴다", () => {
     size(1920, 1080);
     render(<DashboardScreen {...scene()} />);
     expect(names.map(box)).toEqual([
-      { x: 16, y: 16, w: 1030, h: 579 }, { x: 16, y: 611, w: 1030, h: 453 }, { x: 1062, y: 16, w: 842, h: 1048 },
+      { x: 16, y: 16, w: 1161, h: 412 }, { x: 16, y: 444, w: 1161, h: 620 }, { x: 1193, y: 16, w: 711, h: 1048 },
     ]);
   });
 
   it.each([[1280, 720, 1280, 720], [1440, 900, 720, 1280], [1920, 1080, 405, 720]])(
-    "%d×%d에서 %d×%d 영상이 와도 Vision 칸은 16:9 그대로다(영상은 칸 안에 맞춘다)",
+    "%d×%d에서 %d×%d 영상이 와도 영상이 트윈의 공간을 차지하지 않는다",
     (width, height, fw, fh) => {
       size(width, height);
       const mounted = render(<DashboardScreen {...scene()} />);
       const before = box("Vision");
       mounted.rerender(<DashboardScreen {...scene({ phone: { kind: "image", src: "/sample.png", width: fw, height: fh } })} />);
       expect(box("Vision")).toEqual(before);
-      expect(Math.abs(before.h - (before.w * 9) / 16)).toBeLessThanOrEqual(1);
+      expect(box("Digital Twin").h).toBeGreaterThan(before.h);
     },
   );
 

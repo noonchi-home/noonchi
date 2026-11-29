@@ -43,6 +43,30 @@ it("places the viewer in the observed zone, then leaves the empty seat and cup o
   expect(frame(.299).power?.value).toBe("on");
   expect(frame(.3).power?.value).toBe("off");
 });
+
+it("frames the current activity while older confirmed facts remain in the monitor", () => {
+  const rows = [
+    entry(1, 100, "cup_on_table", "unknown", "cup"),
+    entry(2, 200, "watching", "resident"),
+    entry(3, 300, "cup_empty", "unknown", "cup"),
+    entry(4, 400, "cup_carried", "performer", "cup"),
+    entry(5, 500, "cup_in_sink", "performer", "cup"),
+    entry(6, 600, "viewing_area_empty", "unknown"),
+    entry(7, 700, "tv_off", "unknown"),
+  ];
+  const at = (seconds: number) => recordedEntities({session:"one",seq:7,entries:rows}, [], {url,seconds});
+  const spots = (seconds: number) => at(seconds).focus.map(e => e.spot);
+  const tvAndSeat = [{zone:"sofa_watch"}, {object:"tv"}];
+  expect(spots(.09)).toEqual([]);
+  expect(spots(.15)).toEqual([{object:"table"}]);
+  expect(spots(.25)).toEqual(tvAndSeat);
+  expect(spots(.35)).toEqual([{object:"table"}]);
+  expect(spots(.45)).toEqual([{object:"table"}]);
+  expect(spots(.55)).toEqual([{object:"sink"}]);
+  expect(spots(.65)).toEqual(tvAndSeat);
+  expect(spots(.75)).toEqual(tvAndSeat);
+  expect(at(.75).entities.find(e => e.id === "cup")?.spot).toEqual({object:"sink"});
+});
 it("replays frame-tagged world and camera samples in media order, keeping other recordings and future frames out",()=>{
   const camera=row(1,{camera:pose,camera_source:"video"});
   const world=row(2,{topic:"/world/state",spatial:{person:{visible:true,position:[2,3],room_label:"거실"},objects:[]}});

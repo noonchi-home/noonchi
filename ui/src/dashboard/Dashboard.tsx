@@ -14,7 +14,7 @@ import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
-import { LiveManualEvidence, type RecordedLayout } from "./RecordedHome";
+import { LiveManualEvidence, observedFocus, type RecordedLayout } from "./RecordedHome";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { useManualSession } from "./use-manual-session";
@@ -156,7 +156,9 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   const roomSets = useMemo(() => (moment ? momentRooms : frame?.plan && homeData ? roomSetsOf(frame.plan, homeData.index) : []), [moment, momentRooms, frame?.plan, homeData]);
   // 집 전체(모든 방)는 가장 먼 보기다
   const whole = useMemo(() => (homeData ? wholeOf(homeData.index.shapes) : null), [homeData]);
-  const focus = moment ? moment.focus : frame && homeData ? activityFocus(frame, homeData.index.shapes) : null;
+  const observation = manual?.live && manual.space && recordedLayout && !frame?.plan && !frame?.planned.goal
+    ? observedFocus(manual.space.focus, recordedLayout) : null;
+  const focus = moment ? moment.focus : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
   // 트윈에 그린 트레이스 줄과 그 색을 트레이스 칸에 알린다
   const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
   useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
@@ -192,7 +194,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
           devices={devices} objects={homeData.names} moveMs={moveMs} blocked={blocked} avoid={AVOID}
         />
       )}
-      {manual?.live && recordedLayout && cam && <LiveManualEvidence session={manual} layout={recordedLayout} cam={cam} box={size}/>}
+      {manual?.live && recordedLayout && cam && <LiveManualEvidence session={manual} layout={recordedLayout} cam={cam} box={size} engine={engine}/>}
     </section>
   );
 }

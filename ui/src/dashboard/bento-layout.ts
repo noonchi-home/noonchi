@@ -4,26 +4,25 @@ import { pageLayout, WIDE, type PageLayout, type Rect } from "./layout";
 import type { MascotImage } from "../lib/mascot-image";
 import type { BoxSize } from "./fit";
 
-/** 기본 라이브 보기 여백·칸 사이(px)와 왼쪽 열 몫(배치 시안 work/dashboard-sketch/layout.html, 2026-11-25 사용자 확인). */
-export const SCENE = { pad: 16, gap: 16, left: 0.55, stackBelow: 720, twinMin: 160 } as const;
+export const SCENE = { pad: 16, gap: 16, left: 0.62, monitorMin: 304, visionMaxShare: 0.4, stackBelow: 720 } as const;
 
 /**
- * 기본 라이브 보기(세 칸): 왼쪽 열(여백 안 너비에서 칸 사이를 뺀 몫의 55%)에 Vision 위·트윈 아래,
- * 오른쪽에 Agent Trace를 화면 높이 전체로 둔다. 16:9보다 납작한 영상(폰 가로 영상, aspect = 가로/세로)이면 Vision 칸 높이를 그 비율로 줄여
- * 영상이 빈 띠 없이 꽉 차고 트윈이 남은 높이를 다 쓴다(트윈은 twinMin 이상). 모르거나 16:9보다 세로가 긴 영상이면 16:9이다(영상은 칸 안에 맞춘다).
- * 여백 안 너비가 720px 미만이면 Vision → 트윈 → Agent Trace를 세로로 쌓는다. 화면에 설정 단추는 없다(설정 창은 Ctrl+1).
+ * 넓은 화면은 왼쪽 열 높이의 60% 이상을 트윈에 준다. 영상은 원래 비율로 Vision 안에 맞춘다.
+ * 좁은 화면은 Vision, 트윈, 모니터를 차례대로 쌓는다.
  */
 export function sceneLayout(view: BoxSize, mascot: MascotImage, aspect = 16 / 9): PageLayout & { trace: Rect } {
   const base = pageLayout(view, mascot);
   const { pad, gap } = SCENE;
   const width = Math.max(0, view.width - 2 * pad);
   const stacked = width < SCENE.stackBelow;
-  const left = stacked ? width : Math.round((width - gap) * SCENE.left);
+  const columnsWidth = width - gap;
+  const left = stacked ? width : Math.min(Math.round(columnsWidth * SCENE.left), columnsWidth - SCENE.monitorMin);
+  const mediaHeight = Math.max(0, view.height - 2 * pad - gap);
   const fit = Math.round(left / Math.max(aspect > 0 ? aspect : 16 / 9, 16 / 9));
-  const video: Rect = { left: pad, top: pad, width: left, height: stacked ? fit : Math.max(0, Math.min(fit, view.height - 2 * pad - gap - SCENE.twinMin)) };
+  const video: Rect = { left: pad, top: pad, width: left, height: stacked ? fit : Math.min(fit, Math.floor(mediaHeight * SCENE.visionMaxShare)) };
   const twinTop = video.top + video.height + gap;
   const twin: Rect = stacked
-    ? { left: pad, top: twinTop, width, height: Math.max(240, Math.round(width * 0.78)) }
+    ? { left: pad, top: twinTop, width, height: Math.max(240, Math.round(width * 0.9), Math.min(460, Math.round(mediaHeight / 2))) }
     : { left: pad, top: twinTop, width: left, height: Math.max(0, view.height - pad - twinTop) };
   const trace: Rect = stacked
     ? { left: pad, top: twin.top + twin.height + gap, width, height: 480 }

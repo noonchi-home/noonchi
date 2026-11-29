@@ -11,6 +11,7 @@ export type RecordedEntity = {
   label: string;
   spot: RecordedSpot;
 };
+export type RecordedLocation = Pick<RecordedEntity, "id" | "spot">;
 export interface FilmClock { url: string; seconds: number }
 
 const refOf = (ref: string) => ref.replace(/^sha256:/, "");
@@ -102,5 +103,19 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
     entities.push({id:"robot",label:robot?.robot_state ? "로봇 · "+WORDS.system.robot[robot.robot_state] : "로봇",
       spot:{position:camera.position,height:camera.height_m}});
   }
-  return {entities,camera,power:tv};
+  const activity = lastWhere(observations, o => o.signal !== "timeout");
+  const focus: RecordedLocation[] = [];
+  if ((activity && (activity === seat || activity === power)) ||
+      (device && (!activity || (device.observed_ms ?? device.received_ms) > activity.atMs))) {
+    focus.push({id:"seat",spot:{zone:"sofa_watch"}});
+    if (televisionId) focus.push({id:"tv",spot:{object:televisionId}});
+  } else {
+    const cup = entities.find(e => e.id === "cup" || e.id === "cup-last-place");
+    if (cup) focus.push(cup);
+  }
+  if (!focus.length) {
+    const person = lastWhere(matched, e => !!e.spatial?.person.visible && !!e.spatial.person.position && !!e.spatial.person.room_label)?.spatial?.person;
+    if (person?.position) focus.push({id:"detection",spot:{position:person.position}});
+  }
+  return {entities,camera,power:tv,focus};
 }
