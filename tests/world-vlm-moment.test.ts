@@ -47,6 +47,7 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
   it("따름도 연다(「따름」)", () => {
     const w = filled();
     expect(again(answer(w, 10000, [["v1", "poured"]]))).toEqual(["컵 cup_1 따름 · 내용물 다시 확인"]);
+    expect(w.view(10000).objects.find(o => o.id === "cup_1")).toMatchObject({last_use:{kind:"poured",from_ms:2000,at_ms:10000}});
   });
 
   it("사람의 마시는 중은 VLM 장면 사실로 그대로 나오고, 그것만으로는 내용물을 다시 열지 않는다", () => {
