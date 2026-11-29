@@ -2,16 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { api } from "../lib/api";
-import { deliveriesThrough, historyAt, sessionTimeline, START } from "./manual-timeline";
+import { deliveriesThrough, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
 import { WORDS } from "./words";
 
 const BASE = "/api/manual-learning";
-export function useManualSession(enabled: boolean, connection: number) {
+export function useManualSession(enabled: boolean, connection: number, film: string | null = null) {
   const [latest, setLatest] = useState<ManualSnapshot | null>(null);
   const [past, setPast] = useState<ManualSnapshot | null>(null);
   const [events, setEvents] = useState<StoredNodeDelivery[]>([]);
   const [key, setKey] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [take, setTake] = useState<{ session: string; film: string; segment: string } | null>(null);
   const [seekKey, setSeekKey] = useState<string | null>(null);
   const clock = useRef<{offset:number; started:number|null}>({offset:0,started:null});
   const videoClock = useRef<HTMLVideoElement>(null);
@@ -58,13 +59,25 @@ export function useManualSession(enabled: boolean, connection: number) {
     if (enabled) void poll();
     return () => { active = false; clearTimeout(timer); };
   }, [enabled, connection, refresh]);
-  const points = useMemo(() => sessionTimeline(latest?.entries ?? [], events), [latest, events]);
-  const index = key === null ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key));
+  const session = latest?.session;
+  const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events), [latest, events]);
+  const pinned = take && take.session === session && take.film === film ? take.segment : undefined;
+  const points = useMemo(() => film === null ? timeline : filmSegment(timeline, film, pinned), [timeline, film, pinned]);
+  const first = points[0];
+  useEffect(() => {
+    if (film === null || !session || !first?.segment || pinned) return;
+    setTake({ session, film, segment: first.segment });
+    clock.current = { offset: first.timeMs ?? 0, started: performance.now() };
+    setKey(first.key);
+    setSeekKey(null);
+    setPlaying(true);
+  }, [session, film, first, pinned]);
+  const live = key === null && film === null;
+  const index = live ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key));
   const point = points[index] ?? START;
   const latestSeq = latest?.seq;
-  const session = latest?.session;
-  const {seq, captureMs} = useMemo(() => key === null ? {seq:point.seq,captureMs:undefined}
-    : historyAt(latest?.entries ?? [],point,seekKey === point.key), [key, latest, point, seekKey]);
+  const {seq, captureMs} = useMemo(() => live ? {seq:point.seq,captureMs:undefined}
+    : historyAt(latest?.entries ?? [],point,seekKey === point.key), [live, latest, point, seekKey]);
   useEffect(() => {
     let active = true;
     if (session && seq !== latestSeq) {
@@ -123,7 +136,7 @@ export function useManualSession(enabled: boolean, connection: number) {
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
   const reflect = useCallback(async () => {
-    if (!latest || key !== null || busy.current) return;
+    if (!latest || !live || busy.current) return;
     busy.current = true; setSending(true); setError("");
     if (request.current?.session !== latest.session || request.current.seq !== latest.seq) {
       const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8,"0")).join("");
@@ -135,7 +148,7 @@ export function useManualSession(enabled: boolean, connection: number) {
       setRefresh(n => n + 1);
     } catch { setError(WORDS.manual.reflectError); }
     finally { busy.current = false; setSending(false); }
-  }, [latest, key]);
-  return { latest, shown, seq, point, through, stateDeliveries, videoClock, index, count: points.length, live: key === null, playing, sending, error,
+  }, [latest, live]);
+  return { latest, shown, seq, point, through, stateDeliveries, videoClock, index, count: points.length, live, playing, sending, error,
     reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

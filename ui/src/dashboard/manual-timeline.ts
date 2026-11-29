@@ -13,6 +13,13 @@ export function lastWhere<T>(rows: readonly T[], matches: (row: T) => boolean) {
   return undefined;
 }
 
+/** Select one continuous pass so a monitor never jumps to another take. */
+export function filmSegment(points: SessionPoint[], film: string, pinned?: string) {
+  const segment = pinned ?? lastWhere(points, point => !!point.segment && !!point.playback &&
+    (film === "latest" || point.playback.url === "/api/manual-learning/video/" + film + ".mp4"))?.segment;
+  return segment ? points.filter(point => point.segment === segment) : [];
+}
+
 export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelivery[]): SessionPoint[] {
   const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,recording:entryRecording(e),scene:e.observation?.scene}));
   for (const e of events) {
