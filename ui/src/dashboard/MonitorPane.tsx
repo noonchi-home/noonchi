@@ -37,7 +37,7 @@ export function SpaceState({ entities }: { entities: readonly RecordedEntity[] }
       <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-4 gap-y-3">
         {ordered.map(e => <div key={e.id} data-space-entity={e.id} className="grid content-start gap-1">
           <dt><small>{e === seat ? W.spaceFields.seat : labels[e.id] ?? W.spaceFields.object}</small></dt>
-          <dd className="font-bold">{e.label}</dd>
+          <dd><strong>{e.label}</strong></dd>
         </div>)}
       </dl>
     </section>

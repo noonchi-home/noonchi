@@ -21,7 +21,7 @@ import type { StartStore } from "../../phone/index.js";
 import type { Agent, Policy } from "../../agent/index.js";
 import type { HubKind, MatterTransport, StartHubOptions } from "../hubFactory.js";
 import { prepareAct, startAct, startLooker, startPlans } from "./act.js";
-import { captionOf } from "../../act/prompts.js";
+import { captionOf } from "../../act/index.js";
 import { startAgent, watchFocus } from "./agent.js";
 import { homeSafety } from "./machines.js";
 import { preparePhone, startPhone } from "./phone.js";
