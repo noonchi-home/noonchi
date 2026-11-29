@@ -157,10 +157,10 @@ describe("수동 자기반성 세션", () => {
     } finally { store.close(); }
   });
 
-  it("마신 컵을 직접 들고 간 기록과 식탁에 남기고 떠난 기록을 구별한다", () => {
+  it.each(["cup_carried_by_resident","cup_carried"] as const)("마신 컵을 직접 들고 간 기록(%s)과 식탁에 남기고 떠난 기록을 구별한다", carried => {
     const store = new ManualLearning(":memory:", "carry", "home");
     try {
-      const observations = ["drinking","cup_on_table","cup_carried_by_resident","cup_in_sink"] as const;
+      const observations = ["drinking","cup_on_table",carried,"cup_in_sink"] as const;
       for (const [atMs, signal] of observations.entries()) store.observe({atMs,signal,target:"cup",actor:"resident",scene:"kitchen",evidence:{ref:"recording",offsetMs:atMs,medium:"external"}});
       const learned = store.reflect("reflect", store.cursor, 20);
       expect(learned.versions).toEqual({fsm:1,policy:0});
@@ -168,6 +168,22 @@ describe("수동 자기반성 세션", () => {
       expect(learned.reflection?.comparisons[0]?.scores.missedHelp).toBe(0);
       expect(learned.reflection?.comparisons[2]?.unrecognizedPersonalCleanup).toBe(0);
     } finally { store.close(); }
+  });
+
+  it.each(["performer","agent"] as const)("다른 주체(%s)가 든 컵은 식탁에서 지우고 개인의 정리 습관으로 학습하지 않는다", carrier => {
+    const store = new ManualLearning(":memory:", "transit", "home");
+    const record = (atMs:number, signal:ManualSignal, actor:ManualObservation["actor"]) =>
+      store.observe({atMs,signal,actor,target:"cup",scene:"kitchen",evidence:{ref:"recording",offsetMs:atMs,medium:"external"}});
+    try {
+      record(1,"drinking","resident");
+      record(2,"cup_on_table","unknown");
+      record(3,"cup_left","resident");
+      const inHand = record(4,"cup_carried",carrier);
+      expect(inHand.runtime.cup).toMatchObject({onTable:false,left:false,pending:false,sent:false});
+      expect(inHand.runtime.decision?.action).toBe("wait");
+      record(5,"cup_in_sink",carrier);
+      expect(store.reflect("reflect",store.cursor,6).versions).toEqual({fsm:0,policy:0});
+    } finally {store.close();}
   });
 
   it("폰 안내·응답을 소유한 계획에 멱등 기록하고 컵 운반 결과는 따로 기다린다", () => {

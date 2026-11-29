@@ -65,7 +65,11 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (o.signal === "cup_contains_drink") cup.contents = "drink";
     if (o.signal === "cup_contents_unknown") cup.contents = "unknown";
     if (o.signal === "cup_left" && !cup.left) { cup.left = true; cup.leftEvidence = evidenceId; }
-    if (o.signal === "cup_carried_by_resident") { cup.onTable = false; cup.left = false; cup.pending = false; r.timer = null; }
+    if (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried") {
+      cup.onTable = false; cup.left = false; cup.pending = false;
+      delete cup.leftEvidence;
+      if (r.timer?.target === cup.id) r.timer = null;
+    }
     if (o.signal === "cup_in_sink") { cup.onTable = false; cup.pending = false; cup.sent = true; }
     if (o.signal === "cup_reused" || (o.signal === "drinking" && cup.left)) {
       const newUse = cup.left || cup.sent;
@@ -80,7 +84,7 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
   const isCupSignal = o.signal.startsWith("cup_") || o.signal === "drink_finished";
   const watching = o.signal === "watching" && r.tv?.power === "on";
   const validTarget = (!isCupSignal || cup?.id === o.target) && (o.signal !== "watching" || watching)
-    && (o.signal !== "cup_in_sink" || o.actor === "resident")
+    && ((o.signal !== "cup_in_sink" && o.signal !== "cup_carried") || o.actor === "resident")
     && (o.signal !== "viewing_area_empty" || (r.tv?.left && r.tv.viewers === "empty"));
   const edge = validTarget ? fsm.edges.find(e => e.from === r.current && e.signals.includes(o.signal)) : undefined;
   if (edge) {

@@ -10,9 +10,7 @@ export type RecordedEntity = { id: string; label: string; spot?: RecordedSpot; d
 export interface FilmClock { url: string; seconds: number }
 
 const refOf = (ref: string) => ref.replace(/^sha256:/, "");
-const actorLabel: Record<ManualObservation["actor"],string> = {
-  resident: "사용자", performer: "시연자", agent: "로봇", device: "기기", unknown: "조작자 미확인",
-};
+const actorLabel = W.actors;
 function placeOf(signal: ManualObservation["signal"]): RecordedSpot | undefined {
   switch (signal) {
     case "watching": case "viewer_present": case "viewer_left": case "viewing_area_empty": return {zone:"sofa_watch"};
@@ -50,7 +48,7 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
   const robot = lastWhere(timeline,e => e.robot_state !== undefined);
   const seat = lastWhere(observations, o => ["watching","viewer_left","viewing_area_empty","viewer_present"].includes(o.signal));
   const power = lastWhere(observations, o => o.signal === "tv_on" || o.signal === "tv_off");
-  const cupPlace = lastWhere(observations, o => ["cup_on_table","cup_in_sink","cup_carried_by_resident","cup_missing_on_return","drinking","cup_reused"].includes(o.signal));
+  const cupPlace = lastWhere(observations, o => ["cup_on_table","cup_in_sink","cup_carried","cup_carried_by_resident","cup_missing_on_return","drinking","cup_reused"].includes(o.signal));
   const contents = lastWhere(observations,o => o.target === cupPlace?.target && ["cup_empty","cup_contents_unknown","cup_contains_drink"].includes(o.signal));
   const resident = lastWhere(observations, o => o.actor === "resident");
   const performer = lastWhere(observations, o => o.actor === "performer");
@@ -81,11 +79,15 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
   }
   if (cupPlace) {
     const places: Partial<Record<ManualObservation["signal"],string>> = {
-      cup_in_sink:"싱크대", cup_on_table:"식탁", cup_carried_by_resident:"사용자가 운반", cup_missing_on_return:"식탁에 없음",
+      cup_in_sink:"싱크대", cup_on_table:"식탁", cup_carried:actorLabel[cupPlace.actor]+" 운반 중", cup_carried_by_resident:"사용자 운반 중", cup_missing_on_return:"식탁에 없음",
       drinking:"사용 중", cup_reused:"재사용 중",
     };
     entities.push({id:"cup",label:"컵 · "+places[cupPlace.signal],spot:placeOf(cupPlace.signal),
       detail:contents ? W.signals[contents.signal] : undefined});
+    if (cupPlace.signal === "cup_carried" || cupPlace.signal === "cup_carried_by_resident") {
+      const prior = lastWhere(observations,o => o.target === cupPlace.target && (o.signal === "cup_on_table" || o.signal === "cup_in_sink"));
+      if (prior) entities.push({id:"cup-last-place",label:"컵 마지막 확인 위치 · "+places[prior.signal],spot:placeOf(prior.signal)});
+    }
   }
   if (performer) entities.push({id:"performer",label:"시연자 · "+W.signals[performer.signal],spot:placeOf(performer.signal),detail:"마지막 관찰"});
   if (spatial?.person.visible) {
