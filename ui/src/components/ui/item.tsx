@@ -42,6 +42,10 @@ const itemVariants = cva(
       variant: {
         default: "bg-transparent",
         outline: "border-border",
+        monitor: "rounded-xl border-line bg-bento-surface [&_h2]:font-bold [&_small]:text-ink-3",
+        states: "rounded-xl border-line bg-bento-surface [&_small]:text-ink-3 [&_strong]:text-lg [&_strong]:font-bold [&_svg]:text-ink-3 [&>:nth-child(2)]:border-l [&>:nth-child(2)]:border-line",
+        verdict: "rounded-xl border-brand/20 border-l-[3px] border-l-brand-portal bg-brand/[0.025] [&_dt]:text-ink-3 [&_h2]:text-brand-strong",
+        signal: "rounded-md bg-inset/65 [&_p]:break-words [&_small]:font-mono [&_small]:text-ink-3",
         muted: "bg-muted/50",
       },
       size: {

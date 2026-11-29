@@ -17,6 +17,7 @@ const N = TWIN.bubble.numberFill;
 /** 선 색 토큰. */
 const TONES = {
   delivery: paint({ ref: "brand-portal" }),
+  bus: paint({ ref: "line-strong" }),
   routeEdge: paint(TWIN.route.edge), routeCasing: paint(TWIN.route.casing), routeCore: paint(TWIN.route.core),
   routeAheadEdge: paint(TWIN.routeAhead.edge), routeAheadCasing: paint(TWIN.routeAhead.casing), routeAheadCore: paint(TWIN.routeAhead.core),
   routePassedEdge: paint(TWIN.routePassed.edge), routePassedCasing: paint(TWIN.routePassed.casing), routePassedCore: paint(TWIN.routePassed.core),

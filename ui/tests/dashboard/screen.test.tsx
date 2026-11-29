@@ -367,15 +367,15 @@ describe("대시보드 하루 마치기", () => {
 });
 
 describe("대시보드 밤 반성 보기", () => {
-  it("System State 칸은 세 줄(Person FSM · Agent · Robot FSM)을 칩으로 보이고, 반성 보기에서는 숨긴다", () => {
+  it("System Monitor는 두 상태와 현재 판단을 표시하고 선택한 상태의 세부 정보를 연다", () => {
     const system = { person: { prev: "마시는 중", now: "자리에 없음", edge: "컵 치우기" }, agent: { action: "컵 치우기", state: "다음 활동 관찰 중", next: ["다른 활동 확인", "컵 사용 계속"] },
       robot: { state: "실행 중", step: "식탁으로 가 주세요", device: "TV · 가전 응답 확인" } };
     const { rerender } = draw(screenAt(2, { system }));
-    const pane = document.querySelector<HTMLElement>("[data-system-state]")!;
-    const row = (name: string) => [...pane.querySelectorAll<HTMLElement>(`[data-row="${name}"] [data-chip]`)].map((c) => `${c.dataset.chip}:${c.textContent}`);
-    expect(row("Person FSM")).toEqual(["prev:마시는 중", "edge:컵 치우기", "now:자리에 없음"]);
-    expect(row("Agent")).toEqual(["action:컵 치우기", "now:다음 활동 관찰 중", "next:다른 활동 확인", "next:컵 사용 계속"]);
-    expect(row("Robot FSM")).toEqual(["now:실행 중", "step:식탁으로 가 주세요", "device:TV · 가전 응답 확인"]);
+    const pane = within(screen.getByRole("group", {name: "System Monitor"}));
+    expect(pane.getByRole("button", {name: /사용자 상태/})).toHaveTextContent("자리에 없음");
+    expect(pane.getByRole("region", {name: "현재 판단"})).toHaveTextContent("다음 활동 관찰 중");
+    fireEvent.click(pane.getByRole("button", {name: /로봇 상태/}));
+    expect(screen.getByRole("dialog", {name: "로봇 상태"})).toHaveTextContent("식탁으로 가 주세요");
     rerender(<DashboardScreen {...screenAt(2, { system, reflection: { pane: { step: "후보", states: ["drinking"], edges: [] } } })} />);
     expect(document.querySelector("[data-system-state]")).toBeNull();
   });

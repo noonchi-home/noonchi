@@ -142,7 +142,7 @@ describe("대시보드 자료 연결", () => {
   it("기본 대시보드는 실제 계획과 Trace를 세 칸에 받아 집을 다시 열면 이전 줄을 지운다", async () => {
     await mount(false);
     send(moment(2));
-    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "System State", "Agent Trace"]);
+    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "System Monitor", "Agent Trace"]);
     const active = [...moment(2)].reverse().find(m => m.type === "plan");
     expect(active?.type).toBe("plan");
     if (active?.type !== "plan" || !active.plan) throw new Error("컵 집기 계획이 있어야 한다");
@@ -166,7 +166,7 @@ describe("대시보드 자료 연결", () => {
     history.replaceState(null, "", "/?view=overview");
     await mount(false);
     send(moment(2));
-    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "System State", "Agent Trace"]);
+    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "System Monitor", "Agent Trace"]);
     expect(screen.queryByRole("link", { name: "집 전체" })).toBeNull();
     expect(screen.queryByRole("region", { name: "마스코트" })).toBeNull();
     expect(document.querySelector("[data-talk], [data-timeline-card], [data-mode-text]")).toBeNull();

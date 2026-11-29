@@ -45,12 +45,12 @@ describe("장면 중심 대시보드", () => {
     expect(tokens).toContain("--on-brand: #ffffff");
   });
 
-  it("시스템 상태가 있으면 오른쪽 열 위 2/3이 「System State」, 아래 1/3이 Agent Trace이고 칸 사이는 16이다", () => {
+  it("시스템 상태가 있으면 오른쪽 열 위 2/3이 「System Monitor」, 아래 1/3이 Agent Trace이고 칸 사이는 16이다", () => {
     size(1440, 900);
     const system = { person: { prev: "마시는 중", now: "자리에 없음", edge: "컵 치우기" }, agent: { action: "컵 치우기", state: "다음 활동 관찰 중", next: [] }, robot: { state: "지켜봄", step: null, device: null } };
     render(<DashboardScreen {...scene()} system={system} />);
-    expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(["Vision", "Digital Twin", "System State", "Agent Trace"]);
-    const top = box("System State"), bottom = box("Agent Trace");
+    expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(["Vision", "Digital Twin", "System Monitor", "Agent Trace"]);
+    const top = box("System Monitor"), bottom = box("Agent Trace");
     expect([bottom.x, bottom.w]).toEqual([top.x, top.w]);
     expect(bottom.y).toBe(top.y + top.h + 16);
     expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);

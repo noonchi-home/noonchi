@@ -94,7 +94,7 @@ export interface ScreenProps {
 const NO_TRACE: readonly TraceRow[] = [];
 
 function ScenePanel({ name, box, children, hidden = false }: { name: string; box: Rect; children: ReactNode; hidden?: boolean }) {
-  return <fieldset data-scene-panel hidden={hidden} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+  return <fieldset data-scene-panel data-monitor-panel={name === WORDS.system.title || undefined} hidden={hidden} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
     <legend data-scene-legend>{name}</legend>
     {children}
   </fieldset>;
@@ -178,7 +178,7 @@ export function DashboardScreen({ index, plan, step, robotKnown, connected, map,
         <ScenePanel name="Digital Twin" box={scene.twin}>
           {manual && !manual.live ? <RecordedHome session={manual} layout={recordedLayout}/> : twin}
         </ScenePanel>
-        {manual ? <ScenePanel name={WORDS.manual.title} box={scene.trace}><ManualSessionPane session={manual}/></ScenePanel> : reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
+        {manual ? <ScenePanel name={WORDS.system.title} box={scene.trace}><ManualSessionPane session={manual}/></ScenePanel> : reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
           {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
         </ScenePanel> : <>
           {/* 오른쪽 열: 위 2/3 시스템 상태, 아래 1/3 Agent Trace(칸 사이 16) */}

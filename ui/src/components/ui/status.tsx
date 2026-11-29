@@ -29,6 +29,8 @@ const statusVariants = cva(
       size: {
         default: "",
         setup: "text-base",
+        legend: "gap-1.5 rounded-none border-0 bg-transparent p-0 text-ink-3 **:data-[slot=status-indicator]:size-1.5 **:data-[slot=status-indicator]:rounded-sm **:data-[slot=status-indicator]:bg-brand-portal",
+        node: "w-full justify-center rounded-md border-line bg-surface py-1.5 font-mono text-ink-2 data-[variant=delivery]:border-brand-portal data-[variant=delivery]:bg-brand-portal data-[variant=delivery]:text-on-brand",
       },
     },
     defaultVariants: {
