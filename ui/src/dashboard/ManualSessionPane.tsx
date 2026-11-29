@@ -7,12 +7,12 @@ import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { Status } from "../components/ui/status";
 import { api } from "../lib/api";
-import { lastWhere, recordingAt } from "./manual-timeline";
+import { lastWhere } from "./manual-timeline";
 import type { useManualSession } from "./use-manual-session";
 import { WORDS } from "./words";
 import { FsmPane } from "./FsmPane";
 import type { PaneEdge } from "./reflection";
-import type { HomeIndex } from "./home";
+import { filmClock } from "./RecordedHome";
 
 const W = WORDS.manual;
 const groups = [["phone","devices"], ["perception","world"], ["brain","goal"], ["manager","act"]];
@@ -131,45 +131,10 @@ function ReflectionDetails({ snap }: { snap: ManualSnapshot }) {
 
 export type SessionController = ReturnType<typeof useManualSession>;
 
-export interface RecordedLayout { home: string; index: HomeIndex; tableId: string | null; sinkId: string | null; tvId: string | null }
-export function RecordedHome({ session, layout }: { session: SessionController; layout?: RecordedLayout }) {
-  const r = session.shown?.runtime;
-  if (!r) return <p>{W.loading}</p>;
-  const index = layout?.home === session.shown?.home ? layout?.index : undefined;
-  const rooms = index?.rooms ?? [];
-  const all = rooms.flatMap(room => room.polygon);
-  const xs = all.map(p => p[0]), zs = all.map(p => p[1]);
-  const left = Math.min(...xs), top = Math.min(...zs);
-  const size = Math.max(Math.max(...xs)-left, Math.max(...zs)-top,1);
-  const mapPoint = ([x,z]: readonly number[]) => [8+84*(x!-left)/size, 8+84*(z!-top)/size];
-  const anchor = (id: string | null | undefined, name: string) => {
-    const object = id && index?.objects.get(id);
-    if (!object) return null;
-    const [x,y] = mapPoint(object.position);
-    return <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{left:x+"%",top:y+"%"}}><Status>{name}</Status></div>;
-  };
-  const place = lastWhere(session.shown?.entries ?? [], e => e.observation?.target === r.cup?.id
-    && ["cup_on_table","cup_in_sink","cup_carried_by_resident","cup_missing_on_return"].includes(e.observation?.signal ?? ""))?.observation?.signal;
-  return <div className="flex h-full flex-col p-3" aria-label={W.twin}>
-    {!!all.length && <div className="relative mx-auto aspect-square min-h-0 max-w-full flex-1">
-      {rooms.map(room => <LineDrawSvg key={room.id} width={100} height={100} stretch tone="routeAheadEdge" strokeWidth={1}
-        className="absolute inset-0 h-full w-full" path={room.polygon.map((p,i)=>(i?"L":"M")+mapPoint(p).join(",")).join(" ")+" Z"}/>)}
-      {r.tv && anchor(index?.objects.has(r.tv.id) ? r.tv.id : layout?.tvId, "TV · "+W.power[r.tv.power])}
-      {place === "cup_on_table" && anchor(layout?.tableId,W.signals.cup_on_table)}
-      {place === "cup_in_sink" && anchor(layout?.sinkId,W.signals.cup_in_sink)}
-    </div>}
-    <div className="flex flex-wrap gap-2">
-    {r.current && <Status>{W.states[r.current]}</Status>}
-    {r.tv && <Status>TV · {W.power[r.tv.power]}</Status>}
-    {r.cup && <Status>{r.cup.id} · {W.contents[r.cup.contents]}</Status>}
-    </div></div>;
-}
-
 export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> }) {
   const video = useRef<HTMLVideoElement>(null);
   const previous = useRef<{url:string;seconds:number;point:string|null;segment?:string} | null>(null);
-  const clip = session.seekKey === session.point.key && session.latest
-    ? recordingAt(session.latest,session.point) : session.point.playback;
+  const clip = filmClock(session);
   useEffect(() => {
     const el = video.current;
     if (!el || !clip) { previous.current=null; return; }

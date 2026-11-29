@@ -14,6 +14,9 @@ import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
+import { LiveManualEvidence, type RecordedLayout } from "./RecordedHome";
+import type { SessionController } from "./ManualSessionPane";
+import type { Zone } from "../../../src/contract/stations.ts";
 import { useManualSession } from "./use-manual-session";
 import { currentStatusRowsOf } from "./timeline";
 import { goalOf, type GoalNow } from "./goal";
@@ -79,8 +82,8 @@ function useTwinKind(homeId: string | null, known: boolean): "three" | "iframe" 
   return kind;
 }
 
-interface HomeData { index: HomeIndex; tableId: string | null; sinkId: string | null; names: Map<string, string> }
-type SceneJson = Parameters<typeof homeIndexOf>[0];
+interface HomeData { index: HomeIndex; zones: Zone[]; tableId: string | null; sinkId: string | null; names: Map<string, string> }
+type SceneJson = Parameters<typeof homeIndexOf>[0] & {stations?: {zones?:Zone[]}};
 
 /** 구운 트윈 집의 평면 색인(/api/scene), 식탁·싱크대 id, 물건 이름. 집을 모르거나 장면을 받지 못하면 null. */
 function useHomeData(home: string | null): HomeData | null {
@@ -96,7 +99,7 @@ function useHomeData(home: string | null): HomeData | null {
         if (!live || !scene?.plan || !Array.isArray(scene.objects)) return;
         const index = homeIndexOf(scene, cam);
         const idOf = (type: string) => { const o = (scene.objects as { id?: unknown; type?: unknown }[]).find((x) => x.type === type); return typeof o?.id === "string" ? o.id : null; };
-        setData({ index, tableId: idOf("dining_table"), sinkId: idOf("sink_counter"), names: new Map([...index.objects].map(([id, o]) => [id, o.name])) });
+        setData({ index, zones:scene.stations?.zones ?? [], tableId: idOf("dining_table"), sinkId: idOf("sink_counter"), names: new Map([...index.objects].map(([id, o]) => [id, o.name])) });
       }, () => {});
     return () => { live = false; };
   }, [home]);
@@ -111,7 +114,8 @@ function useHomeData(home: string | null): HomeData | null {
  * 바뀌면 CAMERA_MS 동안 옮긴다(움직임 줄이기면 바로). 종류를 정하기 전(home null)에는 캔버스 없이 틀만.
  * 엔진이 뜨고 버려질 때 onEngine, 첫 그림을 그리면 onReady.
  */
-function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms }: {
+function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout }: {
+  manual?: SessionController; recordedLayout?: RecordedLayout;
   home: string | null;
   homeData: HomeData | null;
   /** 받은 트레이스 줄: 트윈은 가장 최근 활동의 줄을 그 자리에 그린다(trace-marks.ts). */
@@ -187,6 +191,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
           devices={devices} objects={homeData.names} moveMs={moveMs} blocked={blocked} avoid={AVOID}
         />
       )}
+      {manual?.live && recordedLayout && cam && <LiveManualEvidence session={manual} layout={recordedLayout} cam={cam} box={size}/>}
     </section>
   );
 }
@@ -288,6 +293,9 @@ export function Dashboard() {
   const hub = useMemo(() => hubOf(health, online, mobileUrl), [health, online, mobileUrl]);
   const phone: PhoneSlot = debug && moment ? debugPhone(debug, moment, hub.phoneUrl)
     : health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
+  const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
+  const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,
+    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId:televisions.length === 1 ? televisions[0]!.id : null,baked:kind === "three"} : undefined;
   const map = kind === "iframe"
     ? (
       <TwinStage>
@@ -296,7 +304,7 @@ export function Dashboard() {
       </TwinStage>
     )
     : (layout: PageLayout) => (
-      <BakedStage home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
+      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
         moment={reflection.active ? reflection.moment : null} momentRooms={momentRooms} />
     );
   // 하루 마치기: 응답은 반성이 끝나야 온다. 진행은 day 메시지로 보인다. closing을 못 받고 실패하면(반성 전에 막힘) 설정 창을 다시 연다
@@ -361,7 +369,6 @@ export function Dashboard() {
   const system = useMemo(() => systemState({ people: dash.people, decision: dash.decision, goal: dash.goal, learning: dash.learning,
     robot: dash.robots.at(-1) ?? null, command: command ?? null, step: currentStep(plan)?.label ?? null, trace: dash.trace }),
   [dash.people, dash.decision, dash.goal, dash.learning, dash.robots, command, plan, dash.trace]);
-  const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
   return (
     <DashboardScreen
       index={stepIndex(plan)} plan={plan} step={currentStep(plan)} robotKnown={dash.eye !== null} connected={online} map={map} mapReady={mapReady}
@@ -372,8 +379,7 @@ export function Dashboard() {
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
       learning={dash.learning} onLearning={scene ? onLearning : null} keywords={keywords}
       compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null} manual={manual.latest ? manual : undefined}
-      recordedLayout={manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,tableId:homeData.tableId,sinkId:homeData.sinkId,
-        tvId: televisions.length === 1 ? televisions[0]!.id : null} : undefined}
+      recordedLayout={recordedLayout}
     />
   );
 }

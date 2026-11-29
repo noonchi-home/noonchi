@@ -117,6 +117,6 @@ export function useManualSession(enabled: boolean, connection: number) {
     } catch { setError(WORDS.manual.reflectError); }
     finally { busy.current = false; setSending(false); }
   }, [latest, key]);
-  return { latest, shown, point, through, stateDeliveries, index, count: points.length, live: key === null, playing, sending, error,
+  return { latest, shown, seq, point, through, stateDeliveries, index, count: points.length, live: key === null, playing, sending, error,
     reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }
