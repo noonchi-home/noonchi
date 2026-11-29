@@ -48,8 +48,26 @@ describe("컵 사건", () => {
   it("④ 돌아와 같은 컵으로 다시 마심: reused", () => {
     expect(run([drinking(1000), ...left(5000), drinking(60_000)])).toEqual(["cup_left", "reused"]);
   });
-  it("다시 마실 때 컵 id가 바뀌어도(식탁 위 컵 하나) reused", () => {
-    expect(run([drinking(1000), ...left(5000), drinking(60_000, "cup_2")])).toEqual(["cup_left", "reused"]);
+  it("돌아와 마신 컵은 추적 ID가 이어져야 원래 컵의 재사용이다", () => {
+    const other = drinking(60_000, "cup_2");
+    expect(run([drinking(1000), ...left(5000), other])).toEqual(["cup_left"]);
+    other[1].objects.push(cup("on_table", 5000, "cup_1", "cup_2"));
+    expect(run([drinking(1000), ...left(5000), other])).toEqual(["cup_left", "reused"]);
+  });
+  it("같은 자리에 돌아와 원래 컵에 다시 따른 사진만 재사용으로 남긴다", () => {
+    const back = (at: number, from?: number, id = "cup_1", end = at): Step => {
+      const target = cup("on_table", at, id);
+      if (from !== undefined) Object.assign(target, {last_use:{kind:"poured", from_ms:from, at_ms:end}});
+      return [at, view(at, {visible:true, act:"standing", objects:[target]}), MEAL("dining_seat"), false];
+    };
+    const steps = [drinking(1000), ...left(5000), back(52_000)];
+    expect(run([...steps, back(64_000, 54_000)])).toEqual(["cup_left", "reused"]);
+    expect(run([...steps, back(64_000, 45_000), back(69_000, 54_000, "cup_2")])).toEqual(["cup_left"]);
+    expect(run([...steps, back(70_000, 52_000, "cup_1", 55_000)])).toEqual(["cup_left"]);
+  });
+  it("다른 새 컵이 싱크대에 나타나도 원래 컵을 정리한 것으로 배우지 않는다", () => {
+    const seen: Step = [9000, view(9000, {visible:false, objects:[cup("in_sink",9000,"cup_2")]}), MEAL(null),false];
+    expect(run([drinking(1000), ...left(5000), seen])).toEqual(["cup_left"]);
   });
   it("③ 컵 치우기 계획이 치운 뒤 300초 안에 돌아옴: put_away assistance 다음 missed", () => {
     expect(run([drinking(1000), ...left(5000), away(20_000, "in_sink", true),
