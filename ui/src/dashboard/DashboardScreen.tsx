@@ -27,7 +27,8 @@ import type { CompareDays } from "./SettingsDialog";
 import type { FsmPaneState } from "./reflection";
 import { RW } from "./reflection-words";
 import { SystemStatePane } from "./SystemStatePane";
-import { ManualFilm, ManualSessionPane, RecordedHome, type RecordedLayout, type SessionController } from "./ManualSessionPane";
+import { RecordedHome, type RecordedLayout } from "./RecordedHome";
+import { ManualFilm, ManualSessionPane, type SessionController } from "./ManualSessionPane";
 import type { SystemStateView } from "./system-state";
 
 /** 대시보드 화면이 받는 것. 화면은 이것만 보고 배치·모양을 정한다. 입력창은 없다. */
