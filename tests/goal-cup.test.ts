@@ -2,6 +2,9 @@
 // 컵 사건 기록: 식탁에서 컵을 쓰고 떠남(1초 넘게 이어짐) → 그 뒤 300초 안의 첫 결과 하나(직접 치움 · 다시 마심 · 치운 뒤 돌아옴 · 그대로).
 import { describe, expect, it } from "vitest";
 import { CupObservation, CUP_WINDOW_MS } from "../src/goal/cup.js";
+import { HomeCup } from "../src/server/home/cup.js";
+import type { HomeCore } from "../src/server/home/core.js";
+import { ManualLearning } from "../src/brain/manual/store.js";
 import type { CupEvent } from "../src/contract/cup.js";
 import { cupChecks, secOfDay, type CupDay } from "../src/brain/history/cup-rules.js";
 import type { MealEvidence } from "../src/goal/triggers.js";
@@ -68,6 +71,29 @@ describe("컵 사건", () => {
   it("다른 새 컵이 싱크대에 나타나도 원래 컵을 정리한 것으로 배우지 않는다", () => {
     const seen: Step = [9000, view(9000, {visible:false, objects:[cup("in_sink",9000,"cup_2")]}), MEAL(null),false];
     expect(run([drinking(1000), ...left(5000), seen])).toEqual(["cup_left"]);
+  });
+  it("새 촬영본에 싱크대 컵이 보여도 이전 촬영에서 떠난 컵과 이어 붙이지 않는다", () => {
+    const manual = new ManualLearning(":memory:", "resident", "h");
+    let now = 0;
+    const ref = (at:number) => at < 10_000 ? "take-one" : "take-two";
+    const wiring = {
+      manual, epoch:{boot:"test",home:"h"}, twin:{home:{id:"h"}}, scene:{stations:{meal_watch:"dining"}},
+      out:{}, nowMs:()=>now, goalFacts:{meal:MEAL(null)},
+      phone:{acceptsLiveActions:()=>false, videoRun:()=>undefined,
+        cameraInput:(_:string,at:number)=>({source:"video",evidence:{ref:ref(at),offsetMs:at % 10_000,medium:"video"}})},
+    };
+    const home = new HomeCup(wiring as unknown as HomeCore);
+    try {
+      for (const [at, v, meal] of [drinking(1000), ...left(3000), away(11_000,"in_sink"), drinking(12_000), ...left(13_000)]) {
+        now = at;
+        wiring.goalFacts.meal = meal!;
+        home.see(v);
+      }
+      const signals = manual.snapshot().entries.map(e=>e.observation).filter(o=>o?.scene === "take-two").map(o=>o!.signal);
+      expect(signals).not.toContain("cup_in_sink");
+      expect(signals).toContain("drinking");
+      expect(signals).toContain("cup_left");
+    } finally { manual.close(); }
   });
   it("③ 컵 치우기 계획이 치운 뒤 300초 안에 돌아옴: put_away assistance 다음 missed", () => {
     expect(run([drinking(1000), ...left(5000), away(20_000, "in_sink", true),

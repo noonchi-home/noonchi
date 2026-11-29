@@ -11,6 +11,7 @@ export class HomeCup {
   private readonly watch: CupObservation;
   private readonly manual: ManualCupFeed | null;
   private world: WorldView | null = null;
+  private input: {ref:string; offset:number; capture:number} | null = null;
   constructor(private readonly core: HomeCore) {
     this.manual = core.manual ? new ManualCupFeed(core) : null;
     this.watch = new CupObservation(core.twin.home.id, (e) => {
@@ -23,6 +24,18 @@ export class HomeCup {
 
   see(world: WorldView): void {
     if (!this.core.scene?.stations?.meal_watch) return;
+    if (this.manual && this.core.phone) {
+      const capture = Math.max(world.frame_ms ?? -1, world.household_photo?.at_ms ?? -1);
+      if (capture < 0 || (this.input && capture < this.input.capture)) return;
+      const evidence = this.core.phone.cameraInput("live:" + this.core.epoch.boot, capture).evidence;
+      if (!evidence) return;
+      const {ref,offsetMs} = evidence;
+      if (!this.input || this.input.ref !== ref || offsetMs < this.input.offset) {
+        this.watch.reset(capture);
+        this.manual.reset(ref, capture);
+      }
+      this.input = {ref,offset:offsetMs,capture};
+    }
     const plan = this.core.plans?.current();
     const assisting = plan?.status === "running" && plan.goal === CUP_ACTION;
     this.world = world;

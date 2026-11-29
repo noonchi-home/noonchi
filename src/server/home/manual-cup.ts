@@ -12,9 +12,17 @@ export class ManualCupFeed {
   private readonly facts = new Map<string, string>();
   private submitted: string | null = null;
   private captureMs: number | null = null;
+  private source: string | null = null;
+  private sourceStart = -Infinity;
   constructor(private readonly core: HomeCore) {}
+  reset(source: string, at: number): void {
+    this.source = source;
+    this.sourceStart = at;
+    this.facts.clear();
+  }
   private send(signal: ManualSignal, target: string, actor: ManualObservation["actor"], observed: number): void {
     const {core} = this;
+    if (observed < this.sourceStart) return;
     const liveRef = "live:" + core.epoch.boot;
     const evidence = core.phone?.cameraInput(liveRef, observed, this.captureMs).evidence;
     if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence }, core.phone?.videoRun(evidence));
@@ -41,17 +49,17 @@ export class ManualCupFeed {
     if (!meal) return;
     const period = 10_000;
     const atTable = world.person.visible && world.person.count === 1 && meal.zone !== null && meal.dining.includes(meal.zone);
-    const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && now-o.last_seen_ms <= period);
+    const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && o.last_seen_ms >= this.sourceStart && now-o.last_seen_ms <= period);
     const activity = world.person.facts.activity;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
-    let drinking = atTable && activity?.certainty === "confirmed" && activity.value === "drinking" && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
+    let drinking = atTable && activity?.certainty === "confirmed" && activity.value === "drinking" && activity.at_ms >= this.sourceStart && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
     const previous = manual.latest().runtime.cup;
-    if (previous && followedId(world, previous.id) === drinking) drinking = previous.id;
+    if (previous && (!this.source || previous.scene === this.source) && followedId(world, previous.id) === drinking) drinking = previous.id;
     if (drinking && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", activity!.at_ms);
     this.facts.set("drinking", drinking ?? "");
     const cup = manual.latest().runtime.cup;
     const model = cup && cups.find(o => o.id === followedId(world, cup.id));
-    if (!cup || !model) return;
+    if (!cup || !model || (this.source && cup.scene !== this.source)) return;
     const onTable = !!model.surface && meal.surfaces.includes(model.surface) && model.facts.place?.certainty === "confirmed" && model.facts.place.value === "on_table";
     if (onTable && this.facts.get("table") !== cup.episode) this.send("cup_on_table", cup.id, "unknown", model.facts.place!.at_ms);
     this.facts.set("table", onTable ? cup.episode : "");
