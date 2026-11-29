@@ -1,7 +1,7 @@
 // 대시보드 트윈의 맞춘 눈 표시: 보는 방향 원뿔.
 // 평면 (x, y) → three (x, 높이, y). 원뿔 꼭짓점은 height_m(서버 카메라 원점 [x, height_m, y]처럼 트윈 높이 0 기준),
 // 원뿔 축은 yaw(0 = +x, 90 = +y)·pitch(아래가 음수) 방향이다. 맞춘 눈만 보이고 null·추정 눈이면 숨긴다.
-// 원뿔은 예전 뷰어(twin/apartment/viewer/main.mjs cloid_eye)의 것이다: 열린 원뿔(반지름 0.32·길이 0.9 m)과 꼭짓점 공(0.11 m), 한 재질.
+// 원뿔은 예전 뷰어(twin/apartment/viewer/main.mjs cloid_eye)의 것이다: 열린 원뿔(반지름 0.32·길이 0.9 m) 하나만 그린다.
 // 깊이를 보지 않고 집 그림 위에 그려서 벽에 가려지지 않는다(예전 뷰어와 같다).
 // 그리는 자리만 보정한다(guide, walk.ts): 눈 자리를 방 안·벽에서 떨어진 자리로 옮기고, 새 자리까지는 문·트인 경계를 지나는 길로 걸어간다(tick).
 // 눈 자세 값(World State·판정이 쓰는 것)은 바꾸지 않는다. 거의 같은 눈(2 cm·1° 안)이면 그대로 둬서 집을 다시 그리지 않는다.
@@ -12,8 +12,8 @@ import { viz } from "../../../../src/design/tokens.ts";
 import { basis, planToPixel, type OrthoCamera } from "./projection";
 import type { WalkGuide } from "./walk";
 
-/** 원뿔(예전 뷰어 값): 넓은 쪽 반지름·길이·꼭짓점 공 반지름(m), 불투명도, 그리는 차례. */
-export const CONE = { radius: 0.32, length: 0.9, apex: 0.11, opacity: 0.8, order: 10 } as const;
+/** 원뿔(예전 뷰어 값): 넓은 쪽 반지름·길이·벽 여유 거리(m), 불투명도, 그리는 차례. */
+export const CONE = { radius: 0.32, length: 0.9, wallClearance: 0.11, opacity: 0.8, order: 10 } as const;
 /** 이만큼보다 덜 움직이면 그대로 둔다(m, 도). */
 const STILL_M = 0.02;
 const STILL_DEG = 1;
@@ -28,7 +28,7 @@ const STEP_MAX_S = 0.1;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 /**
- * 원뿔이 구운 보기 그림에서 차지하는 상자(그림 px): 꼭짓점 공과 넓은 끝 원을 다 담는 가장 작은 상자. 보는 방향(yaw·pitch)에 따라 달라진다.
+ * 원뿔이 구운 보기 그림에서 차지하는 상자(그림 px): 꼭짓점과 넓은 끝 원을 다 담는 가장 작은 상자. 보는 방향(yaw·pitch)에 따라 달라진다.
  * 넓은 끝 원은 화면 가로·세로로 반지름 × √(1 − (축·그 방향)²)만큼 차지한다(축 쪽으로 기울수록 납작해진다).
  */
 export function conePixelBox(cam: OrthoCamera, eye: Pick<EyeEvent, "position" | "height_m" | "yaw_deg" | "pitch_deg">): { x0: number; y0: number; x1: number; y1: number } {
@@ -40,10 +40,11 @@ export function conePixelBox(cam: OrthoCamera, eye: Pick<EyeEvent, "position" | 
   const lean = (e: [number, number, number]) => Math.sqrt(Math.max(0, 1 - (dx * e[0] - dz * e[1] + dh * e[2]) ** 2));
   const tip = planToPixel(cam, eye.position, eye.height_m);
   const end = planToPixel(cam, [eye.position[0] + dx * CONE.length, eye.position[1] + dz * CONE.length], eye.height_m + dh * CONE.length);
-  const [ball, ru, rv] = [CONE.apex * pxPerM, CONE.radius * pxPerM * lean(right), CONE.radius * pxPerM * lean(up)];
+  const ru = CONE.radius * pxPerM * lean(right);
+  const rv = CONE.radius * pxPerM * lean(up);
   return {
-    x0: Math.min(tip[0] - ball, end[0] - ru), y0: Math.min(tip[1] - ball, end[1] - rv),
-    x1: Math.max(tip[0] + ball, end[0] + ru), y1: Math.max(tip[1] + ball, end[1] + rv),
+    x0: Math.min(tip[0], end[0] - ru), y0: Math.min(tip[1], end[1] - rv),
+    x1: Math.max(tip[0], end[0] + ru), y1: Math.max(tip[1], end[1] + rv),
   };
 }
 
@@ -68,17 +69,15 @@ const still = (a: Pose, b: Pose) =>
 
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 
-/** 보는 방향 원뿔(예전 뷰어 cloid_eye): 꼭짓점이 원점이고 넓은 쪽이 +x인 열린 원뿔과 꼭짓점 공. 깊이는 보지도 쓰지도 않는다. */
+/** 보는 방향 원뿔(예전 뷰어 cloid_eye): 꼭짓점이 원점이고 넓은 쪽이 +x인 열린 원뿔. 깊이는 보지도 쓰지도 않는다. */
 function viewCone(): { cone: THREE.Group; mat: THREE.MeshBasicMaterial } {
   const mat = new THREE.MeshBasicMaterial({ name: "cone", color: viz.cone.ok, transparent: true, opacity: CONE.opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const cone = new THREE.Group();
   cone.name = "eye_cone";
   const face = new THREE.Mesh(new THREE.ConeGeometry(CONE.radius, CONE.length, 24, 1, true).rotateZ(Math.PI / 2).translate(CONE.length / 2, 0, 0), mat);
   face.name = "eye_cone_face";
-  const apex = new THREE.Mesh(new THREE.SphereGeometry(CONE.apex, 16, 12), mat);
-  apex.name = "eye_cone_apex";
-  for (const m of [face, apex]) m.renderOrder = CONE.order;
-  cone.add(face, apex);
+  face.renderOrder = CONE.order;
+  cone.add(face);
   return { cone, mat };
 }
 

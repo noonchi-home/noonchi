@@ -1431,7 +1431,7 @@ eyeMarker.name = "cloid_eye";
   const cone = new THREE.ConeGeometry(0.32, 0.9, 24, 1, true);
   cone.rotateZ(Math.PI / 2); // 꼭짓점을 -X로
   cone.translate(0.45, 0, 0); // 꼭짓점이 원점, 넓은 쪽이 +X
-  eyeMarker.add(new THREE.Mesh(cone, eyeMaterial), new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), eyeMaterial));
+  eyeMarker.add(new THREE.Mesh(cone, eyeMaterial));
 }
 eyeMarker.renderOrder = 10;
 eyeMarker.visible = false;

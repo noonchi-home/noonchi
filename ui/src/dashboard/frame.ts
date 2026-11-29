@@ -15,7 +15,7 @@ import { isOpen, stepIndex } from "./data";
 import type { HomeIndex } from "./home";
 import type { Box } from "./labels";
 
-/** 지도 위 로봇: 평면 자리, 그림 픽셀 자리, 머리 방향(그림 위 각도, 오른쪽 0 시계 +), 지금 방, 3D 원뿔이 그림에서 차지하는 상자(그림 픽셀, 꼭짓점 공 ~ 넓은 끝). */
+/** 지도 위 로봇: 평면 자리, 그림 픽셀 자리, 머리 방향(그림 위 각도, 오른쪽 0 시계 +), 지금 방, 3D 원뿔이 그림에서 차지하는 상자(그림 픽셀, 꼭짓점 ~ 넓은 끝). */
 export interface RobotPose { position: XZ; px: Px; angle: number; room: string | null; body: Box }
 
 /** 지도 위 경로(그리지 않음, 카메라 맞춤·목적지용): 그림 픽셀 점들, 이동 단계마다 [시작, 끝] 점 번호. */

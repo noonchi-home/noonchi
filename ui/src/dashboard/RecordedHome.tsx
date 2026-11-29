@@ -1,4 +1,4 @@
-import { Coffee, MapPin, Monitor, ScanEye, UserRound, UsersRound } from "lucide-react";
+import { Coffee, MapPin, Monitor, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { Status } from "../components/ui/status";
@@ -14,7 +14,7 @@ export interface RecordedLayout {
   home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
 }
 const symbols: Partial<Record<RecordedEntity["id"], typeof MapPin>> = {
-  tv:Monitor, cup:Coffee, "cup-last-place":Coffee, seat:UsersRound, resident:UserRound, detection:UserRound, robot:ScanEye,
+  tv:Monitor, cup:Coffee, "cup-last-place":Coffee, seat:UsersRound, resident:UserRound, detection:UserRound,
 };
 const zero = {top:6, right:16, bottom:6, left:16};
 
@@ -67,15 +67,15 @@ function Markers({entities,layout,cam,box}: {entities:RecordedEntity[];layout:Re
   return <div role="list" aria-label="공간 상태" className="pointer-events-none absolute inset-0 overflow-hidden">
     {pins.map(({entities:group,x,y,left,tagY}) => {
       const entity = group.find(e => e.id === "resident") ?? group[0]!;
-      const Icon = symbols[entity.id] ?? MapPin;
+      const Icon = entity.id === "robot" ? null : symbols[entity.id] ?? MapPin;
       const tagX = left ? 10 : box.width-10;
       const d = 'M'+x+','+y+' L'+tagX+','+tagY;
       return <div key={entity.id} role="listitem">
         <LineDrawSvg path={d} width={box.width} height={box.height} className="absolute inset-0" tone="routeCasing" strokeWidth={3}/>
         <LineDrawSvg path={d} width={box.width} height={box.height} className="absolute inset-0" tone="routeEdge" strokeWidth={1.5}/>
-        <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{left:x,top:y}}>
+        {Icon && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{left:x,top:y}}>
           <Status className="p-1"><Icon aria-hidden="true" className="size-3"/></Status>
-        </div>
+        </div>}
         <div className="absolute -translate-y-1/2" style={{...(left ? {left:10} : {right:10}),top:tagY}}>
           <Status>
             {group.map((pin,index) => <span key={pin.id} data-recorded-pin={pin.id}>

@@ -71,7 +71,7 @@ function sides(c: Plan2, a: Plan2, b: Plan2, m: number): Plan2[] {
 }
 const dist = (a: Plan2, b: Plan2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** reach: 그리는 표시가 벽에서 떨어질 반지름(m). 원뿔은 꼭짓점 공 반지름(eye.ts CONE.apex)을 준다. */
+/** reach: 그리는 표시가 벽에서 떨어질 반지름(m). 원뿔은 벽 여유 거리(eye.ts CONE.wallClearance)을 준다. */
 export function walkGuide(scene: unknown, reach: number): WalkGuide {
   const fp = floorPlanFrom(scene);
   const plan = (scene as WalkScene).plan ?? {};

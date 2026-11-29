@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 맞춘 눈 표시(보는 방향 원뿔만): 맞춘 눈일 때만 보이고, null·추정 눈이면 숨는다.
-// 원뿔 꼭짓점은 height_m(트윈 높이 0 기준), 축은 yaw·pitch 방향. 원뿔은 예전 뷰어 것(열린 원뿔 0.32 × 0.9 m + 꼭짓점 공, 한 재질, 벽에 가리지 않음).
-// limited면 원뿔이 viz.cone.limited 색. 색은 토큰만. 구운 보기 그림 위 원뿔 자리는 conePixelBox 안이다(꼭짓점 공 ~ 넓은 끝, 보는 방향에 따라 달라진다).
+// 원뿔 꼭짓점은 height_m(트윈 높이 0 기준), 축은 yaw·pitch 방향이다.
+// limited면 원뿔이 viz.cone.limited 색이다. 구운 보기 그림 위 원뿔은 conePixelBox 안에 있다.
 // 그리는 자리 보정: 벽 속 눈은 방 안에 서고, 벽 너머 새 자리로는 문을 지나 걸어간다(벽을 지나는 직선이 아니다).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -54,11 +54,11 @@ describe("맞춘 눈 표시(원뿔만)", () => {
     expect(d.group.visible).toBe(false);
   });
 
-  it("눈 층에는 원뿔만 있다: 그리는 것은 열린 원뿔과 꼭짓점 공 둘뿐이고 빛을 받는 재질·다른 모델이 없다", () => {
+  it("눈 층에는 원뿔만 있다: 그리는 것은 열린 원뿔 하나이고 빛을 받는 재질·다른 모델이 없다", () => {
     const d = createEyeCone();
     d.setEye(EYE);
     expect(d.group.children.map((c) => c.name)).toEqual(["eye_cone"]);
-    expect(meshes(d.group).map((m) => m.name).sort()).toEqual(["eye_cone_apex", "eye_cone_face"]);
+    expect(meshes(d.group).map((m) => m.name).sort()).toEqual(["eye_cone_face"]);
     for (const m of meshes(d.group)) expect(m.material).toBeInstanceOf(THREE.MeshBasicMaterial);
   });
 
@@ -70,7 +70,6 @@ describe("맞춘 눈 표시(원뿔만)", () => {
       expect(apex.x).toBeCloseTo(pos[0], 6);
       expect(apex.y).toBeCloseTo(h, 6);
       expect(apex.z).toBeCloseTo(pos[1], 6);
-      expect(world(part(d, "eye_cone_apex")).distanceTo(apex)).toBeCloseTo(0, 6);
       // 열린 원뿔은 꼭짓점에서 축 쪽으로 길이만큼 뻗는다
       const face = part(d, "eye_cone_face") as THREE.Mesh;
       face.geometry.computeBoundingBox();
@@ -82,12 +81,11 @@ describe("맞춘 눈 표시(원뿔만)", () => {
     }
   });
 
-  it("원뿔은 예전 뷰어 것이다: 열린 원뿔(반지름 0.32·길이 0.9 m, 24칸)과 꼭짓점 공(0.11 m)이 한 재질(불투명도 0.8, 양면, 차례 10)이고 깊이를 보지도 쓰지도 않는다(벽에 가리지 않는다)", () => {
+  it("원뿔은 예전 뷰어 것이다: 열린 원뿔(반지름 0.32·길이 0.9 m, 24칸)의 재질(불투명도 0.8, 양면, 차례 10)이고 깊이를 보지도 쓰지도 않는다(벽에 가리지 않는다)", () => {
     const d = createEyeCone();
     const parts = meshes(part(d, "eye_cone"));
     const face = part(d, "eye_cone_face") as THREE.Mesh;
     expect((face.geometry as THREE.ConeGeometry).parameters).toMatchObject({ radius: 0.32, height: 0.9, radialSegments: 24, openEnded: true });
-    expect(((part(d, "eye_cone_apex") as THREE.Mesh).geometry as THREE.SphereGeometry).parameters.radius).toBe(0.11);
     expect(new Set(parts.map((m) => m.material)).size).toBe(1);
     for (const m of parts) {
       const mat = m.material as THREE.MeshBasicMaterial;
@@ -99,15 +97,14 @@ describe("맞춘 눈 표시(원뿔만)", () => {
     const d = createEyeCone();
     const face = part(d, "eye_cone_face") as THREE.Mesh;
     d.setEye(EYE);
-    expect(meshes(d.group).map(colorOf)).toEqual([viz.cone.ok, viz.cone.ok]);
+    expect(meshes(d.group).map(colorOf)).toEqual([viz.cone.ok]);
     d.setEye({ ...EYE, tracking: "limited" });
     expect(colorOf(face)).toBe(viz.cone.limited);
-    expect(colorOf(part(d, "eye_cone_apex") as THREE.Mesh)).toBe(viz.cone.limited);
     d.setEye(EYE);
     expect(colorOf(face)).toBe(viz.cone.ok);
   });
 
-  it("비킬 상자(conePixelBox)가 원뿔을 다 담는다: 구운 보기 그림 위 원뿔·꼭짓점 공 꼭짓점이 모두 상자 안이고, 상자는 그보다 3 px 넘게 크지 않다. 보는 방향에 따라 달라진다", () => {
+  it("비킬 상자(conePixelBox)가 원뿔을 다 담는다: 구운 보기 그림 위 원뿔 꼭짓점이 모두 상자 안이고, 상자는 그보다 3 px 넘게 크지 않다. 보는 방향에 따라 달라진다", () => {
     const d = createEyeCone();
     for (const [x, y, h, yaw, pitch] of [[3, 4, 1.4, 0, 0], [6, 1, 1.1, 90, -10], [3, 4, 1.4, -135, -60], [6, 1, 0.9, 200, 35], [10.6, 8.6, 1.1, 262.2, -10], [5, 5, 1.3, 45, -89]] as const) {
       const eye = { ...EYE, position: [x, y] as Plan2, height_m: h, yaw_deg: yaw, pitch_deg: pitch };
@@ -165,7 +162,7 @@ describe("맞춘 눈 표시(원뿔만)", () => {
 });
 
 describe("그리는 자리 보정(벽 뚫지 않기)", () => {
-  const guide = walkGuide(SCENE, CONE.apex);
+  const guide = walkGuide(SCENE, CONE.wallClearance);
   const feet = (d: EyeCone): Plan2 => { const p = world(part(d, "eye_cone")); return [p.x, p.z]; };
   const toWalls = (p: Plan2) => Math.min(...SCENE.plan.walls.flatMap((w) => {
     if (!w.a || !w.b) return [];
@@ -174,12 +171,12 @@ describe("그리는 자리 보정(벽 뚫지 않기)", () => {
     return [Math.hypot(p[0] - (w.a[0] + dx * t), p[1] - (w.a[1] + dy * t))];
   }));
 
-  it("벽 속 눈이 와도 원뿔은 방 안, 벽에서 벽 반 두께 + 꼭짓점 공 반지름만큼 떨어진 자리에 서고, 원뿔 높이·방향은 눈 그대로다", () => {
+  it("벽 속 눈이 와도 원뿔은 방 안, 벽에서 벽 반 두께 + 벽 여유 거리만큼 떨어진 자리에 서고, 원뿔 높이·방향은 눈 그대로다", () => {
     const d = createEyeCone({ guide });
     d.setEye({ ...EYE, position: [7.2, 9], yaw_deg: 40 });
     const at = feet(d);
     expect(roomAt(FP, at)).not.toBeNull();
-    expect(toWalls(at)).toBeGreaterThanOrEqual(0.06 + CONE.apex - 1e-9);
+    expect(toWalls(at)).toBeGreaterThanOrEqual(0.06 + CONE.wallClearance - 1e-9);
     const apex = world(part(d, "eye_cone"));
     expect([apex.x, apex.z]).toEqual(at);
     expect(apex.y).toBe(1.4);
