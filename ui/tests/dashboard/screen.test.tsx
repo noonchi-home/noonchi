@@ -260,20 +260,15 @@ describe("대시보드 트윈", () => {
     }
   });
 
-  it("지도는 트윈 칸 전체(data-map)에 그리고, 칩은 트윈 칸 오른쪽 아래에 지도 위로 한 줄로 둔다", () => {
-    const rect = atScreen(1920, 1080);
-    try {
-      draw(screenAt(2, { robotKnown: false, connected: false }));
-      const L = sceneLayout({ width: 1920, height: 1080 }, MASCOT);
-      const twin = twinPane();
-      const map = twin.querySelector<HTMLElement>("[data-map]")!;
+  it("지도는 트윈 칸 전체를 쓰고 연결 상태가 바뀌어도 가장자리에 칩을 붙이지 않는다", () => {
+    for (const connected of [false, true, null]) {
+      const { unmount } = draw(screenAt(2, { connected }));
+      const map = twinPane().querySelector<HTMLElement>("[data-map]")!;
       for (const c of ["absolute", "inset-0", "overflow-hidden"]) expect(cls(map, c), c).toBe(true);
-      const chips = twin.querySelector<HTMLElement>("[data-chips]")!;
-      expect(map.contains(chips)).toBe(false);
-      for (const c of ["pointer-events-none", "absolute", "bottom-2", "flex", "flex-wrap", "justify-end", "gap-1"]) expect(cls(chips, c), c).toBe(true);
-      expect(px(chips.style.right)).toBeCloseTo(L.chipsRight, 5);
-      expect([...chips.querySelectorAll("[data-slot=status]")].map((e) => e.textContent)).toEqual([WORDS.noRobot, WORDS.offline]);
-    } finally { rect.mockRestore(); }
+      expect(twinPane().querySelector("[data-chips]")).toBeNull();
+      expect(twinPane()).not.toHaveTextContent(/클로이드 위치 모름|연결 끊김/);
+      unmount();
+    }
   });
 
   it("트윈 칸에는 날짜·시간 칩과 하루 마치기 칩(다음 날로 넘김·밤 반성 중)이 없다(날짜는 설정 창에서만 보인다)", () => {
@@ -288,28 +283,11 @@ describe("대시보드 트윈", () => {
     }
   });
 
-  it("로봇 자리를 모르면 트윈에 「클로이드 위치 모름」을 보인다", () => {
-    const { unmount } = draw(screenAt(2, { robotKnown: false }));
-    expect(twinPane()).toHaveTextContent(WORDS.noRobot);
-    unmount();
-    draw(screenAt(2));
-    expect(twinPane()).not.toHaveTextContent(WORDS.noRobot);
-  });
-
-  it("연결이 끊기면 칩 「연결 끊김 · 다시 연결 중」(error)이 있고, 다시 붙거나 아직 모르면 없다", () => {
-    const { rerender } = draw(screenAt(2, { connected: false }));
-    const chip = [...twinPane().querySelectorAll<HTMLElement>("[data-slot=status]")].find((e) => e.textContent === WORDS.offline)!;
-    expect(chip).toHaveAttribute("data-variant", "error");
-    rerender(<DashboardScreen {...screenAt(2, { connected: true })} />);
-    expect(twinPane()).not.toHaveTextContent(WORDS.offline);
-    rerender(<DashboardScreen {...screenAt(2, { connected: null })} />);
-    expect(twinPane()).not.toHaveTextContent(WORDS.offline);
-  });
 });
 
 describe("대시보드 승인", () => {
   it("승인·대기 글(「승인」)이 화면 어디에도 없다", () => {
-    for (const p of [0, 1, 2, 3, 4].map((n) => screenAt(n)).concat([screenAt(2, { connected: false, robotKnown: false }), screenAt(0, { phone: { kind: "qr", url: PHONE_URL } })])) {
+    for (const p of [0, 1, 2, 3, 4].map((n) => screenAt(n)).concat([screenAt(2, { connected: false }), screenAt(0, { phone: { kind: "qr", url: PHONE_URL } })])) {
       const { unmount } = draw(p);
       expect(document.body.textContent).not.toMatch(/승인/);
       unmount();
@@ -328,7 +306,7 @@ describe("대시보드 글 크기", () => {
   it.each([0, 1, 2, 3, 4])("1920×1080 %i: 화면 글은 부품 원래 크기다(text-xs 12px·text-sm 14px, 트레이스 부품의 원래 크기). far·화면 너비로 커지는 글 크기가 없다", (n) => {
     const rect = atScreen(1920, 1080);
     try {
-      draw(screenAt(n, { robotKnown: n !== 2, connected: n === 3 ? false : true }));
+      draw(screenAt(n, { connected: n === 3 ? false : true }));
       // Agent Trace 칸 안은 받은 트레이스 부품(Conversation·Trace Group·Scroll To Bottom)의 원래 크기, 그 밖은 text-xs·text-sm
       const trace = screen.getByRole("group", { name: "Agent Trace" });
       const all = sizesIn(document.body, (el) => !trace.contains(el));

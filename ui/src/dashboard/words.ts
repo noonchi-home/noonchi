@@ -51,8 +51,6 @@ export const WORDS = {
   mode: { noonchi: "눈치 모드", coach: "코치 모드" },
   newHabit: "새로 배운 습관이에요",
   oldHabit: "전에 배운 습관이에요",
-  offline: "연결 끊김 · 다시 연결 중",
-  noRobot: "클로이드 위치 모름",
   /** 관찰 학습 중 Vision 위 줄(명령이 없을 때). */
   learning: "관찰 학습 중",
   /** 「System State」 칸(이름은 다른 칸처럼 영어): 줄 이름, 목표가 없을 때, 목표 상태 글(Agent Trace 목표 준비 줄과 같은 말), 로봇 상태 글(기록 DB 로봇 줄과 같은 말). */

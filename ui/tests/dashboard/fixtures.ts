@@ -184,7 +184,7 @@ export const MAP = createElement("canvas", { "data-fixture-map": "" });
 export function screenAt(n: number, over: Partial<ScreenProps> = {}): ScreenProps {
   const plan = n > 0 ? planAt(n) : null;
   return {
-    index: n, plan, step: plan ? plan.steps[n - 1]! : null, robotKnown: true, connected: true, map: MAP, mapReady: true,
+    index: n, plan, step: plan ? plan.steps[n - 1]! : null, connected: true, map: MAP, mapReady: true,
     phone: imageSlot(), seen: seenOf([BOX]),
     hub: HUB, reflecting: null, learning: false, onLearning: null, keywords: null, compare: null, onCompare: null, system: null,
     ...over,

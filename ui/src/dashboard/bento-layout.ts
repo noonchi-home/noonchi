@@ -31,7 +31,7 @@ export function sceneLayout(view: BoxSize, mascot: MascotImage, aspect = 16 / 9)
   const camPad = { left: 16, right: 16, top: 16, bottom: 36 };
   const focus = { left: twin.left + camPad.left, top: twin.top + camPad.top,
     width: Math.max(0, twin.width - camPad.left - camPad.right), height: Math.max(0, twin.height - camPad.top - camPad.bottom) };
-  return { ...base, pad, gap, video, twin, trace, focus, camPad, blocked: [], chipsRight: 12 };
+  return { ...base, pad, gap, video, twin, trace, focus, camPad, blocked: [] };
 }
 
 /** 밤 반성 보기(2026-11-27 시안 안 B): 트윈이 왼쪽 열 전체(Vision 칸은 숨김), 오른쪽 칸 자리는 라이브 보기 그대로. 들어갈 때·나올 때만 바뀐다.
@@ -87,5 +87,5 @@ export function bentoLayout(view: BoxSize, mascot: MascotImage, aspect: number, 
   const focus = { left: twin.left + camPad.left, top: twin.top + camPad.top,
     width: Math.max(0, right - 32), height: Math.max(0, twin.height - camPad.top - camPad.bottom) };
   return { pad, gap, scale, video, twin, timeline, bubble, mascot: m, image, logo: mascotLogoBox(mascot, scale, image), trace,
-    chipsRight: 12, camPad, focus, blocked: [] };
+    camPad, focus, blocked: [] };
 }
