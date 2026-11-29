@@ -79,7 +79,7 @@ function entryRecording(entry?: ManualEntry) {
   return evidence.medium === "external" || evidence.medium === "video" ? position(evidence) : null;
 }
 function deliveryRecording(event: StoredNodeDelivery) {
-  if (event.topic !== "/perception/frame" && event.topic !== "/perception/scene") return undefined;
+  if (event.topic !== "/perception/frame" && event.topic !== "/perception/scene" && !(event.topic === "/world/state" && event.spatial && event.recording)) return undefined;
   if (event.recording !== undefined) return position(event.recording);
   return event.frame_id === null ? undefined : null;
 }
