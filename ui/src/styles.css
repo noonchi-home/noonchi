@@ -36,17 +36,5 @@
     line-height: 24px;
     white-space: nowrap;
   }
-  [data-monitor-panel] { background: var(--canvas); }
-  [data-monitor-panel] > legend {
-    inset-block-start: 18px;
-    inset-inline-start: clamp(12px, 3%, 24px);
-    transform: none;
-    padding: 0;
-    background: transparent;
-    color: var(--ink);
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: -0.04em;
-  }
   iframe { border: 0; }
 }

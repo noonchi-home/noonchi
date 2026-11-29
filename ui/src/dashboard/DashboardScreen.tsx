@@ -92,7 +92,7 @@ export interface ScreenProps {
 const NO_TRACE: readonly TraceRow[] = [];
 
 function ScenePanel({ name, box, children, hidden = false }: { name: string; box: Rect; children: ReactNode; hidden?: boolean }) {
-  return <fieldset data-scene-panel data-monitor-panel={name === WORDS.system.title || undefined} hidden={hidden} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+  return <fieldset data-scene-panel hidden={hidden} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
     <legend data-scene-legend>{name}</legend>
     {children}
   </fieldset>;
