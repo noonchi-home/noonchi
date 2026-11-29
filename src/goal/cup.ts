@@ -21,7 +21,15 @@ export class CupObservation {
   private using: Use | null = null;
   private leaving: { since: number; photo: number | null } | null = null;
   private open: Open | null = null;
+  private sourceStart = -Infinity;
   constructor(private readonly home: string, private readonly publish: (e: CupEvent) => void) {}
+
+  reset(at: number): void {
+    this.using = null;
+    this.leaving = null;
+    this.open = null;
+    this.sourceStart = at;
+  }
 
   observe(world: WorldView, meal: MealEvidence | null | undefined, assisting: boolean, now: number): void {
     if (!meal) return;
@@ -37,8 +45,8 @@ export class CupObservation {
     const atTable = p.visible && p.count === 1 && meal.zone !== null && meal.dining.includes(meal.zone);
     const left = !p.visible || !!meal.outsideZones || (meal.zone !== null && !meal.dining.includes(meal.zone));
     const act = p.facts.activity;
-    const drinking = atTable && act?.certainty === "confirmed" && USE.has(act.value) && now - act.at_ms <= FRESH_MS;
-    const cups = world.objects.filter((o) => o.cls === "cup" && o.status === "present");
+    const drinking = atTable && act?.certainty === "confirmed" && USE.has(act.value) && act.at_ms >= this.sourceStart && now - act.at_ms <= FRESH_MS;
+    const cups = world.objects.filter((o) => o.cls === "cup" && o.status === "present" && o.last_seen_ms >= this.sourceStart);
     const inHand = (o: WorldObject) => confirmed(o, "in_hand") || p.holding.includes(o.id);
     const onTable = (o: WorldObject) => !!o.surface && meal.surfaces.includes(o.surface) && confirmed(o, "on_table");
     const tableCups = cups.filter((o) => onTable(o) || inHand(o));
