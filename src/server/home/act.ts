@@ -422,7 +422,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         const latest=view().household_photo;
         if (core.manual) {
           const empty = manualViewer(fact, latest, now(), core.goalFacts?.photoValidUntil) === "viewing_area_empty";
-          return !!core.phone?.acceptsLiveActions() && !!core.manualTv?.permits(job, empty);
+          return !!core.phone?.acceptsManualActions() && !!core.manualTv?.permits(job, empty);
         }
         // 근거가 지금 것이어야 한다: VLM 사진이면 가장 새 집 사진, YOLO 프레임이면 지금 World State에도 시청 자리에서 사용자를 못 본 구간이 이어진다
         const fresh=fact.by==="yolo" ? !!view().person.vacant : !!(latest?.proof && latest.at_ms===fact.photo);
@@ -448,7 +448,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         const original = d.manualCup;
         const cup = core.manual?.latest().runtime.cup;
         const targets = planObjectsOf(p, world, "cup", true);
-        if (!core.phone?.acceptsLiveActions() || !cup?.left || (!original.inspectOnly && !cup.pending) || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
+        if (!core.phone?.acceptsManualActions() || !core.manual?.canDispatchFrom(original.episode, core.phone.videoRun()) ||
+          !cup?.left || (!original.inspectOnly && !cup.pending) || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
           return { ok: false, reason: "no_target", text: "계획을 세울 때 확인한 컵이 달라졌어요." };
       }
       if (d.source !== "speech" && isBeerAction(d.action) && !core.beer?.valid(d, world, p))

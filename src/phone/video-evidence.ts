@@ -4,7 +4,7 @@ import { join, parse } from "node:path";
 import type { CameraInput, ManualEvidence } from "../contract/manual-learning.js";
 
 interface VideoFile { stamp: string; digest: Promise<string | null>; ref: string | null }
-type Capture = {kind:"video"; file?:VideoFile; clip?:string; offsetMs:number} | {kind:"camera" | "ambiguous"};
+type Capture = {kind:"video"; file?:VideoFile; clip?:string; offsetMs:number; run?:string} | {kind:"camera" | "ambiguous"};
 /** Links a World State capture to its source frame. Clock time alone cannot distinguish a second playback. */
 export class VideoEvidence {
   private readonly files = new Map<string, VideoFile>();
@@ -47,15 +47,19 @@ export class VideoEvidence {
   private remember(at: number, capture: Capture): void {
     const old=this.frames.get(at);
     const same=old?.kind === capture.kind && (capture.kind !== "video" || (old.kind === "video"
-      && old.clip === capture.clip && old.offsetMs === capture.offsetMs && old.file === capture.file));
+      && old.clip === capture.clip && old.offsetMs === capture.offsetMs && old.file === capture.file && old.run === capture.run));
     this.frames.set(at,old && !same ? {kind:"ambiguous"} : capture);
     if (this.frames.size > 2048) this.frames.delete(this.frames.keys().next().value!);
   }
   markCamera(at:number): void { this.remember(at,{kind:"camera"}); }
-  mark(at: number, media?: { clip: string; offsetMs: number }): void {
+  mark(at: number, media?: { clip: string; offsetMs: number }, run?: string): void {
     let file = media && this.files.get(media.clip);
     if (media && !file) { void this.open(media.clip); file = this.files.get(media.clip); }
-    this.remember(at,{kind:"video",file,clip:media?.clip,offsetMs:media?.offsetMs??0});
+    this.remember(at,{kind:"video",file,clip:media?.clip,offsetMs:media?.offsetMs??0,run});
+  }
+  runAt(at: number): string | undefined {
+    const frame = this.frames.get(at);
+    return frame?.kind === "video" && frame.file?.ref ? frame.run : undefined;
   }
   at(captureMs: number): (ManualEvidence & { medium: "video" }) | null {
     const frame = this.frames.get(captureMs);

@@ -126,6 +126,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
   }, at => core.phone?.recordingAt(at) ?? null, at => cameraAt(at)?.source) : ctx.bus;
   if (core.manual) core.manualTv = new ManualTv({learning:core.manual, now:() => clock.now(),
+    videoRun:evidence => core.phone?.videoRun(evidence),
     rev:() => core.brainMirror?.rev() ?? 0, stamp:id => signals.powerStamp(id), out:() => core.out.brain});
   core.worldNode = await startWorldNode({ bus, epoch, world: core.world!, clock, log });
   core.perception = await startPerceptionNode({ bus, epoch, clock, log, routes: (n) => lookRoutes(n, () => core.pipeline, clock) });
@@ -153,7 +154,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       node.on("/brain/nudge", ({ rev }, ctx) => afterRev(rev, ctx, () => { if (!core.closed) core.decider?.nudge(); }));
       node.on("/act/status", (s) => { core.brainStatus = s; });
       node.on("/perception/frame_seen", () => core.decider?.onFrame());
-      if (core.manual) node.every(1000, () => { if (!core.closed) core.manual?.tick(core.nowMs()); });
+      if (core.manual) node.every(1000, () => { if (!core.closed) core.manual?.tick(core.nowMs(), core.phone?.videoRun()); });
       node.every(250, () => { if (!core.closed && core.pipeline && core.brainMirror?.view()) core.decider?.tick(); });
     },
     onChanges: (changes, view, rev) => {
@@ -285,7 +286,10 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   historyRoutesVia(recorder, ctx.history.write, { now: () => clock.now(), machinesOnly: true, keepHeard: core.keepHeard, log });
   await recorder.prepare();
   const deviceOut = core.out.devices!;
-  core.tvPower?.listenDevices(devices, deviceOut, deviceRunner(signals, core.policy, core.twin.rooms), id => signals.powerStamp(id));
+  if (ctx.env.NOONCHI_VIDEO_EXECUTION === "1")
+    core.tvPower?.listenDevices(devices, deviceOut, null, id => core.manualTv?.recordedStamp(id));
+  else
+    core.tvPower?.listenDevices(devices, deviceOut, deviceRunner(signals, core.policy, core.twin.rooms), id => signals.powerStamp(id));
   await phone.prepare();
   await devices.prepare();
   for (const n of [core.worldNode.node, core.perception.node, core.mirror.node, core.brainMirror.node, goal.mirror.node, manager, phone, devices, recorder]) n.start();

@@ -120,7 +120,7 @@ export function applyPhoneProgress(core: HomeCore, b: Body<"/phone/progress">): 
   if (preferenceReply instanceof Promise) return preferenceReply.then((reply) => ({ req, status: "answer" as const, reply }));
   if (preferenceReply) return { req, status: "answer", reply: preferenceReply };
   const open = tracker.openCommand();
-  if (open?.planId.startsWith("plan:manual-") && !core.phone?.acceptsLiveActions()) return {req,status:"stale"};
+  if (open?.planId.startsWith("plan:manual-") && !core.phone?.acceptsManualActions()) return {req,status:"stale"};
   const at = b.kind === "voice" && b.at ? { ...b.at, pending: [] } : undefined;
   const before = core.speechOrder;
   const heard = b.kind === "voice" ? tracker.onHeard(b.text, at) : null;
@@ -171,6 +171,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
   const fallback = estimateViewpoint(JSON.parse(readFileSync(home.scenePath, "utf8").replace(/^﻿/, "")));
   const phone = createPhoneServer({
     recordVideoEvidence: !!core.manual,
+    videoExecution: env.NOONCHI_VIDEO_EXECUTION === "1",
     eyeHeightM: core.eyeHeightM, feed, log, fallback, floorAt: floorLookup(core.plan.rooms), videoDir: phoneVideoDir(env),
     androidAssetLinks: androidTwaStatements(env.ANDROID_TWA_SHA256_FINGERPRINTS),
     sync: { landmarks: core.landmarksNow(), walls: wallSegments(core.plan), start: startStore?.get() ?? null },
@@ -179,7 +180,10 @@ export async function startPhone(core: HomeCore): Promise<void> {
         plan_id:command.id, step:command.step, caption:captionOf(command), at_ms:core.nowMs(),
       });
     } : undefined,
-    onReady: (ready) => { core.out.phone?.push("/phone/link", { ready }); },
+    onReady: (ready) => {
+      if (!ready && env.NOONCHI_VIDEO_EXECUTION === "1") core.tracker?.cancelManualCup({kind:"replay"});
+      core.out.phone?.push("/phone/link", { ready });
+    },
     onNavigationPose:p=>{ if(!core.closed) core.out.phone?.push("/phone/pose",p); },
     onEye: (eye) => {
       appNow.broadcast({ type: "eye", eye });
@@ -254,7 +258,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
     ...(observe ? {
       engineMs: observe.config.engineMs,
       onEngine: (jpeg, h, eye, view, at) => {
-        if (core.manual && core.phone && !core.phone.acceptsLiveActions()) core.tracker?.cancelManualCup({kind:"replay"});
+        if (core.manual && core.phone && !core.phone.acceptsManualActions()) core.tracker?.cancelManualCup({kind:"replay"});
         engineHeaders.set(jpeg, h);
         observe.onEngine(jpeg, h, eye, view, at);
       },
@@ -273,7 +277,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
 
 /** 로봇이 보낸 명령을 이 집의 실제 폰과 대시보드 자막에 반영한다. */
 export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void {
-  if (m.type === "command" && m.id.startsWith("plan:manual-") && !core.phone?.acceptsLiveActions())
+  if (m.type === "command" && m.id.startsWith("plan:manual-") && !core.phone?.acceptsManualActions())
     m = {type:"command_clear",id:m.id};
   const shown = captionOf(core.command);
   if (m.type === "command") core.command = m;

@@ -45,6 +45,7 @@ import { makeReady } from "./ready.js";
 import { DAY_CHECK_MS, dayBroadcast, dayViewOf, finishDayRunner, reflectBlocked, type FinishRunner } from "./finish-day.js";
 import { createShell, mobileHubUrls } from "./shell.js";
 import { preflight } from "./preflight.js";
+import { videoExecutionEnv } from "./video-execution.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -150,14 +151,15 @@ export interface RunningServer {
 }
 
 export async function startServer(opts: StartServerOptions = {}): Promise<RunningServer> {
-  const env = opts.env ?? process.env;
+  const env = videoExecutionEnv(opts.env ?? process.env);
+  const videoExecution = env.NOONCHI_VIDEO_EXECUTION === "1";
   const log = opts.log ?? ((line: string) => console.log(line));
   // 들을 주소·가전 종류 등록부(src/server/preflight.ts). 서버 입구(boot.ts)는 이 묶음을 불러오기 전에 같은 검사를 먼저 한다
   preflight(env);
   const androidTwaConfigured = !!androidTwaStatements(env.ANDROID_TWA_SHA256_FINGERPRINTS);
   const runtimeDir = env.RUNTIME_DIR?.trim() || DEFAULT_RUNTIME_DIR;
   const store = new SetupStore({ runtimeDir, persist: opts.persistSetup ?? false, log });
-  let mode: ControlMode = store.mode();
+  let mode: ControlMode = videoExecution ? "test" : store.mode();
   // 관찰 학습(판단·기록만, 돕지 않음): 서버 메모리 값이라 다시 켜면 꺼진다. 바뀌면 대시보드·폰에 알리고 기록 줄을 남긴다
   const learning = new Learning();
   // 지금 집과 집 바꾸는 중 표시. 집을 열기 전에 선언한다: 적외선 설정(irSetup.changed)과 반성이 집을 열기 전에 불려도 읽을 수 있게
@@ -294,7 +296,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   const days = dayBroadcast({ view: dayView, send: (day) => current?.app.broadcast({ type: "day", day }) });
   const stopDays = (opts.clock ?? realClock).every(DAY_CHECK_MS, () => days.check());
   const cameraServeOrigins = new Set<string>();
-  const discoverPhoneUrls = opts.servedPhoneUrls;
+  const discoverPhoneUrls = videoExecution ? undefined : opts.servedPhoneUrls;
   const ctx: HomeContext = {
     env, log, runtimeDir, importer: opts.importer, matter: opts.matter, brain: opts.brain, clock: opts.clock, askFirst: opts.askFirst, webDir: opts.webDir,
     servedPhoneUrls: discoverPhoneUrls ? async (port) => {
@@ -341,7 +343,9 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   // 적외선 리모컨(remotes.json)과 보드 연결 하나. 집을 열 때 붙이고 닫기 전에 뗀다. 저장·포트 고르기 뒤 changed()로 지금 집에 리모컨 부분만 다시 붙인다
   // (ThinQ·TV 중계·출처는 모드·짝·출처를 바꿀 때만 applyControl로 다시 만든다: 다시 만들면 짝지은 ThinQ 가전이 첫 읽기 전까지 모름이 된다)
   const irSetup = new IrSetup({
-    runtimeDir, log, fake: env.IR_FAKE === "1", open: opts.irPort ?? openIrPort, listPorts: opts.irPorts ?? (() => listSerialPorts()),
+    runtimeDir, log, fake: env.IR_FAKE === "1",
+    open: videoExecution ? () => { throw new Error("영상 실행은 적외선 보드를 사용하지 않습니다."); } : opts.irPort ?? openIrPort,
+    listPorts: videoExecution ? async () => [] : opts.irPorts ?? (() => listSerialPorts()),
     mode: () => mode, relayTv: relay.ok ? relay.config.deviceId : null, changed: () => { if (current && !switching) applyRemotes(current); },
   });
 
@@ -558,6 +562,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
         const want = body.mode;
         if (want !== "test" && want !== "live") throw new HttpError(400, "mode는 test(시험) 또는 live(실제)여야 합니다.");
         if (want === "live") {
+          if (videoExecution) throw new HttpError(409, "영상 실행은 시험 모드로 운영합니다.");
           if (body.confirm !== true) throw new HttpError(400, "실제 모드는 화면에서 한 번 더 확인한 뒤에 바꿀 수 있어요.");
           if (!irSetup.ready() && !Object.keys(relayPairs(current)).length) thinqClient();
         } else {
@@ -670,7 +675,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
     return configuredOrigin(parsed.origin) && !isCameraUrl(parsed);
   });
   hubUrls = explicit;
-  if (opts.servedHubUrls) {
+  if (!videoExecution && opts.servedHubUrls) {
     const served = await opts.servedHubUrls(listened.port).catch(() => []);
     // Only the HTTPS mapping for this listener is trusted automatically.
     const discovered = mobileHubUrls(served).filter(url => url.startsWith("https://") && !isCameraUrl(new URL(url)));
