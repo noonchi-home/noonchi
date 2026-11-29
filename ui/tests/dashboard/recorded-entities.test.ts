@@ -45,7 +45,13 @@ it("replays frame-tagged world and camera samples in media order, keeping other 
   const events=[camera,world,late,cross,future];
   const {entities}=frame(.23,events);
   expect(entities.find(e=>e.id==="camera")).toMatchObject({label:"폰 · 재생 설정 위치",spot:{position:[5,9]}});
+  expect(entities.find(e=>e.id==="robot")?.spot).toBeUndefined();
+  const localized=row(7,{camera:pose,camera_source:"localized",recording:null});
+  const live=recordedEntities(snapshot,[{...localized,received_ms:1500,observed_ms:1500}],null);
+  expect(live.entities.find(e=>e.id==="robot")).toMatchObject({spot:{position:[5,9]},detail:"폰으로 확인한 로봇 시점"});
   expect(entities.find(e=>e.id==="detection")?.spot).toEqual({position:[2,3]});
+  const outside=row(6,{topic:"/world/state",spatial:{person:{visible:true,position:[12,.016],room_label:null},objects:[]}});
+  expect(frame(.23,[outside]).entities.find(e=>e.id==="detection")).toMatchObject({label:"사람 감지 · 위치 미확인",spot:undefined});
   expect(frame(.3,events).camera).toBeNull();
   const [start,point]=sessionTimeline([], [world]);
   expect(start?.key).toBe("start"); expect(point?.recording).toEqual({url,seconds:.2});
