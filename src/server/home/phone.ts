@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ClaimKind } from "../../phone/index.js";
 import type { PlannedCommandMessage } from "../../contract/phone.js";
-import { captionOf } from "../../act/prompts.js";
+import { captionOf } from "../../act/index.js";
 // 집 실행 묶음의 실제 폰 잇기(src/phone): 눈 화면(사진)·폰 위치 맞추기 준비(시작 위치·물건 기준점·벽 모양), 실제 폰 서버와 그 답(말·단추·승인), 들은 말.
 // 실제 폰은 늘 듣는다: 지금 명령의 답이 아닌 말은 관찰 텍스트 한 줄로 판단 호출에 넘기고, 영상 모드 영상 폴더(phoneVideoDir)는 저장소 뿌리 기준이다.
 import { existsSync, readFileSync } from "node:fs";

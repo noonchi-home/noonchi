@@ -7,7 +7,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { sayLine } from "../../src/act/say.js";
-import { captionOf } from "../../src/server/home/act.js";
+import { captionOf } from "../../src/act/index.js";
 import { modeNow } from "../../src/act/mode.js";
 import { planIdOf } from "../../src/act/tasks.js";
 import { assemblePlan, type DraftStep } from "../../src/agent/planShape.js";

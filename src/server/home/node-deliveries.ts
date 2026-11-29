@@ -1,5 +1,6 @@
 import type { Body, Bus, Envelope, NodeName, TopicName } from "../../bus/index.js";
-import { captionOf } from "../../act/prompts.js";
+import { captionOf } from "../../act/index.js";
+import { captureDetails } from "../../record/index.js";
 import type { NodeDelivery, StoredNodeDelivery } from "../../contract/node-delivery.js";
 import type { CameraInput } from "../../contract/manual-learning.js";
 import type { WorldView } from "../../contract/world.js";
@@ -115,8 +116,7 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
     if (previousWorld?.rev === body.rev && previousWorld.at === at) return null;
     previousWorld = {rev:body.rev, at};
     const recording = recordingAt(at) ?? null;
-    const input = recording ? "video" : inputAt?.(at);
-    if (!recording && input !== "camera") return null;
+    if (!recording && inputAt?.(at) !== "camera") return null;
     const source = recording?.ref ?? "camera";
     const offset = recording?.offsetMs ?? at;
     const continuing = previousSpatial?.source === source && previousSpatial.offset <= offset;
@@ -143,8 +143,7 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
       if (!d) return;
       if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene") && d.observed_ms !== undefined) {
         const clip = recordingAt(d.observed_ms);
-        d.recording = clip ? {ref:clip.ref,offsetMs:clip.offsetMs} : null;
-        if ("camera" in d && (clip || inputAt?.(d.observed_ms) === "video")) d.camera_source = "video";
+        Object.assign(d, captureDetails(clip, inputAt?.(d.observed_ms), "camera" in d));
       }
       write({event:"node_delivery", session:session.session, seq:session.cursor, from:e.header.node, to, topic:e.topic,
         issued_ms:e.header.stamp, received_ms:now(), ...d});

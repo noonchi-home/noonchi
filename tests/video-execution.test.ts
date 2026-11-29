@@ -79,8 +79,8 @@ it("dispatches the learned TV decision for the active recording and revokes it w
   let now = 1;
   let active: string | undefined = "this-connection";
   const frames = new Set<ManualEvidence>();
-  const captured = (offsetMs:number): ManualEvidence => {
-    const evidence: ManualEvidence = {medium:"video",ref:"second",offsetMs};
+  const captured = (offsetMs:number) => {
+    const evidence = {medium:"video" as const,ref:"second",offsetMs};
     frames.add(evidence);
     return evidence;
   };

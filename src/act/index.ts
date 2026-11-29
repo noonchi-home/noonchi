@@ -14,3 +14,4 @@ export { followedId, planIdOf } from "./tasks.js";
 export { emitRobotCommand } from "./robot/phone.js";
 
 export { ProgressReplies, progressRoutes, PROGRESS_MS } from "./node.js";
+export { captionOf } from "./prompts.js";
