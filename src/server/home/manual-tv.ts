@@ -22,7 +22,10 @@ export interface LiveTvLearning {
 
 export class ManualTv {
   private issued: { id: string; device: string; generation: number; run?: string } | null = null;
-  private readonly priorPower = new Map<string, { power: "on" | "off"; medium: ManualEvidence["medium"]; observed: number; generation: number; run?: string }>();
+  private readonly priorPower = new Map<string, {
+    power: "on" | "off"; medium: ManualEvidence["medium"]; ref: string; offset: number;
+    observed: number; generation: number; run?: string;
+  }>();
   private readonly watchedIn = new Map<string, string | undefined>();
   private readonly lastFrame = new Map<string, number>();
   constructor(private readonly o: {
@@ -38,15 +41,17 @@ export class ManualTv {
     this.record(e.device_id, e.signal, e.signal === "viewer_present" ? "unknown" : "resident", evidence, e.rev);
   }
 
-  power(device: string, power: "on" | "off", actor: Actor, evidence: ManualEvidence, observed: number) {
-    const {medium} = evidence;
+  power(device: string, power: "on" | "off", actor: Actor, evidence: ManualEvidence, observed: number, remoteOff = false) {
+    const {medium, ref, offsetMs} = evidence;
     const before = this.priorPower.get(device);
     if (before && observed < before.observed) return;
     const run = this.o.videoRun?.(evidence);
-    const changed = before?.power !== power || before.medium !== medium || before.run !== run;
-    this.priorPower.set(device, {power, medium, observed, run, generation:(before?.generation ?? 0) + Number(changed)});
+    const sameSource = before?.medium === medium && before.ref === ref && before.run === run;
+    const changed = before?.power !== power || !sameSource;
+    this.priorPower.set(device, {power, medium, ref, offset:offsetMs, observed, run, generation:(before?.generation ?? 0) + Number(changed)});
     if (!changed) return;
-    this.record(device, power === "on" ? "tv_on" : "tv_off", actor, evidence, this.o.rev());
+    const residentOff = power === "off" && actor === "unknown" && remoteOff && sameSource && before?.power === "on" && before.offset < offsetMs;
+    this.record(device, power === "on" ? "tv_on" : "tv_off", residentOff ? "resident" : actor, evidence, this.o.rev());
   }
 
   recordedStamp(device: string): PowerStamp | undefined {

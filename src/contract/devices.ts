@@ -54,7 +54,11 @@ export interface VisionSeen {
 }
 
 /** 카메라로 본 값 하나의 근거. */
-export interface SightEvidence { readonly seenAt: number; readonly explicit: boolean }
+export interface SightEvidence {
+  readonly seenAt: number;
+  readonly explicit: boolean;
+  readonly remoteOffAt?: number;
+}
 
 /** 카메라로 본 상태를 넘긴 결과. applied 기기 상태가 됨, seen 실제 상태와 같거나 이미 알린 다름, mismatch 실제 상태와 처음 다름(real은 다른 속성의 실제 값), ignored 모르는 기기·속성·값. */
 export type VisionResult = { kind: "applied" } | { kind: "seen" } | { kind: "mismatch"; real: Record<string, unknown> } | { kind: "ignored" };

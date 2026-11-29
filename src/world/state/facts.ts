@@ -254,7 +254,7 @@ export class SceneFacts extends Part {
         delete target.facts[f];
       }
     }
-    changes.push(...core.sight.seeDevices(frameId, capturedAtMs, scene));
+    changes.push(...core.sight.seeDevices(frameId, capturedAtMs, scene, ids));
     return changes;
   }
 }

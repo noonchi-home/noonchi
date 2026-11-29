@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { copyRules } from "../scripts/lint-ui-copy.js";
-import type { Detection, EngineFrame, CameraView } from "../src/contract/observe.js";
+import type { Detection, EngineFrame, CameraView, HouseholdObservation } from "../src/contract/observe.js";
+import type { CameraInput } from "../src/contract/manual-learning.js";
+import { observedPower, powerEvidence, sawRemoteOff } from "../src/devices/power-evidence.js";
+import { ManualTv } from "../src/server/home/manual-tv.js";
+import { ManualLearning } from "../src/brain/manual/store.js";
 import type { WorldChange } from "../src/contract/world.js";
 import { MemoryHub } from "../src/devices/hub/memory.js";
 import { SignalHub, type SignalSource } from "../src/devices/hub/signals.js";
@@ -49,11 +53,11 @@ const frame = (i: number, view: CameraView | null, eye: V3 | null): EngineFrame 
 });
 type Obs = { object_id: string; state: string };
 /** 프레임 하나: 감지 → VLM 답(obs가 null이면 답 없음). 두 쪽의 World State 변화를 돌려준다. */
-function look(w: WorldState, i: number, view: CameraView | null, eye: V3 | null, dets: Detection[], obs: Obs[] | null): WorldChange[] {
+function look(w: WorldState, i: number, view: CameraView | null, eye: V3 | null, dets: Detection[], obs: Obs[] | null, household?: HouseholdObservation): WorldChange[] {
   const f = frame(i, view, eye);
   const { changes, ids } = w.applyDetections(f, dets);
   if (!obs) return [...changes, ...w.applyMissing(f.id, f.capturedAtMs, { vlm: "timeout" })];
-  return [...changes, ...w.applyScene(f.id, f.capturedAtMs, { scene: "room", observations: obs as never, summary: "" }, ids)];
+  return [...changes, ...w.applyScene(f.id, f.capturedAtMs, { scene: "room", observations: obs as never, summary: "", household }, ids)];
 }
 
 function spec(id: string, label: string, room: string, twinType: string, twinAttrs: Record<string, unknown[]>): DeviceSpec {
@@ -173,6 +177,46 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     return { ...wire({ devices: twin.devices, sources, roomAt, place: (id) => editor.center(id)?.position ?? null, world: MemoryHub.fromTwin(twin) }), editor };
   }
   const EYE: V3 = [6.4, 1.2, 8.7];
+
+  const oneViewer: HouseholdObservation = {
+    seats:"clear", dining_food:"unknown", people:[{id:"d2",attention:"toward_tv"}], remote_off_tv:"d1",
+  };
+  it.each([
+    { actor:"resident", household:oneViewer },
+    { actor:"unknown", household:{...oneViewer, remote_off_tv:null} },
+    { actor:"unknown", household:{...oneViewer, remote_off_tv:"d3"} },
+    { actor:"unknown", household:{...oneViewer, people:[]} },
+    { actor:"unknown", household:{...oneViewer, people:[...oneViewer.people,...oneViewer.people]} },
+    { actor:"unknown", household:oneViewer, onClip:"different" },
+    { actor:"unknown", household:oneViewer, lastClip:"different" },
+    { actor:"agent", household:oneViewer, command:true },
+  ])("실제 화면 전이와 단독 시청자의 리모컨 조작을 같은 영상에서 확인해 소등 주체를 기록한다 %#", ({actor, household, onClip, lastClip, command}) => {
+    const home = apartment({tv_living:{kind:"none"}});
+    const view = aim(EYE, home.editor.center("tv_living")!.position);
+    const store = new ManualLearning(":memory:","tv-operation","home");
+    const input = (at:number): CameraInput => {
+      const ref = at <= 4000 ? onClip : at === 8000 ? lastClip : undefined;
+      return {source:"video",evidence:{medium:"video",ref:ref ?? "clip",offsetMs:at}};
+    };
+    let clock = 0;
+    const feed = new ManualTv({learning:store,now:()=>clock,rev:()=>0,stamp:()=>undefined,out:()=>undefined});
+    const stop = home.hub.subscribe(state => {
+      const fact = observedPower({id:state.id,state,note:{source:"video"}});
+      if (!fact) return;
+      const evidence = powerEvidence(fact,"boot",input)!;
+      feed.power(state.id,fact.power,command ? "agent" : "unknown",evidence,fact.observed,sawRemoteOff(state,evidence,input));
+    });
+    try {
+      for (const i of [1,2,3,4]) {
+        clock = i * 2000;
+        look(home.world,i,view,EYE,[det("tv",boxAt(0,0,160,90)),det("person",boxAt(-0.7,0,60,180))],
+          [{object_id:"d1",state:i <= 2 ? "screen_on" : "screen_off"}], i === 3 ? household : undefined);
+      }
+      const observations = store.snapshot().entries.flatMap(e => e.observation ?? []);
+      expect(observations.map(o => o.signal)).toEqual(["tv_on","tv_off"]);
+      expect(observations.at(-1)).toMatchObject({actor, target:"tv_living", evidence:{medium:"video",ref:"clip",offsetMs:6000}});
+    } finally {stop(); store.close();}
+  });
 
   it("거실에서 TV 화면 켜짐을 두 장 보면 신호 없는 거실 TV가 켜짐이 된다", () => {
     const h = apartment({ tv_living: { kind: "none" } });

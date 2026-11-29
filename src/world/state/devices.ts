@@ -10,7 +10,7 @@ import { RemainingTracker, becameKey, deviceStateKeys, deviceStatus, deviceText 
 import { SightReadings, linkDevice, rulesOf, sightValues, type SightLink } from "../sight.js";
 import { kindEntry } from "../../devices/kinds.js";
 import { DEVICE_LONG, DEVICE_STATES, STATES, VLM_ONLY, type DeviceLongKey, type DeviceStateKey, type StateKey } from "../vocab.js";
-import { Part, fits, type Fix } from "./core.js";
+import { PERSON, Part, fits, type Fix } from "./core.js";
 
 const HISTORY_MAX = 20;
 /** VLM 답이 오지 않은 프레임의 가전 맞춤은 이만큼(촬영 시각 기준) 두었다가 버린다. */
@@ -49,6 +49,7 @@ export class DeviceSight extends Part {
   private readonly links = new Map<string, { at: number; dets: Map<string, { cls: FixtureClass; link: SightLink; close: boolean }> }>();
   /** 가전마다 카메라로 이어 본 값의 수. */
   private readonly readings = new SightReadings();
+  private readonly remoteOffAt = new Map<string, number>();
   /** 가전마다 카메라로 마지막으로 본 촬영 시각. */
   private readonly sighted = new Map<string, number>();
 
@@ -87,11 +88,15 @@ export class DeviceSight extends Part {
   }
 
   /** 그 프레임 VLM 답에서 고른 가전의 값을 읽고, 이어 본 값은 허브에 넘긴다. 실제 상태와 처음 다르면 다름 줄(판단 계기 아님). */
-  seeDevices(frameId: string, capturedAtMs: number, scene: SceneObservation): WorldChange[] {
+  seeDevices(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: ReadonlyMap<string,string>): WorldChange[] {
     const m = this.links.get(frameId);
     this.links.delete(frameId);
     for (const [id, x] of this.links) if (x.at < capturedAtMs - LINK_KEEP_MS) this.links.delete(id);
     if (!m) return [];
+    const household = scene.household;
+    const viewer = household?.people.length === 1 ? household.people[0] : null;
+    const remoteTarget = viewer?.id && viewer.attention === "toward_tv" && ids.get(viewer.id) === PERSON
+      && [...ids.values()].filter(id => id === PERSON).length === 1 && this.core.crowdAt !== capturedAtMs ? household?.remote_off_tv : null;
     const stable: [string, Record<string, unknown>, Record<string, SightEvidence>, boolean][] = [];
     for (const [tmp, { cls, link, close }] of m.dets) {
       const device = link.device;
@@ -100,13 +105,18 @@ export class DeviceSight extends Part {
       if (said.some((s) => (VLM_ONLY as readonly string[]).includes(s))) continue; // 가렸다: 답이 아니다
       const keys = said.filter((s): s is StateKey => s in STATES && fits(s as StateKey, cls, "fixture"));
       const values = sightValues(cls, keys, this.o.devices().find((d) => d.id === device)?.twinAttrs);
+      if (cls === "tv" && tmp === remoteTarget && said.includes("screen_off") && !said.includes("screen_on")) {
+        this.remoteOffAt.set(device, Math.max(this.remoteOffAt.get(device) ?? -Infinity, capturedAtMs));
+      }
       const twin: Record<string, unknown> = {};
       const evidence: Record<string, SightEvidence> = {};
       for (const [attr, v] of Object.entries(values)) {
         const first = this.readings.read(device, attr, v, capturedAtMs);
         if (first === null) continue;
         twin[attr] = v.value;
-        evidence[attr] = { seenAt: first, explicit: v.explicit };
+        const operation = cls === "tv" && attr === "power" && v.value === "off" && v.explicit ? this.remoteOffAt.get(device) : undefined;
+        evidence[attr] = { seenAt: first, explicit: v.explicit,
+          ...(operation !== undefined && operation >= first && operation <= capturedAtMs ? {remoteOffAt:operation} : {}) };
       }
       if (Object.keys(twin).length) stable.push([device, twin, evidence, close]);
     }

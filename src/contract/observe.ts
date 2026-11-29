@@ -79,6 +79,7 @@ export interface HouseholdObservation {
   seats: "clear" | "obscured" | "unknown";
   people: { id: string | null; attention: "toward_tv" | "elsewhere" | "unknown" }[];
   dining_food: "yes" | "no" | "unknown";
+  remote_off_tv?: string | null;
 }
 export interface SceneObservation {
   household?: HouseholdObservation;
