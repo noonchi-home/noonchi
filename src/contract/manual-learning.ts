@@ -52,6 +52,7 @@ export interface ManualScores { earlyCleanup: number; missedHelp: number; unnece
 export interface ManualComparison {
   fsm: "before" | "candidate"; policy: "before" | "candidate"; scores: ManualScores;
   unrecognizedPersonalCleanup: number; servedEvidence: string[];
+  missedResidentOutcomes?: string[];
 }
 export type ManualReceipt =
   | { kind: "phone_command"; planId: string; step: string; text: string }

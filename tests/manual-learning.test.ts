@@ -226,6 +226,24 @@ describe("수동 자기반성 세션", () => {
     } finally {store.close();}
   });
 
+  it("같은 방의 다른 촬영으로 넘어가면 이전 시야로 소등하지 않고 배운 판본은 유지한다", () => {
+    const store = new ManualLearning(":memory:", "resident", "home");
+    let at = 0;
+    const see = (ref: string, signal: ManualSignal) => store.observe({ atMs: ++at, actor:"resident", target:"tv",
+      scene:"living-room", signal, evidence:{ref, offsetMs:at, medium:"video"} });
+    try {
+      see("first", "tv_on"); see("first", "watching"); see("second", "tv_off");
+      expect(store.reflect("unrelated", store.cursor, at).versions.fsm).toBe(0);
+      see("third", "tv_on"); see("third", "watching"); see("third", "tv_off");
+      expect(store.reflect("together", store.cursor, at).versions.fsm).toBe(1);
+      see("fourth", "tv_on"); see("fourth", "watching"); see("fourth", "viewer_left");
+      const next = see("fifth", "viewing_area_empty");
+      expect(next.runtime.tv).toMatchObject({power:"unknown",left:false});
+      expect(next.runtime.decision?.action).toBe("wait");
+      expect(next.versions.fsm).toBe(1);
+    } finally { store.close(); }
+  });
+
   it("폰 안내·응답을 소유한 계획에 멱등 기록하고 컵 운반 결과는 따로 기다린다", () => {
     const store = new ManualLearning(":memory:", "phone", "home");
     try {
