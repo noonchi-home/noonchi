@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { Button } from "../components/ui/button";
+import { VisionPhoneLine } from "../components/phone-top-line";
 import { DecisionCard, NodeBus, SpaceState, StatePair } from "./MonitorPane";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
@@ -51,7 +52,7 @@ function RobotDetails({ events }: { events: StoredNodeDelivery[] }) {
 
 export type SessionController = ReturnType<typeof useManualSession>;
 
-export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> & Partial<Pick<SessionController,"videoClock">> }) {
+export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> & Partial<Pick<SessionController,"videoClock"|"phoneCommand">> }) {
   const localVideo = useRef<HTMLVideoElement>(null);
   const video = session.videoClock ?? localVideo;
   const previous = useRef<{url:string;seconds:number;point:string|null;segment?:string} | null>(null);
@@ -71,7 +72,10 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
     if (el.readyState >= 1) sync(); else el.addEventListener("loadedmetadata", sync, {once:true});
     return () => el.removeEventListener("loadedmetadata", sync);
   }, [clip?.url, clip?.seconds, session.playing, session.seekKey, session.point.segment]);
-  return clip ? <video ref={video} aria-label={W.replayVideo} src={clip.url} muted playsInline className="h-full w-full object-contain" /> : <p>{W.noVideo}</p>;
+  return clip ? <div className="relative size-full overflow-hidden">
+    <video ref={video} aria-label={W.replayVideo} src={clip.url} muted playsInline className="h-full w-full object-contain" />
+    {session.phoneCommand && <VisionPhoneLine text={session.phoneCommand} />}
+  </div> : <p>{W.noVideo}</p>;
 }
 
 export function ManualSessionPane({ session }: { session: SessionController }) {

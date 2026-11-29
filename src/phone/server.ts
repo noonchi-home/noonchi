@@ -74,7 +74,7 @@ export function engineHeader(header: FrameHeader, video: boolean): FrameHeader {
 export interface PhoneServerOptions {
   recordVideoEvidence?: boolean;
   onReady?: (ready: boolean) => void;
-  onCommandSent?: (id: string, step: string) => void;
+  onCommandSent?: (command: PlannedCommand) => void;
   onEye: (eye: EyeEvent) => void;
   onNavigationPose?: (p:import("../contract/phone.js").NavigationPose)=>void;
   /** 카메라 프레임·사진을 받을 곳. 없으면 바이너리 메시지를 무시한다. */
@@ -370,7 +370,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     if (ws.readyState !== WebSocket.OPEN) return;
     const message = wire(cmd, speak, ws);
     if (!opts.onCommandSent) { reply(ws, message); return; }
-    ws.send(JSON.stringify(message), error => { if (!error) opts.onCommandSent?.(cmd.id, cmd.step); });
+    ws.send(JSON.stringify(message), error => { if (!error) opts.onCommandSent?.(cmd); });
   };
   /** 맞춤이 바뀌었으면(moved: 맞춘 변환이 움직였어도) 지금 명령을 새 대상 자리로 다시 보낸다. */
   const resendIf = (wasAligned: boolean, moved = false) => {

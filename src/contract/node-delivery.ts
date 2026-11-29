@@ -29,6 +29,8 @@ export interface NodeDelivery {
   command_id?: string;
   task_id?: string;
   step_id?: string;
+  /** Public Vision text on a successful socket send. A private phone prompt hides the previous caption. */
+  caption?: string | null;
   robot_state?: RobotState["state"];
   step?: RobotStep | null;
   goal?: Pick<PendingGoal,"id"|"status"|"action"|"object">;

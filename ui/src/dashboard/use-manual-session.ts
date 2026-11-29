@@ -4,6 +4,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import { api } from "../lib/api";
 import { deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
 import { recordedEntities } from "./recorded-entities";
+import { recordedPhoneCommand } from "./recorded-phone-command";
 import { WORDS } from "./words";
 
 const BASE = "/api/manual-learning";
@@ -76,6 +77,8 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const live = key === null && film === null;
   const index = live ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key));
   const point = points[index] ?? START;
+  const phoneCommand = useMemo(() => live ? null : recordedPhoneCommand(points, index, seekKey === point.key),
+    [live, points, index, seekKey, point.key]);
   const latestSeq = latest?.seq;
   const {seq, captureMs} = useMemo(() => live ? {seq:point.seq,captureMs:undefined}
     : historyAt(latest?.entries ?? [],point,seekKey === point.key), [live, latest, point, seekKey]);
@@ -155,6 +158,6 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     } catch { setError(WORDS.manual.reflectError); }
     finally { busy.current = false; setSending(false); }
   }, [latest, live]);
-  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, index, count: points.length, live, playing, sending, error,
+  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, index, count: points.length, live, playing, sending, error,
     reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

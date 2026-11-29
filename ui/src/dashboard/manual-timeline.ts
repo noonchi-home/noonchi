@@ -4,6 +4,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 interface FilmPosition {url:string; seconds:number}
 export interface SessionPoint {
   key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery;
+  receipt?:ManualEntry["receipt"];
   recording?:FilmPosition | null; playback?:FilmPosition; playbackCaptureMs?:number;
   timeMs?:number; segment?:string; scene?:string;
 }
@@ -21,7 +22,7 @@ export function filmSegment(points: SessionPoint[], film: string, pinned?: strin
 }
 
 export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelivery[]): SessionPoint[] {
-  const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,recording:entryRecording(e),scene:e.observation?.scene}));
+  const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,receipt:e.receipt,recording:entryRecording(e),scene:e.observation?.scene}));
   for (const e of events) {
     if (e.seq >= 0) points.push({key:"delivery-" + e.id,seq:e.seq,atMs:e.received_ms,delivery:e,recording:deliveryRecording(e)});
   }

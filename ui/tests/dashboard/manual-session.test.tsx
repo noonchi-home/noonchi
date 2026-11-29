@@ -5,6 +5,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
 import { deliveriesThrough, historyAt, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
 import { useManualSession } from "../../src/dashboard/use-manual-session";
+import { recordedPhoneCommand } from "../../src/dashboard/recorded-phone-command";
 
 const initial: ManualSnapshot = {
   session: "resident", home: "test", seq: 0, versions: { fsm: 0, policy: 0 }, fsm: { states: [], edges: [] },
@@ -142,6 +143,36 @@ it("advances on the original media clock and resumes the remaining interval afte
     expect(writes).toEqual([]);
     hook.unmount();
   } finally {vi.useRealTimers();}
+});
+
+it("shows the instruction in Vision from a socket send until replacement or clearing in the same take", () => {
+  const plan = "plan:manual-1";
+  const action = (id:number, to:string, topic:string, status:string, extra:Partial<StoredNodeDelivery> = {}):StoredNodeDelivery =>
+    ({...received, id, from:to === "recorder" ? "phone" : "act", to, topic, status,
+      task_id:plan, step_id:plan+":1", received_ms:id*100, ...extra});
+  const send = (id:number, caption?:string|null) => action(id,"recorder","/phone/command_sent","sent",{caption});
+  const change = (id:number,status:string,extra:Partial<StoredNodeDelivery> = {}) => action(id,"phone","/act/phone_changes",status,extra);
+  const events = [
+    captured(1,1,100,100,0), change(2,"received",{message:"식탁으로 이동해 주세요"}),
+    send(3), change(4,"cleared",{task_id:"other-plan"}), send(5,"컵을 들어 주세요"), send(6,null),
+    send(7,"싱크대로 이동해 주세요"), change(8,"cancelled"), send(9,"컵을 놓아 주세요"),
+    change(10,"cleared"), send(11,"식탁으로 이동해 주세요"), captured(12,1,1200,1200,1100),
+    {...captured(13,1,1300,1300,0), recording:{ref:"ef".repeat(32),offsetMs:0}},
+  ];
+  const points = sessionTimeline([],events);
+  const show = (index:number) => <ManualFilm session={{latest:current, point:points[index]!, seekKey:null,
+    playing:false, phoneCommand:recordedPhoneCommand(points,index,false)}}/>;
+  const page = render(show(1));
+  const line = () => page.container.querySelector("[data-phone-text]");
+  for (const [i, text] of [null,null,"식탁으로 이동해 주세요","식탁으로 이동해 주세요","컵을 들어 주세요",null,
+    "싱크대로 이동해 주세요",null,"컵을 놓아 주세요",null,"식탁으로 이동해 주세요","식탁으로 이동해 주세요",null].entries()) {
+    page.rerender(show(i+1));
+    expect(line()?.textContent ?? null).toBe(text);
+  }
+  page.rerender(show(3));
+  expect(line()?.textContent).toBe("식탁으로 이동해 주세요");
+  page.rerender(show(2));
+  expect(line()).toBeNull();
 });
 
 it("plays matched camera frames at their original speed and seeks the exact capture when stepping back", () => {

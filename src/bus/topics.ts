@@ -434,7 +434,7 @@ export const TOPICS = {
   "/act/progress_result": { qos: { kind: "reliable" }, body: progressResult, key: by("req"), order: null, from: ["act"] },
   "/phone/heard": { qos: { kind: "reliable" }, body: heard, key: one, order: "observed_ms", from: ["phone"] },
   "/phone/say": { qos: { kind: "reliable" }, body: z.strictObject({ text: z.string(), grade: z.literal("safety").optional() }), key: one, order: null, from: ["act", "brain"] },
-  "/phone/command_sent": { qos: { kind: "reliable" }, body: z.strictObject({ plan_id:id, step:id, at_ms:at }), key: one, order: null, from: ["phone"] },
+  "/phone/command_sent": { qos: { kind: "reliable" }, body: z.strictObject({ plan_id:id, step:id, at_ms:at, caption:z.string().nullable().optional() }), key: one, order: null, from: ["phone"] },
   "/phone/link": { qos: { kind: "state" }, body: z.strictObject({ ready: z.boolean() }), key: one, order: "stamp", from: ["phone"] },
   "/device/command": { qos: { kind: "reliable" }, body: z.looseObject({ command_id: z.string().min(1), deadline_ms: z.number().finite() }), key: by("command_id"), order: null, from: ["act", "phone"] },
   "/device/result": { qos: { kind: "reliable" }, body: z.looseObject({ command_id: z.string().min(1), status: z.enum(["done", "failed", "expired", "unknown"]) }), key: by("command_id"), order: null, from: ["devices"] },
