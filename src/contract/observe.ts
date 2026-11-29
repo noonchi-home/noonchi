@@ -81,6 +81,7 @@ export interface HouseholdObservation {
   dining_food: "yes" | "no" | "unknown";
   remote_off_tv?: string | null;
   cup_handling?: { cup: string; by: string; action: "carry" | "place_in_sink" } | null;
+  cup_free_table_arrival?: string | null;
 }
 export interface SceneObservation {
   household?: HouseholdObservation;

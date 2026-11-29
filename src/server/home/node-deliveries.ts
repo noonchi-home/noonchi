@@ -84,7 +84,7 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     }
     case "/perception/scene": {
       const s = e.body as Body<"/perception/scene">;
-      return {frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
+      return {scene_kind:s.kind, frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
         ...(s.kind === "frame" ? {camera:s.frame.eye, camera_source:s.frame.fresh_position ? "localized" : "estimated"} : {}),
         observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과"};
     }

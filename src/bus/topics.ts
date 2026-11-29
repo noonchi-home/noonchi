@@ -3,6 +3,7 @@
 // 몸 모양은 그 토픽을 옮기는 묶음에서 실제 모양으로 바꾼다(그 전에는 객체인지와 순서 칸만 본다).
 // 실제 모양으로 바꾼 토픽은 계약(src/contract)의 타입과 같은지 아래 Assert로 tsc가 본다(한쪽만 바꾸면 tsc 실패).
 import { z } from "zod";
+import { recordedHouseholdObservation } from "./household-observation.js";
 import { PHOTO_MAX_RMS_PX, PHOTO_MIN_MATCHES } from "../shared/photo-alignment.js";
 import { CHECK_TEXT } from "../act/labels.js";
 import { ConditionSchema } from "../world/condition-schema.js";
@@ -55,12 +56,7 @@ const unitBox = z.strictObject({ x: z.number().finite(), y: z.number().finite(),
 /** VLM 물건 목록 하나(VLM이 답한 번호·종류·사진 비율 상자, 같은 물건 감지 번호). */
 const sceneObject = z.strictObject({ id: z.string(), cls: z.string(), box: unitBox, det: z.string().nullable() });
 const scene = z.strictObject({
-  household: z.strictObject({
-    seats: z.enum(["clear","obscured","unknown"]),
-    people: z.array(z.strictObject({id:z.string().nullable(), attention:z.enum(["toward_tv","elsewhere","unknown"])})),
-    dining_food: z.enum(["yes","no","unknown"]),
-    remote_off_tv: z.string().nullable().optional(),
-  }).optional(),
+  household: recordedHouseholdObservation.optional(),
   scene: z.string(), observations: z.array(z.strictObject({ object_id: z.string(), state: z.enum(SCENE_STATES) })), objects: z.array(sceneObject).optional(), summary: z.string(),
 });
 const VLM_MISSING = ["cap", "timeout", "format", "error", "stale"] as const satisfies readonly VlmMissing[];
