@@ -12,14 +12,14 @@ import { WORDS } from "./words";
 const W = WORDS.manual;
 
 export function StatePair({ person, robot, onOpen }: {
-  person: string; robot: string; onOpen?: (kind: "person" | "robot") => void;
+  person: string | null; robot: string | null; onOpen?: (kind: "person" | "robot") => void;
 }) {
   return <Item asChild variant="states" aria-label={W.statesLabel} className="grid grid-cols-2 gap-0 overflow-hidden p-0">
     <section>{(["person", "robot"] as const).map(kind => {
       const Icon = kind === "person" ? UserRound : Bot;
       const label = <span className="flex w-full items-center gap-2"><Icon size={15} aria-hidden />
         <small>{W[kind]}</small>{onOpen && <ChevronRight aria-hidden className="ml-auto" size={14} />}</span>;
-      const value = <strong>{kind === "person" ? person : robot}</strong>;
+      const value = <strong>{(kind === "person" ? person : robot) ?? "—"}</strong>;
       return onOpen
         ? <Button key={kind} type="button" variant="state" aria-haspopup="dialog" className="grid h-auto min-w-0 justify-stretch gap-2 whitespace-normal px-4 py-3 text-left" onClick={() => onOpen(kind)}>{label}{value}</Button>
         : <div key={kind} className="grid min-w-0 gap-2 px-4 py-3">{label}{value}</div>;

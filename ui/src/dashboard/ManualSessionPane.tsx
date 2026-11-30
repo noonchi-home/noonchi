@@ -38,17 +38,16 @@ function StateDetails({ snap }: { snap: ManualSnapshot }) {
 
 function RobotDetails({ events }: { events: StoredNodeDelivery[] }) {
   const transitions = events.filter(e => e.robot_state).filter((e,i,list) => !i || e.robot_state !== list[i-1]!.robot_state);
-  const states = [...new Set(["idle", ...transitions.map(e => e.robot_state!)])];
+  if (!transitions.length) return <p>{W.noStates}</p>;
+  const states = [...new Set(transitions.map(e => e.robot_state!))];
   const edges = new Map<string, PaneEdge>();
-  let from = "idle";
-  for (const e of transitions) {
-    const to = e.robot_state!, key = from + ">" + to;
-    if (from !== to) edges.set(key,{key,from,to,line:"solid",tone:"current",chips:[]});
-    from = to;
+  for (let i=1; i<transitions.length; i++) {
+    const from=transitions[i-1]!.robot_state!, to=transitions[i]!.robot_state!, key=from + ">" + to;
+    edges.set(key,{key,from,to,line:"solid",tone:"current",chips:[]});
   }
-  return <div className="grid gap-2"><div className="h-96"><FsmPane names={{...WORDS.system.robot,idle:W.idle}}
+  return <div className="grid gap-2"><div className="h-96"><FsmPane names={WORDS.system.robot}
     pane={{step:W.robotGraph,states,edges:[...edges.values()]}}/></div>
-    {transitions.length ? transitions.map(e => <p key={e.id}>{new Date(e.received_ms).toLocaleTimeString()} · {e.message} · {e.step?.label ?? WORDS.system.robot[e.robot_state!]}</p>) : <p>{W.noStates}</p>}
+    {transitions.map(e => <p key={e.id}>{new Date(e.received_ms).toLocaleTimeString()} · {WORDS.system.robot[e.robot_state!]}{e.step && " · " + e.step.label}</p>)}
   </div>;
 }
 
@@ -90,11 +89,10 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   const trace = useMemo(() => sessionTrace(session.points, session.latest?.entries ?? [], session.index, session.seq, session.live),
     [session.points, session.latest, session.index, session.seq, session.live]);
   const activity = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : null;
-  const personState = activity ?? W.waitingPerson;
-  const robotState = robot ? WORDS.system.robot[robot] : snapshot?.seq === 0 ? W.idle : W.waitingRobot;
+  const robotState = robot ? WORDS.system.robot[robot] : null;
   return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
-    <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
+    <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <SessionAgentTrace groups={trace} />
     <NodeBus events={session.through} />
     <DecisionCard lines={decisionDialogue(decision, observation)}

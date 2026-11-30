@@ -37,6 +37,6 @@ describe("시스템 상태", () => {
     const s = systemState({ ...base, robot: { type: "robot", state: "run", step: null, at_ms: 1 } as never, command: "식탁으로 가 주세요", step: "식탁으로 가기",
       trace: [tool("TV", "가전 응답 확인", 2)] });
     expect(s.robot).toEqual({ state: "실행 중", step: "식탁으로 가 주세요", device: "TV · 가전 응답 확인" });
-    expect(systemState({ ...base, step: "식탁으로 가기" }).robot).toEqual({ state: "지켜봄", step: "식탁으로 가기", device: null });
+    expect(systemState({ ...base, step: "식탁으로 가기" }).robot).toEqual({ state: null, step: "식탁으로 가기", device: null });
   });
 });

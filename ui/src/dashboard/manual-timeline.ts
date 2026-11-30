@@ -176,3 +176,14 @@ export function deliveriesThrough(events: StoredNodeDelivery[], point: SessionPo
   return events.filter(e => (point.archiveStartSeq === undefined || e.seq >= point.archiveStartSeq) &&
     (e.seq < point.seq || (e.seq === point.seq && e.id <= (point.delivery?.id ?? 0))));
 }
+
+/** A clip limits bus traffic. The robot FSM keeps its last recorded value across that boundary. */
+export function stateDeliveriesAt(events: StoredNodeDelivery[], through: StoredNodeDelivery[], point: SessionPoint,
+  seq: number, captureMs?: number) {
+  const visible = captureMs === undefined ? through : through.filter(e => e.seq <= seq && e.received_ms <= captureMs);
+  const start = point.archiveStartSeq;
+  if (start === undefined) return visible;
+  const previous = lastWhere(events, e => e.robot_state !== undefined && e.seq < start && e.seq <= seq &&
+    (captureMs === undefined || e.received_ms <= captureMs));
+  return previous ? [previous, ...visible] : visible;
+}

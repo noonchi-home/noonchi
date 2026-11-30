@@ -1,5 +1,6 @@
 // 대시보드 화면 글: 칩 이름과 지금 상태 한 줄, YOLO 이름(감지 종류 → 화면 이름, 낱말 표 src/world/vocab.ts).
 import { CLASSES, STATES } from "../../../src/world/vocab.ts";
+import { ROBOT_STATE_LABELS } from "../../../src/act/labels.ts";
 
 export const WORDS = {
   manual: {
@@ -10,7 +11,7 @@ export const WORDS = {
     lastTransit: "최근 전달 시간", sameStamp: "기록상 0초",
     speaker: "눈치",
     traceObservation: "관찰", traceDecision: "판단", traceCommand: "명령", traceVision: "비전 확인", traceEmpty: "관찰 대기",
-    decision: "현재 판단", task: "작업 진행", idle: "대기", noTask: "진행 중인 작업 없음",
+    decision: "현재 판단", task: "작업 진행", noTask: "진행 중인 작업 없음",
     details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
     previous: "이전", next: "다음", play: "재생", pause: "일시정지", live: "현재로", loading: "기록을 읽는 중",
     noDelivery: "수신 기록 없음", noReflection: "반성 기록 없음", evidence: "관찰 근거", policy: "정책", unchanged: "유지",
@@ -23,7 +24,7 @@ export const WORDS = {
     signals: { watching: "TV 시청", viewer_left: "시청 자리 이탈", viewing_area_empty: "빈 시청 자리 확인", viewer_present: "시청자 있음", tv_on: "TV 켜짐", tv_off: "TV 꺼짐",
       drinking: "음수", cup_left: "컵을 두고 이탈", cup_on_table: "식탁의 컵", cup_reused: "같은 컵 재사용", cup_missing_on_return: "돌아왔을 때 컵 없음",
       cup_in_sink: "싱크대의 컵", cup_carried: "컵을 들고 이동", cup_carried_by_resident: "사용자가 컵을 들고 이동", cup_empty: "빈 컵 확인", cup_contains_drink: "음료 남음", cup_contents_unknown: "내용물 미확인", drink_finished: "음수 종료 확인", timeout: "타이머 만료" },
-    waitingRobot: "로봇 상태 수신 대기", beforeMove: "운반 시작 전", asOf: "기록 시각", timer: "타이머", replayVideo: "관찰 영상",
+    beforeMove: "운반 시작 전", asOf: "기록 시각", timer: "타이머", replayVideo: "관찰 영상",
     cost: ["너무 이른 정리", "놓친 도움", "불필요한 이동", "불필요한 질문", "중복 명령"], before: "이전", candidate: "후보",
     twin: "기록된 집 상태", power: { on: "켜짐", off: "꺼짐", unknown: "미확인" },
     personGraph: "사용자 상태도", robotGraph: "로봇 상태도", noVideo: "이 시점의 영상 없음",
@@ -42,7 +43,7 @@ export const WORDS = {
     rows: { person: "사용자", robot: "클로이드" },
     checking: "사용자 상태 확인 중",
     watch: "지켜봄",
-    robot: { idle: "지켜봄", observe: "살펴보는 중", move: "이동 중", run: "실행 중", return: "충전 자리로 가는 중", return_room: "대기 자리로 가는 중", standby: "대기 중", recover: "다시 확인하는 중" },
+    robot: ROBOT_STATE_LABELS,
     now: "지금",
     ago: (sec: number) => `${sec}초 전`,
     gap: (sec: string) => `${sec}초`,
@@ -60,7 +61,7 @@ export const WORDS = {
   system: {
     title: "System Monitor", rows: { person: "Person FSM", agent: "Agent", robot: "Robot FSM" }, watching: "일상 관찰 중",
     goal: { armed: "준비 시작", planning: "미리 계획 작성 중", ready: "미리 만든 계획 준비됨", checking: "다음 활동 관찰 중", fired: "자리 이탈 확인", used: "준비한 목표 사용", dropped: "목표 종료" },
-    robot: { idle: "지켜봄", observe: "살펴보는 중", move: "이동 중", run: "실행 중", return: "충전 자리로 가는 중", return_room: "대기 자리로 가는 중", standby: "대기 중", recover: "다시 확인하는 중" },
+    robot: ROBOT_STATE_LABELS,
   },
   /** 설정 창 관찰 학습 줄: 이름, 상태, 단추. */
   learningRow: "관찰 학습", learningOn: "켜짐", learningOff: "꺼짐", learningStart: "시작", learningEnd: "끝내기",

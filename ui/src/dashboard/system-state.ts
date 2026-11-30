@@ -25,7 +25,7 @@ export interface SystemStateInput {
 export interface SystemStateView {
   person: { prev: string | null; now: string | null; edge: string | null };
   agent: { action: string | null; state: string; next: string[] };
-  robot: { state: string; step: string | null; device: string | null };
+  robot: { state: string | null; step: string | null; device: string | null };
 }
 
 const nameOf = (p: PersonAt | undefined) => (p ? FSM_STATE_SHORT[p.state] ?? p.name ?? p.state : null);
@@ -52,6 +52,6 @@ export function systemState(i: SystemStateInput): SystemStateView {
   return {
     person: { prev: nameOf(prev), now: nameOf(now), edge: edge ?? null },
     agent,
-    robot: { state: WORDS.system.robot[i.robot?.state ?? "idle"], step: i.command ?? i.step, device: device ? `${device.input} · ${device.output}` : null },
+    robot: { state: i.robot ? WORDS.system.robot[i.robot.state] : null, step: i.command ?? i.step, device: device ? `${device.input} · ${device.output}` : null },
   };
 }
