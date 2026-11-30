@@ -111,7 +111,8 @@ const VIEW_KEYS = ["at_ms", "objects", "sightings", "person", "fixtures", "devic
 const VIEW_KEY_SET: ReadonlySet<string> = new Set(VIEW_KEYS);
 const floorPosition = z.tuple([at,at]);
 const trailPoint = z.strictObject({position:floorPosition, room:z.string().nullable(), at_ms:at});
-const householdPhoto = z.strictObject({id, at_ms:at, serial:rev, cap_from_ms:at.optional(), answered_ms:at.optional(), image_drinking_cup:id.nullable().optional(), proof:z.strictObject({
+const householdPhoto = z.strictObject({id, at_ms:at, serial:rev, cap_from_ms:at.optional(), answered_ms:at.optional(), image_drinking_cup:id.nullable().optional(),
+  image_cup_motion:z.strictObject({action:z.enum(["cup_left","cup_reused"]),cup:id,at,drinking_ms:at,left_ms:at.nullable(),table:id}).nullable().optional(), proof:z.strictObject({
   watching_tv:id.optional(), drinking_cup:id.nullable().optional(),
   localized_fixtures:z.array(id).optional(), localized_position:z.tuple([at, at, at]).optional(), camera, seats:z.enum(["clear","obscured","unknown"]), person_count:z.int().nonnegative(), dining_food:z.enum(["yes","no","unknown"]),
   person:z.strictObject({position:floorPosition,room:z.string().nullable(),seated:z.boolean().nullable(),attention:z.enum(["toward_tv","elsewhere","unknown"])}).nullable(),

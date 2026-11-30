@@ -33,6 +33,7 @@
 import type { EyePose } from "../../contract/events.js";
 import type { VlmMissing, WorldChange, WorldEye, WorldFixture, WorldObject, WorldPerson, WorldSurfaceSeen, WorldView, YoloMissing } from "../../contract/world.js";
 import type { Detection, FrameMeta, Pose, SceneObservation } from "../../contract/observe.js";
+import { PicturedCupMotion } from "./pictured-cup-motion.js";
 import { headWithin } from "../../shared/cut.js";
 import type { DeviceState, SightEvidence, VisionResult } from "../../contract/devices.js";
 import { CHANGE_TEXT, HEARD_MAX } from "../labels.js";
@@ -93,6 +94,7 @@ export class WorldState {
   private householdPhoto: WorldView["household_photo"];
   private sceneAt = -Infinity;
   private picturedTable: {cup:string; surface:string; stream:string; at:number} | null = null;
+  private readonly picturedCups = new PicturedCupMotion();
   /** 본 트윈 면(면 id → 가장 새로 본 사진). */
   private readonly seenSurfaces = new Map<string, WorldSurfaceSeen>();
   private eye: WorldEye | null = null;
@@ -141,7 +143,30 @@ export class WorldState {
     const facts = this.core.vlm.applyScene(frameId, capturedAtMs, scene, ids, fromMs);
     if (capturedAtMs === this.sceneAt) this.notePicturedTable(capturedAtMs, scene, ids, sourceStream);
     this.noteDrinkingCup(frameId, capturedAtMs, scene, ids, look, !!sourceStream);
+    if (sourceStream) this.noteCupMotion(frameId, capturedAtMs, sourceStream, scene, ids);
     return [...back, ...linked, ...facts];
+  }
+
+  private noteCupMotion(frame:string, at:number, stream:string, scene:SceneObservation, ids:ReadonlyMap<string,string>) {
+    const photo=this.householdPhoto, h=scene.household;
+    if (!photo || photo.id!==frame || photo.at_ms!==at || h?.cup_motion===undefined) return;
+    const cups=(scene.objects ?? []).filter(o=>o.cls==="cup");
+    const picturedCup=(id:string | null | undefined)=>{
+      const boxed=id && cups.find(o=>o.id===id || o.det===id);
+      const cup=boxed && this.core.objects.get(ids.get(boxed.id) ?? "");
+      return cup && cup.confirmed && cup.status==="present" && cup.lastSeen===at ? cup : null;
+    };
+    const tracked=picturedCup(h.cup_motion?.cup), supported=picturedCup(h.cup_on_dining_table);
+    const p=h.cup_pouring;
+    const receiver=p && p.by===h.people[0]?.id && ids.get(p.by)===PERSON ? picturedCup(p.cup) : null;
+    const detections=[...ids.values()].filter(id=>id===PERSON).length;
+    const people=Math.max(h.people.length,detections,this.core.crowdAt===at ? 2 : 0);
+    photo.image_cup_motion=this.picturedCups.observe({
+      at,stream,people,cups:cups.length,singleCup:cups.length===1 ? picturedCup(cups[0]!.id)?.id ?? null : null,
+      drinking:photo.image_drinking_cup ?? null,pourInto:receiver?.id ?? null,
+      supported:supported?.surface && supported.facts.place?.value==="on_table" && supported.facts.place.certainty==="confirmed"
+        ? {cup:supported.id,table:supported.surface} : null,
+    },tracked && h.cup_motion ? {...h.cup_motion,cup:tracked.id} : null);
   }
 
   /** Two original photos can identify a uniquely registered furnishing without measuring a point on it. */

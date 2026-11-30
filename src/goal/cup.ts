@@ -14,7 +14,7 @@ const FRESH_MS = 10_000;
 const USE = new Set(["drinking", "eating"]);
 const confirmed = (o: WorldObject, place: string) => o.facts.place?.certainty === "confirmed" && o.facts.place.value === place;
 
-interface Use { cup: string; surface: string; zone: string }
+interface Use { cup: string; surface: string; zone: string | null }
 interface Open extends Use { at: number; returnedAt: number | null; assisted: boolean; cleared: boolean }
 
 export class CupObservation {
@@ -22,6 +22,7 @@ export class CupObservation {
   private leaving: { since: number; photo: number | null } | null = null;
   private open: Open | null = null;
   private sourceStart = -Infinity;
+  private lastPicturedAt = -Infinity;
   constructor(private readonly home: string, private readonly publish: (e: CupEvent) => void) {}
 
   reset(at: number): void {
@@ -29,6 +30,7 @@ export class CupObservation {
     this.leaving = null;
     this.open = null;
     this.sourceStart = at;
+    this.lastPicturedAt = -Infinity;
   }
 
   observe(world: WorldView, meal: MealEvidence | null | undefined, assisting: boolean, now: number): void {
@@ -52,6 +54,25 @@ export class CupObservation {
     const tableCups = cups.filter((o) => onTable(o) || inHand(o));
     const send = (kind: "cup_left" | "reused" | "missed" | "stayed", o: Open, atMs = now) =>
       this.publish({ home: this.home, cup: o.cup, surface: o.surface, atMs, originId: `${kind}:${o.cup}:${atMs}`, kind });
+    const pictured=world.household_photo?.image_cup_motion;
+    if (pictured && pictured.at===world.household_photo?.at_ms && pictured.at>this.lastPicturedAt &&
+        pictured.drinking_ms>=this.sourceStart && now>=pictured.at && now-pictured.at<=FRESH_MS && meal.surfaces.includes(pictured.table)) {
+      this.lastPicturedAt=pictured.at;
+      const target=cups.find(o=>o.id===pictured.cup && o.last_seen_ms===pictured.at);
+      if (pictured.action==="cup_left" && !open && target && onTable(target) && !inHand(target) && target.surface===pictured.table) {
+        const next:Open={cup:target.id,surface:pictured.table,zone:meal.zone,at:pictured.at,returnedAt:null,assisted:assisting,cleared:false};
+        this.open=next;
+        this.using=this.leaving=null;
+        send("cup_left",next,pictured.at);
+        return;
+      }
+      if (pictured.action==="cup_reused" && open && !open.cleared && pictured.left_ms===open.at && now-open.at<=CUP_WINDOW_MS &&
+          target && target.id===followedId(world,open.cup) && pictured.table===open.surface) {
+        send("reused",open,pictured.at);
+        this.open=null;
+        return;
+      }
+    }
     if (open) {
       const id = followedId(world, open.cup);
       if (now - open.at > CUP_WINDOW_MS) {

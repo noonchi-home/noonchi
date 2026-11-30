@@ -11,7 +11,17 @@ export const householdObservation = z.strictObject({
   cup_free_table_arrival: z.string().nullable(),
 });
 
-// Earlier recordings omit the actor and tabletop observations.
-export const recordedHouseholdObservation = householdObservation.partial({
+export const picturedCupFields = {
+  cup_pouring: z.strictObject({ cup:z.string(), by:z.string() }).nullable(),
+  cup_motion: z.strictObject({
+    action:z.enum(["leave","return_and_drink","return_and_pour"]), cup:z.string(),
+    drinking_ms:z.int().nonnegative(), left_ms:z.int().nonnegative().nullable(), before_ms:z.int().nonnegative(),
+    motion_ms:z.int().nonnegative(), pour_ms:z.int().nonnegative().nullable(),
+    identity:z.enum(["same_person_and_cup","uncertain"]), alternatives:z.enum(["none_visible","competing_or_unknown"]),
+    motion:z.enum(["person_moves_away_without_cup","person_approaches_and_reaches_for_cup","person_returns_with_pouring_vessel","unresolved"]),
+  }).nullable(),
+};
+export const recordedHouseholdObservation = householdObservation.extend(picturedCupFields).partial({
+  cup_motion:true, cup_pouring:true,
   remote_off_tv:true, cup_drinking:true, cup_on_dining_table:true, cup_handling:true, cup_free_table_arrival:true,
 });

@@ -2,6 +2,7 @@
 
 import type { DetLabel, SCENE_STATES } from "../world/vocab.js";
 import type { EyePose, Vec3 } from "./events.js";
+import type { CupMotionClaim } from "./pictured-cup.js";
 
 export type Box = [number, number, number, number];
 /** 물체 모양: 프로토 격자(160×160, 레터박스 4px = 1칸)에서 그 물체 상자만 잘라 낸 0/1 그림. */
@@ -84,6 +85,8 @@ export interface HouseholdObservation {
   cup_on_dining_table?: string | null;
   cup_handling?: { cup: string; by: string; action: "carry" | "place_in_sink" } | null;
   cup_free_table_arrival?: string | null;
+  cup_pouring?: { cup: string; by: string } | null;
+  cup_motion?: CupMotionClaim | null;
 }
 export interface SceneObservation {
   household?: HouseholdObservation;

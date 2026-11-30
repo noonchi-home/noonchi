@@ -40,7 +40,8 @@ export class HomeCup {
     const assisting = plan?.status === "running" && plan.goal === CUP_ACTION;
     this.world = world;
     this.manual?.see(world);
-    this.watch.observe(world, this.core.goalFacts?.meal, assisting, this.core.nowMs());
+    if (!this.manual || this.manual.picturedOnSource(world))
+      this.watch.observe(world, this.core.goalFacts?.meal, assisting, this.core.nowMs());
     this.manual?.dispatch(world);
   }
 }

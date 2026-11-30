@@ -13,6 +13,7 @@ import { accepts } from "../src/world/index.js";
 import { readFootageCoverage, readFootageResults, runFootageBatches } from "./footage-batches.js";
 import { loadFootageAnalysis } from "./footage-fsm.js";
 import { readFootageSequence } from "./footage-sequence.js";
+import { extendCupWindow, rememberCupWindow, type CupWindowMemory } from "./scene-cup-window.js";
 
 const sha = (value: Buffer | string) => createHash("sha256").update(value).digest("hex");
 async function fileSha(path: string) {
@@ -26,6 +27,7 @@ interface Packet {
 }
 interface Batch {
   packets: Packet[]; history: Packet[]; firstPts: number; lastEngine: number; lastScene: number;
+  cupWindow?: CupWindowMemory<Packet>;
 }
 function checked(path: string, digest: string) {
   const bytes = readFileSync(path);
@@ -115,6 +117,8 @@ export async function prepareProductionScenes(file: string, root: string, env: N
   const { vlm, endpoints } = createInference(env);
   const moduleHash = (path: string) => sha(readFileSync(fileURLToPath(new URL(path, import.meta.url))));
   const profile = "production-scene-" + sha(JSON.stringify({ sourceCode: moduleHash("./production-scene-cache.ts"),
+    cupWindow:moduleHash("./scene-cup-window.ts"), cupRelations:moduleHash("../src/observe/recorded-cup-motion.ts"),
+    householdSchema:moduleHash("../src/bus/household-observation.ts"),
     sceneCode: moduleHash("../src/observe/scene.ts"), config, detectorProfile, detectorConfig, reviewProfile, sequenceProfile, model: vlm.model,
     endpoint: sha(endpoints.vlm.baseUrl), settings: endpoints.vlm.extraBody }));
   const detector = await createDetector(env, line => console.error(line));
@@ -134,6 +138,7 @@ export async function prepareProductionScenes(file: string, root: string, env: N
         const firstPts = prior?.firstPts ?? block.frames[0].ptsMs;
         let lastEngine = prior?.lastEngine ?? -Infinity, lastScene = prior?.lastScene ?? -Infinity;
         let history = prior?.history ?? [];
+        let cupWindow:CupWindowMemory<Packet> = prior?.cupWindow ?? {drinking:[],departure:[]};
         const packets: Packet[] = [];
         for (const frame of block.frames) {
           const offsetMs = Math.round(frame.ptsMs - firstPts);
@@ -150,19 +155,25 @@ export async function prepareProductionScenes(file: string, root: string, env: N
           if (sees) {
             const count = config.vlmWindowFrames ?? 5;
             history = [...history.filter(h => offsetMs - h.offsetMs <= count * vlmStepMs(config)), p].slice(-count);
-            const input: EngineFrame[] = history.map(h => ({ id: "source-" + h.index, capturedAtMs: h.offsetMs, latestAtMs: h.offsetMs,
+            const shown = extendCupWindow(p, history, cupWindow);
+            const input: EngineFrame[] = shown.map(h => ({ id: "source-" + h.index, capturedAtMs: h.offsetMs, latestAtMs: h.offsetMs,
               width: h.width, height: h.height, jpeg: h === p ? frame.jpeg : checked(join(dir, h.index + ".jpg"), h.jpegSha),
               sha256: h.jpegSha, eye: null, view: null }));
             const dets = detection.detections.filter(accepts).map((d, i) => ({ id: "d" + (i+1), class: d.label, box: d.box, score: d.score, foot: d.foot }));
-            const response = await analyzeScene(vlm, input, dets);
+            const response = await analyzeScene(vlm, input, dets, undefined, undefined, history[0].offsetMs);
             assert.ok(response.scene, "원본 프레임 " + frame.index + " 장면 분석 실패: " + (response.error ?? "no response"));
             saved = { ...saved, firstOffsetMs: history[0].offsetMs, scene: response.scene, model: response.model };
+            const h=response.scene.household;
+            cupWindow=rememberCupWindow(cupWindow,p,{
+              drinking:!!h?.cup_drinking, supportedWithPerson:!!h?.cup_on_dining_table && h.people.length===1,
+              departure:h?.cup_motion?.action==="leave", reuse:!!h?.cup_motion && h.cup_motion.action!=="leave", pouring:!!h?.cup_pouring,
+            });
             lastScene = offsetMs;
           }
           p.dataSha = write(frame.index + ".json", Buffer.from(JSON.stringify(saved)));
           packets.push(p);
         }
-        return { packets, history, firstPts, lastEngine, lastScene } satisfies Batch;
+        return { packets, history, cupWindow, firstPts, lastEngine, lastScene } satisfies Batch;
       },
     });
   } finally { await detector.close?.(); }
