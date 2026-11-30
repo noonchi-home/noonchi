@@ -91,14 +91,14 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   const activity = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : null;
   const personState = [activity, session.space?.seatOccupancy].filter(Boolean).join(" · ") || W.waitingPerson;
   const robotState = robot ? WORDS.system.robot[robot] : snapshot?.seq === 0 ? W.idle : W.waitingRobot;
-  return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto px-[clamp(12px,3%,24px)] pt-5 pb-4 [&>section]:shrink-0">
+  return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <NodeBus events={session.through} />
-    <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts} />
-    <MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
-      receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
-        session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />
+    <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts}
+      mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
+        receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
+          session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogTitle>{dialog && W[dialog]}</DialogTitle>
