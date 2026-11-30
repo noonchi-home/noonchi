@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
 import { recordedEntities } from "./recorded-entities";
 import { recordedPhoneCommand } from "./recorded-phone-command";
+import { archivedNodAge, phoneAcknowledgements } from "./phone-acknowledgements";
 import { WORDS } from "./words";
 
 const BASE = "/api/manual-learning";
@@ -73,6 +74,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events), [latest, events]);
   const pinned = take && take.session === session && take.film === film ? take.segment : undefined;
   const points = useMemo(() => film === null ? timeline : filmSegment(timeline, film, pinned), [timeline, film, pinned]);
+  const acknowledgements = useMemo(() => phoneAcknowledgements(points), [points]);
   const first = points[0];
   useEffect(() => {
     if (!exportClock || !latest || !first?.playback) return;
@@ -80,19 +82,19 @@ export function useManualSession(enabled: boolean, connection: number, film: str
       const {times,updates}=(e as CustomEvent<{times:number[];updates:number[]}>).detail;
       let previous="";
       for (const [i,ms] of times.entries()) {
-        const {point}=archiveFrameAt(points,ms);
+        const {index,point}=archiveFrameAt(points,ms);
         const history=historyAt(latest.entries,point,false);
         const through=deliveriesThrough(events,point);
         const visible=history.captureMs===undefined ? through : through.filter(d=>d.seq<=history.seq && d.received_ms<=history.captureMs!);
         const entries=point.archiveStartSeq===undefined ? latest.entries : latest.entries.filter(row=>row.seq>=point.archiveStartSeq!);
         const space=recordedEntities({entries,session:latest.session,seq:history.seq},visible,point.playback,through,television);
-        const state=JSON.stringify([point.key,history.seq,visible.length,space]);
+        const state=JSON.stringify([point.key,history.seq,visible.length,space,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }
     };
     window.addEventListener("noonchi-archive-updates",inspect);
     return () => window.removeEventListener("noonchi-archive-updates",inspect);
-  },[exportClock,latest,first,points,events,television]);
+  },[exportClock,latest,first,points,events,television,acknowledgements]);
   useEffect(() => {
     if (film === null || !session || !first?.segment || pinned) return;
     setTake({ session, film, segment: first.segment });
@@ -190,6 +192,8 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
   return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, index, count: points.length, live, playing, error,
+    phoneAcknowledgement: acknowledgements[index]?.id,
+    archivedNodAge: exportClock ? archivedNodAge(acknowledgements[index], frameMs) : undefined,
     exportTime:exportClock ? frameMs : undefined,
     seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

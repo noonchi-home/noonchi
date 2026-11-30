@@ -35,3 +35,11 @@
   clip-path: ellipse(4.6% 2.65% at 74.4% 38.5%);
   transform: translateX(-48.8%);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .monitor-mascot-nod { animation-name: monitor-mascot-nod; animation-timing-function: ease-in-out; }
+  @keyframes monitor-mascot-nod {
+    0%, 100% { transform: none; }
+    45% { transform: rotate(-2deg) scaleY(.965); }
+  }
+}
