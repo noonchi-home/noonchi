@@ -58,6 +58,24 @@ it("accepts a linked departure and return, splitting groups when a referenced co
   expect(findCupChain(check({...same,events:[drink,leave,secondDrink]})[0].observations,"reuse")).toHaveLength(3);
   expect(check(same,frames.filter(n=>n!==41)).every(e=>!findCupChain(e.observations,"reuse").length)).toBe(true);
 });
+it("accepts a witnessed pour into the same cup after its drinking resident left and returned; a tilted bottle alone is insufficient",()=>{
+  const leave:Event={action:"leave_cup",clear:true,role:"resident",before:seen(30,"cup_supported_on_table"),
+    contact:seen(33,"person_moves_away_without_cup"),after:seen(34,"cup_remains_after_departure")};
+  const pour:Event={action:"return_and_pour",clear:true,role:"resident",before:seen(50,"person_returns_to_cup"),
+    contact:seen(52,"visible_liquid_stream_enters_same_cup"),after:seen(55,"stream_stops_same_receiving_cup_remains")};
+  const same:Group={...group,events:[drink,leave,pour],links:[link(0,1,[4,30]),{...link(1,2,[34,41,50]),path:"reidentified_same_pair"}]};
+  const reused=(g:Group,shown=frames)=>check(g,shown).flatMap(p=>p.observations).filter(o=>o.signal==="cup_reused");
+  expect(reused(same)).toMatchObject([{actor:"resident",fromFrame:50,frame:55}]);
+  expect(findCupChain(check(same)[0].observations,"reuse")).toHaveLength(3);
+  expect(reused({...same,events:[drink,leave,{...pour,contact:seen(52,"person_holds_cup")}]})).toEqual([]);
+  expect(reused({...same,events:[drink,leave,{...pour,role:"performer"}]})).toEqual([]);
+  expect(reused({...same,events:[drink,leave,{...pour,after:seen(55,"unclear")}]})).toEqual([]);
+  expect(reused({...same,links:[same.links[0],{...same.links[1],alternative:"competing_or_unknown"}]})).toEqual([]);
+  expect(reused({...same,events:[drink,pour],links:[link(0,1,[4,50])]})).toEqual([]);
+  expect(reused(same,frames.filter(f=>f!==52))).toEqual([]);
+  expect(()=>sequenceEpisodes({episodes:[same],uncertainties:[]},frames,pts,spans,1)).toThrow(/기존 판독/);
+});
+
 it("retains 0/end and includes actual source frames before, during, after a model-nominated VFR interval",()=>{
   const times=Array.from({length:1500},(_,i)=>i*34+Math.floor(i/14));
   const first=overviewFrames(times.length);expect([first[0],first.at(-1)]).toEqual([0,1499]);
