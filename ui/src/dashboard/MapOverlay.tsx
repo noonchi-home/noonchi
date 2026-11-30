@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DeviceView } from "../../../src/contract/events.ts";
-import { BubbleLayer } from "./bubbles/BubbleLayer";
+import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { deviceSummary } from "./bubbles/summary";
 import type { Check } from "./checks/checks";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
@@ -40,8 +40,9 @@ export const PRE_FADE = 0.35;
  * 선 굵기는 카메라가 다 옮긴 뒤 한 번 새 배율에 맞춘다. 방 이름표·확인한 기기 말풍선은 판 밖 상자 px에 두고(scene.ts가 고른다),
  * 카메라가 다 옮긴 뒤 떠오른다. 화면이 뜰 때 미리 그려 보는 동안(PreDrawing)만 이름표·말풍선 층을 단계가 바뀔 때처럼 따로 합성해 그려 둔다. 보기만 한다: 마우스를 받지 않는다.
  */
-export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, engine, devices, objects, moveMs, blocked, avoid }: {
+export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, engine, devices, objects, moveMs, blocked, avoid, pins }: {
   frame: TwinFrame;
+  pins?: EvidencePin[];
   /** 확인 목록(frame.marks와 같은 목록). */
   checks: Check[];
   shapes: RoomShape[];
@@ -190,7 +191,7 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
             <Status variant={traceTone(m)}>{m.text}</Status>
           </div>
         ))}
-        <BubbleLayer checks={shownChecks} devices={devices} objects={objects} points={points} avoid={avoid} keep={keep} />
+        <BubbleLayer pins={pins} checks={shownChecks} devices={devices} objects={objects} points={points} avoid={avoid} keep={keep} />
       </div>
     </div>
   );

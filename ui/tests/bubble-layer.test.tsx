@@ -14,6 +14,25 @@ const at = (ids: string[], p = { x: 10, y: 20, visible: true }) => new Map(ids.m
 const bubbleOf = (label: string) => screen.getByText(label).closest("[data-check]") as HTMLElement;
 
 describe("BubbleLayer", () => {
+  it("places one short-tailed bubble per target for recorded playback and merges a live TV card", () => {
+    const p = {x:125,y:90,visible:true};
+    const tv = {device:"tv-one",p,entities:[{id:"tv" as const,label:"TV 꺼짐",actorLabel:"사용자가 끔",spot:{object:"tv-one"}}]};
+    const seat = {device:null,p:{...p,x:190},entities:[{id:"seat" as const,label:"시청 종료 · 자리 미확인",spot:{zone:"sofa_watch" as const}}]};
+    const props = {devices:new Map([dev("tv-one","거실 TV","off")]),points:at(["tv-one"],p),pins:[tv,seat]};
+    const {container,rerender} = render(<BubbleLayer {...props} checks={[]}/>);
+    const bubbles = () => [...container.querySelectorAll<HTMLElement>("[data-twin-bubble]")];
+    const pin = (id: string) => container.querySelector(`[data-recorded-pin="${id}"]`);
+    expect(bubbles()).toHaveLength(2);
+    expect(pin("tv")?.closest("[data-twin-anchor]")).toHaveStyle({left:"125px",top:"90px"});
+    expect(pin("seat")?.closest("[data-twin-anchor]")).toHaveStyle({left:"190px",top:"90px"});
+    expect(pin("tv")?.closest("[data-twin-bubble]")).toHaveTextContent("사용자가 끔");
+    rerender(<BubbleLayer {...props} checks={[checked("tv-one",1)]}/>);
+    expect(bubbles()).toHaveLength(2);
+    expect(container.querySelectorAll("[data-recorded-pin=tv]")).toHaveLength(1);
+    expect(pin("tv")?.closest("[data-check=tv-one]")).not.toBeNull();
+    expect(bubbles().every(b => b.querySelector("[data-slot=tooltip-arrow]") && !b.querySelector("[data-slot=status]"))).toBe(true);
+  });
+
   it("확인 목록에 없는 기기는 그리지 않는다", () => {
     const devices = new Map([dev("a", "거실 조명", "on"), dev("b", "안방 조명", "off")]);
     render(<BubbleLayer checks={[checked("a", 1)]} devices={devices} points={at(["a", "b"])} />);
