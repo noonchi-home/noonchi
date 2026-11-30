@@ -31,6 +31,7 @@ export class ManualCupFeed {
     const h = model.handling;
     if (!h || h.at_ms < this.sourceStart || h.at_ms > now || now - h.at_ms > 10_000) return;
     if (h.prior_carry_ms === undefined) return h;
+    if (h.actor !== "resident" || h.action !== "place_in_sink") return;
     const phone = this.core.phone;
     if (!phone || h.prior_carry_ms < this.sourceStart) return;
     const ref = "live:" + this.core.epoch.boot;
@@ -70,17 +71,17 @@ export class ManualCupFeed {
     const atTable = world.person.visible && world.person.count === 1 && meal.zone !== null && meal.dining.includes(meal.zone);
     const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && o.last_seen_ms >= this.sourceStart && now-o.last_seen_ms <= period);
     const activity = world.person.facts.activity;
+    const photo = world.household_photo;
+    const witnessedCup = photo && photo.at_ms === activity?.at_ms ? cups.find(o => o.id === photo.proof?.drinking_cup) : undefined;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
     let drinking: string | null = null;
-    if (world.person.visible && world.person.count === 1 && activity?.certainty === "confirmed" && activity.value === "drinking" &&
+    if (world.person.visible && world.person.count === 1 && activity?.value === "drinking" && (activity.certainty === "confirmed" || witnessedCup) &&
         activity.at_ms >= this.sourceStart && now - activity.at_ms <= period) {
-      const photo = world.household_photo;
       const heldCup = photo?.at_ms === activity.at_ms && photo.proof?.person_count === 1 && world.person.holding.length === 1
         ? cups.find(o => o.id === world.person.holding[0] &&
         o.last_seen_ms === activity.at_ms && o.facts.place?.at_ms === activity.at_ms &&
         o.facts.place.closer_ms !== activity.at_ms && o.facts.place.value === "in_hand") : undefined;
-      const drinkingCup = photo?.at_ms === activity.at_ms ? cups.find(o => o.id === photo.proof?.drinking_cup) : undefined;
-      drinking = drinkingCup?.id ?? heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
+      drinking = witnessedCup?.id ?? heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
     }
     const previous = manual.latest().runtime.cup;
     if (previous && (!this.source || previous.scene === this.source) && followedId(world, previous.id) === drinking) drinking = previous.id;
@@ -96,7 +97,13 @@ export class ManualCupFeed {
     if (handling && (released || (place?.certainty === "confirmed" && place.value === (handling.action === "carry" ? "in_hand" : "in_sink")))) {
       const signal = handling.action === "place_in_sink" ? "cup_in_sink" : handling.actor === "resident" ? "cup_carried_by_resident" : "cup_carried";
       const observed = JSON.stringify([cup.episode, signal, handling.actor]);
-      if (this.facts.get("handling") !== observed) this.send(signal, cup.id, handling.actor, handling.at_ms);
+      if (this.facts.get("handling") !== observed) {
+        if (released && handling.prior_carry_ms !== undefined &&
+            this.facts.get("handling") !== JSON.stringify([cup.episode,"cup_carried_by_resident","resident"])) {
+          this.send("cup_carried_by_resident", cup.id, "resident", handling.prior_carry_ms);
+        }
+        this.send(signal, cup.id, handling.actor, handling.at_ms);
+      }
       this.facts.set("handling", observed);
     }
     const onTable = !!model.surface && meal.surfaces.includes(model.surface) && model.facts.place?.certainty === "confirmed" && model.facts.place.value === "on_table";

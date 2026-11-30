@@ -59,17 +59,17 @@ export class SceneFacts extends Part {
     const target = this.core.objects.get(ids.get(action.cup) ?? "");
     if (target?.cls !== "cup" || target.status === "gone" || captured < (target.handling?.at_ms ?? -Infinity)) return;
     const prior = target.handling;
-    const carried = action.by === "previous_carrier" && action.action === "place_in_sink" && prior?.action === "carry" &&
+    const carried = target.confirmed && action.action === "place_in_sink" && prior?.action === "carry" &&
       prior.actor === "resident" && prior.at_ms >= from && prior.at_ms < captured && home.people.length <= 1 &&
       (this.core.crowdAt < prior.at_ms || this.core.crowdAt > captured) &&
       [...ids.values()].some(id => this.core.fixtures.get(id)?.cls === "sink");
-    const actor = carried ? "resident" : action.by === "camera_holder" ? "performer"
+    const actor = action.by === "previous_carrier" && carried ? "resident" : action.by === "camera_holder" ? "performer"
       : home.people.length === 1 && home.people[0]?.id === action.by && ids.get(action.by) === PERSON ? "resident" : null;
     const place = action.action === "carry" ? "in_hand" : "in_sink";
     const facts = scene.observations.filter(o => ids.get(o.object_id) === target.id).map(o => o.state);
     const conflict = facts.some(state => state === "not_visible" || state in STATES && STATES[state as StateKey].facet === "place" && state !== place);
     if (actor && facts.includes(place) && !conflict)
-      target.handling = {actor,action:action.action,at_ms:captured,...(carried ? {prior_carry_ms:prior!.at_ms} : {})};
+      target.handling = {actor,action:action.action,at_ms:captured,...(carried && actor === "resident" ? {prior_carry_ms:prior!.at_ms} : {})};
   }
 
   /** 마시기·따르기 사건: 같은 그릇·같은 값의 사건과 구간이 겹치고, 넓힌 구간이 EVENT_SPAN_MS 안이고, 연 뒤 내용물이 다시 확인되지 않았으면(세대 그대로)

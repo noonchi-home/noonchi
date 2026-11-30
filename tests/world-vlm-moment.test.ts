@@ -116,9 +116,43 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
         cup.last_seen_ms = release;
         cup.handling = {action:"place_in_sink",actor:"resident",at_ms:release,prior_carry_ms:carry};
         feed.see(view);
+        feed.see(view);
+        const carries = manual.snapshot().entries.flatMap(e => e.observation?.signal === "cup_carried_by_resident" ? [e.observation] : []);
+        expect(carries.map(o => [o.target,o.actor,o.evidence.offsetMs])).toEqual(mode === "same" ? [[cup.id,"resident",carry]] : []);
         const placements = manual.snapshot().entries.flatMap(e => e.observation?.signal === "cup_in_sink" ? [e.observation] : []);
         expect(placements.map(o => [o.target,o.actor,o.evidence.offsetMs])).toEqual(mode === "same" ? [[cup.id,"resident",release]] : []);
       } finally {manual.close();}
+    });
+
+  it.each(["resident","performer","no sink","other cup"] as const)(
+    "직접 내려놓은 손은 같은 컵의 운반과 현재 싱크 확인이 함께 있을 때만 운반 촬영을 참조한다 %s", mode => {
+      const w = filled();
+      const carry = scene([["v1","in_hand"]]);
+      carry.household = {seats:"unknown",dining_food:"unknown",people:[{id:"d1",attention:"unknown"}],
+        cup_handling:{cup:"v1",by:"d1",action:"carry"}};
+      w.applyScene("carry",10_000,carry,new Map([["d1","person"]]),look);
+      const person = det("person",0.95,[50,30,80,240]);
+      const {ids} = w.applyDetections(engineFrame("release",12_000),mode === "no sink" ? [person] : [person,det("sink",0.95,[10,80,150,80])]);
+      const end = scene([["v1","in_sink"]]);
+      end.household = {...carry.household,cup_handling:{cup:mode === "other cup" ? "unmatched" : "v1",
+        by:mode === "performer" ? "camera_holder" : "d1",action:"place_in_sink"}};
+      w.applyScene("release",12_000,end,ids,look,9000);
+      expect(w.view(12_000).objects[0]?.handling?.prior_carry_ms).toBe(mode === "resident" ? 10_000 : undefined);
+    });
+
+  it.each(["linked","no actor","no sip","other activity"] as const)(
+    "한 사진의 사람 음수와 유일하게 든 같은 컵의 마심이 각각 명시되어야 한 번의 판독으로 원본 음수를 확인한다 %s", mode => {
+      const w = filled();
+      const person = det("person",0.95,[50,30,80,240]);
+      w.applyDetections(engineFrame("p",9000),[person]);
+      const {ids} = w.applyDetections(engineFrame("sip",10_000),[person]);
+      const s = scene([["v1","in_hand"]]);
+      s.household = {people:[{id:"d1",attention:"unknown"}],seats:"unknown",dining_food:"unknown"};
+      if (mode !== "no actor") s.observations.push({object_id:"d1",state:"drinking"});
+      if (mode !== "no sip") s.observations.push({object_id:"v1",state:"drank"});
+      if (mode === "other activity") s.observations.push({object_id:"d1",state:"walking"});
+      w.applyScene("sip",10_000,s,ids,{...look,fresh:true,person_ids:["d1"]});
+      expect(w.view(10_000).household_photo?.proof?.drinking_cup).toBe(mode === "linked" ? "cup_1" : undefined);
     });
 
   it("사람의 마시는 중은 VLM 장면 사실로 그대로 나오고, 그것만으로는 내용물을 다시 열지 않는다", () => {
@@ -158,7 +192,8 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
   it("프롬프트는 컵·병·그릇의 순간 값으로 마심·따름을 묻는다(사람 순간 값이 아니다)", () => {
     expect(SCENE_PROMPT).toMatch(/drank \(/);
     expect(SCENE_PROMPT).toMatch(/poured \(/);
-    const people = SCENE_PROMPT.slice(SCENE_PROMPT.indexOf("People."));
+    const people = SCENE_PROMPT.slice(SCENE_PROMPT.indexOf("People."), SCENE_PROMPT.indexOf("scene: one short room word."));
+    expect(people).toContain("Moment, at most one per person");
     expect(people).not.toMatch(/\bdrank\b/);
   });
 
