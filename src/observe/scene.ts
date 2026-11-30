@@ -75,7 +75,7 @@ export const SCENE_PROMPT = CROP_PROMPT
   + " For cup_drinking, inspect CURRENT: when you can trace the visible person's own arm and hand holding a particular cup to their mouth and see them sip from its rim, set by to the current person's detection id. Include that visible cup in objects with its actual box. If a cup in Detections matches, use that current detection id for both cup_drinking.cup and the cup object's det. Otherwise use the id of that cup in this response's objects. Return null for just holding or lifting, an earlier sip, an obscured hand or mouth, an uncertain cup or drinker, or the camera holder's hand. Report ordinary person activity and object facts independently."
   + " For cup_handling, identify the cup id and the visible actor only when the sequence shows that actor walking with this cup in hand (carry), or visibly lowering and releasing it into the sink (place_in_sink). Use the current person detection id of the actor, or camera_holder if the hand carrying out the action visibly enters from behind the camera. Use null if the actor or action cannot be identified, if someone is only holding a cup to drink, or if all that is visible is a cup already in the sink."
   + " If the carrier has no current person detection id, use by=previous_carrier only for place_in_sink when the photos show the same carrier's hand lower and release the same mug into the basin, and that mug is visible in the basin in CURRENT. Follow its handle, color and markings through the release. A different mug already in the basin, a hand merely approaching it, a cut, obscured release, or ambiguous identities require null."
-  + " For cup_on_dining_table give the object id of a single visible cup only if its base is visibly supported by a recognizable dining/eating table in CURRENT. Confirm the furnishing from its height, surrounding dining chairs or meal setting. A coffee table, desk, counter, held cup, cropped or ambiguous support or multiple qualifying cups require null. Include on_table for that cup."
+  + " For cup_on_dining_table give the object id of a single visible cup only if its base is visibly supported by a recognizable dining/eating table in CURRENT. Confirm the furnishing from its height, surrounding dining chairs or meal setting. A coffee table, desk, counter, held cup, cropped or ambiguous support or multiple qualifying cups require null. Include on_table for that cup. A cup still supported on the dining table cannot simultaneously be released into the sink."
   + " For cup_free_table_arrival, give the current person detection id only when the photos show this person approaching the dining table and looking at its surface, the whole tabletop is clearly visible, and it has no cup. Use null if the table or approach is obscured, if the camera alone moved, or if the person is merely elsewhere in the room.";
 
 function parseLatestScene(raw: unknown, personIds: ReadonlySet<string>): SceneObservation {
@@ -106,6 +106,9 @@ export function parseScene(text: string, ids: ReadonlySet<string>, personIds?: R
     if (!cup || !places.includes("on_table") || places.some(s => s === "not_visible" ||
         s !== "on_table" && s !== INSIDE_VISIBLE && STATES[s].facet === "place"))
       throw Error("cup_on_dining_table must identify a visible cup supported on the dining table in CURRENT");
+    const handling=s.household?.cup_handling;
+    if (handling?.action==="place_in_sink" && (handling.cup===cup.id || handling.cup===cup.det))
+      throw Error("cup_handling places the cup in the sink while the same cup is still on the dining table in CURRENT");
   }
   const sip = s.household?.cup_drinking;
   if (sip) {
