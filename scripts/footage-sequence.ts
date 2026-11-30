@@ -16,15 +16,16 @@ import {packFrames,footageVisionResultSchema,type FootageVisionResult} from "./f
 const integer=z.number().int().nonnegative(), word=z.string().trim().min(1), digest=z.string().regex(/^[0-9a-f]{64}$/);
 const span=z.object({first:integer,focus:integer,last:integer,description:word});
 const nomination=z.object({chronology:word,spans:z.array(span).max(12)});
-const actions=["drink","carry","release_sink","leave_cup","resume_drink"] as const;
+const actions=["drink","carry","release_sink","leave_cup","resume_drink","return_and_pour"] as const;
 const cues={
   drink:["cup_near_face","rim_touches_mouth","sustained_contact_or_withdrawal"],
   carry:["person_holds_cup","cup_and_hand_translate_relative_to_scene","same_cup_still_carried"],
   release_sink:["person_still_supports_cup","vessel_reaches_support_in_basin","hand_withdraws_vessel_stays_in_basin"],
   leave_cup:["cup_supported_on_table","person_moves_away_without_cup","cup_remains_after_departure"],
   resume_drink:["person_returns_to_cup","rim_touches_mouth","sustained_contact_or_withdrawal"],
+  return_and_pour:["person_returns_to_cup","visible_liquid_stream_enters_same_cup","stream_stops_same_receiving_cup_remains"],
 } as const;
-const cue=z.enum(["unclear",...cues.drink,...cues.carry,...cues.release_sink,...cues.leave_cup,...cues.resume_drink]);
+const cue=z.enum(["unclear",...cues.drink,...cues.carry,...cues.release_sink,...cues.leave_cup,...cues.resume_drink,...cues.return_and_pour]);
 const sight=z.object({frame:integer,cue,detail:word});
 const action=z.object({action:z.enum(actions),role:z.enum(["resident","performer","unknown"]),clear:z.boolean(),
   before:sight,contact:sight,after:sight});
@@ -39,7 +40,7 @@ const receipt=z.object({model:word,attempts:z.number().int().positive(),costUsd:
 const source=z.object({sha:digest,profile:word,frames:integer,notesHash:digest,model:word,settings:digest});
 const firstRecord=z.object({source,sheets:z.array(sheet).min(1),notes:z.array(z.object({fromFrame:integer,frame:integer,evidence:word})),
   prompt:word,texts:z.array(word),reply:nomination,receipt});
-const finalRecord=z.object({source,firstDigest:digest,sheets:z.array(sheet).min(1),prompt:word,texts:z.array(word),reply:verdict,receipt});
+const finalRecord=z.object({schemaVersion:z.literal(2).optional(),source,firstDigest:digest,sheets:z.array(sheet).min(1),prompt:word,texts:z.array(word),reply:verdict,receipt});
 const firstPrompt=`Review the complete chronological overview of a silent source video. Every picture is an original frame with its F number and presentation time. A contact sheet reads row by row. The accompanying timestamped descriptions are fallible predictions from a different process: they may confuse cabinets for TVs or holding for carrying. Use them to find where to inspect, never as visual evidence. Give a neutral chronology of what can be seen. Nominate short spans worth looking at in detail: movements of people and vessels, actions, changes in support, occlusions and possible alternate vessels. A stationary object is not being carried just because a hand touches it. Include candidate changes even if ambiguous, and return no spans if none are relevant. For each give start, most informative frame and end in source-frame numbers. Include only evidence-driven candidates. No prescribed outcome or identity labels.`;
 const secondPrompt=`Inspect this silent take independently using only the original numbered images provided in chronological order. Wide chronological anchors and denser neighborhoods are combined. The earlier model's conclusions and role labels are not supplied. Group events only for a visually connected person and physical drinking vessel. Identify visible people/vessels yourself with short source-local keys. A continuous shot with one distinguishable cup and connected person/hand/cup motion can establish identity; a face, logo or matching pixel boxes at every moment are unnecessary. When someone exits/reenters, compare actual intervening unchanged placement, movement, landmarks and plausible competing people/cups. If identity or substitution is uncertain, report unresolved or separate groups. Do not infer role, ownership, an off-camera move or an action from the scenario. Resident means visible subject of their own use/put-away; another visibly acting person is a performer. Unknown is valid.
 For each event identify three chronological source frames before, during and after, with a literal visual cue and concrete image detail for each. Drink requires visible cup-to-mouth contact. Carry requires displacement of the held cup with the person relative to the room. Release requires hand-held approach, contact/support in the sink, then withdrawing hand with that vessel left in the basin; a reaching hand or a cup already resting there does not establish this. Leaving requires the cup to remain supported as its user moves away. Resumed drinking requires that user to return and drink again. Use unclear for unsupported cues, and clear=false or no event for ambiguity. For every claimed connection between adjacent events, return their zero-based indices plus ordered supplied source frames spanning both, explaining continuity of both individual and vessel and any alternative. Do not select another person's action to complete a chain. Write concrete descriptions in Korean. Every cited frame must be present in these images; do not infer between cuts.`;
@@ -64,12 +65,13 @@ export function detailFrames(pts:number[],proposal:Nomination) {
   return [...chosen].sort((a,b)=>a-b);
 }
 
-export function sequenceEpisodes(reply:Verdict, shown:readonly number[], pts:readonly number[], spans:Nomination["spans"]) {
+export function sequenceEpisodes(reply:Verdict, shown:readonly number[], pts:readonly number[], spans:Nomination["spans"], schemaVersion:1|2=2) {
   const seen=new Set(shown),out:{id:string;observations:Fact[]}[]=[];
-  const signal={drink:"drinking",carry:"cup_carried",release_sink:"cup_in_sink",leave_cup:"cup_left",resume_drink:"cup_reused"} as const;
+  const signal={drink:"drinking",carry:"cup_carried",release_sink:"cup_in_sink",leave_cup:"cup_left",resume_drink:"cup_reused",return_and_pour:"cup_reused"} as const;
   for(const [gi,group] of reply.episodes.entries()) {
     let part:typeof out[number]|undefined;
     for(const [ei,e] of group.events.entries()) {
+      assert.ok(e.action!=="return_and_pour" || schemaVersion===2,"기존 판독에는 새 따르기 동작을 추가할 수 없습니다.");
       const sights=[e.before,e.contact,e.after];
       const nearNomination=spans.some(s=>pts[e.contact.frame]>=pts[s.first]-650 && pts[e.contact.frame]<=pts[s.last]+650);
       const seenLocally=spans.length>0 && pts[e.contact.frame]-pts[e.before.frame]<=1000 && pts[e.after.frame]-pts[e.contact.frame]<=1000;
@@ -100,8 +102,10 @@ export function sequenceEpisodes(reply:Verdict, shown:readonly number[], pts:rea
       }
       const endpoint=e.after;
       const priorCup=part.observations.at(-1);
-      const returned=e.action==="drink" && e.role==="resident" && priorCup?.signal==="cup_left" && priorCup.actor==="resident" &&
+      const sameResidentAfterLeaving=e.role==="resident" && priorCup?.signal==="cup_left" && priorCup.actor==="resident" &&
         part.observations.some(o=>o.signal==="drinking"&&o.actor==="resident");
+      if(e.action==="return_and_pour" && !sameResidentAfterLeaving) {part=undefined;continue;}
+      const returned=e.action==="drink" && sameResidentAfterLeaving;
       part.observations.push({signal:returned?"cup_reused":e.action==="carry"&&e.role==="resident"?"cup_carried_by_resident":signal[e.action],
         actor:e.role,actorId:part.id+":"+group.personKey,target:part.id+":"+group.cupKey,confidence:"clear",
         fromFrame:e.before.frame,fromPtsMs:pts[e.before.frame],frame:endpoint.frame,ptsMs:pts[endpoint.frame],
@@ -182,7 +186,7 @@ export function readFootageSequence(baseDir:string,dir:string) {
     for(const event of group.events) for(const sight of [event.before,event.contact,event.after])anchorFrames.add(sight.frame);
     for(const link of group.links) for(const frame of link.frames) if(shown.includes(frame))anchorFrames.add(frame);
   }
-  const episodes=sequenceEpisodes(b.reply,shown,base.pts,a.reply.spans);
+  const episodes=sequenceEpisodes(b.reply,shown,base.pts,a.reply.spans,b.schemaVersion??1);
   return {coverage:{...base.coverage,profile:"footage-sequence-"+sha(JSON.stringify([sha(readFileSync(file)),episodes]))},episodes,
     anchorFrames:[...anchorFrames].sort((left,right)=>left-right)};
 }
@@ -220,9 +224,10 @@ async function main() {
   if(!existsSync(final)){
     const ids=detailFrames(base.pts,a.reply),sheets=await makeSheets(v.file,dir,"detail",ids,base.pts);
     const texts=["Source ordinals F0..F"+(base.pts.length-1)+". Sparse intervals are context only. For each linked action cite the supplied source F labels."];
-    const outcome=await request(client,verdict,"adjudicate_visible_actions",secondPrompt,texts,images(dir,"detail",sheets,ids),sheets.map(s=>s.caption));
+    const prompt=secondPrompt+" An additional possible return is return_and_pour: only after the same resident previously drank from this vessel and visibly left it there, verify the same individual returning to the same vessel, a visible liquid stream entering that vessel, and the stream stopping with that same receiving vessel still identifiable. Cite each distinct supplied picture and link both the individual and the receiving vessel across the departure. A bottle tilt, a hand, a full cup, or an obscured stream cannot establish pouring. Keep return-to-drink as its own event when rim-to-mouth contact is visible.";
+    const outcome=await request(client,verdict,"adjudicate_visible_actions",prompt,texts,images(dir,"detail",sheets,ids),sheets.map(s=>s.caption));
     for(const g of outcome.reply.episodes) for(const e of g.events) for(const s of [e.before,e.contact,e.after])assert.ok(ids.includes(s.frame),"미제공 원본 프레임");
-    save(final,{source:identity,firstDigest:sha(readFileSync(overview)),sheets,prompt:secondPrompt,texts,...outcome});
+    save(final,{schemaVersion:2,source:identity,firstDigest:sha(readFileSync(overview)),sheets,prompt,texts,...outcome});
   }
   const result=readFootageSequence(v.reviewed,dir);console.log(JSON.stringify({file:final,source:identity.sha,model,groups:result.episodes.map(e=>e.observations.length)}));
   } finally {lock.close();}
