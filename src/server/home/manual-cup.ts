@@ -72,20 +72,27 @@ export class ManualCupFeed {
     const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && o.last_seen_ms >= this.sourceStart && now-o.last_seen_ms <= period);
     const activity = world.person.facts.activity;
     const photo = world.household_photo;
-    const witnessedCup = photo && photo.at_ms === activity?.at_ms ? cups.find(o => o.id === photo.proof?.drinking_cup) : undefined;
+    const witnessedCup = photo && photo.at_ms >= this.sourceStart && now - photo.at_ms <= period
+      ? cups.find(o => o.last_seen_ms === photo.at_ms && o.id === photo.proof?.drinking_cup) : undefined;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
     let drinking: string | null = null;
-    if (world.person.visible && world.person.count === 1 && activity?.value === "drinking" && (activity.certainty === "confirmed" || witnessedCup) &&
-        activity.at_ms >= this.sourceStart && now - activity.at_ms <= period) {
+    let drinkingAt: number | undefined;
+    if (world.person.visible && world.person.count === 1 && witnessedCup) {
+      drinking = witnessedCup.id;
+      drinkingAt = witnessedCup.last_seen_ms;
+    } else if (world.person.visible && world.person.count === 1 && activity?.value === "drinking" && activity.certainty === "confirmed" &&
+        activity.at_ms >= this.sourceStart && now - activity.at_ms <= period &&
+        !(photo && photo.at_ms >= activity.at_ms && photo.proof?.drinking_cup !== undefined)) {
       const heldCup = photo?.at_ms === activity.at_ms && photo.proof?.person_count === 1 && world.person.holding.length === 1
         ? cups.find(o => o.id === world.person.holding[0] &&
         o.last_seen_ms === activity.at_ms && o.facts.place?.at_ms === activity.at_ms &&
         o.facts.place.closer_ms !== activity.at_ms && o.facts.place.value === "in_hand") : undefined;
-      drinking = witnessedCup?.id ?? heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
+      drinking = heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
+      drinkingAt = activity.at_ms;
     }
     const previous = manual.latest().runtime.cup;
     if (previous && (!this.source || previous.scene === this.source) && followedId(world, previous.id) === drinking) drinking = previous.id;
-    if (drinking && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", activity!.at_ms);
+    if (drinking && drinkingAt !== undefined && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", drinkingAt);
     this.facts.set("drinking", drinking ?? "");
     const cup = manual.latest().runtime.cup;
     const model = cup && cups.find(o => o.id === followedId(world, cup.id));

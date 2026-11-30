@@ -68,7 +68,7 @@ export const SCENE_PROMPT = CROP_PROMPT
   + " Earlier photos supply the sequence of actions for summary. For household.people, inspect the final photo labeled CURRENT on its own: list exactly the people visibly present there. If a viewer stands or walks in an earlier photo and nobody is visible in the final photo, describe the earlier action in summary and return people: []."
   + " For each current person with a matching person detection, use its id and set latest_box to null. If their body is visible in CURRENT but no person detection matches, use JSON null for id and give latest_box {x,y,w,h} around their visible body as fractions of the CURRENT photo. Use toward_tv only for visible attention to the TV, elsewhere for clearly looking away, otherwise unknown."
   + " Assess seats independently in the current full photo. seats is clear only if the entire television viewing seats and anyone there can be seen unobstructed. Use obscured for partial coverage and unknown if unidentifiable. dining_food is yes only for visible food on the dining table, no only if that table is clearly clear of food, otherwise unknown. For remote_off_tv, give the latest detection id of the TV only when the sequence shows the sole viewer operating a handheld remote pointed at that TV as its lit screen switches off, and both viewer and switched-off TV remain visible in the latest photo. Use null for a remote lying nearby, an unidentified operator, a dark broadcast scene, an exposure change, or an uncertain transition."
-  + " When a visible person is drinking and you can follow the specific cup in their hand to their mouth, report drinking on that person's current id, and drank on the cup they drank from. Report in_hand on that cup only while the person is visibly holding it in CURRENT. If the drinker or cup is obscured, or a different person's hand could be holding it, leave the uncertain relation unreported."
+  + " For cup_drinking, inspect CURRENT: when you can trace the visible person's own arm and hand holding a particular cup to their mouth and see them sip from its rim, set by to the current person's detection id. Include that visible cup in objects with its actual box. If a cup in Detections matches, use that current detection id for both cup_drinking.cup and the cup object's det. Otherwise use the id of that cup in this response's objects. Return null for just holding or lifting, an earlier sip, an obscured hand or mouth, an uncertain cup or drinker, or the camera holder's hand. Report ordinary person activity and object facts independently."
   + " For cup_handling, identify the cup id and the visible actor only when the sequence shows that actor walking with this cup in hand (carry), or visibly lowering and releasing it into the sink (place_in_sink). Use the current person detection id of the actor, or camera_holder if the hand carrying out the action visibly enters from behind the camera. Use null if the actor or action cannot be identified, if someone is only holding a cup to drink, or if all that is visible is a cup already in the sink."
   + " If the carrier has no current person detection id, use by=previous_carrier only for place_in_sink when the photos show the same carrier's hand lower and release the same mug into the basin, and that mug is visible in the basin in CURRENT. Follow its handle, color and markings through the release. A different mug already in the basin, a hand merely approaching it, a cut, obscured release, or ambiguous identities require null."
   + " For cup_free_table_arrival, give the current person detection id only when the photos show this person approaching the dining table and looking at its surface, the whole tabletop is clearly visible, and it has no cup. Use null if the table or approach is obscured, if the camera alone moved, or if the person is merely elsewhere in the room.";
@@ -94,6 +94,22 @@ export function parseScene(text: string, ids: ReadonlySet<string>, personIds?: R
   const objects = (s.objects ?? []).filter((o) => inPhoto(o.box) && !ids.has(o.id) && !seen.has(o.id) && seen.add(o.id))
     .map((o) => ({ ...o, det: o.det !== null && ids.has(o.det) ? o.det : null }));
   const known = new Set([...ids, ...objects.map((o) => o.id)]);
+  const sip = s.household?.cup_drinking;
+  if (sip) {
+    const cups = objects.filter(o => o.cls === "cup" && (o.id === sip.cup || o.det === sip.cup));
+    if (cups.length !== 1 || !s.household?.people.some(p => p.id === sip.by) || (personIds && !personIds.has(sip.by))) {
+      throw new Error("cup_drinking must name a current person and one cup listed in this response's objects with a valid box");
+    }
+    const cup = cups[0]!;
+    const contradicted = s.observations.some(o => {
+      if (o.object_id !== cup.id && o.object_id !== cup.det && o.object_id !== sip.by) return false;
+      if (o.state === "not_visible") return true;
+      if (o.state === INSIDE_VISIBLE) return false;
+      return o.object_id === sip.by ? STATES[o.state].facet === "activity" && o.state !== "drinking"
+        : STATES[o.state].facet === "place" && o.state !== "in_hand";
+    });
+    if (contradicted) throw new Error("cup_drinking conflicts with the current person's activity or the current cup's placement or visibility");
+  }
   return { scene: s.scene, observations: s.observations.filter((o) => known.has(o.object_id)), objects, summary: s.summary, ...(s.household ? { household:s.household } : {}) };
 }
 
