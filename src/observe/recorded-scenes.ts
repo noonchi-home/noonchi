@@ -9,6 +9,8 @@ export interface RecordedSceneFrame {
   detection: DetectResult;
   scene: SceneObservation | null;
   model: string;
+  /** Exact photos in this model request, in presentation order. Older recordings may omit this receipt. */
+  sceneInputs?: { offsetMs: number; jpegSha: string }[];
 }
 
 export interface RecordingSceneSource extends PhoneRecordingSource {

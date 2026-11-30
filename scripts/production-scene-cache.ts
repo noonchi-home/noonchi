@@ -81,6 +81,18 @@ export class ProductionSceneCache implements RecordingSceneSource {
     const result: RecordedSceneFrame = JSON.parse(checked(join(this.directory(clip), "packets", p.index + ".json"), p.dataSha).toString());
     assert.equal(result.offsetMs, offsetMs);
     const receipts = this.received.get(clip) ?? [];
+    if (result.sceneInputs !== undefined) {
+      const frames = this.frames(clip);
+      const inputs = result.sceneInputs;
+      assert.ok(result.scene && Array.isArray(inputs) && inputs.at(-1)?.offsetMs === offsetMs);
+      let previous = -1;
+      for (const item of inputs) {
+        assert.ok(item.offsetMs > previous && frames.get(item.offsetMs)?.jpegSha === item.jpegSha &&
+          (item.offsetMs === offsetMs || receipts.includes(item.offsetMs)),
+          "장면 판단의 원본 사진 시각 또는 SHA가 맞지 않습니다.");
+        previous = item.offsetMs;
+      }
+    }
     receipts.push(offsetMs);
     this.received.set(clip, receipts);
     return result;
@@ -172,7 +184,8 @@ export async function prepareProductionScenes(file: string, root: string, env: N
             const dets = detection.detections.filter(accepts).map((d, i) => ({ id: "d" + (i+1), class: d.label, box: d.box, score: d.score, foot: d.foot }));
             const response = await analyzeScene(vlm, input, dets, undefined, undefined, history[0].offsetMs);
             assert.ok(response.scene, "원본 프레임 " + frame.index + " 장면 분석 실패: " + (response.error ?? "no response"));
-            saved = { ...saved, firstOffsetMs: history[0].offsetMs, scene: response.scene, model: response.model };
+            saved = { ...saved, firstOffsetMs: history[0].offsetMs, scene: response.scene, model: response.model,
+              sceneInputs: input.map(f => ({ offsetMs: f.capturedAtMs, jpegSha: f.sha256 })) };
             const h=response.scene.household;
             const motion=h?.cup_motion;
             cupWindow=rememberCupWindow(cupWindow,p,{
