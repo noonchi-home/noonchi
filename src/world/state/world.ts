@@ -93,7 +93,8 @@ export class WorldState {
   private readonly core: WorldCore;
   private householdPhoto: WorldView["household_photo"];
   private sceneAt = -Infinity;
-  private picturedTable: {cup:string; surface:string; stream:string; at:number} | null = null;
+  private tableContinuityBreakAt = -Infinity;
+  private picturedTable: {cup:string; surface:string; stream:string; at:number; since:number} | null = null;
   private readonly picturedCups = new PicturedCupMotion();
   private carrierStream: string | undefined;
   private readonly picturedCarries = new Map<number,string>();
@@ -135,6 +136,7 @@ export class WorldState {
   /** 장면 VLM 답: 물건 목록(sceneobjects.ts, VLM 무조건 우선)을 먼저 넣어 답 번호를 물건 id에 잇고, 사실을 넣는다(facts.ts). look: 그 사진의 카메라·크기. */
   /** answeredMs: 이 답을 넣는 때(집 상태 노드 시계). 집 사진에 answered_ms로 싣는다. */
   applyScene(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: Map<string, string>, look?: SceneLook, fromMs = capturedAtMs, answeredMs?: number, onWatching?: (device: string) => void, sourceStream?: string): WorldChange[] {
+    if(capturedAtMs<this.sceneAt) this.tableContinuityBreakAt=Math.max(this.tableContinuityBreakAt,capturedAtMs);
     const watching = this.noteHousehold(frameId, capturedAtMs, scene, look, false, answeredMs, ids);
     if (watching) onWatching?.(watching);
     this.noteSurfaces(capturedAtMs, look);
@@ -193,6 +195,7 @@ export class WorldState {
       return cup && cup.confirmed && cup.status==="present" && cup.lastSeen===at ? cup : null;
     };
     const tracked=picturedCup(h.cup_motion?.cup), supported=picturedCup(h.cup_on_dining_table);
+    const pictured=this.picturedTable;
     const p=h.cup_pouring;
     const receiver=p && p.by===h.people[0]?.id && ids.get(p.by)===PERSON ? picturedCup(p.cup) : null;
     const detections=[...ids.values()].filter(id=>id===PERSON).length;
@@ -201,7 +204,9 @@ export class WorldState {
       at,stream,people,cups:cups.length,singleCup:cups.length===1 ? picturedCup(cups[0]!.id)?.id ?? null : null,
       drinking:photo.image_drinking_cup ?? null,pourInto:receiver?.id ?? null,
       supported:supported?.surface && supported.facts.place?.value==="on_table" && supported.facts.place.certainty==="confirmed"
-        ? {cup:supported.id,table:supported.surface} : null,
+        ? {cup:supported.id,table:supported.surface,
+          ...(pictured?.at===at && pictured.cup===supported.id && pictured.surface===supported.surface && pictured.stream===stream
+            ? {picturedSince:pictured.since} : {})} : null,
     },tracked && h.cup_motion ? {...h.cup_motion,cup:tracked.id} : null);
   }
 
@@ -223,8 +228,9 @@ export class WorldState {
     if(!cup || cup.cls!=="cup" || cup.position || cup.lastSeen!==at || !table || tables.length!==1)return;
     const current=scene.observations.filter(o=>ids.get(o.object_id)===cup.id);
     if(!current.some(o=>o.state==="on_table") || current.some(o=>o.state==="in_hand" || o.state==="not_visible"))return;
-    this.picturedTable={cup:cup.id,surface:table.id,stream:stream!,at};
-    if(old?.cup===cup.id && old.surface===table.id && old.stream===stream && cup.confirmed && cup.facts.place?.certainty==="confirmed" && cup.facts.place.value==="on_table") {
+    const sameTable=old?.cup===cup.id && old.surface===table.id && old.stream===stream;
+    this.picturedTable={cup:cup.id,surface:table.id,stream:stream!,at,since:sameTable && old.since > this.tableContinuityBreakAt ? old.since : at};
+    if(sameTable && cup.confirmed && cup.facts.place?.certainty==="confirmed" && cup.facts.place.value==="on_table") {
       cup.surface=table.id;
       cup.surfaceLabel=table.label;
     }
@@ -448,6 +454,7 @@ export class WorldState {
     if (m.yolo) this.yoloMissing++;
     if (m.vlm) {
       this.vlmMissing++;
+      this.tableContinuityBreakAt = Math.max(this.tableContinuityBreakAt, capturedAtMs);
       this.noteHousehold(frameId, capturedAtMs, undefined, undefined, m.vlm === "cap", answeredMs);
       this.core.sight.dropLinks(frameId);
     }

@@ -25,6 +25,20 @@ it("one observed drinking person moves away from a supported cup and later retur
   expect(model.observe(frame(80,{drinking:cup,supported:null}),reuse)).toBeNull();
 });
 
+it("a cited first picture can contribute to a departure only within the same uninterrupted confirmed table observation",()=>{
+  for (const [since, currentSince, currentTable, beforeCup, expected] of [
+    [20,20,table,cup,"cup_left"], [21,21,table,cup,null], [20,35,table,cup,null],
+    [20,20,"other-table",cup,null], [20,20,table,null,null],
+  ] as const) {
+    const model=new PicturedCupMotion();
+    model.observe(frame(10,{drinking:cup,supported:null}),null);
+    model.observe(frame(20,{singleCup:beforeCup,supported:null}),null);
+    model.observe(frame(30,{supported:{cup,table,picturedSince:since}}),null);
+    const current=frame(40,{people:0,supported:{cup,table:currentTable,picturedSince:currentSince}});
+    expect(model.observe(current,left)?.action ?? null).toBe(expected);
+  }
+});
+
 it("absence, camera movement, another cup, another person, missing source images and stream resets supply no departure",()=>{
   for(const claim of [null,{...left,motion:"unresolved" as const},{...left,cup:"other"},{...left,identity:"uncertain" as const},
     {...left,alternatives:"competing_or_unknown" as const},{...left,before_ms:21}]) {
