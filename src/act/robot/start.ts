@@ -20,6 +20,14 @@ import { goalOf } from "../track/attempt.js";
  *  대상이 안 보임(no_target)은 확정 전 컵일 수 있는 모름이라 넣지 않는다(판단이 그 화살표를 기다려 컵이 확정되면 다시 켠다). */
 const SETTLED: ReadonlySet<CheckFail> = new Set<CheckFail>(["in_sink", "contents_mismatch", "unknown_task"]);
 
+function followsCupCheck(previous: DecisionRecord | undefined, next: DecisionRecord): boolean {
+  if (!previous || next.seq <= previous.seq) return false;
+  const first = previous.manualCup, second = next.manualCup;
+  if (!first || !second || first.episode !== second.episode || first.target !== second.target) return false;
+  return !!first.inspectOnly && (second.selection === "ask_resident" || second.selection === "carry_cup") ||
+    first.selection === "ask_resident" && second.selection === "carry_cup";
+}
+
 /** 판단 받기·계획 시작. */
 export class Starter extends Part {
   private readonly jobs = new Set<Promise<void>>();
@@ -45,9 +53,14 @@ export class Starter extends Part {
       if (this.speechWaiting !== d.id) return;
       if (gate !== "defer") this.speechWaiting = null;
     }
-    if (gate === "take") this.onDecision(d, resumed, pre);
+    if (gate === "take" || gate === "dock" && this.returningFromCupCheck(d)) this.onDecision(d, resumed, pre);
     else this.note(d, gate === "dock" ? EXEC_TEXT.docking : gate === "request" ? EXEC_TEXT.requestWait
       : this.context().emergency ? EXEC_TEXT.safetyWait : EXEC_TEXT.handling);
+  }
+
+  private returningFromCupCheck(d:DecisionRecord):boolean {
+    const r=this.core.run;
+    return !!r && followsCupCheck(r.decision,d) && (!this.core.docking || this.core.docking.decision===r.decision.id);
   }
   /** 말 부탁을 판단 기록 꼴(id say-<번호>, source speech, seq 0, 들은 말 한 줄)로 만들어 판단 받기 길(onDecision)에 넣는다. */
   request(r: SpeechRequest): void {
@@ -132,7 +145,7 @@ export class Starter extends Part {
     // 비상이면 busy가 거두고, 사람이 말로 한 부탁(들은 말이 든 판단)은 복귀를 멈추고 바로 받는다(그 들은 말은 다시 판단에 가지 않는다)
     const context = this.context();
     const spoken = d.source === "speech" || saidIn(d.textSent).length > 0;
-    const gate = core.manager.offer(d, spoken, context, resumed);
+    const gate = core.manager.offer(d, spoken, context.docking && this.returningFromCupCheck(d) ? {...context,docking:false} : context, resumed);
     if (gate === "defer") return this.note(d, context.emergency ? EXEC_TEXT.safetyWait : EXEC_TEXT.handling);
     if (gate === "request") return this.note(d, EXEC_TEXT.requestWait);
     if (gate === "dock") return this.note(d, EXEC_TEXT.docking);
@@ -146,7 +159,9 @@ export class Starter extends Part {
       return;
     }
     const open = core.open();
-    if (open?.decision.action === d.action || core.planning?.decision.action === d.action) return this.note(d, EXEC_TEXT.same);
+    const advancing=followsCupCheck(core.planning?.decision ?? core.run?.decision,d);
+    if ((open?.decision.action === d.action && (!followsCupCheck(open.decision,d) || core.touching(open))) ||
+      (core.planning?.decision.action === d.action && !followsCupCheck(core.planning.decision,d))) return this.note(d, EXEC_TEXT.same);
     // 손대는 단계(집기·내려놓기·들고 가기) 중에는 다른 행동 판단으로 계획을 바꾸지 않는다(계획이 끝난 뒤 다시 판단). 비상과 사람이 말로 한 부탁만 바꾼다
     // (2026-11-18 wide-mug q3: 집기 중 폰 든 사람이 보여 「컵에 콜라 따라 주기」가 컵 치우기를 갈아 치웠다)
     // 그 행동 대상을 찾는 중이면 기록만 하고 가장 새 판단으로 바꿔 둔다(찾으면 그 판단으로 다시 본다, find.ts)
@@ -177,7 +192,7 @@ export class Starter extends Part {
     }
     const now = this.clock.now();
     const last = this.planAt.get(d.action);
-    if (!remote && last !== undefined && now - last < this.cfg.planGapMs) return this.note(d, EXEC_TEXT.held);
+    if (!remote && !advancing && last !== undefined && now - last < this.cfg.planGapMs) return this.note(d, EXEC_TEXT.held);
     if (!remote) this.planAt.set(d.action, now);
     // 미리 세운 목표는 여기서 버리지 않는다: 다른 행동의 계획이 실제로 시작할 때(begin) 버린다. 골라졌다가 막히면(계획 실패·쓰는 중·실행 전 검사) 목표가 그대로 맡는다
     // 계획을 만드는 중이던 다른 행동은 끊고 버린다(답이 와도 쓰지 않는다)
@@ -335,6 +350,8 @@ export class Starter extends Part {
     if (core.stopped || core.planning !== job) return;
     core.planning = null;
     const d = job.decision;
+    if (d.manualCup?.inspectOnly && r.ok && r.plan.steps.some(s=>s.kind!=="go" && !(s.kind==="do" && s.look==="top")))
+      r={ok:false,error:"컵 안을 확인하는 계획에는 이동과 위에서 보기만 넣을 수 있어요."};
     const cancelDraft = (text: string) => {
       this.traceHold(d, text);
       core.adaptive.finish(job.attempt, "cancelled");
@@ -375,6 +392,7 @@ export class Starter extends Part {
     }
     // 만드는 사이 진행 중 계획이 손대는 단계에 들어갔으면 바꾸지 않는다(판단 받을 때와 같은 지킴, Codex 79f25b8). 다음 판단에서 다시 짠다
     const context = this.context();
+    if (context.docking && this.returningFromCupCheck(d)) { core.dock.drop(); context.docking=false; }
     const gate = core.manager.offer(d, d.source === "speech" || saidIn(d.textSent).length > 0, context,
       job.resumedStep !== undefined && job.resumedStep === context.handling);
     if (gate !== "take") {
@@ -420,6 +438,13 @@ export class Starter extends Part {
       // 계획 전 찾기에서 찾은 뒤 만든 계획이면 찾기로 붙잡았던 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다
       find: null, findHeld: core.foundFor === d.id,
     };
+    const prior=core.run;
+    if (prior && prior.at>=0 && followsCupCheck(prior.decision,d) && d.manualCup?.selection==="carry_cup") {
+      const observed=world.objects.find(o=>o.id===followedId(world,d.manualCup!.target))?.facts.contents;
+      const pair=observed?.inside_ms;
+      if (observed?.value==="empty" && observed.certainty==="confirmed" && pair && pair[0]>=prior.decision.atMs)
+        run.inspectedFromMs=pair[0];
+    }
     if (core.foundFor === d.id) core.foundFor = null;
     // 계획 밖 가까이 가서 보기·계획 전 찾기는 이 계획이 명령·보기 지킴을 쓰기 전에 거둔다(같은 컵의 지킴을 나중에 풀지 않게)
     core.contents.dropIdle();

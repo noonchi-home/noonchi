@@ -415,13 +415,17 @@ export class Steps extends Part {
     const cup = world.objects.find((o) => o.id === id && o.status === "present");
     const fact = cup?.facts.contents;
     const pair = fact?.inside_ms;
-    if (!cup || cup.carried || cup.facts.place?.value === "in_hand" || !pair || pair[0] < since || this.clock.now() - pair[1] > TOP_CONFIRM.gapMs) return null;
+    const inspected=r.decision.manualCup?.target;
+    const from=inspected && id===followedId(world,inspected) && r.inspectedFromMs!==undefined ? Math.min(since,r.inspectedFromMs) : since;
+    if (!cup || cup.carried || cup.facts.place?.value === "in_hand" || !pair || pair[0] < from || this.clock.now() - pair[1] > TOP_CONFIRM.gapMs) return null;
     return fact.certainty === "confirmed" && (fact.value === "empty" || fact.value === "has_contents") ? fact.value : null;
   }
 
   private finishTop(r: Run, step: AgentStep, value: "empty" | "has_contents"): true {
     this.endTop(r);
-    if (value === "empty" || r.decision.manualCup?.inspectOnly) this.advance(r);
+    if (value==="empty" && r.decision.manualCup?.selection==="ask_resident")
+      this.finish(r,"done","컵이 비어 있어 정리 여부를 다시 판단해요.");
+    else if (value === "empty" || r.decision.manualCup?.inspectOnly) this.advance(r);
     else {
       r.helped = true;
       this.core.approval.ask(r, { why: "leftover" }, TOP_TEXT.ask, `${step.id}:leftover`);
