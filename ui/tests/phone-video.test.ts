@@ -1005,6 +1005,28 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       expect(rec().clips.map((c) => c.clip)).toEqual(["a.mp4"]);
     });
 
+    it("end=stop이면 마지막 프레임 전송이 끝난 뒤에도 화면과 폰 연결이 남아 다음 단계 명령을 받는다", async () => {
+      fakeTimers();
+      const { ws, video, startAr } = make({}, ORDER + "&end=stop");
+      await startAr();
+      ws.push({ ...ALIGNED, engine_ms: 500 });
+      video.advance(32.5);
+      await after(0);
+      video.end();
+      const sent = ws.packets.length;
+      expect(sent).toBeGreaterThan(0);
+      await after(5000);
+      expect(ws.packets).toHaveLength(sent);
+      expect(ws.readyState).toBe(FakeSocket.OPEN);
+      expect(video.element.isConnected).toBe(true);
+      expect(window.__noonchiVideo?.ended).toBe(true);
+      expect(rec().hold).toEqual({ clip: "mw-start.mp4", since: 32500 });
+      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      await after(1500);
+      expect(rec().clips.map(c => c.clip)).toEqual(["a.mp4"]);
+      expect(rec().hold).toBeNull();
+    });
+
     it("붙잡는 동안 타이머는 프레임만 보내고 다음 프레임을 예약하지 않는다(예약 콜백이 늘지 않는다)", async () => {
       fakeTimers();
       const { ws, videos, startAr } = makeEnded({}, ORDER);
