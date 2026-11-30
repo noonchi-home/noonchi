@@ -18,6 +18,7 @@
 // 첫 영상도 단계 영상도 끝나면 마지막 장면을 붙잡는다: 다음 단계 영상이 오거나 끝낼 때까지 그 장면으로 프레임을 계속 보내고(시각은 흐른다,
 // 엔진 프레임에 held: true), window.__noonchiVideo.hold = { clip, since: 영상 시각 }(다음 단계 영상이 시작되면 null). 실제 폰은 계속 보므로
 // 판단·계획 뒤 대상 다시 확인이 영상 끝에서 끊기지 않게 한다. ended는 첫 영상이 끝났을 때만 참이다.
+// ?end=stop이면 마지막 화면과 폰 연결을 유지하면서 그 화면의 반복 전송을 멈춘다.
 // 자세는 새 영상이 틀어질 때 함께 바꾼다(열지 못하거나 더 새 바꾸기가 있으면 그대로).
 // go 단계면 자세가 대상 쪽으로 돌아 시작 숙인 각(?pitch=)으로 초당 0.8m 걸어(자세 타이머가 한 칸씩) 대상 0.6m 앞에서 멈춘다.
 // go 명령에 near_m(가까이 가서 보기)이 있으면 min(0.6, near_m × NEAR_WALK)m 앞까지 걷는다(그 단계가 끝나는 거리 안).
@@ -284,6 +285,7 @@ function pageFullscreen() {
 export function createVideoAr({ link, params, hooks, deps }) {
   const d = { ...browser, ...deps };
   const FRAME_MS = 1000 / clamp(params.get("fps"), 1, 30, 12);
+  const repeatLastFrame = params.get("end") !== "stop";
   const pitchDeg = d.pitchDeg ?? CAMERA.pitchDeg;
   const steps = d.steps ?? [];
   const reactMs = d.reactMs ?? REACT_S * 1000;
@@ -615,12 +617,14 @@ export function createVideoAr({ link, params, hooks, deps }) {
       const since = Math.round(timeline());
       record.hold = { clip, since };
       console.info(`[video] ${clockText(since)} ${stepClip === null ? "첫 영상" : "단계 영상"} 끝 · 마지막 장면 붙잡기 ${clip}`);
-      const tick = frameSend(v);
-      const every = Math.max(20, Math.floor(FRAME_MS / 2));
-      holdTimer = setInterval(() => {
-        holdMs += every * rate;
-        tick(performance.now());
-      }, every);
+      if (repeatLastFrame) {
+        const tick = frameSend(v);
+        const every = Math.max(20, Math.floor(FRAME_MS / 2));
+        holdTimer = setInterval(() => {
+          holdMs += every * rate;
+          tick(performance.now());
+        }, every);
+      }
       // 줄에 기다리는 조각이 있으면 끝난 바로 뒤에 튼다(원본처럼 이어진다)
       if (queue.length) playNext(0);
     });
@@ -636,7 +640,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
         swapping = true;
         void swap(q).finally(() => {
           swapping = false;
-          if (holdTimer !== null && queue.length) playNext(0);
+          if (record.hold && queue.length) playNext(0);
         });
       }, delay);
     };
@@ -644,7 +648,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
     // 영상 모드: 단계 영상
     const enqueue = (q) => {
       queue.push(q);
-      if (holdTimer !== null) playNext(reactMs);
+      if (record.hold) playNext(reactMs);
     };
     const stopHold = () => {
       if (holdTimer !== null) clearInterval(holdTimer);
