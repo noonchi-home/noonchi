@@ -3,7 +3,8 @@ import type { ManualObservation, ManualSnapshot } from "../../../src/contract/ma
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { VisionPhoneLine } from "../components/phone-top-line";
 import { DecisionCard, NodeBus, SessionAgentTrace, StatePair } from "./MonitorPane";
-import { sessionTrace } from "./session-trace";
+import type { TraceRow } from "../../../src/contract/trace";
+import { observedTvResults } from "./observed-tv-result";
 import { decisionDialogue } from "./decision-dialogue";
 import { MonitorMascot } from "./MonitorMascot";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
@@ -79,23 +80,32 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
   </div> : <p>{W.noVideo}</p>;
 }
 
-export function ManualSessionPane({ session }: { session: SessionController }) {
+export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionController; liveTrace?:readonly TraceRow[] }) {
   const [dialog, setDialog] = useState<"person" | "robot" | null>(null);
   const snapshot = session.shown;
   const robot = lastWhere(session.stateDeliveries, e => e.robot_state !== undefined)?.robot_state;
   const archiveStart = session.point.archiveStartSeq ?? 0;
   const observation = snapshot && lastWhere(snapshot.entries, e => e.seq >= archiveStart && !!e.observation)?.observation;
   const decision = snapshot?.runtime.decision;
-  const trace = useMemo(() => sessionTrace(session.points, session.latest?.entries ?? [], session.index, session.seq, session.live),
-    [session.points, session.latest, session.index, session.seq, session.live]);
+  const verification=useMemo(()=>{
+    const last=lastWhere(session.through,e=>e.topic==="/device/command" || (e.topic==="/device/changes" && !!e.power));
+    if (!last?.device_id || !last.power) return;
+    const result=observedTvResults(session.through).get(last.id);
+    if (!result || snapshot?.entries.some(e=>{
+      const o=e.observation;
+      return o?.actor==="resident" && o.target===last.device_id && o.signal==="tv_"+last.power &&
+        last.recording?.ref===o.evidence.ref && last.recording.offsetMs===o.evidence.offsetMs;
+    })) return;
+    return `TV ${W.power[result.power]} 비전 확인 · 요청 후 ${(result.elapsedMs/1000).toLocaleString("ko-KR",{maximumFractionDigits:2})}초`;
+  },[session.through,snapshot]);
   const activity = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : null;
   const robotState = robot ? WORDS.system.robot[robot] : null;
   return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
-    <SessionAgentTrace groups={trace} />
-    <NodeBus events={session.through} />
-    <DecisionCard lines={decisionDialogue(decision, observation)}
+    <SessionAgentTrace rows={session.live ? liveTrace : session.traceRows} />
+    <NodeBus events={session.through} verification={verification} />
+    <DecisionCard action={decision && W.actions[decision.action]} lines={decisionDialogue(decision, observation)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
         receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
           session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />

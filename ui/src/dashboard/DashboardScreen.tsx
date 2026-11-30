@@ -171,7 +171,7 @@ export function DashboardScreen({ index, plan, step, connected, map, mapReady, n
         <ScenePanel name="Digital Twin" box={scene.twin}>
           {manual && !manual.live ? <RecordedHome session={manual} layout={recordedLayout}/> : twin}
         </ScenePanel>
-        {manual ? <ScenePanel name={WORDS.system.title} box={scene.trace}><ManualSessionPane session={manual}/></ScenePanel> : reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
+        {manual ? <ScenePanel name={WORDS.system.title} box={scene.trace}><ManualSessionPane session={manual} liveTrace={trace}/></ScenePanel> : reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
           {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
         </ScenePanel> : <>
           {/* 오른쪽 열: 위 2/3 시스템 상태, 아래 1/3 Agent Trace(칸 사이 16) */}

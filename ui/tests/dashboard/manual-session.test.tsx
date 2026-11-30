@@ -2,8 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
-import { NodeBus } from "../../src/dashboard/MonitorPane";
-import { sessionTrace } from "../../src/dashboard/session-trace";
+import { NodeBus, SessionAgentTrace } from "../../src/dashboard/MonitorPane";
+import { recordedTraceAt } from "../../src/dashboard/session-trace";
+import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace.ts";
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
 import { deliveriesThrough, filmSegment, historyAt, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
 import { useManualSession } from "../../src/dashboard/use-manual-session";
@@ -20,15 +21,20 @@ const current: ManualSnapshot = {...initial,seq:1,versions:entry.versions,entrie
 const received: StoredNodeDelivery = { id:2, event:"node_delivery",session:"resident",seq:1,from:"act",to:"devices",
   topic:"/device/command",issued_ms:1000,received_ms:1001,message:"TV 끄기 요청",command_id:"one",status:"requested" };
 
-it("같은 재생 초의 서로 다른 명령은 도착한 순서로 모으고 미래의 명령은 숨긴다", () => {
-  const points = [38.405, 38.9, 41.2].map((seconds, i) => ({
-    key:String(i), seq:1, atMs:1000+i, segment:"take", playback:{url:"test",seconds},
-    delivery:{...received, id:i+1, message:["TV 끄기 요청","폰 명령","TV 켜기 요청"][i]!},
-  }));
-  expect(sessionTrace(points, [], 0, 1, false)).toEqual([{second:38,lines:[{label:"명령",text:"TV 끄기 요청"}]}]);
-  expect(sessionTrace(points, [], 1, 1, false)[0]?.lines.map(line => line.text)).toEqual(["TV 끄기 요청","폰 명령"]);
-  expect(sessionTrace(points, [], 2, 1, false).map(row => row.second)).toEqual([41,38]);
-  expect(sessionTrace(points, [], -1, 0, false)).toEqual([]);
+it("shows the five recorded trace fields and reveals measured seconds only after completion", () => {
+  const pending:TraceRow={id:"a:1",rev:1,activity_id:"a",refs:{},kind:"LLM",name:"FSM 판단",
+    input:"집 상태 · 습관",output:"결과 대기 중",state:"pending",started_ms:1234,ended_ms:null};
+  const completed:TraceRow={...pending,rev:2,ended_ms:2500,output:"시청 종료",state:"done"};
+  const revisions:SessionTraceRevision[]=[{id:1,atMs:1200,seq:1,session:"r",row:{...pending,id:"earlier"}},
+    {id:2,atMs:1234,seq:2,session:"r",row:pending},{id:3,atMs:2503,seq:2,session:"r",row:completed}];
+  const at=(ms:number)=>recordedTraceAt(revisions,{key:"test",seq:2,atMs:ms,archiveStartSeq:2},1230);
+  const view=render(<SessionAgentTrace rows={at(2502)}/>);
+  expect(screen.getAllByRole("columnheader").map(c=>c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT","LATENCY"]);
+  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","결과 대기 중","—"]);
+  view.rerender(<SessionAgentTrace rows={at(2503)}/>);
+  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","시청 종료","1.266초"]);
+  view.rerender(<SessionAgentTrace rows={at(1233)}/>);
+  expect(screen.queryByText("시청 종료")).toBeNull();
 });
 
 it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온 시점부터 표시한다", () => {

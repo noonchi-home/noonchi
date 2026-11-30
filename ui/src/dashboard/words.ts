@@ -10,7 +10,7 @@ export const WORDS = {
     previousDeliveries: "직전 전달", nodeRoles: "역할별 노드", traceTitle: "Agent Trace",
     lastTransit: "최근 전달 시간", sameStamp: "기록상 0초",
     speaker: "눈치",
-    traceObservation: "관찰", traceDecision: "판단", traceCommand: "명령", traceVision: "비전 확인", traceEmpty: "관찰 대기",
+    noTrace: "기록된 Agent Trace 없음",
     decision: "현재 판단", task: "작업 진행", noTask: "진행 중인 작업 없음",
     details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
     previous: "이전", next: "다음", play: "재생", pause: "일시정지", live: "현재로", loading: "기록을 읽는 중",

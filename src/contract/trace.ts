@@ -66,6 +66,8 @@ export interface TraceRow {
 
 export interface TraceMessage { type: "trace"; epoch: string; rows: TraceRow[] }
 
+export interface SessionTraceRevision { id: number; seq: number; session: string; atMs: number; row: TraceRow }
+
 export type TraceEvent =
   | "goal" | "action" | "wait" | "replan" | "pam" | "vlm" | "closer_vlm" | "observer" | "planner" | "dialog" | "check"
   | "closer" | "top" | "device_tool" | "move" | "pick" | "place" | "work" | "activity_result"

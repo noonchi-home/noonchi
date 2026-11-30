@@ -44,7 +44,7 @@ const itemVariants = cva(
         outline: "border-border",
         monitor: "rounded-xl border-line bg-bento-surface [&_h2]:font-bold [&_small]:text-ink-3",
         states: "rounded-xl border-line bg-bento-surface [&_small]:text-ink-3 [&_strong]:text-lg [&_strong]:font-bold [&_svg]:text-ink-3 [&>:nth-child(2)]:border-l [&>:nth-child(2)]:border-line",
-        verdict: "rounded-xl border-line bg-bento-surface [&_[data-speaker]]:bg-brand-portal [&_[data-speaker]]:text-on-brand",
+        verdict: "rounded-xl border-line bg-bento-surface [&_h2]:font-bold [&_[data-decision-action]]:text-ink-3",
         signal: "rounded-md bg-inset/65 [&_p]:break-words [&_small]:font-mono [&_small]:text-ink-3",
         muted: "bg-muted/50",
       },

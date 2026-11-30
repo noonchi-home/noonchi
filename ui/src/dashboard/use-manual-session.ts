@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
+import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
+import { recordedTraceAt } from "./session-trace";
 import { api } from "../lib/api";
 import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
 import { recordedEntities } from "./recorded-entities";
@@ -13,6 +15,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const [latest, setLatest] = useState<ManualSnapshot | null>(null);
   const [past, setPast] = useState<ManualSnapshot | null>(null);
   const [events, setEvents] = useState<StoredNodeDelivery[]>([]);
+  const [traceHistory,setTraceHistory] = useState<SessionTraceRevision[]>([]);
   const [key, setKey] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [take, setTake] = useState<{ session: string; film: string; segment: string } | null>(null);
@@ -37,31 +40,36 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     let current = "";
     let afterId = 0;
     let deliveries: StoredNodeDelivery[] = [];
+    let traceAfterId=0;
+    let revisions:SessionTraceRevision[]=[];
     async function poll() {
       try {
         const r = await api<ManualSnapshot>(BASE);
         if (!active) return;
         if (!r.ok || !r.json?.session) {
-          if (r.status === 404) { setLatest(null); setEvents([]); return; }
+          if (r.status === 404) { setLatest(null); setEvents([]); setTraceHistory([]); return; }
           throw new Error();
         }
         const snapshot = r.json;
         if (current !== snapshot.session) {
           if (current) { setKey(null); setSeekKey(null); setPlaying(false); clock.current={offset:0,started:null}; }
-          current = snapshot.session; afterId = 0; deliveries = [];
+          current = snapshot.session; afterId = 0; deliveries = []; traceAfterId=0; revisions=[];
         }
         for (;;) {
-          const page = await api<{ events: StoredNodeDelivery[] }>(BASE + "/bus?seq=" + snapshot.seq + "&afterId=" + afterId + "&limit=200");
+          const page = await api<{ events: StoredNodeDelivery[]; trace?:SessionTraceRevision[] }>(BASE + "/bus?seq=" + snapshot.seq + "&afterId=" + afterId + "&limit=200&traceAfterId="+traceAfterId);
           if (!active) return;
           if (!page.ok || !page.json) throw new Error();
           const next = page.json.events.filter(e => e.session === current && e.id > afterId);
           if (next.length) {
             deliveries = [...deliveries, ...next]; afterId = Math.max(...next.map(e => e.id));
           }
-          if (next.length < 200) break;
+          const traces=(page.json.trace??[]).filter(e=>e.session===current && e.id>traceAfterId);
+          if (traces.length) { revisions=[...revisions,...traces]; traceAfterId=traces[traces.length-1]!.id; }
+          if (next.length < 200 && traces.length<200) break;
         }
         setLatest(snapshot);
         setEvents(deliveries);
+        setTraceHistory(revisions);
         setError(msg => msg === WORDS.manual.unavailable ? "" : msg);
         if (exportClock) return;
       } catch { if (active) setError(WORDS.manual.unavailable); }
@@ -71,11 +79,18 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     return () => { active = false; clearTimeout(timer); };
   }, [enabled, connection, exportClock]);
   const session = latest?.session;
-  const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events), [latest, events]);
+  const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events, traceHistory), [latest, events, traceHistory]);
   const pinned = take && take.session === session && take.film === film ? take.segment : undefined;
   const points = useMemo(() => film === null ? timeline : filmSegment(timeline, film, pinned), [timeline, film, pinned]);
   const acknowledgements = useMemo(() => phoneAcknowledgements(points), [points]);
   const first = points[0];
+  const clipStarts=useMemo(()=>{
+    const starts=new Map<string,number>();
+    for (const p of points) if (p.segment && p.playback && !starts.has(p.segment)) {
+      starts.set(p.segment,(p.playbackCaptureMs??p.atMs)-Math.round(p.playback.seconds*1000));
+    }
+    return starts;
+  },[points]);
   useEffect(() => {
     if (!exportClock || !latest || !first?.playback) return;
     const inspect=(e:Event) => {
@@ -88,13 +103,14 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const visible=stateDeliveriesAt(events,through,point,history.seq,history.captureMs);
         const entries=point.archiveStartSeq===undefined ? latest.entries : latest.entries.filter(row=>row.seq>=point.archiveStartSeq!);
         const space=recordedEntities({entries,session:latest.session,seq:history.seq},visible,point.playback,through,television);
-        const state=JSON.stringify([point.key,history.seq,visible.length,space,archivedNodAge(acknowledgements[index], ms)]);
+        const trace=recordedTraceAt(traceHistory,point,clipStarts.get(point.segment??"")??0).slice(-4).map(row=>[row.id,row.rev]);
+        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }
     };
     window.addEventListener("noonchi-archive-updates",inspect);
     return () => window.removeEventListener("noonchi-archive-updates",inspect);
-  },[exportClock,latest,first,points,events,television,acknowledgements]);
+  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts]);
   useEffect(() => {
     if (film === null || !session || !first?.segment || pinned) return;
     setTake({ session, film, segment: first.segment });
@@ -107,6 +123,8 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const fixed = useMemo(()=>exportClock ? archiveFrameAt(points,frameMs) : null,[exportClock,points,frameMs]);
   const index = fixed?.index ?? (live ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key)));
   const point = fixed?.point ?? points[index] ?? START;
+  const traceRows=useMemo(()=>live ? [] : recordedTraceAt(traceHistory,point,clipStarts.get(point.segment??"")??0),
+    [live,traceHistory,point,clipStarts]);
   const phoneCommand = useMemo(() => live ? null : recordedPhoneCommand(points, index, seekKey === point.key),
     [live, points, index, seekKey, point.key]);
   const latestSeq = latest?.seq;
@@ -191,7 +209,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     else if (seekKey !== null) clock.current.offset=point.timeMs??0;
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
-  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, points, index, count: points.length, live, playing, error,
+  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, points, index, count: points.length, live, playing, error, traceRows,
     phoneAcknowledgement: acknowledgements[index]?.id,
     archivedNodAge: exportClock ? archivedNodAge(acknowledgements[index], frameMs) : undefined,
     exportTime:exportClock ? frameMs : undefined,

@@ -7,7 +7,7 @@ import type { HabitFsm } from "../../../src/contract/habit.ts";
 import type { PlanStep, PlanView } from "../../../src/contract/plan.ts";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
-import { TRACE_KEPT } from "../../../src/shared/trace.ts";
+import { applyTraceRow, keptTraceRows } from "./session-trace";
 import { WORDS } from "./words";
 
 type Decision = Extract<BrainLog, { type: "decision" }>;
@@ -130,16 +130,10 @@ export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData
       const rows = new Map(s.trace.map(row => [row.id, row]));
       let changed = false;
       for (const row of m.rows) {
-        const old = rows.get(row.id);
-        if (old && (old.rev >= row.rev || (old.state !== "pending" && row.state === "pending"))) continue;
-        if (old?.state === "pending" && row.state !== "pending") rows.delete(row.id);
-        rows.set(row.id, row);
-        changed = true;
+        if (applyTraceRow(rows,row)) changed=true;
       }
       if (!changed) return s;
-      const stored = [...rows.values()];
-      const omit = new Set(stored.filter(row => row.state !== "pending" && !row.retained).slice(0, Math.max(0, rows.size - TRACE_KEPT)).map(row => row.id));
-      return { ...s, trace: stored.filter(row => !omit.has(row.id)).slice(-TRACE_KEPT) };
+      return { ...s, trace: keptTraceRows(rows) };
     }
     case "plan": {
       const p = m.plan;

@@ -30,7 +30,7 @@ import { onReflection, sayTimer, startSay } from "./say.js";
 import { setLink, setRelay, startDevices } from "./devices.js";
 import { shotSigner } from "../routes/home-shots.js";
 import { HomeCore } from "./core.js";
-import { deliveries } from "./node-deliveries.js";
+import { deliveries, traceRevisions } from "./node-deliveries.js";
 import { listHomes, validateStations, withFootprints } from "../../layout/index.js";
 import { createApp, type TwinHomeApp } from "../app.js";
 import { HomeTrace } from "./trace.js";
@@ -141,7 +141,16 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
   const core = new HomeCore(ctx);
   await startDevices(core, homeId);
   core.epoch = ctx.epochOf(core.twin.home.id);
-  core.trace = new HomeTrace(core.epoch.boot + ":" + core.epoch.home, () => core.nowMs(), m => core.app?.broadcast(m));
+  core.trace = new HomeTrace(core.epoch.boot + ":" + core.epoch.home, () => core.nowMs(), m => {
+    core.app?.broadcast(m);
+    const manual=core.manual;
+    if (!manual) return;
+    for (const row of m.rows) {
+      void ctx.history.write.add("household",core.nowMs(),row.name,{subject:manual.session,
+        data:{event:"agent_trace",home_id:core.twin.home.id,seq:manual.cursor,row}})
+        .catch((err: Error)=>ctx.log(`Agent Trace 기록 실패: ${err.message}`));
+    }
+  });
   core.trace.objects = () => core.view()?.objects ?? [];
   core.trace.surfaces = () => core.surfaces();
   core.trace.currentSafety = () => homeSafety(core);
@@ -216,6 +225,7 @@ function startApp(core: HomeCore): void {
   const worldNow = core.world ? (() => core.view()!) : undefined;
   core.app = createApp({
     nodeDeliveries: core.manual ? q => deliveries(history.db, core.manual!.session, home.id, q) : undefined,
+    sessionTrace: core.manual ? q => traceRevisions(history.db,core.manual!.session,home.id,q) : undefined,
     manualVideoDir: core.manual ? ctx.env.PHONE_VIDEO_DIR?.trim() : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
