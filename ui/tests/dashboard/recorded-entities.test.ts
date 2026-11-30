@@ -44,6 +44,57 @@ it("places the viewer in the observed zone, then leaves the empty seat and cup o
   expect(frame(.3).power?.value).toBe("off");
 });
 
+it("moves the tracked cup and focus on the matching World receipt while the FSM still has its earlier carry", () => {
+  const entries = [entry(1,100,"cup_on_table","unknown","cup_1"),entry(2,200,"cup_carried_by_resident","resident","cup_1")]
+    .map(e => ({...e,videoRun:"take-3"}));
+  const place = {value:"in_sink",ref,offsetMs:260,at_ms:1260,videoRun:"take-3"};
+  const object = {id:"cup_1",cls:"cup",position:null,surface:null,surface_label:null,status:"present",place} as const;
+  const spatial = {person:{visible:false,position:null,room_label:null},objects:[object]};
+  const world = row(3,{seq:2,topic:"/world/state",from:"world",to:"brain",observed_ms:1280,received_ms:1290,
+    recording:{ref,offsetMs:280},spatial});
+  const at = (events:StoredNodeDelivery[], seconds:number|null=.3) => recordedEntities({session:"one",seq:2,entries},events,
+    seconds===null ? null : {url,seconds});
+  const changed = (fields:Partial<typeof place>) => ({...world,spatial:{...spatial,objects:[{...object,place:{...place,...fields}}]}});
+  expect(at([world],.279).focus.map(e=>e.spot)).toEqual([{object:"table"}]);
+  for (const seconds of [.28,null]) {
+    const result=at([world],seconds);
+    expect(result.focus).toEqual([{id:"cup",label:"싱크대 · 컵",spot:{object:"sink"}}]);
+    expect(result.entities.some(e=>e.id==="resident" || e.id==="cup-last-place")).toBe(false);
+  }
+  const localized = {...world,spatial:{...spatial,objects:[{...object,position:[3,.7,1] as [number,number,number]}]}};
+  expect(at([localized]).entities.map(e=>e.id)).toEqual(["cup"]);
+  for (const event of [changed({ref:other}),changed({videoRun:"prior"}),changed({offsetMs:190}),changed({offsetMs:310}),
+    {...world,session:"prior"},{...world,spatial:{...spatial,objects:[{...object,id:"cup_2"}]}},
+    {...world,spatial:{...spatial,objects:[{...object,place:undefined}]}}]) {
+    expect(at([event]).focus.map(e=>e.spot)).toEqual([{object:"table"}]);
+  }
+  for (const status of ["gone","out_of_view"] as const) {
+    const gone={...world,id:4,spatial:{...spatial,objects:[{...object,status}]}};
+    expect(at([world,gone]).entities.some(e=>e.id==="cup")).toBe(false);
+  }
+  expect(at([world,changed({value:"in_hand"})]).entities.some(e=>e.id==="cup")).toBe(false);
+  const grounded={...entry(3,265,"cup_in_sink","unknown","cup_1"),videoRun:"take-3"};
+  const gone={...world,spatial:{...spatial,objects:[{...object,status:"gone" as const,gone:{...place,at_ms:1275,offsetMs:275}}]}};
+  const visible=(event:StoredNodeDelivery,after:ManualEntry) => recordedEntities({session:"one",seq:after.seq,entries:[...entries,after]},[event],{url,seconds:.31});
+  expect(visible(gone,grounded).entities.some(e=>e.id==="cup")).toBe(false);
+  const recovered={...entry(4,290,"cup_on_table","unknown","cup_1"),videoRun:"take-3"};
+  expect(visible(gone,recovered).focus.map(e=>e.spot)).toEqual([{object:"table"}]);
+  const phone = entry(1,200,"cup_carried","performer","cup_1");
+  phone.observation!.evidence = {ref:"live:boot",offsetMs:1200,medium:"phone"};
+  const live = (ref:string) => {
+    const place={value:"in_sink",ref,offsetMs:1260,at_ms:1260};
+    const event={...world,seq:1,recording:null,spatial:{...spatial,objects:[{...object,place}]}};
+    return recordedEntities({session:"one",entries:[phone],seq:1},[event],null);
+  };
+  expect(live("live:boot").focus.map(e=>e.spot)).toEqual([{object:"sink"}]);
+  expect(live("live:old-boot").focus).toEqual([]);
+  for (const signal of ["cup_carried","cup_missing_on_return"] as const) {
+    const later={...entry(3,290,signal,"unknown","cup_1"),videoRun:"take-3"};
+    const result=recordedEntities({session:"one",entries:[...entries,later],seq:3},[world],{url,seconds:.31});
+    expect(result.focus.some(e=>"object" in e.spot && e.spot.object==="sink")).toBe(false);
+  }
+});
+
 it("ends watching at that TV's observed source time without locating the viewer after switch-off", () => {
   const rows = [entry(1, 100, "watching", "resident"), entry(2, 170, "tv_off", "resident", "other-tv"),
     entry(3, 300, "tv_off", "resident"), entry(4, 390, "tv_on", "unknown"), entry(5, 500, "watching", "resident")];

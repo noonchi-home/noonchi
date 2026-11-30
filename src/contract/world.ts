@@ -34,6 +34,8 @@ export interface WorldObject {
   error_m: number | null;
   /** present 시야 안에서 확인됨, out_of_view 마지막 자리가 지금 시야 밖, gone 그 자리가 시야 안인데 안 보임(확인됨). */
   status: "present" | "out_of_view" | "gone";
+  /** Capture which established that the tracked object was gone. */
+  gone_at_ms?: number;
   first_seen_ms: number;
   last_seen_ms: number;
   last_in_view_ms: number;

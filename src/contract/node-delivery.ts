@@ -4,6 +4,8 @@ import type { ManualEvidence } from "./manual-learning.js";
 import type { EyePose } from "./events.js";
 import type { SceneInput, WorldObject, WorldPerson } from "./world.js";
 
+export type SpatialFrame = Pick<ManualEvidence,"ref"|"offsetMs"> & { at_ms:number; videoRun?:string };
+
 export interface NodeDelivery {
   event: "node_delivery";
   session: string;
@@ -23,7 +25,11 @@ export interface NodeDelivery {
   camera_source?: "video" | "localized" | "estimated";
   spatial?: {
     person: Pick<WorldPerson,"visible"|"position"|"room_label">;
-    objects: Pick<WorldObject,"id"|"cls"|"position"|"surface"|"surface_label"|"status">[];
+    objects: (Pick<WorldObject,"id"|"cls"|"position"|"surface"|"surface_label"|"status"> & {
+      /** Confirmed cup place and its own source frame (the World snapshot can be newer). */
+      place?: SpatialFrame & { value:string };
+      gone?: SpatialFrame;
+    })[];
   };
   device_id?: string;
   goal_id?: string;
