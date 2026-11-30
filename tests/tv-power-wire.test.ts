@@ -102,17 +102,20 @@ describe("TV power command on the node bus", () => {
 
   it("archives same-film world positions once per change and clears stale positions on a new clip or rewind", async () => {
     const epoch={boot:"one",home:"house"}, clock=new VirtualClock(9000), raw=new MemoryBus({clock});
-    const clips=new Map([[10,{ref:"a",offsetMs:10}],[20,{ref:"b",offsetMs:10}],[30,{ref:"b",offsetMs:20}],[40,{ref:"b",offsetMs:5}]]);
+    const clips=new Map([[10,{ref:"a",offsetMs:10}],[20,{ref:"b",offsetMs:10}],[30,{ref:"b",offsetMs:20}],[40,{ref:"b",offsetMs:5}],
+      [50,{ref:"b",offsetMs:15}],[60,{ref:"b",offsetMs:25}]]);
     const rows:StoredNodeDelivery[]=[];
-    const bus=sessionBus(raw,epoch,{session:"resident",cursor:0},()=>clock.now(), e=>rows.push({...e,id:rows.length+1}),at=>clips.get(at));
+    const bus=sessionBus(raw,epoch,{session:"resident",cursor:0},()=>clock.now(), e=>rows.push({...e,id:rows.length+1}),at=>clips.get(at),
+      at=>at>=70 ? "camera" : "video",at=>at===60 ? "retry" : "one");
     const world=new BusNode({name:"world",bus,clock,epoch}), brain=new BusNode({name:"brain",bus,clock,epoch});
     brain.on("/world/state",()=>{});
     const empty=new WorldState({surfaces:()=>[],floorAt:()=>0,roomAt:()=>null,devices:()=>[]}).view(0);
     const cup:WorldObject={id:"cup_1",cls:"cup",status:"present",position:[2,.7,1],error_m:null,surface:"desk",surface_label:"식탁",room:null,
       first_seen_ms:10,last_seen_ms:10,last_in_view_ms:10,answered_ms:null,facts:{},devices:[],closer_hold:false,followed_by:null};
     let rev=0;
-    async function sample(at:number, last:number) {
-      await world.publish("/world/state",{rev:++rev,view:{...empty,at_ms:clock.now(),frame_ms:at,objects:[{...cup,last_seen_ms:last}],
+    async function sample(at:number, last:number, placeAt=last, certainty:"inferred"|"confirmed"="confirmed", revision=++rev) {
+      await world.publish("/world/state",{rev:revision,view:{...empty,at_ms:clock.now(),frame_ms:at,objects:[{...cup,last_seen_ms:last,
+        facts:{place:{value:"in_sink",at_ms:placeAt,since_ms:placeAt,certainty}}}],
         person:{...empty.person,visible:true,last_seen_ms:at,position_ms:last,position:[1,2],room_label:"거실"}}});
       await settle(raw,[world,brain]);
     }
@@ -122,6 +125,24 @@ describe("TV power command on the node bus", () => {
       expect(rows.map(row=>[row.recording,row.spatial?.person.position,row.spatial?.objects.map(o=>o.id)])).toEqual([
         [clips.get(10),[1,2],["cup_1"]], [clips.get(20),null,[]], [clips.get(30),[1,2],["cup_1"]], [clips.get(40),null,[]],
       ]);
+      await sample(50,50,40);
+      expect(rows.at(-1)?.spatial?.objects[0]?.place).toEqual({value:"in_sink",ref:"b",offsetMs:5,at_ms:40,videoRun:"one"});
+      for (const placeAt of [30,60]) {
+        await sample(50,50,placeAt);
+        expect(rows.at(-1)?.spatial?.objects[0]).not.toHaveProperty("place");
+      }
+      await sample(50,50,50,"inferred");
+      expect(rows.at(-1)?.spatial?.objects[0]).not.toHaveProperty("place");
+      await sample(50,50,50,"confirmed",rev);
+      expect(rows.at(-1)?.spatial?.objects[0]?.place?.offsetMs).toBe(15);
+      await sample(60,60,50);
+      expect(rows.at(-1)?.spatial?.objects[0]).not.toHaveProperty("place");
+      await sample(70,70);
+      expect(rows.at(-1)?.spatial?.objects[0]?.place).toEqual({value:"in_sink",ref:"live:one",offsetMs:70,at_ms:70});
+      await world.publish("/world/state",{rev:++rev,view:{...empty,frame_ms:80,
+        objects:[{...cup,status:"gone",last_seen_ms:70,gone_at_ms:75}]}});
+      await settle(raw,[world,brain]);
+      expect(rows.at(-1)?.spatial?.objects[0]?.gone).toEqual({ref:"live:one",offsetMs:75,at_ms:75});
     } finally {await brain.stop();await world.stop();await raw.close();}
   });
   it("correlates actual device receipt, result and duplicate delivery with one operation", async () => {

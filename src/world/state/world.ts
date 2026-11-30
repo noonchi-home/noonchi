@@ -502,6 +502,7 @@ export class WorldState {
     const devices = core.o.devices();
     const objects: WorldObject[] = [...core.objects.values()].filter((x) => x.confirmed).map((x) => ({
       id: x.id, cls: x.cls, position: x.position, surface: x.surface, surface_label: x.surfaceLabel, ...(x.part ? { surface_part: x.part } : {}), room: x.room, error_m: x.errorM, status: x.status,
+      ...(x.status === "gone" && x.goneAt !== null ? {gone_at_ms:x.goneAt} : {}),
       first_seen_ms: x.firstSeen, last_seen_ms: x.lastSeen, last_in_view_ms: x.lastInView, facts: { ...x.facts }, answered_ms: x.answered, devices: relatedDeviceIds(x.cls, devices),
       ...core.vlm.lastUse(x.id),
       ...(x.handling ? {handling:{...x.handling}} : {}),

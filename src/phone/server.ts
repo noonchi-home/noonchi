@@ -163,6 +163,7 @@ export interface PhoneServer {
   syncState(): SyncState;
   cameraInput(liveRef: string, observedMs: number, captureMs?: number | null): CameraInput;
   recordingAt(captureMs: number): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
+  recordingRunAt(captureMs: number): string | undefined;
   /** The same recording client received the preceding pick before both original pictures in this walk. */
   recordedPickPrecedes(plan:string, pickStep:string, goStep:string, carryAt:number, reachAt:number):boolean;
   acceptsManualActions(): boolean;
@@ -612,6 +613,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       return input;
     },
     recordingAt: captureMs => evidence?.at(captureMs) ?? null,
+    recordingRunAt: captureMs => evidence?.runAt(captureMs),
     recordedPickPrecedes(plan,pickStep,goStep,carryAt,reachAt) {
       const pick=owner?.receivedPick;
       if (!owner || !pick || !evidence || !videoRun() || current?.kind!=="go" || current.id!==plan || current.step!==goStep ||
