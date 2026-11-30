@@ -3,7 +3,7 @@
 // 같은 rev에 새 집 사진(새 VLM 답)만 오면 끄고 켤 TV가 있을 때 조건 사실과 TV 규칙만 돈다(TV 끄기 5초). 새 사진마다 전부 돌리면
 // 같은 상태를 받는 대시보드 world 발행이 늦는다(tests/latency-world.test.ts p95 26~60ms). 요청은 /goal/intent로 낸다.
 // 서버(src/server/home/observe.ts)와 시험 재생(tests/helpers/scenario1-replay.ts)이 이 함수 하나를 쓴다.
-import type { Bus, BusNode, Clock, Outbox } from "../bus/index.js";
+import type { Body, Bus, BusNode, Clock, Outbox } from "../bus/index.js";
 import type { StationMap } from "../contract/stations.js";
 import { startWorldMirror, type WorldMirror } from "../world/index.js";
 import { goalRoutes } from "./node.js";
@@ -51,6 +51,7 @@ export async function startGoalNode(o: {
   learning: () => boolean;
   manualLearning?: () => boolean;
   manualCameraSource?: (capturedAt: number) => string | undefined;
+  cameraScreenOffAt?: (change:Body<"/device/changes">) => number | undefined;
   /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
   onTvOffer: (n: TvOfferNote) => void;
   /** 이 집 id(TV 시청 종료 사건). */
@@ -72,7 +73,12 @@ export async function startGoalNode(o: {
     onView: () => evaluateGoals?.(),
     onPhoto: () => { if (tv.armed() || o.manualLearning?.()) evaluateTv?.(); },
     routes: (node, afterRev) => {
-      const goalOut = out = goalRoutes(node, o.clock, o.triggers, rooms, tv, habits);
+      const goalOut = out = goalRoutes(node, o.clock, o.triggers, rooms, tv, habits, change=>{
+        if (!o.manualLearning?.() || !o.viewers().includes(change.id)) return;
+        const at=o.cameraScreenOffAt?.(change);
+        const source=at===undefined ? undefined : o.manualCameraSource?.(at);
+        if (at!==undefined && source) tvEvidence.screenOff(change.id,at,source);
+      });
       node.on("/world/tv_watching", e => {
         if (!o.manualLearning?.() || !o.viewers().includes(e.device_id)) return;
         const source=o.manualCameraSource?.(e.observed_ms);

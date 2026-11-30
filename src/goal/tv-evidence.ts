@@ -52,8 +52,14 @@ export function manualViewer(e: ViewerEvidence, photo: { proof: { person_count: 
 
 export class TvEvidencePublisher {
   private readonly watched = new Map<string, number>();
-  private readonly last = new Map<string, { signal: Event["signal"]; at: number; source?: string }>();
+  private readonly last = new Map<string, { signal: Event["signal"] | null; at: number; source?: string }>();
   constructor(private readonly send: (value: Event) => void) {}
+  screenOff(device:string, observed:number, source:string) {
+    const prior=this.last.get(device);
+    if (!prior || prior.source!==source || observed<prior.at) return;
+    this.last.set(device,{signal:null,at:observed,source});
+    this.watched.delete(device);
+  }
   sample(device: string, signal: ReturnType<typeof manualViewer>, observed: number | null, since: number | null, rev: number, source?: string) {
     if (!signal || observed === null) return;
     const prior = this.last.get(device);
