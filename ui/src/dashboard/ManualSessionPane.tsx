@@ -72,7 +72,7 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
     return () => el.removeEventListener("loadedmetadata", sync);
   }, [clip?.url, clip?.seconds, session.playing, session.seekKey, session.point.segment]);
   return clip ? <div className="relative size-full overflow-hidden">
-    <video ref={video} aria-label={W.replayVideo} src={clip.url} muted playsInline className="h-full w-full object-contain" />
+    <video ref={video} aria-label={W.replayVideo} src={clip.url} muted playsInline className="size-full object-cover" />
     {session.phoneCommand && <VisionPhoneLine text={session.phoneCommand} />}
   </div> : <p>{W.noVideo}</p>;
 }

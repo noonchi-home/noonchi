@@ -62,8 +62,6 @@ export const WORDS = {
   },
   /** 설정 창 관찰 학습 줄: 이름, 상태, 단추. */
   learningRow: "관찰 학습", learningOn: "켜짐", learningOff: "꺼짐", learningStart: "시작", learningEnd: "끝내기",
-  /** Vision 관찰 키워드 칩 이름(KeywordChips.tsx). */
-  keyword: { place: "장소", posture: "자세", object: "물체", action: "행동" },
   connectApp: "NOONCHI 앱으로 스캔해 서버에 연결하세요",
   appQrUnavailable: "앱에 연결할 HTTPS 주소가 없어요.",
   startAr: "폰에서 AR을 시작하세요.",

@@ -191,14 +191,12 @@ describe("대시보드 자료 연결", () => {
     expect(phonePane().querySelector('[data-detection], [data-slot="bounding-box"]')).toBeNull();
   });
 
-  it("World State 사람 사실을 Vision 영상 위 관찰 키워드 칩으로 띄우고, 사람이 안 보이면 칩을 지운다", async () => {
+  it("사람 사실이 들어와도 Vision 하단에 장소·자세·행동 칩을 표시하지 않는다", async () => {
     await mount(true);
     const world = run.moments.flatMap((m) => m.messages as ServerMessage[]).flatMap((m) => (m.type === "world" ? [m.world] : []))[0]!;
     send([{ type: "world", world }]);
-    const chips = () => [...phonePane().querySelectorAll("[data-video] [data-keyword]")].map((c) => c.textContent);
-    expect(chips()).toEqual(["장소 · 거실", "자세 · 앉아 있음", "행동 · 마시는 중"]);
-    send([{ type: "world", world: { ...world, at_ms: world.at_ms + 1, person: { ...world.person, visible: false } } }]);
-    expect(chips()).toEqual([]);
+    expect(phonePane()).not.toHaveTextContent(/장소 ·|자세 ·|물체 ·|행동 ·/);
+    expect(phonePane().querySelector("[data-keywords]")).toBeNull();
   });
 
   it("실제 폰 명령을 영상 위 고정 줄에 한 번만 띄우고, 해제하면 글만 지운다", async () => {

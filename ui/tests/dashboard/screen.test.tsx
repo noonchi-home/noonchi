@@ -60,15 +60,14 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
   const slotOf = (phone: HTMLElement) => phone.querySelector<HTMLElement>("[data-video]")!;
   const qrOf = () => within(slotOf(phonePane())).queryByRole("img", { name: "폰 연결 QR" });
 
-  it("영상 칸은 폰 카메라 칸(가로 16:9)을 다 채우고, 영상은 잘리지 않게 다 보인다(contain: 세로 영상이면 양옆을 비운다)", () => {
+  it("사진은 비율을 유지하며 폰 카메라 칸을 여백 없이 채운다", () => {
     draw(screenAt(3));
     const slot = slotOf(phonePane());
     expect(cls(slot, "size-full")).toBe(true);
     expect(cls(slot, "overflow-hidden")).toBe(true);
     const img = slot.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("/debug-eye/eye-table-far.webp");
-    expect(cls(img, "object-contain")).toBe(true);
-    expect(img.className).not.toMatch(/object-cover/);
+    expect(cls(img, "object-cover")).toBe(true);
   });
 
   it.each([0, 1, 4])("%i: FSM·행동 카드가 없다(생각 말풍선으로 옮겼다): 영상 칸에는 영상·마스크·이름표뿐이다", (n) => {
@@ -138,8 +137,8 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
       draw(screenAt(2, { seen: store }));
       const slot = slotOf(phonePane());
       expect(drawn).toHaveLength(2);
-      // 컵 [168, 102, 192, 127]: 영상 칸에 contain으로 놓인 그림과 같은 배율·자리
-      const scale = Math.min(SLOT.width / f.width, SLOT.height / f.height);
+      // 컵 [168, 102, 192, 127]: 칸을 채운 그림과 같은 중앙 cover 배율·자리
+      const scale = Math.max(SLOT.width / f.width, SLOT.height / f.height);
       const left = (SLOT.width - f.width * scale) / 2, top = (SLOT.height - f.height * scale) / 2;
       const cup = drawn[1]!;
       expect(cup[0]).toBeCloseTo(left + 168 * scale, 3);
@@ -222,7 +221,8 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
     const slot = slotOf(phonePane());
     const img = slot.querySelector<HTMLImageElement>("img")!;
     expect(img.getAttribute("src")).toMatch(/^\/api\/eye\/stream\?t=\d+$/);
-    expect(cls(img, "object-contain")).toBe(true);
+    expect(cls(img, "object-cover")).toBe(true);
+    expect(slot.querySelector("[data-eye-video] canvas")).toHaveClass("size-full", "object-cover");
     expect(cls(img, "size-full")).toBe(true);
     expect(qrOf()).not.toBeNull();
     expect(slot.querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
@@ -385,14 +385,6 @@ describe("대시보드 밤 반성 보기", () => {
       rerender(<DashboardScreen {...screenAt(2)} />);
       expect(box()).toEqual(sceneLayout({ width: 1920, height: 1080 }, MASCOT).twin);
     } finally { rect.mockRestore(); }
-  });
-});
-
-describe("대시보드 관찰 키워드", () => {
-  it("Vision 칸 영상 위에 관찰 키워드 칩을 얹는다", () => {
-    draw(screenAt(2, { keywords: { place: "식탁", posture: "앉아 있음", object: "컵", action: "컵을 들어 마심" } }));
-    const vision = [...document.querySelectorAll("fieldset")].find((f) => f.querySelector("legend")?.textContent === "Vision")!;
-    expect([...vision.querySelectorAll("[data-video] [data-keyword]")].map((n) => n.textContent)).toEqual(["장소 · 식탁", "자세 · 앉아 있음", "물체 · 컵", "행동 · 컵을 들어 마심"]);
   });
 });
 

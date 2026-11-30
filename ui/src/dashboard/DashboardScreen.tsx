@@ -21,7 +21,6 @@ import { TwinPane } from "./TwinPane";
 import { WORDS } from "./words";
 import { bentoLayout, reflectionLayout, sceneLayout } from "./bento-layout";
 import { FsmPane } from "./FsmPane";
-import type { Keywords } from "./KeywordChips";
 import type { LeaveCompare } from "../../../src/contract/leave.ts";
 import type { CompareDays } from "./SettingsDialog";
 import type { FsmPaneState } from "./reflection";
@@ -77,8 +76,6 @@ export interface ScreenProps {
   system: SystemStateView | null;
   manual?: SessionController;
   recordedLayout?: RecordedLayout;
-  /** Vision 영상 위 관찰 키워드(장소 · 자세 · 물체 · 행동). */
-  keywords: Keywords | null;
   /** 관찰 학습 중(명령이 없으면 Vision 위 줄에 알린다). */
   learning: boolean;
   /** 관찰 학습 켜기·끄기(설정 창 줄). null이면 그 줄이 없다. */
@@ -130,7 +127,7 @@ const systemBox = (b: Box): Box => ({ ...b, height: Math.round(((b.height - SPLI
 const traceBelow = (b: Box): Box => { const top = systemBox(b).height + SPLIT_GAP; return { ...b, top: b.top + top, height: Math.max(0, b.height - top) }; };
 
 export function DashboardScreen({ index, plan, step, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, keywords, learning, onLearning, compare, onCompare, system, manual, recordedLayout }: ScreenProps) {
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, learning, onLearning, compare, onCompare, system, manual, recordedLayout }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -169,7 +166,7 @@ export function DashboardScreen({ index, plan, step, connected, map, mapReady, n
     return (
       <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
         <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>
-          {manual && !manual.live ? <ManualFilm session={manual} /> : <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} keywords={keywords} />}
+          {manual && !manual.live ? <ManualFilm session={manual} /> : <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} />}
         </ScenePanel>
         <ScenePanel name="Digital Twin" box={scene.twin}>
           {manual && !manual.live ? <RecordedHome session={manual} layout={recordedLayout}/> : twin}
