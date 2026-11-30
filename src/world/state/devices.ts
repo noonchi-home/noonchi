@@ -8,7 +8,7 @@ import { maskCells } from "../../shared/mask.js";
 import { CHANGE_TEXT } from "../labels.js";
 import { RemainingTracker, becameKey, deviceStateKeys, deviceStatus, deviceText } from "../relations.js";
 import { SightReadings, linkDevice, rulesOf, sightValues, type SightLink } from "../sight.js";
-import { kindEntry } from "../../devices/kinds.js";
+import { cameraKindOf, kindEntry } from "../../devices/kinds.js";
 import { DEVICE_LONG, DEVICE_STATES, STATES, VLM_ONLY, type DeviceLongKey, type DeviceStateKey, type StateKey } from "../vocab.js";
 import { PERSON, Part, fits, type Fix } from "./core.js";
 
@@ -46,7 +46,7 @@ export class DeviceSight extends Part {
   private readonly devs = new Map<string, Dev>();
   private readonly remaining = new RemainingTracker();
   /** 프레임 id → 감지 번호마다 카메라로 고른 가전(그 프레임 VLM 답이 올 때까지). */
-  private readonly links = new Map<string, { at: number; dets: Map<string, { cls: FixtureClass; link: SightLink; close: boolean }> }>();
+  private readonly links = new Map<string, { at: number; dets: Map<string, { cls: FixtureClass; link: SightLink; registered:boolean; close: boolean }> }>();
   /** 가전마다 카메라로 이어 본 값의 수. */
   private readonly readings = new SightReadings();
   private readonly remoteOffAt = new Map<string, number>();
@@ -69,9 +69,19 @@ export class DeviceSight extends Part {
   sight(frame: FrameMeta, tmp: string, fix: Fix, det: Detection, room: { id: string } | null): void {
     if (!rulesOf(fix.cls).length) return;
     const at = frame.capturedAtMs;
-    const link = linkDevice({
-      cls: fix.cls, box: det.box, size: { width: frame.width, height: frame.height }, view: frame.view, room: room?.id ?? null, devices: this.o.devices(), place: this.o.place ?? (() => null),
+    const devices = this.o.devices();
+    let link = linkDevice({
+      cls: fix.cls, box: det.box, size: { width: frame.width, height: frame.height }, view: frame.view, room: room?.id ?? null, devices, place: this.o.place ?? (() => null),
     });
+    const panel = frame.registered_panel;
+    let registered=false;
+    if (fix.cls === "tv" && frame.verified_source_image && panel && det.box.every((v,i)=>v===panel.box[i])) {
+      const target = devices.find(d=>d.id===panel.device && d.kind===cameraKindOf("tv"));
+      if (target && (!room || room.id===target.room)) {
+        link = link.device && link.device!==target.id ? {device:null,miss:"ambiguous"} : {device:target.id,miss:null};
+        registered=link.device===target.id;
+      }
+    }
     fix.link = { ...link, at_ms: at };
     if (link.device) this.sighted.set(link.device, at);
     let m = this.links.get(frame.id);
@@ -79,7 +89,7 @@ export class DeviceSight extends Part {
       m = { at, dets: new Map() };
       this.links.set(frame.id, m);
     }
-    m.dets.set(tmp, { cls: fix.cls, link, close: maskArea(det.mask) >= CLOSE_AREA * frame.width * frame.height });
+    m.dets.set(tmp, { cls: fix.cls, link, registered, close: maskArea(det.mask) >= CLOSE_AREA * frame.width * frame.height });
   }
 
   /** VLM 답이 없는 프레임의 가전 맞춤을 버린다(값이 아니다). */
@@ -87,12 +97,13 @@ export class DeviceSight extends Part {
     this.links.delete(frameId);
   }
 
-  litTv(frameId: string, scene: SceneObservation): string | undefined {
+  litTv(frameId: string, scene: SceneObservation, requireRegistered=false): string | undefined {
     const frame = this.links.get(frameId);
     if (!frame) return;
     const screens = [...frame.dets].filter(([, det]) => det.cls === "tv");
     if (screens.length !== 1) return;
-    const [id, { link }] = screens[0]!;
+    const [id, { link,registered }] = screens[0]!;
+    if (requireRegistered && !registered) return;
     const states = scene.observations.filter(o => o.object_id === id).map(o => o.state);
     if (states.includes("screen_on") && !states.includes("screen_off") && !states.includes("not_visible"))
       return link.device ?? undefined;

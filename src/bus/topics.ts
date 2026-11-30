@@ -68,9 +68,12 @@ const mask = z.strictObject({ at: box, cols: z.number().int().nonnegative(), row
 const detection = { label, score: z.number(), box, cls: z.number().int(), mask, foot: z.tuple([at, at]) };
 const camera = z.strictObject({ origin: z.tuple([at, at, at]), orientation: z.tuple([at, at, at, at]), theta: at, projection: z.array(at) });
 const eyePose = z.strictObject({ position: z.tuple([at, at]), height_m: at, yaw_deg: at, pitch_deg: at });
+const viewingPosition = z.strictObject({device:id,anchor_ms:at,offset_ms:at,reading:z.enum(["watching","other_person_present","same_position_empty","uncertain"])});
 const frameMeta = z.strictObject({
   id, capturedAtMs: at, latestAtMs: at, width: z.number().int().positive(), height: z.number().int().positive(), eye: eyePose.nullable(), view: camera.nullable(),
   crop: box.optional(), vlm: z.boolean().optional(), fresh_position:z.boolean().optional(), verified_source_image:id.optional(),
+  registered_panel: z.strictObject({device:id,box}).optional(),
+  viewing_position: viewingPosition.optional(),
 });
 const pose = z.strictObject({ score: z.number(), box, keypoints: z.array(z.tuple([at, at, at])) });
 const closerPass = z.strictObject({
@@ -408,6 +411,7 @@ export const TOPICS = {
   // 새 집 사진(serial)마다 하나: /world/state는 가장 새 것만 남아 받는 쪽이 사진을 건너뛸 수 있다. 기록 노드가 사진마다 한 줄로 남긴다(실영상 판정)
   "/world/household_photo": { qos: { kind: "reliable" }, body: z.strictObject({ photo: householdPhoto }), key: one, order: null, from: ["world"] },
   "/world/tv_watching": { qos: { kind: "reliable" }, body: z.strictObject({ device_id:id, observed_ms:at, rev }), key:by("device_id"), order:null, from:["world"] },
+  "/world/viewing_position": { qos:{kind:"reliable"}, body:viewingPosition.extend({stream:id,observed_ms:at,panel_matched:z.boolean(),rev}), key:by("device"),order:null,from:["world"] },
   "/brain/decision": { qos: { kind: "reliable" }, body: checkedDecision, key: one, order: null, from: ["brain"] },
   "/brain/plan_request": { qos: { kind: "reliable" }, body: z.strictObject({ req: id, decision: decisionRecord, ahead: planAhead.optional(), until: at }), key: by("req"), order: null, from: ["act", "goal"] },
   "/brain/plan": { qos: { kind: "reliable" }, body: z.strictObject({ req: id, decision_id: id, result: planResult }), key: by("req"), order: null, from: ["brain"] },

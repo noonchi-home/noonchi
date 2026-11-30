@@ -5,6 +5,10 @@ import type { EyePose, Vec3 } from "./events.js";
 import type { CupMotionClaim } from "./pictured-cup.js";
 
 export type Box = [number, number, number, number];
+/** A detected television matched against registered photographs of its physical panel. */
+export interface RegisteredPanel { device: string; box: Box }
+export type ViewingPositionReading = "watching" | "other_person_present" | "same_position_empty" | "uncertain";
+export interface ViewingPositionPhoto { device: string; anchor_ms: number; offset_ms: number; reading: ViewingPositionReading }
 /** 물체 모양: 프로토 격자(160×160, 레터박스 4px = 1칸)에서 그 물체 상자만 잘라 낸 0/1 그림. */
 export interface Mask {
   /** 원본 사진 픽셀에서 이 그림이 덮는 자리 [x, y, w, h]. 사진 밖으로 나갈 수 있다(자르지 않음). */
@@ -108,7 +112,9 @@ export interface LookDetInput { id: string; box: [number, number, number, number
 export interface CloserAtInput { view: CameraView; width: number; height: number; crop: [number, number, number, number] }
 
 /** 사진 없는 엔진 프레임: 관찰 흐름이 집 상태 노드에 넘기는 프레임. JPEG·해시는 인식 노드 밖으로 나가지 않는다. */
-export type FrameMeta = Omit<EngineFrame, "jpeg" | "sha256"> & { fresh_position?: boolean; verified_source_image?: string };
+export type FrameMeta = Omit<EngineFrame, "jpeg" | "sha256"> & {
+  fresh_position?: boolean; verified_source_image?: string; registered_panel?: RegisteredPanel; viewing_position?: ViewingPositionPhoto;
+};
 /** 가까이 본 한 장(사진 없음): 원본 엔진 프레임 id·촬영 시각·카메라·크기와 잘라 본 사진의 감지(엔진 프레임 픽셀, edge는 잘라 본 경계에 닿음). World State의 CloserPass와 같은 모양이다. */
 export interface CloserPassInput { frameId: string; capturedAtMs: number; view: CameraView; width: number; height: number; dets: (Detection & { edge: boolean })[] }
 

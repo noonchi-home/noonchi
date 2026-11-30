@@ -4,7 +4,7 @@
 // 변화 없이 보기만 바뀌는 입력(지킴·따르기 창·가전 상태)은 같은 rev로 상태만 다시 낸다. 250ms마다 tick을 넣고 같은 rev로 상태를 다시 낸다.
 // 가까이 보기 묶음(closer_merge)은 VLM 답까지 들고 있고(물건은 VLM 답으로만, src/world/merge.ts), VLM 답(closer_scene)이나 답 없이 끝남(closer_end: 묶음을 버림)을 넣은 뒤
 // /world/closer {look, ids}로 VLM 합치기 뒤의 최종 id 표를 답한다.
-import { BusNode, msgId, realClock, type Bus, type Clock, type Envelope, type TopicName } from "../bus/index.js";
+import { BusNode, msgId, realClock, type Body, type Bus, type Clock, type Envelope, type TopicName } from "../bus/index.js";
 import type { Detection, FrameMeta, Pose } from "../contract/observe.js";
 import type { HouseholdPhoto, SceneInput, WorldChange, WorldCloserMsg } from "../contract/world.js";
 import type { CloserPending } from "./state/closer.js";
@@ -27,6 +27,7 @@ interface SceneResult {
   changes: WorldChange[];
   closer?: {look: string; ids: Map<string,string>};
   watched?: {device_id: string; observed_ms: number};
+  viewingPosition?: Omit<Body<"/world/viewing_position">,"rev">;
 }
 
 interface WorldOutput {
@@ -34,6 +35,7 @@ interface WorldOutput {
   closer?: WorldCloserMsg;
   photo?: HouseholdPhoto;
   watched?: SceneResult["watched"];
+  viewingPosition?: SceneResult["viewingPosition"];
 }
 
 /** 입력을 World State에 넣는 곳: 감지 번호 표(프레임 → 감지 번호 → 물건 id)와 가까이 보기 표(look → 감지 번호 표·VLM 답을 기다리는 후보)를 갖는다.
@@ -64,8 +66,17 @@ export class WorldInputs {
       case "eye":
         this.world.setEye(b.eye, b.at_ms);
         return { changes: [] };
-      case "frame":
-        return { changes: this.frame(b.frame, b.dets, b.poses) };
+      case "frame": {
+        const changes=this.frame(b.frame,b.dets,b.poses);
+        const { viewing_position:position, verified_source_image:stream, registered_panel:panel, capturedAtMs }=b.frame;
+        if (!position || !stream || position.anchor_ms>=capturedAtMs) return {changes};
+        // A visible person precludes certifying vacancy from the photo pair.
+        const reading=position.reading==="same_position_empty" && b.dets.some(d=>d.label==="person" && this.world.accepts(d))
+          ? "uncertain" : position.reading;
+        const tvs=b.dets.filter(d=>d.label==="tv" && this.world.accepts(d));
+        const matched=panel?.device===position.device && tvs.length===1 && tvs[0]!.box.every((v,i)=>v===panel.box[i]);
+        return {changes,viewingPosition:{...position,reading,stream,observed_ms:capturedAtMs,panel_matched:matched}};
+      }
       case "yolo_missing":
         return { changes: this.world.applyMissing(b.frame_id, b.observed_ms, { yolo: b.yolo, ...(b.vlm ? { vlm: b.vlm } : {}) }, this.now()) };
       case "closer_merge":
@@ -155,6 +166,7 @@ export async function startWorldNode(o: { bus: Bus; epoch: { boot: string; home:
     if (o2.closer) out.push(node.envelope("/world/closer", o2.closer));
     if (o2.photo) out.push(node.envelope("/world/household_photo", { photo: o2.photo }));
     if (o2.watched) out.push(node.envelope("/world/tv_watching", {...o2.watched, rev}));
+    if (o2.viewingPosition) out.push(node.envelope("/world/viewing_position",{...o2.viewingPosition,rev}));
     if (out.length) outbox.push({ out, sent: 0 });
     return flush(changes.length > 0 || !!o2.state);
   };
@@ -173,7 +185,7 @@ export async function startWorldNode(o: { bus: Bus; epoch: { boot: string; home:
     const r = inputs.scene(b);
     // 새 사진은 상태와 함께 /world/household_photo로도 하나씩 낸다(받는 쪽이 사진을 건너뛰지 않게)
     const changed = world.householdSerial() !== photo, fresh = changed ? world.householdNow() : null;
-    return { changes: r.changes, state: changed, watched:r.watched, ...(fresh ? { photo: fresh } : {}), ...(r.closer ? { closer: { look: r.closer.look, ids: Object.fromEntries(r.closer.ids) } } : {}) };
+    return { changes: r.changes, state: changed, watched:r.watched, viewingPosition:r.viewingPosition, ...(fresh ? { photo: fresh } : {}), ...(r.closer ? { closer: { look: r.closer.look, ids: Object.fromEntries(r.closer.ids) } } : {}) };
   }));
   node.on("/world/input", (b, { e }) => once(e, () => {
     if (b.kind === "focus") world.focus(b.id, b.focus);

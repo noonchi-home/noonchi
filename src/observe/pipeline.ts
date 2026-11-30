@@ -454,8 +454,13 @@ export class ObservationPipeline {
         shapes: dets.map(({ label, score, mask }) => ({ label, score, mask })),
       });
     }
+    const original = this.recorded.get(frame);
+    const position=original?.viewingPosition;
+    const source=this.recordedSource;
+    const anchor=position && original?.stream===source?.clip.slice(0,-4)+"-"+this.recordedStream ? source?.captures.get(position.anchorOffsetMs) : undefined;
     const send = (d: Detection[]) => this.o.world.send({ kind: "frame", frame: { ...frameMeta(frame, this.measuredOriginal.has(frame)),
-      ...(this.recorded.has(frame) ? {verified_source_image:this.recorded.get(frame)!.stream} : {}) }, dets: d, ...(poses ? { poses } : {}) });
+      ...(original ? {verified_source_image:original.stream, registered_panel:original.registeredPanel} : {}),
+      ...(position && original && anchor!==undefined ? {viewing_position:{device:position.device,reading:position.reading,anchor_ms:anchor,offset_ms:original.offsetMs}} : {}) }, dets: d, ...(poses ? { poses } : {}) });
     if (!frame.vlm) {
       if (dets) send(dets);
       else if (dets === null) this.yoloMissing.error++;

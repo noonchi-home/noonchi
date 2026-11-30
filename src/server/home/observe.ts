@@ -212,6 +212,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     },
   });
   keepGoalWatchers(core, goal);
+  core.picturedViewer=goal.picturedViewer;
   core.mirror = await startWorldMirror({
     bus, epoch, name: "act", clock, log,
     routes: (node, afterRev) => {
