@@ -13,6 +13,7 @@ import { accepts } from "../src/world/index.js";
 import { readFootageCoverage, readFootageResults, runFootageBatches } from "./footage-batches.js";
 import { loadFootageAnalysis } from "./footage-fsm.js";
 import { readFootageSequence } from "./footage-sequence.js";
+import { readTvSequence } from "./footage-tv-sequence.js";
 import { extendCupWindow, rememberCupWindow, type CupWindowMemory } from "./scene-cup-window.js";
 
 const sha = (value: Buffer | string) => createHash("sha256").update(value).digest("hex");
@@ -93,12 +94,13 @@ export class ProductionSceneCache implements RecordingSceneSource {
   }
 }
 
-export async function prepareProductionScenes(file: string, root: string, env: NodeJS.ProcessEnv, reviewed?: string, sequence?: string) {
+export async function prepareProductionScenes(file: string, root: string, env: NodeJS.ProcessEnv, reviewed?: string, sequence?: string, tvSequence?: string) {
   const digest = await fileSha(file);
   const forced = new Set<number>();
   let reviewProfile = "";
   let sequenceProfile = "";
-  assert.ok(!sequence || reviewed, "--sequence에는 검증된 --reviewed 폴더가 필요합니다.");
+  let tvEvidence: string[] = [];
+  assert.ok((!sequence && !tvSequence) || reviewed, "시퀀스와 같은 원본의 전체 판독이 필요합니다.");
   if (reviewed) {
     const analysis = loadFootageAnalysis(reviewed);
     assert.equal(analysis.digest, digest);
@@ -110,6 +112,14 @@ export async function prepareProductionScenes(file: string, root: string, env: N
       for (const frame of wholeTake.anchorFrames) forced.add(frame);
       sequenceProfile = wholeTake.coverage.profile;
     }
+    if (tvSequence) {
+      const tv = readTvSequence(analysis, tvSequence);
+      for (const sight of tv.facts) {
+        forced.add(sight.fromFrame);
+        forced.add(sight.frame);
+      }
+      tvEvidence = tv.evidence;
+    }
   }
   const config = loadObserveConfig(env);
   const detectorConfig = detectorSpec(env);
@@ -119,7 +129,7 @@ export async function prepareProductionScenes(file: string, root: string, env: N
   const profile = "production-scene-" + sha(JSON.stringify({ sourceCode: moduleHash("./production-scene-cache.ts"),
     cupWindow:moduleHash("./scene-cup-window.ts"), cupRelations:moduleHash("../src/observe/recorded-cup-motion.ts"),
     householdSchema:moduleHash("../src/bus/household-observation.ts"),
-    sceneCode: moduleHash("../src/observe/scene.ts"), config, detectorProfile, detectorConfig, reviewProfile, sequenceProfile, model: vlm.model,
+    sceneCode: moduleHash("../src/observe/scene.ts"), config, detectorProfile, detectorConfig, reviewProfile, sequenceProfile, tvEvidence, model: vlm.model,
     endpoint: sha(endpoints.vlm.baseUrl), settings: endpoints.vlm.extraBody }));
   const detector = await createDetector(env, line => console.error(line));
   assert.ok(detector, "이 촬영에 사용할 실제 감지 모델을 열지 못했습니다.");
@@ -182,7 +192,7 @@ export async function prepareProductionScenes(file: string, root: string, env: N
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { file: { type: "string" }, root: { type: "string" }, reviewed: { type: "string" }, sequence: { type: "string" } } });
-  assert.ok(values.file && values.root, "--file <원본> --root <캐시 폴더> [--reviewed <전체 판독 폴더> [--sequence <전체 시퀀스 판독 폴더>]]");
-  console.log(JSON.stringify(await prepareProductionScenes(values.file, values.root, process.env, values.reviewed, values.sequence)));
+  const { values } = parseArgs({ options: { file: { type: "string" }, root: { type: "string" }, reviewed: { type: "string" }, sequence: { type: "string" }, "tv-sequence": { type: "string" } } });
+  assert.ok(values.file && values.root, "--file <원본> --root <캐시 폴더> [--reviewed <전체 판독> [--sequence <컵 판독>] [--tv-sequence <TV 판독>]]");
+  console.log(JSON.stringify(await prepareProductionScenes(values.file, values.root, process.env, values.reviewed, values.sequence, values["tv-sequence"])));
 }
