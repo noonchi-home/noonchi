@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { encodeFramePacket } from "../src/phone/packet.js";
 import type { ManualEntry, ManualObservation, ManualSnapshot } from "../src/contract/manual-learning.js";
 import type { PhoneCommand } from "../src/contract/phone.js";
+import type { StoredNodeDelivery } from "../src/contract/node-delivery.js";
+import type { SessionTraceRevision } from "../src/contract/trace.js";
 import { assistanceReplay } from "./helpers/assistance-replay.js";
 import { LOOK_SIZE, cylinderBox, viewLooking } from "./helpers/camera.js";
 import { det } from "./helpers/detectors.js";
@@ -150,6 +152,25 @@ it.each(["정리", "확인만", "재생 전환"] as const)("실서버 수동 반
     const inspectionEnd=entries.find(e=>e.receipt?.kind==="execution" && e.receipt.planId===first!.id && ["done","failed"].includes(e.receipt.state));
     const pickReceipt=entries.find(e=>e.receipt?.kind==="phone_command" && e.receipt.planId===pick!.id && e.receipt.step===pick!.step);
     expect(inspectionEnd?.seq).toBeLessThan(pickReceipt!.seq);
+    const deliveries: StoredNodeDelivery[] = [];
+    const revisions: SessionTraceRevision[] = [];
+    for (;;) {
+      const {events,trace}=await api<{events:StoredNodeDelivery[];trace:SessionTraceRevision[]}>(
+        "/bus?limit=1000&afterId="+(deliveries.at(-1)?.id??0)+"&traceAfterId="+(revisions.at(-1)?.id??0));
+      deliveries.push(...events);
+      revisions.push(...trace);
+      if (events.length<1000 && trace.length<1000) break;
+    }
+    expect(deliveries.some(e=>e.topic==="/robot/changes" && e.from==="act" && e.robot_state==="run" &&
+      e.step?.plan_id===pick!.id)).toBe(true);
+    for (const command of commands.filter(c=>c.id===pick!.id && ["go","pick","place"].includes(c.kind??""))) {
+      expect(deliveries).toContainEqual(expect.objectContaining({topic:"/phone/command_sent", from:"phone",
+        to:"recorder", task_id:command.id, step_id:command.step, caption:command.text}));
+    }
+    expect(deliveries).toContainEqual(expect.objectContaining({topic:"/phone/progress", from:"phone",
+      task_id:pick!.id, step_id:pick!.step}));
+    expect(revisions.some(({session,row})=>session==="integration" && row.kind==="EXECUTION" &&
+      row.refs.plan_id===pick!.id && row.started_ms!==null && row.ended_ms!==null)).toBe(true);
     expect(replay.network).toEqual([]);
   } finally { phone.close(); await replay.close(); }
 }, 45_000);

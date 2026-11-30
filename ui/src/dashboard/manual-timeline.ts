@@ -1,9 +1,10 @@
 import type { ManualEntry, ManualEvidence, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
+import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
 
 interface FilmPosition {url:string; seconds:number}
 export interface SessionPoint {
-  key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery;
+  key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery; trace?:SessionTraceRevision;
   receipt?:ManualEntry["receipt"];
   recording?:FilmPosition | null; playback?:FilmPosition; playbackCaptureMs?:number;
   timeMs?:number; segment?:string; scene?:string; archiveStartSeq?:number; archiveEnd?:true;
@@ -38,12 +39,13 @@ export function archiveFrameAt(points: SessionPoint[], ms:number) {
   return {index,point};
 }
 
-export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelivery[]): SessionPoint[] {
+export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelivery[], revisions: SessionTraceRevision[] = []): SessionPoint[] {
   const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,receipt:e.receipt,recording:entryRecording(e),scene:e.replayBoundary?.scene ?? e.observation?.scene}));
   for (const e of events) {
     if (e.seq >= 0) points.push({key:"delivery-" + e.id,seq:e.seq,atMs:e.received_ms,delivery:e,recording:deliveryRecording(e)});
   }
-  points.sort((a, b) => a.seq - b.seq || (a.delivery?.id ?? 0) - (b.delivery?.id ?? 0));
+  for (const trace of revisions) points.push({key:"trace-"+trace.id,seq:trace.seq,atMs:trace.atMs,trace});
+  points.sort((a, b) => a.seq - b.seq || (a.delivery?.id ?? a.trace?.id ?? 0) - (b.delivery?.id ?? b.trace?.id ?? 0));
   const hints = new Map<string,FilmPosition>();
   for (const e of entries) {
     const evidence = e.observation?.evidence;
@@ -59,7 +61,7 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
   let archiveStartSeq:number|undefined;
   for (let i=0;i<points.length;i++) {
     const p = points[i]!;
-    const edge = !p.delivery && archiveEdges.get(p.seq);
+    const edge = !p.delivery && !p.trace && archiveEdges.get(p.seq);
     if (edge === "first") { previous=-1; latestCapture=-Infinity; archiveStartSeq=p.seq; }
     if (archiveStartSeq !== undefined) p.archiveStartSeq=archiveStartSeq;
     if (edge === "last") { p.archiveEnd=true; archiveStartSeq=undefined; }
@@ -144,14 +146,15 @@ export function filmClock({ latest, seekKey, point }: { latest: ManualSnapshot |
 export function recordingAt(snapshot: ManualSnapshot, point: SessionPoint) {
   if (point.key === START.key) return null;
   if (point.recording !== undefined) return point.recording;
+  if (point.trace) return point.playback ?? null;
   if (point.delivery) return deliveryRecording(point.delivery) ?? null;
   return entryRecording(snapshot.entries.find(e => e.seq === point.seq)) ?? null;
 }
 
 /** A receipt keeps its own sequence. Only the picture sets a separate cursor for the historical state. */
 export function historyAt(entries: ManualEntry[], point: SessionPoint, exact: boolean): {seq:number; captureMs?:number} {
-  const clip = exact ? point.recording : point.playback;
-  const captureMs = exact ? point.delivery?.observed_ms : point.playbackCaptureMs;
+  const clip = exact && !point.trace ? point.recording : point.playback;
+  const captureMs = exact && !point.trace ? point.delivery?.observed_ms : point.playbackCaptureMs;
   if (!clip || captureMs === undefined) return {seq:point.seq};
   let seq = 0;
   let beforeLaterOffset:number | undefined;
@@ -174,7 +177,7 @@ export function historyAt(entries: ManualEntry[], point: SessionPoint, exact: bo
 export function deliveriesThrough(events: StoredNodeDelivery[], point: SessionPoint) {
   if (point.key === START.key) return [];
   return events.filter(e => (point.archiveStartSeq === undefined || e.seq >= point.archiveStartSeq) &&
-    (e.seq < point.seq || (e.seq === point.seq && e.id <= (point.delivery?.id ?? 0))));
+    (e.seq < point.seq || (e.seq === point.seq && e.id <= (point.delivery?.id ?? point.trace?.id ?? 0))));
 }
 
 /** A clip limits bus traffic. The robot FSM keeps its last recorded value across that boundary. */

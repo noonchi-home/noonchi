@@ -32,7 +32,10 @@ export function brainRoutes({ route, opts, hub }: RouteKit): void {
     if (!opts.nodeDeliveries) throw new HttpError(404, "활성 학습 세션이 없습니다.");
     const seq = msParam(url, "seq"), afterId = msParam(url, "afterId") ?? 0;
     if ((seq !== undefined && !Number.isSafeInteger(seq)) || !Number.isSafeInteger(afterId)) throw new HttpError(400, "기록 번호는 정수여야 합니다.");
-    return { events: opts.nodeDeliveries({seq, afterId, atMs:msParam(url,"atMs"), limit:limitParam(url,200,1000)}) };
+    const q={seq,afterId,atMs:msParam(url,"atMs"),limit:limitParam(url,200,1000)};
+    const traceAfterId=msParam(url,"traceAfterId");
+    if (traceAfterId!==undefined && !Number.isSafeInteger(traceAfterId)) throw new HttpError(400,"기록 번호는 정수여야 합니다.");
+    return {events:opts.nodeDeliveries(q), ...(traceAfterId!==undefined && {trace:opts.sessionTrace?.({...q,afterId:traceAfterId})??[]})};
   });
   route("GET", /^\/api\/history$/, async (_req, url) => {
     const db = requireHistory();

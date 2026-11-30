@@ -6,7 +6,9 @@ import { Item } from "../components/ui/item";
 import { Status } from "../components/ui/status";
 import { busGroups, busMessage, recentBusActivity } from "./bus-activity";
 import { MonitorMascot } from "./MonitorMascot";
-import type { TraceSecond } from "./session-trace";
+import type { TraceRow } from "../../../src/contract/trace";
+import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
+import { latencySeconds } from "./session-trace";
 import { WORDS } from "./words";
 
 const W = WORDS.manual;
@@ -27,7 +29,7 @@ export function StatePair({ person, robot, onOpen }: {
   </Item>;
 }
 
-export function NodeBus({ events }: { events: readonly StoredNodeDelivery[] }) {
+export function NodeBus({ events, verification }: { events: readonly StoredNodeDelivery[]; verification?:string }) {
   const recent = recentBusActivity(events);
   const current = recent.at(-1);
   const transitMs = current && current.received_ms - current.issued_ms;
@@ -44,6 +46,7 @@ export function NodeBus({ events }: { events: readonly StoredNodeDelivery[] }) {
           <small data-bus-route={e === current ? "" : undefined}>{e.from} → {e.to}</small>
           <span data-bus-message={e === current ? "" : undefined}>{busMessage(e, events)}</span>
         </li>)}</ol> : <p data-bus-message>{W.noDelivery}</p>}
+        {verification && <p>{verification}</p>}
       </div>
       <div className="grid gap-2">
         <h3>{W.nodeRoles}</h3>
@@ -57,29 +60,30 @@ export function NodeBus({ events }: { events: readonly StoredNodeDelivery[] }) {
   </Item>;
 }
 
-export function SessionAgentTrace({ groups }: { groups: readonly TraceSecond[] }) {
+export function SessionAgentTrace({ rows }: { rows: readonly TraceRow[] }) {
   return <Item asChild variant="monitor" aria-label={W.traceTitle} className="monitor-agent-trace">
     <section>
       <h2>{W.traceTitle}</h2>
-      {groups.length ? <ol className="monitor-trace-seconds">{groups.map(({second, lines}) =>
-        <li key={second} className="monitor-trace-second">
-          <strong>{second}초</strong>
-          <div className="grid min-w-0 gap-1">{lines.map(line => <div className="monitor-trace-line" key={line.label + line.text}>
-            <small>{line.label}</small><span>{line.text}</span>
-          </div>)}</div>
-        </li>)}</ol> : <p>{W.traceEmpty}</p>}
+      <Table className="monitor-trace-table" aria-label={W.traceTitle}>
+        <TableHeader><TableRow>{["KIND","NAME","INPUT","OUTPUT","LATENCY"].map(name=><th key={name} scope="col">{name}</th>)}</TableRow></TableHeader>
+        <TableBody>{rows.length ? [...rows].reverse().map(row=><TableRow key={row.id} data-trace-row={row.id}>
+          <td>{row.kind}</td><td>{row.name}</td><td>{row.input || "—"}</td><td>{row.output || "—"}</td><td>{latencySeconds(row)}</td>
+        </TableRow>) : <TableRow><td colSpan={5}>{W.noTrace}</td></TableRow>}</TableBody>
+      </Table>
     </section>
   </Item>;
 }
 
-export function DecisionCard({ lines, mascot = <MonitorMascot /> }: {
-  lines: readonly string[]; mascot?: ReactNode;
+export function DecisionCard({ action, lines, mascot = <MonitorMascot /> }: {
+  action?: string | null; lines: readonly string[]; mascot?: ReactNode;
 }) {
-  return <section aria-label={W.decision} className="monitor-thought">
-    <Item variant="verdict" size="talk" className="monitor-dialogue-box">
-      <h2 data-speaker>{W.speaker}</h2>
-      <p data-dialogue>{lines.join(" ")}</p>
-    </Item>
-    {mascot}
-  </section>;
+  return <Item asChild variant="verdict" size="talk" className="monitor-thought monitor-dialogue-box">
+    <section aria-label={W.decision}>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2>{W.decision}</h2>{action && <span data-decision-action>{action}</span>}
+      </div>
+      <p data-dialogue aria-label={W.speaker}>{'“'+lines.join(" ")+'”'}</p>
+      {mascot}
+    </section>
+  </Item>;
 }

@@ -6,6 +6,7 @@ import type { CameraInput } from "../../contract/manual-learning.js";
 import type { WorldView } from "../../contract/world.js";
 import { observedPower } from "../../devices/index.js";
 import type { HistoryDb } from "../../brain/index.js";
+import type { SessionTraceRevision } from "../../contract/trace.js";
 
 type Details = Pick<NodeDelivery, "message"> & Partial<NodeDelivery>;
 function details(e: Envelope<TopicName>, to: NodeName): Details | null {
@@ -157,6 +158,16 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
 }
 
 export interface DeliveryQuery { seq?:number; atMs?:number; afterId:number; limit:number }
+export function traceRevisions(db:HistoryDb, session:string, home:string, q:DeliveryQuery):SessionTraceRevision[] {
+  const rows=db.db.prepare(`SELECT id,at_ms,data FROM events WHERE kind='household' AND subject=?
+    AND json_extract(data,'$.home_id')=? AND json_extract(data,'$.event')='agent_trace'
+    AND id>? AND at_ms<=? AND json_extract(data,'$.seq')<=? ORDER BY id LIMIT ?`)
+    .all(session,home,q.afterId,q.atMs??Number.MAX_SAFE_INTEGER,q.seq??Number.MAX_SAFE_INTEGER,q.limit);
+  return rows.map(r=>{
+    const {seq,row}=JSON.parse(String(r.data));
+    return {id:Number(r.id),atMs:Number(r.at_ms),seq,row,session};
+  });
+}
 export function deliveries(db: HistoryDb, session: string, home: string, q: DeliveryQuery): StoredNodeDelivery[] {
   const rows = db.db.prepare(`SELECT id,data FROM events WHERE kind='household' AND subject=? AND json_extract(data,'$.home_id')=? AND json_extract(data,'$.event')='node_delivery'
     AND id>? AND at_ms<=? AND json_extract(data,'$.seq')<=? ORDER BY id LIMIT ?`)
