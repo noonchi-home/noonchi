@@ -7,7 +7,7 @@ export const WORDS = {
     statesLabel: "현재 상태", activeNodes: "활성 노드", decisionBasis: "판단 근거", observation: "최근 관찰", checkNext: "확인할 점", waitingPerson: "활동 확인 중",
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus", groups: ["현장 입출력", "관찰·상황", "판단·목표", "실행"],
-    previousDeliveries: "직전 전달", nodeRoles: "역할별 노드", traceTitle: "Agent Trace",
+    traceTitle: "Agent Trace",
     lastTransit: "최근 전달 시간", sameStamp: "기록상 0초",
     speaker: "눈치",
     noTrace: "기록된 Agent Trace 없음",

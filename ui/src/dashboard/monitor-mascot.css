@@ -12,36 +12,41 @@
   gap: .8rem;
 }
 
-.monitor-agent-trace { flex: 0 1 auto; min-height: 6rem; max-height: 42%; }
-.monitor-agent-trace > div { min-height: 0; }
+.monitor-agent-trace { flex: 0 0 auto; }
+.monitor-agent-trace > div { overflow: visible; }
 .monitor-trace-table { border-collapse: collapse; text-align: left; }
 .monitor-trace-table :is(th, td) { padding: .32rem .22rem; vertical-align: top; }
 .monitor-trace-table th { font-size: .68rem; white-space: nowrap; }
 .monitor-trace-table td { line-height: 1.4; overflow-wrap: anywhere; }
 .monitor-trace-table td:first-child:not([colspan]) { font-size: .68rem; white-space: nowrap; }
-.monitor-node-bus { flex: 0 0 auto; }
-
-.monitor-bus-history {
-  display: grid;
-  grid-template-columns: minmax(7.75rem, .85fr) 1.25fr;
-  align-items: baseline;
-  gap: .65rem;
-  overflow-wrap: anywhere;
-}
+.monitor-node-bus { flex: 1 0 auto; }
 
 .monitor-bus-roles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .65rem 1rem;
+  flex: 1;
+  grid-auto-rows: minmax(min-content, 1fr);
 }
 
-.monitor-bus-roles dt { margin-bottom: .25rem; }
+.monitor-bus-roles > div {
+  display: grid;
+  grid-template-columns: 5.4em minmax(0, 1fr);
+  gap: .45rem;
+  align-items: center;
+  padding-block: .45rem;
+}
+
+.monitor-bus-roles > div + div { border-top: 1px solid var(--line); }
+.monitor-bus-roles dt { font-size: .78rem; color: var(--ink-3); }
+.monitor-bus-roles dd { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .35rem; }
+.monitor-bus-roles [data-bus-node] { min-width: 0; white-space: normal; }
+.monitor-bus-roles ol { display: grid; gap: .3rem; width: 100%; }
+.monitor-bus-roles li { display: grid; gap: .1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.monitor-bus-roles li + li { padding-top: .3rem; border-top: 1px solid currentColor; }
+.monitor-bus-roles li[aria-current] { font-weight: 700; }
+.monitor-bus-message { font-family: var(--font-sans); }
 
 @container system-monitor (min-width: 420px) {
   .monitor-agent-trace, .monitor-node-bus { padding-block: .55rem; gap: .45rem; }
-  .monitor-node-bus > div { row-gap: .2rem; }
-  .monitor-node-bus ol, .monitor-bus-roles { row-gap: .25rem; }
-  .monitor-bus-roles dt { margin-bottom: .1rem; }
 }
 
 .monitor-thought {
@@ -55,27 +60,14 @@
   align-items: start;
   gap: .4rem;
   position: relative;
-  isolation: isolate;
   overflow: hidden;
   min-height: calc(var(--portrait-width) + .75rem);
   padding: .85rem calc(var(--portrait-width) * .78 + .4rem) .85rem 1rem;
 }
 
-.monitor-dialogue-box::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: calc(var(--portrait-width) * .76);
-  border-top-left-radius: 100%;
-  border-top-right-radius: inherit;
-  border-bottom-right-radius: inherit;
-  background: var(--cream);
-  z-index: -1;
-  pointer-events: none;
-}
-
 .monitor-dialogue-box [data-dialogue] {
   position: relative;
+  font-size: var(--text-base);
   line-height: 1.55;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -102,7 +94,7 @@
 }
 
 @container system-monitor (max-width: 320px) {
-  .monitor-bus-history, .monitor-bus-roles { grid-template-columns: minmax(0,1fr); }
+  .monitor-bus-roles > div { grid-template-columns: minmax(0,1fr); gap: .15rem; }
 }
 
 .monitor-mascot-figure img {

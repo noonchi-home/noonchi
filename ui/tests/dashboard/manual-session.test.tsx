@@ -21,7 +21,7 @@ const current: ManualSnapshot = {...initial,seq:1,versions:entry.versions,entrie
 const received: StoredNodeDelivery = { id:2, event:"node_delivery",session:"resident",seq:1,from:"act",to:"devices",
   topic:"/device/command",issued_ms:1000,received_ms:1001,message:"TV 끄기 요청",command_id:"one",status:"requested" };
 
-it("shows four recorded trace fields and reveals the output when the row completes", () => {
+it("shows only the newest available trace and updates its four fields on completion", () => {
   const pending:TraceRow={id:"a:1",rev:1,activity_id:"a",refs:{},kind:"LLM",name:"FSM 판단",
     input:"집 상태 · 습관",output:"결과 대기 중",state:"pending",started_ms:1234,ended_ms:null};
   const completed:TraceRow={...pending,rev:2,ended_ms:2500,output:"시청 종료",state:"done"};
@@ -33,8 +33,11 @@ it("shows four recorded trace fields and reveals the output when the row complet
   expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","결과 대기 중"]);
   view.rerender(<SessionAgentTrace rows={at(2503)}/>);
   expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","시청 종료"]);
+  const next:TraceRow = {...pending, id:"a:2", name:"다음 관찰"};
+  view.rerender(<SessionAgentTrace rows={[...at(2503), next]}/>);
+  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","다음 관찰","집 상태 · 습관","결과 대기 중"]);
   view.rerender(<SessionAgentTrace rows={at(1233)}/>);
-  expect(screen.queryByText("시청 종료")).toBeNull();
+  expect(screen.getByText("기록된 Agent Trace 없음")).toBeInTheDocument();
 });
 
 it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온 시점부터 표시한다", () => {
@@ -47,13 +50,18 @@ it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온
   const events = [directive, received, ack, unresolved];
   const view = render(<NodeBus events={events} />);
   expect(view.container.querySelector("[data-bus-message]")).toHaveTextContent("TV 끄기 · 실행 결과 미확인");
-  expect(screen.getAllByRole("listitem").map(row => row.textContent)).toEqual([
-    "act → devicesTV 끄기 요청", "devices → actTV 끄기 요청 수신", "act → managerTV 끄기 · 실행 결과 미확인",
-  ]);
+  const messagesTo = (node:string) => within(screen.getByRole("group", {name:node})).queryAllByRole("listitem");
+  expect(messagesTo("devices").map(row => row.textContent)).toEqual(["act → devicesTV 끄기 요청"]);
+  expect(messagesTo("act").map(row => row.textContent)).toEqual(["devices → actTV 끄기 요청 수신"]);
+  expect(messagesTo("manager")[0]).toHaveAttribute("aria-current","true");
   expect(screen.queryByText("TV 꺼짐 관찰")).toBeNull();
   view.rerender(<NodeBus events={[...events, off]} />);
   expect(view.container.querySelector("[data-bus-message]")).toHaveTextContent("TV 꺼짐 관찰");
   expect(view.container.querySelector("[data-bus-route]")).toHaveTextContent("devices → brain");
+  expect(messagesTo("devices")).toHaveLength(0);
+  view.rerender(<NodeBus events={[...events, off, {...off,id:6,from:"world",message:"집 상태 변경",topic:"/world/state"}]} />);
+  expect(messagesTo("brain").map(row => row.textContent)).toEqual(["devices → brainTV 꺼짐 관찰", "world → brain집 상태 변경"]);
+  expect(messagesTo("brain")[1]).toHaveAttribute("aria-current","true");
   view.rerender(<NodeBus events={[]} />);
   expect(screen.getByText("수신 기록 없음")).toBeInTheDocument();
   expect(screen.queryByText("TV 꺼짐 관찰")).toBeNull();
@@ -431,7 +439,7 @@ it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 �
   render(<Screen/>);
   expect(await screen.findByText("act → devices")).toBeInTheDocument();
   expect(within(screen.getByRole("region", {name:"Node Bus"})).getByText("TV 끄기 요청")).toBeInTheDocument();
-  expect([...document.querySelectorAll("[data-bus-node][data-variant=delivery]")].map(node => node.textContent)).toEqual(["devices", "act"]);
+  expect([...document.querySelectorAll("[data-bus-node][data-variant=delivery]")].map(node => node.getAttribute("aria-label"))).toEqual(["devices", "act"]);
   expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중");
   expect(screen.queryByText(/→ recorder/)).toBeNull();
 });
