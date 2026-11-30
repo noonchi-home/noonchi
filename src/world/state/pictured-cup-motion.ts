@@ -9,7 +9,7 @@ export interface PicturedCupFrame {
   drinking: string | null;
   /** Receiving cup linked to a directly visible liquid stream in this original image. */
   pourInto?: string | null;
-  supported: { cup: string; table: string } | null;
+  supported: { cup: string; table: string; picturedSince?: number } | null;
 }
 
 /** Joins a model's cited movement to positive, independently tracked originals. */
@@ -39,11 +39,17 @@ export class PicturedCupMotion {
     const sip = this.photos.get(claim.drinking_ms), before = this.photos.get(claim.before_ms), moving = this.photos.get(claim.motion_ms);
     if (!sip || !before || !moving || !(sip.at < before.at && before.at < moving.at && moving.at < photo.at)) return null;
     if (sip.people !== 1 || sip.drinking !== cup || sip.cups !== 1 || moving.people !== 1 || moving.cups !== 1 || moving.singleCup!==cup ||
-      before.supported?.cup !== cup || photo.cups !== 1) return null;
+      photo.cups !== 1) return null;
     for (const sample of this.photos.values()) {
       if (sample.at >= sip.at && (sample.people > 1 || sample.cups > 1 || (sample.singleCup && sample.singleCup!==cup))) return null;
     }
-    const table = before.supported.table;
+    // A later confirmation covers only the uninterrupted original images that explicitly showed this same cup on this table.
+    const corroborated = claim.action === "leave" && before.cups === 1 && before.singleCup === cup &&
+      moving.supported?.picturedSince !== undefined && moving.supported.picturedSince <= before.at &&
+      photo.supported?.picturedSince === moving.supported.picturedSince;
+    const support = before.supported ?? (corroborated ? moving.supported : null);
+    if (support?.cup !== cup) return null;
+    const table = support.table;
     if (claim.action === "leave") {
       if (this.left || claim.left_ms !== null || claim.motion !== "person_moves_away_without_cup" || before.people !== 1 ||
         photo.supported?.cup !== cup || photo.supported.table !== table) return null;

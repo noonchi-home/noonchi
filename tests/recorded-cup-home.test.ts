@@ -50,7 +50,8 @@ it.each(["still held","no earlier grip","second cup","release before reaching","
     expect(w.household_photo?.held_cup_over_basin).toEqual(mode==="still held"?{cup:"cup_1",surface:basin.id,carry_ms:5000}:undefined);
   });
 
-it.each(["pour","sip","bottle held","empty frame only","different resident","other cup","other phone run","unverified frame"] as const)(
+it.each(["pour","sip","bottle held","empty frame only","different resident","other cup","other phone run","unverified frame",
+  "first table image","interrupted table images","missing table image","late missing table image","late unknown table"] as const)(
   "original without a camera pose traverses World, HomeCup and the resident journal: %s", mode=>{
     const learning=new ManualLearning(":memory:","case","home");
     let now=0;
@@ -74,12 +75,13 @@ it.each(["pour","sip","bottle held","empty frame only","different resident","oth
         const sip=step<=3 || (step===12 && mode==="sip");
         const other=mode==="other cup" && step===10;
         const source=mode!=="unverified frame" || step!==7;
-        const action=step===8 && mode!=="empty frame only" ? leave : step===12
+        const earlyTable = ["first table image","interrupted table images","missing table image","late missing table image","late unknown table"].includes(mode);
+        const action=step===8 && mode!=="empty frame only" ? {...leave,before_ms:earlyTable ? 4000 : leave.before_ms} : step===12 && !earlyTable
           ? mode==="sip" ? {...reuse,action:"return_and_drink" as const,pour_ms:null,motion:"person_approaches_and_reaches_for_cup" as const}
             : {...reuse,identity:mode==="different resident" ? "uncertain" as const : reuse.identity} : null;
         const h:NonNullable<SceneObservation["household"]>={
           people:person?[{id:"d1",attention:"unknown"}]:[],seats:"unknown",dining_food:"unknown",
-          cup_drinking:sip ? {cup:cup.id,by:"d1"} : null,cup_on_dining_table:sip ? null : cup.id,
+          cup_drinking:sip ? {cup:cup.id,by:"d1"} : null,cup_on_dining_table:sip || (mode==="interrupted table images" && step===5) ? null : cup.id,
           cup_pouring:step===11 && mode!=="bottle held" ? {cup:cup.id,by:"d1"} : null,cup_motion:action,
         };
         const frame={id,capturedAtMs:now,latestAtMs:now,eye:null,view:null,width:480,height:360,
@@ -88,7 +90,12 @@ it.each(["pour","sip","bottle held","empty frame only","different resident","oth
         const scene:SceneObservation={household:h,scene:"kitchen",summary:"",objects:[cup,...(other?[{...cup,id:"v2",box:{...cup.box,x:.7}}]:[])],
           observations:[{object_id:cup.id,state:sip?"in_hand":"on_table"}]};
         const body=TOPICS["/perception/scene"].body.parse({kind:"scene",frame_id:id,observed_ms:now,scene});
-        input.scene(body);
+        if (mode==="missing table image" && step===5) input.scene({kind:"missing",frame_id:id,observed_ms:now,missing:"timeout"});
+        else input.scene(body);
+        if (mode==="late missing table image" && step===7)
+          input.scene({kind:"missing",frame_id:"missing",observed_ms:5500,missing:"timeout"});
+        if (mode==="late unknown table" && step===7)
+          input.scene({kind:"scene",frame_id:"late",observed_ms:5500,scene:{...scene,household:{...h,cup_on_dining_table:null}}});
         const view=world.view(now);
         expect(view.household_photo?.proof).toBeNull();
         expect(view.person.position).toBeNull();
@@ -98,7 +105,7 @@ it.each(["pour","sip","bottle held","empty frame only","different resident","oth
       }
       const events=learning.snapshot().entries.flatMap(e=>e.observation?[e.observation]:[]);
       const rows=events.filter(e=>["cup_left","cup_reused"].includes(e.signal)).map(e=>[e.signal,e.target,e.actor,e.evidence.offsetMs]);
-      const departed=!["empty frame only","unverified frame","other phone run"].includes(mode);
+      const departed=!["empty frame only","unverified frame","other phone run","interrupted table images","missing table image","late missing table image","late unknown table"].includes(mode);
       const completed=mode==="pour" || mode==="sip";
       expect(rows).toEqual([...(departed?[["cup_left","cup_1","resident",8000]]:[]),
         ...(completed?[["cup_reused","cup_1","resident",12000]]:[])]);
