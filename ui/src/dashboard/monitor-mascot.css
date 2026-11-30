@@ -1,0 +1,37 @@
+.monitor-mascot-space {
+  container: monitor-mascot-space / size;
+  position: relative;
+  flex: 1 0 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.monitor-mascot-figure {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 80px;
+  aspect-ratio: 206 / 360;
+  transform-origin: center bottom;
+}
+
+@container monitor-mascot-space (min-height: 80px) {
+  .monitor-mascot-figure { display: block; }
+}
+
+.monitor-mascot-figure img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.monitor-mascot-figure img:first-child { transform: scaleX(-1); }
+
+/* The chest badge is centered at (153, 139) in the cropped 206 × 360 brand asset. */
+.monitor-mascot-logo {
+  clip-path: ellipse(4.6% 2.65% at 74.4% 38.5%);
+  transform: translateX(-48.8%);
+}
