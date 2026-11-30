@@ -2,6 +2,14 @@
 // World State 입력(YOLO 임시 갈래·VLM 답)은 /perception/scene 하나로 사진 없이 차례대로, 미니맵 모양은 /perception/detections로 낸다.
 // 가까이 보기 id는 VLM 합치기 뒤 /world/closer 답으로 받는다(기한이 지나면 timeout, 노드를 끝내면 closed).
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createPhoneServer } from "../src/phone/server.js";
+import { encodeFramePacket } from "../src/phone/packet.js";
+import { sha256 } from "../src/observe/ring.js";
+import { openPhone } from "./helpers/ws.js";
+import type { RecordingSceneSource } from "../src/observe/recorded-scenes.js";
 import { BusNode, MemoryBus, RETRY_MS, VirtualClock, type Envelope, type TopicName } from "../src/bus/index.js";
 import type { Detection } from "../src/contract/observe.js";
 import type { VlmClient } from "../src/infer/vlm.js";
@@ -47,6 +55,51 @@ async function rig(o: { clock?: VirtualClock; world?: boolean } = {}) {
 }
 
 describe("인식 노드", () => {
+  it("저장한 원본 장면 두 장이 실제 폰 소켓으로 World에 도착한다. 같은 사진도 서로 다른 원본 시각으로 보존한다", async () => {
+    const r=await rig({world:true}), dir=mkdtempSync(join(tmpdir(),"scene-phone-fixture-"));
+    const clip="a".repeat(64)+".mp4", pixels=Buffer.from([0xff,0xd8,1,0xff,0xd9]);
+    writeFileSync(join(dir,clip),"fixture");
+    writeFileSync(join(dir,"sources.json"),JSON.stringify([{ref:clip.slice(0,-4),phone:"/phone/?clip="+clip,source:"fixture.mov",durationMs:3000}]));
+    const frames=[0,1550].map(offsetMs=>({offsetMs,width:480,height:360,jpeg:pixels.toString("base64")}));
+    const recordingScenes:RecordingSceneSource={
+      has:name=>name===clip,phoneFrames:()=>JSON.stringify({clip,frames}),
+      match:(name,offsetMs,hash)=>name===clip && frames.some(f=>f.offsetMs===offsetMs) && hash===sha256(pixels) ? {
+        offsetMs,firstOffsetMs:0,model:"fixture",detection:{width:480,height:360,ms:1,detections:[person,cupIn]},
+        scene:{scene:"kitchen",observations:[{object_id:"d2",state:"in_hand"}],summary:"fixture "+offsetMs,
+          objects:[{id:"v1",cls:"cup",box:{x:.47,y:.45,w:.08,h:.1},det:"d2"}],
+          household:{seats:"unknown",dining_food:"unknown",people:[{id:"d1",attention:"unknown"}],cup_drinking:{cup:"v1",by:"d1"}}},
+      } : undefined,
+    };
+    const p=new ObservationPipeline({config:{engineMs:500,vlmMaxInflight:4,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
+      recordingScenes,detector:null,vlm,world:r.perception.port,emit:()=>{}});
+    const phone=createPhoneServer({sync:{landmarks:[],walls:[]},onEye:()=>{},log:()=>{},videoDir:dir,recordVideoEvidence:true,
+      videoExecution:true,recordingScenes,onEngine:(...args)=>p.onEngine(...args)});
+    try {
+      const {port}=await phone.listen(0,"127.0.0.1");
+      const reply=await fetch("http://127.0.0.1:"+port+"/phone/scene-frames/"+clip);
+      expect(reply.status).toBe(200);
+      const {frames:packets}=await reply.json() as {frames:typeof frames};
+      const client=await openPhone("ws://127.0.0.1:"+port+"/phone/events?video="+clip);
+      const start=Date.now()-1600;
+      for(const f of packets) client.send(encodeFramePacket({kind:"engine",width:f.width,height:f.height,
+        media:{clip,offsetMs:f.offsetMs},captured_at:start+f.offsetMs,time_err_ms:0},Buffer.from(f.jpeg,"base64")));
+      await expect.poll(()=>p.status().detected).toBe(2);
+      await p.idle(); await r.flush();
+      const inputs=r.got.filter(e=>e.topic==="/perception/scene").map(e=>e.body);
+      const outcomes=inputs.filter(e=>e.kind==="scene");
+      expect(outcomes.map(e=>e.scene.summary)).toEqual(["fixture 0","fixture 1550"]);
+      expect(outcomes[1]).toMatchObject({observed_ms:start+1550,from_ms:start});
+      expect(outcomes.every(e=>!e.look)).toBe(true);
+      const world=r.perception.port.view();
+      expect(world?.household_photo).toMatchObject({at_ms:start+1550, image_drinking_cup:"cup_1",proof:null});
+      expect(world?.objects[0]).toMatchObject({id:"cup_1",position:null,surface:null});
+      for(const f of frames) expect(phone.videoRun(phone.cameraInput("boot",start+f.offsetMs).evidence!)).toBeTruthy();
+      client.send(encodeFramePacket({kind:"engine",width:480,height:360,media:{clip,offsetMs:1550},captured_at:Date.now(),time_err_ms:0},Buffer.from([0xff,0xd8,99,0xff,0xd9])));
+      await expect.poll(()=>p.status().yolo_missing.stale).toBe(1);
+      expect(p.status().detected).toBe(2);
+      client.close();
+    } finally {await phone.close();await p.close();rmSync(dir,{recursive:true,force:true});}
+  });
   it("프레임 하나를 /perception/scene에 eye → frame → VLM 답 차례로 사진 없이 내고, 감지 대기열 고리는 집 상태 보기를 읽지 않는다", async () => {
     const r = await rig();
     let views = 0;

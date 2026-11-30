@@ -73,7 +73,7 @@ export class ManualCupFeed {
     const activity = world.person.facts.activity;
     const photo = world.household_photo;
     const witnessedCup = photo && photo.at_ms >= this.sourceStart && now - photo.at_ms <= period
-      ? cups.find(o => o.last_seen_ms === photo.at_ms && o.id === photo.proof?.drinking_cup) : undefined;
+      ? cups.find(o => o.last_seen_ms === photo.at_ms && o.id === (photo.image_drinking_cup ?? photo.proof?.drinking_cup)) : undefined;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
     let drinking: string | null = null;
     let drinkingAt: number | undefined;
@@ -82,7 +82,7 @@ export class ManualCupFeed {
       drinkingAt = witnessedCup.last_seen_ms;
     } else if (world.person.visible && world.person.count === 1 && activity?.value === "drinking" && activity.certainty === "confirmed" &&
         activity.at_ms >= this.sourceStart && now - activity.at_ms <= period &&
-        !(photo && photo.at_ms >= activity.at_ms && photo.proof?.drinking_cup !== undefined)) {
+        !(photo && photo.at_ms >= activity.at_ms && (photo.proof?.drinking_cup !== undefined || photo.image_drinking_cup !== undefined))) {
       const heldCup = photo?.at_ms === activity.at_ms && photo.proof?.person_count === 1 && world.person.holding.length === 1
         ? cups.find(o => o.id === world.person.holding[0] &&
         o.last_seen_ms === activity.at_ms && o.facts.place?.at_ms === activity.at_ms &&

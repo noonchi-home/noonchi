@@ -93,6 +93,7 @@ export interface PhoneServerOptions {
   uiDir?: string;
   /** 영상 모드 영상 폴더(runtime/videos). 있으면 GET /phone/videos/<이름>.mp4·.webm을 Range로 나눠 준다. */
   videoDir?: string;
+  recordingScenes?: import("../contract/phone.js").PhoneRecordingSource;
   androidAssetLinks?: readonly AndroidAssetLink[];
   log?: (msg: string) => void;
   /** 폰에서 말하거나 쓴 문장(음성 인식 결과). 에이전트 답과 승인 대기를 돌려준다. */
@@ -220,6 +221,18 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       return;
     }
     const head = req.method === "HEAD";
+    const recordingClip = /^\/phone\/scene-frames\/([a-f0-9]{64}\.mp4)$/.exec(path)?.[1];
+    if (recordingClip && opts.videoExecution && opts.recordingScenes?.has(recordingClip)) {
+      try {
+        const packets = head ? undefined : opts.recordingScenes.phoneFrames(recordingClip);
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(packets);
+      } catch {
+        res.writeHead(500);
+        res.end();
+      }
+      return;
+    }
     if (path === ANDROID_ASSET_LINKS_PATH && assetLinks) {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       res.end(head ? undefined : assetLinks);

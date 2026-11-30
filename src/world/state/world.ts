@@ -92,6 +92,7 @@ export class WorldState {
   private readonly core: WorldCore;
   private householdPhoto: WorldView["household_photo"];
   private sceneAt = -Infinity;
+  private picturedTable: {cup:string; surface:string; stream:string; at:number} | null = null;
   /** 본 트윈 면(면 id → 가장 새로 본 사진). */
   private readonly seenSurfaces = new Map<string, WorldSurfaceSeen>();
   private eye: WorldEye | null = null;
@@ -129,7 +130,7 @@ export class WorldState {
   /** 전체 사진의 VLM 답(facts.ts). */
   /** 장면 VLM 답: 물건 목록(sceneobjects.ts, VLM 무조건 우선)을 먼저 넣어 답 번호를 물건 id에 잇고, 사실을 넣는다(facts.ts). look: 그 사진의 카메라·크기. */
   /** answeredMs: 이 답을 넣는 때(집 상태 노드 시계). 집 사진에 answered_ms로 싣는다. */
-  applyScene(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: Map<string, string>, look?: SceneLook, fromMs = capturedAtMs, answeredMs?: number, onWatching?: (device: string) => void): WorldChange[] {
+  applyScene(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: Map<string, string>, look?: SceneLook, fromMs = capturedAtMs, answeredMs?: number, onWatching?: (device: string) => void, sourceStream?: string): WorldChange[] {
     const watching = this.noteHousehold(frameId, capturedAtMs, scene, look, false, answeredMs, ids);
     if (watching) onWatching?.(watching);
     this.noteSurfaces(capturedAtMs, look);
@@ -138,18 +139,49 @@ export class WorldState {
     this.core.placeDups();
     for (const [k, v] of ids) { const o = this.core.objects.get(v); if (o?.status === "gone" && o.followed) ids.set(k, o.followed.id); }
     const facts = this.core.vlm.applyScene(frameId, capturedAtMs, scene, ids, fromMs);
-    this.noteDrinkingCup(frameId, capturedAtMs, scene, ids, look);
+    if (capturedAtMs === this.sceneAt) this.notePicturedTable(capturedAtMs, scene, ids, sourceStream);
+    this.noteDrinkingCup(frameId, capturedAtMs, scene, ids, look, !!sourceStream);
     return [...back, ...linked, ...facts];
   }
 
-  private noteDrinkingCup(frameId: string, at: number, scene: SceneObservation, ids: ReadonlyMap<string,string>, look?: SceneLook) {
+  /** Two original photos can identify a uniquely registered furnishing without measuring a point on it. */
+  private notePicturedTable(at:number, scene:SceneObservation, ids:ReadonlyMap<string,string>, stream?:string) {
+    const old=this.picturedTable;
+    if(old && at <= old.at)return;
+    this.picturedTable=null;
+    const oldCup=old && this.core.objects.get(old.cup);
+    if(old && oldCup && oldCup.position === null && oldCup.surface === old.surface) {
+      oldCup.surface=null;
+      oldCup.surfaceLabel=null;
+    }
+    const cited=stream && scene.household?.cup_on_dining_table;
+    if(!cited || !scene.objects?.some(o=>o.id===cited && o.cls==="cup"))return;
+    const cup=this.core.objects.get(ids.get(cited) ?? "");
+    const tables=this.core.o.surfaces().filter(s=>s.dining);
+    const table=tables[0];
+    if(!cup || cup.cls!=="cup" || cup.position || cup.lastSeen!==at || !table || tables.length!==1)return;
+    const current=scene.observations.filter(o=>ids.get(o.object_id)===cup.id);
+    if(!current.some(o=>o.state==="on_table") || current.some(o=>o.state==="in_hand" || o.state==="not_visible"))return;
+    this.picturedTable={cup:cup.id,surface:table.id,stream:stream!,at};
+    if(old?.cup===cup.id && old.surface===table.id && old.stream===stream && cup.confirmed && cup.facts.place?.certainty==="confirmed" && cup.facts.place.value==="on_table") {
+      cup.surface=table.id;
+      cup.surfaceLabel=table.label;
+    }
+  }
+
+  private noteDrinkingCup(frameId: string, at: number, scene: SceneObservation, ids: ReadonlyMap<string,string>, look?: SceneLook, verifiedImage = false) {
     const photo = this.householdPhoto;
-    if (photo?.id !== frameId || photo.at_ms !== at || !photo.proof) return;
+    if (photo?.id !== frameId || photo.at_ms !== at || (!verifiedImage && !photo.proof)) return;
     const relation = scene.household?.cup_drinking;
-    if (relation !== undefined) photo.proof.drinking_cup = null;
+    const geometric = photo.proof;
+    if (relation !== undefined && geometric) geometric.drinking_cup = null;
+    if (verifiedImage) photo.image_drinking_cup = null;
     const person = scene.household?.people[0]?.id;
-    if (!person || photo.proof.person_count !== 1 || this.core.crowdAt === at
-      || look?.person_ids?.[0] !== person || ids.get(person) !== PERSON) return;
+    if (!person || this.core.crowdAt === at || ids.get(person) !== PERSON) return;
+    const measured = geometric?.person_count === 1 && look?.person_ids?.[0] === person;
+    const pictured = verifiedImage && !!relation && scene.household?.people.length === 1 &&
+      [...ids.values()].filter(id=>id===PERSON).length === 1;
+    if (!measured && !pictured) return;
     if (scene.observations.some(o => ids.get(o.object_id) === PERSON &&
       (o.state === "not_visible" || (o.state !== "drinking" && o.state !== INSIDE_VISIBLE && STATES[o.state].facet === "activity")))) return;
     const held = new Set(scene.observations.filter(o => o.state === "in_hand").map(o => ids.get(o.object_id)));
@@ -168,7 +200,8 @@ export class WorldState {
       const namedDrinker = scene.observations.some(o => o.object_id === person && o.state === "drinking");
       if (!(namedDrinker && states.includes("drank")) && !(activity.certainty === "confirmed" && states.includes("drinking"))) return;
     }
-    photo.proof.drinking_cup = cup.id;
+    if (measured) geometric.drinking_cup = cup.id;
+    if (pictured) photo.image_drinking_cup = cup.id;
   }
 
   /** 빠른 떠남(objects.ts, YOLO만으로 정한 안 보임) 뒤에 찍힌 전체 사진의 VLM 답에 사람이 있으면 그 전 사람 상태로 되돌린다.

@@ -103,3 +103,8 @@ export interface PhoneTalkReply { type: "reply"; text: string; pending?: PhonePe
 export type PhoneCommandMessage = PhoneCommand | PhoneCommandClear;
 /** 실행 추적이 폰 서버에 넘기는 명령 메시지. */
 export type PlannedCommandMessage = PlannedCommand | PhoneCommandClear;
+/** Source JPEG packets the recording phone sends at the original capture offsets. */
+export interface PhoneRecordingSource {
+  has(clip: string): boolean;
+  phoneFrames(clip: string): string;
+}

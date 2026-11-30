@@ -172,6 +172,7 @@ export async function startPhone(core: HomeCore): Promise<void> {
   const phone = createPhoneServer({
     recordVideoEvidence: !!core.manual,
     videoExecution: env.NOONCHI_VIDEO_EXECUTION === "1",
+    recordingScenes: ctx.brain?.recordingScenes,
     eyeHeightM: core.eyeHeightM, feed, log, fallback, floorAt: floorLookup(core.plan.rooms), videoDir: phoneVideoDir(env),
     androidAssetLinks: androidTwaStatements(env.ANDROID_TWA_SHA256_FINGERPRINTS),
     sync: { landmarks: core.landmarksNow(), walls: wallSegments(core.plan), start: startStore?.get() ?? null },

@@ -33,12 +33,13 @@ export class FrameRing {
 
   /** 넣으면 added. 직전 프레임과 같은 사진이면 duplicate, 고리 범위보다 앞서 찍혔으면 stale(둘 다 넣지 않음).
    *  resendAfterMs: 붙잡은 장면 다시 보내기. 같은 사진이어도 가장 새 프레임보다 이만큼 뒤에 찍혔으면 넣는다. */
-  push(f: EngineFrame, opts: { resendAfterMs?: number; stream?: string; offsetMs?: number } = {}): "added" | "duplicate" | "stale" {
+  push(f: EngineFrame, opts: { resendAfterMs?: number; stream?: string; offsetMs?: number; indexedFrame?: boolean } = {}): "added" | "duplicate" | "stale" {
     const newest = this.list.at(-1)?.capturedAtMs;
     const resend = opts.resendAfterMs !== undefined && newest !== undefined && f.capturedAtMs - newest >= opts.resendAfterMs;
     const rewound = opts.offsetMs !== undefined && this.offsetMs !== undefined && opts.offsetMs < this.offsetMs;
     const switched = opts.stream !== this.stream || rewound;
-    if (!switched && f.sha256 === this.lastSha && !resend) {
+    const differentSourceFrame = opts.indexedFrame && opts.offsetMs !== this.offsetMs;
+    if (!switched && f.sha256 === this.lastSha && !resend && !differentSourceFrame) {
       this.duplicates++;
       return "duplicate";
     }
