@@ -79,7 +79,8 @@ describe("빠른 프레임과 VLM 프레임", () => {
     for (let i = 0; i <= 100; i++) { s.send(i); await s.p.idle(); }
     expect(s.calls).toHaveLength(6);
     expect(s.calls.at(-1)!.images).toEqual([20, 40, 60, 80, 100]);
-    expect(s.calls.at(-1)!.captions).toEqual(["Photo 1 of 5, t-8s", "Photo 2 of 5, t-6s", "Photo 3 of 5, t-4s", "Photo 4 of 5, t-2s", "Photo 5 of 5, t-0s (latest)"]);
+    expect(s.calls.at(-1)!.captions.map((line) => line.match(/captured_at_ms=(\d+)/)?.[1]))
+      .toEqual(["2000", "4000", "6000", "8000", "10000"]);
     await s.p.close();
   });
 
