@@ -741,7 +741,10 @@ export function createVideoAr({ link, params, hooks, deps }) {
        *  맞는 칸이 없으면 대상이 있는 go만 reactMs 뒤 걷는다(영상은 그대로). 그 밖은 영상이 돌지 않으므로 자세도 그대로 둔다:
        *  자세만 돌리면 사진과 자세가 어긋나 서버가 엉뚱한 자리를 잘라 본다(2026-11-17 머그 실제 녹화). */
       command(cmd) {
-        if (sourceEngine) return;
+        if (sourceEngine) {
+          if (cmd.kind==="pick") link.send({type:"recorded_pick_received",id:cmd.id,step:cmd.step,offsetMs:Math.round(timeline())});
+          return;
+        }
         const key = `${cmd.id}:${cmd.step}`;
         const fresh = key !== lastKey;
         // 영상 모드: 자세 흉내

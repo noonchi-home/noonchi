@@ -12,6 +12,8 @@ export const householdObservation = z.strictObject({
 });
 
 export const picturedCupFields = {
+  held_cup_over_basin:z.strictObject({cup:z.string(),sink:z.string(),carry_ms:z.int().nonnegative(),
+    identity:z.enum(["same_camera_holder_and_cup","uncertain"]),contact:z.enum(["gripped_at_open_kitchen_basin_rim","unresolved"])}).nullable(),
   cup_pouring: z.strictObject({ cup:z.string(), by:z.string() }).nullable(),
   cup_motion: z.strictObject({
     action:z.enum(["leave","return_and_drink","return_and_pour"]), cup:z.string(),
@@ -22,6 +24,6 @@ export const picturedCupFields = {
   }).nullable(),
 };
 export const recordedHouseholdObservation = householdObservation.extend(picturedCupFields).partial({
-  cup_motion:true, cup_pouring:true,
+  cup_motion:true, cup_pouring:true, held_cup_over_basin:true,
   remote_off_tv:true, cup_drinking:true, cup_on_dining_table:true, cup_handling:true, cup_free_table_arrival:true,
 });

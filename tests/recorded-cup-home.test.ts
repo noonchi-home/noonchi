@@ -17,6 +17,39 @@ const leave:CupMotionClaim={cup:"v1",action:"leave",identity:"same_person_and_cu
 const reuse:CupMotionClaim={...leave,action:"return_and_pour",before_ms:9000,motion_ms:10000,left_ms:8000,
   pour_ms:11000,motion:"person_returns_with_pouring_vessel"};
 
+it.each(["still held","no earlier grip","second cup","release before reaching","other carrier","earlier run","unverified intervening photo",
+  "no current sink","other detected sink","two registered basins","unmapped second basin","no registered target","not currently held"] as const)(
+  "exposes the single pictured basin without a measured pose only during a continuous source carry: %s",mode=>{
+    const basin={...table,id:"kitchen-basin",dining:undefined,kind:"sink" as const,basin:{
+      center:[8,4] as [number,number],size:[.8,.6] as [number,number],facing_deg:0}};
+    const surfaces=mode==="two registered basins" ? [basin,{...basin,id:"other"}] :
+      mode==="unmapped second basin" ? [basin,{...basin,id:"other",basin:undefined}] : mode==="no registered target" ? [] : [basin];
+    const world=new WorldState({evidenceStepMs:1000,surfaces:()=>surfaces,devices:()=>[],roomAt:()=>null,floorAt:()=>0});
+    let now=0;
+    const input=new WorldInputs(world,()=>now);
+    for(let i=1;i<=7;i++) {
+      now=1000*i;
+      const end=i===7, interrupted=i===6;
+      const carried=i===5 && mode!=="no earlier grip";
+      const released=interrupted && mode==="release before reaching" || end && mode==="not currently held";
+      const frame={id:"f"+i,capturedAtMs:now,latestAtMs:now,eye:null,view:null,width:480,height:360,
+        ...(interrupted && mode==="unverified intervening photo" ? {} : {verified_source_image:end && mode==="earlier run" ? "second" : "original"})};
+      const sinks=end && mode!=="no current sink" ? [det("sink",.98,[100,120,250,180])] : [];
+      input.frame(frame,sinks);
+      const h:NonNullable<SceneObservation["household"]>={people:[],seats:"unknown",dining_food:"unknown",
+        cup_handling:carried?{by:"camera_holder",cup:cup.id,action:"carry"}:interrupted && mode==="other carrier"?{by:"d4",cup:cup.id,action:"carry"}:null,
+        held_cup_over_basin:end?{cup:cup.id,sink:mode==="other detected sink"?"d8":"d1",carry_ms:5000,
+          identity:"same_camera_holder_and_cup",contact:"gripped_at_open_kitchen_basin_rim"}:null};
+      const scene:SceneObservation={scene:"kitchen",summary:"",household:h,objects:[cup,...(interrupted && mode==="second cup"?[{...cup,id:"v2",box:{...cup.box,x:.7}}]:[])],
+        observations:[{object_id:cup.id,state:released?"in_sink":"in_hand"}]};
+      input.scene({kind:"scene",frame_id:frame.id,observed_ms:now,scene});
+    }
+    const w=world.view(now);
+    expect(w.eye).toBeNull();
+    expect(w.household_photo?.proof).toBeNull();
+    expect(w.household_photo?.held_cup_over_basin).toEqual(mode==="still held"?{cup:"cup_1",surface:basin.id,carry_ms:5000}:undefined);
+  });
+
 it.each(["pour","sip","bottle held","empty frame only","different resident","other cup","other phone run","unverified frame"] as const)(
   "original without a camera pose traverses World, HomeCup and the resident journal: %s", mode=>{
     const learning=new ManualLearning(":memory:","case","home");

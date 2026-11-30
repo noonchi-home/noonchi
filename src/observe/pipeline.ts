@@ -31,7 +31,7 @@ import { CLOSER_NEW_FRAMES, accepts, closerObject, type CloserPass } from "../wo
 import { cropBox, cropJpeg, LOOK_MARGIN, onCropEdge, toFrameBox, toFrameDetection, type Box, type LookSpot } from "./crop.js";
 import { captureTime, FrameRing, sha256 } from "./ring.js";
 import { analyzeScene, CLOSER_NOTE, TOP_NOTE, type SceneDetection } from "./scene.js";
-import { mapCupMotion } from "./recorded-cup-motion.js";
+import { onRecordingClock } from "./recorded-cup-motion.js";
 import { topDropOf } from "./top.js";
 import { VlmPool, type VlmResult } from "./vlm-pool.js";
 import type { RecordedSceneFrame, RecordingSceneSource } from "./recorded-scenes.js";
@@ -297,8 +297,7 @@ export class ObservationPipeline {
       if (!source || saved.stream !== source.clip.slice(0,-4) + "-" + this.recordedStream)
         throw Error("장면을 촬영한 원본 연결이 바뀌었습니다.");
       this.spanOf.set(f.id, first);
-      const h=saved.scene.household;
-      const scene=h?.cup_motion ? {...saved.scene,household:{...h,cup_motion:mapCupMotion(h.cup_motion,source.captures,f.capturedAtMs)}} : saved.scene;
+      const scene=onRecordingClock(saved.scene,source.captures,f.capturedAtMs);
       return { scene, costUsd: 0, model: saved.model };
     }
     const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config), {

@@ -158,6 +158,8 @@ export interface WorldSighting { cls: ObjClass; position: [number, number, numbe
 
 export interface HouseholdPhoto {
   image_cup_motion?: PicturedCupEvent | null;
+  /** The pictured grip reaches the uniquely registered sink. carry_ms is the earlier photo's capture time on this phone. */
+  held_cup_over_basin?: {cup:string; surface:string; carry_ms:number};
   /** An explicit image-only drinking relation tied to this source frame's detected person and confirmed cup. */
   image_drinking_cup?: string | null;
   cap_from_ms?: number;

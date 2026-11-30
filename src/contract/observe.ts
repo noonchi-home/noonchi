@@ -87,6 +87,9 @@ export interface HouseholdObservation {
   cup_free_table_arrival?: string | null;
   cup_pouring?: { cup: string; by: string } | null;
   cup_motion?: CupMotionClaim | null;
+  /** Current cup and sink boxes, compared with a cited earlier source photo of the performer carrying this cup. */
+  held_cup_over_basin?: {cup:string; sink:string; carry_ms:number; identity:"same_camera_holder_and_cup"|"uncertain";
+    contact:"gripped_at_open_kitchen_basin_rim"|"unresolved"} | null;
 }
 export interface SceneObservation {
   household?: HouseholdObservation;

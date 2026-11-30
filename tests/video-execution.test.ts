@@ -31,7 +31,7 @@ it("sends commands to the sole playback phone and binds each camera observation 
   writeFileSync(join(dir,"sources.json"),JSON.stringify([{ref:clip.slice(0,64),phone:"/phone/?clip="+clip,source:"take.mov",durationMs:1000}]));
   let frames = 0;
   const phone = createPhoneServer({sync:{landmarks:[],walls:[]},onEye:()=>{},log:()=>{},onEngine:()=>{frames++;},
-    videoExecution:true,recordVideoEvidence:true,videoDir:dir});
+    videoExecution:true,recordVideoEvidence:true,videoDir:dir,recordingScenes:{has:name=>name===clip,phoneFrames:()=>""}});
   const {port} = await phone.listen(0,"127.0.0.1");
   const url = "ws://127.0.0.1:"+port+"/phone/events";
   const rejected = async (address: string) => {
@@ -41,8 +41,8 @@ it("sends commands to the sole playback phone and binds each camera observation 
   };
   const messages: string[] = [];
   const connect = () => openPhone(url+"?video="+clip,{setup:ws=>ws.on("message",data=>messages.push(String(data)))});
-  const send = (ws:WebSocket,name:string,at:number) => ws.send(encodeFramePacket({kind:"engine",width:64,height:64,
-    media:{clip:name,offsetMs:50},captured_at:at,time_err_ms:0},Buffer.from([0xff,0xd8,0xff,0xd9])));
+  const send = (ws:WebSocket,name:string,at:number,offsetMs=50) => ws.send(encodeFramePacket({kind:"engine",width:64,height:64,
+    media:{clip:name,offsetMs},captured_at:at,time_err_ms:0},Buffer.from([0xff,0xd8,0xff,0xd9])));
   try {
     await rejected(url);
     const ws = await connect();
@@ -59,12 +59,40 @@ it("sends commands to the sole playback phone and binds each camera observation 
     expect(phone.videoRun({...fact})).toBeUndefined();
     phone.command({type:"command",id:"plan:manual-one",step:"cup",text:"컵을 확인해 주세요.",choices:[],target:null,vision:null,speak:false});
     await expect.poll(()=>messages.some(raw=>JSON.parse(raw).id==="plan:manual-one")).toBe(true);
+    const pick={type:"command",kind:"pick",id:"plan:manual-carry",step:"picked",text:"컵을 들어 주세요.",choices:[],target:null,vision:null,speak:true} as const;
+    phone.command({...pick,choices:[]});
+    await expect.poll(()=>messages.some(raw=>JSON.parse(raw).kind==="pick")).toBe(true);
+    const receipt={type:"recorded_pick_received",id:pick.id,step:pick.step,offsetMs:52};
+    ws.send(JSON.stringify({...receipt,step:"unrelated"}));
+    send(ws,clip,now+10,60);
+    send(ws,clip,now+20,70);
+    await expect.poll(()=>frames).toBe(3);
+    const precedes=(carry:number,reach:number)=>phone.recordedPickPrecedes(pick.id,pick.step,"sink-walk",carry,reach);
+    expect(precedes(now+10,now+20)).toBe(false);
+    phone.command({...pick,kind:"go",step:"sink-walk",choices:[]});
+    ws.send(JSON.stringify(receipt));
+    send(ws,clip,now+30,80);
+    send(ws,clip,now+40,90);
+    await expect.poll(()=>frames).toBe(5);
+    expect(precedes(now+10,now+40)).toBe(false);
+    expect(precedes(now+30,now+40)).toBe(true);
+    expect(precedes(now+40,now+30)).toBe(false);
+    expect(phone.recordedPickPrecedes("other",pick.step,"sink-walk",now+30,now+40)).toBe(false);
+    expect(phone.recordedPickPrecedes(pick.id,pick.step,"other-go",now+30,now+40)).toBe(false);
+    phone.command({type:"command_clear",id:pick.id});
+    phone.command({...pick,kind:"go",step:"sink-walk",choices:[]});
+    expect(precedes(now+30,now+40)).toBe(false);
+    send(ws,clip,now+50,0);
+    await expect.poll(()=>frames).toBe(6);
+    expect(precedes(now+30,now+40)).toBe(false);
+    expect(phone.videoRun(fact)).toBeUndefined();
     ws.close();
     await expect.poll(()=>phone.ready()).toBe(false);
     expect(phone.acceptsManualActions()).toBe(false);
     const next = await connect();
     send(next,clip,Date.now());
-    await expect.poll(()=>frames).toBe(2);
+    await expect.poll(()=>frames).toBe(7);
+    expect(precedes(now+30,now+40)).toBe(false);
     expect(phone.videoRun()).toBeTruthy();
     expect(phone.videoRun()).not.toBe(first);
     expect(phone.videoRun(fact)).toBeUndefined();

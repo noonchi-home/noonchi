@@ -26,7 +26,7 @@ import type { PlannedCommand } from "../../contract/phone.js";
 import type { ObjClass, WorldObject, WorldView } from "../../contract/world.js";
 import { OBJECT_NAME } from "../../world/labels.js";
 import { sameDrinkware } from "../../world/vocab.js";
-import { PRECHECK_FRESH_MS } from "../check.js";
+import { PRECHECK_FRESH_MS, STALE_DEFAULT_MS } from "../check.js";
 import { EXEC_TEXT, FIND_THOUGHT, FIND_TEXT, STEP_TEXT, VISION_TEXT } from "../labels.js";
 import { lostTarget, planIdOf, putAway, touchTarget, type LostSpot } from "../tasks.js";
 import { CONTENTS_HOLD, PEEK } from "./contents.js";
@@ -38,8 +38,6 @@ type V3 = [number, number, number];
 /** 찾기: 가기가 끝나는 폰-자리 수평 거리(m, 그 자리를 전체 사진에 크게 담을 거리), 찾았다고 보는 거리(m), 가를 수 없는 두 물건 사이(m),
  *  같은 자리를 다시 찾기 전 기다림(ms), 찾기 전체 기한(ms, 다시 비추기로 늘지 않는다). */
 export const FIND = { nearM: 1.0, matchM: 0.5, splitM: 0.1, retryMs: 60_000, totalMs: 60_000 } as const;
-/** 실행 전 검사의 낡음 기준 기본값(src/act/check.ts loadActConfig). */
-const STALE_DEFAULT_MS = 3000;
 
 /** 찾기 한 차례. objectId: 확인 물건 자리면 그 id(보기 지킴), 후보 자리면 null. spotId: 명령 대상·가까이 보기 자리 id(확인 물건 id 또는 find_<종류>).
  *  phase: 명령(cmd: go·aim) → 가까이 보기 부탁(look) → 보는 중(looking) → 사진 기다림(after) → 끝(done 찾음·over 그만둠). */

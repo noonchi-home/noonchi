@@ -163,6 +163,8 @@ export interface PhoneServer {
   syncState(): SyncState;
   cameraInput(liveRef: string, observedMs: number, captureMs?: number | null): CameraInput;
   recordingAt(captureMs: number): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
+  /** The same recording client received the preceding pick before both original pictures in this walk. */
+  recordedPickPrecedes(plan:string, pickStep:string, goStep:string, carryAt:number, reachAt:number):boolean;
   acceptsManualActions(): boolean;
   videoRun(evidence?: ManualEvidence): string | undefined;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
@@ -204,7 +206,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   let recordedCamera = false;
   const acceptsLiveActions = () => !recordedCamera && session.syncState().source !== "video";
   const runs = new WeakMap<ManualEvidence, string>();
-  let owner: { client: WebSocket; clip: string; run: string; active: boolean } | null = null;
+  let owner: {client:WebSocket; clip:string; run:string; active:boolean; latestMs:number;
+    sentPick?:{plan:string;step:string}; receivedPick?:{plan:string;step:string;offsetMs:number}} | null = null;
   const videoRun = (input?: ManualEvidence) => owner?.active && owner.client.readyState === WebSocket.OPEN &&
     (!input || runs.get(input) === owner.run) ? owner.run : undefined;
 
@@ -309,10 +312,19 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       if (opts.videoExecution && (owner?.client !== ws || !ok(ws) || original.media?.clip !== owner.clip)) return;
       recordedCamera = video;
       const captureMs=captureTime({receivedAtMs,capturedAt:header.captured_at,timeErrMs:header.time_err_ms}).atMs;
+      if (owner && original.media && original.media.offsetMs<owner.latestMs) {
+        owner.run=randomUUID();
+        delete owner.receivedPick;
+        delete owner.sentPick;
+        current=null;
+      }
       // 영상 모드: 카메라 입력
       if (video) evidence?.mark(captureMs,original.media,owner?.run);
       else evidence?.markCamera(captureMs);
-      if (owner) owner.active = true;
+      if (owner && original.media) {
+        owner.active = true;
+        owner.latestMs=original.media.offsetMs;
+      }
       session.markEngine(original);
       opts.onEngine?.(jpeg, original, eyeOf(), view, receivedAtMs, source);
       return;
@@ -391,8 +403,14 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
   const sendCommand = (ws: WebSocket, cmd: PlannedCommand, speak: boolean) => {
     if (ws.readyState !== WebSocket.OPEN) return;
     const message = wire(cmd, speak, ws);
-    if (!opts.onCommandSent) { reply(ws, message); return; }
-    ws.send(JSON.stringify(message), error => { if (!error) opts.onCommandSent?.(cmd); });
+    const pickRun=owner?.client===ws && cmd.kind==="pick" ? owner.run : undefined;
+    if (!opts.onCommandSent && !pickRun) { reply(ws, message); return; }
+    ws.send(JSON.stringify(message), error => {
+      if (error) return;
+      if (pickRun && owner?.run===pickRun && current?.id===cmd.id && (current.kind!=="pick" || current.step===cmd.step))
+        owner.sentPick={plan:cmd.id,step:cmd.step};
+      opts.onCommandSent?.(cmd);
+    });
   };
   /** 맞춤이 바뀌었으면(moved: 맞춘 변환이 움직였어도) 지금 명령을 새 대상 자리로 다시 보낸다. */
   const resendIf = (wasAligned: boolean, moved = false) => {
@@ -411,7 +429,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     if (opts.videoExecution) {
       // 영상 모드: 카메라 입력
       if (!video || owner) { ws.close(1008, "A recording run accepts one clip source."); return; }
-      owner = {client:ws,clip:new URL(req.url!, "http://phone").searchParams.get("video")!,run:randomUUID(),active:false};
+      owner = {client:ws,clip:new URL(req.url!, "http://phone").searchParams.get("video")!,run:randomUUID(),active:false,latestMs:0};
     }
     log(`[phone] 폰 연결(지금 ${wss.clients.size}대)`);
     ws.on("close", () => {
@@ -488,6 +506,16 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
         if (ok(ws) && typeof id === "string" && typeof step === "string" && typeof choice === "string" && id.length <= 64 && step.length <= 80 && choice.length <= 32) {
           opts.onChoice?.(id, step, choice);
         }
+        return;
+      }
+      if (type==="recorded_pick_received") {
+        const m=raw as {id?:unknown;step?:unknown;offsetMs?:unknown};
+        const sent=owner?.sentPick;
+        if (owner?.client!==ws || !ok(ws) || !owner.active || !opts.recordingScenes?.has(owner.clip)) return;
+        if (!sent || current?.id!==sent.plan || m.id!==sent.plan || m.step!==sent.step) return;
+        if (typeof m.offsetMs!=="number" || !Number.isSafeInteger(m.offsetMs) || m.offsetMs<0) return;
+        if (owner.receivedPick?.plan!==sent.plan || owner.receivedPick.step!==sent.step)
+          owner.receivedPick={...sent,offsetMs:Math.max(m.offsetMs,owner.latestMs)};
         return;
       }
       const sample=raw as {epoch?:unknown;captured_at?:unknown;time_err_ms?:unknown};
@@ -584,14 +612,31 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       return input;
     },
     recordingAt: captureMs => evidence?.at(captureMs) ?? null,
+    recordedPickPrecedes(plan,pickStep,goStep,carryAt,reachAt) {
+      const pick=owner?.receivedPick;
+      if (!owner || !pick || !evidence || !videoRun() || current?.kind!=="go" || current.id!==plan || current.step!==goStep ||
+        pick.plan!==plan || pick.step!==pickStep || carryAt>=reachAt ||
+        evidence.runAt(carryAt)!==owner.run || evidence.runAt(reachAt)!==owner.run) return false;
+      const carry=evidence.at(carryAt), reach=evidence.at(reachAt);
+      return !!carry && !!reach && carry.ref===reach.ref && pick.offsetMs<carry.offsetMs && carry.offsetMs<reach.offsetMs;
+    },
     ready,
     reply(text, grade) {
       for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
     },
     command(msg) {
       if (msg.type === "command" && opts.videoExecution && !videoRun()) return;
+      if (owner && msg.type==="command" && msg.kind==="pick" &&
+        (current?.kind!=="pick" || current.id!==msg.id || current.step!==msg.step)) {
+        delete owner.receivedPick;
+        delete owner.sentPick;
+      }
       if (msg.type === "command") current = msg;
       else if (msg.id === undefined || msg.id === current?.id) current = null;
+      if (owner?.sentPick && owner.sentPick.plan!==current?.id) {
+        delete owner.sentPick;
+        delete owner.receivedPick;
+      }
       for (const ws of wss.clients) if (ok(ws)) {
         if (msg.type === "command") sendCommand(ws, msg, msg.speak);
         else reply(ws, msg);

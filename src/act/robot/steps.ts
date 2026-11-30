@@ -9,9 +9,10 @@ import type { Facet, WorldEye, WorldObject, WorldView } from "../../contract/wor
 import type { LookSpot } from "../../observe/index.js";
 import { AGAIN_TEXT, APPROVAL_TEXT, CAUTION_TEXT, EXEC_TEXT, SAY_TEXT, TOP_TEXT, VISION_TEXT } from "../labels.js";
 import { roomAt } from "../../layout/index.js";
+import { STALE_DEFAULT_MS } from "../check.js";
 import { OBJECT_NAME, PLACE_UNKNOWN, STATE_TEXT, onSurface } from "../../world/labels.js";
 import { ConditionWatch, TOP_CONFIRM, type Condition, type ConditionContext } from "../../world/index.js";
-import { NEAR_M } from "../../world/vocab.js";
+import { FRESH_MS, NEAR_M } from "../../world/vocab.js";
 import { HUMAN_KINDS, selfStopWait, type AgentStep, type ToolResult } from "../../agent/index.js";
 import { clearsAway, followedId, sureValue, taskOf, type Placed } from "../tasks.js";
 import { CONTENTS_HOLD } from "./contents.js";
@@ -323,6 +324,10 @@ export class Steps extends Part {
     // 따라가는 컵이 새 id로 이어졌으면 따르기 창도 옮긴다
     if (step.kind === "do") this.window(r, windowOf(step));
     const world = this.o.state.view();
+    if (this.picturedSinkArrival(r,step,next,world)) {
+      this.advance(r);
+      return true;
+    }
     // 끄기 do 단계는 그 가전 추적이 풀려도(확인된 꺼짐) 끝난다. 저절로 꺼지는 가전의 꺼짐 기다리기는 그것으로만 넘긴다(끝 조건을 보지 않는다)
     const self = selfStopWait(step, this.o.appliances.handDevices?.() ?? []) !== null;
     const nav=this.walk(r,step,world);
@@ -342,6 +347,26 @@ export class Steps extends Part {
       this.core.robot.commands.show(r.sent);
     }
     return false;
+  }
+
+  private picturedSinkArrival(r:Run, step:AgentStep, next:AgentStep | undefined, world:WorldView):boolean {
+    const manual=r.decision.manualCup, pick=r.plan.steps[r.at-1], photo=world.household_photo;
+    const reach=photo?.held_cup_over_basin;
+    if (!photo || !reach || photo.proof || r.asking || manual?.selection!=="carry_cup" || manual.inspectOnly) return false;
+    if (r.plan.task!==r.decision.action || !clearsAway(taskOf(r.plan.task),"cup")) return false;
+    if (step.kind!=="go" || step.target!==reach.surface || !step.until || !("phone_near" in step.until) ||
+      step.until.phone_near!==step.target || step.until.within_m!==undefined) return false;
+    if (next?.kind!=="place" || next.target!==step.target || pick?.kind!=="pick" || !pick.object || pick.target!==pick.object ||
+      next.object!==pick.object || !r.carried.has(pick.object)) return false;
+    const target=followedId(world,r.alias.get(pick.object) ?? pick.object);
+    const now=this.clock.now();
+    const eye=this.conditionView(world).eye;
+    if (eye && now-eye.at_ms<=FRESH_MS) return false;
+    if (reach.cup!==target || followedId(world,manual.target)!==target || photo.at_ms<r.stepAt || photo.at_ms!==world.frame_ms ||
+      photo.at_ms>now || now-photo.at_ms>(this.o.staleMs ?? STALE_DEFAULT_MS)) return false;
+    const held=world.objects.find(o=>o.id===target && o.cls==="cup" && o.status==="present" && o.last_seen_ms===photo.at_ms)?.facts.place;
+    return held?.value==="in_hand" && held.at_ms===photo.at_ms &&
+      this.o.phone.recordedPickPrecedes?.(r.plan.view.id,pick.id,step.id,reach.carry_ms,photo.at_ms)===true;
   }
 
   /** 컵 안 보기 단계 한 걸음(tick·World State 변화마다): 단계를 띄운 뒤(stepAt) 그 컵 안을 내려다본 VLM 프레임 쌍이 모이면(topReady) 위에서 보기를 부탁하고,

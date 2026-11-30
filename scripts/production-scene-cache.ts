@@ -179,6 +179,7 @@ export async function prepareProductionScenes(file: string, root: string, env: N
               drinking:!!h?.cup_drinking, supportedWithPerson:!!h?.cup_on_dining_table && h.people.length===1,
               departure:motion?.action==="leave", reuse:!!motion && motion.action!=="leave", pouring:!!h?.cup_pouring,
               departureSip:motion?.action==="leave" ? shown.find(p=>p.offsetMs===motion.drinking_ms) : undefined,
+              carrying:h?.cup_handling?.by==="camera_holder" && h.cup_handling.action==="carry",
             });
             lastScene = offsetMs;
           }
