@@ -8,10 +8,25 @@
   flex: 1 0 auto;
   flex-flow: column nowrap;
   align-items: stretch;
-  gap: 0;
+  justify-content: space-between;
+  gap: .8rem;
 }
 
-.monitor-node-bus > .grid { grid-auto-rows: 1fr; }
+.monitor-bus-history {
+  display: grid;
+  grid-template-columns: minmax(7.75rem, .85fr) 1.25fr;
+  align-items: baseline;
+  gap: .65rem;
+  overflow-wrap: anywhere;
+}
+
+.monitor-bus-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem 1rem;
+}
+
+.monitor-bus-roles dt { margin-bottom: .25rem; }
 
 .monitor-thought {
   --portrait-width: clamp(86px, 25.4cqi, 152px);
@@ -57,6 +72,7 @@
 
 @container system-monitor (max-width: 320px) {
   .monitor-thought dl { grid-template-columns: minmax(0,1fr); }
+  .monitor-bus-history, .monitor-bus-roles { grid-template-columns: minmax(0,1fr); }
 }
 
 .monitor-mascot-figure img {

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
+import { NodeBus } from "../../src/dashboard/MonitorPane";
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
 import { deliveriesThrough, filmSegment, historyAt, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
 import { useManualSession } from "../../src/dashboard/use-manual-session";
@@ -17,6 +18,29 @@ const entry = { seq:1, atMs:1000, versions:{fsm:1,policy:0}, runtime:initial.run
 const current: ManualSnapshot = {...initial,seq:1,versions:entry.versions,entries:[entry],fsm:{states:["watching","watch_ended"],edges:[]}};
 const received: StoredNodeDelivery = { id:2, event:"node_delivery",session:"resident",seq:1,from:"act",to:"devices",
   topic:"/device/command",issued_ms:1000,received_ms:1001,message:"TV 끄기 요청",command_id:"one",status:"requested" };
+
+it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온 시점부터 표시한다", () => {
+  const ack = {...received, id:3, from:"devices", to:"act", topic:"/device/result", status:"unknown",
+    disposition:"recording_received", message:"가전 명령 결과"};
+  const directive = {...received, id:1, from:"manager", to:"act", topic:"/manager/directive", task_id:"active-task", message:"TV 끄기"};
+  const unresolved = {...received, id:4, to:"manager", topic:"/act/directive_result", task_id:"active-task", status:"unknown", message:"실행 지시 결과"};
+  const off = {...received, id:5, from:"devices", to:"brain", topic:"/device/changes",
+    status:"observed", device_id:"tv_living", power:"off" as const, message:"tv_living 꺼짐"};
+  const events = [directive, received, ack, unresolved];
+  const view = render(<NodeBus events={events} />);
+  expect(view.container.querySelector("[data-bus-message]")).toHaveTextContent("TV 끄기 · 실행 결과 미확인");
+  expect(screen.getAllByRole("listitem").map(row => row.textContent)).toEqual([
+    "act → devicesTV 끄기 요청", "devices → actTV 끄기 요청 수신",
+  ]);
+  expect(screen.queryByText("TV 꺼짐 관찰")).toBeNull();
+  view.rerender(<NodeBus events={[...events, off]} />);
+  expect(view.container.querySelector("[data-bus-message]")).toHaveTextContent("TV 꺼짐 관찰");
+  expect(view.container.querySelector("[data-bus-route]")).toHaveTextContent("devices → brain");
+  view.rerender(<NodeBus events={[]} />);
+  expect(screen.getByText("수신 기록 없음")).toBeInTheDocument();
+  expect(screen.queryByText("TV 꺼짐 관찰")).toBeNull();
+});
+
 function Screen() {
   const session=useManualSession(true,0);
   return session.latest ? <ManualSessionPane session={session}/> : null;

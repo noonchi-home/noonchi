@@ -6,6 +6,7 @@ export const WORDS = {
     statesLabel: "현재 상태", activeNodes: "활성 노드", decisionBasis: "판단 근거", observation: "최근 관찰", checkNext: "확인할 점", waitingPerson: "활동 확인 중",
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus", groups: ["현장 입출력", "관찰·상황", "판단·목표", "실행"],
+    currentDelivery: "최근 수신", previousDeliveries: "직전 전달", nodeRoles: "역할별 노드",
     decision: "현재 판단", task: "작업 진행", idle: "대기", noTask: "진행 중인 작업 없음",
     details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
     previous: "이전", next: "다음", play: "재생", pause: "일시정지", live: "현재로", loading: "기록을 읽는 중",

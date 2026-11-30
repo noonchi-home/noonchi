@@ -3,9 +3,8 @@ import { Fragment, type ReactNode } from "react";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { Button } from "../components/ui/button";
 import { Item, ItemContent, ItemTitle } from "../components/ui/item";
-import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { Status, StatusIndicator } from "../components/ui/status";
-import { lastWhere } from "./manual-timeline";
+import { Status } from "../components/ui/status";
+import { busGroups, busMessage, recentBusActivity } from "./bus-activity";
 import { MonitorMascot } from "./MonitorMascot";
 import { WORDS } from "./words";
 
@@ -27,39 +26,33 @@ export function StatePair({ person, robot, onOpen }: {
   </Item>;
 }
 
-const groups = [["phone", "devices"], ["perception", "world"], ["brain", "goal"], ["manager", "act"]];
-const positions = new Map(groups.flatMap((pair, row) => pair.map((node, col) =>
-  [node, { col, y: 12.5 + row * 25 }] as const)));
-const busLines = "M27 12.5V87.5 " + groups.map((_, row) => `M27 ${12.5 + row * 25}H83`).join(" ");
-
-function deliveryPath(event: StoredNodeDelivery) {
-  const from = positions.get(event.from);
-  const to = positions.get(event.to);
-  if (!from || !to || from === to) return "";
-  const fromEdge = from.col ? 66 : 60;
-  const toEdge = to.col ? 66 : 60;
-  const arrowBase = toEdge + (to.col ? -1.5 : 1.5);
-  return `M${fromEdge} ${from.y} H63 V${to.y} H${toEdge} M${arrowBase} ${to.y - 1.2} L${toEdge} ${to.y} L${arrowBase} ${to.y + 1.2}`;
-}
-
 export function NodeBus({ events }: { events: readonly StoredNodeDelivery[] }) {
-  const event = lastWhere(events, e => positions.has(e.from) && positions.has(e.to));
+  const recent = recentBusActivity(events);
+  const current = recent.at(-1);
+  const earlier = recent.slice(0, -1);
   return <Item asChild variant="monitor" aria-label={W.bus} className="monitor-node-bus">
     <section>
-      <header className="flex items-center justify-between gap-2"><h2>{W.bus}</h2>
-        <Status variant="brand" size="legend"><StatusIndicator />{W.activeNodes}</Status></header>
-      <div className="relative my-2 grid flex-1">
-        <LineDrawSvg path={busLines} tone="bus" stretch width={100} height={100} strokeWidth={1} className="pointer-events-none absolute inset-0 h-full w-full" />
-        {event && <LineDrawSvg path={deliveryPath(event)} tone="delivery" stretch width={100} height={100} strokeWidth={1.75} className="pointer-events-none absolute inset-0 h-full w-full" />}
-        {groups.map((pair, row) => <div key={pair[0]} className="relative grid min-h-[clamp(2.65rem,6vh,4rem)] grid-cols-[26%_4%_30%_6%_32%] items-center">
-          <small>{W.groups[row]}</small>{pair.map((node, col) => <Status key={node} data-bus-node={node}
-            className={col ? "col-start-5" : "col-start-3"} size="node"
-            variant={node === event?.from || node === event?.to ? "delivery" : "default"}>{node}</Status>)}</div>)}
-      </div>
-      <Item variant="signal" size="sm" className="block">
-        {event && <small data-bus-route>{event.from} → {event.to}</small>}
-        <p data-bus-message>{event?.message ?? W.noDelivery}</p>
+      <h2>{W.bus}</h2>
+      <Item asChild variant="signal" size="sm" className="grid gap-1">
+        <div><small>{W.currentDelivery}</small>
+          <strong data-bus-message>{current ? busMessage(current, events) : W.noDelivery}</strong>
+          {current && <span data-bus-route>{current.from} → {current.to}</span>}
+        </div>
       </Item>
+      {earlier.length > 0 && <div className="grid gap-1.5">
+        <h3>{W.previousDeliveries}</h3>
+        <ol className="grid gap-1.5">{earlier.map(e => <li key={e.id} className="monitor-bus-history">
+          <small>{e.from} → {e.to}</small><span>{busMessage(e, events)}</span>
+        </li>)}</ol>
+      </div>}
+      <div className="grid gap-2">
+        <h3>{W.nodeRoles}</h3>
+        <dl className="monitor-bus-roles">{busGroups.map((pair, row) => <div key={pair[0]}>
+          <dt><small>{W.groups[row]}</small></dt>
+          <dd className="grid grid-cols-2 gap-1">{pair.map(node => <Status key={node} data-bus-node={node}
+            size="node" variant={node === current?.from || node === current?.to ? "delivery" : "default"}>{node}</Status>)}</dd>
+        </div>)}</dl>
+      </div>
     </section>
   </Item>;
 }
