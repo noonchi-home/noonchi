@@ -35,7 +35,7 @@ function replayChanges(reflection: ManualReflection) {
     ...(["earlyCleanup","missedHelp","unnecessaryMoves","unnecessaryQuestions","duplicates"] as const).map(
       (k,i):[string,number,number] => [W.cost[i]!, baseline.scores[k], chosen.scores[k]]),
   ];
-  return changed.flatMap(([name, a, b]) => a === undefined || b === undefined || a === b ? [] : [`${name} · ${a}건 → ${b}건`]);
+  return changed.flatMap(([name, a, b]) => a === undefined || b === undefined || a === b ? [] : [`${name} · 변경 전 ${a}건, 변경 후 ${b}건`]);
 }
 
 function VersionCard({ snapshot, before, previous, policyChanged }: { snapshot: ManualSnapshot; before: boolean; previous: ManualSnapshot; policyChanged: boolean }) {
