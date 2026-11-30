@@ -14,6 +14,16 @@ const frameAt = (id: string, capturedAtMs: number, jpeg: Buffer): EngineFrame =>
 type Part = { type: string; text?: string; image_url?: { url: string } };
 
 describe("VLM 장면 분석", () => {
+  it("rejects a sink release for the same cup still supported on the table", () => {
+    const objects=["v1","v2"].map((id,i)=>({id,det:"d"+(i+1),cls:"cup",box:{x:.1+.4*i,y:.4,w:.2,h:.22}}));
+    const report=(target:string)=>JSON.stringify({scene:"kitchen",summary:"",objects,
+      observations:[{object_id:"d1",state:"on_table"},{object_id:"v2",state:"in_sink"}],
+      household:{seats:"clear",people:[],dining_food:"no",cup_on_dining_table:"v1",
+        cup_handling:{cup:target,by:"previous_carrier",action:"place_in_sink"}}});
+    const ids=new Set(["d1","d2"]);
+    for(const id of ["v1","d1"]) expect(()=>parseScene(report(id),ids)).toThrow("same cup");
+    expect(parseScene(report("v2"),ids).household?.cup_handling?.cup).toBe("v2");
+  });
   it("스키마 밖 상태는 거절하고 모르는 번호는 버린다", () => {
     expect(() => parseScene('{"scene":"k","observations":[{"object_id":"d1","state":"dirty"}],"summary":"s"}', new Set(["d1"]))).toThrow();
     expect(parseScene('{"scene":"k","observations":[{"object_id":"d9","state":"empty"}],"summary":"s"}', new Set(["d1"])).observations).toEqual([]);
