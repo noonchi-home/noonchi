@@ -162,7 +162,17 @@ export class ManualLearning {
         ...(typeof execution === "string" ? {videoRun:execution} : execution ? {live:true} : {}) });
     });
   }
-  reflect(requestId: string, expectedSeq: number, now: number): ManualEntry {
+  replayBoundary(boundary: NonNullable<ManualEntry["replayBoundary"]>, atMs: number): ManualEntry {
+    return this.transaction(() => {
+      const key = "offline-frame:" + JSON.stringify([boundary.evidence.ref, boundary.edge]);
+      const prior = this.existing(key);
+      if (prior) return prior;
+      const last = this.current();
+      return this.save(key, {seq:last.seq+1, atMs, versions:last.versions,
+        runtime:boundary.edge === "first" ? idle() : last.runtime, replayBoundary:boundary});
+    });
+  }
+  reflect(requestId: string, expectedSeq: number, now: number, evidenceSeqs?: ReadonlySet<number>): ManualEntry {
     return this.transaction(() => {
       const key = "reflect:" + requestId;
       const duplicate = this.existing(key);
@@ -182,11 +192,12 @@ export class ManualLearning {
         return last;
       }
       if (expectedSeq !== old.seq) throw new StaleManualCursor("새 관찰이 들어왔습니다. 지금 시점을 다시 확인하세요.");
-      const proposal = propose(old.entries, old.versions, old.fsm, old.policy);
+      const reviewed = evidenceSeqs ? old.entries.filter(e => evidenceSeqs.has(e.seq)) : old.entries;
+      const proposal = propose(reviewed, old.versions, old.fsm, old.policy);
       const versions = { fsm: this.revision("fsm", old.versions.fsm, old.fsm, proposal.fsm), policy: this.revision("policy", old.versions.policy, old.policy, proposal.policy) };
       const reflection: ManualReflection = { before: old.versions, after: versions, evidence: proposal.evidence, reason: proposal.reason,
         comparisons: proposal.comparisons, independentValidation: proposal.independentValidation,
-        evaluation: "offline_replay", executionEntries: old.entries.filter(e => !!e.receipt).map(e => e.seq), reviewedEvidence: proposal.reviewedEvidence };
+        evaluation: "offline_replay", executionEntries: reviewed.filter(e => !!e.receipt).map(e => e.seq), reviewedEvidence: proposal.reviewedEvidence };
       return this.save(key, { seq: old.seq+1, atMs: now, versions, runtime: this.atRevision(old.runtime, proposal.fsm), reflection });
     });
   }

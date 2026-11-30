@@ -100,6 +100,8 @@ export class TwinEngine {
   private sent: MapCamera | null = null;
   private anim: { from: MapCamera; to: MapCamera; t0: number; ms: number } | null = null;
   private last = 0;
+  private archiveTime:number|undefined;
+  archiveMoving=false;
   private renders = 0;
   private disposed = false;
 
@@ -175,7 +177,14 @@ export class TwinEngine {
     this.info = { raised: shown.raised, actions: shown.actions, materials: { ...materials }, merged };
     const entries = new Map(data.objects.map((e) => [e.id, e]));
     this.layout = new LayoutOps(this, { entry: (id) => entries.get(id) });
-    this.loop = new RenderLoop((now) => this.draw(now));
+    this.loop = new RenderLoop((now) => this.draw(this.archiveTime ?? now) && this.archiveTime === undefined);
+  }
+
+  setArchiveTime(now:number|undefined):void {
+    if (this.disposed || now === this.archiveTime) return;
+    if (this.archiveTime === undefined || now === undefined) this.last=0;
+    this.archiveTime=now;
+    this.loop.request();
   }
 
   /** 지도 카메라를 c로 ms 동안 옮긴다(0이면 바로). 움직이는 중에 다시 부르면 지금 자리에서 이어 간다. */
@@ -185,7 +194,7 @@ export class TwinEngine {
     if (ms > 0) {
       const goal = this.anim?.to ?? this.cur;
       if (goal.cx === to.cx && goal.cy === to.cy && goal.scale === to.scale) return;
-      this.anim = { from: this.cur, to, t0: performance.now(), ms };
+      this.anim = { from: this.cur, to, t0: this.archiveTime ?? performance.now(), ms };
     } else { this.anim = null; this.cur = to; }
     this.loop.request();
   }
@@ -307,6 +316,7 @@ export class TwinEngine {
       for (const cb of this.views) cb({ ...this.cur });
     }
     const more = moving || walking || this.states.spinning();
+    this.archiveMoving=more;
     if (!more) this.last = 0;
     return more;
   }

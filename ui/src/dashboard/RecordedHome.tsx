@@ -74,6 +74,16 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
   const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine);
   const reducedMotion = useReducedMotionNow();
+  useLayoutEffect(() => {
+    if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);
+  },[engine,session.exportTime]);
+  const exporting=session.exportTime !== undefined;
+  useEffect(() => {
+    if (!exporting || !engine) return;
+    const inspect=(e:Event) => { (e as CustomEvent<{moving:boolean}>).detail.moving=engine.archiveMoving; };
+    window.addEventListener("noonchi-archive-motion",inspect);
+    return () => window.removeEventListener("noonchi-archive-motion",inspect);
+  },[exporting,engine]);
   const camera = frame?.camera;
   useEffect(() => {
     engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null);
@@ -91,7 +101,7 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   return <section aria-label="집 평면도" className="flex h-full min-h-0 flex-col">
     <div ref={area} className="relative min-h-0 flex-1 overflow-hidden">
       {matching && projection && cam && <>
-        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} moveMs={reducedMotion || !session.playing ? 0 : CAMERA_MS} onEngine={setEngine}/>}
+        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} moveMs={reducedMotion || (!session.playing && session.exportTime === undefined) ? 0 : CAMERA_MS} onEngine={setEngine}/>}
         {!engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}

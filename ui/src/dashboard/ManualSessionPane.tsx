@@ -81,7 +81,8 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   const [dialog, setDialog] = useState<"person" | "robot" | null>(null);
   const snapshot = session.shown;
   const robot = lastWhere(session.stateDeliveries, e => e.robot_state !== undefined)?.robot_state;
-  const observation = snapshot && lastWhere(snapshot.entries, e => !!e.observation)?.observation;
+  const archiveStart = session.point.archiveStartSeq ?? 0;
+  const observation = snapshot && lastWhere(snapshot.entries, e => e.seq >= archiveStart && !!e.observation)?.observation;
   const decision = snapshot?.runtime.decision;
   const facts: [string, string][] = [];
   if (decision?.reason) facts.push([W.decisionBasis, decision.reason]);
