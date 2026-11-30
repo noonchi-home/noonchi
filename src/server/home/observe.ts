@@ -188,6 +188,10 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
     manualLearning: () => !!core.manual,
+    cameraScreenOffAt: change => {
+      const fact=observedPower(change);
+      if (fact?.power==="off" && (fact.source==="video" || fact.source==="camera") && powerEvidence(fact,liveRef,cameraAt)) return fact.observed;
+    },
     manualCameraSource: at => {
       const evidence = cameraAt(at)?.evidence;
       return evidence ? core.phone?.videoRun(evidence) ?? evidence.ref : undefined;

@@ -89,6 +89,25 @@ describe("viewer evidence and learned authority", () => {
     ]);
   });
 
+  it("requires fresh watching after the registered screen goes dark", () => {
+    const send=vi.fn(), feed=new TvEvidencePublisher(send);
+    const sample=(signal:"watching"|"viewing_area_empty", at:number, since:number|null=null)=>feed.sample("tv",signal,at,since,1,"movie");
+    sample("watching",100);
+    feed.screenOff("tv",200,"movie");
+    sample("watching",150);
+    sample("viewing_area_empty",240,210);
+    sample("watching",270);
+    feed.screenOff("tv",260,"movie");
+    feed.screenOff("tv",280,"other");
+    sample("watching",290);
+    feed.screenOff("tv",300,"movie");
+    sample("watching",310);
+    sample("viewing_area_empty",400,340);
+    expect(send.mock.calls.map(([e])=>[e.signal,e.observed_ms])).toEqual([
+      ["watching",100],["viewing_area_empty",240],["watching",270],["watching",310],["viewer_left",340],["viewing_area_empty",400],
+    ]);
+  });
+
   function house(learned:boolean, power:"on"|"off"="on", source:"device"|"simulated"="device") {
     type Observation = Parameters<LiveTvLearning["observe"]>[0];
     const inputs:Observation[] = [];
