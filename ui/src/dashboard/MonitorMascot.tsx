@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NOD_MS } from "./phone-acknowledgements";
 import "./monitor-mascot.css";
 
-const image = `${import.meta.env.BASE_URL}brand/mascot@1x.webp`;
+const image = `${import.meta.env.BASE_URL}brand/mascot-large.webp`;
 
 interface Props { receipt?: number; active?: boolean; archiveAge?: number }
 
@@ -21,12 +21,13 @@ export function MonitorMascot({ receipt, active = false, archiveAge }: Props) {
     return () => window.clearTimeout(timer);
   }, [pulse]);
   const animate = archiveAge !== undefined || (active && pulse !== undefined);
-  return <div data-monitor-mascot aria-hidden="true" className="monitor-mascot-space">
+  return <div data-monitor-mascot aria-hidden="true" className="monitor-mascot-portrait">
     <span key={pulse ?? 0} className={"monitor-mascot-figure" + (animate ? " monitor-mascot-nod" : "")}
-      style={animate ? {animationDuration: NOD_MS + "ms", animationDelay: archiveAge === undefined ? undefined : -archiveAge + "ms",
-        animationPlayState: archiveAge === undefined ? undefined : "paused"} : undefined}>
-      <img src={image} alt="" width={206} height={360} draggable={false} />
-      <img src={image} alt="" width={206} height={360} draggable={false} className="monitor-mascot-logo" />
+      style={{ animationDuration: NOD_MS + "ms",
+        animationDelay: archiveAge === undefined ? undefined : -archiveAge + "ms",
+        animationPlayState: archiveAge === undefined ? undefined : "paused" }}>
+      <img src={image} alt="" width={618} height={1080} draggable={false} />
+      <img src={image} alt="" width={618} height={1080} draggable={false} className="monitor-mascot-logo" />
     </span>
   </div>;
 }

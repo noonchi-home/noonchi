@@ -6,6 +6,7 @@ import { Item, ItemContent, ItemTitle } from "../components/ui/item";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { Status, StatusIndicator } from "../components/ui/status";
 import { lastWhere } from "./manual-timeline";
+import { MonitorMascot } from "./MonitorMascot";
 import { WORDS } from "./words";
 
 const W = WORDS.manual;
@@ -43,14 +44,14 @@ function deliveryPath(event: StoredNodeDelivery) {
 
 export function NodeBus({ events }: { events: readonly StoredNodeDelivery[] }) {
   const event = lastWhere(events, e => positions.has(e.from) && positions.has(e.to));
-  return <Item asChild variant="monitor" aria-label={W.bus} className="block">
+  return <Item asChild variant="monitor" aria-label={W.bus} className="monitor-node-bus">
     <section>
       <header className="flex items-center justify-between gap-2"><h2>{W.bus}</h2>
         <Status variant="brand" size="legend"><StatusIndicator />{W.activeNodes}</Status></header>
-      <div className="relative my-2 grid">
+      <div className="relative my-2 grid flex-1">
         <LineDrawSvg path={busLines} tone="bus" stretch width={100} height={100} strokeWidth={1} className="pointer-events-none absolute inset-0 h-full w-full" />
         {event && <LineDrawSvg path={deliveryPath(event)} tone="delivery" stretch width={100} height={100} strokeWidth={1.75} className="pointer-events-none absolute inset-0 h-full w-full" />}
-        {groups.map((pair, row) => <div key={pair[0]} className="relative grid h-[clamp(2.65rem,6vh,4rem)] grid-cols-[26%_4%_30%_6%_32%] items-center">
+        {groups.map((pair, row) => <div key={pair[0]} className="relative grid min-h-[clamp(2.65rem,6vh,4rem)] grid-cols-[26%_4%_30%_6%_32%] items-center">
           <small>{W.groups[row]}</small>{pair.map((node, col) => <Status key={node} data-bus-node={node}
             className={col ? "col-start-5" : "col-start-3"} size="node"
             variant={node === event?.from || node === event?.to ? "delivery" : "default"}>{node}</Status>)}</div>)}
@@ -63,13 +64,18 @@ export function NodeBus({ events }: { events: readonly StoredNodeDelivery[] }) {
   </Item>;
 }
 
-export function DecisionCard({ action, facts }: { action: string; facts: ReadonlyArray<readonly [string, ReactNode]> }) {
-  return <Item asChild variant="verdict" size="decision" aria-label={W.decision}>
-    <section><ItemContent className="grid gap-2">
-      <h2>{W.decision}</h2><ItemTitle>{action}</ItemTitle>
-      {facts.length > 0 && <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1">
-        {facts.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
-      </dl>}
-    </ItemContent></section>
+export function DecisionCard({ action, facts, mascot = <MonitorMascot /> }: {
+  action: string; facts: ReadonlyArray<readonly [string, ReactNode]>; mascot?: ReactNode;
+}) {
+  return <Item asChild variant="verdict" size="decision" aria-label={W.decision} className="monitor-thought">
+    <section>
+      <ItemContent className="grid min-w-0 gap-2">
+        <h2>{W.decision}</h2><ItemTitle>{action}</ItemTitle>
+        {facts.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1">
+          {facts.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
+        </dl>}
+      </ItemContent>
+      {mascot}
+    </section>
   </Item>;
 }
