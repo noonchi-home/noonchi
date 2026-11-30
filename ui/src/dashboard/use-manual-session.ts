@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { api } from "../lib/api";
@@ -19,10 +19,6 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const clock = useRef<{offset:number; started:number|null}>({offset:0,started:null});
   const videoClock = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
-  const busy = useRef(false);
-  const request = useRef<{ session: string; seq: number; id: string } | null>(null);
-  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -60,7 +56,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     }
     if (enabled) void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [enabled, connection, refresh]);
+  }, [enabled, connection]);
   const session = latest?.session;
   const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events), [latest, events]);
   const pinned = take && take.session === session && take.film === film ? take.segment : undefined;
@@ -144,20 +140,6 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     else if (seekKey !== null) clock.current.offset=point.timeMs??0;
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
-  const reflect = useCallback(async () => {
-    if (!latest || !live || busy.current) return;
-    busy.current = true; setSending(true); setError("");
-    if (request.current?.session !== latest.session || request.current.seq !== latest.seq) {
-      const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8,"0")).join("");
-      request.current = { session: latest.session, seq: latest.seq, id };
-    }
-    try {
-      const r = await api(BASE + "/reflect", { requestId: request.current.id, expectedSeq: latest.seq });
-      if (!r.ok) throw new Error();
-      setRefresh(n => n + 1);
-    } catch { setError(WORDS.manual.reflectError); }
-    finally { busy.current = false; setSending(false); }
-  }, [latest, live]);
-  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, index, count: points.length, live, playing, sending, error,
-    reflect, seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
+  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, index, count: points.length, live, playing, error,
+    seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }
