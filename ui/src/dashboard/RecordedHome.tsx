@@ -12,6 +12,7 @@ import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 
 export interface RecordedLayout {
   home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
+  source?: string;
 }
 const zero = {top:6, right:16, bottom:6, left:16};
 
@@ -23,6 +24,8 @@ function entityPoint(entity: RecordedLocation, layout: RecordedLayout, engine?: 
   if ("zone" in spot) {
     const zone = layout.zones.find(z => z.id === spot.zone);
     if (!zone?.polygon.length) return null;
+    const mark = zone.recorded_positions?.find(p => p.source === layout.source);
+    if (mark) return planToPixel(projection, mark.position, mark.height_m);
     const polygon = zone.polygon;
     if (engine) {
       const seats = [...layout.index.objects].filter(([id,o]) => evidenceSurface(o.type) === "seat" &&

@@ -16,6 +16,7 @@ export interface Zone {
   name: string;
   room: string;
   polygon: Vec2[];
+  recorded_positions?: { source: string; position: Vec2; height_m: number }[];
 }
 export interface SurfaceFront {
   surface_id: string;
