@@ -277,7 +277,7 @@ it("과거 관찰은 원본 SHA와 그 장의 재생 시각으로 찾는다", ()
   expect(points[3]!.segment).not.toBe(points[1]!.segment);
 });
 
-it("명시적으로 누른 한 번만 반성을 요청한다", async () => {
+it("실시간 모니터는 상태를 읽고 자기반성 버튼을 표시하지 않는다", async () => {
   const writes:unknown[]=[];
   const fetcher=vi.fn(async (url:string, init?:RequestInit) => {
     if (init?.method === "POST") writes.push(JSON.parse(String(init.body)));
@@ -285,14 +285,12 @@ it("명시적으로 누른 한 번만 반성을 요청한다", async () => {
   });
   vi.stubGlobal("fetch",fetcher);
   render(<Screen/>);
-  const reflect = await screen.findByRole("button",{name:"자기반성하기"});
-  expect(writes).toEqual([]);
+  await screen.findByRole("button",{name:/사용자 상태/});
+  expect(screen.queryByRole("button",{name:"자기반성하기"})).toBeNull();
   for (const name of ["phone","devices","perception","world","brain","goal","manager","act"]) {
     expect(screen.getAllByText(name)).toHaveLength(1);
   }
-  fireEvent.click(reflect);
-  await waitFor(()=>expect(writes).toHaveLength(1));
-  expect(writes[0]).toMatchObject({expectedSeq:0,requestId:expect.any(String)});
+  expect(writes).toEqual([]);
 });
 
 it("요청과 결과는 수신 순서로만 나타나며 초기 시점에는 메시지가 없다", () => {
