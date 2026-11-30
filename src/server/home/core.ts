@@ -120,6 +120,7 @@ export class HomeCore {
   /** 하루 마치기 중(판단·습관 방문을 멈춘다). */
   finishing = false;
   tvWatch?: import("../../goal/index.js").TvWatch;
+  picturedViewer?: import("../../goal/tv-evidence.js").PicturedViewingPosition;
   tvPower?: import("./tv-power-wire.js").TvPowerWire;
   tvPowerActor?: (device: string) => "resident" | "unknown";
   manualTv?: import("./manual-tv.js").ManualTv;

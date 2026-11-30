@@ -10,7 +10,7 @@ import { goalRoutes } from "./node.js";
 import { RoomWatch, cupCarried, type CheckingVisit } from "./room-watch.js";
 import type { GoalTriggers, TriggerFacts } from "./triggers.js";
 import { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
-import { manualViewer, TvEvidencePublisher } from "./tv-evidence.js";
+import { manualViewer, PicturedViewingPosition, TvEvidencePublisher } from "./tv-evidence.js";
 import { HabitWatch } from "./habit-watch.js";
 import { TvHabitWatch } from "./tv-habit.js";
 import type { TvHabitEvent } from "../contract/tv-habit.js";
@@ -19,7 +19,7 @@ import type { HelpRoutine } from "../brain/index.js";
 
 type AfterRev = Parameters<NonNullable<Parameters<typeof startWorldMirror>[0]["routes"]>>[1];
 
-export interface GoalNode { mirror: WorldMirror; out: Outbox; rooms: RoomWatch; tv: TvWatch; habits: HabitWatch }
+export interface GoalNode { mirror: WorldMirror; out: Outbox; rooms: RoomWatch; tv: TvWatch; habits: HabitWatch; picturedViewer:PicturedViewingPosition }
 
 /** 목표 노드를 준비한다(구독까지, 시작은 띄우는 곳이 모든 노드를 준비한 뒤). */
 export async function startGoalNode(o: {
@@ -63,6 +63,7 @@ export async function startGoalNode(o: {
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
   const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: () => !!o.manualLearning?.() || o.learning(), note: o.onTvOffer });
   const tvEvidence = new TvEvidencePublisher(e => out?.push("/goal/tv_evidence", e));
+  const picturedViewer=new PicturedViewingPosition();
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
   let habitView: WorldView | null = null;
   const tvHabit = new TvHabitWatch(o.home, (e) => { if (habitView) o.onTvHabit(e, habitView); });
@@ -73,8 +74,19 @@ export async function startGoalNode(o: {
     routes: (node, afterRev) => {
       const goalOut = out = goalRoutes(node, o.clock, o.triggers, rooms, tv, habits);
       node.on("/world/tv_watching", e => {
-        if (o.manualLearning?.() && o.viewers().includes(e.device_id))
-          tvEvidence.sample(e.device_id, "watching", e.observed_ms, null, e.rev, o.manualCameraSource?.(e.observed_ms));
+        if (!o.manualLearning?.() || !o.viewers().includes(e.device_id)) return;
+        const source=o.manualCameraSource?.(e.observed_ms);
+        if (source) picturedViewer.watching(e.device_id,e.observed_ms,source);
+        tvEvidence.sample(e.device_id, "watching", e.observed_ms, null, e.rev, source);
+      });
+      node.on("/world/viewing_position", e=>{
+        if (!o.manualLearning?.() || !o.viewers().includes(e.device)) return;
+        const source=o.manualCameraSource?.(e.observed_ms);
+        if (!source) return;
+        const since=picturedViewer.sample(e,source);
+        if (since!==null) tvEvidence.sample(e.device,"viewing_area_empty",e.observed_ms,since,e.rev,source);
+        else if (e.reading==="other_person_present" || e.reading==="watching")
+          tvEvidence.sample(e.device,"viewer_present",e.observed_ms,null,e.rev,source);
       });
       o.routes?.(node, afterRev, goalOut);
       // 조건 사실을 새로 매기고 TV 규칙을 돌린다. 새 집 사진마다는 이것만 돈다(사용자 찾기·목표 갱신은 250ms 타이머와 새 rev에)
@@ -118,5 +130,5 @@ export async function startGoalNode(o: {
       });
     },
   });
-  return { mirror, out: out!, rooms, tv, habits };
+  return { mirror, out: out!, rooms, tv, habits, picturedViewer };
 }

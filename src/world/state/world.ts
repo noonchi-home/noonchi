@@ -137,7 +137,7 @@ export class WorldState {
   /** answeredMs: 이 답을 넣는 때(집 상태 노드 시계). 집 사진에 answered_ms로 싣는다. */
   applyScene(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: Map<string, string>, look?: SceneLook, fromMs = capturedAtMs, answeredMs?: number, onWatching?: (device: string) => void, sourceStream?: string): WorldChange[] {
     if(capturedAtMs<this.sceneAt) this.tableContinuityBreakAt=Math.max(this.tableContinuityBreakAt,capturedAtMs);
-    const watching = this.noteHousehold(frameId, capturedAtMs, scene, look, false, answeredMs, ids);
+    const watching = this.noteHousehold(frameId, capturedAtMs, scene, look, false, answeredMs, ids, !!sourceStream);
     if (watching) onWatching?.(watching);
     this.noteSurfaces(capturedAtMs, look);
     const back = this.revertGone(capturedAtMs, scene, look);
@@ -407,17 +407,18 @@ export class WorldState {
     }
   }
 
-  private noteHousehold(id: string, at: number, scene?: SceneObservation, look?: SceneLook, capped = false, answeredMs?: number, ids?: Map<string,string>) {
+  private noteHousehold(id: string, at: number, scene?: SceneObservation, look?: SceneLook, capped = false, answeredMs?: number, ids?: Map<string,string>, originalPhoto=false) {
     const answered = answeredMs === undefined ? {} : { answered_ms: answeredMs };
     const h = scene?.household;
     const old = this.householdPhoto;
-    const match = look?.fresh && h?.people.length === 1 && look.person_ids?.length === 1 && h.people[0]!.id === look.person_ids[0] ? h.people[0] : null;
+    const personIds=look?.fresh ? look.person_ids : originalPhoto && ids ? [...ids].filter(([,v])=>v===PERSON).map(([k])=>k) : undefined;
+    const match = h?.people.length === 1 && personIds?.length === 1 && h.people[0]!.id === personIds[0] ? h.people[0] : null;
     const states = match && scene ? scene.observations.filter(o => o.object_id === match.id).map(o => o.state) : [];
     const postures = new Set(states.filter(s => s === "sitting" || s === "standing" || s === "lying"));
     const seated = postures.size === 1 && !states.includes("not_visible") ? postures.has("sitting") : null;
     const activities = new Set(states.filter(s => s !== "not_visible" && s !== INSIDE_VISIBLE && STATES[s].facet === "activity"));
     const watching = match?.id != null && match.attention === "toward_tv" && ids?.get(match.id) === PERSON && this.core.crowdAt !== at
-      && seated && activities.size === 1 && activities.has("watching_tv") ? this.core.sight.litTv(id, scene!) : undefined;
+      && seated && activities.size === 1 && activities.has("watching_tv") ? this.core.sight.litTv(id, scene!, !look?.fresh) : undefined;
     if (at <= this.sceneAt) {
       // A late interruption can disprove continuous vacancy without replacing the latest capture.
       if (old && old.id !== id && (old.proof?.person_count === 0 || old.cap_from_ms !== undefined)) {
@@ -431,7 +432,7 @@ export class WorldState {
     // Carry the previous capture across one capacity skip, even if a STATE subscriber misses that update.
     if (capped && old?.proof && old.id !== id) photo.cap_from_ms = old.at_ms;
     this.householdPhoto = photo;
-    if (!h || !look?.fresh || !look.person_ids || old?.id === id) return;
+    if (!h || !look?.fresh || !look.person_ids || old?.id === id) return watching;
     if (old?.proof === null && old.cap_from_ms !== undefined) photo.cap_from_ms = old.cap_from_ms;
     const det = match && look.dets?.find(d => d.id === match.id);
     const position = det && this.core.people.feet(look.view, det.box, look);

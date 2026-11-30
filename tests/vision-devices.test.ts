@@ -187,6 +187,27 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
   const oneViewer: HouseholdObservation = {
     seats:"clear", dining_food:"unknown", people:[{id:"d2",attention:"toward_tv"}], remote_off_tv:"d1",
   };
+  it("원본 사진의 등록 TV와 같은 감지 상자가 있어야 폰 자세 없는 촬영에서도 시청으로 기록한다",()=>{
+    const {world}=apartment();
+    const screen=det("tv",boxAt(0,0,160,90));
+    const person=det("person",[18,H-170,60,170]);
+    const scene:SceneObservation={scene:"room",summary:"",household:oneViewer,observations:[
+      {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"sitting"},{object_id:"d2",state:"watching_tv"}]};
+    let seq=0;
+    function observed(device:string,box:Detection["box"],original:boolean) {
+      const f={...frame(++seq,aim(EYE,[0,1,0]),EYE),view:null,eye:null,
+        verified_source_image:original?"source-1":undefined,registered_panel:{device,box}};
+      const {ids}=world.applyDetections(f,[screen,person]);
+      const watched:string[]=[];
+      world.applyScene(f.id,f.capturedAtMs,scene,ids,undefined,f.capturedAtMs,f.capturedAtMs,
+        d=>watched.push(d),f.verified_source_image);
+      return watched;
+    }
+    expect(observed("tv_living",screen.box,true)).toEqual(["tv_living"]);
+    expect(observed("tv_living",person.box,true)).toEqual([]);
+    expect(observed("not_registered_here",screen.box,true)).toEqual([]);
+    expect(observed("tv_living",screen.box,false)).toEqual([]);
+  });
   it("다음 촬영이 처리된 뒤 도착한 시청도 World에서 Goal로 전달하고 최신 빈자리 사진은 되감지 않는다", async () => {
     const {world, editor} = apartment();
     const view = aim(EYE, editor.center("tv_living")!.position);

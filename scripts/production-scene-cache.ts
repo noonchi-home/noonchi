@@ -4,11 +4,12 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writ
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { EngineFrame } from "../src/contract/observe.js";
+import type { EngineFrame, RegisteredPanel } from "../src/contract/observe.js";
 import { createInference } from "../src/infer/inference.js";
 import { createDetector, detectorSpec, loadObserveConfig, vlmStepMs } from "../src/observe/pipeline.js";
 import type { RecordedSceneFrame, RecordingSceneSource } from "../src/observe/recorded-scenes.js";
 import { analyzeScene } from "../src/observe/scene.js";
+import { readRegisteredPanels } from "./registered-panels.js";
 import { accepts } from "../src/world/index.js";
 import { readFootageCoverage, readFootageResults, runFootageBatches } from "./footage-batches.js";
 import { loadFootageAnalysis } from "./footage-fsm.js";
@@ -36,11 +37,26 @@ function checked(path: string, digest: string) {
   return bytes;
 }
 
+function picturedTv(frame: RecordedSceneFrame, panel: RegisteredPanel, power: "screen_on" | "screen_off") {
+  if (!frame.scene) return;
+  const detections = frame.detection.detections.filter(accepts);
+  if (detections.filter(d => d.label === "tv").length !== 1) return;
+  const tv = detections.findIndex(d => d.label === "tv" && d.box.every((v, i) => v === panel.box[i]));
+  if (tv < 0) return;
+  const id = "d" + (tv + 1);
+  const states = frame.scene.observations.filter(o => o.object_id === id).map(o => o.state);
+  if (states.includes(power) && !states.includes(power === "screen_on" ? "screen_off" : "screen_on") &&
+    !states.includes("not_visible")) return id;
+}
+
 /** Only committed complete caches for a SHA-addressed film can serve the recording phone. */
 export class ProductionSceneCache implements RecordingSceneSource {
   private readonly loaded = new Map<string, Map<number, Packet>>();
   private readonly received = new Map<string, number[]>();
-  constructor(private readonly root: string) {}
+  private readonly panelAt?: ReturnType<typeof readRegisteredPanels>;
+  constructor(private readonly root: string, registration?: {file:string;home:string;viewerFile?:string;remoteFile?:string}) {
+    if (registration) this.panelAt=readRegisteredPanels(registration.file,registration.home,registration.viewerFile,registration.remoteFile);
+  }
   private directory(clip: string) { return join(this.root, clip.slice(0, -4)); }
   has(clip: string) {
     return /^[a-f0-9]{64}\.mp4$/.test(clip) && existsSync(join(this.directory(clip), "footage.sqlite"));
@@ -75,14 +91,34 @@ export class ProductionSceneCache implements RecordingSceneSource {
     }));
     return JSON.stringify({ clip, frames });
   }
-  match(clip: string, offsetMs: number, jpegSha: string): RecordedSceneFrame | undefined {
-    const p = this.frames(clip).get(offsetMs);
-    if (!p || p.jpegSha !== jpegSha) return;
+  private readPacket(clip: string, p: Packet): RecordedSceneFrame {
     const result: RecordedSceneFrame = JSON.parse(checked(join(this.directory(clip), "packets", p.index + ".json"), p.dataSha).toString());
-    assert.equal(result.offsetMs, offsetMs);
+    assert.equal(result.offsetMs, p.offsetMs);
+    return result;
+  }
+  match(clip: string, offsetMs: number, jpegSha: string): RecordedSceneFrame | undefined {
+    const frames = this.frames(clip);
+    const p = frames.get(offsetMs);
+    if (!p || p.jpegSha !== jpegSha) return;
+    const result = this.readPacket(clip, p);
     const receipts = this.received.get(clip) ?? [];
+    const registration=this.panelAt?.(clip,offsetMs,jpegSha,receipts,ms=>this.frames(clip).get(ms)?.jpegSha);
+    result.registeredPanel=registration?.registeredPanel;
+    result.viewingPosition=registration?.viewingPosition;
+    const operation = registration?.remoteOperation;
+    const household = result.scene?.household;
+    if (operation && household && result.registeredPanel && household.people.length === 1 &&
+        household.people[0]?.id === operation.person && household.people[0].attention === "toward_tv" &&
+        (!household.remote_off_tv || household.remote_off_tv === operation.tv) &&
+        picturedTv(result, result.registeredPanel, "screen_off") === operation.tv) {
+      const people = result.detection.detections.filter(accepts)
+        .flatMap((det, i) => det.label === "person" ? ["d" + (i + 1)] : []);
+      if (people.length === 1 && people[0] === operation.person && operation.precedingPanels.some(photo =>
+          picturedTv(this.readPacket(clip, frames.get(photo.offsetMs)!), photo.panel, "screen_on"))) {
+        household.remote_off_tv = operation.tv;
+      }
+    }
     if (result.sceneInputs !== undefined) {
-      const frames = this.frames(clip);
       const inputs = result.sceneInputs;
       assert.ok(result.scene && Array.isArray(inputs) && inputs.at(-1)?.offsetMs === offsetMs);
       let previous = -1;

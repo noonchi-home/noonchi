@@ -421,7 +421,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         const fact=viewerAt(core.goalFacts,job.target_id,now());
         const latest=view().household_photo;
         if (core.manual) {
-          const empty = manualViewer(fact, latest, now(), core.goalFacts?.photoValidUntil) === "viewing_area_empty";
+          const empty = manualViewer(fact, latest, now(), core.goalFacts?.photoValidUntil) === "viewing_area_empty" ||
+            (!view().person.visible && core.picturedViewer?.vacant(job.target_id,core.phone?.videoRun(),now())===true);
           return !!core.phone?.acceptsManualActions() && !!core.manualTv?.permits(job, empty);
         }
         // 근거가 지금 것이어야 한다: VLM 사진이면 가장 새 집 사진, YOLO 프레임이면 지금 World State에도 시청 자리에서 사용자를 못 본 구간이 이어진다
