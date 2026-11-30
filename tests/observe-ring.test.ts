@@ -26,6 +26,38 @@ describe("프레임 고리", () => {
     expect(r.dropped).toBe(1);
     expect(r.get("b")).toBeUndefined();
   });
+  it("컵을 들고 개수대로 간 사람의 손동작은 현재·다음 요청 모두 원래 시간 범위의 사진으로 본다", () => {
+    const times = [40_603, 42_665, 44_572, 46_606, 47_093, 47_619, 48_091, 48_662, 49_585, 50_561];
+    const anchors = new Set([0, 1, 2, 3, 7, 9]);
+    const frames = times.map((at, i) => ({...frame(String(i), at), vlm:anchors.has(i)}));
+    const r = new FrameRing();
+    const cup = {carried:(f:EngineFrame) => f === frames[2], atSink:(f:EngineFrame) => f === frames[7]};
+    for (const f of frames) r.push(f);
+    const picked = (index:number) => r.window(frames[index]!,5,9_000,cup).map(f => f.capturedAtMs);
+    expect(picked(7)).toEqual(times.slice(0,8));
+    expect(picked(9)).toEqual([...times.slice(1,8),times[9]]);
+    expect(r.window(frames[9]!,5,9_000,{...cup,carried:() => false}).map(f => f.id)).toEqual(["1","2","3","7","9"]);
+  });
+  it("손동작 후보에서 붙잡은 사진과 같은 사진을 제외하고 연결 변경·되감기에서 창을 새로 시작한다", () => {
+    const r = new FrameRing();
+    const put = (i:number, vlm:boolean, body=String(i), stream="a", offsetMs=i, held=false) => {
+      const f = {...frame(String(i),i*500,body),vlm};
+      r.push(f,{stream,offsetMs,...(held ? {resendAfterMs:0} : {})});
+      return f;
+    };
+    const first = put(0,true);
+    put(1,false,"still","a",1,true);
+    put(2,false,"same"); put(3,false,"same");
+    const sink = put(4,true);
+    const cue = {carried:(f:EngineFrame) => f===first,atSink:(f:EngineFrame) => f===sink};
+    expect(r.window(sink,5,9_000,cue).map(f=>f.id)).toEqual(["0","2","4"]);
+    const held = put(5,true,"still-frame","a",5,true);
+    expect(r.window(held,5,9_000,cue).map(f=>f.id)).toEqual(["0","4","5"]);
+    const restart = put(6,true,"still-frame","b",10);
+    expect(r.window(restart,5,9_000,cue)).toEqual([restart]);
+    const rewind = put(7,true,"still-frame","b",0);
+    expect(r.window(rewind,5,9_000,cue)).toEqual([rewind]);
+  });
   it("가장 새 프레임보다 20초 넘게 앞선 프레임은 넣지 않고 stale", () => {
     const r = new FrameRing();
     r.push(frame("a", 30_000));

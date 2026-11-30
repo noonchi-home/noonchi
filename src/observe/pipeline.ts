@@ -47,7 +47,7 @@ export interface ObserveConfig {
   detectQueueMax: number;
   /** 메모리 고리 길이(ms). */
   keepMs: number;
-  /** VLM 한 번에 보내는 최근 VLM 프레임 수(그 프레임 포함, 없으면 VLM_WINDOW_DEFAULT). 창 시간은 이 수 × VLM 프레임 간격. */
+  /** 장면 창의 기준 사진 수(현재 포함, 기본 VLM_WINDOW_DEFAULT). 컵을 개수대에 놓는 구간은 창 안의 중간 사진을 최대 3장 더 보낸다. */
   vlmWindowFrames?: number;
   /** 시작 로그에 남길 설정 경고(옛 뜻으로 읽은 값). 시험이 손으로 만든 설정에는 없다. */
   warnings?: string[];
@@ -208,6 +208,7 @@ export class ObservationPipeline {
   /** VLM 프레임의 YOLO 감지(번호·종류·상자, 엔진 프레임 픽셀): VLM이 det를 비워 답한 물건을 상자 겹침으로 잇는다(linkDets). */
   private readonly detsOf = new Map<string, SceneDetection[]>();
   private readonly frameBoxes = new WeakMap<EngineFrame, Pick<Detection, "label" | "box">[]>();
+  private readonly cupCarried = new WeakSet<EngineFrame>();
   /** 대시보드로 보낸 마지막 seen의 촬영 시각: 그보다 옛 사진의 감지는 보내지 않는다(미니맵이 과거로 돌아가지 않게). */
   private seenAt = Number.NEGATIVE_INFINITY;
   private readonly queue: EngineFrame[] = [];
@@ -257,6 +258,7 @@ export class ObservationPipeline {
         const dets = this.detsOf.get(r.frameId) ?? [];
         this.detsOf.delete(r.frameId);
         const f = this.ring.get(r.frameId);
+        if (f && r.scene?.household?.cup_handling?.action === "carry") this.cupCarried.add(f);
         // 그 사진을 찍은 때의 카메라·폰 눈(답이 온 때가 아니다)
         // 그 사진의 YOLO 감지(바닥 점 포함): 그 감지와 이어진 VLM 물건은 자리를 감지 바닥 점으로 낸다
         const look = f?.view ? { view: f.view, width: f.width, height: f.height, eye: f.eye ? f.eye.position : null, dets: dets.map(({ id, box, foot }) => ({ id, box, ...(foot ? { foot } : {}) })),
@@ -280,7 +282,13 @@ export class ObservationPipeline {
 
   /** 장면 VLM: 그 프레임까지 최근 장들을 보내고, 가장 옛 장의 촬영 시각을 답이 올 때까지 둔다(spanOf). */
   private async analyzeWindow(f: EngineFrame, d: SceneDetection[], signal: AbortSignal, count: number) {
-    const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config));
+    const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config), {
+      carried: frame => this.cupCarried.has(frame),
+      atSink: frame => {
+        const boxes = this.frameBoxes.get(frame);
+        return !!boxes?.some(d => d.label === "person") && boxes.some(d => d.label === "sink");
+      },
+    });
     this.spanOf.set(f.id, frames[0]?.capturedAtMs ?? f.capturedAtMs);
     const [result] = await Promise.all([measuredTrace(this.o.trace, "vlm", {}, signal,
       () => analyzeScene(this.o.vlm, frames, d, signal), sceneTrace), this.photoChecks.get(f)]);
@@ -294,7 +302,7 @@ export class ObservationPipeline {
     return r;
   }
 
-  onEngine(jpeg: Buffer, header: FrameHeader, eye: EyeEvent | null, view: CameraView | null, receivedAtMs: number): void {
+  onEngine(jpeg: Buffer, header: FrameHeader, eye: EyeEvent | null, view: CameraView | null, receivedAtMs: number, connection?: number): void {
     if (this.closed) return;
     this.o.onFrame?.();
     const t = captureTime({ receivedAtMs, capturedAt: header.captured_at, timeErrMs: header.time_err_ms });
@@ -308,7 +316,11 @@ export class ObservationPipeline {
     const gap = this.vlmGap();
     const heldDue = gap !== undefined && this.lastVlmAt !== null && t.atMs - this.lastVlmAt >= gap;
     // 영상 모드: held
-    const pushed = this.ring.push(frame, header.held ? { resendAfterMs: heldDue ? 0 : gap ?? vlmStepMs(this.o.config) } : {});
+    const pushed = this.ring.push(frame, {
+      stream: JSON.stringify([connection, header.epoch, header.media?.clip, t.source]),
+      offsetMs: header.media?.offsetMs,
+      ...(header.held ? { resendAfterMs: heldDue ? 0 : gap ?? vlmStepMs(this.o.config) } : {}),
+    });
     if (pushed === "duplicate") return;
     this.frames++;
     if (pushed === "stale") {
