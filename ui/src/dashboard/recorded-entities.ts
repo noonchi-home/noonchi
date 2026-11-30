@@ -9,6 +9,7 @@ export type RecordedSpot = { object: string } | { zone: "dining_seat" | "sofa_wa
 export type RecordedEntity = {
   id: "tv" | "seat" | "resident" | "detection" | "robot" | "cup" | "cup-last-place" | `object-${string}`;
   label: string;
+  actorLabel?: string;
   spot: RecordedSpot;
 };
 export type RecordedLocation = Pick<RecordedEntity, "id" | "spot">;
@@ -26,7 +27,8 @@ function placeOf(signal: ManualObservation["signal"]): RecordedSpot | undefined 
 export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entries"|"seq">, events: readonly StoredNodeDelivery[],
   film: FilmClock | null | undefined, frameEvents: readonly StoredNodeDelivery[] = events, television?: string | null) {
   const ref = film?.url.match(/\/([a-f0-9]{64})\.mp4$/)?.[1];
-  const latest = lastWhere(snapshot.entries, e => e.seq <= snapshot.seq && !!e.observation)?.observation;
+  const lastEntry = lastWhere(snapshot.entries, e => e.seq <= snapshot.seq && !!e.observation);
+  const latest = lastEntry?.observation;
   const observations: ManualObservation[] = [];
   let earlierThan = Infinity;
   for (let i = snapshot.entries.length - 1; i >= 0; i--) {
@@ -34,11 +36,13 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
     if (entry.seq > snapshot.seq) continue;
     const o = entry.observation;
     if (!o) continue;
-    if (o.scene !== latest?.scene || (ref && (refOf(o.evidence.ref) !== ref || o.evidence.offsetMs > earlierThan))) break;
+    if (o.scene !== latest?.scene || (lastEntry?.videoRun && entry.videoRun !== lastEntry.videoRun) ||
+        (ref && (refOf(o.evidence.ref) !== ref || (!lastEntry?.videoRun && o.evidence.offsetMs > earlierThan)))) break;
     if (ref) earlierThan = o.evidence.offsetMs;
     if (!film || o.evidence.offsetMs <= Math.round(film.seconds * 1000)) observations.push(o);
   }
   observations.reverse();
+  if (lastEntry?.videoRun) observations.sort((a,b) => a.evidence.offsetMs-b.evidence.offsetMs);
   const sceneStart = observations[0]?.atMs;
   const timeline = events.filter(e => e.session === snapshot.session && e.seq <= snapshot.seq);
   const matched = film ? frameEvents.filter(e => e.session === snapshot.session && !!e.recording && refOf(e.recording.ref) === ref &&
@@ -56,18 +60,32 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
   const resident = lastWhere(observations, o => o.actor === "resident");
   const entities: RecordedEntity[] = [];
   const televisionId = power?.target ?? seat?.target ?? television;
-  const device = lastWhere(timeline,e => e.topic === "/device/changes" && !!e.power && e.device_id === televisionId && !!televisionId &&
-    (!power || (e.device_id === power.target && (e.observed_ms ?? e.received_ms) > power.atMs)) &&
-    (!film || (sceneStart !== undefined && (e.observed_ms ?? e.received_ms) >= sceneStart)));
+  const deviceRows = film ? matched : timeline;
+  const atOrAfter = (e: StoredNodeDelivery, o: ManualObservation) =>
+    e.recording ? refOf(e.recording.ref) === refOf(o.evidence.ref) && e.recording.offsetMs >= o.evidence.offsetMs
+      : (e.observed_ms ?? e.received_ms) >= o.atMs;
+  const device = lastWhere(deviceRows,e => e.topic === "/device/changes" && !!e.power && e.device_id === televisionId && !!televisionId &&
+    (!power || atOrAfter(e, power)) && (!!film || sceneStart === undefined || (e.observed_ms ?? e.received_ms) >= sceneStart));
   const tv = device?.device_id && device.power ? {id:device.device_id,value:device.power}
     : power ? {id:power.target,value:power.signal === "tv_on" ? "on" as const : "off" as const} : null;
-  if (tv) entities.push({id:"tv",label:"TV "+W.power[tv.value],spot:{object:tv.id}});
+  if (tv) {
+    const sameChange = !device || (device.recording && power &&
+      refOf(device.recording.ref) === refOf(power.evidence.ref) && device.recording.offsetMs === power.evidence.offsetMs);
+    const actor = sameChange && power?.target === tv.id && (power.signal === "tv_on") === (tv.value === "on")
+      ? power.actor : undefined;
+    const actorLabel = actor === "resident" || actor === "agent"
+      ? (actor === "resident" ? "사용자가 " : "로봇이 ") + (tv.value === "off" ? "끔" : "켬") : undefined;
+    entities.push({id:"tv",label:"TV "+W.power[tv.value],spot:{object:tv.id},...(actorLabel && {actorLabel})});
+  }
   const residentSpot = resident && (!seat || resident.atMs > seat.atMs) ? placeOf(resident.signal) : undefined;
   if (seat) {
-    const watching = seat.signal === "watching";
+    const ended = seat.signal === "watching" && (observations.some(o => o.target === seat.target && o.signal === "tv_off" &&
+      refOf(o.evidence.ref) === refOf(seat.evidence.ref) && o.evidence.offsetMs >= seat.evidence.offsetMs) ||
+      deviceRows.some(e => e.topic === "/device/changes" && e.device_id === seat.target && e.power === "off" && atOrAfter(e, seat)));
+    const watching = seat.signal === "watching" && !ended;
     const occupied = watching || seat.signal === "viewer_present";
     const id = occupied && seat.actor === "resident" ? "resident" : "seat";
-    const label = occupied ? (watching ? "TV 시청 중" : "시청 자리에 사람 있음")
+    const label = ended ? "시청 종료 · 자리 미확인" : occupied ? (watching ? "TV 시청 중" : "시청 자리에 사람 있음")
       : seat.signal === "viewer_left" ? "시청 자리에서 떠남" : "빈 시청 자리";
     if (id !== "resident" || !residentSpot) entities.push({id,label,spot:{zone:"sofa_watch"}});
   }

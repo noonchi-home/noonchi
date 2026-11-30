@@ -66,6 +66,7 @@ describe("TV power command on the node bus", () => {
     const [perception,world,act,devices,goal]=nodes;
     world!.on("/perception/scene",()=>{});
     goal!.on("/world/tv_watching",()=>{});
+    goal!.on("/device/changes",()=>{});
     devices!.on("/device/command",()=>{});
     try {
       for (const n of nodes) {await n.prepare();n.start();}
@@ -90,6 +91,12 @@ describe("TV power command on the node bus", () => {
       expect(recorded).toHaveLength(1);
       expect(recorded[0]).toMatchObject({from:"world",to:"goal",device_id:"tv",received_ms:9000,
         observed_ms:1000,recording:{ref,offsetMs:8900},message:"사용자가 TV를 시청함"});
+      const at = new Date(1000).toISOString();
+      await devices!.publish("/device/changes",{id:"tv",state:{id:"tv",online:true,twin:{power:"off"},matter:{},updatedAt:at,
+        vision:{at,applied:true,twin:{power:"off"},evidence:{power:{seenAt:1000,explicit:true}}}},note:{source:"video"}});
+      await settle(raw,nodes);
+      expect(deliveries(db,"resident","house",{seq:0,afterId:recorded[0]!.id,limit:20})).toEqual([
+        expect.objectContaining({topic:"/device/changes",power:"off",observed_ms:1000,recording:{ref,offsetMs:8900}})]);
     } finally {for(const n of nodes) await n.stop();await raw.close();db.close();}
   });
 
