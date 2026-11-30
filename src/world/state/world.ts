@@ -137,7 +137,30 @@ export class WorldState {
     const linked = this.core.scene.link(frameId, capturedAtMs, scene, ids, look);
     this.core.placeDups();
     for (const [k, v] of ids) { const o = this.core.objects.get(v); if (o?.status === "gone" && o.followed) ids.set(k, o.followed.id); }
-    return [...back, ...linked, ...this.core.vlm.applyScene(frameId, capturedAtMs, scene, ids, fromMs)];
+    const facts = this.core.vlm.applyScene(frameId, capturedAtMs, scene, ids, fromMs);
+    this.noteDrinkingCup(frameId, capturedAtMs, scene, ids, look);
+    return [...back, ...linked, ...facts];
+  }
+
+  private noteDrinkingCup(frameId: string, at: number, scene: SceneObservation, ids: ReadonlyMap<string,string>, look?: SceneLook) {
+    const photo = this.householdPhoto;
+    const person = scene.household?.people[0]?.id;
+    if (!person || photo?.id !== frameId || photo.at_ms !== at || photo.proof?.person_count !== 1 || this.core.crowdAt === at
+      || look?.person_ids?.[0] !== person || ids.get(person) !== PERSON) return;
+    const activity = this.core.person.facts.activity;
+    if (activity?.at_ms !== at || activity.certainty !== "confirmed" || activity.value !== "drinking") return;
+    if (scene.observations.some(o => ids.get(o.object_id) === PERSON &&
+      (o.state === "not_visible" || (o.state !== "drinking" && o.state !== INSIDE_VISIBLE && STATES[o.state].facet === "activity")))) return;
+    const held = new Set(scene.observations.filter(o => o.state === "in_hand").map(o => ids.get(o.object_id)));
+    if (held.size !== 1) return;
+    const [id] = held;
+    const cup = id && this.core.objects.get(id);
+    if (!cup || cup.cls !== "cup" || !cup.confirmed || cup.status !== "present" || cup.lastSeen !== at) return;
+    const states = scene.observations.filter(o => ids.get(o.object_id) === id).map(o => o.state);
+    if (!states.includes("drinking") || states.includes("not_visible")) return;
+    if (states.some(s => s !== "in_hand" && s !== "drinking" && s !== "not_visible" && s !== INSIDE_VISIBLE &&
+        (STATES[s].facet === "place" || STATES[s].facet === "activity"))) return;
+    photo.proof.drinking_cup = cup.id;
   }
 
   /** 빠른 떠남(objects.ts, YOLO만으로 정한 안 보임) 뒤에 찍힌 전체 사진의 VLM 답에 사람이 있으면 그 전 사람 상태로 되돌린다.

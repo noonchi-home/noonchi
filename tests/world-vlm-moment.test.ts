@@ -129,6 +129,27 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
     expect(w.view(12000).objects[0]?.facts.contents).toMatchObject({ value: "has_contents", certainty: "confirmed" });
   });
 
+  it.each(["same cup","conflicting place","second held object","second person"] as const)(
+    "컵에 붙은 음수와 손에 있음이 한 사진의 단독 사용자·컵으로 확인될 때만 역사 관찰로 낸다 %s", mode => {
+      const w = filled();
+      const person = det("person",0.95,[50,30,80,240]);
+      w.applyDetections(engineFrame("p",9000),[person]);
+      const start = w.applyDetections(engineFrame("first",10000),[person]);
+      w.applyScene("first",10000,scene([["d1","drinking"]]),start.ids,look);
+      const last = w.applyDetections(engineFrame("last",12000),[person]);
+      const end = scene([["v1","drinking"],["v1","in_hand"]]);
+      end.household = {people:[{id:"d1",attention:"unknown"}],seats:"unknown",dining_food:"unknown"};
+      if (mode === "conflicting place") end.observations.push({object_id:"v1",state:"on_table"});
+      if (mode === "second person") end.household.people.push({id:"d3",attention:"unknown"});
+      if (mode === "second held object") {
+        end.objects!.push({...CUP,id:"v2",cls:"bottle",box:{x:0.04,y:0.3,w:0.05,h:0.1}});
+        end.observations.push({object_id:"v2",state:"in_hand"});
+      }
+      w.applyScene("last",12000,end,last.ids,{...look,fresh:true,person_ids:["d1"]});
+      expect(w.householdNow()?.proof?.drinking_cup).toBe(mode === "same cup" ? "cup_1" : undefined);
+      expect(w.view(12000).objects[0]!.facts.place?.value).not.toBe("in_hand");
+    });
+
   it("이은 물건이 없는 번호의 마심은 사건이 아니다", () => {
     const w = filled();
     expect(again(answer(w, 10000, [["v9", "drank"]]))).toEqual([]);

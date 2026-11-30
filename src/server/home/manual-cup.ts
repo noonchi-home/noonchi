@@ -79,7 +79,8 @@ export class ManualCupFeed {
         ? cups.find(o => o.id === world.person.holding[0] &&
         o.last_seen_ms === activity.at_ms && o.facts.place?.at_ms === activity.at_ms &&
         o.facts.place.closer_ms !== activity.at_ms && o.facts.place.value === "in_hand") : undefined;
-      drinking = heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
+      const drinkingCup = photo?.at_ms === activity.at_ms ? cups.find(o => o.id === photo.proof?.drinking_cup) : undefined;
+      drinking = drinkingCup?.id ?? heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
     }
     const previous = manual.latest().runtime.cup;
     if (previous && (!this.source || previous.scene === this.source) && followedId(world, previous.id) === drinking) drinking = previous.id;
