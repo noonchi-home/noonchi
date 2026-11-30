@@ -167,7 +167,7 @@ export class SceneFacts extends Part {
   }
 
   /** VLM 놓인 곳 답을 트윈 면으로 바꾼다: 손에 있음·싱크대 안·식기 건조대 안·냉장고 안은 VLM 말 그대로, 그 밖(면 위·바닥)은 물건 자리 아래 트윈 면이 있으면 그 면의 놓인 곳. */
-  twinPlace(obj: Obj, value: string): string {
+  twinPlace(obj: Obj, value: StateKey): StateKey {
     if (value === "in_hand" || !obj.surface) return value;
     const s = this.o.surfaces().find((x) => x.id === obj.surface);
     if (!s) return value;
@@ -257,14 +257,14 @@ export class SceneFacts extends Part {
       // 손에 있음으로 보인 적이 있는 물건(내려놓기 때 옮긴 컵이라는 근거, WorldState.mergeAtPlace)
       if (target.kind === "object" && facet === "place" && placed === POSE_HOLD.object) core.objects.get(id)!.heldSeen = true;
       if (target.kind === "person") {
-        if (core.person.visible) changes.push({ kind: "person_state", at_ms: capturedAtMs, subject: PERSON, meaningful: false, text: CHANGE_TEXT.state(OBJECT_NAME.person!, value) });
+        if (core.person.visible) changes.push({ kind: "person_state", at_ms: capturedAtMs, subject: PERSON, state: value, meaningful: false, text: CHANGE_TEXT.state(OBJECT_NAME.person!, value) });
       } else if (target.kind === "fixture") {
         const fix = core.fixtures.get(id)!;
-        changes.push({ kind: "fixture", at_ms: capturedAtMs, subject: id, meaningful: true, text: CHANGE_TEXT.state(fixtureName(fix.cls, fix.id, fix.roomLabel), value) });
+        changes.push({ kind: "fixture", at_ms: capturedAtMs, subject: id, state: value, meaningful: true, text: CHANGE_TEXT.state(fixtureName(fix.cls, fix.id, fix.roomLabel), value) });
       } else {
         const obj = core.objects.get(id)!;
         // 변화 줄도 넣은 값으로(Codex 40407aa 3: 사실은 「식탁 위」인데 줄은 「선반 위」)
-        if (obj.confirmed && obj.status !== "gone") changes.push({ kind: "state", at_ms: capturedAtMs, subject: id, meaningful: true, text: CHANGE_TEXT.state(core.name(obj), placed as StateKey) });
+        if (obj.confirmed && obj.status !== "gone") changes.push({ kind: "state", at_ms: capturedAtMs, subject: id, state: placed, meaningful: true, text: CHANGE_TEXT.state(core.name(obj), placed) });
       }
     }
     for (const id of bodies) core.contents.settle(core.objects.get(id)!);

@@ -1,9 +1,10 @@
 import type { AttemptKey, EvidenceRef } from "./assistance.js";
 import type { GoalDrop } from "./goal.js";
-import type { DeviceStateKey } from "./world.js";
+import type { DeviceStateKey, WorldChange } from "./world.js";
 
 export type TraceKind = "AGENT" | "OBSERVATION" | "LLM" | "TOOL" | "EXECUTION" | "GUARDRAIL";
 export type TraceState = "pending" | "done" | "failed" | "cancelled";
+export type TraceObservation = Pick<WorldChange, "kind" | "subject" | "state">;
 
 /** IDs of the production messages that led to a public row. Free-form model and user text have no field here. */
 export interface TraceRefs {
@@ -19,6 +20,7 @@ export interface TraceRefs {
 
 /** Private parameters to resolve against the action registry and this home's verified layout. */
 export interface TraceTarget {
+  observation?: TraceObservation;
   action?: string;
   destination?: string;
   device?: string;
@@ -48,6 +50,7 @@ export interface TraceTarget {
 export type TraceCheck = "same" | "empty" | "free";
 
 export interface TraceRow {
+  observation?: TraceObservation;
   id: string;
   activity_id: string;
   rev: number;

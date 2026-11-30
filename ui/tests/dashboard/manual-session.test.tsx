@@ -29,15 +29,35 @@ it("shows only the newest available trace and updates its four fields on complet
     {id:2,atMs:1234,seq:2,session:"r",row:pending},{id:3,atMs:2503,seq:2,session:"r",row:completed}];
   const at=(ms:number)=>recordedTraceAt(revisions,{key:"test",seq:2,atMs:ms,archiveStartSeq:2},1230);
   const view=render(<SessionAgentTrace rows={at(2502)}/>);
+  expect(screen.getByText("진행 중")).toBeVisible();
   expect(screen.getAllByRole("columnheader").map(c=>c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
   expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","결과 대기 중"]);
   view.rerender(<SessionAgentTrace rows={at(2503)}/>);
+  expect(screen.getByText("완료")).toBeVisible();
   expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","시청 종료"]);
   const next:TraceRow = {...pending, id:"a:2", name:"다음 관찰"};
   view.rerender(<SessionAgentTrace rows={[...at(2503), next]}/>);
   expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","다음 관찰","집 상태 · 습관","결과 대기 중"]);
   view.rerender(<SessionAgentTrace rows={at(1233)}/>);
   expect(screen.getByText("기록된 Agent Trace 없음")).toBeInTheDocument();
+});
+
+it("shows the recorded target, world observation and linked cause for the current row", () => {
+  const cause: TraceRow = {id:"trace-1", activity_id:"activity", rev:1, refs:{}, kind:"LLM", name:"장면 해석",
+    input:"프레임", output:"응답 받음", started_ms:null, ended_ms:null, state:"done"};
+  const row: TraceRow = {...cause, id:"trace-2", kind:"OBSERVATION", name:"물건 상태 변화", input:"대상 관찰",
+    output:"상태 변화 확인", cause_id:cause.id, refs:{object_id:"oven_room"},
+    observation:{kind:"fixture", subject:"oven_room", state:"not_in_use"}};
+  const view=render(<SessionAgentTrace rows={[cause,row]}/>);
+  const details=within(screen.getByLabelText("Trace 상세"));
+  for (const text of ["완료","오븐","World State","꺼져 있음","장면 해석 · 응답 받음"]) expect(details.getByText(text)).toBeVisible();
+  view.rerender(<SessionAgentTrace rows={[{...row, observation:undefined, state:"cancelled", refs:{object_id:"cup_1"}}]}/>);
+  expect(details.getByText("취소")).toBeVisible();
+  expect(details.getByText("컵 1")).toBeVisible();
+  for (const missing of ["관찰값","근거 출처","선행 기록"]) expect(details.queryByText(missing)).toBeNull();
+  view.rerender(<SessionAgentTrace rows={[{...row, observation:undefined, state:"failed", refs:{object_id:"77e12cb0-b164-442f-b288-121c4fdca93d"}}]}/>);
+  expect(details.getByText("실패")).toBeVisible();
+  expect(details.queryByText("대상")).toBeNull();
 });
 
 it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온 시점부터 표시한다", () => {

@@ -6,6 +6,7 @@ import { Item, ItemTitle } from "../components/ui/item";
 import { Status } from "../components/ui/status";
 import { busGroups, busMessage, recentBusActivity } from "./bus-activity";
 import { MonitorMascot } from "./MonitorMascot";
+import { TraceDetails } from "./TraceDetails";
 import type { TraceRow } from "../../../src/contract/trace";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
 import { WORDS } from "./words";
@@ -70,6 +71,7 @@ export function SessionAgentTrace({ rows }: { rows: readonly TraceRow[] }) {
           <td>{row.kind}</td><td>{row.name}</td><td>{row.input || "—"}</td><td>{row.output || "—"}</td>
         </TableRow> : <TableRow><td colSpan={4}>{W.noTrace}</td></TableRow>}</TableBody>
       </Table>
+      {row && <TraceDetails row={row} cause={row.cause_id ? rows.find(item => item.id === row.cause_id) : undefined} />}
     </section>
   </Item>;
 }

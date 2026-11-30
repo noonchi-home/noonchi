@@ -188,8 +188,10 @@ export class TraceJournal implements TracePort {
     // 지켜보기 줄끼리는 원인이 아니다: 앞 관찰 줄에 잇지 않는다.
     const parent = cause_id ?? (refs.evidence?.source === "world_change" ? refs.evidence.originId : undefined)
       ?? (watch ? undefined : this.first(activity_id, refs.request_id)?.id);
+    const observation = target?.observation;
     const row = { id: this.epoch + ":" + ++this.seq, activity_id, rev: 1, ...(parent ? { cause_id: parent } : {}), ...(retained ? { retained } : {}),
       refs, kind, name, input: description.input ?? fallback,
+      ...(observation && id(observation.subject) ? { observation: { kind: observation.kind, subject: observation.subject, state: observation.state } } : {}),
       output: output ? description.output ?? OUTPUT[output] : kind === "EXECUTION" ? "시연자 수행 대기" : "결과 대기 중",
       started_ms, ended_ms, state };
     if (description.output && state === "pending") this.outputDetails.set(row.id, description.output);
