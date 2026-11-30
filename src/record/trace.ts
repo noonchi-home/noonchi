@@ -51,7 +51,7 @@ export const OUTPUT = {
   safety_monitor: "가전 꺼짐 확인 중", safety_device: "가전 안전 조치 필요", safety_cleared: "안전 알림 해제",
   guard_busy: "대상 사용 중", guard_safety: "안전 조치 우선", guard_changed: "근거가 달라져 실행 보류",
   guard_target: "대상 미확인", guard_placed: "대상을 이미 치운 것으로 확인", guard_plan: "계획 조건을 충족하지 못함",
-  device_ack: "가전 응답 확인", approval_needed: "확인 대기",
+  device_ack: "가전 응답 확인", command_received: "명령 수신", approval_needed: "확인 대기",
   person_seen: "사용자 관찰", person_not_seen: "시야에서 사용자 미확인", person_room_changed: "사용자 방 변화 확인", changed: "상태 변화 확인",
   remote_signal_sent: "신호 보냄", remote_key_pressed: "단추 누름 확인",
   viewer_left: "자리 떠남", seat_empty: "비어 있음", screen_on: "화면 켜짐", user_off: "사용자가 끔", user_on: "사용자가 켬",

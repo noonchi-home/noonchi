@@ -85,7 +85,7 @@ export type TraceOutput =
   | "step_done" | "place_done" | "move_done" | "activity_done" | "activity_cancelled" | "activity_failed"
   | "safety_fall" | "safety_monitor" | "safety_device" | "safety_cleared"
   | "guard_busy" | "guard_safety" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
-  | "device_ack" | "approval_needed" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
+  | "device_ack" | "command_received" | "approval_needed" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
   | "remote_signal_sent" | "remote_key_pressed"
   | "viewer_left" | "seat_empty" | "screen_on" | "user_off" | "user_on" | "goal_confirmed" | "guard_checking";
 
