@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { VisionPhoneLine } from "../components/phone-top-line";
-import { DecisionCard, NodeBus, StatePair } from "./MonitorPane";
+import { DecisionCard, NodeBus, SessionAgentTrace, StatePair } from "./MonitorPane";
+import { sessionTrace } from "./session-trace";
+import { decisionDialogue } from "./decision-dialogue";
 import { MonitorMascot } from "./MonitorMascot";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
@@ -85,17 +87,17 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   const archiveStart = session.point.archiveStartSeq ?? 0;
   const observation = snapshot && lastWhere(snapshot.entries, e => e.seq >= archiveStart && !!e.observation)?.observation;
   const decision = snapshot?.runtime.decision;
-  const facts: [string, string][] = [];
-  if (decision?.reason) facts.push([W.decisionBasis, decision.reason]);
-  if (observation) facts.push([W.observation, signalLabel(observation)]);
+  const trace = useMemo(() => sessionTrace(session.points, session.latest?.entries ?? [], session.index, session.seq, session.live),
+    [session.points, session.latest, session.index, session.seq, session.live]);
   const activity = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : null;
-  const personState = [activity, session.space?.seatOccupancy].filter(Boolean).join(" · ") || W.waitingPerson;
+  const personState = activity ?? W.waitingPerson;
   const robotState = robot ? WORDS.system.robot[robot] : snapshot?.seq === 0 ? W.idle : W.waitingRobot;
   return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
+    <SessionAgentTrace groups={trace} />
     <NodeBus events={session.through} />
-    <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts}
+    <DecisionCard lines={decisionDialogue(decision, observation)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
         receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
           session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />

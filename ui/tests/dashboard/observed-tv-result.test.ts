@@ -33,7 +33,7 @@ describe("TV power seen after a command", () => {
   });
 
   it("requires a matching session, device, visible change and independently received video command", () => {
-    const cases = [
+    const cases: StoredNodeDelivery[][] = [
       [on, off], [command, ack, off], [on, command, off], [off, command, ack, { ...off, id: 12 }],
       [on, command, { ...ack, command_id: "other" }, off], [on, command, { ...ack, status: "failed" }, off],
       [on, command, { ...ack, disposition: "already_set" }, off], [on, command, ack, { ...off, device_id: "tv_other" }],

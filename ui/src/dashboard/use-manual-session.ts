@@ -65,7 +65,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         setError(msg => msg === WORDS.manual.unavailable ? "" : msg);
         if (exportClock) return;
       } catch { if (active) setError(WORDS.manual.unavailable); }
-      if (active) timer = setTimeout(poll, 1500);
+      if (active) timer = setTimeout(poll, 1000);
     }
     if (enabled) void poll();
     return () => { active = false; clearTimeout(timer); };
@@ -191,7 +191,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     else if (seekKey !== null) clock.current.offset=point.timeMs??0;
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
-  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, index, count: points.length, live, playing, error,
+  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, points, index, count: points.length, live, playing, error,
     phoneAcknowledgement: acknowledgements[index]?.id,
     archivedNodAge: exportClock ? archivedNodAge(acknowledgements[index], frameMs) : undefined,
     exportTime:exportClock ? frameMs : undefined,

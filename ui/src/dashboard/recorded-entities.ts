@@ -78,7 +78,6 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
     entities.push({id:"tv",label:"TV "+W.power[tv.value],spot:{object:tv.id},...(actorLabel && {actorLabel})});
   }
   const residentSpot = resident && (!seat || resident.atMs > seat.atMs) ? placeOf(resident.signal) : undefined;
-  let seatOccupancy: string | null = null;
   if (seat) {
     const ended = seat.signal === "watching" && (observations.some(o => o.target === seat.target && o.signal === "tv_off" &&
       refOf(o.evidence.ref) === refOf(seat.evidence.ref) && o.evidence.offsetMs >= seat.evidence.offsetMs) ||
@@ -90,7 +89,6 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
       : seat.signal === "viewer_left" ? "시청 자리에서 떠남" : "빈 시청 자리";
     if (id !== "resident" || !residentSpot) {
       entities.push({id,label,spot:{zone:"sofa_watch"}});
-      if (seat.signal === "viewing_area_empty" || seat.signal === "viewer_present") seatOccupancy = label;
     }
   }
   if (residentSpot) entities.push({id:"resident",label:"사용자",spot:residentSpot});
@@ -139,5 +137,5 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
     const person = lastWhere(matched, e => !!e.spatial?.person.visible && !!e.spatial.person.position && !!e.spatial.person.room_label)?.spatial?.person;
     if (person?.position) focus.push({id:"detection",spot:{position:person.position}});
   }
-  return {entities,camera,power:tv,focus,seatOccupancy};
+  return {entities,camera,power:tv,focus};
 }
