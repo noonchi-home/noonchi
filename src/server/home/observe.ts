@@ -188,6 +188,10 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
     manualLearning: () => !!core.manual,
+    manualCameraSource: at => {
+      const evidence = cameraAt(at)?.evidence;
+      return evidence ? core.phone?.videoRun(evidence) ?? evidence.ref : undefined;
+    },
     onTvOffer: (n) => core.trace?.tvOffer(n, core.specOf.get(n.offer.target_id)?.kind),
     home: core.twin.home.id,
     // TV 시청 종료: 기록(「TV 시청 관측」, 밤 반성이 센다)과 Agent Trace 「시청 종료」·「사용자 이동」(저장된 구역·방 이름)

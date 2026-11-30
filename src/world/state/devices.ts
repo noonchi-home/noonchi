@@ -87,6 +87,17 @@ export class DeviceSight extends Part {
     this.links.delete(frameId);
   }
 
+  litTv(frameId: string, scene: SceneObservation): string | undefined {
+    const frame = this.links.get(frameId);
+    if (!frame) return;
+    const screens = [...frame.dets].filter(([, det]) => det.cls === "tv");
+    if (screens.length !== 1) return;
+    const [id, { link }] = screens[0]!;
+    const states = scene.observations.filter(o => o.object_id === id).map(o => o.state);
+    if (states.includes("screen_on") && !states.includes("screen_off") && !states.includes("not_visible"))
+      return link.device ?? undefined;
+  }
+
   /** 그 프레임 VLM 답에서 고른 가전의 값을 읽고, 이어 본 값은 허브에 넘긴다. 실제 상태와 처음 다르면 다름 줄(판단 계기 아님). */
   seeDevices(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: ReadonlyMap<string,string>): WorldChange[] {
     const m = this.links.get(frameId);

@@ -40,7 +40,7 @@ import { inView, type PlaneSurface, type RestSpot } from "../place.js";
 import type { FallConfig } from "../fall.js";
 import { relatedDeviceIds } from "../relations.js";
 import { cameraKindOf } from "../../devices/kinds.js";
-import { FRESH_MS, NEAR_M, POSE_HOLD, sameDrinkware } from "../vocab.js";
+import { FRESH_MS, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, STATES, sameDrinkware } from "../vocab.js";
 import { canRelink } from "../accept.js";
 import { PERSON, WorldCore, type Plan2, type V3 } from "./core.js";
 import { Detections } from "./objects.js";
@@ -300,6 +300,9 @@ export class WorldState {
     const states = scene!.observations.filter(o=>o.object_id===match?.id).map(o=>o.state);
     const postures = new Set(states.filter(s => s === "sitting" || s === "standing" || s === "lying"));
     const seated = postures.size === 1 && !states.includes("not_visible") ? postures.has("sitting") : null;
+    const activities = new Set(states.filter(s => s !== "not_visible" && s !== INSIDE_VISIBLE && STATES[s].facet === "activity"));
+    const watching = match?.id != null && match.attention === "toward_tv" && ids?.get(match.id) === PERSON && this.core.crowdAt !== at
+      && seated && activities.size === 1 && activities.has("watching_tv") ? this.core.sight.litTv(id, scene!) : undefined;
     const fixtures = new Set<string>();
     if (look.localized_position && ids) {
       for (const [det,id] of ids) {
@@ -308,7 +311,7 @@ export class WorldState {
         if(fix && states.length && !states.includes("not_visible")) fixtures.add(fix.cls);
       }
     }
-    photo.proof = {...(look.localized_position ? {localized_position:look.localized_position, localized_fixtures:[...fixtures]} : {}), camera:look.view, seats:h.seats, dining_food:h.dining_food, person_count:Math.max(h.people.length, look.person_ids.length),
+    photo.proof = {...(watching ? {watching_tv:watching} : {}), ...(look.localized_position ? {localized_position:look.localized_position, localized_fixtures:[...fixtures]} : {}), camera:look.view, seats:h.seats, dining_food:h.dining_food, person_count:Math.max(h.people.length, look.person_ids.length),
       person: position && match ? {position, room:this.core.o.roomAt(position)?.id ?? null, seated, attention:match.attention} : null};
   }
 
