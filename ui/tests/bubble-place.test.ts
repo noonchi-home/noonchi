@@ -11,6 +11,16 @@ const hit = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top 
 const inside = (a: Rect, b: Rect) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
 
 describe("말풍선 자리", () => {
+  it("keeps each bubble inside a small panel when its target is two pixels from a corner", () => {
+    const bounds = {left:0,top:0,right:320,bottom:200};
+    const items = [[2,2],[318,2],[2,198],[318,198]].map(([x,y],index) =>
+      ({id:String(index),x:x!,y:y!,scale:1,box:{w:112,h:32}}));
+    const places = placeBubbles(items,bounds,[]);
+    const boxes = items.map(i => bubbleRect(i.x,i.y,i.box,i.scale,places.get(i.id)!));
+    expect(boxes.every(b => inside(b,bounds))).toBe(true);
+    expect(boxes.some((a,i) => boxes.slice(i+1).some(b => hit(a,b)))).toBe(false);
+  });
+
   it("넓은 곳에 하나면 기기 위 가운데", () => {
     const out = placeBubbles([{ id: "a", x: 500, y: 400, scale: 1, box: BOX }], AREA, []);
     expect(out.get("a")).toEqual({ side: "top", align: "center" });

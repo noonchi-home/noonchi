@@ -78,7 +78,8 @@ function Bubble({ s, verb, trace, p, big, place, measure, onSize, evidence, boun
         {box && (
           <TooltipContent
             data-twin-bubble=""
-            ref={content} container={box} side={place.side} align={place.align} alignOffset={place.align === "center" ? 0 : -ALIGN_EDGE} sideOffset={0}
+            ref={content} container={box} side={place.side} align={place.align}
+            alignOffset={place.align === "center" ? 0 : -(place.edge ?? ALIGN_EDGE)} sideOffset={0}
             collisionBoundary={boundary} collisionPadding={4} showArrow tone="twin" size={SIZE} focus={big}
             aria-label={[s.title, action, s.line].filter(Boolean).join(" ")}
             className="pointer-events-none w-max max-w-[min(16rem,var(--radix-tooltip-content-available-width))] break-words motion-reduce:animate-none"
