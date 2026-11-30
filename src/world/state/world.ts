@@ -144,25 +144,30 @@ export class WorldState {
 
   private noteDrinkingCup(frameId: string, at: number, scene: SceneObservation, ids: ReadonlyMap<string,string>, look?: SceneLook) {
     const photo = this.householdPhoto;
+    if (photo?.id !== frameId || photo.at_ms !== at || !photo.proof) return;
+    const relation = scene.household?.cup_drinking;
+    if (relation !== undefined) photo.proof.drinking_cup = null;
     const person = scene.household?.people[0]?.id;
-    if (!person || photo?.id !== frameId || photo.at_ms !== at || photo.proof?.person_count !== 1 || this.core.crowdAt === at
+    if (!person || photo.proof.person_count !== 1 || this.core.crowdAt === at
       || look?.person_ids?.[0] !== person || ids.get(person) !== PERSON) return;
-    const activity = this.core.person.facts.activity;
-    if (activity?.at_ms !== at || activity.value !== "drinking") return;
     if (scene.observations.some(o => ids.get(o.object_id) === PERSON &&
       (o.state === "not_visible" || (o.state !== "drinking" && o.state !== INSIDE_VISIBLE && STATES[o.state].facet === "activity")))) return;
     const held = new Set(scene.observations.filter(o => o.state === "in_hand").map(o => ids.get(o.object_id)));
-    if (held.size !== 1) return;
-    const [id] = held;
+    if (relation === null || held.size > 1) return;
+    const id = relation ? ids.get(relation.cup) : [...held][0];
+    if (relation && (relation.by !== person || (held.size && !held.has(id)) || !scene.objects?.some(o =>
+      o.cls === "cup" && (o.id === relation.cup || o.det === relation.cup)))) return;
     const cup = id && this.core.objects.get(id);
     if (!cup || cup.cls !== "cup" || !cup.confirmed || cup.status !== "present" || cup.lastSeen !== at) return;
     const states = scene.observations.filter(o => ids.get(o.object_id) === id).map(o => o.state);
-    const namedDrinker = scene.observations.some(o => o.object_id === person && o.state === "drinking");
-    const observedSip = namedDrinker && states.includes("drank");
-    // Older reports sometimes attached the person activity to the cup. Require separately confirmed activity for those reports.
-    if ((!observedSip && !(activity.certainty === "confirmed" && states.includes("drinking"))) || states.includes("not_visible")) return;
-    if (states.some(s => s !== "in_hand" && s !== "drinking" && s !== "not_visible" && s !== INSIDE_VISIBLE &&
+    if (states.includes("not_visible") || states.some(s => s !== "in_hand" && s !== "drinking" && s !== "not_visible" && s !== INSIDE_VISIBLE &&
         (STATES[s].facet === "place" || STATES[s].facet === "activity"))) return;
+    if (relation === undefined) {
+      const activity = this.core.person.facts.activity;
+      if (activity?.at_ms !== at || activity.value !== "drinking") return;
+      const namedDrinker = scene.observations.some(o => o.object_id === person && o.state === "drinking");
+      if (!(namedDrinker && states.includes("drank")) && !(activity.certainty === "confirmed" && states.includes("drinking"))) return;
+    }
     photo.proof.drinking_cup = cup.id;
   }
 

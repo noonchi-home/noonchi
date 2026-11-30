@@ -155,6 +155,33 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
       expect(w.view(10_000).household_photo?.proof?.drinking_cup).toBe(mode === "linked" ? "cup_1" : undefined);
     });
 
+  it.each(["named","unconfirmed cup","unknown cup","other hand","on table","two people","null"] as const)(
+    "현재 사진의 사람·컵 음수 관계만 해당 컵의 원본 시각에 기록하고 일반 상태는 유지한다 %s", mode => {
+      const w = mode === "unconfirmed cup" ? ws() : filled(), at = 10_000;
+      const person = det("person",0.95,[50,30,80,240]);
+      w.applyDetections(engineFrame("p",9000),[person]);
+      const {ids} = w.applyDetections(engineFrame("sip",at),[person]);
+      const s = scene(mode === "on table" ? [["v1","on_table"]] : []);
+      s.household = {people:[{id:"d1",attention:"unknown"}],seats:"unknown",dining_food:"unknown",
+        cup_drinking:mode === "null" ? null : {cup:mode === "unknown cup" ? "v3" : "v1",by:mode === "other hand" ? "camera_holder" : "d1"}};
+      const people = mode === "two people" ? ["d1","d3"] : ["d1"];
+      w.applyScene("sip",at,s,ids,{...look,fresh:true,person_ids:people});
+      const view = w.view(at);
+      expect(view.person.facts.activity?.value).not.toBe("drinking");
+      expect(view.household_photo?.proof?.drinking_cup).toBe(mode === "named" ? "cup_1" : null);
+      const manual = new ManualLearning(":memory:","scope","home");
+      try {
+        const core = {manual,nowMs:()=>at,epoch:{boot:"boot"},goalFacts:{meal:{zone:null,surfaces:[],dining:[]}},
+          phone:{cameraInput:(_ref:string,t:number)=>({source:"video",evidence:{medium:"video",ref:"clip",offsetMs:t}}),videoRun:()=>"run"}};
+        const feed = new ManualCupFeed(core as unknown as HomeCore);
+        feed.reset("clip",8000);
+        feed.see(view); feed.see(view);
+        expect(manual.snapshot().entries.flatMap(e => e.observation?.signal === "drinking"
+          ? [[e.observation.target,e.observation.actor,e.observation.evidence.offsetMs,e.videoRun]] : []))
+          .toEqual(mode === "named" ? [["cup_1","resident",at,"run"]] : []);
+      } finally { manual.close(); }
+    });
+
   it("사람의 마시는 중은 VLM 장면 사실로 그대로 나오고, 그것만으로는 내용물을 다시 열지 않는다", () => {
     const w = filled();
     const lines = [10000, 12000].flatMap((t) => again(answer(w, t, [["d1", "drinking"]])));

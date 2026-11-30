@@ -162,7 +162,7 @@ export interface HouseholdPhoto {
   answered_ms?: number;
   proof: {
     /** 이 사진에서 유일한 사용자가 손에 들고 마시는 것으로 명시된 컵의 World id. */
-    drinking_cup?: string;
+    drinking_cup?: string | null;
     /** 이 사진에서 유일한 사용자가 앉아 바라보며 시청한, 켜진 TV의 기기 id. */
     watching_tv?: string;
     localized_fixtures?: string[];

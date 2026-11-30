@@ -24,7 +24,7 @@ describe("VLM 장면 분석", () => {
   });
   it("JSON Schema는 엄격 모드(모든 칸 필수, 다른 칸 없음)", () => {
     expect(SCENE_JSON_SCHEMA).toMatchObject({ type: "object", additionalProperties: false, required: ["household", "scene", "observations", "objects", "summary"] });
-    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_handling","cup_free_table_arrival"]}}});
+    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_drinking","cup_handling","cup_free_table_arrival"]}}});
     expect(SCENE_JSON_SCHEMA).toMatchObject({ properties: { household: { properties: {
       people: { items: { required: ["id", "attention", "latest_box"] } },
     } } } });
@@ -39,6 +39,27 @@ describe("VLM 장면 분석", () => {
       const packet={kind:"scene",frame_id:"e1",observed_ms:1,scene};
       expect(TOPICS["/perception/scene"].body.parse(packet)).toEqual(packet);
     }
+  });
+
+  it("음수 관계가 같은 답의 유효한 컵과 현재 사람을 지칭해야 하며 잘못된 번호를 대신 고르지 않는다", () => {
+    const personIds = new Set(["d1"]);
+    const ids = new Set(["d1","d2"]);
+    const object = {id:"v1",cls:"cup",det:"d2",box:{x:0.2,y:0.35,w:0.08,h:0.11}};
+    const report = (by:string,cup:string,objects:unknown[],observations:{object_id:string;state:string}[]=[]) => JSON.stringify({scene:"room",observations,objects,summary:"",
+      household:{seats:"unknown",dining_food:"no",people:[{id:"d1",attention:"elsewhere"}],cup_drinking:{by,cup}}});
+    for (const cup of ["d2","v1"]) {
+      const scene = parseScene(report("d1",cup,[object]),ids,personIds);
+      expect(TOPICS["/perception/scene"].body.parse({kind:"scene",frame_id:"e54",observed_ms:1,scene}))
+        .toMatchObject({scene:{household:{cup_drinking:{by:"d1",cup}}}});
+    }
+    expect(() => parseScene(report("d1","v1",[]),ids,personIds)).toThrow(/cup_drinking/);
+    expect(() => parseScene(report("d1","v1",[{...object,cls:"bottle"}]),ids,personIds)).toThrow(/cup_drinking/);
+    expect(() => parseScene(report("d1","v1",[{...object,box:{...object.box,x:2}}]),ids,personIds)).toThrow(/cup_drinking/);
+    expect(() => parseScene(report("d3","d2",[object]),ids,personIds)).toThrow(/cup_drinking/);
+    expect(() => parseScene(report("d1","v1",[object],[{object_id:"d2",state:"on_table"}]),ids,personIds)).toThrow(/conflicts/);
+    expect(() => parseScene(report("d1","d2",[object],[{object_id:"v1",state:"not_visible"}]),ids,personIds)).toThrow(/conflicts/);
+    expect(() => parseScene(report("d1","d2",[object],[{object_id:"d1",state:"walking"}]),ids,personIds)).toThrow(/conflicts/);
+    expect(parseScene(report("d1","d2",[object],[{object_id:"d1",state:"sitting"}]),ids,personIds).household?.cup_drinking?.by).toBe("d1");
   });
 
   it("앞 사진의 사람을 위치 없이 현재 인원에 적으면 다시 묻고, 마지막 사진의 응답과 이전 행동을 함께 보존한다", async () => {
