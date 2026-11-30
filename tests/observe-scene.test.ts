@@ -25,6 +25,9 @@ describe("VLM 장면 분석", () => {
   it("JSON Schema는 엄격 모드(모든 칸 필수, 다른 칸 없음)", () => {
     expect(SCENE_JSON_SCHEMA).toMatchObject({ type: "object", additionalProperties: false, required: ["household", "scene", "observations", "objects", "summary"] });
     expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_handling","cup_free_table_arrival"]}}});
+    expect(SCENE_JSON_SCHEMA).toMatchObject({ properties: { household: { properties: {
+      people: { items: { required: ["id", "attention", "latest_box"] } },
+    } } } });
     const previous = {seats:"clear",people:[],dining_food:"unknown"};
     expect(parseScene(JSON.stringify({household:previous,scene:"room",observations:[],summary:""}),new Set()).household).toEqual(previous);
   });
@@ -35,6 +38,33 @@ describe("VLM 장면 분석", () => {
       const scene=parseScene(JSON.stringify({household:facts,scene:"kitchen",observations:[],summary:""}),new Set(["d1","d2"]));
       const packet={kind:"scene",frame_id:"e1",observed_ms:1,scene};
       expect(TOPICS["/perception/scene"].body.parse(packet)).toEqual(packet);
+    }
+  });
+
+  it("앞 사진의 사람을 위치 없이 현재 인원에 적으면 다시 묻고, 마지막 사진의 응답과 이전 행동을 함께 보존한다", async () => {
+    const summary = "A man walks out of view. No one is visible in the last photo.";
+    let attempts = 0;
+    fake = await startFakeOpenAI({ reply: () => JSON.stringify({
+      scene: "living", summary, observations: [],
+      household: { seats: "obscured", dining_food: "unknown", people: ++attempts === 1 ? [{ id: null, attention: "unknown" }] : [] },
+    }) });
+    const vlm = new VlmClient({ baseUrl: `${fake.url}/v1`, model: "m", apiKey: "", extraBody: {} });
+    const frames = [frameAt("earlier", 100, Buffer.from([1])), frameAt("last", 200, Buffer.from([2]))];
+    const result = await analyzeScene(vlm, frames, []);
+    expect(attempts).toBe(2);
+    expect(result.scene).toMatchObject({ summary, household: { seats: "obscured", people: [] } });
+  });
+
+  it("현재 사람은 현재 사람 감지 번호 또는 마지막 사진의 위치로 확인한다. 잘못된 응답을 빈 인원으로 처리하지 않는다", () => {
+    const read = (people: unknown[]) => parseScene(JSON.stringify({
+      scene: "living", summary: "", observations: [], household: { seats: "clear", people, dining_food: "unknown" },
+    }), new Set(["d1", "d2"]), new Set(["d1"]));
+    const box = { x: 0.1, y: 0.2, w: 0.3, h: 0.7 };
+    const detected = { id: "d1", attention: "elsewhere" };
+    const missed = { id: null, attention: "toward_tv" };
+    expect(read([{ ...detected, latest_box: null }, { ...missed, latest_box: box }]).household?.people).toEqual([detected, missed]);
+    for (const invalid of [missed, { ...missed, latest_box: null }, { ...missed, id: "null" }, { ...missed, id: "d2" }, { ...missed, latest_box: { ...box, y: 0.9 } }]) {
+      expect(() => read([detected, invalid])).toThrow();
     }
   });
 
@@ -110,7 +140,11 @@ describe("VLM 장면 분석", () => {
     expect(content.filter((p) => p.type === "image_url")).toHaveLength(3);
     const tail = content.slice(-6).map((p) => (p.type === "text" ? p.text : `img ${p.image_url!.url.slice(-4)}`));
     // [ff d8 00] → /9gA, [ff d8 01] → /9gB, [ff d8 02] → /9gC
-    expect(tail).toEqual(["Photo 1 of 3, t-4s", "img /9gA", "Photo 2 of 3, t-2s", "img /9gB", "Photo 3 of 3, t-0s (latest)", "img /9gC"]);
+    expect(tail).toEqual([
+      "Photo 1 of 3, t-4s, captured_at_ms=10000, HISTORY: earlier actions", "img /9gA",
+      "Photo 2 of 3, t-2s, captured_at_ms=12000, HISTORY: earlier actions", "img /9gB",
+      "Photo 3 of 3, t-0s, captured_at_ms=14000, CURRENT: visible facts now", "img /9gC",
+    ]);
     const text = content.filter((p) => p.type === "text").map((p) => p.text).join("\n");
     expect(text).toContain("Detections: [{\"id\":\"d1\"");
     expect(text).toContain("found in the latest photo");
@@ -134,7 +168,7 @@ describe("VLM 장면 분석", () => {
     const vlm = new VlmClient({ baseUrl: `${fake.url}/v1`, model: "m", apiKey: "", extraBody: {} });
     await analyzeScene(vlm, [frameAt("e1", 5000, Buffer.from([0xff, 0xd8, 0]))], []);
     const content = (fake.requests.at(-1)!.body.messages as { content: Part[] }[])[0]!.content;
-    expect(content.slice(-2).map((p) => (p.type === "text" ? p.text : p.type))).toEqual(["Photo 1 of 1, t-0s (latest)", "image_url"]);
+    expect(content.slice(-2).map((p) => (p.type === "text" ? p.text : p.type))).toEqual(["Photo 1 of 1, t-0s, captured_at_ms=5000, CURRENT: visible facts now", "image_url"]);
     // 실제 VLM(gpt-5.4-nano)은 한 장이면 「한 장뿐이라 변화를 볼 수 없다」 같은 말을 요약에 붙였다: 보이는 것만 쓰라고 한다
     expect(String(content[0]!.text)).toContain("With one photo or no change, describe only what is visible");
   });

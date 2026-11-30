@@ -174,7 +174,8 @@ describe("관찰 흐름", () => {
     await p.idle();
     expect(calls.map((c) => c.images.length)).toEqual([1, 2, 3, 4, 5, 5, 5, 1]);
     expect(calls[6]!.images.map((b) => b[2])).toEqual([3, 4, 5, 6, 7]);
-    expect(calls[6]!.captions).toEqual(["Photo 1 of 5, t-8s", "Photo 2 of 5, t-6s", "Photo 3 of 5, t-4s", "Photo 4 of 5, t-2s", "Photo 5 of 5, t-0s (latest)"]);
+    expect(calls[6]!.captions.map((line) => line.match(/captured_at_ms=(\d+)/)?.[1]))
+      .toEqual(["6000", "8000", "10000", "12000", "14000"]);
     expect(calls[7]!.images.map((b) => b[2])).toEqual([8]);
     expect(p.status().vlm).toMatchObject({ sent: 8, costUsd: 0.008 });
     await p.close();
