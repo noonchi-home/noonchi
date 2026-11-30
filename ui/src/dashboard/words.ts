@@ -4,7 +4,6 @@ import { CLASSES, STATES } from "../../../src/world/vocab.ts";
 export const WORDS = {
   manual: {
     statesLabel: "현재 상태", activeNodes: "활성 노드", decisionBasis: "판단 근거", observation: "최근 관찰", checkNext: "확인할 점", waitingPerson: "활동 확인 중",
-    space: "공간 상태", spaceFields: {seat:"시청 자리",tv:"TV 전원",cup:"컵 위치","cup-last-place":"컵 위치",resident:"사용자 위치",detection:"사람 위치",robot:"로봇 위치",object:"물체"},
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus", groups: ["현장 입출력", "관찰·상황", "판단·목표", "실행"],
     decision: "현재 판단", task: "작업 진행", idle: "대기", noTask: "진행 중인 작업 없음",

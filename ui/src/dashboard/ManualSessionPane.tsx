@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { VisionPhoneLine } from "../components/phone-top-line";
-import { DecisionCard, NodeBus, SpaceState, StatePair } from "./MonitorPane";
+import { DecisionCard, NodeBus, StatePair } from "./MonitorPane";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
 import { filmClock, lastWhere } from "./manual-timeline";
@@ -87,12 +87,12 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
   const facts: [string, string][] = [];
   if (decision?.reason) facts.push([W.decisionBasis, decision.reason]);
   if (observation) facts.push([W.observation, signalLabel(observation)]);
-  const personState = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : W.waitingPerson;
+  const activity = snapshot?.runtime.current ? W.states[snapshot.runtime.current] : null;
+  const personState = [activity, session.space?.seatOccupancy].filter(Boolean).join(" · ") || W.waitingPerson;
   const robotState = robot ? WORDS.system.robot[robot] : snapshot?.seq === 0 ? W.idle : W.waitingRobot;
   return <div data-system-state className="grid h-full content-start gap-3 overflow-y-auto px-[clamp(12px,3%,24px)] pt-5 pb-4">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
-    {session.space && <SpaceState entities={session.space.entities} />}
     <NodeBus events={session.through} />
     <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
