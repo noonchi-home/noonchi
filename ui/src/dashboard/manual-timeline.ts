@@ -36,11 +36,14 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
   }
   let previous = -1;
   let latestCapture = -Infinity;
+  const capturedOffsets = new Map<number, number>();
   let scene:string|undefined;
   for (let i=0;i<points.length;i++) {
     const p = points[i]!;
-    const capture = p.delivery ? p.delivery.observed_ms : p.atMs;
     const left = points[previous], start = left?.playback;
+    // An observation can be journalled seconds after its source frame and after newer frames.
+    const sourceCapture = !p.delivery && p.recording && p.recording.url === start?.url ? capturedOffsets.get(p.recording.seconds) : undefined;
+    const capture = p.delivery ? p.delivery.observed_ms : sourceCapture ?? p.atMs;
     const hint = hints.get(p.key);
     let anchor = p.recording;
     if (hint && start?.url === hint.url && start.seconds <= hint.seconds) {
@@ -69,6 +72,8 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
     p.playback = anchor;
     p.playbackCaptureMs = capture;
     const continuous=previous>=0 && left && start?.url === p.playback.url && start.seconds <= p.playback.seconds;
+    if (!continuous) capturedOffsets.clear();
+    if (p.delivery && p.recording && capture !== undefined) capturedOffsets.set(p.recording.seconds, capture);
     p.segment=continuous ? left.segment : p.key;
     if (continuous && p.atMs > left.atMs) {
       for (let j=previous+1;j<i;j++) {
