@@ -356,14 +356,14 @@ export class CloserLook extends Part {
       }
       if (core.people.poseHolds(obj.facts[facet], capturedAtMs) || core.scene.carriedPlace(obj.id, facet)) continue;
       // 놓인 곳은 장면 답과 같이 트윈 면으로 정한다(가로 키 큰 컵 r5: 가까이 본 「선반 위」가 식탁 위 컵에 들어갔다)
-      const placed = facet === "place" ? core.vlm.twinPlace(obj, value) as StateKey : value;
+      const placed = facet === "place" ? core.vlm.twinPlace(obj, value) : value;
       if (!core.vlm.answer(sourceFrameId, obj.id, obj.facts, facet, placed, capturedAtMs, true, NOW_FACETS.object.includes(facet), turn)) {
         if (facet === "body") core.contents.settle(obj);
         continue;
       }
       if (facet === "body") core.contents.settle(obj);
       obj.closerRev[facet] = (obj.closerRev[facet] ?? 0) + 1;
-      if (obj.confirmed && obj.status !== "gone") changes.push({ kind: "state", at_ms: capturedAtMs, subject: obj.id, meaningful: true, text: CHANGE_TEXT.state(core.name(obj), placed) });
+      if (obj.confirmed && obj.status !== "gone") changes.push({ kind: "state", at_ms: capturedAtMs, subject: obj.id, state: placed, meaningful: true, text: CHANGE_TEXT.state(core.name(obj), placed) });
     }
     for (const [obj, value] of contents) {
       const r = core.contents.see(obj, sourceFrameId, capturedAtMs, value, 1);

@@ -20,7 +20,7 @@ import type { GoalState, ManagerState, RobotState, SafetyState, Timed } from "..
 import type { BrainGoalMsg } from "../contract/goal.js";
 import type { PlanView } from "../contract/plan.js";
 import type { SceneInput, VlmMissing, WorldChange, WorldChangeKind, WorldChangesMsg, WorldCloserMsg, WorldInput, WorldStateMsg, WorldView, YoloMissing } from "../contract/world.js";
-import { CLASSES, SCENE_STATES, type DetLabel } from "../world/vocab.js";
+import { CLASSES, SCENE_STATES, STATES, type DetLabel, type StateKey } from "../world/vocab.js";
 
 export const NODES = ["phone", "perception", "world", "brain", "act", "goal", "manager", "devices", "recorder", "localize"] as const;
 export type NodeName = (typeof NODES)[number];
@@ -131,7 +131,7 @@ const worldState = z.strictObject({ rev, view });
 const CHANGE_KINDS = [
   "appeared", "gone", "out_of_view", "back_in_view", "state", "person_appeared", "person_gone", "person_state", "person_room", "fixture", "device", "vlm", "vlm_missing", "yolo_missing", "heard",
 ] as const satisfies readonly WorldChangeKind[];
-const worldChanges = z.strictObject({ rev, changes: z.array(z.strictObject({ kind: z.enum(CHANGE_KINDS), at_ms: at, subject: z.string(), text: z.string(), meaningful: z.boolean(), room: z.string().optional() })) });
+const worldChanges = z.strictObject({ rev, changes: z.array(z.strictObject({ kind: z.enum(CHANGE_KINDS), at_ms: at, subject: z.string(), text: z.string(), meaningful: z.boolean(), state: z.enum(Object.keys(STATES) as StateKey[]).optional(), room: z.string().optional() })) });
 const worldInput = z.union([
   z.strictObject({ kind: z.enum(["guard", "contents"]), id, on: z.boolean(), at_ms: at }),
   z.strictObject({ kind: z.literal("focus"), id: id.nullable(), focus: z.strictObject({ step: z.enum(["pick", "place", "carry"]), spot: z.tuple([at, at]).nullable() }).nullable(), at_ms: at }),

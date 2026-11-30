@@ -140,7 +140,7 @@ export class People extends Part {
     const fall = core.fall.see(at, pose);
     if (fall === "fall") {
       this.setPoseFact(core.person.facts, "posture", POSE_FALL, at);
-      changes.push({ kind: "person_state", at_ms: at, subject: PERSON, meaningful: true, text: CHANGE_TEXT.state(OBJECT_NAME.person!, POSE_FALL) });
+      changes.push({ kind: "person_state", at_ms: at, subject: PERSON, state: POSE_FALL, meaningful: true, text: CHANGE_TEXT.state(OBJECT_NAME.person!, POSE_FALL) });
       return;
     }
     if (core.fall.active) {

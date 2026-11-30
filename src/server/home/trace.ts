@@ -106,13 +106,14 @@ export class HomeTrace extends TraceJournal {
     for (const change of changes) {
       if (!change.meaningful) continue;
       const ref = { source: "world_change", subjectId: change.subject, observedMs: change.at_ms, originId: "" };
+      const target = { observation: { kind: change.kind, subject: change.subject, state: change.state } };
       let row;
       if (change.kind === "person_gone" || change.kind === "person_room" || change.kind === "person_appeared" || change.kind === "person_state") {
         const output = change.kind === "person_gone" ? "person_not_seen" : change.kind === "person_appeared" ? "person_seen"
           : change.kind === "person_room" ? "person_room_changed" : "changed";
-        row = this.event("person_changed", {}, output);
+        row = this.event("person_changed", {}, output, undefined, target);
       } else if (["appeared", "gone", "state", "fixture"].includes(change.kind)) {
-        row = this.event("object_changed", { object_id: change.subject }, "changed");
+        row = this.event("object_changed", { object_id: change.subject }, "changed", undefined, target);
       }
       if (row) {
         const source = { id: row.id, ref: { ...ref, originId: row.id } };

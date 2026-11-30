@@ -7,6 +7,18 @@ import { HomeTrace } from "../src/server/home/trace.js";
 const plan = (status: PlanView["status"]) => ({ id: "plan:pam-3", status, steps: [{ id: "plan:pam-3:2", status: "active" }] }) as unknown as PlanView;
 const runner = { run: async () => ({ ok: true }), confirm: async () => ({ ok: true }), cancel: () => {} };
 
+it("관찰 당시 설비 상태를 해당 Trace 한 건에 남긴다", () => {
+  const t = new HomeTrace("b:h#1", () => 10, () => {});
+  t.changes([{ kind: "fixture", subject: "oven_room", at_ms: 5, meaningful: true, state: "not_in_use", text: "비공개 입력" }]);
+  t.changes([{ kind: "gone", subject: "cup_1", at_ms: 7, meaningful: true, text: "비공개 입력" }]);
+  const rows = t.snapshot().rows;
+  expect(rows.map(row => row.observation)).toEqual([
+    { kind: "fixture", subject: "oven_room", state: "not_in_use" },
+    { kind: "gone", subject: "cup_1" },
+  ]);
+  expect(JSON.stringify(rows)).not.toContain("비공개 입력");
+});
+
 describe("가전 도구 줄의 활동", () => {
   it("TV 규칙 끄기는 컵 계획이 열려 있어도 그 요청 활동의 「끄기 실행」이고, 까닭 없는 가전 도구는 열린 계획 단계에 붙는다", async () => {
     const t = new HomeTrace("b:h#1", () => 1, () => {});

@@ -135,7 +135,7 @@ export class ContentsBook extends Part {
       s.sure = { value: v, sinceMs, atMs: at, frames, top };
       s.doubt = false;
       s.gen++;
-      changes.push({ kind: "state", at_ms: atMs, subject: obj.id, meaningful: true, text: CHANGE_TEXT.state(this.core.name(obj), v) });
+      changes.push({ kind: "state", at_ms: atMs, subject: obj.id, state: v, meaningful: true, text: CHANGE_TEXT.state(this.core.name(obj), v) });
     };
     const extend = (at: number, frames: string[], top: boolean) => {
       const cur = s.sure!;
