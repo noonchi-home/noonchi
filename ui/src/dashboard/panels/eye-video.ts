@@ -180,7 +180,7 @@ export function runDecoder({ canvas, url, onMode = () => {}, onStats = () => {},
     onStats({ drawn, queue: decoder?.decodeQueueSize ?? 0, codec: config?.codec ?? null, width: canvas.width, height: canvas.height });
   }, statsMs);
 
-  // 비율은 코딩된 크기 그대로, 칸 안에서는 CSS object-fit: contain
+  // 캔버스는 원본 비율을 보존하고, 표시 칸의 CSS에서 가운데를 맞춰 채운다
   const paint = (image: CanvasImageSource, width: number, height: number, at: number | null) => {
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;

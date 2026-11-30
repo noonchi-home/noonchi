@@ -163,6 +163,7 @@ it("shows the instruction in Vision from a socket send until replacement or clea
   const show = (index:number) => <ManualFilm session={{latest:current, point:points[index]!, seekKey:null,
     playing:false, phoneCommand:recordedPhoneCommand(points,index,false)}}/>;
   const page = render(show(1));
+  expect(page.container.querySelector("video")).toHaveClass("size-full", "object-cover");
   const line = () => page.container.querySelector("[data-phone-text]");
   for (const [i, text] of [null,null,"식탁으로 이동해 주세요","식탁으로 이동해 주세요","컵을 들어 주세요",null,
     "싱크대로 이동해 주세요",null,"컵을 놓아 주세요",null,"식탁으로 이동해 주세요","식탁으로 이동해 주세요",null].entries()) {

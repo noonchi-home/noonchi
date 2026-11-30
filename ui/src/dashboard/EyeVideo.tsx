@@ -5,7 +5,7 @@ import type { SceneSync } from "./scene-sync";
 const streamUrl = () => `/api/eye/stream?t=${Date.now()}`;
 
 /**
- * 대시보드 폰 칸의 폰 서버 실시간 영상. H.264 표시 영상이 오면 canvas(일꾼이 그림), 아니면 MJPEG <img>. 둘 다 칸을 다 채우고 잘리지 않게(contain) 보인다.
+ * 대시보드 폰 칸의 폰 서버 실시간 영상. H.264 표시 영상이 오면 canvas(일꾼이 그림), 아니면 MJPEG <img>. 둘 다 영상 중앙을 기준으로 칸을 채운다.
  * 감싸는 상자는 칸을 덮고(absolute inset-0) 크기를 정하지 않는다. 첫 장이 오기 전에는 숨기고, 첫 장이 오면(<img> load·그림 크기 생김·H.264 영상 모드) onShown(true).
  * 보이는 영상 크기(H.264 표시 영상 크기, MJPEG면 그림 크기)가 생기거나 바뀌면 onSize로 알린다(미니맵이 그 비율을 따른다).
  * 서버가 다시 떴으면(연결이 끊겼다 붙음) 끊긴 MJPEG 스트림도 다시 붙이고, 스트림이 끊기면 2초 뒤 다시 붙인다.
@@ -56,7 +56,7 @@ export function EyeVideo({ connected, onShown, onSize, sync }: {
     const box = videoBox.current;
     if (!box) return;
     const canvas = document.createElement("canvas");
-    canvas.className = "size-full object-contain";
+    canvas.className = "size-full object-cover";
     canvas.setAttribute("aria-label", "폰 카메라 영상");
     box.append(canvas);
     const video = attachEyeVideo({
@@ -105,7 +105,7 @@ export function EyeVideo({ connected, onShown, onSize, sync }: {
         alt="폰 카메라 영상"
         hidden={mode === "video"}
         draggable={false}
-        className="absolute inset-0 size-full select-none object-contain will-change-transform"
+        className="absolute inset-0 size-full select-none object-cover will-change-transform"
         onLoad={show}
         onError={() => { clearTimeout(retry.current); retry.current = setTimeout(() => setSrc(streamUrl()), 2000); }}
       />

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 대시보드 폰 칸 YOLO 상자 자리(순수 함수): 폰 영상을 영상 칸에 다 보이게(contain) 깐 자리에 상자를 맞추고, 칸 가장자리에 닿은 쪽은 칸 안에서 자른다.
+// 대시보드 폰 칸 YOLO 상자 자리(순수 함수): 중앙 cover 영상에 상자를 맞추고, 칸 가장자리에 닿은 쪽은 칸 안에서 자른다.
 // 이름표는 상자 위에 두고, 자리가 없거나 앞 이름표와 겹치면 상자 아래로 옮긴다. 이름표도 칸 안에 다 들어온다. 칸 위쪽 FSM 카드 밑에는 그리지 않는다.
 import { describe, expect, it } from "vitest";
 import { EDGE, placeDetections, TAG_H, tagWidth, type Detection } from "../../src/dashboard/detections";
@@ -20,17 +20,13 @@ describe("YOLO 상자 자리", () => {
     expect(placeDetections([det("컵", [100, 200, 300, 400])], IMG, { width: 640, height: 360 }, 0, true)[0]).toMatchObject({ text: "컵 0.90" });
   });
 
-  it("판 비율이 영상과 다르면 영상을 다 보이게(contain) 줄여 가운데에 두고, 상자도 같은 만큼 옮긴다: 위아래·양옆을 자르지 않는다", () => {
-    // 가로 영상(1280×720)을 9:16 칸(360×640)에: 배율 360/1280, 위아래 빈자리 (640 - 202.5) / 2
-    const s = 360 / 1280;
-    const [b] = placeDetections([det("컵", [100, 200, 300, 400])], IMG, { width: 360, height: 640 });
-    expect(b!.left).toBeCloseTo(100 * s, 5);
-    expect(b!.top).toBeCloseTo((640 - 720 * s) / 2 + 200 * s, 5);
-    expect(b!.width).toBeCloseTo(200 * s, 5);
-    // 가로 영상 오른쪽 끝 상자도 칸 안에 그대로 보인다(cover였으면 잘려 나갔다)
-    const [r] = placeDetections([det("병", [1100, 300, 1180, 400])], IMG, { width: 640, height: 720 });
-    expect(r).toBeDefined();
-    expect(r!.left + r!.width).toBeLessThanOrEqual(640 - EDGE);
+  it("원본 비율을 유지해 칸을 채우고, 잘려 나간 물체의 이름표는 숨긴다", () => {
+    const detections = [det("컵", [510, 200, 710, 400]), det("병", [1100, 300, 1180, 400])];
+    const visible = placeDetections(detections, IMG, { width: 640, height: 720 });
+    expect(visible).toHaveLength(1);
+    expect(visible[0]).toMatchObject({ label: "컵", left: 190, top: 200, width: 200, height: 200 });
+    const wide = placeDetections([det("컵", [100, 240, 300, 340])], { width: 1280, height: 848 }, { width: 640, height: 240 });
+    expect(wide[0]).toMatchObject({ left: 50, top: 28, width: 100, height: 50 });
   });
 
   it("영상 가장자리에 닿은 상자는 칸 가장자리 안쪽에서 자른다", () => {
@@ -146,11 +142,12 @@ describe("화면 자리 위 YOLO 상자", () => {
     });
   });
 
-  it.each([[1920, 1080], [1440, 900]])("%i×%i: 가로 눈 그림(405×228)은 16:9 미니맵 칸을 다 채워 보인다(contain, 남는 띠 1px 미만)", (width, height) => {
+  it.each([[1920, 1080], [1440, 900]])("%i×%i: 가로 눈 그림(405×228)은 16:9 미니맵 칸을 다 채우고 가장자리에서 1px 미만 잘린다", (width, height) => {
     const L = pageLayout({ width, height }, MASCOT);
     const f = EYE_FRAMES[0]!;
-    const k = Math.min(L.video.width / f.width, L.video.height / f.height);
-    expect(near(f.height * k, L.video.height)).toBe(true);
-    expect(L.video.width - f.width * k).toBeLessThan(1);
+    const k = Math.max(L.video.width / f.width, L.video.height / f.height);
+    expect(near(f.width * k, L.video.width)).toBe(true);
+    expect(f.height * k - L.video.height).toBeGreaterThanOrEqual(0);
+    expect(f.height * k - L.video.height).toBeLessThan(1);
   });
 });

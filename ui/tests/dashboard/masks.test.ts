@@ -1,4 +1,4 @@
-// 대시보드 폰 칸 물체 모양(마스크) 그리기: 비트 풀기, 종류 무리와 색, 영상과 같은 contain 자리에 1인 칸만 칠하기, seen 저장소(600ms).
+// 대시보드 폰 칸 물체 모양(마스크) 그리기: 비트 풀기, 종류 무리와 색, 칸을 채운 영상에 1인 칸만 칠하기, seen 저장소(600ms).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { maskCells as serverCells, maskOf } from "../../../src/shared/mask.ts";
 import type { SeenEvent } from "../../../src/contract/events.ts";
@@ -66,16 +66,15 @@ describe("마스크 비트와 무리", () => {
 });
 
 describe("paintMasks", () => {
-  it("1인 칸만 그 무리 색으로 칠한 작은 그림을 영상과 같은 contain 배율·자리에 키워 그린다. FSM 카드 아래(ceiling)에만 그린다", () => {
+  it("1인 칸만 그 무리 색으로 칠한 작은 그림을 중앙 cover 배율·자리에 키워 그린다. FSM 카드 아래(ceiling)에만 그린다", () => {
     const { ctx, calls } = fakeCtx();
-    // 640×640 그림을 320×480 칸에: 배율 0.5, 위아래 80px 비움
-    paintMasks(ctx, shapesOf(seen([{ label: "cup", score: 0.9, mask: CUP }])), { width: 640, height: 640 }, { width: 320, height: 480 }, 100, COLORS, (t) => t);
+    // 640×640 그림을 320×480 칸에: 배율 0.75, 양옆 80px씩 잘림
+    paintMasks(ctx, shapesOf(seen([{ label: "cup", score: 0.9, mask: { ...CUP, at: [240, 280, 40, 40] } }])), { width: 640, height: 640 }, { width: 320, height: 480 }, 100, COLORS, (t) => t);
     expect(calls[0]).toEqual(["clearRect", 0, 0, 320, 480]);
     expect(calls.slice(1, 5)).toEqual([["save"], ["beginPath"], ["rect", 0, 100, 320, 380], ["clip"]]);
     const draw = calls.find((c) => c[0] === "drawImage")!;
     const tile = draw[1] as Tile;
-    // 그림 자리: at [40, 80, 40, 40] → 칸 [20, 80 + 40, 20, 20], 불투명도 0.45, 부드럽게 키움
-    expect(draw.slice(2)).toEqual([20, 120, 20, 20, 0.45, true]);
+    expect(draw.slice(2)).toEqual([100, 210, 30, 30, 0.45, true]);
     expect([tile.cols, tile.rows, tile.rgba.length]).toEqual([10, 10, 400]);
     const cells = maskCells(CUP);
     for (let i = 0; i < 100; i++) expect([...tile.rgba.subarray(i * 4, i * 4 + 4)], `칸 ${i}`).toEqual(cells[i] ? [10, 20, 30, 255] : [0, 0, 0, 0]);

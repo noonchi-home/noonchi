@@ -1,5 +1,5 @@
 // 대시보드 폰 칸 물체 모양(마스크). 서버가 감지가 끝난 프레임마다 보내는 seen(src/contract/events.ts SeenEvent)의 0/1 그림을
-// 영상과 같은 배율·자리(contain)로 영상 위 canvas 한 장에 칠한다. 네모 테두리는 그리지 않는다.
+// 영상과 같은 배율·자리(중앙 cover)로 영상 위 canvas 한 장에 칠한다. 네모 테두리는 그리지 않는다.
 // 색은 종류 무리마다 하나(토큰 viz.mask): 사람 · 마시는 그릇(컵·병·그릇) · 가전 설비 · 그 밖의 물건.
 // seen이 SEEN_TTL_MS 넘게 안 오면 지운다(멈춘 그림이 남지 않게). seen은 초당 10번 오므로 대시보드 자료(data.ts)에 넣지 않고
 // 따로 둔 저장소를 마스크 층(MaskLayer)만 듣는다: 화면 전체를 다시 그리지 않는다.
@@ -102,11 +102,11 @@ export function tileCanvas(t: Tile): HTMLCanvasElement {
   return c;
 }
 
-/** 모양들을 칸(size, CSS px)에 칠한다. 그림(image)은 칸에 contain으로 놓인 것으로 보고 같은 배율·자리에 그린다.
+/** 모양들을 칸(size, CSS px)에 칠한다. 그림(image)에 적용한 중앙 cover 배율·자리에 맞춘다.
  *  ceiling: 칸 위 끝에서 위쪽 카드 아래 끝까지(px). 그 아래에만 칠한다. 칸 그림은 작게 만들어 부드럽게 키운다. */
 export function paintMasks<S>(ctx: MaskCtx<S>, shapes: readonly Shape[], image: BoxSize, size: BoxSize, ceiling: number, colors: MaskColors, toSource: (t: Tile) => S): void {
   ctx.clearRect(0, 0, size.width, size.height);
-  const fit = fitBox(image, size, "contain");
+  const fit = fitBox(image, size, "cover");
   if (fit.scale <= 0 || !shapes.length) return;
   ctx.save();
   ctx.beginPath();

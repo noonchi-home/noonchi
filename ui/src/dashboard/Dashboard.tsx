@@ -36,7 +36,6 @@ import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflecti
 import { useReflectionView } from "./use-reflection";
 import type { LeaveCompare } from "../../../src/contract/leave.ts";
 import type { CompareDays } from "./SettingsDialog";
-import { personKeywords } from "../../../src/world/browser.ts";
 
 /** 시청 전원 가전 종류(src/devices/kinds.ts HOUSEHOLD_KINDS.viewerPower): 반성 TV 습관 표시 자리. */
 const HOUSEHOLD_TV = "tv";
@@ -349,8 +348,6 @@ export function Dashboard() {
   const goal = useMemo(() => goalOf(dash), [dash.goal, dash.plan]);
   // 트레이스 줄의 계획 id로 트윈 자리를 찾을 계획: 미리 만든 계획과 최근 계획(열린 계획은 twinFrame이 먼저 본다)
   const tracePlans = useMemo(() => [goal?.plan, ...dash.plans], [goal?.plan, dash.plans]);
-  // 관찰 키워드: World State 사람 사실(장소·자세·물체·행동). World State를 받기 전이면 칩이 없다
-  const keywords = useMemo(() => (checks.world ? personKeywords(checks.world) : null), [checks.world]);
   // 시스템 상태 세 줄: 받은 사람 상태 · 마지막 판단 · 목표 · 로봇 · 지금 폰 명령 · 트레이스 줄
   const system = useMemo(() => systemState({ people: dash.people, decision: dash.decision, goal: dash.goal, learning: dash.learning,
     robot: dash.robots.at(-1) ?? null, command: command ?? null, step: currentStep(plan)?.label ?? null, trace: dash.trace }),
@@ -363,7 +360,7 @@ export function Dashboard() {
       hub={hub}   tzMinutes={health?.tz_minutes ?? null}
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
-      learning={dash.learning} onLearning={scene ? onLearning : null} keywords={keywords}
+      learning={dash.learning} onLearning={scene ? onLearning : null}
       compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null} manual={scene && (manual.latest || film !== null) ? manual : undefined}
       recordedLayout={recordedLayout}
     />
