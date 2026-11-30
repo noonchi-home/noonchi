@@ -21,7 +21,7 @@ const current: ManualSnapshot = {...initial,seq:1,versions:entry.versions,entrie
 const received: StoredNodeDelivery = { id:2, event:"node_delivery",session:"resident",seq:1,from:"act",to:"devices",
   topic:"/device/command",issued_ms:1000,received_ms:1001,message:"TV 끄기 요청",command_id:"one",status:"requested" };
 
-it("shows the five recorded trace fields and reveals measured seconds only after completion", () => {
+it("shows four recorded trace fields and reveals the output when the row completes", () => {
   const pending:TraceRow={id:"a:1",rev:1,activity_id:"a",refs:{},kind:"LLM",name:"FSM 판단",
     input:"집 상태 · 습관",output:"결과 대기 중",state:"pending",started_ms:1234,ended_ms:null};
   const completed:TraceRow={...pending,rev:2,ended_ms:2500,output:"시청 종료",state:"done"};
@@ -29,10 +29,10 @@ it("shows the five recorded trace fields and reveals measured seconds only after
     {id:2,atMs:1234,seq:2,session:"r",row:pending},{id:3,atMs:2503,seq:2,session:"r",row:completed}];
   const at=(ms:number)=>recordedTraceAt(revisions,{key:"test",seq:2,atMs:ms,archiveStartSeq:2},1230);
   const view=render(<SessionAgentTrace rows={at(2502)}/>);
-  expect(screen.getAllByRole("columnheader").map(c=>c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT","LATENCY"]);
-  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","결과 대기 중","—"]);
+  expect(screen.getAllByRole("columnheader").map(c=>c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
+  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","결과 대기 중"]);
   view.rerender(<SessionAgentTrace rows={at(2503)}/>);
-  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","시청 종료","1.266초"]);
+  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","시청 종료"]);
   view.rerender(<SessionAgentTrace rows={at(1233)}/>);
   expect(screen.queryByText("시청 종료")).toBeNull();
 });

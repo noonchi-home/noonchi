@@ -27,8 +27,3 @@ export function recordedTraceAt(revisions: readonly SessionTraceRevision[], poin
   }
   return keptTraceRows(latest);
 }
-
-export function latencySeconds(row: TraceRow) {
-  if (row.started_ms === null || row.ended_ms === null || row.ended_ms < row.started_ms) return "—";
-  return (row.ended_ms-row.started_ms)/1000+"초";
-}

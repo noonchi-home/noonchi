@@ -19,7 +19,6 @@
 .monitor-trace-table th { font-size: .68rem; white-space: nowrap; }
 .monitor-trace-table td { line-height: 1.4; overflow-wrap: anywhere; }
 .monitor-trace-table td:first-child:not([colspan]) { font-size: .68rem; white-space: nowrap; }
-.monitor-trace-table :is(th,td):last-child:not([colspan]) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .monitor-node-bus { flex: 0 0 auto; }
 
 .monitor-bus-history {

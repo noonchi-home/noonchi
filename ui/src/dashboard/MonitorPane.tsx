@@ -8,7 +8,6 @@ import { busGroups, busMessage, recentBusActivity } from "./bus-activity";
 import { MonitorMascot } from "./MonitorMascot";
 import type { TraceRow } from "../../../src/contract/trace";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
-import { latencySeconds } from "./session-trace";
 import { WORDS } from "./words";
 
 const W = WORDS.manual;
@@ -65,10 +64,10 @@ export function SessionAgentTrace({ rows }: { rows: readonly TraceRow[] }) {
     <section>
       <h2>{W.traceTitle}</h2>
       <Table className="monitor-trace-table" aria-label={W.traceTitle}>
-        <TableHeader><TableRow>{["KIND","NAME","INPUT","OUTPUT","LATENCY"].map(name=><th key={name} scope="col">{name}</th>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{["KIND", "NAME", "INPUT", "OUTPUT"].map(name => <th key={name} scope="col">{name}</th>)}</TableRow></TableHeader>
         <TableBody>{rows.length ? [...rows].reverse().map(row=><TableRow key={row.id} data-trace-row={row.id}>
-          <td>{row.kind}</td><td>{row.name}</td><td>{row.input || "—"}</td><td>{row.output || "—"}</td><td>{latencySeconds(row)}</td>
-        </TableRow>) : <TableRow><td colSpan={5}>{W.noTrace}</td></TableRow>}</TableBody>
+          <td>{row.kind}</td><td>{row.name}</td><td>{row.input || "—"}</td><td>{row.output || "—"}</td>
+        </TableRow>) : <TableRow><td colSpan={4}>{W.noTrace}</td></TableRow>}</TableBody>
       </Table>
     </section>
   </Item>;
