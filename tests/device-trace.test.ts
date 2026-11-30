@@ -7,6 +7,14 @@ import { HomeTrace } from "../src/server/home/trace.js";
 const plan = (status: PlanView["status"]) => ({ id: "plan:pam-3", status, steps: [{ id: "plan:pam-3:2", status: "active" }] }) as unknown as PlanView;
 const runner = { run: async () => ({ ok: true }), confirm: async () => ({ ok: true }), cancel: () => {} };
 
+it("TV 수신기는 명령을 받았고 전원 상태는 아직 모를 때 수신 결과를 기록한다", async () => {
+  const t = new HomeTrace("b:h#1", () => 10, () => {});
+  const reply = {ok:false,unverified:true as const,data:"recording_received"};
+  const run = tracedRun({trace:()=>t, plans:{current:()=>null},kindOf:()=>"tv"}, {...runner,run:async()=>reply});
+  expect(await run.run("turn_off","tv_1",{},()=>true,"off-1","tv_rule")).toBe(reply);
+  expect(t.snapshot().rows.at(-1)).toMatchObject({output:"명령 수신"});
+});
+
 it("관찰 당시 설비 상태를 해당 Trace 한 건에 남긴다", () => {
   const t = new HomeTrace("b:h#1", () => 10, () => {});
   t.changes([{ kind: "fixture", subject: "oven_room", at_ms: 5, meaningful: true, state: "not_in_use", text: "비공개 입력" }]);

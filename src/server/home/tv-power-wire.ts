@@ -34,6 +34,7 @@ export class TvPowerWire {
       if (r.status === "done" && (r.power === "on" || r.power === "off"))
         call.finish({ ok: true, state: { power: r.power }, ...(r.disposition === "already_set" ? {data: "already_set"} : {}) });
       else if (r.status === "failed") call.finish({ ok: false, error: typeof r.error === "string" ? r.error : "TV 명령에 실패했어요." });
+      else if (r.status === "unknown" && r.disposition === "recording_received") call.finish({ ...UNKNOWN, data: "recording_received" });
       else call.finish(r.status === "expired" ? EXPIRED : UNKNOWN);
     });
   }
