@@ -23,6 +23,19 @@ export interface WorldNode {
   settle(ms: number): Promise<boolean>;
 }
 
+interface SceneResult {
+  changes: WorldChange[];
+  closer?: {look: string; ids: Map<string,string>};
+  watched?: {device_id: string; observed_ms: number};
+}
+
+interface WorldOutput {
+  state?: boolean;
+  closer?: WorldCloserMsg;
+  photo?: HouseholdPhoto;
+  watched?: SceneResult["watched"];
+}
+
 /** 입력을 World State에 넣는 곳: 감지 번호 표(프레임 → 감지 번호 → 물건 id)와 가까이 보기 표(look → 감지 번호 표·VLM 답을 기다리는 후보)를 갖는다.
  *  집 상태 노드와 관찰 흐름 시험 대역(tests/helpers/world-port.ts)이 같이 쓴다. */
 export class WorldInputs {
@@ -44,7 +57,7 @@ export class WorldInputs {
   }
 
   /** /perception/scene 입력 하나. 가까이 보기 답(closer_scene·closer_end)이면 VLM 합치기 뒤의 최종 id 표도 돌려준다. */
-  scene(b: SceneInput): { changes: WorldChange[]; closer?: { look: string; ids: Map<string, string> } } {
+  scene(b: SceneInput): SceneResult {
     switch (b.kind) {
       // VLM 전용으로 바뀔 자리: YOLO 임시 갈래(feat/vlm-objects를 합치면 쓰러짐 신호 하나만 남는다)
       case "eye":
@@ -59,7 +72,10 @@ export class WorldInputs {
       case "scene": {
         const ids = this.#idsOf.get(b.frame_id)?.ids ?? new Map<string, string>();
         this.#idsOf.delete(b.frame_id);
-        return { changes: this.world.applyScene(b.frame_id, b.observed_ms, b.scene, ids, b.look, b.from_ms ?? b.observed_ms, this.now()) };
+        const result: SceneResult = {changes:[]};
+        result.changes = this.world.applyScene(b.frame_id, b.observed_ms, b.scene, ids, b.look, b.from_ms ?? b.observed_ms,
+          this.now(), device => { result.watched = {device_id:device, observed_ms:b.observed_ms}; });
+        return result;
       }
       case "missing":
         this.#idsOf.delete(b.frame_id);
@@ -129,17 +145,18 @@ export async function startWorldNode(o: { bus: Bus; epoch: { boot: string; home:
     if (failed) throw failed.reason;
   };
   /** 넣은 결과를 낸다: 변화가 있으면 rev를 올려 그 봉투를 남은 출력에 넣고(가까이 보기 답 봉투도), 상태는 변화가 있거나 state일 때 낸다. */
-  const emit = (changes: WorldChange[], o2: { state?: boolean; closer?: WorldCloserMsg; photo?: HouseholdPhoto } = {}) => {
+  const emit = (changes: WorldChange[], o2: WorldOutput = {}) => {
     if (changes.length) rev++;
     const out: Envelope<TopicName>[] = [];
     if (changes.length) out.push(node.envelope("/world/changes", { rev, changes }));
     if (o2.closer) out.push(node.envelope("/world/closer", o2.closer));
     if (o2.photo) out.push(node.envelope("/world/household_photo", { photo: o2.photo }));
+    if (o2.watched) out.push(node.envelope("/world/tv_watching", {...o2.watched, rev}));
     if (out.length) outbox.push({ out, sent: 0 });
     return flush(changes.length > 0 || !!o2.state);
   };
   /** 토픽 입력 하나: 이미 넣은 메시지면 다시 넣지 않고 남은 출력만 낸다. 넣은 뒤(발행 전)에 기억한다. */
-  const once = <N extends TopicName>(e: Envelope<N>, apply: () => { changes: WorldChange[]; state?: boolean; closer?: WorldCloserMsg; photo?: HouseholdPhoto }) => {
+  const once = <N extends TopicName>(e: Envelope<N>, apply: () => WorldOutput & { changes: WorldChange[] }) => {
     const id = msgId(e.header);
     if (applied.has(id)) return flush(false);
     const r = apply();
@@ -153,7 +170,7 @@ export async function startWorldNode(o: { bus: Bus; epoch: { boot: string; home:
     const r = inputs.scene(b);
     // 새 사진은 상태와 함께 /world/household_photo로도 하나씩 낸다(받는 쪽이 사진을 건너뛰지 않게)
     const changed = world.householdSerial() !== photo, fresh = changed ? world.householdNow() : null;
-    return { changes: r.changes, state: changed, ...(fresh ? { photo: fresh } : {}), ...(r.closer ? { closer: { look: r.closer.look, ids: Object.fromEntries(r.closer.ids) } } : {}) };
+    return { changes: r.changes, state: changed, watched:r.watched, ...(fresh ? { photo: fresh } : {}), ...(r.closer ? { closer: { look: r.closer.look, ids: Object.fromEntries(r.closer.ids) } } : {}) };
   }));
   node.on("/world/input", (b, { e }) => once(e, () => {
     if (b.kind === "focus") world.focus(b.id, b.focus);

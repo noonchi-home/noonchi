@@ -10,6 +10,11 @@ import type { CameraInput } from "../src/contract/manual-learning.js";
 import { observedPower, powerEvidence, sawRemoteOff } from "../src/devices/power-evidence.js";
 import { ManualTv } from "../src/server/home/manual-tv.js";
 import { manualViewer } from "../src/goal/tv-evidence.js";
+import { BusNode, MemoryBus, VirtualClock, type Body } from "../src/bus/index.js";
+import { startGoalNode } from "../src/goal/start.js";
+import { GoalTriggers } from "../src/goal/triggers.js";
+import { startWorldNode } from "../src/world/node.js";
+import { settle } from "../src/record/replay.js";
 import { ManualLearning } from "../src/brain/manual/store.js";
 import type { WorldChange } from "../src/contract/world.js";
 import { MemoryHub } from "../src/devices/hub/memory.js";
@@ -182,6 +187,48 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
   const oneViewer: HouseholdObservation = {
     seats:"clear", dining_food:"unknown", people:[{id:"d2",attention:"toward_tv"}], remote_off_tv:"d1",
   };
+  it("다음 촬영이 처리된 뒤 도착한 시청도 World에서 Goal로 전달하고 최신 빈자리 사진은 되감지 않는다", async () => {
+    const {world, editor} = apartment();
+    const view = aim(EYE, editor.center("tv_living")!.position);
+    const clock = new VirtualClock(2000), epoch = {boot:"boot", home:"apartment"};
+    const bus = new MemoryBus({clock});
+    const worldNode = await startWorldNode({bus, epoch, clock, world});
+    const goal = await startGoalNode({bus,epoch,clock,triggers:new GoalTriggers(() => null, () => 0, 1800),
+      portals:[], map:() => null, viewers:() => ["tv_living"], checking:() => null, dayOf:() => "day",
+      hold:() => false, learning:() => false, manualLearning:() => true, manualCameraSource:() => "recording",
+      onTvOffer:() => {}, home:"apartment", onTvHabit:() => {}});
+    const perception = new BusNode({name:"perception",bus,epoch,clock});
+    const brain = new BusNode({name:"brain",bus,epoch,clock});
+    const received: Body<"/goal/tv_evidence">[] = [];
+    brain.on("/goal/tv_evidence", e => {received.push(e);});
+    const nodes = [worldNode.node,goal.mirror.node,perception,brain];
+    await perception.prepare(); await brain.prepare();
+    for (const n of nodes) n.start();
+    const publish = async (body: Body<"/perception/scene">) => {
+      await perception.publish("/perception/scene",body);
+      await settle(bus,nodes);
+    };
+    try {
+      const dets = [det("tv",boxAt(0,0,160,90)),det("person",[18,H-170,60,170])];
+      const {jpeg:_jpeg,sha256:_sha,...meta} = frame(1,view,EYE);
+      const look = {view,width:W,height:H,fresh:true,person_ids:["d2"],dets:dets.map((d,i) => ({id:`d${i+1}`,box:d.box}))};
+      await publish({kind:"frame",frame:meta,dets});
+      clock.set(4000);
+      await publish({kind:"scene",frame_id:"next",observed_ms:4000,
+        scene:{scene:"room",summary:"",observations:[],household:{...oneViewer,people:[]}},look:{...look,person_ids:[],dets:[]}});
+      clock.set(17_000);
+      const late: Body<"/perception/scene"> = {kind:"scene",frame_id:meta.id,observed_ms:meta.capturedAtMs,look,
+        scene:{scene:"room",summary:"",household:oneViewer,observations:[
+          {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"watching_tv"},{object_id:"d2",state:"sitting"}]}};
+      await publish(late);
+      await publish(late);
+      expect(received.map(({device_id,signal,observed_ms}) => [device_id,signal,observed_ms])).toEqual([["tv_living","watching",2000]]);
+      expect(goal.mirror.view()?.household_photo).toMatchObject({id:"next",at_ms:4000,proof:null});
+    } finally {
+      for (const n of nodes) await n.stop();
+      await bus.close();
+    }
+  });
   it("발이 잘린 단독 시청자가 실제로 바라보는 한 대의 켜진 TV만 촬영 시각의 시청 근거로 남긴다", () => {
     const home = apartment({tv_living:{kind:"none"}});
     const view = aim(EYE, home.editor.center("tv_living")!.position);

@@ -62,9 +62,10 @@ describe("TV power command on the node bus", () => {
     const lookup=vi.fn((at:number)=>at===1000 ? {ref,offsetMs:8900} : null);
     const bus=sessionBus(raw,epoch,{session:"resident",cursor:0},()=>clock.now(), e=>
       db.add("household",e.received_ms,e.message,{subject:e.session,data:{...e,home_id:"house"}}),lookup);
-    const nodes=(["perception","world","act","devices"] as const).map(name=>new BusNode({name,bus,clock,epoch}));
-    const [perception,world,act,devices]=nodes;
+    const nodes=(["perception","world","act","devices","goal"] as const).map(name=>new BusNode({name,bus,clock,epoch}));
+    const [perception,world,act,devices,goal]=nodes;
     world!.on("/perception/scene",()=>{});
+    goal!.on("/world/tv_watching",()=>{});
     devices!.on("/device/command",()=>{});
     try {
       for (const n of nodes) {await n.prepare();n.start();}
@@ -83,6 +84,12 @@ describe("TV power command on the node bus", () => {
       expect(rows[0]).toMatchObject({camera:eye,camera_source:"video"});
       expect(rows[1]).not.toHaveProperty("camera");
       expect(lookup.mock.calls.flat()).toEqual([1000,1000,1001]);
+      await world!.publish("/world/tv_watching",{device_id:"tv",observed_ms:1000,rev:2});
+      await settle(raw,nodes);
+      const recorded=deliveries(db,"resident","house",{seq:0,afterId:rows.at(-1)!.id,limit:20});
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]).toMatchObject({from:"world",to:"goal",device_id:"tv",received_ms:9000,
+        observed_ms:1000,recording:{ref,offsetMs:8900},message:"사용자가 TV를 시청함"});
     } finally {for(const n of nodes) await n.stop();await raw.close();db.close();}
   });
 

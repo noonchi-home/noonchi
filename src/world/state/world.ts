@@ -129,8 +129,9 @@ export class WorldState {
   /** 전체 사진의 VLM 답(facts.ts). */
   /** 장면 VLM 답: 물건 목록(sceneobjects.ts, VLM 무조건 우선)을 먼저 넣어 답 번호를 물건 id에 잇고, 사실을 넣는다(facts.ts). look: 그 사진의 카메라·크기. */
   /** answeredMs: 이 답을 넣는 때(집 상태 노드 시계). 집 사진에 answered_ms로 싣는다. */
-  applyScene(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: Map<string, string>, look?: SceneLook, fromMs = capturedAtMs, answeredMs?: number): WorldChange[] {
-    this.noteHousehold(frameId, capturedAtMs, scene, look, false, answeredMs, ids);
+  applyScene(frameId: string, capturedAtMs: number, scene: SceneObservation, ids: Map<string, string>, look?: SceneLook, fromMs = capturedAtMs, answeredMs?: number, onWatching?: (device: string) => void): WorldChange[] {
+    const watching = this.noteHousehold(frameId, capturedAtMs, scene, look, false, answeredMs, ids);
+    if (watching) onWatching?.(watching);
     this.noteSurfaces(capturedAtMs, look);
     const back = this.revertGone(capturedAtMs, scene, look);
     const linked = this.core.scene.link(frameId, capturedAtMs, scene, ids, look);
@@ -279,12 +280,19 @@ export class WorldState {
     const answered = answeredMs === undefined ? {} : { answered_ms: answeredMs };
     const h = scene?.household;
     const old = this.householdPhoto;
+    const match = look?.fresh && h?.people.length === 1 && look.person_ids?.length === 1 && h.people[0]!.id === look.person_ids[0] ? h.people[0] : null;
+    const states = match && scene ? scene.observations.filter(o => o.object_id === match.id).map(o => o.state) : [];
+    const postures = new Set(states.filter(s => s === "sitting" || s === "standing" || s === "lying"));
+    const seated = postures.size === 1 && !states.includes("not_visible") ? postures.has("sitting") : null;
+    const activities = new Set(states.filter(s => s !== "not_visible" && s !== INSIDE_VISIBLE && STATES[s].facet === "activity"));
+    const watching = match?.id != null && match.attention === "toward_tv" && ids?.get(match.id) === PERSON && this.core.crowdAt !== at
+      && seated && activities.size === 1 && activities.has("watching_tv") ? this.core.sight.litTv(id, scene!) : undefined;
     if (at <= this.sceneAt) {
       // A late interruption can disprove continuous vacancy without replacing the latest capture.
       if (old && old.id !== id && (old.proof?.person_count === 0 || old.cap_from_ms !== undefined)) {
         this.householdPhoto = {id:old.id, at_ms:old.at_ms, serial:old.serial + 1, proof:null, ...answered};
       }
-      return;
+      return watching;
     }
     this.sceneAt = at;
     if (!h && !old) return;
@@ -293,16 +301,9 @@ export class WorldState {
     if (capped && old?.proof && old.id !== id) photo.cap_from_ms = old.at_ms;
     this.householdPhoto = photo;
     if (!h || !look?.fresh || !look.person_ids || old?.id === id) return;
-    const match = h.people.length === 1 && look.person_ids.length === 1 && h.people[0]!.id === look.person_ids[0] ? h.people[0] : null;
     if (old?.proof === null && old.cap_from_ms !== undefined) photo.cap_from_ms = old.cap_from_ms;
     const det = match && look.dets?.find(d => d.id === match.id);
     const position = det && this.core.people.feet(look.view, det.box, look);
-    const states = scene!.observations.filter(o=>o.object_id===match?.id).map(o=>o.state);
-    const postures = new Set(states.filter(s => s === "sitting" || s === "standing" || s === "lying"));
-    const seated = postures.size === 1 && !states.includes("not_visible") ? postures.has("sitting") : null;
-    const activities = new Set(states.filter(s => s !== "not_visible" && s !== INSIDE_VISIBLE && STATES[s].facet === "activity"));
-    const watching = match?.id != null && match.attention === "toward_tv" && ids?.get(match.id) === PERSON && this.core.crowdAt !== at
-      && seated && activities.size === 1 && activities.has("watching_tv") ? this.core.sight.litTv(id, scene!) : undefined;
     const fixtures = new Set<string>();
     if (look.localized_position && ids) {
       for (const [det,id] of ids) {
@@ -313,6 +314,7 @@ export class WorldState {
     }
     photo.proof = {...(watching ? {watching_tv:watching} : {}), ...(look.localized_position ? {localized_position:look.localized_position, localized_fixtures:[...fixtures]} : {}), camera:look.view, seats:h.seats, dining_food:h.dining_food, person_count:Math.max(h.people.length, look.person_ids.length),
       person: position && match ? {position, room:this.core.o.roomAt(position)?.id ?? null, seated, attention:match.attention} : null};
+    return watching;
   }
 
   /** 분석 없음 프레임: 셈을 늘리고 변화 하나. 등장·사라짐 셈은 그대로다. VLM 답이 없으면 그 프레임의 가전 맞춤도 버린다(값이 아니다). */
