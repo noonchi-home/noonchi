@@ -14,7 +14,7 @@ import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
-import { LiveManualEvidence, observedFocus, type RecordedLayout } from "./RecordedHome";
+import { useEvidencePins, observedFocus, type RecordedLayout } from "./RecordedHome";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { useManualSession } from "./use-manual-session";
@@ -185,16 +185,16 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
     if (debug && window.__twin3d) window.__twin3d.ready = true;
     toReady();
   }, [debug, toReady]);
+  const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
       {home && cam && <Twin3D key={home} home={home} box={size} view={cam} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
       {v && cam && frame && homeData && (
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
-          devices={devices} objects={homeData.names} moveMs={moveMs} blocked={blocked} avoid={AVOID}
+          devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}
         />
       )}
-      {manual?.live && recordedLayout && cam && <LiveManualEvidence session={manual} layout={recordedLayout} cam={cam} box={size} engine={engine}/>}
     </section>
   );
 }
