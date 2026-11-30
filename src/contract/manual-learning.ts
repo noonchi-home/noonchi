@@ -10,6 +10,7 @@ export interface ManualEvidence {
   ref: string;
   offsetMs: number;
   medium: "phone" | "device" | "video" | "external" | "simulated" | "clock";
+  footage?: {fromFrame:number; frame:number; fromPtsMs:number; ptsMs:number; actorId:string|null; detail:string; profile:string};
 }
 export type CameraInput =
   | { source: "camera"; evidence: ManualEvidence & { medium: "phone" } }
@@ -69,6 +70,8 @@ export interface ManualEntry {
   live?: true;
   /** Isolated playback socket which supplied this observation. */
   videoRun?: string;
+  /** First or last decoded video frame, used only to clock a passive archive replay. */
+  replayBoundary?: { edge: "first" | "last"; scene: string; frame: number; evidence: ManualEvidence & {medium:"video"} };
   observation?: ManualObservation; reflection?: ManualReflection; restore?: ManualVersions;
   receipt?: ManualReceipt & { selection?: {seq:number; versions:ManualVersions} };
 }

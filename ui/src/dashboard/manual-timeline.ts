@@ -6,7 +6,7 @@ export interface SessionPoint {
   key:string; seq:number; atMs:number; delivery?:StoredNodeDelivery;
   receipt?:ManualEntry["receipt"];
   recording?:FilmPosition | null; playback?:FilmPosition; playbackCaptureMs?:number;
-  timeMs?:number; segment?:string; scene?:string;
+  timeMs?:number; segment?:string; scene?:string; archiveStartSeq?:number; archiveEnd?:true;
 }
 export const START: SessionPoint = { key: "start", seq: 0, atMs: 0 };
 export function lastWhere<T>(rows: readonly T[], matches: (row: T) => boolean) {
@@ -21,8 +21,25 @@ export function filmSegment(points: SessionPoint[], film: string, pinned?: strin
   return segment ? points.filter(point => point.segment === segment) : [];
 }
 
+/** Advance the selected archive at source time, including the interval before its first journal event. */
+export function archiveFrameAt(points: SessionPoint[], ms:number) {
+  const first=points[0];
+  if (!first?.playback) return {index:-1,point:START};
+  const seconds=ms/1000;
+  let index=points.length-1;
+  while (index >= 0 && (!points[index].playback || points[index].playback!.seconds > seconds)) index--;
+  const anchor=index < 0 ? first : points[index];
+  const playback={url:first.playback.url,seconds};
+  const delta=ms-anchor.playback!.seconds*1000;
+  const capture=anchor.playbackCaptureMs === undefined ? undefined : anchor.playbackCaptureMs+delta;
+  const point:SessionPoint=index < 0 ? {key:"archive-prefix",seq:Math.max(0,first.seq-1),atMs:first.atMs+delta,
+    segment:first.segment,archiveStartSeq:first.seq,playback,playbackCaptureMs:capture} :
+    {...anchor,playback,playbackCaptureMs:capture};
+  return {index,point};
+}
+
 export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelivery[]): SessionPoint[] {
-  const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,receipt:e.receipt,recording:entryRecording(e),scene:e.observation?.scene}));
+  const points: SessionPoint[] = entries.map(e => ({key:"entry-" + e.seq,seq:e.seq,atMs:e.atMs,receipt:e.receipt,recording:entryRecording(e),scene:e.replayBoundary?.scene ?? e.observation?.scene}));
   for (const e of events) {
     if (e.seq >= 0) points.push({key:"delivery-" + e.id,seq:e.seq,atMs:e.received_ms,delivery:e,recording:deliveryRecording(e)});
   }
@@ -38,8 +55,14 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
   let latestCapture = -Infinity;
   const capturedOffsets = new Map<number, number>();
   let scene:string|undefined;
+  const archiveEdges = new Map(entries.flatMap(e => e.replayBoundary ? [[e.seq, e.replayBoundary.edge] as const] : []));
+  let archiveStartSeq:number|undefined;
   for (let i=0;i<points.length;i++) {
     const p = points[i]!;
+    const edge = !p.delivery && archiveEdges.get(p.seq);
+    if (edge === "first") { previous=-1; latestCapture=-Infinity; archiveStartSeq=p.seq; }
+    if (archiveStartSeq !== undefined) p.archiveStartSeq=archiveStartSeq;
+    if (edge === "last") { p.archiveEnd=true; archiveStartSeq=undefined; }
     const left = points[previous], start = left?.playback;
     // An observation can be journalled seconds after its source frame and after newer frames.
     const sourceCapture = !p.delivery && p.recording && p.recording.url === start?.url ? capturedOffsets.get(p.recording.seconds) : undefined;
@@ -104,6 +127,7 @@ function position(e: Pick<ManualEvidence,"ref"|"offsetMs"> | null): FilmPosition
   return {url:"/api/manual-learning/video/"+e.ref.replace(/^sha256:/,"")+".mp4",seconds:e.offsetMs/1000};
 }
 function entryRecording(entry?: ManualEntry) {
+  if (entry?.replayBoundary) return position(entry.replayBoundary.evidence);
   const evidence = entry?.observation?.evidence;
   if (!evidence || evidence.medium === "clock") return undefined;
   return evidence.medium === "external" || evidence.medium === "video" ? position(evidence) : null;
@@ -149,5 +173,6 @@ export function historyAt(entries: ManualEntry[], point: SessionPoint, exact: bo
 
 export function deliveriesThrough(events: StoredNodeDelivery[], point: SessionPoint) {
   if (point.key === START.key) return [];
-  return events.filter(e => e.seq < point.seq || (e.seq === point.seq && e.id <= (point.delivery?.id ?? 0)));
+  return events.filter(e => (point.archiveStartSeq === undefined || e.seq >= point.archiveStartSeq) &&
+    (e.seq < point.seq || (e.seq === point.seq && e.id <= (point.delivery?.id ?? 0))));
 }

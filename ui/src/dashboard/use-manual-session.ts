@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { api } from "../lib/api";
-import { deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
+import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
 import { recordedEntities } from "./recorded-entities";
 import { recordedPhoneCommand } from "./recorded-phone-command";
 import { WORDS } from "./words";
@@ -18,6 +18,17 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const [seekKey, setSeekKey] = useState<string | null>(null);
   const clock = useRef<{offset:number; started:number|null}>({offset:0,started:null});
   const videoClock = useRef<HTMLVideoElement>(null);
+  const exportClock = !!film && new URLSearchParams(location.search).get("archiveExport") === "1";
+  const [frameMs,setFrameMs] = useState(0);
+  useEffect(() => {
+    if (!exportClock) return;
+    const move=(event:Event) => {
+      const ms=(event as CustomEvent<unknown>).detail;
+      if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) setFrameMs(prior => Math.max(prior,ms));
+    };
+    window.addEventListener("noonchi-archive-frame",move);
+    return () => { window.removeEventListener("noonchi-archive-frame",move); };
+  },[exportClock]);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -51,28 +62,49 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         setLatest(snapshot);
         setEvents(deliveries);
         setError(msg => msg === WORDS.manual.unavailable ? "" : msg);
+        if (exportClock) return;
       } catch { if (active) setError(WORDS.manual.unavailable); }
       if (active) timer = setTimeout(poll, 1500);
     }
     if (enabled) void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [enabled, connection]);
+  }, [enabled, connection, exportClock]);
   const session = latest?.session;
   const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events), [latest, events]);
   const pinned = take && take.session === session && take.film === film ? take.segment : undefined;
   const points = useMemo(() => film === null ? timeline : filmSegment(timeline, film, pinned), [timeline, film, pinned]);
   const first = points[0];
   useEffect(() => {
+    if (!exportClock || !latest || !first?.playback) return;
+    const inspect=(e:Event) => {
+      const {times,updates}=(e as CustomEvent<{times:number[];updates:number[]}>).detail;
+      let previous="";
+      for (const [i,ms] of times.entries()) {
+        const {point}=archiveFrameAt(points,ms);
+        const history=historyAt(latest.entries,point,false);
+        const through=deliveriesThrough(events,point);
+        const visible=history.captureMs===undefined ? through : through.filter(d=>d.seq<=history.seq && d.received_ms<=history.captureMs!);
+        const entries=point.archiveStartSeq===undefined ? latest.entries : latest.entries.filter(row=>row.seq>=point.archiveStartSeq!);
+        const space=recordedEntities({entries,session:latest.session,seq:history.seq},visible,point.playback,through,television);
+        const state=JSON.stringify([point.key,history.seq,visible.length,space]);
+        if (state!==previous) { updates.push(i); previous=state; }
+      }
+    };
+    window.addEventListener("noonchi-archive-updates",inspect);
+    return () => window.removeEventListener("noonchi-archive-updates",inspect);
+  },[exportClock,latest,first,points,events,television]);
+  useEffect(() => {
     if (film === null || !session || !first?.segment || pinned) return;
     setTake({ session, film, segment: first.segment });
     clock.current = { offset: first.timeMs ?? 0, started: performance.now() };
     setKey(first.key);
     setSeekKey(null);
-    setPlaying(true);
-  }, [session, film, first, pinned]);
+    setPlaying(!exportClock);
+  }, [session, film, first, pinned, exportClock]);
   const live = key === null && film === null;
-  const index = live ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key));
-  const point = points[index] ?? START;
+  const fixed = useMemo(()=>exportClock ? archiveFrameAt(points,frameMs) : null,[exportClock,points,frameMs]);
+  const index = fixed?.index ?? (live ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key)));
+  const point = fixed?.point ?? points[index] ?? START;
   const phoneCommand = useMemo(() => live ? null : recordedPhoneCommand(points, index, seekKey === point.key),
     [live, points, index, seekKey, point.key]);
   const latestSeq = latest?.seq;
@@ -90,18 +122,35 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     return () => { active = false; };
   }, [seq, latestSeq, session]);
   const shown = seq === latestSeq ? latest : past?.session === session && past?.seq === seq ? past : null;
+  useEffect(() => {
+    if (!exportClock || !pinned || !shown || error || !first?.playback) return;
+    const root=document.documentElement;
+    root.dataset.archiveFrameMs=String(frameMs);
+    root.dataset.archiveSeq=String(seq);
+    root.dataset.archiveSegment=pinned;
+    return () => { delete root.dataset.archiveFrameMs; };
+  },[exportClock,pinned,shown,error,frameMs,seq,first]);
   const through = useMemo(() => deliveriesThrough(events, point), [events, point]);
   const stateDeliveries = useMemo(() => captureMs === undefined ? through
     : through.filter(e => e.seq <= seq && e.received_ms <= captureMs), [through, seq, captureMs]);
   const space = useMemo(() => {
     if (!latest) return null;
     const clip = live ? null : filmClock({ latest, seekKey, point });
-    return recordedEntities({ entries: latest.entries, session: latest.session, seq }, stateDeliveries, clip, through, television);
+    const entries = point.archiveStartSeq === undefined ? latest.entries : latest.entries.filter(e => e.seq >= point.archiveStartSeq!);
+    return recordedEntities({ entries, session: latest.session, seq }, stateDeliveries, clip, through, television);
   }, [latest, live, seekKey, point, seq, stateDeliveries, through, television]);
   const next = points[index + 1];
   useEffect(() => {
     if (!playing || clock.current.started === null) return;
-    if (!next) { clock.current={offset:point.timeMs??0,started:null}; setPlaying(false); return; }
+    if (!next) {
+      const stop = () => { clock.current={offset:point.timeMs??0,started:null}; setPlaying(false); };
+      const video = videoClock.current;
+      if (point.archiveEnd && video && !video.ended) {
+        video.addEventListener("ended",stop,{once:true});
+        return () => video.removeEventListener("ended",stop);
+      }
+      stop(); return;
+    }
     if (videoClock.current && point.segment && point.segment === next.segment && next.playback) {
       const target=next.playback;
       let timer: ReturnType<typeof setTimeout>;
@@ -141,5 +190,6 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
   return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, index, count: points.length, live, playing, error,
+    exportTime:exportClock ? frameMs : undefined,
     seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }
