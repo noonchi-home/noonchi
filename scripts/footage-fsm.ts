@@ -22,8 +22,11 @@ function residentDigest(db: DatabaseSync, scope: string, schema: "main" | "stage
   const hash = createHash("sha256");
   for (const table of tables) {
     hash.update(table + "\n");
-    for (const row of db.prepare(`SELECT * FROM ${schema}.${table} WHERE scope=? ORDER BY 1,2,3`).iterate(scope)) {
-      hash.update(JSON.stringify(row) + "\n");
+    const rows = db.prepare(`SELECT * FROM ${schema}.${table} WHERE scope=? ORDER BY 1,2,3 LIMIT 64 OFFSET ?`);
+    for (let offset=0; ; offset+=64) {
+      const page=rows.all(scope,offset);
+      for(const row of page) hash.update(JSON.stringify(row)+"\n");
+      if(page.length<64) break;
     }
   }
   return hash.digest("hex");
@@ -80,7 +83,7 @@ export function findCupChain(facts: Fact[], stage: Exclude<Stage,"observe">): Fa
   return [];
 }
 
-type Options = { analysis:string; episodes?:string; residentDb:string; output:string; session:string; home:string; stage:Stage; expectedFsm:number };
+type Options = { analysis:string; episodes?:string; sequence?:string; residentDb:string; output:string; session:string; home:string; stage:Stage; expectedFsm:number };
 
 export function loadFootageAnalysis(analysis:string) {
   const coverage = readFootageCoverage(analysis);
@@ -100,7 +103,9 @@ export async function stageFootage(opts: Options) {
   const {analysis,session,home,stage,expectedFsm} = opts;
   assert.ok(stage === "observe" || expectedFsm === (stage === "cleanup" ? 1 : 2), "학습 단계의 시작 판본이 다릅니다.");
   const {coverage,digest,pts,facts:reviewedFacts,notes} = loadFootageAnalysis(analysis);
-  const episodeAnalysis=opts.episodes ? (await import("./footage-episodes.js")).readFootageEpisodes(analysis,opts.episodes) : undefined;
+  assert.ok(!(opts.sequence && opts.episodes),"독립적으로 검증한 영상 근거 하나를 선택하세요.");
+  const episodeAnalysis=opts.sequence ? (await import("./footage-sequence.js")).readFootageSequence(analysis,opts.sequence) :
+    opts.episodes ? (await import("./footage-episodes.js")).readFootageEpisodes(analysis,opts.episodes) : undefined;
   const episodeFacts = episodeAnalysis?.episodes.flatMap(e=>e.observations) ?? [];
   const origins=new Map<Fact,string>(episodeFacts.map(f=>[f,episodeAnalysis!.coverage.profile]));
   // Cup identity belongs to one image-review pass. Keep independent TV observations for display.
@@ -177,7 +182,8 @@ export async function stageFootage(opts: Options) {
       let stagedDigest: string;
       try { stagedDigest=residentDigest(stagedDb,scope); } finally { stagedDb.close(); }
       const report = {status,stage,session,home,baseDigest,stagedDigest,before:before.versions,after,baseSeq:before.seq,endSeq:last.seq,
-        coverage,analysis:resolve(analysis),episodeEvidence:episodeAnalysis && {directory:resolve(opts.episodes!),coverage:episodeAnalysis.coverage,selectedEpisode:episodeId??null},
+        coverage,analysis:resolve(analysis),episodeEvidence:episodeAnalysis && {method:opts.sequence?"whole_take":"window_episode",
+          directory:resolve((opts.sequence??opts.episodes)!),coverage:episodeAnalysis.coverage,selectedEpisode:episodeId??null},
         chain:chain.map(f => ({...f,seq:eventSeqs.get(f)})),events,sceneNotes:notes,
         reflection:reflected?.reflection ?? null,commandReceipts:[],replay:{film:"?film="+digest,firstSeq:first.seq,lastSeq:last.seq,
           firstFrame:0,lastFrame,firstPtsMs:pts[0],lastPtsMs:pts[lastFrame],lastOffsetMs:offset(lastFrame)}};
@@ -243,14 +249,14 @@ export function applyStagedFootage(output:string,residentDb:string) {
 }
 
 async function main() {
-  const {values:v}=parseArgs({options:{analysis:{type:"string"},episodes:{type:"string"},"resident-db":{type:"string"},output:{type:"string"},
+  const {values:v}=parseArgs({options:{analysis:{type:"string"},episodes:{type:"string"},sequence:{type:"string"},"resident-db":{type:"string"},output:{type:"string"},
     session:{type:"string"},home:{type:"string"},stage:{type:"string"},"expected-fsm":{type:"string"},apply:{type:"boolean"}}});
   assert.ok(v.output && v["resident-db"],"--output와 --resident-db가 필요합니다.");
   if (v.apply) { console.log(applyStagedFootage(v.output,v["resident-db"])); return; }
   assert.ok(v.analysis && v.session && v.home && v["expected-fsm"]?.match(/^\d+$/),"--analysis, --session, --home, --stage, --expected-fsm을 지정하세요.");
-  console.log(await stageFootage({analysis:v.analysis,episodes:v.episodes,output:v.output,residentDb:v["resident-db"],session:v.session,
+  console.log(await stageFootage({analysis:v.analysis,episodes:v.episodes,sequence:v.sequence,output:v.output,residentDb:v["resident-db"],session:v.session,
     home:v.home,stage:stageSchema.parse(v.stage),expectedFsm:Number(v["expected-fsm"])}));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(e => { console.error(e.message); process.exitCode=1; });
+  main().catch(e => { console.error(e); process.exitCode=1; });
 }

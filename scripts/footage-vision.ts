@@ -35,6 +35,7 @@ const response = z.object({
 const entity = z.object({
   id: z.string(), kind, description, firstFrame: frameNumber, lastFrame: frameNumber,
   anchors: z.array(frameNumber), link: match.nullable(),
+  rejectedLink: z.object({ proposed: match, reason: z.enum(["unknown_track", "duplicate_claim", "outside_shared_frame"]) }).optional(),
 });
 const sourceObservation = observation.extend({ fromPtsMs: z.number(), ptsMs: z.number() });
 const sourceNote = span.extend({ fromPtsMs: z.number(), ptsMs: z.number() });
@@ -95,22 +96,33 @@ function normalize(block: FootageBlock, previous: Continuity, reply: ModelRespon
   const times = new Map(block.frames.map(f => [f.index, f.ptsMs]));
   const entities: Continuity["entities"] = [];
   const byKey = new Map<string, Continuity["entities"][number]>();
-  const claimed = new Set<string>();
+  const claims = new Map<string, number>();
+  for (const { match } of reply.tracks) {
+    if (match) claims.set(match.id, (claims.get(match.id) ?? 0) + 1);
+  }
   for (const [ordinal, track] of reply.tracks.entries()) {
     if (byKey.has(track.key) || track.anchors.some(f => !times.has(f))) throw new Error("Invalid track key or frame anchor");
-    const anchors = [...new Set(track.match ? [...track.anchors, track.match.frame] : track.anchors)].sort((a, b) => a - b);
+    const anchors = [...new Set(track.anchors)].sort((a, b) => a - b);
     let firstFrame = anchors[0], id = `${track.kind}-${block.first}-${ordinal + 1}`;
-    if (track.match) {
-      const link = track.match;
-      const prior = previous.entities.find(e => e.id === link.id && e.kind === track.kind);
-      if (!prior || claimed.has(link.id) || !times.has(link.frame) || link.frame >= block.first || !prior.anchors.includes(link.frame)) {
-        throw new Error("Unverifiable shared visual anchor");
+    const proposed = track.match;
+    let link = proposed;
+    let rejectedLink: Continuity["entities"][number]["rejectedLink"];
+    if (proposed) {
+      const prior = previous.entities.find(e => e.id === proposed.id && e.kind === track.kind);
+      const unique = claims.get(proposed.id) === 1;
+      if (prior && unique && times.has(proposed.frame) && proposed.frame < block.first && prior.anchors.includes(proposed.frame)) {
+        id = prior.id;
+        firstFrame = prior.firstFrame;
+        if (!anchors.includes(proposed.frame)) anchors.push(proposed.frame);
+        anchors.sort((a, b) => a - b);
+      } else {
+        const reason = !prior ? "unknown_track" : !unique ? "duplicate_claim" : "outside_shared_frame";
+        rejectedLink = { proposed, reason };
+        link = null;
       }
-      id = prior.id;
-      firstFrame = prior.firstFrame;
-      claimed.add(id);
     }
-    const e = { id, firstFrame, kind: track.kind, description: track.description, anchors, lastFrame: anchors.at(-1)!, link: track.match };
+    const e = { id, firstFrame, kind: track.kind, description: track.description, anchors, lastFrame: anchors.at(-1)!, link,
+      ...(rejectedLink && { rejectedLink }) };
     entities.push(e);
     byKey.set(track.key, e);
   }
