@@ -155,5 +155,5 @@ export function recordedEntities(snapshot: Pick<ManualSnapshot,"session"|"entrie
     const person = lastWhere(matched, e => !!e.spatial?.person.visible && !!e.spatial.person.position && !!e.spatial.person.room_label)?.spatial?.person;
     if (person?.position) focus.push({id:"detection",spot:{position:person.position}});
   }
-  return {entities,camera,power:tv,focus};
+  return {entities,camera,power:tv,focus,source:ref ?? (latest?.evidence.medium === "video" ? refOf(latest.evidence.ref) : undefined)};
 }

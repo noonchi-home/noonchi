@@ -80,6 +80,24 @@ it("촬영 근거는 화면·볼·윗판·소파 좌판을 따라가고 두 의�
   expect(observedFocus([{id:"cup",spot:{object:"sink"}}],layout,{anchor:()=>null})).toBeNull();
 });
 
+it("같은 원본의 시청 자리만 등록한 쿠션에 표시하고 다른 원본은 소파 자리를 따른다", () => {
+  const source = "ed".repeat(32);
+  const mark = {source,position:[7.46,9.19] as [number,number],height_m:0.54};
+  const zones = SCENE.stations.zones.map(z => z.id === "sofa_watch" ? {...z,recorded_positions:[mark]} : z);
+  const layout = {home:"mokryeon_180b",index:HOME,zones,projection:CAM,tableId:TABLE,sinkId:SINK,tvId:null,baked:true,source};
+  const spot = {zone:"sofa_watch"} as const;
+  const anchor = vi.fn((): [number,number,number] => [7.39,0.53,9.81]);
+  for (const id of ["resident","seat"] as const) {
+    const focus = observedFocus([{id,spot}],layout,{anchor})!;
+    const [x,y] = planToPixel(CAM,mark.position,mark.height_m);
+    expect((focus.x0+focus.x1)/2).toBeCloseTo(x);
+    expect((focus.y0+focus.y1)/2).toBeCloseTo(y);
+  }
+  expect(anchor).not.toHaveBeenCalled();
+  observedFocus([{id:"seat",spot}],{...layout,source:"fa".repeat(32)},{anchor});
+  expect(anchor).toHaveBeenCalledOnce();
+});
+
 it("작은 트윈은 지금 집는 물건 둘레를 확대하고 다음 목적지가 멀어도 끌려가지 않는다", () => {
   const frame = frameAt(2);
   const step = frame.planned.step!;

@@ -280,7 +280,7 @@ export function Dashboard() {
   const hub = useMemo(() => hubOf(health, online, mobileUrl), [health, online, mobileUrl]);
   const phone: PhoneSlot = health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
   const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,projection:homeData.projection,
-    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three"} : undefined;
+    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three",source:manual.space?.source} : undefined;
   const map = kind === "iframe"
     ? (
       <TwinStage>

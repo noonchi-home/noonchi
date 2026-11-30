@@ -13,7 +13,11 @@ const station = z.strictObject({
 });
 const shape = z.strictObject({
   version: z.literal(1), stations: z.array(station), kitchen_entry: name.nullable().default(null), meal_watch: name.nullable().default(null),
-  zones: z.array(z.strictObject({id: name, name, room: name, polygon: z.array(point).min(3)})).default([]),
+  zones: z.array(z.strictObject({id: name, name, room: name, polygon: z.array(point).min(3),
+    recorded_positions: z.array(z.strictObject({
+      source: z.string().regex(/^[a-f0-9]{64}$/), position: point, height_m: z.number().nonnegative(),
+    })).optional(),
+  })).default([]),
   surface_fronts: z.array(z.strictObject({surface_id: name, room: name, position: point, look_at: point, near_m: z.number().positive()})).default([]),
 });
 
@@ -49,6 +53,10 @@ export function validateStations(raw: unknown, scene: SceneJson, footprintOf?: (
   unique(map.surface_fronts.map(f=>f.surface_id));
   unique(map.stations.filter(s=>s.roles.includes("standby")).map(s=>s.room));
   for (const z of map.zones) {
+    const marks = z.recorded_positions ?? [];
+    unique(marks.map(mark => mark.source));
+    if (marks.some(mark => !insidePolygon(mark.position, z.polygon)))
+      throw new Error(z.name+" 촬영 자리 표시가 구역 밖에 있어요.");
     const polygon = rooms.get(z.room) ?? [];
     const sides = edges(z.polygon);
     if (z.polygon.some(p=>!insidePolygon(p,polygon)) ||
