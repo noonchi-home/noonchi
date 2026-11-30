@@ -1,4 +1,4 @@
-// 대시보드가 서버 자료(/events·health)를 화면에 잇는다: 할 일 진행도·말풍선 카드·마스코트 방향·시간 줄 카드·대시보드 폰 칸 영상과 YOLO 상자·연결 끊김 칩.
+// 대시보드가 서버 자료(/events·health)를 화면에 잇는다: 할 일 진행도·말풍선 카드·마스코트 방향·시간 줄 카드·대시보드 폰 칸 영상과 YOLO 상자·설정의 연결 상태.
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -236,16 +236,19 @@ describe("대시보드 자료 연결", () => {
     expect(line).toBeInTheDocument();
   });
 
-  it("소켓이 닫히면 「연결 끊김 · 다시 연결 중」 칩이 생기고 다시 열리면 없어진다", async () => {
+  it("설정의 허브 상태가 소켓 끊김과 재연결을 따르고 트윈에 연결 칩이 생기지 않는다", async () => {
     await mount(false);
     send(moment(2));
-    expect(screen.queryByText("연결 끊김 · 다시 연결 중")).toBeNull();
+    fireEvent.keyDown(window, { key:"1", code:"Digit1", ctrlKey:true });
+    const hub = within(await screen.findByRole("list", {name:"허브 상태"}));
+    expect(hub.getByText("실시간 연결됨")).toBeVisible();
     const old = FakeSocket.last!;
     act(() => old.onclose?.());
-    expect(screen.getByText("연결 끊김 · 다시 연결 중")).toBeInTheDocument();
+    expect(hub.getByText("연결 끊김")).toBeVisible();
+    expect(screen.queryByText("연결 끊김 · 다시 연결 중")).toBeNull();
     await waitFor(() => expect(FakeSocket.last).not.toBe(old), { timeout: 4000 });
     act(() => FakeSocket.last!.onopen?.());
-    expect(screen.queryByText("연결 끊김 · 다시 연결 중")).toBeNull();
+    expect(hub.getByText("실시간 연결됨")).toBeVisible();
   });
 
   it("승인 대기 메시지와 「승인 대기」 확인 줄이 와도 화면에 「승인」 글이 없다: 승인 대기 기기는 말풍선도 없다", async () => {
