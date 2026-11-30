@@ -227,6 +227,45 @@ describe("컵 치우기: 컵 안을 보지 않는다", () => {
 });
 
 describe("실행 추적: 단계마다 실제 폰 명령", () => {
+  it.each(["in_hand","in_sink"] as const)("기록 폰의 집기 수신 뒤 목표 싱크볼에 닿은 현재 사진으로 다음 명령을 가른다: %s",async finalPlace=>{
+    let w=world([cup("present")]);
+    let delivered:{plan:string;step:string;at:number}|undefined;
+    const s=setup({w:()=>w,recordedPickPrecedes:(plan,step,_go,carryAt,reachAt)=>
+      delivered?.plan===plan && delivered.step===step && carryAt===delivered.at && reachAt>carryAt});
+    await s.decide({...decision,manualCup:{episode:"episode",policyVersion:2,target:"cup_1",selection:"carry_cup"}});
+    const first=s.last();
+    expect(first.kind).toBe("go");
+    await s.answer(first.id,"done");
+    const pick=s.last();
+    expect(pick.kind).toBe("pick");
+    const carriedAt=s.clock.t+=600;
+    w=world([cup("present","in_hand",carriedAt)]);
+    s.t.onWorld();
+    expect(s.last()).toMatchObject({kind:"go",target:{id:"sink_1"}});
+    const reach=(surface:string,target:string,place:string,conflict?:"newer photo"|"measured elsewhere")=>{
+      s.clock.t+=600;
+      const at=s.clock.t;
+      w=world([{...cup("present",place,at),position:null,surface:null}],undefined,at);
+      w.household_photo={id:"image"+at,at_ms:at,serial:at,proof:null,held_cup_over_basin:{cup:target,surface,carry_ms:carriedAt}};
+      if (conflict==="newer photo") w.frame_ms=at+1;
+      if (conflict==="measured elsewhere") w.eye={position:[1,2],at_ms:at,height_m:1,yaw_deg:0,pitch_deg:0,room:"hall",room_label:null};
+      s.t.onWorld();
+    };
+    reach("sink_1","cup_1","in_hand");
+    expect(s.last().kind).toBe("go");
+    delivered={plan:pick.id,step:pick.step,at:carriedAt};
+    reach("other","cup_1","in_hand");
+    reach("sink_1","other","in_hand");
+    reach("sink_1","cup_1","in_hand","newer photo");
+    reach("sink_1","cup_1","in_hand","measured elsewhere");
+    expect(s.commands().some(m=>m.kind==="place")).toBe(false);
+    reach("sink_1","cup_1",finalPlace);
+    if (finalPlace==="in_hand") {
+      expect(s.last()).toMatchObject({id:pick.id,kind:"place"});
+      expect(s.plans.current()!.steps.at(-1)?.status).toBe("active");
+    } else expect(s.commands().some(m=>m.kind==="place")).toBe(false);
+    s.t.stop();
+  });
   // 가로 유리컵 실제 판 r5: 집기·내려놓기 중 들린 컵·놓인 컵이 새 id가 돼 단계가 늦거나 끝나지 않았다. 실행 추적이 지금 대상을 World State에 알린다
   it("집기·내려놓기 단계가 되면 그 대상과 자리(집기는 컵 자리, 내려놓기는 목적지)를 World State focus로 알리고, 다른 단계·계획 끝에는 푼다", async () => {
     let w = world([cup("present")]);

@@ -162,7 +162,7 @@ export async function analyzeScene(
     schema: { name: "scene_observation", schema: note ? CROP_SCHEMA : recordedWindowFromMs === undefined ? SCENE_JSON_SCHEMA : RECORDED_SCHEMA },
     parse: (t) => {
       const scene = parseScene(t, ids, personIds);
-      return recordedWindowFromMs === undefined ? scene : recordedCupRelations(scene, frames, personIds!);
+      return recordedWindowFromMs === undefined ? scene : recordedCupRelations(scene, frames, personIds!,dets.filter(d=>d.class==="sink"));
     }, signal,
   });
   return { scene: r.value, costUsd: r.costUsd, model: r.model, ...(r.error ? { error: r.error } : {}) };
@@ -170,7 +170,8 @@ export async function analyzeScene(
 
 function recordedCupPrompt(recentFrom:number):string {
   return " For summary, observations, cup_handling and other household fields consider only the recent window starting at captured_at_ms=" + recentFrom
-    + ". Older images are only for comparing cup_motion identities. For cup_pouring, use the CURRENT person detection id and receiving cup object's id only when a visible liquid stream crosses from the vessel in this person's hand into that particular cup. Tilting a bottle or holding it over a cup is insufficient. Otherwise use null."
+    + ". For held_cup_over_basin compare the CURRENT photo and an earlier shown carry_ms. Set it only when the same distinctive cup in the camera holder's hand was carried toward the kitchen sink in carry_ms and CURRENT clearly shows their fingers still gripping that same cup at or over the open kitchen basin rim within placement reach. Identify the CURRENT boxed cup id and the CURRENT detection id of the sink; mark the still held cup in_hand. Inspect the grip, the cup base relative to the near rim/open bowl, continuous approach and scale. A sink in the distance, a hand no longer gripping, cup supported in the bowl, another hand or vessel, an obscured/unknown basin, bathroom sink, a camera pan or a look at an already released cup requires null."
+    + " Older photos are for comparing cup_motion identities and identifying the earlier carry in held_cup_over_basin. For cup_pouring, use the CURRENT person detection id and receiving cup object's id only when a visible liquid stream crosses from the vessel in this person's hand into that particular cup. Tilting a bottle or holding it over a cup is insufficient. Otherwise use null."
     + " For cup_motion, compare the actual photographed person, clothes, cup shape/color/markings, furniture and motion across the shown photos. Null if there is an alternative person/vessel, an unresolved cut or occlusion, camera movement alone, or only an empty seat or unattended cup. Use exactly the printed captured_at_ms of photos you can point to. The cup id belongs to CURRENT. drinking_ms shows the original resident sipping from the same cup at the rim."
     + " For leave, before_ms shows that resident beside the identified cup on the dining table, motion_ms later shows them moving away without it, CURRENT shows it left supported on that same table. Set left_ms and pour_ms null. For a return, left_ms shows the already departed resident's cup left on the table; before_ms (may equal left_ms) shows it there before the approach. motion_ms shows that same person returning and reaching for that same cup or approaching it with a pouring vessel. For return_and_drink, CURRENT must show another sip from this cup and pour_ms is null. For return_and_pour, pour_ms shows the visible stream entering this same cup after the approach, then CURRENT shows the stream stopped with the same receiving cup still identifiable on the table. Do not infer a return from the camera revisiting the table. Return null for any unverified step.";
 }

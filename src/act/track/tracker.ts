@@ -216,6 +216,7 @@ export interface TrackerOptions {
     toPhone: (msg: PlannedCommandMessage) => void;
     /** 판본이 맞는 실제 폰이 붙어 있는가(src/phone/server.ts ready). 없으면 늘 붙어 있다고 본다. */
     ready?: () => boolean;
+    recordedPickPrecedes?: (plan:string,pickStep:string,goStep:string,carryAt:number,reachAt:number)=>boolean;
     /** 명령 줄을 바꾸지 않고 붙은 폰에 소리로만 알린다(src/server/home/act.ts가 폰 서버 reply에 잇는다). 줄에서 기다리는 끄기 안내가 쓴다. */
     sayAloud?: (text: string) => void;
     /** 실제 폰에 승인 대기(가전·외부 연락)가 떠 있는가. 그동안 가까이 가서 보라고 하지 않고 보류에서 풀린 첫 명령도 미룬다. 없으면 없다고 본다. */

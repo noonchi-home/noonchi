@@ -95,6 +95,8 @@ export class WorldState {
   private sceneAt = -Infinity;
   private picturedTable: {cup:string; surface:string; stream:string; at:number} | null = null;
   private readonly picturedCups = new PicturedCupMotion();
+  private carrierStream: string | undefined;
+  private readonly picturedCarries = new Map<number,string>();
   /** 본 트윈 면(면 id → 가장 새로 본 사진). */
   private readonly seenSurfaces = new Map<string, WorldSurfaceSeen>();
   private eye: WorldEye | null = null;
@@ -144,7 +146,41 @@ export class WorldState {
     if (capturedAtMs === this.sceneAt) this.notePicturedTable(capturedAtMs, scene, ids, sourceStream);
     this.noteDrinkingCup(frameId, capturedAtMs, scene, ids, look, !!sourceStream);
     if (sourceStream) this.noteCupMotion(frameId, capturedAtMs, sourceStream, scene, ids);
+    if (capturedAtMs===this.sceneAt) this.noteBasinReach(frameId,capturedAtMs,sourceStream,scene,ids);
     return [...back, ...linked, ...facts];
+  }
+
+  private noteBasinReach(frame:string, at:number, stream:string | undefined, scene:SceneObservation, ids:ReadonlyMap<string,string>) {
+    const h=scene.household, photo=this.householdPhoto;
+    if (stream!==this.carrierStream) { this.carrierStream=stream; this.picturedCarries.clear(); }
+    if (!stream || photo?.id!==frame || photo.at_ms!==at || h?.held_cup_over_basin===undefined) return;
+    for (const time of this.picturedCarries.keys()) {
+      if (at-time<=300_000) break;
+      this.picturedCarries.delete(time);
+    }
+    const boxes=(scene.objects ?? []).filter(o=>o.cls==="cup");
+    const holding=h.cup_handling;
+    if (boxes.length>1 || h.people.length>1 || this.core.crowdAt===at || (holding && (holding.action!=="carry" || holding.by!=="camera_holder"))) {
+      this.picturedCarries.clear(); return;
+    }
+    const box=boxes[0], target=box && this.core.objects.get(ids.get(box.id) ?? "");
+    if (!box || !target || !target.confirmed || target.status!=="present" || target.lastSeen!==at) return;
+    for (const [time,cup] of this.picturedCarries) if (target.id!==cup) this.picturedCarries.delete(time);
+    const states=scene.observations.filter(o=>ids.get(o.object_id)===target.id).map(o=>o.state);
+    if (states.some(s=>s!=="not_visible" && s!==INSIDE_VISIBLE && STATES[s].facet==="place" && s!=="in_hand")) {
+      this.picturedCarries.clear(); return;
+    }
+    if (!states.includes("in_hand") || states.includes("not_visible")) return;
+    if (target.handling?.at_ms===at && target.handling.action==="carry" && target.handling.actor==="performer")
+      this.picturedCarries.set(at,target.id);
+    const reach=h.held_cup_over_basin;
+    if (reach?.identity!=="same_camera_holder_and_cup" || reach.contact!=="gripped_at_open_kitchen_basin_rim" || ids.get(reach.cup)!==target.id ||
+      this.picturedCarries.get(reach.carry_ms)!==target.id || reach.carry_ms>=at) return;
+    const sinks=[...ids.entries()].filter(([,id])=>this.core.fixtures.get(id)?.cls==="sink");
+    const surfaces=this.core.o.surfaces().filter(s=>s.kind==="sink");
+    const sink=surfaces.length===1 ? surfaces[0] : null;
+    if (sinks.length===1 && sinks[0]![0]===reach.sink && sink?.basin)
+      photo.held_cup_over_basin={cup:target.id,surface:sink.id,carry_ms:reach.carry_ms};
   }
 
   private noteCupMotion(frame:string, at:number, stream:string, scene:SceneObservation, ids:ReadonlyMap<string,string>) {

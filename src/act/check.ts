@@ -49,6 +49,7 @@ const failOn = (reason: CheckFail, object: string): CheckResult => ({ ok: false,
 /** 계획 전 검사: 에이전트를 부를 만한 판단인가(LLM을 부르지 않고 본다). */
 /** 계획 전 검사의 대상은 이만큼(ms) 안에 본 것이어야 한다(감지가 끊겨 남은 「보임」으로 모델을 부르지 않는다). */
 export const PRECHECK_FRESH_MS = 10_000;
+export const STALE_DEFAULT_MS = 3000;
 
 export function checkDecision(i: Pick<CheckInput, "decision" | "tasks" | "world" | "placed"> & { nowMs?: number }): CheckResult {
   const spec = taskOf(i.decision.action);
@@ -120,7 +121,7 @@ export function passedChecks(i: CheckInput): { passed: TraceCheck[]; object?: st
 /** 실행 설정. 틀린 값이면 시작을 막는다. */
 export function loadActConfig(env: Record<string, string | undefined>): { staleMs: number } {
   const raw = env.STALE_MS?.trim();
-  if (!raw) return { staleMs: 3000 };
+  if (!raw) return { staleMs: STALE_DEFAULT_MS };
   const v = Number(raw);
   if (!Number.isFinite(v) || v <= 0) throw new Error(`STALE_MS=${raw}: 0보다 큰 숫자여야 합니다`);
   return { staleMs: v };

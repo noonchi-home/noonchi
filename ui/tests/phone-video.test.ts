@@ -190,6 +190,10 @@ describe("영상 입력 모드: 연결·지원", () => {
     ws.push(command());
     video.advance(.65);
     await flush();
+    ws.push(command({kind:"pick",id:"plan:manual-carry",step:"s2"}));
+    expect(ws.sent.filter(m=>m.type==="recorded_pick_received")).toEqual([
+      {type:"recorded_pick_received",id:"plan:manual-carry",step:"s2",offsetMs:650},
+    ]);
     const packets = [];
     for (const blob of ws.packets) {
       const header=await headerOf(blob);
