@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ManualLearning } from "../src/brain/index.js";
-import type { ManualObservation, ManualSignal } from "../src/contract/manual-learning.js";
+import type { ManualEntry, ManualObservation, ManualSignal } from "../src/contract/manual-learning.js";
+import { advance, basePolicy, emptyFsm, idle } from "../src/brain/manual/runtime.js";
+import { propose } from "../src/brain/manual/reflection.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +13,67 @@ import { engineHeader } from "../src/phone/server.js";
 import { fetchRetry } from "../src/shared/net.js";
 
 describe("수동 자기반성 세션", () => {
+  const observation = (signal: ManualSignal, offsetMs: number, ref = "clip"): ManualObservation => ({
+    signal, target:"screen", actor:signal === "tv_on" ? "unknown" : "resident", scene:ref,
+    atMs:offsetMs, evidence:{medium:"video",ref,offsetMs},
+  });
+
+  it("같은 촬영의 시청과 화면 켜짐을 수신 순서와 무관하게 재생·반성하고 소등 요청 없이 시청을 마친다", () => {
+    for (const pair of [["tv_on","watching"],["watching","tv_on"]] as const) {
+      const store = new ManualLearning(":memory:", "order", "home");
+      try {
+        const inputs = [observation("tv_off",5), ...pair.map(signal => observation(signal,20)), observation("tv_off",35)];
+        inputs.forEach(o => store.observe(o,"connection"));
+        expect(store.reflect("review",store.cursor,36).versions).toEqual({fsm:1,policy:0});
+        for (const o of inputs) {
+          const fetched = store.observe({...o,scene:"next",atMs:o.atMs+100,evidence:{...o.evidence,ref:"next"}},"next-connection");
+          expect(fetched.runtime.decision?.action).toBe("wait");
+          if (o === inputs[2]) expect(fetched.runtime.current).toBe("watching");
+        }
+        expect(store.latest().runtime.current).toBe("watch_ended");
+      } finally { store.close(); }
+    }
+  });
+
+  it("과거 시청은 같은 기기·원본·촬영 시각·출처·실행의 전원 확인으로만 보완한다", () => {
+    const o = observation("watching",20);
+    const valid = observation("tv_on",20);
+    const fsm = {states:["watching","watch_ended"] as ("watching"|"watch_ended")[],edges:[]};
+    const policy = basePolicy();
+    const before = advance(idle(),fsm,policy,o,"one");
+    const later = (on: ManualObservation, run="one") => advance(before,fsm,policy,on,run).current;
+    expect(later(valid)).toBe("watching");
+    expect(later({...valid,target:"other"})).toBeNull();
+    expect(later({...valid,scene:"other"})).toBeNull();
+    expect(later({...valid,evidence:{...valid.evidence,ref:"other"}})).toBeNull();
+    expect(later({...valid,evidence:{...valid.evidence,offsetMs:21}})).toBeNull();
+    expect(later({...valid,evidence:{...valid.evidence,medium:"device"}})).toBeNull();
+    expect(later(valid,"two")).toBeNull();
+    const elsewhere = advance(before,fsm,policy,observation("viewer_left",21),"one");
+    expect(advance(elsewhere,fsm,policy,valid,"one").current).toBeNull();
+    const performer = advance(idle(),fsm,policy,{...o,actor:"performer"},"one");
+    expect(advance(performer,fsm,policy,valid,"one").current).toBeNull();
+  });
+
+  it("소등 뒤 늦게 수신한 과거 시청을 같은 녹화 구간 안에서만 촬영 순으로 검토하고 수신 원장을 보존한다", () => {
+    const store = new ManualLearning(":memory:","late","home");
+    try {
+      const ordered = [observation("tv_on",10), observation("tv_off",30), observation("watching",20)];
+      const entries = ordered.map((o,i) => store.observe({...o,atMs:100+i},"recording"));
+      const review = (rows: ManualEntry[]) => propose(rows,{fsm:0,policy:0},emptyFsm(),basePolicy()).fsm.states;
+      expect(store.reflect("review",store.cursor,110).versions.fsm).toBe(1);
+      expect(store.snapshot().entries.slice(0,3)).toEqual(entries);
+      const [on,off,watch] = entries as [ManualEntry,ManualEntry,ManualEntry];
+      expect(review([on,off,{...watch,videoRun:"other"}])).toEqual([]);
+      expect(review([on,off,{...watch,observation:{...watch.observation!,evidence:{...watch.observation!.evidence,ref:"other"}}}])).toEqual([]);
+      const command: ManualEntry = {seq:3,atMs:102,versions:on.versions,runtime:on.runtime,
+        receipt:{kind:"phone_command",planId:"plan",step:"off",text:"TV 끄기"}};
+      expect(review([on,off,command,watch])).toEqual([]);
+      const clock: ManualEntry = {...watch,observation:{...watch.observation!,signal:"timeout",actor:"agent",evidence:{medium:"clock",ref:"timer",offsetMs:40}}};
+      expect(review([on,off,clock,watch])).toEqual([]);
+    } finally {store.close();}
+  });
+
   it("빈 상태에서 사용자가 끈 관찰을 보존하고 버튼을 누른 뒤에만 TV를 한 번 끈다", () => {
     const store = new ManualLearning(":memory:", "one", "home");
     const input = (signal: ManualSignal, atMs: number, ref = "take1"): ManualObservation =>

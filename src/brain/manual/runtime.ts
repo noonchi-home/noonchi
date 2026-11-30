@@ -26,7 +26,7 @@ export function validateManualFsm(fsm: ManualFsm): void {
 }
 
 /** Used both by the online decision node and by the side-effect-free candidate evaluator. */
-export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualPolicy, o: ManualObservation): ManualRuntime {
+export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualPolicy, o: ManualObservation, execution: boolean | string = false): ManualRuntime {
   const r = structuredClone(previous);
   const evidenceId = sourceKey(o);
   const select = (action: ManualDecision["action"], reason: string, target: string | null = o.target, id = evidenceId) => {
@@ -47,8 +47,15 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (r.current !== to) r.timer = null;
     r.current = to;
   };
+  let confirmedWatch = false;
   if (["tv_on", "tv_off", "watching", "viewer_left", "viewing_area_empty", "viewer_present"].some(s => s === o.signal)) {
     if (!r.tv || r.tv.id !== o.target) r.tv = { id: o.target, power: "unknown", viewers: "unknown", left: false, sent: false };
+    // The vision and device nodes may publish the two observations of one capture in either order.
+    const frame = o.evidence.medium === "video" || o.evidence.medium === "phone"
+      ? JSON.stringify([execution, o.scene, o.evidence.medium, o.evidence.ref, o.evidence.offsetMs]) : undefined;
+    confirmedWatch = o.signal === "tv_on" && frame !== undefined && r.tv.pendingWatchFrame === frame;
+    if (o.signal === "watching" && r.tv.power !== "on" && frame !== undefined) r.tv.pendingWatchFrame = frame;
+    else delete r.tv.pendingWatchFrame;
     if (o.signal === "tv_on") r.tv.power = "on";
     if (o.signal === "tv_off") { r.tv.power = "off"; r.tv.sent = false; }
     if (o.signal === "watching") { r.tv.viewers = "present"; r.tv.left = false; r.tv.sent = false; }
@@ -80,15 +87,15 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
       if (r.timer?.target === o.target) r.timer = null;
     }
   }
-  if (o.signal === "watching" && r.tv?.power === "on" && cup?.left) cup.nextKnown = true;
+  const watching = (o.signal === "watching" || confirmedWatch) && r.tv?.power === "on";
+  if (watching && cup?.left) cup.nextKnown = true;
   if (o.signal === "drink_finished" && cup?.id === o.target && cup.left) cup.nextKnown = true;
 
   const isCupSignal = o.signal.startsWith("cup_") || o.signal === "drink_finished";
-  const watching = o.signal === "watching" && r.tv?.power === "on";
   const validTarget = (!isCupSignal || cup?.id === o.target) && (o.signal !== "watching" || watching)
     && ((o.signal !== "cup_in_sink" && o.signal !== "cup_carried") || o.actor === "resident")
     && (o.signal !== "viewing_area_empty" || (r.tv?.left && r.tv.viewers === "empty"));
-  const edge = validTarget ? fsm.edges.find(e => e.from === r.current && e.signals.includes(o.signal)) : undefined;
+  const edge = validTarget ? fsm.edges.find(e => e.from === r.current && e.signals.includes(confirmedWatch ? "watching" : o.signal)) : undefined;
   if (edge) {
     changeState(edge.to);
     if (edge.action === "start_timer" && !r.timer && !repeatedDeparture) r.timer = { target: o.target, id: evidenceId, state: edge.to, dueMs: o.atMs + edge.delayMs! };
@@ -99,7 +106,7 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
       select("turn_off", "시청 종료, 빈 시청 자리와 켜진 TV 확인");
       return r;
     }
-  } else if (watching && o.actor === "resident" && fsm.states.includes("watching")) changeState("watching");
+  } else if (watching && fsm.states.includes("watching")) changeState("watching");
   else if ((o.signal === "drinking" || (o.signal === "cup_reused" && cup?.id === o.target)) && o.actor === "resident" && fsm.states.includes("drinking")) changeState("drinking");
   const considersLeftCup = fsm.edges.some(e => e.from === "drinking" && e.signals.includes("cup_left"));
   if (cup?.left && cup.nextKnown && considersLeftCup) cup.pending = true;

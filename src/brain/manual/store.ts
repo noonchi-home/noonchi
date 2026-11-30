@@ -157,7 +157,7 @@ export class ManualLearning {
           last = this.save("observation:" + sourceKey(timeout), {seq:last.seq+1,atMs:timeout.atMs,observation:timeout,versions:last.versions,runtime:advance(last.runtime,fsm,policy,timeout)});
         }
       }
-      const runtime = advance(last.runtime, fsm, policy, o);
+      const runtime = advance(last.runtime, fsm, policy, o, execution);
       return this.save(key, { seq: last.seq+1, atMs: o.atMs, observation: o, versions: last.versions, runtime,
         ...(typeof execution === "string" ? {videoRun:execution} : execution ? {live:true} : {}) });
     });

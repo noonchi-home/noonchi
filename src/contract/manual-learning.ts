@@ -45,7 +45,7 @@ export interface ManualRuntime {
   current: ManualState | null;
   timer: { id: string; target: string; dueMs: number; state: ManualState } | null;
   cup: { id: string; episode: string; scene?: string; onTable: boolean; contents: "unknown" | "empty" | "drink"; left: boolean; leftEvidence?: string; nextKnown: boolean; pending: boolean; sent: boolean } | null;
-  tv: { id: string; power: "unknown" | "on" | "off"; viewers: "unknown" | "present" | "empty"; left: boolean; sent: boolean } | null;
+  tv: { id: string; power: "unknown" | "on" | "off"; viewers: "unknown" | "present" | "empty"; left: boolean; sent: boolean; pendingWatchFrame?: string } | null;
   decision: ManualDecision | null;
 }
 export interface ManualScores { earlyCleanup: number; missedHelp: number; unnecessaryMoves: number; unnecessaryQuestions: number; duplicates: number }
