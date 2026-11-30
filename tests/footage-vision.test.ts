@@ -148,15 +148,24 @@ it("원본 확장 구간에서 두 판독이 보증한 세 순간이 있어야 �
   const data = await block(0, 0, 3);
   const marks = [0, 1, 2, 3].map(frame => ({ frame, box: bbox }));
   const tracks = [
-    { key: "P", kind: "person", sights: marks, traits: [{ type: "clothing_text_or_pattern", visible: "줄무늬" }] },
-    { key: "C", kind: "cup", sights: marks, traits: [{ type: "inside_outside_colors", visible: "초록 안쪽" }] },
+    { key: "P", kind: "person", visibleAs: "live_person", sights: marks, traits: [{ type: "clothing_text_or_pattern", visible: "줄무늬" }] },
+    { key: "C", kind: "cup", visibleAs: "real_drinking_vessel", sights: marks, traits: [{ type: "inside_outside_colors", visible: "초록 안쪽" }] },
   ].map(t => ({ ...t, prior: null, path: "ambiguous_or_new", competitors: "none_plausible", pathFrames: [], detail: "대상 외형" }));
   const shown = { what: "C", who: "P", action: "release_into_sink", role: "resident", fromFrame: 1, contactFrame: 2,
-    frame: 3, detail: "손에서 컵이 떨어지고 컵이 개수대 안에 남는다.", terminal: "separated_hand_vessel_stays_in_basin" };
+    frame: 3, detail: "손에서 컵이 떨어지고 컵이 개수대 안에 남는다.", terminal: "separated_hand_vessel_stays_in_basin",
+    carry: null, release: { handAtEnd: { left: 500, right: 580, top: 260, bottom: 350 }, basinAtEnd: bbox, outcome: "clear_gap_and_supported" } };
   const full = await inspectEpisodeBlock(client({ tracks, events: [shown] }), data, "source");
   expect(full.observations).toMatchObject([{ fromFrame: 1, frame: 3, signal: "cup_in_sink", actor: "resident" }]);
   const closeHand = await inspectEpisodeBlock(client({ tracks, events: [{ ...shown, terminal: "unclear" }] }), data, "source");
   expect(closeHand.observations).toEqual([]);
+  const stillTouching = await inspectEpisodeBlock(client({ tracks, events: [{ ...shown, release: { ...shown.release, handAtEnd: bbox } }] }), data, "source");
+  expect(stillTouching.observations).toEqual([]);
+  const stationary = { ...shown, action: "carry", terminal: "vessel_moves_with_hand", release: null,
+    carry: { sameRoomLandmark: "싱크 모서리", atStart: bbox, atEnd: bbox } };
+  const heldStill = await inspectEpisodeBlock(client({ tracks, events: [stationary] }), data, "source");
+  expect(heldStill.observations).toEqual([]);
+  const reflected = await inspectEpisodeBlock(client({ tracks: tracks.map(t => t.kind === "person" ? { ...t, visibleAs: "reflection_or_screen_image" } : t), events: [shown] }), data, "source");
+  expect(reflected.observations).toEqual([]);
   const missingFinal = await inspectEpisodeBlock(client({ tracks: tracks.map(t => t.kind === "cup" ? { ...t, sights: marks.slice(0,-1) } : t), events: [shown] }), data, "source");
   expect(missingFinal.observations).toEqual([]);
   const priorCup = full.actorsAndVessels.find(t => t.kind === "cup")!.id;
