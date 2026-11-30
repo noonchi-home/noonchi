@@ -81,6 +81,7 @@ export interface PhoneController {
   /** AR 덮개 뿌리(DOM 오버레이)와 canvas 그림을 잇는다. */
   attach(overlay: HTMLElement | null, draw: ControllerDraw): void;
   stopAr(): void;
+  setPageActive(active: boolean): void;
   close(): void;
 }
 
@@ -549,6 +550,13 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
         listener?.stop();
       }
       ar.stop();
+    },
+    setPageActive(active) {
+      if (closed) return;
+      if (!active) {
+        link.suspend();
+        this.stopAr();
+      } else if (!portal) link.start();
     },
     close() {
       if (closed) return;

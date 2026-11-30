@@ -13,7 +13,8 @@ function returnToApp() {
   controller.stopAr();
   location.assign("intent://camera/close#Intent;scheme=noonchi;package=app.noonchi.android;end");
 }
-if (android) window.addEventListener("pagehide", () => controller.stopAr());
+window.addEventListener("pagehide", () => controller.setPageActive(false));
+window.addEventListener("pageshow", e => { if (e.persisted) controller.setPageActive(true); });
 createRoot(document.getElementById("root")!).render(<StrictMode><MotionConfig reducedMotion="user">
   <PhoneApp controller={controller} onExit={android ? returnToApp : undefined} embedded={false} />
 </MotionConfig></StrictMode>);
