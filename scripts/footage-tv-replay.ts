@@ -196,11 +196,14 @@ export async function copyResidentAtVersion(residentDb: string, target: string, 
 }
 
 export async function saveFootageTvReplay(o: {
-  analysis: string; residentDb: string; session: string; home: string; device: string; output: string;
+  analysis: string; sequence?:string; residentDb: string; session: string; home: string; device: string; output: string;
 }) {
   assert.ok(loadDevices(process.env.TWIN_STUDIO_DIR, { home: o.home }).some(d => d.id === o.device && d.kind === "tv"),
     "지정한 집에서 이 TV를 찾지 못했습니다.");
-  const { coverage, pts, facts, digest } = loadFootageAnalysis(o.analysis);
+  const base=loadFootageAnalysis(o.analysis);
+  const {coverage,pts,digest}=base;
+  const visual=o.sequence ? (await import("./footage-tv-sequence.js")).readTvSequence(base,o.sequence) : undefined;
+  const facts=visual?.facts ?? base.facts;
   const target = resolve(o.output);
   assert.ok(!existsSync(target), "출력 폴더가 이미 있습니다.");
   mkdirSync(dirname(target), { recursive: true });
@@ -211,9 +214,11 @@ export async function saveFootageTvReplay(o: {
     const store = new ManualLearning(dbPath, o.session, o.home);
     try {
       const report = await replayFootageTv(store, o.device, "sha256:" + digest, pts, facts);
+      const timed=report.commandReceipts.length===1 && report.timing.length===1 && (report.timing[0].observedOffMinusReceiptMs??0)>0;
       writeFileSync(join(temp, "report.json"), JSON.stringify({
-        ...report, coverage, analysis: resolve(o.analysis), tvFacts: facts.filter(isTv),
-        status: report.commandReceipts.length ? "recording-received" : "no-recording-receipt",
+        ...report, coverage, analysis: resolve(o.analysis), tvFacts: facts.filter(isTv),sequence:visual&&{directory:resolve(o.sequence!),
+          evidence:visual.evidence,models:visual.models,reason:visual.reason,physicalTimingConfirmed:visual.timingConfirmed&&timed},
+        status: !report.commandReceipts.length?"no-recording-receipt":visual&&!(visual.timingConfirmed&&timed)?"timing-unconfirmed":"recording-received",
       }, null, 2) + "\n");
     } finally { store.close(); }
     renameSync(temp, target);
@@ -226,14 +231,14 @@ export async function saveFootageTvReplay(o: {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    analysis: { type: "string" }, "resident-db": { type: "string" }, session: { type: "string" },
+    analysis: { type: "string" },sequence:{type:"string"}, "resident-db": { type: "string" }, session: { type: "string" },
     home: { type: "string" }, device: { type: "string" }, output: { type: "string" },
   } });
   const { analysis, home, session, device, output } = values;
   const residentDb = values["resident-db"];
   assert.ok(analysis && residentDb && session && home && device && output,
     "--analysis, --resident-db, --session, --home, --device, --output가 필요합니다.");
-  console.log(await saveFootageTvReplay({ analysis, residentDb, session, home, device, output }));
+  console.log(await saveFootageTvReplay({ analysis, sequence:values.sequence, residentDb, session, home, device, output }));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

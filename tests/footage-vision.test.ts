@@ -68,7 +68,20 @@ it("공유 프레임이 확인된 물건만 재시작 뒤 같은 ID를 받고, �
   expect(same.entities[0]).toMatchObject({ firstFrame: 2, lastFrame: 5, anchors: [2, 5], link });
   const fresh = await proposeFootageBlock(client(sighting(5)), input, initial);
   expect(fresh.observations[0].target).not.toBe(old);
-  await expect(proposeFootageBlock(client(sighting(5, { ...link, frame: 1 })), input, initial)).rejects.toThrow(/anchor/);
+  const invalid = { ...link, frame: 1 };
+  const split = await proposeFootageBlock(client(sighting(5, invalid)), input, initial);
+  expect(split.entities[0]).toMatchObject({ firstFrame: 5, lastFrame: 5, anchors: [5], link: null,
+    rejectedLink: { proposed: invalid, reason: "outside_shared_frame" } });
+  expect(split.observations[0].target).toBe(split.entities[0].id);
+  expect(split.observations[0].target).not.toBe(old);
+  const ambiguous = sighting(5, link);
+  ambiguous.tracks.push({ ...ambiguous.tracks[0], key: "C2" });
+  const duplicate = await proposeFootageBlock(client(ambiguous), input, initial);
+  expect(new Set(duplicate.entities.map(e => e.id)).size).toBe(2);
+  for (const tracked of duplicate.entities) {
+    expect(tracked.id).not.toBe(old);
+    expect(tracked).toMatchObject({ anchors: [5], link: null, rejectedLink: { proposed: link, reason: "duplicate_claim" } });
+  }
   await expect(proposeFootageBlock(client(sighting(2, link)), input, initial)).rejects.toThrow(/ownership/);
 });
 
