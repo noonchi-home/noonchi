@@ -6,7 +6,12 @@ import type { WorldChange } from "../src/contract/world.js";
 import type { SceneState } from "../src/observe/scene.js";
 import { SCENE_PROMPT } from "../src/observe/scene.js";
 import { WorldState } from "../src/world/state/world.js";
-import { AWAY_VIEW, LOOK_SIZE, LOOK_VIEW } from "./helpers/camera.js";
+import { AWAY_VIEW, LOOK_SIZE, LOOK_VIEW, engineFrame } from "./helpers/camera.js";
+import { det } from "./helpers/detectors.js";
+import { ManualCupFeed } from "../src/server/home/manual-cup.js";
+import { ManualLearning } from "../src/brain/manual/store.js";
+import type { HomeCore } from "../src/server/home/core.js";
+import type { ManualEvidence } from "../src/contract/manual-learning.js";
 
 const ws = () => new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
 const look = { view: LOOK_VIEW, ...LOOK_SIZE, eye: [0, 0] as [number, number] };
@@ -60,6 +65,61 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
     w.applyScene("release", 10_000, photo, new Map([["d1","person"]]), look);
     expect(w.view(10_000).objects[0]?.handling?.actor).toBe(actor);
   });
+
+  it.each([
+    {by:"previous_carrier",from:9000,place:"in_sink",expected:"place_in_sink"},
+    {by:"previous_carrier",from:11000,place:"in_sink",expected:"carry"},
+    {by:"previous_carrier",from:9000,place:"on_table",expected:"carry"},
+    {by:null,from:9000,place:"in_sink",expected:"carry"},
+  ] as const)("창 안의 같은 컵 운반자와 실제 싱크 방출을 따로 확인한다 %#", ({by,from,place,expected}) => {
+    const w = filled();
+    const carry = scene([["v1","in_hand"]]);
+    carry.household = {seats:"unknown",dining_food:"unknown",people:[{id:"d1",attention:"unknown"}],
+      cup_handling:{cup:"v1",by:"d1",action:"carry"}};
+    w.applyScene("carry",10_000,carry,new Map([["d1","person"]]),look);
+    const f = engineFrame("last",12_000);
+    const {ids} = w.applyDetections(f,[det("sink",0.9,[100,80,160,100])]);
+    const end = scene([["v1",place]]);
+    end.household = {seats:"unknown",dining_food:"unknown",people:[],
+      cup_handling:by ? {cup:"v1",by,action:"place_in_sink"} : null};
+    w.applyScene(f.id,f.capturedAtMs,end,ids,look,from);
+    const result = w.view(12_000).objects[0]?.handling;
+    expect(result?.action).toBe(expected);
+    expect(result?.prior_carry_ms).toBe(expected === "place_in_sink" ? 10_000 : undefined);
+  });
+
+  it.each(["same","different file","different playback","no hand","different frame","two people"] as const)(
+    "위치를 모르는 구역에서도 같은 사람의 손·같은 컵·같은 촬영 실행의 근거만 원장에 싣는다 %s", mode => {
+      const manual = new ManualLearning(":memory:","scope","home");
+      const photo = 9000, carry = 10_000, release = 12_000;
+      let now = photo;
+      const core = {manual,epoch:{boot:"boot"}, nowMs:() => now, goalFacts:{meal:{zone:null,surfaces:[],dining:[]}},
+        phone:{cameraInput:(_ref:string, at:number) => ({source:"video",evidence:{medium:"video",offsetMs:at,
+          ref:mode === "different file" && at === carry ? "other" : "clip"}}),
+          videoRun:(e:ManualEvidence) => mode === "different playback" && e.offsetMs === carry ? "earlier" : "current"}};
+      const feed = new ManualCupFeed(core as unknown as HomeCore);
+      feed.reset("clip",8000);
+      const view = filled().view(photo);
+      const cup = view.objects[0]!;
+      cup.last_seen_ms = photo;
+      cup.facts.place = {value:"in_hand",at_ms:mode === "different frame" ? photo-1 : photo,since_ms:photo,certainty:"inferred"};
+      view.person.visible = true;
+      view.person.count = mode === "two people" ? 2 : 1;
+      view.person.holding = mode === "no hand" ? [] : [cup.id];
+      view.person.facts.activity = {value:"drinking",at_ms:photo,since_ms:photo-1000,certainty:"confirmed"};
+      view.household_photo = {id:"frame",at_ms:photo,serial:1,proof:{camera:LOOK_VIEW,seats:"unknown",person_count:view.person.count,dining_food:"unknown",person:null}};
+      try {
+        feed.see(view);
+        const watched = mode === "same" || mode === "different file" || mode === "different playback";
+        expect(manual.snapshot().entries.some(e => e.observation?.signal === "drinking")).toBe(watched);
+        now = release;
+        cup.last_seen_ms = release;
+        cup.handling = {action:"place_in_sink",actor:"resident",at_ms:release,prior_carry_ms:carry};
+        feed.see(view);
+        const placements = manual.snapshot().entries.flatMap(e => e.observation?.signal === "cup_in_sink" ? [e.observation] : []);
+        expect(placements.map(o => [o.target,o.actor,o.evidence.offsetMs])).toEqual(mode === "same" ? [[cup.id,"resident",release]] : []);
+      } finally {manual.close();}
+    });
 
   it("사람의 마시는 중은 VLM 장면 사실로 그대로 나오고, 그것만으로는 내용물을 다시 열지 않는다", () => {
     const w = filled();

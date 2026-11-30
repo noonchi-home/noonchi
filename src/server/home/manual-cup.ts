@@ -4,7 +4,7 @@ import { checkDecision, followedId } from "../../act/index.js";
 import type { CupEvent } from "../../contract/cup.js";
 import type { DecisionRecord } from "../../contract/events.js";
 import type { ManualObservation, ManualSignal } from "../../contract/manual-learning.js";
-import type { WorldView } from "../../contract/world.js";
+import type { WorldObject, WorldView } from "../../contract/world.js";
 import type { HomeCore } from "./core.js";
 
 /** Changes of a confirmed cup fact enter the same learner as annotated footage. */
@@ -27,6 +27,19 @@ export class ManualCupFeed {
     const evidence = core.phone?.cameraInput(liveRef, observed, this.captureMs).evidence;
     if (evidence) core.manual!.observe({ signal, target, actor, scene: evidence.ref, atMs: core.nowMs(), evidence }, core.phone?.videoRun(evidence));
   }
+  private handling(model: WorldObject, now: number) {
+    const h = model.handling;
+    if (!h || h.at_ms < this.sourceStart || h.at_ms > now || now - h.at_ms > 10_000) return;
+    if (h.prior_carry_ms === undefined) return h;
+    const phone = this.core.phone;
+    if (!phone || h.prior_carry_ms < this.sourceStart) return;
+    const ref = "live:" + this.core.epoch.boot;
+    const carry = phone.cameraInput(ref,h.prior_carry_ms).evidence;
+    const release = phone.cameraInput(ref,h.at_ms).evidence;
+    if (!carry || !release || carry.medium !== release.medium || carry.ref !== release.ref || carry.offsetMs >= release.offsetMs) return;
+    if (release.medium === "video" && (!phone.videoRun(release) || phone.videoRun(release) !== phone.videoRun(carry))) return;
+    return h;
+  }
   event(e: CupEvent, world: WorldView): void {
     // A person returning to the table alone does not establish they needed the removed cup.
     if (e.kind === "stayed" || e.kind === "missed") return;
@@ -34,8 +47,7 @@ export class ManualCupFeed {
     if (!actual || actual.status !== "present") return;
     const place = actual.facts.place;
     const held = world.person.count === 1 && world.person.holding.includes(actual.id);
-    const handling = actual.handling;
-    const recent = handling && handling.at_ms >= this.sourceStart && handling.at_ms <= this.core.nowMs() && this.core.nowMs() - handling.at_ms <= 10_000 ? handling : null;
+    const recent = this.handling(actual, this.core.nowMs());
     if (e.kind === "put_away" && (place?.certainty !== "confirmed" || place.value !== "in_sink")) return;
     if (e.kind === "put_away") {
       const placed = recent?.action === "place_in_sink" ? recent : null;
@@ -59,7 +71,16 @@ export class ManualCupFeed {
     const cups = world.objects.filter(o => o.cls === "cup" && o.status === "present" && o.last_seen_ms >= this.sourceStart && now-o.last_seen_ms <= period);
     const activity = world.person.facts.activity;
     const usable = cups.filter(o => (o.surface && meal.surfaces.includes(o.surface)) || world.person.holding.includes(o.id));
-    let drinking = atTable && activity?.certainty === "confirmed" && activity.value === "drinking" && activity.at_ms >= this.sourceStart && now-activity.at_ms <= period && usable.length === 1 ? usable[0]!.id : null;
+    let drinking: string | null = null;
+    if (world.person.visible && world.person.count === 1 && activity?.certainty === "confirmed" && activity.value === "drinking" &&
+        activity.at_ms >= this.sourceStart && now - activity.at_ms <= period) {
+      const photo = world.household_photo;
+      const heldCup = photo?.at_ms === activity.at_ms && photo.proof?.person_count === 1 && world.person.holding.length === 1
+        ? cups.find(o => o.id === world.person.holding[0] &&
+        o.last_seen_ms === activity.at_ms && o.facts.place?.at_ms === activity.at_ms &&
+        o.facts.place.closer_ms !== activity.at_ms && o.facts.place.value === "in_hand") : undefined;
+      drinking = heldCup?.id ?? (atTable && usable.length === 1 ? usable[0]!.id : null);
+    }
     const previous = manual.latest().runtime.cup;
     if (previous && (!this.source || previous.scene === this.source) && followedId(world, previous.id) === drinking) drinking = previous.id;
     if (drinking && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", activity!.at_ms);
@@ -67,10 +88,11 @@ export class ManualCupFeed {
     const cup = manual.latest().runtime.cup;
     const model = cup && cups.find(o => o.id === followedId(world, cup.id));
     if (!cup || !model || (this.source && cup.scene !== this.source)) return;
-    const handling = model.handling;
+    const handling = this.handling(model, now);
     const place = model.facts.place;
-    if (handling && handling.at_ms >= this.sourceStart && handling.at_ms <= now && now-handling.at_ms <= period
-      && place?.certainty === "confirmed" && place.value === (handling.action === "carry" ? "in_hand" : "in_sink")) {
+    const released = handling?.prior_carry_ms !== undefined && handling.at_ms === model.last_seen_ms &&
+      (!place || place.at_ms < handling.at_ms || place.value === "in_sink");
+    if (handling && (released || (place?.certainty === "confirmed" && place.value === (handling.action === "carry" ? "in_hand" : "in_sink")))) {
       const signal = handling.action === "place_in_sink" ? "cup_in_sink" : handling.actor === "resident" ? "cup_carried_by_resident" : "cup_carried";
       const observed = JSON.stringify([cup.episode, signal, handling.actor]);
       if (this.facts.get("handling") !== observed) this.send(signal, cup.id, handling.actor, handling.at_ms);
