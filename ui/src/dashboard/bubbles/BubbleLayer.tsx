@@ -94,7 +94,7 @@ function Bubble({ s, verb, trace, p, big, place, measure, onSize, evidence, boun
               ) : Icon ? <Icon className="size-3.5 shrink-0" aria-hidden/> : null}
               {verb ? <span>{s.title}</span> : <div>{evidence?.entities.map(entity =>
                 <div key={entity.id} data-recorded-pin={entity.id}>{entity.label}</div>)}</div>}
-              {action && <span className="text-ink-2">{action}</span>}
+              {action && <span data-part="line">{action}</span>}
             </div>
             {s.line && <div data-line data-recorded-pin={devicePin?.id}>{s.line}</div>}
           </TooltipContent>
