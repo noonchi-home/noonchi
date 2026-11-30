@@ -57,13 +57,24 @@ export interface HomeIndex {
   rooms: HomeRoom[];
   shapes: RoomShape[];
   /** 평면 자리가 있는 물건(가전 포함): 든 방, 평면 자리, 이름. */
-  objects: Map<string, { room: string | null; position: XZ; name: string }>;
+  objects: Map<string, { room: string | null; position: XZ; name: string; type?: string }>;
   roomAt(p: XZ): string | null;
   /** 물건이 든 방: 장면의 room, 없으면 평면 자리로 찾은 방. 모르는 물건이면 null. */
   roomOf(id: string): string | null;
 }
 
-type SceneObject = { id?: unknown; name?: unknown; room?: unknown; plan?: { position?: unknown } };
+/** 장면 물건의 기능을 실제로 나타내는 구운 메시 부분. */
+export function evidenceSurface(type?: string) {
+  switch (type) {
+    case "tv": return "screen";
+    case "sink_counter": return "basin";
+    case "dining_table": return "top";
+    case "sofa": case "armchair": case "dining_chair": return "seat";
+    default: return "object";
+  }
+}
+
+type SceneObject = { id?: unknown; name?: unknown; type?: unknown; room?: unknown; plan?: { position?: unknown } };
 const isXZ = (p: unknown): p is XZ => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === "number");
 
 /** 서버 장면 → 집 평면 색인. 방 모양은 구운 보기 카메라(cam) 그림 픽셀이다. */
@@ -76,7 +87,8 @@ export function homeIndexOf(scene: { plan: { rooms?: { id: string; label?: strin
   for (const raw of scene.objects as SceneObject[]) {
     const position = raw.plan?.position;
     if (typeof raw.id !== "string" || !isXZ(position)) continue;
-    objects.set(raw.id, { room: typeof raw.room === "string" ? raw.room : null, position, name: typeof raw.name === "string" && raw.name ? raw.name : raw.id });
+    objects.set(raw.id, { room: typeof raw.room === "string" ? raw.room : null, position, name: typeof raw.name === "string" && raw.name ? raw.name : raw.id,
+      ...(typeof raw.type === "string" && {type:raw.type}) });
   }
   const at = (p: XZ) => roomAt(p, rooms);
   return {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 트윈 지도 카메라: 트윈이 화면 전체라 구운 보기 그림(1920×1536)보다 옆으로 넓다. 지켜보기는 집 전체(모든 방)를, 계획 단계는 그 단계에 중요한 것(목적지·클로이드·확인한 것·지금 길·말풍선·방 이름표)을
 // 지도 카메라 칸(focus) 안, 얹은 것(말풍선 카드·마스코트·미니맵·생각 말풍선) 밑이 아닌 곳에 맞춘다. 그림 밖은 3D 장면 바탕이라 비워 둬도 된다. 가장자리 표시 흐리기, 방 이름표 자리.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { activityFocus, coverScale, focusOf, legOf, livedOf, MAX_SCALE, REFLECT_ZOOM, still, toScreen, watchFocus, wholeOf, wideCamera } from "../../src/dashboard/camera";
 import { BUBBLE_BOX, edgeFade } from "../../src/dashboard/checks";
 import { twinFrame } from "../../src/dashboard/frame";
@@ -12,6 +12,7 @@ import { LABEL_BOX, mapScene, type Box } from "../../src/dashboard/scene";
 import { conePixelBox } from "../../src/twin/3d/eye";
 import { planToPixel } from "../../src/twin/3d/projection";
 import { observedFocus } from "../../src/dashboard/RecordedHome";
+import type { RecordedLocation } from "../../src/dashboard/recorded-entities";
 import { anchorOf, CAM, HOME, IMAGE, moment, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
 
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
@@ -46,6 +47,37 @@ it("관찰된 식탁과 싱크대가 트윈 가운데에 확대되어 나타난�
     expect(target.x).toBeCloseTo(box.width / 2);
     expect(target.y).toBeCloseTo(box.height / 2);
   }
+});
+
+it("촬영 근거는 화면·볼·윗판·소파 좌판을 따라가고 두 의자가 있는 구역과 실측 좌표는 그대로 유지한다", () => {
+  const idOf = (type:string) => [...HOME.objects].find(([,o]) => o.type === type)![0];
+  const tvId = idOf("tv");
+  const layout = {home:"mokryeon_180b",index:HOME,zones:SCENE.stations.zones,projection:CAM,tableId:TABLE,sinkId:SINK,tvId,baked:true};
+  const point: [number,number,number] = [8,1.2,7];
+  const anchor = vi.fn(() => point);
+  for (const [spot,id,surface] of [
+    [{object:"table"},TABLE,"top"], [{object:"sink"},SINK,"basin"], [{object:tvId},tvId,"screen"],
+    [{zone:"sofa_watch"},idOf("sofa"),"seat"]
+  ] as const) {
+    const focus = observedFocus([{id:"resident",spot}],layout,{anchor})!;
+    expect(anchor).toHaveBeenLastCalledWith(id,surface);
+    const [x,y] = planToPixel(CAM,[point[0],point[2]],point[1]);
+    expect((focus.x0+focus.x1)/2).toBeCloseTo(x);
+    expect((focus.y0+focus.y1)/2).toBeCloseTo(y);
+  }
+  anchor.mockClear();
+  const positions: RecordedLocation[] = [{id:"resident",spot:{zone:"dining_seat"}},{id:"cup",spot:{position:[8,7],height:1.5}}];
+  const zone = layout.zones.find(z=>z.id === "dining_seat")!;
+  const xs = zone.polygon.map(p=>p[0]), zs = zone.polygon.map(p=>p[1]);
+  const expected = [planToPixel(CAM,[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2]),
+    planToPixel(CAM,[8,7],1.5)];
+  positions.forEach((item,i)=>{
+    const focus = observedFocus([item],layout,{anchor})!;
+    expect((focus.x0+focus.x1)/2).toBeCloseTo(expected[i]![0]);
+    expect((focus.y0+focus.y1)/2).toBeCloseTo(expected[i]![1]);
+  });
+  expect(anchor).not.toHaveBeenCalled();
+  expect(observedFocus([{id:"cup",spot:{object:"sink"}}],layout,{anchor:()=>null})).toBeNull();
 });
 
 it("작은 트윈은 지금 집는 물건 둘레를 확대하고 다음 목적지가 멀어도 끌려가지 않는다", () => {

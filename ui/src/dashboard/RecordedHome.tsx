@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Zone } from "../../../src/contract/stations.ts";
+import { insidePolygon } from "../../../src/layout/floor.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, toScreen, wholeOf, wideCamera } from "./camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
-import type { HomeIndex } from "./home";
+import { evidenceSurface, type HomeIndex } from "./home";
 import type { SessionController } from "./ManualSessionPane";
 import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 
@@ -14,25 +15,40 @@ export interface RecordedLayout {
 }
 const zero = {top:6, right:16, bottom:6, left:16};
 
-function entityPoint(entity: RecordedLocation, layout: RecordedLayout, projection: OrthoCamera) {
+type Surfaces = Pick<TwinEngine, "anchor">;
+function entityPoint(entity: RecordedLocation, layout: RecordedLayout, engine?: Surfaces | null) {
+  const projection = layout.projection;
   const spot = entity.spot;
   if ("position" in spot) return planToPixel(projection,spot.position,spot.height);
   if ("zone" in spot) {
-    const polygon = layout.zones.find(z => z.id === spot.zone)?.polygon;
-    if (!polygon?.length) return null;
+    const zone = layout.zones.find(z => z.id === spot.zone);
+    if (!zone?.polygon.length) return null;
+    const polygon = zone.polygon;
+    if (engine) {
+      const seats = [...layout.index.objects].filter(([id,o]) => evidenceSurface(o.type) === "seat" &&
+        layout.index.roomOf(id) === zone.room && insidePolygon(o.position, polygon));
+      const at = seats.length === 1 && engine.anchor(seats[0]![0], "seat");
+      if (at) return planToPixel(projection, [at[0], at[2]], at[1]);
+    }
     return planToPixel(projection,[polygon.reduce((x,p) => x+p[0],0)/polygon.length,polygon.reduce((y,p) => y+p[1],0)/polygon.length]);
   }
   let id: string | null = spot.object;
   if (id === "table") id = layout.tableId;
   if (id === "sink") id = layout.sinkId;
   if (entity.id === "tv" && !layout.index.objects.has(spot.object)) id = layout.tvId;
-  const object = id ? layout.index.objects.get(id) : null;
-  return object ? planToPixel(projection,object.position) : null;
+  if (!id) return null;
+  const object = layout.index.objects.get(id);
+  if (!object) return null;
+  if (!engine) return planToPixel(projection,object.position);
+  const surface = evidenceSurface(object.type ?? (id === layout.sinkId ? "sink_counter" :
+    id === layout.tableId ? "dining_table" : id === layout.tvId ? "tv" : undefined));
+  const at = engine.anchor(id,surface);
+  return at ? planToPixel(projection,[at[0],at[2]],at[1]) : null;
 }
 
 type Box = {width:number;height:number};
-export function observedFocus(locations: RecordedLocation[], layout: RecordedLayout) {
-  const points = locations.map(location => entityPoint(location, layout, layout.projection))
+export function observedFocus(locations: RecordedLocation[], layout: RecordedLayout, engine?: Surfaces | null) {
+  const points = locations.map(location => entityPoint(location, layout, engine))
     .filter(p => p !== null);
   return atLeast(boundsOf(points), MIN_FOCUS);
 }
@@ -47,10 +63,10 @@ export function useEvidencePins(entities: readonly RecordedEntity[] | undefined,
     return engine?.onView(setDrawn);
   }, [engine, active]);
   const view = engine && drawn ? drawn : cam;
-  if (!entities || !layout || !view || !box.width || !box.height) return [];
+  if (!entities || !layout || (layout.baked && !engine) || !view || !box.width || !box.height) return [];
   const pins: EvidencePin[] = [];
   for (const entity of entities) {
-    const at = entityPoint(entity, layout, layout.projection);
+    const at = entityPoint(entity, layout, engine);
     if (!at) continue;
     const {x,y} = toScreen(view,box,at);
     if (x < 0 || x > box.width || y < 0 || y > box.height) continue;
@@ -70,7 +86,7 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const matching = layout && layout.home === session.latest?.home ? layout : null;
   const frame = session.space;
   const projection = matching?.projection;
-  const focus = frame && matching ? observedFocus(frame.focus, matching) : null;
+  const focus = frame && matching ? observedFocus(frame.focus, matching, engine) : null;
   const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
   const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine);
   const reducedMotion = useReducedMotionNow();

@@ -26,6 +26,8 @@ import { between, ease, placeCamera, viewTarget, type Box, type MapCamera } from
 /** 구운 자산 주소. 서버는 /twin/<경로>를 지금 집 폴더에서 찾는다. */
 const BAKE = "/twin/bake/";
 const ANISO = 16;
+type Surface = "object" | "screen" | "basin" | "top" | "seat";
+type Anchor = [number, number, number];
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -94,7 +96,7 @@ export class TwinEngine {
   private readonly guide: LiveWalkGuide;
   private readonly loop: RenderLoop;
   private readonly views = new Set<(c: MapCamera) => void>();
-  private readonly anchors = new Map<string, [number, number, number] | null>();
+  private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
   private box: Box;
   private cur: MapCamera;
   private sent: MapCamera | null = null;
@@ -205,19 +207,33 @@ export class TwinEngine {
     return () => { this.views.delete(cb); };
   }
 
-  /** 물건 노드 상자 가운데 x·z와 윗면 높이(three 좌표). 없는 물건·뺀 물건이면 null. */
-  anchor(id: string): [number, number, number] | null {
+  /** 구운 메시의 화면 중앙 또는 지지면 윗면. 소파 좌판은 쿠션 전체를 한 자리로 본다. */
+  anchor(id: string, surface: Surface = "object"): Anchor | null {
     if (this.layout.isRemoved(id)) return null;
-    if (!this.anchors.has(id)) {
-      const node = this.find(id);
-      let at: [number, number, number] | null = null;
-      if (node) {
-        const b = new THREE.Box3().setFromObject(node);
-        if (!b.isEmpty()) at = [(b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2];
-      }
-      this.anchors.set(id, at);
+    let cached = this.anchors.get(id);
+    if (!cached) {
+      cached = new Map();
+      this.anchors.set(id, cached);
     }
-    return this.anchors.get(id)!;
+    if (cached.has(surface)) return cached.get(surface)!;
+    const node = this.find(id);
+    const bounds = new THREE.Box3();
+    if (node) {
+      node.updateWorldMatrix(true, true);
+      if (surface === "object") bounds.setFromObject(node);
+      else {
+        const name = id + "_" + surface;
+        node.traverse(part => {
+          if (part.name === name || (surface === "seat" && part.name.startsWith(name + "_"))) {
+            bounds.expandByObject(part, true);
+          }
+        });
+      }
+    }
+    const center = bounds.getCenter(new THREE.Vector3());
+    const at: Anchor | null = bounds.isEmpty() ? null : [center.x, surface === "screen" ? center.y : bounds.max.y, center.z];
+    cached.set(surface, at);
+    return at;
   }
 
   /** 배치가 바뀌면 그 물건(없으면 전부)의 자리를 다시 셈하게 한다. */

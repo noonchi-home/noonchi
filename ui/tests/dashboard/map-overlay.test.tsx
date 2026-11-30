@@ -112,7 +112,7 @@ describe("트윈 위 표시 판", () => {
   });
 
   it("판 transform은 엔진이 그릴 때마다 그 카메라로 바뀌고, 다시 그려도(React) 되돌리지 않는다", () => {
-    const { cam } = propsAt(1);
+    const { cam,frame } = propsAt(1);
     const engine = fakeEngine(cam);
     const { container, rerender, unmount } = render(overlay(1, engine));
     const plate = container.querySelector<HTMLElement>("[data-map-plate]")!;
@@ -121,6 +121,11 @@ describe("트윈 위 표시 판", () => {
     const mid = { cx: cam.cx + 40, cy: cam.cy - 30, scale: cam.scale * 1.1 };
     act(() => engine.draw(mid));
     expect(plate.style.transform).toBe(plateTransform(mid, SIZE));
+    const bubble = container.querySelector<HTMLElement>("[data-twin-anchor]")!;
+    const mark = frame.marks.find(m=>m.id === bubble.dataset.check)!;
+    const projected = toScreen(mid,SIZE,mark.px);
+    expect(parseFloat(bubble.style.left)).toBeCloseTo(projected.x);
+    expect(parseFloat(bubble.style.top)).toBeCloseTo(projected.y);
     rerender(overlay(2, engine));
     expect(plate.style.transform).toBe(plateTransform(mid, SIZE));
     unmount();

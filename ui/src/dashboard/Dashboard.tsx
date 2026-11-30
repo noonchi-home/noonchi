@@ -22,7 +22,7 @@ import { currentStatusRowsOf } from "./timeline";
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
 import { roomSetsOf, twinFrame } from "./frame";
-import { homeIndexOf, type HomeIndex } from "./home";
+import { evidenceSurface, homeIndexOf, type HomeIndex } from "./home";
 import { hubOf, useMobileUrl } from "../lib/hub";
 import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
@@ -144,7 +144,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   const drawn = useMemo(() => (eye && engine && !eye.estimated ? { ...eye, position: engine.stand(eye.position) } : eye), [eye, engine]);
   const frame = useMemo(() => {
     if (!v || !homeData) return null;
-    const anchor = (id: string) => engine?.anchor(id) ?? null;
+    const anchor = (id: string) => engine?.anchor(id, evidenceSurface(homeData.index.objects.get(id)?.type)) ?? null;
     // 밤 반성 순간: 계획·눈·목표·트레이스 없이 그 순간의 밝힐 방과 표시만
     if (moment) return { ...twinFrame({ plan: null, eye: null, checks: [], anchor, home: homeData.index, cam: v, world: null, goal: null, trace: [], plans: [] }), rooms: moment.rooms, trace: moment.marks };
     return twinFrame({ plan, eye: drawn, checks: list, anchor, home: homeData.index, cam: v, world: checks.world ?? null, goal, trace, plans });
@@ -153,7 +153,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   // 집 전체(모든 방)는 가장 먼 보기다
   const whole = useMemo(() => (homeData ? wholeOf(homeData.index.shapes) : null), [homeData]);
   const observation = manual?.live && manual.space && recordedLayout && !frame?.plan && !frame?.planned.goal
-    ? observedFocus(manual.space.focus, recordedLayout) : null;
+    ? observedFocus(manual.space.focus, recordedLayout, engine) : null;
   const focus = moment ? moment.focus : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
   // 트윈에 그린 트레이스 줄과 그 색을 트레이스 칸에 알린다
   const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
@@ -316,7 +316,7 @@ export function Dashboard() {
     if (!homeData || !cam) return null;
     // 방 모양은 장면만으로, 식탁·싱크대 자리는 엔진이 뜬 뒤에 안다
     const spot = (id: string | null) => {
-      const at = id && engineNow ? engineNow.anchor(id) : null;
+      const at = id && engineNow ? engineNow.anchor(id, evidenceSurface(homeData.index.objects.get(id)?.type)) : null;
       return at ? { at, px: planToPixel(cam, [at[0], at[2]], at[1]) } : null;
     };
     const tv = [...devices.values()].find((x) => x.kind === HOUSEHOLD_TV)?.id ?? null;
