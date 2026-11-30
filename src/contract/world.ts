@@ -3,6 +3,7 @@
 
 import type { DeviceStateKey, Facet, FixtureClass, ObjClass } from "../world/vocab.js";
 import type { EyePose } from "./events.js";
+import type { PicturedCupEvent } from "./pictured-cup.js";
 import type { CloserAtInput, CloserPassInput, Detection, FrameMeta, Pose, SceneLookInput, SceneObservation } from "./observe.js";
 
 /** 낱말 표(src/world/vocab.ts)의 물건 종류·가전 설비 종류·사실 면·가전 상태 키. */
@@ -156,6 +157,7 @@ export interface WorldEye { position: [number, number]; height_m: number; yaw_de
 export interface WorldSighting { cls: ObjClass; position: [number, number, number]; surface: string | null; surface_label: string | null; at_ms: number; in_hand: boolean }
 
 export interface HouseholdPhoto {
+  image_cup_motion?: PicturedCupEvent | null;
   /** An explicit image-only drinking relation tied to this source frame's detected person and confirmed cup. */
   image_drinking_cup?: string | null;
   cap_from_ms?: number;

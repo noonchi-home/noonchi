@@ -9,4 +9,4 @@ export { openBus } from "./open.js";
 export { Outbox } from "./outbox.js";
 export { Pending } from "./pending.js";
 export { MAX_FRAME_B64, NODES, TOPICS, type Body, type NodeName, type Order, type Qos, type TopicName, type TopicSpec } from "./topics.js";
-export { householdObservation, recordedHouseholdObservation } from "./household-observation.js";
+export { householdObservation, picturedCupFields, recordedHouseholdObservation } from "./household-observation.js";

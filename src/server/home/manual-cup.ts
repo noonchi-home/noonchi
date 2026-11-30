@@ -41,6 +41,26 @@ export class ManualCupFeed {
     if (release.medium === "video" && (!phone.videoRun(release) || phone.videoRun(release) !== phone.videoRun(carry))) return;
     return h;
   }
+  picturedOnSource(world:WorldView):boolean {
+    const pictured=world.household_photo?.image_cup_motion;
+    if (!pictured) return true;
+    const {core}=this;
+    const episode=core.manual!.latest().runtime.cup;
+    if (!episode || episode.scene!==this.source || followedId(world,episode.id)!==pictured.cup ||
+        pictured.drinking_ms<this.sourceStart || (pictured.action==="cup_reused" && !episode.left)) return false;
+    const times=[pictured.drinking_ms,...(pictured.left_ms===null ? [] : [pictured.left_ms]),pictured.at];
+    const phone=core.phone;
+    const run=phone?.videoRun();
+    if (!run || !core.manual!.canDispatchFrom(episode.episode,run) ||
+        (pictured.action==="cup_reused" && (!episode.leftEvidence || !core.manual!.canDispatchFrom(episode.leftEvidence,run)))) return false;
+    let previous=-Infinity;
+    return times.every(at=>{
+      const proof=phone?.cameraInput("live:"+core.epoch.boot,at).evidence;
+      if (!proof || proof.medium!=="video" || proof.ref!==this.source || phone?.videoRun(proof)!==run || proof.offsetMs<=previous) return false;
+      previous=proof.offsetMs;
+      return true;
+    });
+  }
   event(e: CupEvent, world: WorldView): void {
     // A person returning to the table alone does not establish they needed the removed cup.
     if (e.kind === "stayed" || e.kind === "missed") return;
@@ -92,7 +112,8 @@ export class ManualCupFeed {
     }
     const previous = manual.latest().runtime.cup;
     if (previous && (!this.source || previous.scene === this.source) && followedId(world, previous.id) === drinking) drinking = previous.id;
-    if (drinking && drinkingAt !== undefined && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", drinkingAt);
+    const returning=previous?.left && previous.id===drinking && photo?.image_cup_motion!==undefined;
+    if (drinking && !returning && drinkingAt !== undefined && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", drinkingAt);
     this.facts.set("drinking", drinking ?? "");
     const cup = manual.latest().runtime.cup;
     const model = cup && cups.find(o => o.id === followedId(world, cup.id));
