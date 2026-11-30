@@ -17,7 +17,9 @@ const sight = z.object({ frame: idx, box });
 const trait = z.enum(["inscription_or_logo", "pattern_or_damage", "handle_or_rim", "inside_outside_colors", "body_shape",
   "facial_features", "hair", "clothing_text_or_pattern", "clothing_cut_or_color", "other"]);
 const track = z.object({
-  key: str, kind: z.enum(["person", "cup"]), sights: z.array(sight).min(1),
+  key: str, kind: z.enum(["person", "cup"]),
+  visibleAs: z.enum(["live_person", "real_drinking_vessel", "reflection_or_screen_image", "different_object", "absent_or_unclear"]),
+  sights: z.array(sight),
   traits: z.array(z.object({ type: trait, visible: str })), prior: z.string().nullable(),
   path: z.enum(["continuous_visible", "brief_occlusion_traced", "ambiguous_or_new"]),
   competitors: z.enum(["none_plausible", "possible"]), pathFrames: z.array(idx), detail: str,
@@ -27,7 +29,11 @@ const event = z.object({
   action, who: str, what: str, role: z.enum(["resident", "performer", "unknown"]),
   fromFrame: idx, contactFrame: idx, frame: idx, detail: str,
   terminal: z.enum(["rim_touches_mouth", "vessel_moves_with_hand", "table_supports_vessel", "person_leaves_vessel",
-    "separated_hand_vessel_stays_in_basin", "unclear"]),
+    "separated_hand_vessel_stays_in_basin", "held_still", "only_camera_moved", "hand_still_on_or_near_cup",
+    "cup_held_above_sink", "cup_already_there", "no_visible_subject", "unclear"]),
+  carry: z.object({ sameRoomLandmark: str, atStart: box, atEnd: box }).nullable(),
+  release: z.object({ handAtEnd: box, basinAtEnd: box, outcome: z.enum(["clear_gap_and_supported", "touching_or_too_close",
+    "hidden_by_basin_edge", "unresolved"]) }).nullable(),
 });
 const reading = z.object({ tracks: z.array(track), events: z.array(event) });
 const registry = z.object({
@@ -65,9 +71,26 @@ const terminal: Record<z.infer<typeof action>, z.infer<typeof event>["terminal"]
 };
 function anchored(e: Reading["events"][number], r: Reading) {
   const who = r.tracks.find(t => t.key === e.who && t.kind === "person"), what = r.tracks.find(t => t.key === e.what && t.kind === "cup");
-  if (!who || !what) return false;
-  if (e.action === "release_into_sink") return [e.fromFrame, e.contactFrame, e.frame].every(f => what.sights.some(s => s.frame === f && valid(s.box)))
-    && [e.fromFrame, e.contactFrame].every(f => who.sights.some(s => s.frame === f && valid(s.box)));
+  if (who?.visibleAs !== "live_person" || what?.visibleAs !== "real_drinking_vessel") return false;
+  const at = (frame: number) => what.sights.find(s => s.frame === frame && valid(s.box))?.box;
+  const start = at(e.fromFrame), end = at(e.frame);
+  if (e.action === "release_into_sink") {
+    const result = e.release;
+    return !!(start && at(e.contactFrame) && end && result && result.outcome === "clear_gap_and_supported"
+      && valid(result.handAtEnd) && valid(result.basinAtEnd) && !overlaps(result.handAtEnd, end) && overlaps(result.basinAtEnd, end)
+      && [e.fromFrame, e.contactFrame].every(f => who.sights.some(s => s.frame === f && valid(s.box))));
+  }
+  if (e.action === "carry") {
+    if (!start || !end || !e.carry || !valid(e.carry.atStart) || !valid(e.carry.atEnd)) return false;
+    // Only compare displacement. Identity still comes from each reader's visual track.
+    function relative(item: z.infer<typeof box>, landmark: z.infer<typeof box>) {
+      const width = landmark.right - landmark.left, height = landmark.bottom - landmark.top;
+      return { left: (item.left - landmark.left) / width, right: (item.right - landmark.left) / width,
+        top: (item.top - landmark.top) / height, bottom: (item.bottom - landmark.top) / height };
+    }
+    return !overlaps(relative(start, e.carry.atStart), relative(end, e.carry.atEnd))
+      && who.sights.some(s => s.frame >= e.fromFrame && s.frame <= e.frame && valid(s.box));
+  }
   return [who, what].every(t => t.sights.some(s => s.frame >= e.fromFrame && s.frame <= e.frame && valid(s.box)));
 }
 const signals = { drink: "drinking", carry: "cup_carried", rest_on_table: "cup_on_table", leave_cup: "cup_left", release_into_sink: "cup_in_sink" } as const;
@@ -96,7 +119,7 @@ export async function inspectEpisodeBlock(client: Pick<VlmClient, "json">, block
     if (!result.value) throw new Error(`F${block.first}..F${block.last} episode read failed: ${result.error}`);
     return { data: result.value, model: result.model, cost: result.costUsd, attempts: result.attempts };
   };
-  const anchorRule = "For a sink release include the vessel box at all three exact event frames and the human box at start and contact. Omit if the vessel cannot be seen resting after the hand separates.";
+  const anchorRule = `Classify each slot by what you see: an actual person/vessel, reflection, a different object or no subject. A reflection must not create a person. For an uncertain or negative candidate you can explicitly choose held_still, only_camera_moved, hand_still_on_or_near_cup, cup_held_above_sink, cup_already_there, no_visible_subject or unclear, or leave events empty. For positive transport use endpoints separated by real travel: include the cup box at both endpoints and a tight box around the SAME fixed room landmark at both in carry. For a positive sink release include the vessel box at all three exact event frames, the human box at start/contact, and tight boxes around the visible separated hand and the basin at the endpoint. If the hand/cup separation or final support are hidden, explicitly choose that alternative. Use null carry or release when the corresponding record is inapplicable.`;
   const first = await ask("Independently discover all supported interactions and track links. " + anchorRule);
   const second = await ask("Fresh independent read: inspect events and earlier reference matches yourself. The following tentative slot keys and anchor frames can be used to name an object only if actually visible. Omit wrong slots. No proposed action or earlier conclusion is supplied: " +
     JSON.stringify(first.data.tracks.map(t => ({ key: t.key, kind: t.kind, locate: t.sights.map(s => s.frame) }))) + " " + anchorRule);
@@ -107,7 +130,8 @@ export async function inspectEpisodeBlock(client: Pick<VlmClient, "json">, block
     const lefts = first.data.tracks.filter(t => t.key === key), rights = second.data.tracks.filter(t => t.key === key);
     if (lefts.length !== 1 || rights.length !== 1) continue;
     const a = lefts[0], b = rights[0];
-    if (a.kind !== b.kind) continue;
+    const visibleAs = a.kind === "person" ? "live_person" : "real_drinking_vessel";
+    if (a.kind !== b.kind || a.visibleAs !== visibleAs || b.visibleAs !== visibleAs) continue;
     const common = a.sights.filter(s => own.has(s.frame) && valid(s.box) && b.sights.some(t => s.frame === t.frame && valid(t.box) && overlaps(s.box, t.box)))
       .sort((x, y) => x.frame - y.frame);
     const last = common.at(-1);
