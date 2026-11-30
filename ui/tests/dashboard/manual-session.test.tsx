@@ -3,7 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@te
 import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
-import { deliveriesThrough, historyAt, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
+import { deliveriesThrough, filmSegment, historyAt, recordingAt, sessionTimeline, START } from "../../src/dashboard/manual-timeline";
 import { useManualSession } from "../../src/dashboard/use-manual-session";
 import { recordedPhoneCommand } from "../../src/dashboard/recorded-phone-command";
 
@@ -224,6 +224,27 @@ it("plays matched camera frames at their original speed and seeks the exact capt
   page.rerender(show(8,false,true));
   expect(page.container.querySelector("video")?.src).toContain(other+".mp4");
   expect(video().currentTime).toBe(3);
+});
+
+it("plays a whole take when an observation reaches the journal after newer frames, and separates a later replay of the same file", () => {
+  const off = observed(1, 8000, 3000, "tv_off");
+  off.observation!.evidence.medium = "video";
+  const first = captured(1, 0, 1000, 1100, 200);
+  const events = [first, captured(2, 0, 3800, 4000, 3000), captured(3, 0, 7000, 7100, 6200),
+    captured(4, 1, 8900, 9000, 8100)];
+  const points = sessionTimeline([off], events);
+  const film = filmSegment(points, original);
+  expect(film[0]?.playback?.seconds).toBe(0.2);
+  expect(film.at(-1)?.playback?.seconds).toBe(8.1);
+  const cursor = film.find(p => p.key === "entry-1")!;
+  expect(recordingAt(current, cursor)?.seconds).toBe(3);
+  expect(cursor.playback!.seconds).toBeGreaterThanOrEqual(6.2);
+  const times = film.map(p => p.playback!.seconds);
+  expect(times).toEqual([...times].sort((a,b) => a-b));
+
+  const both = sessionTimeline([off], [...events, captured(5, 1, 10000, 10100, 200), captured(6, 1, 12800, 12900, 3000)]);
+  expect(filmSegment(both, original).map(p => p.key)).toEqual(["delivery-5", "delivery-6"]);
+  expect(filmSegment(both, original, film[0]!.segment).map(p => p.key)).toEqual(film.map(p => p.key));
 });
 
 it("keeps the same original running across its first scene label and a source-timed simulated device signal", () => {
