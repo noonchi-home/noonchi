@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ManualEdge, ManualObservation, ManualReflection, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import { api } from "../lib/api";
-import { Button } from "../components/ui/button";
+import { Button, type ButtonProps } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { FsmPane } from "./FsmPane";
 import { lastWhere } from "./manual-timeline";
@@ -98,6 +98,11 @@ async function load(seq: string | null) {
     observations: [...observations.filter(o => o.current), ...observations.filter(o => !o.current)]};
 }
 
+function SelectionButton({selected, variant = "default", ...props}: ButtonProps & {selected: boolean}) {
+  return selected ? <Button {...props} aria-pressed variant={variant} /> :
+    <Button {...props} aria-pressed={false} variant="outline" />;
+}
+
 export function ManualReflectionRecord({seq}: {seq: string | null}) {
   const [record, setRecord] = useState<Awaited<ReturnType<typeof load>> | null>(null);
   const [error, setError] = useState("");
@@ -116,8 +121,8 @@ export function ManualReflectionRecord({seq}: {seq: string | null}) {
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div><CardTitle size="lg">저장된 자기반성 기록</CardTitle><CardDescription size="lg">Person FSM · {version(record.before.versions)} → {version(record.after.versions)}</CardDescription></div>
       <nav aria-label="자기반성 기록 보기" className="flex gap-2">
-        <Button aria-pressed={!comparison} variant={comparison ? "outline" : "default"} onClick={() => compare(false)}>{W.evidence}</Button>
-        <Button aria-pressed={comparison} variant={comparison ? "default" : "outline"} onClick={() => compare(true)}>FSM 변경</Button>
+        <SelectionButton selected={!comparison} onClick={() => compare(false)}>{W.evidence}</SelectionButton>
+        <SelectionButton selected={comparison} onClick={() => compare(true)}>FSM 변경</SelectionButton>
       </nav>
     </header>
     {comparison ? <>
@@ -135,8 +140,8 @@ export function ManualReflectionRecord({seq}: {seq: string | null}) {
         <CardContent className="grid max-h-[65vh] gap-2 overflow-y-auto">{record.observations.map(({seq: n, observation: o, current}, i) =>
           <div className="grid gap-2" key={n}>{(!i || current !== record.observations[i-1]?.current) &&
             <CardDescription>{current ? "이번 관찰" : "앞서 학습한 관찰"}</CardDescription>}
-            <Button data-observation-seq={n} aria-pressed={i===selected} variant={i===selected ? "secondary" : "outline"}
-              className="justify-start" size="setup-sm" onClick={() => select(i)}>{timeOf(o.evidence.offsetMs)} · {W.signals[o.signal]}</Button></div>)}</CardContent></Card>
+            <SelectionButton data-observation-seq={n} selected={i===selected} variant="secondary"
+              className="justify-start" size="setup-sm" onClick={() => select(i)}>{timeOf(o.evidence.offsetMs)} · {W.signals[o.signal]}</SelectionButton></div>)}</CardContent></Card>
     </div> : <p>연결된 관찰 없음</p>}
   </main>;
 }
