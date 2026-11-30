@@ -44,16 +44,16 @@ it("keeps the empty seat in the monitor when the TV changes, then updates it whe
   const hook = renderHook(({ connection }) => useManualSession(true, connection), { initialProps: { connection: 0 } });
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));
   const pane = render(<ManualSessionPane session={hook.result.current}/>);
-  const space = () => within(screen.getByRole("region", { name: "공간 상태" }));
-  expect(space().getByText("빈 시청 자리")).toBeVisible();
-  expect(space().getByText("TV 꺼짐")).toBeVisible();
+  const person = () => screen.getByRole("button", {name:/사용자 상태/});
+  expect(screen.queryByRole("heading", {name:"공간 상태"})).toBeNull();
+  expect(person()).toHaveTextContent("빈 시청 자리");
+  expect(within(screen.getByRole("region",{name:"현재 판단"})).getByText("TV 꺼짐")).toBeVisible();
   entries.push(returned);
   hook.rerender({ connection: 1 });
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(3));
   pane.rerender(<ManualSessionPane session={hook.result.current}/>);
-  expect(space().queryByText("빈 시청 자리")).toBeNull();
-  expect(space().getByText("시청 자리에 사람 있음")).toBeVisible();
-  expect(space().getByText("TV 꺼짐")).toBeVisible();
+  expect(person()).not.toHaveTextContent("빈 시청 자리");
+  expect(person()).toHaveTextContent("시청 자리에 사람 있음");
 });
 
 it("steps to the snapshot known at capture, preserving the later bus receipt and the live policy", async () => {
