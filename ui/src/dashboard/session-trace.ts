@@ -2,6 +2,10 @@ import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace
 import { TRACE_KEPT } from "../../../src/shared/trace";
 import type { SessionPoint } from "./manual-timeline";
 
+export function recentSessionTraceRows(rows: readonly TraceRow[]) {
+  return rows.slice(-5);
+}
+
 export function applyTraceRow(rows:Map<string,TraceRow>, row:TraceRow) {
   const old=rows.get(row.id);
   if (old && (old.rev>=row.rev || (old.state!=="pending" && row.state==="pending"))) return false;

@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
-import { NodeBus, SessionAgentTrace } from "../../src/dashboard/MonitorPane";
+import { NodeBus } from "../../src/dashboard/MonitorPane";
+import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 import { recordedTraceAt } from "../../src/dashboard/session-trace";
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace.ts";
 import { ManualFilm, ManualSessionPane } from "../../src/dashboard/ManualSessionPane";
@@ -21,43 +22,63 @@ const current: ManualSnapshot = {...initial,seq:1,versions:entry.versions,entrie
 const received: StoredNodeDelivery = { id:2, event:"node_delivery",session:"resident",seq:1,from:"act",to:"devices",
   topic:"/device/command",issued_ms:1000,received_ms:1001,message:"TV 끄기 요청",command_id:"one",status:"requested" };
 
-it("shows only the newest available trace and updates its four fields on completion", () => {
-  const pending:TraceRow={id:"a:1",rev:1,activity_id:"a",refs:{},kind:"LLM",name:"FSM 판단",
-    input:"집 상태 · 습관",output:"결과 대기 중",state:"pending",started_ms:1234,ended_ms:null};
-  const completed:TraceRow={...pending,rev:2,ended_ms:2500,output:"시청 종료",state:"done"};
-  const revisions:SessionTraceRevision[]=[{id:1,atMs:1200,seq:1,session:"r",row:{...pending,id:"earlier"}},
-    {id:2,atMs:1234,seq:2,session:"r",row:pending},{id:3,atMs:2503,seq:2,session:"r",row:completed}];
-  const at=(ms:number)=>recordedTraceAt(revisions,{key:"test",seq:2,atMs:ms,archiveStartSeq:2},1230);
-  const view=render(<SessionAgentTrace rows={at(2502)}/>);
-  expect(screen.getByText("진행 중")).toBeVisible();
-  expect(screen.getAllByRole("columnheader").map(c=>c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
-  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","결과 대기 중"]);
-  view.rerender(<SessionAgentTrace rows={at(2503)}/>);
-  expect(screen.getByText("완료")).toBeVisible();
-  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","FSM 판단","집 상태 · 습관","시청 종료"]);
-  const next:TraceRow = {...pending, id:"a:2", name:"다음 관찰"};
-  view.rerender(<SessionAgentTrace rows={[...at(2503), next]}/>);
-  expect(screen.getAllByRole("cell").map(c=>c.textContent)).toEqual(["LLM","다음 관찰","집 상태 · 습관","결과 대기 중"]);
-  view.rerender(<SessionAgentTrace rows={at(1233)}/>);
-  expect(screen.getByText("기록된 Agent Trace 없음")).toBeInTheDocument();
+it("shows the latest five records in order, replacing an earlier pending row when its completion arrives", () => {
+  const pending: TraceRow = {id:"a", rev:1, activity_id:"a", refs:{}, kind:"LLM", name:"FSM 판단",
+    input:"집 상태 · 습관", output:"결과 대기 중", state:"pending", started_ms:1234, ended_ms:null};
+  const kinds: TraceRow["kind"][] = ["AGENT","OBSERVATION","TOOL","EXECUTION","GUARDRAIL"];
+  const later: TraceRow[] = kinds.map((kind, i) => ({
+    ...pending, id:"b" + i, kind, name:"기록 " + (i + 1), state:"done", output:"확인",
+  }));
+  const completed: TraceRow = {...pending, rev:2, ended_ms:1240, output:"시청 종료", state:"done"};
+  const revisions: SessionTraceRevision[] = [
+    {id:1, atMs:1200, seq:1, session:"r", row:{...pending,id:"earlier"}},
+    ...[pending, ...later, completed].map((row, i) => ({id:i+2, atMs:1234+i, seq:2, session:"r", row})),
+  ];
+  const at = (ms: number) => recordedTraceAt(revisions, {key:"test",seq:2,atMs:ms,archiveStartSeq:2}, 1230);
+  const view = render(<SessionAgentTrace rows={at(1233)} />);
+  expect(screen.getByRole("cell", {name:"기록된 Agent Trace 없음"})).toBeVisible();
+  expect(screen.getAllByRole("columnheader").map(c => c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
+  for (let count = 1; count <= 6; count++) {
+    const visible = [pending, ...later].slice(0, count).slice(-5);
+    view.rerender(<SessionAgentTrace rows={at(1233+count)} />);
+    expect(screen.getAllByRole("cell").map(c => c.textContent))
+      .toEqual(visible.flatMap(row => [row.kind, row.name, row.input, row.output]));
+  }
+  view.rerender(<SessionAgentTrace rows={at(1240)} />);
+  expect(screen.getAllByRole("cell").map(c => c.textContent))
+    .toEqual([...later.slice(1), completed].flatMap(row => [row.kind, row.name, row.input, row.output]));
+  expect(screen.getAllByRole("row")).toHaveLength(6);
+  expect(screen.queryByText("결과 대기 중")).toBeNull();
+  view.rerender(<SessionAgentTrace rows={at(1234)} />);
+  expect(screen.getByRole("cell", {name:"결과 대기 중"})).toBeVisible();
+  expect(screen.queryByText("시청 종료")).toBeNull();
 });
 
-it("shows the recorded target, world observation and linked cause for the current row", () => {
-  const cause: TraceRow = {id:"trace-1", activity_id:"activity", rev:1, refs:{}, kind:"LLM", name:"장면 해석",
-    input:"프레임", output:"응답 받음", started_ms:null, ended_ms:null, state:"done"};
-  const row: TraceRow = {...cause, id:"trace-2", kind:"OBSERVATION", name:"물건 상태 변화", input:"대상 관찰",
-    output:"상태 변화 확인", cause_id:cause.id, refs:{object_id:"oven_room"},
+it("writes each observation's own subject and result inline and preserves legacy and action results", () => {
+  const oven: TraceRow = {id:"oven", activity_id:"a", rev:1, refs:{object_id:"oven_room"}, kind:"OBSERVATION",
+    name:"물건 상태 변화", input:"대상 관찰", output:"상태 변화 확인", started_ms:null, ended_ms:null, state:"done",
     observation:{kind:"fixture", subject:"oven_room", state:"not_in_use"}};
-  const view=render(<SessionAgentTrace rows={[cause,row]}/>);
-  const details=within(screen.getByLabelText("Trace 상세"));
-  for (const text of ["완료","오븐","World State","꺼져 있음","장면 해석 · 응답 받음"]) expect(details.getByText(text)).toBeVisible();
-  view.rerender(<SessionAgentTrace rows={[{...row, observation:undefined, state:"cancelled", refs:{object_id:"cup_1"}}]}/>);
-  expect(details.getByText("취소")).toBeVisible();
-  expect(details.getByText("컵 1")).toBeVisible();
-  for (const missing of ["관찰값","근거 출처","선행 기록"]) expect(details.queryByText(missing)).toBeNull();
-  view.rerender(<SessionAgentTrace rows={[{...row, observation:undefined, state:"failed", refs:{object_id:"77e12cb0-b164-442f-b288-121c4fdca93d"}}]}/>);
-  expect(details.getByText("실패")).toBeVisible();
-  expect(details.queryByText("대상")).toBeNull();
+  const cup: TraceRow = {...oven, id:"cup", refs:{object_id:"cup_1"},
+    observation:{kind:"state", subject:"cup_1", state:"in_hand"}};
+  const person: TraceRow = {...oven, id:"person", name:"사용자 상태 변화", refs:{},
+    observation:{kind:"person_gone", subject:"person"}};
+  const legacy: TraceRow = {...oven, id:"legacy", observation:undefined};
+  const failed: TraceRow = {...legacy, id:"fail", kind:"EXECUTION", name:"TV 끄기", input:"TV 전원 확인",
+    output:"카메라 확인 실패", state:"failed"};
+  const view = render(<SessionAgentTrace rows={[oven, cup, person, legacy, failed]} />);
+  const cells = screen.getAllByRole("row").slice(1).map(row =>
+    within(row).getAllByRole("cell").map(cell => cell.textContent));
+  expect(cells).toEqual([
+    ["OBSERVATION","물건 상태 변화","오븐","꺼져 있음"],
+    ["OBSERVATION","물건 상태 변화","컵 1","손에 있음"],
+    ["OBSERVATION","사용자 상태 변화","사람","사람 안 보임"],
+    ["OBSERVATION","물건 상태 변화","대상 관찰","상태 변화 확인"],
+    ["EXECUTION","TV 끄기","TV 전원 확인","카메라 확인 실패"],
+  ]);
+  const cancelled: TraceRow = {...failed, state:"cancelled", output:"사용자 요청으로 중단"};
+  view.rerender(<SessionAgentTrace rows={[cancelled]} />);
+  expect(screen.getByRole("cell", {name:"사용자 요청으로 중단"})).toHaveAttribute("title","취소");
+  expect(screen.queryByText("손에 있음")).toBeNull();
 });
 
 it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온 시점부터 표시한다", () => {
@@ -69,6 +90,9 @@ it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온
     status:"observed", device_id:"tv_living", power:"off" as const, message:"tv_living 꺼짐"};
   const events = [directive, received, ack, unresolved];
   const view = render(<NodeBus events={events} />);
+  const members = (label:string) => within(screen.getByRole("group", {name:label})).getAllByRole("group").map(node => node.getAttribute("aria-label"));
+  expect(members("Agent")).toEqual(["brain", "goal", "manager", "act"]);
+  expect(members("Environment")).toEqual(["phone", "perception", "world", "devices"]);
   expect(view.container.querySelector("[data-bus-message]")).toHaveTextContent("TV 끄기 · 실행 결과 미확인");
   const messagesTo = (node:string) => within(screen.getByRole("group", {name:node})).queryAllByRole("listitem");
   expect(messagesTo("devices").map(row => row.textContent)).toEqual(["act → devicesTV 끄기 요청"]);
@@ -459,7 +483,7 @@ it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 �
   render(<Screen/>);
   expect(await screen.findByText("act → devices")).toBeInTheDocument();
   expect(within(screen.getByRole("region", {name:"Node Bus"})).getByText("TV 끄기 요청")).toBeInTheDocument();
-  expect([...document.querySelectorAll("[data-bus-node][data-variant=delivery]")].map(node => node.getAttribute("aria-label"))).toEqual(["devices", "act"]);
+  expect([...document.querySelectorAll("[data-bus-node][data-variant=delivery]")].map(node => node.getAttribute("aria-label")).sort()).toEqual(["act", "devices"]);
   expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중");
   expect(screen.queryByText(/→ recorder/)).toBeNull();
 });

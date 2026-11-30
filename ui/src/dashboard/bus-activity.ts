@@ -1,8 +1,11 @@
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import { lastWhere } from "./manual-timeline";
 
-export const busGroups = [["phone", "devices"], ["perception", "world"], ["brain", "goal"], ["manager", "act"]] as const;
-const nodes = new Set<string>(busGroups.flat());
+export const busGroups = [
+  { name: "agent", nodes: ["brain", "goal", "manager", "act"] },
+  { name: "environment", nodes: ["phone", "perception", "world", "devices"] },
+] as const;
+const nodes = new Set<string>(busGroups.flatMap(group => [...group.nodes]));
 
 export function busMessage(event: StoredNodeDelivery, events: readonly StoredNodeDelivery[]) {
   if (event.topic === "/device/result" && event.disposition === "recording_received") {
