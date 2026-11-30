@@ -1,7 +1,8 @@
 // 집 실행 묶음의 가전 잇기(src/devices): twin 데이터 → 허브(신호 출처로 감쌈) → 가전 변화 기록, ThinQ 연결 바꾸기.
 import type { PowerStamp } from "../../contract/devices.js";
+import type { CameraInput, ManualEvidence } from "../../contract/manual-learning.js";
 import type { RemoteRole } from "../../contract/ir.js";
-import { SignalHub, type RelayLink, type ThinqLink } from "../../devices/index.js";
+import { sawRemoteOff, SignalHub, type RelayLink, type ThinqLink } from "../../devices/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import { loadTwin } from "../../layout/index.js";
 import { CHANGE_TEXT } from "../../world/labels.js";
@@ -21,13 +22,6 @@ export function powerBy(stamp: PowerStamp | undefined, lastPress: number | null,
   if (!stamp) return null;
   if (stamp.command_id) return "noonchi";
   return lastPress !== null && now - lastPress <= PRESS_LINK_MS ? "resident" : null;
-}
-
-/** 카메라로 본 TV 전원 변화를 사용자가 바꾼 것으로 보는가: 앞 전원을 알고(켜짐·꺼짐),
- *  카메라 사진이 본 새 전원(seen)으로 바뀌었고, NOONCHI 명령 도장이 없으면 사용자. 리모컨 전원 단추를 배우지 않아도 된다. 그 밖은 null. */
-export function cameraBy(prev: unknown, now: unknown, seen: unknown, stamp: PowerStamp | undefined): "resident" | null {
-  const known = (v: unknown) => v === "on" || v === "off";
-  return stamp && !stamp.command_id && known(prev) && known(now) && prev !== now && seen === now ? "resident" : null;
 }
 
 /** 가전마다 마지막 전원 단추 누름(시각·Agent Trace 리모컨 누름 줄). 전원 변화가 오면 누가 바꿨는지와 그 원인 줄을 준다. */
@@ -69,7 +63,8 @@ export async function startDevices(core: HomeCore, homeId: string | undefined): 
   for (const s of signals.states()) history.device(s, { initial: true, label: specOf.get(s.id)?.label, kind: specOf.get(s.id)?.kind });
   const presses = new PressLink();
   core.tvPowerActor = device => presses.who(device, signals.powerStamp(device), core.nowMs())?.by === "resident" ? "resident" : "unknown";
-  const unsubHistory = wireDeviceTrace(signals, { trace: () => core.trace, history, specOf, nowMs: () => core.nowMs(), log }, presses);
+  const unsubHistory = wireDeviceTrace(signals, { trace: () => core.trace, history, specOf, nowMs: () => core.nowMs(), log,
+    cameraAt: at => core.phone?.cameraInput("live:" + core.epoch.boot, at) }, presses);
   core.twin = twin;
   core.started = started;
   core.signals = signals;
@@ -83,20 +78,26 @@ export function wireDeviceTrace(signals: SignalHub, o: {
   history: Pick<HomeHistory, "device"> & { write: Pick<HistoryWriter, "add"> };
   specOf: Map<string, TwinData["devices"][number]>;
   nowMs: () => number;
+  cameraAt?: (at: number) => CameraInput | undefined;
   log: (m: string) => void;
 }, presses = new PressLink()): () => void {
   const { history, specOf, log } = o;
-  // 가전마다 앞서 알린 전원(카메라로 본 변화인지 볼 때 앞 값)
-  const lastPower = new Map<string, unknown>(signals.states().map((s) => [s.id, s.twin.power]));
+  const lastLit = new Map<string, ManualEvidence>();
   const unsub = signals.subscribe((s) => {
     const spec = specOf.get(s.id);
     const stamp = signals.powerStamp(s.id);
-    const prev = lastPower.get(s.id);
-    lastPower.set(s.id, s.twin.power);
-    // TV 전원을 누가 바꿨나(사람이 리모컨 전원 단추 · 카메라로 본 변화 · 눈치 명령): 기록 줄 글·data.by(TV 습관 셈)와 Agent Trace 「사용자가 끔」
     const tv = spec?.kind === HOUSEHOLD_KINDS.viewerPower;
+    const proof = s.vision?.evidence?.power;
+    const evidence = tv && s.vision?.applied && proof?.explicit && s.vision.twin.power === s.twin.power
+      ? o.cameraAt?.(proof.seenAt)?.evidence : undefined;
+    const before = lastLit.get(s.id);
+    const residentOff = s.twin.power === "off" && stamp && !stamp.command_id && before && evidence && o.cameraAt &&
+      before.ref === evidence.ref && before.medium === evidence.medium && before.offsetMs < evidence.offsetMs &&
+      sawRemoteOff(s, evidence, o.cameraAt);
+    if (s.twin.power === "on" && evidence) lastLit.set(s.id, evidence);
+    else lastLit.delete(s.id);
     const who: { by: "resident"; causeId?: string; pressMs?: number } | { by: "noonchi" } | null = !tv ? null : presses.who(s.id, stamp, o.nowMs())
-      ?? (cameraBy(prev, s.twin.power, signals.seenPower(s.id), stamp) ? { by: "resident" as const } : null);
+      ?? (residentOff ? { by: "resident" as const } : null);
     history.device(s, { label: spec?.label, kind: spec?.kind, ...(who ? { by: who.by } : {}),
       ...(who?.by === "noonchi" && stamp?.command_id ? { commandId: stamp.command_id } : {}) });
     const pressed = pressLogLine(who, s.twin.power, spec?.label ?? s.id);

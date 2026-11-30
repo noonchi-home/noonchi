@@ -145,7 +145,8 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
       if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
       const d = e.topic === "/world/state" ? worldDetails(e.body as Body<"/world/state">, to) : details(e, to);
       if (!d) return;
-      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching") && d.observed_ms !== undefined) {
+      const filmedPower = e.topic === "/device/changes" && d.state_source === "video";
+      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching" || filmedPower) && d.observed_ms !== undefined) {
         const clip = recordingAt(d.observed_ms);
         Object.assign(d, captureDetails(clip, inputAt?.(d.observed_ms), "camera" in d));
       }

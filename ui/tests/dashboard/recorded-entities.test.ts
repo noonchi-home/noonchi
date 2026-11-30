@@ -44,6 +44,25 @@ it("places the viewer in the observed zone, then leaves the empty seat and cup o
   expect(frame(.3).power?.value).toBe("off");
 });
 
+it("ends watching at that TV's observed source time without locating the viewer after switch-off", () => {
+  const rows = [entry(1, 100, "watching", "resident"), entry(2, 170, "tv_off", "resident", "other-tv"),
+    entry(3, 300, "tv_off", "resident"), entry(4, 390, "tv_on", "unknown"), entry(5, 500, "watching", "resident")];
+  const at = (seconds: number, events: StoredNodeDelivery[] = []) =>
+    recordedEntities({session:"one",seq:5,entries:rows},events,{url,seconds}).entities;
+  const marker = (seconds: number) => at(seconds).find(e => "zone" in e.spot);
+  expect(marker(.299)).toMatchObject({id:"resident",label:"TV 시청 중"});
+  expect(marker(.3)).toMatchObject({id:"seat",label:"시청 종료 · 자리 미확인"});
+  expect(marker(.4)).toEqual(marker(.3));
+  expect(marker(.5)).toMatchObject({id:"resident",label:"TV 시청 중"});
+  const direct = row(1,{seq:3,topic:"/device/changes",device_id:"tv",power:"off",recording:{ref,offsetMs:210}});
+  expect(at(.209,[direct]).find(e => e.id==="resident")).toBeDefined();
+  expect(at(.21,[direct]).find(e => e.id==="seat")?.label).toBe("시청 종료 · 자리 미확인");
+  expect(at(.21,[{...direct,recording:{ref:other,offsetMs:210}}]).find(e => e.id==="resident")).toBeDefined();
+  const late = [{...rows[2]!,seq:1,videoRun:"take-1"},{...rows[0]!,seq:2,videoRun:"take-1"}];
+  expect(recordedEntities({session:"one",seq:2,entries:late},[],{url,seconds:.31}).entities)
+    .toContainEqual({id:"seat",label:"시청 종료 · 자리 미확인",spot:{zone:"sofa_watch"}});
+});
+
 it("frames the current activity while older confirmed facts remain in the monitor", () => {
   const rows = [
     entry(1, 100, "cup_on_table", "unknown", "cup"),
