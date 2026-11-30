@@ -148,7 +148,7 @@ export class WorldState {
     if (!person || photo?.id !== frameId || photo.at_ms !== at || photo.proof?.person_count !== 1 || this.core.crowdAt === at
       || look?.person_ids?.[0] !== person || ids.get(person) !== PERSON) return;
     const activity = this.core.person.facts.activity;
-    if (activity?.at_ms !== at || activity.certainty !== "confirmed" || activity.value !== "drinking") return;
+    if (activity?.at_ms !== at || activity.value !== "drinking") return;
     if (scene.observations.some(o => ids.get(o.object_id) === PERSON &&
       (o.state === "not_visible" || (o.state !== "drinking" && o.state !== INSIDE_VISIBLE && STATES[o.state].facet === "activity")))) return;
     const held = new Set(scene.observations.filter(o => o.state === "in_hand").map(o => ids.get(o.object_id)));
@@ -157,7 +157,10 @@ export class WorldState {
     const cup = id && this.core.objects.get(id);
     if (!cup || cup.cls !== "cup" || !cup.confirmed || cup.status !== "present" || cup.lastSeen !== at) return;
     const states = scene.observations.filter(o => ids.get(o.object_id) === id).map(o => o.state);
-    if (!states.includes("drinking") || states.includes("not_visible")) return;
+    const namedDrinker = scene.observations.some(o => o.object_id === person && o.state === "drinking");
+    const observedSip = namedDrinker && states.includes("drank");
+    // Older reports sometimes attached the person activity to the cup. Require separately confirmed activity for those reports.
+    if ((!observedSip && !(activity.certainty === "confirmed" && states.includes("drinking"))) || states.includes("not_visible")) return;
     if (states.some(s => s !== "in_hand" && s !== "drinking" && s !== "not_visible" && s !== INSIDE_VISIBLE &&
         (STATES[s].facet === "place" || STATES[s].facet === "activity"))) return;
     photo.proof.drinking_cup = cup.id;
