@@ -2,14 +2,43 @@ import type { ManualComparison, ManualEntry, ManualFsm, ManualObservation, Manua
 import { advance, idle, recordingRef, sourceKey, validateManualFsm } from "./runtime.js";
 
 type Episode = { target: string; kind: "tv" | "cup"; rows: ManualObservation[] };
-const sceneKey = (o: ManualObservation) => JSON.stringify([o.scene, recordingRef(o)]);
-function episodes(events: ManualObservation[]): Episode[] {
+function captureTimeline(records: ManualEntry[]) {
+  const events: ManualObservation[] = [];
+  const execution = new Map<ManualObservation, boolean | string>();
+  const series = new Map<ManualObservation, string>();
+  let batch: ManualObservation[] = [];
+  let previousSource: string | undefined;
+  let segment = 0;
+  const flush = () => {
+    events.push(...batch.sort((a,b) => a.evidence.offsetMs - b.evidence.offsetMs));
+    batch = [];
+  };
+  for (const entry of records) {
+    const o = entry.observation;
+    if (!o) { flush(); continue; }
+    const origin = entry.videoRun ?? !!entry.live;
+    const recording = recordingRef(o);
+    const source = JSON.stringify([o.scene,recording,origin,recording ? o.evidence.medium : null]);
+    if (source !== previousSource) { flush(); segment++; previousSource = source; }
+    execution.set(o,origin);
+    series.set(o,recording ? String(segment) : source);
+    if (recording && o.actor !== "agent" && o.actor !== "device" && o.signal !== "timeout") batch.push(o);
+    else {
+      flush();
+      if (o.evidence.medium !== "simulated") events.push(o);
+    }
+  }
+  flush();
+  return {events,execution,series};
+}
+
+function episodes({events, series}: ReturnType<typeof captureTimeline>): Episode[] {
   const episodes: Episode[] = [];
   const current = new Map<string, Episode>();
   for (const o of events) {
     if (o.evidence.medium === "simulated") continue;
     const start = o.signal === "drinking" ? "cup" : o.signal === "watching" ? "tv" : null;
-    const key = JSON.stringify([sceneKey(o), o.target]);
+    const key = JSON.stringify([series.get(o), o.target]);
     let episode = current.get(key);
     if (start && o.actor === "resident" && (!episode || episode.rows.some(x => ["cup_in_sink", "cup_reused", "tv_off"].includes(x.signal)))) {
       episode = { target: o.target, kind: start, rows: [] };
@@ -57,21 +86,21 @@ function observedWait(cases: Episode[], start: ManualSignal, finish: ManualSigna
   return waits[Math.floor(waits.length / 2)] ?? null;
 }
 
-function score(events: ManualObservation[], cases: Episode[], fsm: ManualFsm, policy: ManualPolicy) {
+function score({events,execution,series}: ReturnType<typeof captureTimeline>, cases: Episode[], fsm: ManualFsm, policy: ManualPolicy) {
   const scores: ManualScores = { earlyCleanup: 0, missedHelp: 0, unnecessaryMoves: 0, unnecessaryQuestions: 0, duplicates: 0 };
   let unrecognizedPersonalCleanup = 0;
   const missedResidentOutcomes: string[] = [];
   const servedEvidence: string[] = [];
   const scenes = new Map<string, ManualObservation[]>();
   for (const o of events) {
-    const key = sceneKey(o);
+    const key = series.get(o)!;
     const list = scenes.get(key) ?? [];
     list.push(o);
     scenes.set(key, list);
   }
   for (const e of cases) {
     const first = e.rows[0]!;
-    const all = scenes.get(sceneKey(first)) ?? [];
+    const all = scenes.get(series.get(first)!) ?? [];
     const start = all.indexOf(first);
     const end = all.indexOf(e.rows.at(-1)!);
     let state = idle();
@@ -84,7 +113,7 @@ function score(events: ManualObservation[], cases: Episode[], fsm: ManualFsm, po
     let observedDeparture = false;
     for (let i = 0; i <= end; i++) {
       const o = all[i]!;
-      state = advance(state, fsm, policy, o);
+      state = advance(state, fsm, policy, o, execution.get(o));
       const d = state.decision;
       if (i >= start && o.target === e.target) {
         if (switchedOff && is("tv_off", "resident")(o) && state.current !== "watch_ended")
@@ -125,8 +154,9 @@ const dominates = (a: Comparison, b: Comparison) => a.unrecognizedPersonalCleanu
     || a.missedResidentOutcomes.length < b.missedResidentOutcomes.length || keys.some(k => a.scores[k] < b.scores[k]));
 
 export function propose(records: ManualEntry[], before: ManualVersions, fsm: ManualFsm, policy: ManualPolicy) {
-  const events = records.flatMap(e => e.observation && e.observation.evidence.medium !== "simulated" ? [e.observation] : []);
-  const cases = episodes(events);
+  const timeline = captureTimeline(records);
+  const {events} = timeline;
+  const cases = episodes(timeline);
   const next = structuredClone(fsm);
   const candidate = structuredClone(policy);
   const reasons: string[] = [];
@@ -172,7 +202,7 @@ export function propose(records: ManualEntry[], before: ManualVersions, fsm: Man
   validateManualFsm(next);
   const combinations: Comparison[] = [];
   for (const f of ["before", "candidate"] as const) for (const p of ["before", "candidate"] as const)
-    combinations.push({ fsm: f, policy: p, ...score(events, cases, f === "before" ? fsm : next, p === "before" ? policy : candidate) });
+    combinations.push({ fsm: f, policy: p, ...score(timeline, cases, f === "before" ? fsm : next, p === "before" ? policy : candidate) });
   const original = combinations[0]!;
   // Prefer one change while its extra sibling does not improve any measured decision.
   let best = original;
