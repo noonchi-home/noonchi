@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
-import { recordedTraceAt } from "./session-trace";
+import { recentSessionTraceRows, recordedTraceAt } from "./session-trace";
 import { api } from "../lib/api";
 import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
 import { recordedEntities } from "./recorded-entities";
@@ -103,7 +103,8 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const visible=stateDeliveriesAt(events,through,point,history.seq,history.captureMs);
         const entries=point.archiveStartSeq===undefined ? latest.entries : latest.entries.filter(row=>row.seq>=point.archiveStartSeq!);
         const space=recordedEntities({entries,session:latest.session,seq:history.seq},visible,point.playback,through,television);
-        const trace=recordedTraceAt(traceHistory,point,clipStarts.get(point.segment??"")??0).slice(-4).map(row=>[row.id,row.rev]);
+        const rows=recordedTraceAt(traceHistory,point,clipStarts.get(point.segment??"")??0);
+        const trace=recentSessionTraceRows(rows).map(row=>[row.id,row.rev]);
         const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }

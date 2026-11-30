@@ -6,7 +6,7 @@ export const WORDS = {
   manual: {
     statesLabel: "현재 상태", activeNodes: "활성 노드", decisionBasis: "판단 근거", observation: "최근 관찰", checkNext: "확인할 점", waitingPerson: "활동 확인 중",
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
-    bus: "Node Bus", groups: ["현장 입출력", "관찰·상황", "판단·목표", "실행"],
+    bus: "Node Bus", groups: { agent: "Agent", environment: "Environment" },
     traceTitle: "Agent Trace",
     lastTransit: "최근 전달 시간", sameStamp: "기록상 0초",
     speaker: "눈치",
