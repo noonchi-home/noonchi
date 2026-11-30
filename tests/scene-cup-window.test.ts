@@ -7,6 +7,14 @@ import type { EngineFrame, SceneObservation } from "../src/contract/observe.js";
 import type { SceneDetection } from "../src/observe/scene.js";
 import type { VlmClient } from "../src/infer/vlm.js";
 
+it("can checkpoint an original frame before optional cup evidence arrives", () => {
+  const frame = {offsetMs: 0};
+  const memory = rememberCupWindow({drinking: [], departure: []}, frame, {
+    drinking: false, supportedWithPerson: false, departure: false, reuse: false,
+  });
+  expect(memory).toStrictEqual(JSON.parse(JSON.stringify(memory)));
+});
+
 it("carries actual earlier photos into later windows in chronological order without adding claims or duplicate images",()=>{
   const samples=[10,20,30,40,50,60,70,80].map(offsetMs=>({offsetMs,sha:"fixture-"+offsetMs}));
   const seen={drinking:false,supportedWithPerson:false,departure:false,reuse:false};

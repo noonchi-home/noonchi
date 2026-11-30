@@ -23,12 +23,15 @@ export function rememberCupWindow<T extends {offsetMs:number}>(memory:CupWindowM
   if (memory.drinking[0] && current.offsetMs-memory.drinking[0].offsetMs>300_000) memory={drinking:[],departure:[]};
   const next=(list:T[],picture=current)=>list.length && list[0]!.offsetMs!==picture.offsetMs ? [list[0]!,picture] : [picture];
   if(seen.reuse) return {drinking:seen.drinking?[current]:[],departure:[]};
-  return {
-    drinking:seen.drinking && !memory.departure.length ? next(memory.drinking) : memory.drinking,
-    tableWithPerson:seen.supportedWithPerson && !memory.departure.length && memory.drinking.length ? next(memory.tableWithPerson ?? []) : memory.tableWithPerson,
-    departure:seen.departure ? next(memory.departure) : memory.departure,
-    departureSips:seen.departure && seen.departureSip ? next(memory.departureSips ?? [],seen.departureSip) : memory.departureSips,
-    pouring:seen.pouring && memory.departure.length ? current : memory.pouring,
-    carrying:seen.carrying ? current : memory.carrying,
-  };
+  const updated = { ...memory };
+  if (seen.drinking && !memory.departure.length) updated.drinking = next(memory.drinking);
+  if (seen.supportedWithPerson && !memory.departure.length && memory.drinking.length)
+    updated.tableWithPerson = next(memory.tableWithPerson ?? []);
+  if (seen.departure) {
+    updated.departure = next(memory.departure);
+    if (seen.departureSip) updated.departureSips = next(memory.departureSips ?? [], seen.departureSip);
+  }
+  if (seen.pouring && memory.departure.length) updated.pouring = current;
+  if (seen.carrying) updated.carrying = current;
+  return updated;
 }
