@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { copyRules } from "../scripts/lint-ui-copy.js";
-import type { Detection, EngineFrame, CameraView, HouseholdObservation } from "../src/contract/observe.js";
+import type { Detection, EngineFrame, CameraView, HouseholdObservation, SceneObservation } from "../src/contract/observe.js";
 import type { CameraInput } from "../src/contract/manual-learning.js";
 import { observedPower, powerEvidence, sawRemoteOff } from "../src/devices/power-evidence.js";
 import { ManualTv } from "../src/server/home/manual-tv.js";
+import { manualViewer } from "../src/goal/tv-evidence.js";
 import { ManualLearning } from "../src/brain/manual/store.js";
 import type { WorldChange } from "../src/contract/world.js";
 import { MemoryHub } from "../src/devices/hub/memory.js";
@@ -181,6 +182,36 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
   const oneViewer: HouseholdObservation = {
     seats:"clear", dining_food:"unknown", people:[{id:"d2",attention:"toward_tv"}], remote_off_tv:"d1",
   };
+  it("발이 잘린 단독 시청자가 실제로 바라보는 한 대의 켜진 TV만 촬영 시각의 시청 근거로 남긴다", () => {
+    const home = apartment({tv_living:{kind:"none"}});
+    const view = aim(EYE, home.editor.center("tv_living")!.position);
+    const screen = det("tv", boxAt(0,0,160,90));
+    const viewer = det("person", [18, H-170, 60, 170]);
+    const watching: SceneObservation["observations"] = [
+      {object_id:"d1",state:"screen_on"}, {object_id:"d2",state:"sitting"}, {object_id:"d2",state:"watching_tv"},
+    ];
+    let n = 0;
+    function capture(observations = watching, household = oneViewer, dets = [screen,viewer]) {
+      const f = frame(++n, view, EYE);
+      const {ids} = home.world.applyDetections(f, dets);
+      const scene = {scene:"room", observations, summary:"", household};
+      const people = dets.flatMap((d, i) => d.label === "person" ? [`d${i+1}`] : []);
+      home.world.applyScene(f.id, f.capturedAtMs, scene, ids, {
+        view, width:W, height:H, fresh:true, person_ids:people, dets:dets.map((d,i) => ({id:`d${i+1}`,box:d.box})),
+      }, f.capturedAtMs, f.capturedAtMs + 4000);
+      return home.world.householdNow()!;
+    }
+    const photo = capture();
+    expect(photo).toMatchObject({at_ms:2000, answered_ms:6000, proof:{person:null, person_count:1, watching_tv:"tv_living"}});
+    expect(manualViewer({watch:false, empty:false, seen:false, since:null, photo:null}, photo, 6000, 4700, "tv_living")).toBe("watching");
+    expect(capture([...watching, {object_id:"d1",state:"screen_off"}]).proof?.watching_tv).toBeUndefined();
+    expect(capture([...watching, {object_id:"d2",state:"standing"}]).proof?.watching_tv).toBeUndefined();
+    expect(capture([...watching, {object_id:"d2",state:"using_phone"}]).proof?.watching_tv).toBeUndefined();
+    expect(capture(watching, {...oneViewer,people:[{id:"d1",attention:"toward_tv"}]}).proof?.watching_tv).toBeUndefined();
+    expect(capture(watching, {...oneViewer,people:[{id:"d2",attention:"elsewhere"}]}).proof?.watching_tv).toBeUndefined();
+    expect(capture(watching, oneViewer, [screen,viewer,viewer]).proof?.watching_tv).toBeUndefined();
+    expect(capture(watching, oneViewer, [screen,viewer,screen]).proof?.watching_tv).toBeUndefined();
+  });
   it.each([
     { actor:"resident", household:oneViewer },
     { actor:"unknown", household:{...oneViewer, remote_off_tv:null} },

@@ -21,6 +21,15 @@ describe("viewer evidence and learned authority", () => {
     expect(manualViewer(vacant,{proof:{person_count:0}},60,70)).toBe("viewing_area_empty");
   });
 
+  it("records a delayed viewer only for the witnessed screen and keeps vacancy behind its freshness check", () => {
+    const unseen = {...vacant, seen:false, watch:false};
+    const proof = {person_count:1, watching_tv:"screen"};
+    expect(manualViewer(unseen, {proof}, 100, 70, "screen")).toBe("watching");
+    expect(manualViewer(unseen, {proof}, 100, 70, "other")).toBeNull();
+    expect(manualViewer(unseen, {proof:{...proof, person_count:2}}, 100, 70, "screen")).toBeNull();
+    expect(manualViewer(vacant, {proof:{person_count:0}}, 100, 70, "screen")).toBeNull();
+  });
+
   it("keeps explicit screen observations without acquiring ownership of a TV command", () => {
     const event: Body<"/device/changes"> = {
       id:"tv", state:{id:"tv",online:true,updatedAt:"1970-01-01T00:00:00.100Z",twin:{power:"off"},matter:{},
@@ -60,6 +69,23 @@ describe("viewer evidence and learned authority", () => {
     feed.sample("screen","viewing_area_empty",60,40,3);
     expect(send.mock.calls.map(([e])=>[e.signal,e.observed_ms])).toEqual([
       ["viewer_present",2],["viewing_area_empty",7],["watching",10],["viewer_left",40],["viewing_area_empty",60],
+    ]);
+  });
+
+  it("ignores duplicate or out-of-order captures and separates watching and departure by recording", () => {
+    const send = vi.fn();
+    const feed = new TvEvidencePublisher(send);
+    feed.sample("screen","watching",20,null,1,"first");
+    feed.sample("screen","watching",25,null,1,"first");
+    feed.sample("screen","viewing_area_empty",24,21,1,"first");
+    feed.sample("screen","viewer_present",25,null,1,"first");
+    feed.sample("screen","watching",30,null,1,"second");
+    feed.sample("screen","viewing_area_empty",40,35,1,"third");
+    feed.sample("screen","watching",45,null,1,"third");
+    feed.sample("screen","watching",55,null,1,"third");
+    feed.sample("screen","viewing_area_empty",70,50,1,"third");
+    expect(send.mock.calls.map(([e]) => [e.signal,e.observed_ms])).toEqual([
+      ["watching",20], ["watching",30], ["viewing_area_empty",40], ["watching",45], ["viewing_area_empty",70],
     ]);
   });
 

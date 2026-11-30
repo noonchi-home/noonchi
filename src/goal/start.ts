@@ -50,6 +50,7 @@ export async function startGoalNode(o: {
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
   learning: () => boolean;
   manualLearning?: () => boolean;
+  manualCameraSource?: (capturedAt: number) => string | undefined;
   /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
   onTvOffer: (n: TvOfferNote) => void;
   /** 이 집 id(TV 시청 종료 사건). */
@@ -68,7 +69,7 @@ export async function startGoalNode(o: {
   mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "goal", clock: o.clock, log: o.log,
     onView: () => evaluateGoals?.(),
-    onPhoto: () => { if (tv.armed()) evaluateTv?.(); },
+    onPhoto: () => { if (tv.armed() || o.manualLearning?.()) evaluateTv?.(); },
     routes: (node, afterRev) => {
       const goalOut = out = goalRoutes(node, o.clock, o.triggers, rooms, tv, habits);
       o.routes?.(node, afterRev, goalOut);
@@ -84,8 +85,9 @@ export async function startGoalNode(o: {
           const evidence = viewerAt(goalFacts, id, now);
           tv.tick(id, evidence, rev, now);
           if (o.manualLearning?.()) {
-            const v = manualViewer(evidence, view.household_photo, now, goalFacts.photoValidUntil);
-            tvEvidence.sample(id, v, v === "viewing_area_empty" ? evidence.photo : view.household_photo?.at_ms ?? null, evidence.since, rev);
+            const v = manualViewer(evidence, view.household_photo, now, goalFacts.photoValidUntil, id);
+            const observed = v === "viewing_area_empty" ? evidence.photo : view.household_photo?.at_ms ?? null;
+            if (v && observed !== null) tvEvidence.sample(id, v, observed, evidence.since, rev, o.manualCameraSource?.(observed));
           }
           // TV 시청 종료: 그 TV의 지금 전원(World State 가전 상태 낱말 on·off)
           const state = view.devices.find((d) => d.id === id)?.state ?? [];
