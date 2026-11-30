@@ -17,7 +17,8 @@ const CUP = det("cup", 0.9, [220, 160, 40, 20]);
 const FAST: ObserveConfig = { engineMs: 100, vlmMs: 2000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 };
 
 /** 관찰 흐름 하나. 감지기는 부른 횟수를 세고(fail이면 오류), VLM은 받은 사진(셋째 바이트 = 프레임 번호)과 글을 적는다. hold면 감지를 gates에 붙잡아 둔다. */
-function setup(config: ObserveConfig, o: { hold?: boolean; fail?: () => boolean; detector?: null; delayMs?: number; vlmFast?: () => boolean } = {}) {
+function setup(config: ObserveConfig, o: { hold?: boolean; fail?: () => boolean; detector?: null; delayMs?: number; vlmFast?: () => boolean;
+  cup?: {carry: number; sink: number} } = {}) {
   const logs: BrainLog[] = [];
   const seen: SeenEvent[] = [];
   const calls: { images: number[]; captions: string[] }[] = [];
@@ -30,13 +31,18 @@ function setup(config: ObserveConfig, o: { hold?: boolean; fail?: () => boolean;
       if (o.hold) await new Promise<void>((ok) => gates.push(ok));
       if (o.delayMs) await new Promise<void>((ok) => setTimeout(ok, o.delayMs));
       if (o.fail?.()) throw new Error("onnx");
-      return { detections: [CUP], ms: 1, width: 480, height: 360 };
+      const detections = [CUP];
+      if (o.cup && (o.cup.carry === bytes[2] || o.cup.sink === bytes[2])) detections.push(det("person", 0.95, [170,30,150,300]));
+      if (o.cup?.sink === bytes[2]) detections.push(det("sink", 0.9, [70,200,150,90]));
+      return { detections, ms: 1, width: 480, height: 360 };
     },
   } as Detector;
   const vlm = { model: "w", json: async (req: { images: Buffer[]; captions: string[] }) => {
     calls.push({ images: req.images.map((b) => b[2]!), captions: req.captions });
     // 장면 VLM이 컵(감지 d1과 같은 물건)을 답한다: World State 물건은 VLM 물건으로만 생긴다
-    return { value: { scene: "k", objects: [{ id: "v1", cls: "cup", box: { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 }, det: "d1" }], observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 };
+    const household = o.cup?.carry === req.images.at(-1)![2] ? {seats:"unknown",people:[{id:"d2",attention:"unknown"}],
+      dining_food:"unknown",cup_handling:{cup:"d1",by:"d2",action:"carry"}} : undefined;
+    return { value: { scene: "k", objects: [{ id: "v1", cls: "cup", box: { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 }, det: "d1" }], observations: [], summary: "s", household }, costUsd: 0, model: "w", attempts: 1 };
   } } as unknown as VlmClient;
   const world = new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
   const p = pipelineOn({
@@ -81,6 +87,19 @@ describe("빠른 프레임과 VLM 프레임", () => {
     expect(s.calls.at(-1)!.images).toEqual([20, 40, 60, 80, 100]);
     expect(s.calls.at(-1)!.captions.map((line) => line.match(/captured_at_ms=(\d+)/)?.[1]))
       .toEqual(["2000", "4000", "6000", "8000", "10000"]);
+    await s.p.close();
+  });
+
+  it("컵 운반을 본 뒤 사용자와 개수대가 같이 감지되면 기존 호출에 놓기 직전 손동작 사진을 함께 싣는다", async () => {
+    const s = setup({...FAST, engineMs:500}, {cup:{carry:8,sink:16}});
+    for (let i=0; i<=20; i++) { s.send(i,500); await s.p.idle(); }
+    expect(s.calls).toHaveLength(6);
+    expect(s.calls[4]!.images).toEqual([0,4,8,12,13,14,15,16]);
+    expect(s.calls[5]!.images).toEqual([4,8,12,13,14,15,16,20]);
+    for (const call of s.calls.slice(4)) {
+      expect(call.captions.slice(0,-1).every(c => c.includes("HISTORY"))).toBe(true);
+      expect(call.captions.at(-1)).toContain("CURRENT");
+    }
     await s.p.close();
   });
 

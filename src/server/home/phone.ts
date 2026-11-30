@@ -257,10 +257,10 @@ export async function startPhone(core: HomeCore): Promise<void> {
     pending: () => phonePending(core),
     ...(observe ? {
       engineMs: observe.config.engineMs,
-      onEngine: (jpeg, h, eye, view, at) => {
+      onEngine: (jpeg, h, eye, view, at, connection) => {
         if (core.manual && core.phone && !core.phone.acceptsManualActions()) core.tracker?.cancelManualCup({kind:"replay"});
         engineHeaders.set(jpeg, h);
-        observe.onEngine(jpeg, h, eye, view, at);
+        observe.onEngine(jpeg, h, eye, view, at, connection);
       },
     } : {}),
   });
