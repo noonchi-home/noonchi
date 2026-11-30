@@ -137,9 +137,9 @@ export function BubbleLayer({ checks, devices, objects = new Map(), points, focu
   const used = new Set<EvidencePin>();
   const shown: {key:string; s:Shown; p:ScreenPoint; big:boolean; verb?:CheckVerb; trace?:Check["trace"]; evidence?:EvidencePin}[] = checks.flatMap((c) => {
     const s = shownOf(c, devices, objects);
-    const p = s && points.get(s.id);
-    if (!s || !p?.visible) return [];
     const evidence = c.deviceId ? pins.find(pin => pin.device === c.deviceId) : undefined;
+    const p = evidence?.p ?? (s && points.get(s.id));
+    if (!s || !p?.visible) return [];
     if (evidence) used.add(evidence);
     return [{ key:c.key, verb:c.verb, trace:c.trace, s, p, evidence, big: c.deviceId !== undefined && c.deviceId === focusId }];
   });

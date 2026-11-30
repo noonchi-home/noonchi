@@ -18,7 +18,7 @@ describe("BubbleLayer", () => {
     const p = {x:125,y:90,visible:true};
     const tv = {device:"tv-one",p,entities:[{id:"tv" as const,label:"TV 꺼짐",actorLabel:"사용자가 끔",spot:{object:"tv-one"}}]};
     const seat = {device:null,p:{...p,x:190},entities:[{id:"seat" as const,label:"시청 종료 · 자리 미확인",spot:{zone:"sofa_watch" as const}}]};
-    const props = {devices:new Map([dev("tv-one","거실 TV","off")]),points:at(["tv-one"],p),pins:[tv,seat]};
+    const props = {devices:new Map([dev("tv-one","거실 TV","off")]),points:at(["tv-one"]),pins:[tv,seat]};
     const {container,rerender} = render(<BubbleLayer {...props} checks={[]}/>);
     const bubbles = () => [...container.querySelectorAll<HTMLElement>("[data-twin-bubble]")];
     const pin = (id: string) => container.querySelector(`[data-recorded-pin="${id}"]`);
@@ -30,6 +30,7 @@ describe("BubbleLayer", () => {
     expect(bubbles()).toHaveLength(2);
     expect(container.querySelectorAll("[data-recorded-pin=tv]")).toHaveLength(1);
     expect(pin("tv")?.closest("[data-check=tv-one]")).not.toBeNull();
+    expect(pin("tv")?.closest("[data-twin-anchor]")).toHaveStyle({left:"125px",top:"90px"});
     expect(bubbles().every(b => b.querySelector("[data-slot=tooltip-arrow]") && !b.querySelector("[data-slot=status]"))).toBe(true);
     const anonymous = {...tv,entities:[{id:"tv" as const,label:"TV 꺼짐",spot:{object:"tv-one"}}]};
     const old = {...checked("tv-one",1),trace:{rowId:"previous",state:"done" as const,text:"사용자가 끔"}};

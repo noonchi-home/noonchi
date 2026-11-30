@@ -71,14 +71,17 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
   sizeRef.current = size;
   const camRef = useRef(cam);
   camRef.current = cam;
+  const [drawn,setDrawn] = useState<MapCamera | null>(null);
 
   // 판 transform: 처음과 창 크기가 바뀔 때 지금 카메라로 놓고, 그 뒤로는 엔진이 그릴 때마다 바꾼다
   useLayoutEffect(() => {
     const el = plate.current;
     if (!el) return;
-    el.style.transform = plateTransform(engine?.current() ?? camRef.current, size);
+    const current = engine?.current() ?? null;
+    el.style.transform = plateTransform(current ?? camRef.current, size);
+    setDrawn(current);
     if (!engine) return;
-    return engine.onView((c) => { el.style.transform = plateTransform(c, sizeRef.current); });
+    return engine.onView((c) => { el.style.transform = plateTransform(c, sizeRef.current); setDrawn(c); });
   }, [engine, size.width, size.height]);
   useLayoutEffect(() => {
     if (!engine && plate.current) plate.current.style.transform = plateTransform(cam, size);
@@ -119,9 +122,10 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
   const { planned } = frame;
   // 트레이스 가전 표시는 그 가전 말풍선의 칩 글이다
   const bubbleChecks = useMemo(() => withTraceChecks(checks, frame.trace), [checks, frame.trace]);
-  const scene = mapScene(frame, bubbleChecks, shapes, size, cam, blocked);
+  const view = engine && drawn ? drawn : cam;
+  const scene = mapScene(frame, bubbleChecks, shapes, size, view, blocked);
   const { points, checks: shownChecks, labels, keep } = scene;
-  const screenAt = (p: Px) => toScreen(cam, size, p);
+  const screenAt = (p: Px) => toScreen(view, size, p);
   // 트레이스 이름표: 가전 말풍선이 아닌 표시마다 「줄 이름 · 결과」(이동 구간은 진행 중일 때만). 칸 안에 끝까지 보이게 둔다
   // 가린 자리·클로이드 원뿔·방 이름표와 겹치지 않게 비킨다
   const around = (p: { x: number; y: number }, w: number, h: number): Box => ({ x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 });
