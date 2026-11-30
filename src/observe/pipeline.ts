@@ -33,6 +33,7 @@ import { captureTime, FrameRing, sha256 } from "./ring.js";
 import { analyzeScene, CLOSER_NOTE, TOP_NOTE, type SceneDetection } from "./scene.js";
 import { topDropOf } from "./top.js";
 import { VlmPool, type VlmResult } from "./vlm-pool.js";
+import type { RecordedSceneFrame, RecordingSceneSource } from "./recorded-scenes.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -142,6 +143,7 @@ const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b
 const yoloText =(dets: Detection[]) => (dets.length ? dets.map((d) => `${OBJECT_NAME[d.label] ?? d.label} ${d.score.toFixed(2)}`).join(" · ") : YOLO_TEXT.none);
 
 export interface PipelineOptions {
+  recordingScenes?: RecordingSceneSource;
   trace?: TracePort;
   config: ObserveConfig;
   /** null이면 감지기 없이 VLM만(모델 파일이 없을 때). */
@@ -195,6 +197,9 @@ export interface PipelineStatus {
 }
 
 export class ObservationPipeline {
+  private readonly recorded = new WeakMap<EngineFrame, RecordedSceneFrame & {stream:string}>();
+  private recordedStream = 0;
+  private recordedSource: { connection?: number; clip: string; last: number; captures: Map<number, number> } | undefined;
   private readonly ring: FrameRing;
   private readonly photoChecks = new WeakMap<EngineFrame, Promise<void>>();
   private readonly photoPositions = new WeakMap<EngineFrame, [number,number,number]>();
@@ -282,6 +287,14 @@ export class ObservationPipeline {
 
   /** 장면 VLM: 그 프레임까지 최근 장들을 보내고, 가장 옛 장의 촬영 시각을 답이 올 때까지 둔다(spanOf). */
   private async analyzeWindow(f: EngineFrame, d: SceneDetection[], signal: AbortSignal, count: number) {
+    const saved = this.recorded.get(f);
+    if (saved?.scene) {
+      await this.photoChecks.get(f);
+      const first = this.recordedSource?.captures.get(saved.firstOffsetMs);
+      if (first === undefined) throw Error("장면의 앞선 원본 프레임이 폰에 도착하지 않았습니다.");
+      this.spanOf.set(f.id, first);
+      return { scene: saved.scene, costUsd: 0, model: saved.model };
+    }
     const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config), {
       carried: frame => this.cupCarried.has(frame),
       atSink: frame => {
@@ -310,6 +323,24 @@ export class ObservationPipeline {
     this.timeErr = t.source === "phone" ? header.time_err_ms ?? null : null;
     this.lastInputAt = Math.max(this.lastInputAt ?? Number.NEGATIVE_INFINITY, t.atMs);
     const frame: EngineFrame = { id: `e${++this.seq}`, capturedAtMs: t.atMs, latestAtMs: t.latestMs, jpeg, sha256: sha256(jpeg), width: header.width, height: header.height, eye, view, vlm: false };
+    const media = header.media;
+    const source = this.o.recordingScenes;
+    if (media && source?.has(media.clip)) {
+      let saved: RecordedSceneFrame | undefined;
+      try { saved = source.match(media.clip, media.offsetMs, frame.sha256); } catch { saved = undefined; }
+      if (!saved || saved.detection.width !== frame.width || saved.detection.height !== frame.height) {
+        this.missBoth(frame, "stale");
+        return;
+      }
+      if (!this.recordedSource || this.recordedSource.connection !== connection || this.recordedSource.clip !== media.clip ||
+          media.offsetMs < this.recordedSource.last) {
+        this.recordedStream++;
+        this.recordedSource = { connection, clip: media.clip, last: -1, captures: new Map() };
+      }
+      this.recordedSource.captures.set(media.offsetMs, t.atMs);
+      this.recordedSource.last = media.offsetMs;
+      this.recorded.set(frame, {...saved,stream:media.clip.slice(0,-4)+"-"+this.recordedStream});
+    }
     // 붙잡은 장면(held)은 같은 사진이어도 VLM 차례(앞 VLM 프레임 + 간격)가 되면 바로 새 관찰로 넣는다: 붙잡는 동안 VLM은 영상이 돌 때와 같은 간격·박자로 부른다
     // (마지막 재생 프레임에서 간격을 세면 조각이 끝난 뒤 첫 VLM이 간격 하나만큼 늦는다, pfsm9 머그 3.8초 빈틈). 간격이 없으면 기본 간격마다
     // 영상 모드: held
@@ -319,6 +350,7 @@ export class ObservationPipeline {
     const pushed = this.ring.push(frame, {
       stream: JSON.stringify([connection, header.epoch, header.media?.clip, t.source]),
       offsetMs: header.media?.offsetMs,
+      indexedFrame: this.recorded.has(frame),
       ...(header.held ? { resendAfterMs: heldDue ? 0 : gap ?? vlmStepMs(this.o.config) } : {}),
     });
     if (pushed === "duplicate") return;
@@ -331,7 +363,8 @@ export class ObservationPipeline {
     // 가까이 보는 차례인 동안은 간격이 FAST_VLM_MS다(늘어나는 VLM 호출은 그 차례뿐이다)
     const vlmMs = this.vlmGap();
     if (this.o.onView) this.o.onView({ view: frame.view, capturedAtMs: frame.capturedAtMs, width: frame.width, height: frame.height });
-    frame.vlm = vlmMs === undefined || this.lastVlmAt === null || t.atMs - this.lastVlmAt >= vlmMs;
+    const saved = this.recorded.get(frame);
+    frame.vlm = saved ? saved.scene !== null : vlmMs === undefined || this.lastVlmAt === null || t.atMs - this.lastVlmAt >= vlmMs;
     // 영상 모드: held
     if (!header.held && eye?.tracking === "ok" && !eye.estimated && view &&
         !this.ring.frames().some(other => other !== frame && other.sha256 === frame.sha256)) this.measuredOriginal.add(frame);
@@ -358,6 +391,10 @@ export class ObservationPipeline {
       }
     }
     this.o.world.send({ kind: "eye", eye: eyeOnly(eye), at_ms: t.atMs });
+    if (saved) {
+      this.applyDetection(frame,saved.detection);
+      return;
+    }
     if (!this.o.detector) {
       if (frame.vlm) this.analyze(frame, undefined);
       return;
@@ -412,7 +449,8 @@ export class ObservationPipeline {
         shapes: dets.map(({ label, score, mask }) => ({ label, score, mask })),
       });
     }
-    const send = (d: Detection[]) => this.o.world.send({ kind: "frame", frame: frameMeta(frame, this.measuredOriginal.has(frame)), dets: d, ...(poses ? { poses } : {}) });
+    const send = (d: Detection[]) => this.o.world.send({ kind: "frame", frame: { ...frameMeta(frame, this.measuredOriginal.has(frame)),
+      ...(this.recorded.has(frame) ? {verified_source_image:this.recorded.get(frame)!.stream} : {}) }, dets: d, ...(poses ? { poses } : {}) });
     if (!frame.vlm) {
       if (dets) send(dets);
       else if (dets === null) this.yoloMissing.error++;
@@ -439,28 +477,28 @@ export class ObservationPipeline {
   private async drain(): Promise<void> {
     while (this.queue.length && !this.closed) {
       const frame = this.queue.shift()!;
-      let dets: Detection[] | null;
-      let poses: Pose[] | undefined;
+      let result:DetectResult | null;
       try {
-        const r = await this.o.detector!.detect(frame.jpeg);
-        this.detected++;
-        this.detectMs = [...this.detectMs.slice(-49), r.ms];
-        if (r.poseMs !== undefined) {
-          this.posed++;
-          this.poseMs = [...this.poseMs.slice(-49), r.poseMs];
-        }
-        dets = r.detections;
-        poses = r.poses;
-        try {
-          this.o.onDetected?.(frame.jpeg, r);
-        } catch {
-          // 위치 맞추기가 실패해도 관찰 흐름은 그대로 간다
-        }
+        result = await this.o.detector!.detect(frame.jpeg);
       } catch {
-        dets = null;
+        result = null;
       }
-      if (!this.closed) this.analyze(frame, dets, poses);
+      this.applyDetection(frame,result);
     }
+  }
+
+  private applyDetection(frame:EngineFrame, result:DetectResult | null):void {
+    if(this.closed)return;
+    if(result){
+      this.detected++;
+      this.detectMs = [...this.detectMs.slice(-49), result.ms];
+      if(result.poseMs !== undefined) {
+        this.posed++;
+        this.poseMs = [...this.poseMs.slice(-49), result.poseMs];
+      }
+      try { this.o.onDetected?.(frame.jpeg,result); } catch { /* A localization failure does not discard the detection. */ }
+    }
+    this.analyze(frame, result?.detections ?? null, result?.poses);
   }
 
   status(): PipelineStatus {
@@ -771,7 +809,7 @@ export class ObservationPipeline {
 }
 
 /** 시험용 주입. detector는 null이면 감지기 없이(VLM만). */
-export interface PipelineInject { detector?: Detector | null; vlm?: VlmClient; clock?: { now(): number } }
+export interface PipelineInject { detector?: Detector | null; vlm?: VlmClient; clock?: { now(): number }; recordingScenes?: RecordingSceneSource }
 
 /** 감지기 값: YOLO26n-seg(저장소 models/, BRAIN_YOLO_PATH로 파일 직접)와 관절 YOLO26n-pose(BRAIN_POSE_PATH), CPU 추론 스레드 수 BRAIN_YOLO_THREADS(8),
  *  실행 장치 BRAIN_YOLO_PROVIDER(auto·dml·cpu, 기본 auto), 관절 간격 BRAIN_POSE_EVERY(1 이상 정수, 기본 3). 틀린 장치·간격이면 오류. */
@@ -788,7 +826,7 @@ export function detectorSpec(env: Env): DetectorSpec {
 }
 
 /** 감지기를 워커로 띄운다. 감지 모델 파일이 없으면 VLM만, 관절 모델 파일이 없으면 감지만(경고). */
-async function createDetector(env: Env, log: (line: string) => void): Promise<Detector | null> {
+export async function createDetector(env: Env, log: (line: string) => void): Promise<Detector | null> {
   const spec = detectorSpec(env);
   if (!existsSync(spec.modelPath)) {
     log(`[경고] YOLO 모델 파일이 없습니다(${spec.modelPath}). VLM만 씁니다. 확인: npx tsx scripts/brain-yolo-fetch.ts`);
@@ -829,6 +867,7 @@ export async function createPipeline(o: {
   if (o.dataset) o.log("[경고] 시험 자료 모으기가 켜져 있습니다. 엔진 프레임을 디스크에 씁니다.");
   for (const w of config.warnings ?? []) o.log(w);
   return new ObservationPipeline({
+    recordingScenes: o.env.NOONCHI_VIDEO_EXECUTION === "1" ? o.inject?.recordingScenes : undefined,
     config, detector, vlm, closerVlm, world: o.world, emit: o.emit, onFrame: o.onFrame, onView: o.onView, onSeen: o.onSeen, dataset: o.dataset, onDetected: o.onDetected, localize:o.localize, needsHouseholdPhoto:o.needsHouseholdPhoto, vlmFast: o.vlmFast, clock: o.inject?.clock, trace: o.trace,
   });
 }

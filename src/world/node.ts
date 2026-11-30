@@ -39,14 +39,15 @@ interface WorldOutput {
 /** 입력을 World State에 넣는 곳: 감지 번호 표(프레임 → 감지 번호 → 물건 id)와 가까이 보기 표(look → 감지 번호 표·VLM 답을 기다리는 후보)를 갖는다.
  *  집 상태 노드와 관찰 흐름 시험 대역(tests/helpers/world-port.ts)이 같이 쓴다. */
 export class WorldInputs {
-  readonly #idsOf = new Map<string, { at: number; ids: Map<string, string> }>();
+  readonly #idsOf = new Map<string, { at: number; ids: Map<string, string>; original?: {stream:string;at:number} }>();
   readonly #looks = new Map<string, { at: number; ids: Map<string, string>; pending?: CloserPending }>();
   constructor(readonly world: WorldState, private readonly now: () => number) {}
 
   /** 한 프레임의 감지(VLM 전용으로 바뀔 자리). VLM 프레임(vlm이 false가 아님)이면 감지 번호 표를 그 VLM 답까지 둔다. */
   frame(frame: FrameMeta, dets: Detection[], poses?: Pose[]): WorldChange[] {
     const r = this.world.applyDetections(frame, dets, poses);
-    if (frame.vlm !== false) this.#idsOf.set(frame.id, { at: this.now(), ids: r.ids });
+    if (frame.vlm !== false) this.#idsOf.set(frame.id, { at: this.now(), ids: r.ids,
+      ...(frame.verified_source_image ? {original:{stream:frame.verified_source_image,at:frame.capturedAtMs}} : {}) });
     return r.changes;
   }
   /** 잘라 본 장의 YOLO 묶기(VLM 전용으로 바뀔 자리): World State는 바꾸지 않고 VLM 답까지 들고 있는다. look마다 감지 번호 표와 묶음을 둔다. */
@@ -70,11 +71,13 @@ export class WorldInputs {
       case "closer_merge":
         return { changes: this.closer(b.look, b.passes) };
       case "scene": {
-        const ids = this.#idsOf.get(b.frame_id)?.ids ?? new Map<string, string>();
+        const detection = this.#idsOf.get(b.frame_id);
+        const ids = detection?.ids ?? new Map<string, string>();
         this.#idsOf.delete(b.frame_id);
         const result: SceneResult = {changes:[]};
         result.changes = this.world.applyScene(b.frame_id, b.observed_ms, b.scene, ids, b.look, b.from_ms ?? b.observed_ms,
-          this.now(), device => { result.watched = {device_id:device, observed_ms:b.observed_ms}; });
+          this.now(), device => { result.watched = {device_id:device, observed_ms:b.observed_ms}; },
+          detection?.original?.at === b.observed_ms ? detection.original.stream : undefined);
         return result;
       }
       case "missing":

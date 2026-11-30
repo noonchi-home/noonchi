@@ -306,11 +306,13 @@ export function createVideoAr({ link, params, hooks, deps }) {
   let opening = null; // 재생을 기다리는 중: { video, cancelled, done }
   const fullscreen = pageFullscreen();
   let startedOn = null; // start fixed를 보내고 답을 기다리는 소켓(다시 붙으면 다른 소켓이다)
+  const sourceEngine = params.get("engineSource") === "recording";
   let engineMs = 0;
   let focus = { targets: [], until: 0 };
   const ws = () => link.socket();
 
   const sendStart = () => {
+    if (sourceEngine) return;
     if (link.send({ type: "start", position: startPosition, orientation: startOrientation, epoch: state.epoch, fixed: true })) startedOn = ws();
   };
 
@@ -350,6 +352,16 @@ export function createVideoAr({ link, params, hooks, deps }) {
 
   async function open(overlay, wait) {
     const doc = overlay?.ownerDocument ?? document;
+    let sourceFrames = [];
+    if (sourceEngine) {
+      const clip = clipNameOf(d.clipUrl);
+      const response = await fetch("/phone/scene-frames/" + encodeURIComponent(clip));
+      if (!response.ok) throw Error("촬영한 영상을 열지 못했습니다.");
+      const packet = await response.json();
+      if (packet.clip !== clip || !packet.frames?.length) throw Error("원본 촬영 프레임 목록이 다릅니다.");
+      sourceFrames = packet.frames.map(f => ({ ...f, jpeg: Uint8Array.from(atob(f.jpeg), c => c.charCodeAt(0)) }));
+    }
+    let nextSource = 0;
     let video = d.createVideo(d.clipUrl);
     wait.video = video;
     video.setRate?.(rate);
@@ -425,8 +437,8 @@ export function createVideoAr({ link, params, hooks, deps }) {
     setPose(startPosition, startOrientation);
     state.on = true;
     state.epoch = newEpoch();
-    state.position = position;
-    state.orientation = orientation;
+    state.position = sourceEngine ? null : position;
+    state.orientation = sourceEngine ? null : orientation;
     state.encoder = encoder.mode;
     startedOn = null;
     link.send({ type: "reset", epoch: state.epoch });
@@ -434,7 +446,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
     console.info(`[video] 재생 시작 ${d.clipUrl} ${fw}×${fh} t0=${record.t0}`);
 
     // 조준점: 시선이 바닥(AR y 0)과 만나는 점. 높이를 알아 어림 바닥(floorPlaneY)을 쓰지 않는다
-    state.hitPoint = floorRayPoint(position, orientation, 0);
+    state.hitPoint = sourceEngine ? null : floorRayPoint(position, orientation, 0);
     state.hitEstimated = state.hitPoint !== null;
     hooks.onHit(Boolean(state.hitPoint), state.hitEstimated);
 
@@ -489,6 +501,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
     };
 
     const sendPose = () => {
+      if (sourceEngine) return;
       stepWalk();
       // 영상 모드: 자세 흉내. 관찰 자리 가기가 떠 있는 동안 걷기가 끝나 도착 반경 안이면 비출 곳을 한 번 바라본다. 서버는 그쪽을 비춰야 도착으로 본다
       if (lookAfter && walkReady === lookAfter.key && (!guidedKey || waypoint) && !lookAfter.faced && !walk && Math.hypot(position[0] - lookAfter.target[0], position[2] - lookAfter.target[2]) <= lookAfter.near + ARRIVE_SLACK_M) {
@@ -558,7 +571,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
         }
         syncLog.note(stamp.captured_at, t);
       }
-      const marks = frameMarks();
+      const marks = sourceEngine ? [] : frameMarks();
       showMarks(marks);
       if (ws()?.readyState !== OPEN) return;
       // 엔진 프레임 차례: 앞 엔진 프레임이 인코딩 중이거나 보낼 것이 쌓였으면 건너뛴다(쌓지 않는다)
@@ -566,7 +579,14 @@ export function createVideoAr({ link, params, hooks, deps }) {
       const step = engineStep({ last: lastEngine, now: t, intervalMs: engineMs * rate, canStart: enginePipeline.canStart(), buffered: ws().bufferedAmount, maxBuffered: MAX_BUFFERED });
       lastEngine = step.last;
       if (step.action !== "wait" && step.action !== "send") stats.skipped("engine");
-      if (step.action === "send") {
+      if (sourceEngine) {
+        while (nextSource < sourceFrames.length && sourceFrames[nextSource].offsetMs <= t && ws().bufferedAmount < MAX_BUFFERED) {
+          const f = sourceFrames[nextSource++];
+          const capture = link.stamp(performance.timeOrigin + now - (t - f.offsetMs) / rate);
+          ws().send(framePacket({ kind: "engine", width: f.width, height: f.height, epoch: state.epoch, ...capture,
+            media: { clip: clipNameOf(d.clipUrl), offsetMs: f.offsetMs } }, new Blob([f.jpeg])));
+        }
+      } else if (step.action === "send") {
         const ew = Math.min(frameWidth(params.get("w")), fw);
         const eh = Math.round((ew * fh) / fw);
         const e0 = performance.now();
@@ -591,7 +611,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
       state.size = `${width}×${h}`;
       const r0 = performance.now();
       const pixels = grab(width, h);
-      const header = { kind: "frame", width, height: h, position, orientation, tracking: "ok", epoch: state.epoch, ...stamp };
+      const header = { kind: "frame", width, height: h, ...(sourceEngine ? {} : { position, orientation, tracking: "ok" }), epoch: state.epoch, ...stamp };
       sendFrame(pixels, header, FRAME_QUALITY, marks, performance.now() - r0, false);
     };
     /** 영상 v의 프레임 고리: 다음 프레임을 예약하고 한 장 보낸다. 단계 영상으로 바꾸면 앞 영상 고리는 멈춘다. */
@@ -607,6 +627,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
     };
     const watchEnd = (v) => v.onEnded(() => {
       if (v !== video) return;
+      if (sourceEngine) frameSend(v)(performance.now());
       // 첫 영상도 단계 영상처럼 마지막 장면을 붙잡는다(실제 폰은 계속 본다: 판단·계획 뒤 대상 다시 확인이 끊기지 않게). ended는 첫 영상이 끝났다는 뜻만 둔다
       const clip = stepClip ?? clipNameOf(d.clipUrl);
       if (stepClip === null) {
@@ -720,6 +741,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
        *  맞는 칸이 없으면 대상이 있는 go만 reactMs 뒤 걷는다(영상은 그대로). 그 밖은 영상이 돌지 않으므로 자세도 그대로 둔다:
        *  자세만 돌리면 사진과 자세가 어긋나 서버가 엉뚱한 자리를 잘라 본다(머그 실제 녹화). */
       command(cmd) {
+        if (sourceEngine) return;
         const key = `${cmd.id}:${cmd.step}`;
         const fresh = key !== lastKey;
         // 영상 모드: 자세 흉내

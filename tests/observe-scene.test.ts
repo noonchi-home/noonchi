@@ -24,7 +24,7 @@ describe("VLM 장면 분석", () => {
   });
   it("JSON Schema는 엄격 모드(모든 칸 필수, 다른 칸 없음)", () => {
     expect(SCENE_JSON_SCHEMA).toMatchObject({ type: "object", additionalProperties: false, required: ["household", "scene", "observations", "objects", "summary"] });
-    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_drinking","cup_handling","cup_free_table_arrival"]}}});
+    expect(SCENE_JSON_SCHEMA).toMatchObject({properties:{household:{additionalProperties:false,required:["seats","people","dining_food","remote_off_tv","cup_drinking","cup_on_dining_table","cup_handling","cup_free_table_arrival"]}}});
     expect(SCENE_JSON_SCHEMA).toMatchObject({ properties: { household: { properties: {
       people: { items: { required: ["id", "attention", "latest_box"] } },
     } } } });

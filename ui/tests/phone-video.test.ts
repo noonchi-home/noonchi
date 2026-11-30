@@ -176,6 +176,35 @@ function gate() {
 }
 
 describe("영상 입력 모드: 연결·지원", () => {
+  it("원본 촬영의 실제 JPEG를 표시 시각순으로 보내고 측정하지 않은 자세와 완료 응답을 만들지 않는다", async () => {
+    const clip = "a".repeat(64)+".mp4";
+    const offsets = [0, 233, 510];
+    vi.spyOn(globalThis,"fetch").mockResolvedValue(new Response(JSON.stringify({clip,frames:offsets.map((offsetMs,i)=>({
+      offsetMs,width:32,height:20,jpeg:Buffer.from([255,216,i,255,217]).toString("base64"),
+    }))})));
+    const {ws,video,startAr,clock} = make({},"?clip="+clip+"&engineSource=recording&end=stop");
+    Object.assign(ws,{bufferedAmount:0});
+    clock();
+    await startAr();
+    ws.push({...ALIGNED,engine_ms:500});
+    ws.push(command());
+    video.advance(.65);
+    await flush();
+    const packets = [];
+    for (const blob of ws.packets) {
+      const header=await headerOf(blob);
+      if(header.kind!=="engine") continue;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const start=4+new DataView(bytes.buffer).getUint32(0);
+      packets.push({header,jpeg:[...bytes.subarray(start)]});
+    }
+    expect(packets.map(p=>p.header.media)).toEqual(offsets.map(offsetMs=>({clip,offsetMs})));
+    expect(packets.map(p=>p.jpeg)).toEqual(offsets.map((_,i)=>[255,216,i,255,217]));
+    for(const p of packets) {
+      expect(p.header).not.toHaveProperty("position"); expect(p.header).not.toHaveProperty("projection");
+    }
+    expect(ws.sent.filter(m=>["start","pose","answer"].includes(m.type))).toEqual([]);
+  });
   it("?clip=이면 http·WebXR 없이도 지원이 바로 준비. 영상 주소는 /phone/videos/<이름>", async () => {
     const { c, urls, startAr } = make();
     await vi.waitFor(() => expect(c.view().support).toEqual({ kind: "ready" }));

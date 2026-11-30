@@ -36,6 +36,26 @@ const none: SceneObservation = { scene: "k", summary: "s", objects: [], observat
 const objs = (w: WorldState, at: number) => w.view(at).objects.map((o) => [o.id, o.cls, o.status]);
 
 describe("장면 VLM 물건: VLM 무조건 우선", () => {
+  it("원본 두 장에서 식탁이 특정되면 유일한 등록 식탁만 잇고 컵의 좌표와 사람의 구역은 비워 둔다", () => {
+    const table={id:"registered-dining-table",label:"식탁",kind:"table" as const,dining:true as const,center:[8,4] as [number,number],top:.75,radius:1};
+    for(const count of [1,2]){
+      const world=new WorldState({evidenceStepMs:1000,surfaces:()=>Array.from({length:count},(_,i)=>({...table,id:table.id+i})),
+        floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
+      const photo=(at:number,relation:string|null,stream="source")=>{
+        const scene:SceneObservation={scene:"room",summary:"fixture",objects:[{id:"v1",cls:"cup",box:frac(CUP),det:null}],
+          observations:[{object_id:"v1",state:"on_table"}],household:{seats:"unknown",dining_food:"unknown",people:[],cup_on_dining_table:relation}};
+        world.applyScene("e"+at,at,scene,new Map(),undefined,at,at,undefined,stream);
+        return world.view(at);
+      };
+      photo(1000,"v1");
+      const second=photo(2000,"v1");
+      expect(second.objects[0]).toMatchObject({id:"cup_1",surface:count===1?table.id+"0":null,position:null,room:null});
+      expect(second.household_photo?.proof).toBeNull();
+      expect(photo(3000,null).objects[0]?.surface).toBeNull();
+      photo(4000,"v1");
+      expect(photo(5000,"v1","different-session").objects[0]?.surface).toBeNull();
+    }
+  });
   it("YOLO가 놓쳐도 장면 VLM이 그 자리 컵을 답하는 동안은 사라지지 않고, VLM이 그 컵을 빼고 답하면 사라진다", () => {
     const run = (vlm: boolean) => {
       const w = ws();
