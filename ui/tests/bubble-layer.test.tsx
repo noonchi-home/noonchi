@@ -31,6 +31,10 @@ describe("BubbleLayer", () => {
     expect(container.querySelectorAll("[data-recorded-pin=tv]")).toHaveLength(1);
     expect(pin("tv")?.closest("[data-check=tv-one]")).not.toBeNull();
     expect(bubbles().every(b => b.querySelector("[data-slot=tooltip-arrow]") && !b.querySelector("[data-slot=status]"))).toBe(true);
+    const anonymous = {...tv,entities:[{id:"tv" as const,label:"TV 꺼짐",spot:{object:"tv-one"}}]};
+    const old = {...checked("tv-one",1),trace:{rowId:"previous",state:"done" as const,text:"사용자가 끔"}};
+    rerender(<BubbleLayer {...props} pins={[anonymous]} checks={[old]}/>);
+    expect(bubbles()[0]).not.toHaveTextContent("사용자가 끔");
   });
 
   it("확인 목록에 없는 기기는 그리지 않는다", () => {

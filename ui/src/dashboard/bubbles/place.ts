@@ -3,7 +3,7 @@
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 export type Box = { w: number; h: number };
-export type Placement = { side: "top" | "bottom"; align: "center" | "start" | "end" };
+export type Placement = { side: "top" | "bottom"; align: "center" | "start" | "end"; edge?: number };
 
 export const DEFAULT_PLACEMENT: Placement = { side: "top", align: "center" };
 /** align start·end일 때 판 끝에서 꼬리까지(px, 판 모서리 둥근 곳을 비킨다). Tooltip alignOffset은 이 값의 음수. */
@@ -19,7 +19,7 @@ const ALIGNS = ["center", "end", "start"] as const;
 export function bubbleRect(x: number, y: number, box: Box, scale: number, p: Placement): Rect {
   const w = box.w * scale;
   const h = (box.h + ARROW) * scale;
-  const e = ALIGN_EDGE * scale;
+  const e = (p.edge ?? ALIGN_EDGE) * scale;
   const left = p.align === "center" ? x - w / 2 : p.align === "start" ? x - e : x + e - w;
   const top = p.side === "top" ? y - h : y;
   return { left, top, right: left + w, bottom: top + h };
@@ -49,7 +49,11 @@ export function placeBubbles(
     if (!it.box) { out.set(it.id, DEFAULT_PLACEMENT); continue; }
     let best: { p: Placement; r: Rect; c: number } | null = null;
     search: for (const side of SIDES) for (const align of ALIGNS) {
-      const p = { side, align };
+      const p: Placement = { side, align };
+      if (align !== "center") {
+        const toEdge = (align === "start" ? it.x - bounds.left : bounds.right - it.x) / it.scale;
+        if (toEdge < ALIGN_EDGE) p.edge = Math.max(0, toEdge);
+      }
       const r = bubbleRect(it.x, it.y, it.box, it.scale, p);
       const c = cost(r, bounds, taken);
       if (!best || c < best.c) best = { p, r, c };

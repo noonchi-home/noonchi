@@ -24,9 +24,9 @@ NOONCHI is a prototype of the decision-making system for LG’s home robot CLOiD
 | Routine | An action the resident repeatedly performs around an activity transition | Carrying the used cup to the sink after a drink |
 | Proactive assistance | A learned task that the current scene shows is still pending | Starting cleanup when the resident leaves the same empty cup behind |
 
-The agent compares observations with the resident’s FSM to decide when to act, wait, or look again. In a manual learning session, the resident begins with no activity states or transitions. Selecting **자기반성하기** on the dashboard reviews the observations and can revise the FSM, the agent’s decision policy, or both. Previously recorded nightly sessions retain their original memory and update schedule.
+The agent compares observations with the resident’s FSM to decide when to act, wait, or look again. In a manual learning session, the resident begins with no activity states or transitions. The capture controller requests reflection after a learning example. Reflection reviews observations from the session and can revise the FSM, the agent’s decision policy, or both. Previously recorded nightly sessions retain their original memory and update schedule.
 
-All scenes in a manual session use the same right-hand dashboard. The header identifies the scene and both versions. The resident and robot state cards open their transition diagrams. Below them, the Node Bus keeps eight nodes in four fixed rows and highlights the sender and receiver of a recorded message. The decision, task progress and playback controls follow underneath. Stepping back shows the versions and messages available at that point.
+Live and recorded scenes use the same viewing layout. The camera image fills the Vision panel. The Digital Twin places each state in a speech bubble next to its subject. In the System Monitor, the resident and robot state cards open their transition diagrams. The Node Bus highlights the sender and receiver of a message across four fixed rows, and the decision card shows the evidence for the current action.
 
 ## I. Background
 
