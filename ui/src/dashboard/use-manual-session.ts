@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { api } from "../lib/api";
-import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START } from "./manual-timeline";
+import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
 import { recordedEntities } from "./recorded-entities";
 import { recordedPhoneCommand } from "./recorded-phone-command";
 import { archivedNodAge, phoneAcknowledgements } from "./phone-acknowledgements";
@@ -85,7 +85,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const {index,point}=archiveFrameAt(points,ms);
         const history=historyAt(latest.entries,point,false);
         const through=deliveriesThrough(events,point);
-        const visible=history.captureMs===undefined ? through : through.filter(d=>d.seq<=history.seq && d.received_ms<=history.captureMs!);
+        const visible=stateDeliveriesAt(events,through,point,history.seq,history.captureMs);
         const entries=point.archiveStartSeq===undefined ? latest.entries : latest.entries.filter(row=>row.seq>=point.archiveStartSeq!);
         const space=recordedEntities({entries,session:latest.session,seq:history.seq},visible,point.playback,through,television);
         const state=JSON.stringify([point.key,history.seq,visible.length,space,archivedNodAge(acknowledgements[index], ms)]);
@@ -133,8 +133,8 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     return () => { delete root.dataset.archiveFrameMs; };
   },[exportClock,pinned,shown,error,frameMs,seq,first]);
   const through = useMemo(() => deliveriesThrough(events, point), [events, point]);
-  const stateDeliveries = useMemo(() => captureMs === undefined ? through
-    : through.filter(e => e.seq <= seq && e.received_ms <= captureMs), [through, seq, captureMs]);
+  const stateDeliveries = useMemo(() => stateDeliveriesAt(events,through,point,seq,captureMs),
+    [events,through,point,seq,captureMs]);
   const space = useMemo(() => {
     if (!latest) return null;
     const clip = live ? null : filmClock({ latest, seekKey, point });

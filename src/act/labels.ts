@@ -2,10 +2,16 @@
 import { josa } from "../shared/korean.js";
 import type { CloserMiss, TopDrop } from "../contract/events.js";
 import type { GoalDrop } from "../contract/goal.js";
+import type { RobotState } from "../contract/machines.js";
 import type { TraceCheck } from "../contract/trace.js";
 import { KINDS, KIND_ORDER } from "../devices/kinds.js";
 import { OBJECT_NAME } from "../world/labels.js";
 import { TASK_SAY } from "./tasks.js";
+
+export const ROBOT_STATE_LABELS = {
+  idle: "지켜봄", observe: "살펴보는 중", move: "이동 중", run: "실행 중",
+  return: "충전 자리로 가는 중", return_room: "대기 자리로 가는 중", standby: "대기 중", recover: "다시 확인하는 중",
+} as const satisfies Record<RobotState["state"], string>;
 
 export const STEP_LABEL = {
   goTable: "식탁으로 가기", pickCup: "컵 집기", goSink: "싱크대로 가기", placeCup: "컵 내려놓기",

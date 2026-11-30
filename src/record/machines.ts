@@ -1,4 +1,4 @@
-import { GOAL_LOG } from "../act/labels.js";
+import { GOAL_LOG, ROBOT_STATE_LABELS } from "../act/labels.js";
 import type { HistoryDb } from "../brain/index.js";
 import type { ManagerState, RobotState, SafetyState } from "../contract/machines.js";
 import type { PendingGoal } from "../contract/goal.js";
@@ -34,7 +34,6 @@ export const newRecordMemo = (): RecordMemo => ({ phoneStep: "", goal: null });
 /** 중복 막기 상태 칸을 쓰는 토픽(토픽마다 RELIABLE이라 한 번에 하나씩 오므로 칸마다 차례가 지켜진다). */
 export const MEMO_FIELD: Partial<Record<TopicName, keyof RecordMemo>> = { "/act/phone_changes": "phoneStep", "/brain/goal_changes": "goal" };
 
-const ROBOT = { idle: "지켜봄", observe: "살펴보는 중", move: "이동 중", run: "실행 중", return: "충전 자리로 가는 중", return_room: "대기 자리로 가는 중", standby: "대기 중", recover: "다시 확인하는 중" } satisfies Record<RobotState["state"], string>;
 const SAFETY = { normal: "평소", suspect: "확인 중", emergency: "안전 알림" } satisfies Record<SafetyState["state"], string>;
 const OWNER = { safety: "안전 확인", request: "말로 부탁한 일", goal: "목표 실행", idle: "지켜봄" } satisfies Record<ManagerState["owner"], string>;
 
@@ -87,7 +86,7 @@ export function machineWrites(db: HistoryDb, memo: RecordMemo = newRecordMemo())
     "/brain/person_changes": (b) => db.add("person", Number(b.since_ms), String(b.name), { subject: String(b.state), data: b }),
     "/robot/changes": (b) => {
       const step = b.step as { plan_id: string; label: string } | null;
-      db.add("robot", Number(b.since_ms), step?.label ?? ROBOT[b.state as RobotState["state"]], { subject: step?.plan_id, data: b });
+      db.add("robot", Number(b.since_ms), step?.label ?? ROBOT_STATE_LABELS[b.state as RobotState["state"]], { subject: step?.plan_id, data: b });
     },
     "/safety/changes": (b) => db.add("safety", Number(b.since_ms), SAFETY[b.state as SafetyState["state"]], { data: b }),
     "/manager/changes": (b) => db.add("manager", Number(b.since_ms), OWNER[b.owner as ManagerState["owner"]], { data: b }),

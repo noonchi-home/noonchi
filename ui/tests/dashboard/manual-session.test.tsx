@@ -377,6 +377,7 @@ it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오�
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(0));
   const page = render(<ManualSessionPane session={hook.result.current} />);
   expect(screen.getByText("수신 기록 없음")).toBeInTheDocument();
+  expect(screen.getByRole("button", {name:/로봇 상태/}).querySelector("strong")).toHaveTextContent("—");
   fireEvent.click(screen.getByRole("button",{name:/사용자 상태/}));
   expect(screen.getByRole("dialog")).toHaveTextContent("아직 학습한 활동 없음");
   expect(screen.getByRole("dialog")).not.toHaveTextContent("TV 시청 끝");
@@ -392,6 +393,28 @@ it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오�
   }
   expect(screen.queryByText(/연속 시연|FSM v|40\.00s|외부 관찰 기록|작업 진행/)).toBeNull();
   expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+});
+
+it("carries the last recorded robot state into a clip without importing older bus traffic or future states", async () => {
+  const boundary: ManualEntry = { ...entry, seq:2, atMs:2000, replayBoundary:{
+    edge:"first", scene:"거실", frame:0, evidence:{medium:"video",ref:original,offsetMs:0},
+  }};
+  const next = observed(3,3000,1000,"watching");
+  const prior: StoredNodeDelivery = {...received, seq:1, id:3, received_ms:1500,
+    from:"act", to:"recorder", topic:"/robot/changes", robot_state:"standby"};
+  const later = {...prior, seq:3, id:7, received_ms:3300, robot_state:"move" as const};
+  const entries = [entry,boundary,next];
+  vi.stubGlobal("fetch", vi.fn(async (url:string) => new Response(JSON.stringify(url.includes("/bus?")
+    ? {events:[received,prior,later]} : {...current,seq:url.endsWith("?seq=2") ? 2 : 3,entries}))));
+  const hook = renderHook(() => useManualSession(true,0));
+  await waitFor(() => expect(hook.result.current.latest?.seq).toBe(3));
+  act(() => hook.result.current.seek(hook.result.current.points.findIndex(p => p.key==="entry-2")));
+  await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));
+  render(<ManualSessionPane session={hook.result.current}/>);
+  expect(screen.getByRole("button",{name:/로봇 상태/})).toHaveTextContent("대기 중");
+  expect(within(screen.getByRole("region",{name:"Node Bus"})).getByText("수신 기록 없음")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:/로봇 상태/}));
+  expect(screen.getByRole("dialog")).not.toHaveTextContent("이동 중");
 });
 
 it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 사이 마지막 명령을 유지한다", async () => {

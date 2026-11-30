@@ -35,6 +35,15 @@
 
 .monitor-bus-roles dt { margin-bottom: .25rem; }
 
+@container system-monitor (min-width: 420px) {
+  .monitor-agent-trace, .monitor-node-bus { padding-block: .55rem; gap: .45rem; }
+  .monitor-node-bus > div { row-gap: .2rem; }
+  .monitor-node-bus ol, .monitor-bus-roles { row-gap: .25rem; }
+  .monitor-bus-roles dt { margin-bottom: .1rem; }
+  .monitor-trace-seconds { gap: .3rem; }
+  .monitor-trace-second > div { row-gap: .1rem; }
+}
+
 .monitor-thought {
   --portrait-width: clamp(86px, 25.4cqi, 152px);
   display: grid;
