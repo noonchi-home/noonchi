@@ -18,7 +18,7 @@ export default defineConfig({
   // @viewer: 저장소 안 트윈 뷰어 모듈(twin/apartment/viewer). 대시보드 트윈이 벽 보기·상태 규칙을 그대로 import한다.
   resolve: { alias: { "@": page("src"), "@viewer": page("../twin/apartment/viewer") } },
   build: { outDir: "dist", emptyOutDir: true, rollupOptions: { input: {
-    main: page("index.html"), setup: page("setup/index.html"), phone: page("phone/index.html"),
+    main: page("index.html"), reflection: page("reflection/index.html"), setup: page("setup/index.html"), phone: page("phone/index.html"),
     mobile: page("mobile/index.html"), mobileSettings: page("mobile/settings/index.html"), ...shots,
   } } },
   server: {

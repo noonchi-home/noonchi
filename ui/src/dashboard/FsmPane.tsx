@@ -13,7 +13,7 @@ const LINE: Record<PaneTone, LineTone> = { current: "routeAheadEdge", candidate:
 const CHIP: Record<PaneTone, "default" | "brand" | "success"> = { current: "default", candidate: "brand", adopted: "success", rejected: "default" };
 const legacyName = (id: string) => (id === ANY ? RW.otherActivity : RW.stateName[id] ?? RW.newState);
 
-export function FsmPane({ pane, names }: { pane: FsmPaneState; names?: Readonly<Record<string, string>> }) {
+export function FsmPane({ pane, names, place = spotsOf }: { pane: FsmPaneState; names?: Readonly<Record<string, string>>; place?: typeof spotsOf }) {
   const nameOf = (id: string) => names?.[id] ?? legacyName(id);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 842, height: 988 });
@@ -30,7 +30,7 @@ export function FsmPane({ pane, names }: { pane: FsmPaneState; names?: Readonly<
   const ends = pane.edges.map((e) => ({ from: e.from, to: endOf(e.from, e.to) }));
   const extra = [AWAY, ANY].filter((id) => ends.some((e) => e.to === id) && !pane.states.includes(id));
   const states = [...pane.states, ...extra];
-  const spots = spotsOf(states, size);
+  const spots = place(states, size);
   const at = new Map(spots.map((s) => [s.id, s]));
   const lanes = lanesOf(ends);
   const center: [number, number] = [size.width / 2, size.height / 2];
@@ -50,7 +50,7 @@ export function FsmPane({ pane, names }: { pane: FsmPaneState; names?: Readonly<
             <LineDrawSvg {...svg} path={bend.path} tone={LINE[e.tone]} dashed={e.line === "dashed"} strokeWidth={e.tone === "current" ? 1.5 : 2.5} />
           </div>
         ))}
-        {spots.map((s) => <div key={`n:${s.id}`} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: s.x, top: s.y }}><Status>{nameOf(s.id)}</Status></div>)}
+        {spots.map((s) => <div key={`n:${s.id}`} data-state-label={s.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: s.x, top: s.y }}><Status>{nameOf(s.id)}</Status></div>)}
         {lines.filter(({ e }) => e.chips.length).map(({ e, bend }) => (
           <div key={`c:${e.key}`} data-chips={e.key} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1" style={{ left: bend.label[0], top: bend.label[1] }}>
             {e.chips.map((c) => <Status key={c} variant={CHIP[e.tone]}>{c}</Status>)}
