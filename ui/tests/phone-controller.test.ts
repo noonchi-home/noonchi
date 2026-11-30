@@ -120,6 +120,21 @@ const command = (over: Record<string, unknown> = {}) => ({ type: "command", id: 
 const CUP = { id: "cup_1", label: "컵", ar: [0, 0, -0.5] };
 
 describe("연결·지원", () => {
+  it("독립 영상 페이지를 벗어나면 소켓을 반납하고 뒤로 돌아올 때만 새 소켓을 연다", () => {
+    vi.useFakeTimers();
+    const {c,ws} = make({location:{protocol:"https:",host:"phone.test",search:"?clip=movie.mp4"}});
+    c.setPageActive(false);
+    expect(ws.readyState).toBe(3);
+    ws.drop();
+    vi.advanceTimersByTime(2000);
+    expect(FakeSocket.last).toBe(ws);
+    c.setPageActive(true);
+    const restored = FakeSocket.last;
+    expect(restored).not.toBe(ws);
+    expect(restored.url).toBe(ws.url);
+    c.setPageActive(true);
+    expect(FakeSocket.last).toBe(restored);
+  });
   it("카메라를 허용한 동안만 가로 잠금을 요청하고 종료하면 푼다", async () => {
     const orientation = { lock: vi.fn(async () => {}), unlock: vi.fn() };
     const { c, startAr } = make({ orientation });
