@@ -164,9 +164,11 @@ export async function prepareProductionScenes(file: string, root: string, env: N
             assert.ok(response.scene, "원본 프레임 " + frame.index + " 장면 분석 실패: " + (response.error ?? "no response"));
             saved = { ...saved, firstOffsetMs: history[0].offsetMs, scene: response.scene, model: response.model };
             const h=response.scene.household;
+            const motion=h?.cup_motion;
             cupWindow=rememberCupWindow(cupWindow,p,{
               drinking:!!h?.cup_drinking, supportedWithPerson:!!h?.cup_on_dining_table && h.people.length===1,
-              departure:h?.cup_motion?.action==="leave", reuse:!!h?.cup_motion && h.cup_motion.action!=="leave", pouring:!!h?.cup_pouring,
+              departure:motion?.action==="leave", reuse:!!motion && motion.action!=="leave", pouring:!!h?.cup_pouring,
+              departureSip:motion?.action==="leave" ? shown.find(p=>p.offsetMs===motion.drinking_ms) : undefined,
             });
             lastScene = offsetMs;
           }

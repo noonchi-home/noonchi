@@ -29,6 +29,19 @@ it("translates only chronological image times actually present in the shown and 
   expect(mapCupMotion(claim,clock,1240)).toBeNull();
 });
 
+it("keeps the actual middle sipping image cited at departure after it leaves the ordinary recent window",()=>{
+  const photos=[10,20,30,40,50,60,70,80].map(offsetMs=>({offsetMs,sha:"original-"+offsetMs}));
+  const ordinary={drinking:false,supportedWithPerson:false,departure:false,reuse:false};
+  let memory=rememberCupWindow({drinking:[],departure:[]},photos[0],{...ordinary,drinking:true});
+  memory=rememberCupWindow(memory,photos[1],{...ordinary,drinking:true});
+  memory=rememberCupWindow(memory,photos[2],{...ordinary,drinking:true});
+  expect(memory.drinking).toEqual([photos[0],photos[2]]);
+  memory=rememberCupWindow(memory,photos[4],{...ordinary,departure:true,departureSip:photos[1]});
+  const shown=extendCupWindow(photos[7],[photos[6],photos[7]],memory);
+  expect(shown).toContain(photos[1]);
+  expect(shown.map(p=>p.offsetMs)).toEqual([10,20,30,50,70,80]);
+});
+
 it("requests and validates image-linked motion only for the archived original window",async()=>{
   const frames:EngineFrame[]=[10,20,30,40].map(at=>({id:"e"+at,capturedAtMs:at,latestAtMs:at,jpeg:Buffer.from([at]),
     sha256:String(at),width:20,height:20,eye:null,view:null}));
