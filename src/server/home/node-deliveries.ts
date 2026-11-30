@@ -35,6 +35,10 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
       return { device_id:event.id, observed_ms:fact.observed, command_id:fact.commandId ?? undefined,
         power:fact.power, state_source:fact.source, status:fact.status, message:(event.note.label ?? event.id) + (fact.power === "on" ? " 켜짐" : " 꺼짐") };
     }
+    case "/world/tv_watching": {
+      const b = e.body as Body<"/world/tv_watching">;
+      return {device_id:b.device_id, observed_ms:b.observed_ms, message:"사용자가 TV를 시청함"};
+    }
     case "/goal/tv_evidence": {
       const b = e.body as Body<"/goal/tv_evidence">;
       return { device_id:b.device_id, observed_ms:b.observed_ms, message:({watching:"TV 시청 확인",viewer_left:"시청 자리 이탈",viewer_present:"시청 자리 사람 있음",viewing_area_empty:"빈 시청 자리 확인"})[b.signal] };
@@ -141,7 +145,7 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
       if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
       const d = e.topic === "/world/state" ? worldDetails(e.body as Body<"/world/state">, to) : details(e, to);
       if (!d) return;
-      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene") && d.observed_ms !== undefined) {
+      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching") && d.observed_ms !== undefined) {
         const clip = recordingAt(d.observed_ms);
         Object.assign(d, captureDetails(clip, inputAt?.(d.observed_ms), "camera" in d));
       }

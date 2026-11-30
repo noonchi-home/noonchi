@@ -72,6 +72,10 @@ export async function startGoalNode(o: {
     onPhoto: () => { if (tv.armed() || o.manualLearning?.()) evaluateTv?.(); },
     routes: (node, afterRev) => {
       const goalOut = out = goalRoutes(node, o.clock, o.triggers, rooms, tv, habits);
+      node.on("/world/tv_watching", e => {
+        if (o.manualLearning?.() && o.viewers().includes(e.device_id))
+          tvEvidence.sample(e.device_id, "watching", e.observed_ms, null, e.rev, o.manualCameraSource?.(e.observed_ms));
+      });
       o.routes?.(node, afterRev, goalOut);
       // 조건 사실을 새로 매기고 TV 규칙을 돌린다. 새 집 사진마다는 이것만 돈다(사용자 찾기·목표 갱신은 250ms 타이머와 새 rev에)
       const facts = () => {
