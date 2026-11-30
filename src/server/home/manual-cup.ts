@@ -150,9 +150,11 @@ export class ManualCupFeed {
     const latest = core.manual!.latest();
     const {cup, decision} = latest.runtime;
     const run = core.phone?.videoRun();
-    if (!(run ? latest.videoRun === run : latest.live) || !decision || !cup?.left || cup.id !== decision.target || !["inspect_cup", "ask_resident", "carry_cup"].includes(decision.action)) return;
-    const inspectOnly = !cup.pending;
-    if (inspectOnly && decision.action !== "inspect_cup") return;
+    if (!(run ? latest.videoRun === run : latest.live) || !decision || !cup?.left || cup.id !== decision.target) return;
+    const selection=decision.action;
+    if (selection!=="inspect_cup" && selection!=="ask_resident" && selection!=="carry_cup") return;
+    const inspectOnly=selection==="inspect_cup";
+    if (!inspectOnly && !cup.pending) return;
     if (!cup.leftEvidence || !core.manual!.canDispatchFrom(cup.episode, run) || !core.manual!.canDispatchFrom(cup.leftEvidence, run)) return;
     if (!core.out.brain || !core.phoneReady || !core.phone?.acceptsManualActions() || core.nowMs()-latest.atMs > 10000) return;
     const actual = world.objects.find(o => o.id === followedId(world, cup.id));
@@ -161,13 +163,14 @@ export class ManualCupFeed {
     // The phone accepts plan IDs up to 64 characters, including "plan:".
     const key = [core.manual!.session, cup.episode];
     if (inspectOnly) key.push("inspect");
+    if (selection==="ask_resident") key.push("ask");
     const digest = createHash("sha256").update(JSON.stringify(key)).digest();
     const id = "manual-" + digest.toString("base64url");
     if (this.submitted === id) return;
     const record: DecisionRecord = {
       id, seq: latest.seq, atMs: core.nowMs(), textSent: decision.reason, finalTime: new Date(latest.atMs).toISOString(),
       status: "valid", prediction: null, action: "컵 치우기", tasks: ["컵 치우기"], world: decisionWorld(world), memoryVersion: latest.versions.fsm,
-      manualCup: { target: cup.id, episode: cup.episode, policyVersion: latest.versions.policy, ...(inspectOnly ? {inspectOnly:true} : {}) },
+      manualCup: { target: cup.id, episode: cup.episode, policyVersion: latest.versions.policy, selection, ...(inspectOnly ? {inspectOnly:true} : {}) },
     };
     const check = checkDecision({ decision: record, tasks: record.tasks!, world, nowMs: core.nowMs(), placed: core.tracker?.placed() });
     if (!check.ok) return;

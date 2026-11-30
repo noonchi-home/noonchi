@@ -365,7 +365,7 @@ export type ServerMessage =
 
 export interface DecisionRecord {
   /** Manually reflected resident rule, bound to the original cup and evidence before the planner runs. */
-  manualCup?: { target: string; episode: string; policyVersion: number; inspectOnly?: true };
+  manualCup?: { target: string; episode: string; policyVersion: number; inspectOnly?: true; selection?: "inspect_cup" | "ask_resident" | "carry_cup" };
   /** World snapshot at request dispatch; older recordings omit it. */
   request_rev?: number;
   id: string;

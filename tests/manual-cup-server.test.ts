@@ -117,20 +117,39 @@ it.each(["정리", "확인만", "재생 전환"] as const)("실서버 수동 반
       expect(replay.network).toEqual([]);
       return;
     }
-    const issued = (kind: PhoneCommand["kind"], text: string) => commands.find(c=>c.id===first!.id && c.kind===kind && c.text.includes(text));
+    const issued = (kind: PhoneCommand["kind"], text: string) => commands.find(c=>c.id!==first!.id && c.id.startsWith("plan:manual-") && c.kind===kind && c.text.includes(text));
     const answer = (m: PhoneCommand) => phone.send(JSON.stringify({type:"answer",id:m.id,step:m.step,choice:"done"}));
-    for (let i=0;i<10 && !issued("pick","들어");i++) await photo(false,"empty");
+    const answered=new Set<string>();
+    let selectedCarry=false;
+    for (let i=0;i<18 && !issued("pick","들어");i++) {
+      await photo(false,selectedCarry ? "unseen" : "empty");
+      selectedCarry ||= (await snapshot()).entries.some(e=>e.live && e.runtime.decision?.action==="carry_cup");
+      const approach=issued("go","");
+      if (approach && !answered.has(approach.step)) { answer(approach); answered.add(approach.step); }
+    }
     const pick = issued("pick","들어");
     expect(pick,JSON.stringify({commands,world:world()?.objects})).toBeDefined();
+    expect(commands.some(c=>c.id===first!.id && (c.kind==="pick" || c.kind==="place"))).toBe(false);
     answer(pick!);
     for (let i=0;i<8 && !issued("go","싱크대");i++) await photo(false,"empty");
     const go = issued("go","싱크대");
     expect(go).toBeDefined();
+    expect(go!.id).toBe(pick!.id);
     answer(go!);
     for (let i=0;i<8 && !issued("place","놓아");i++) await photo(false,"empty");
-    expect(issued("place","놓아")).toBeDefined();
-    for (let i=0;i<10 && !(await snapshot()).entries.some(e=>e.receipt?.kind==="execution" && e.receipt.state==="done");i++) await photo(false,"sink");
-    expect((await snapshot()).entries.some(e=>e.receipt?.kind==="execution" && e.receipt.state==="done"),JSON.stringify({commands,reports:world()?.objects})).toBe(true);
+    expect(issued("place","놓아")?.id).toBe(pick!.id);
+    const done=(e:ManualEntry)=>e.receipt?.kind==="execution" && e.receipt.planId===pick!.id && e.receipt.state==="done";
+    for (let i=0;i<10 && !(await snapshot()).entries.some(done);i++) await photo(false,"sink");
+    const entries=(await snapshot()).entries;
+    const completed=entries.find(done);
+    expect(completed,JSON.stringify({commands,reports:world()?.objects})).toBeDefined();
+    const selection=entries.find(e=>e.seq===completed!.receipt!.selection?.seq);
+    expect(selection?.runtime.decision?.action).toBe("carry_cup");
+    const initialReceipt=entries.find(e=>e.receipt?.planId===first!.id && e.receipt.selection);
+    expect(entries.find(e=>e.seq===initialReceipt?.receipt?.selection?.seq)?.runtime.decision?.action).toBe("inspect_cup");
+    const inspectionEnd=entries.find(e=>e.receipt?.kind==="execution" && e.receipt.planId===first!.id && ["done","failed"].includes(e.receipt.state));
+    const pickReceipt=entries.find(e=>e.receipt?.kind==="phone_command" && e.receipt.planId===pick!.id && e.receipt.step===pick!.step);
+    expect(inspectionEnd?.seq).toBeLessThan(pickReceipt!.seq);
     expect(replay.network).toEqual([]);
   } finally { phone.close(); await replay.close(); }
 }, 45_000);
