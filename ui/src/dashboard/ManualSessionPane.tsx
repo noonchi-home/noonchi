@@ -96,7 +96,9 @@ export function ManualSessionPane({ session }: { session: SessionController }) {
     <StatePair person={personState} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <NodeBus events={session.through} />
     <DecisionCard action={decision ? W.actions[decision.action] : W.idle} facts={facts} />
-    <MonitorMascot />
+    <MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
+      receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
+        session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogTitle>{dialog && W[dialog]}</DialogTitle>
