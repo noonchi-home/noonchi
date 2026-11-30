@@ -107,7 +107,7 @@ export function heldLock(path = LOCK_PATH, env: NodeJS.ProcessEnv = process.env)
 }
 
 export async function withHeavy<T>(name: string, fn: (lock: Lock) => Promise<T>, path = LOCK_PATH): Promise<T> {
-  const lock = acquire(name, path);
+  const lock = heldLock(path) ?? acquire(name, path);
   try { return await fn(lock); } finally { lock.release(); }
 }
 

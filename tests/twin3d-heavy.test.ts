@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { acquire, alive, cmdLine, HEAVY_PID_ENV, heldLock, killTree, withHeavy } from "../scripts/twin3d/heavy.js";
 import { runHeavy } from "../scripts/twin3d/run-heavy.js";
 
@@ -39,6 +39,17 @@ describe("무거운 일 잠금", () => {
     expect(existsSync(path)).toBe(false);
     expect(await withHeavy("ok", async (lock) => { lock.note({ chromePid: 42 }); return JSON.parse(readFileSync(path, "utf8")).chromePid; }, path)).toBe(42);
     expect(existsSync(path)).toBe(false);
+  });
+  it("a capture started by the heavy runner updates its existing lock", async () => {
+    const path=join(dir(),"lock"), owner=acquire("record original",path);
+    vi.stubEnv(HEAVY_PID_ENV,String(process.pid));
+    try {
+      await withHeavy("capture",async lock=>lock.note({chromePid:42}),path);
+      expect(JSON.parse(readFileSync(path,"utf8"))).toMatchObject({pid:process.pid,chromePid:42});
+    } finally {
+      vi.unstubAllEnvs();
+      owner.release();
+    }
   });
   it("npm run heavy 안의 명령은 넘겨받은 주인 pid로 그 잠금을 쓴다: 다시 잡지 않고, note는 주인이 적은 것에 더하고, 풀기는 주인이 한다", () => {
     const path = join(dir(), "lock");
