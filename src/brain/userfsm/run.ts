@@ -4,6 +4,8 @@
 // LLM은 2초마다 「지금 상태 + 트리거」를 말한다(2026-11-30 사용자 결정: 둘 다 쓴다).
 // 먼저 트리거로 지금 상태의 화살표를 탄다(없으면 무시하고 기록). 그다음 LLM이 두 번 연속 같은 상태를 말했는데 지금 상태와 다르면 그 상태로 맞춘다:
 // 「지금 → 그 상태」 화살표가 있으면 그 행동도 하고, 없으면 행동 없이 옮기고 기록한다(밤 자기반성 재료). FSM에 없는 상태면 무시하고 기록한다.
+// 타이머는 켠 상태의 것이다(plans/2026-12-03-demo-expectations.md 7절): 켠 상태와 그 상태의 Timeout 화살표를 들고, 상태가 바뀌어도 돈다.
+// 다 되면 켠 상태의 Timeout 행동을 한다(지금 상태가 켠 상태면 그 화살표대로 옮기고, 아니면 행동만). 멈추는 것은 켠 상태의 Stop_Timer 화살표 트리거뿐이다.
 import { headWithin } from "../../shared/cut.js";
 import { START_TIMER, STOP_TIMER, TIMEOUT, type Edge, type State, type UserFsm } from "./fsm.js";
 
@@ -25,6 +27,7 @@ export interface Happened {
    *  action 로봇 행동, skip 이미 되어 있어 넘어감, timer_start·timer_stop 타이머. */
   kind: "move" | "align" | "unknown_state" | "ignore" | "action" | "skip" | "timer_start" | "timer_stop";
   trigger: string;
+  /** 그때 상태. action은 다른 상태에서 켠 타이머의 행동일 때만 켠 상태를 싣는다. */
   from?: string;
   to?: string;
   action?: string;
@@ -41,8 +44,8 @@ const ALREADY: Record<string, string> = { "turn on tv": "tv on", "turn off tv": 
 
 export class UserFsmRunner {
   state = IDLE;
-  /** 남은 밀리초와, 세는 중이면 다시 세기 시작한 시각(멈췄으면 null). */
-  private timer: { left: number; since: number | null } | null = null;
+  /** 켠 상태와 그 상태의 Timeout 화살표, 남은 밀리초와, 세는 중이면 다시 세기 시작한 시각(멈췄으면 null). */
+  private timer: { owner: string; edge: Edge | undefined; left: number; since: number | null } | null = null;
   private waiting: Trigger[] = [];
   private devices = new Map<string, string>();
   /** 바로 앞 카메라 결과에서 LLM이 말한 상태. */
@@ -84,7 +87,7 @@ export class UserFsmRunner {
     }
     // 「시간 다 됨」 화살표는 「기다렸다가」 돕는 화살표라 상태 맞추기로 타지 않는다(2026-12-01 실험: 낮 AI가 「음수 끝」을 두 번 말하자
     // 「시간 다 됨 / 컵 치우기」를 기다림 없이 해서 사람이 직접 치우려던 컵을 치움). 타이머가 돌고 있고 그 화살표가 가는 상태를 말했으면
-    // 맞추지 않고 타이머를 기다린다(그냥 옮기면 타이머가 꺼져 사람이 컵을 두고 갔을 때 영영 안 치운다).
+    // 맞추지 않고 타이머를 기다린다.
     const next = this.current()?.next ?? [];
     if (this.timer && next.some((e) => e.on.includes(TIMEOUT) && e.to === said)) return;
     const edge = next.find((e) => e.to === said && !e.on.includes(TIMEOUT));
@@ -101,60 +104,73 @@ export class UserFsmRunner {
   }
 
   private pause(t: number): void {
-    if (this.timer && this.timer.since !== null) this.timer = { left: this.timer.left - (t - this.timer.since), since: null };
+    if (this.timer && this.timer.since !== null) this.timer = { ...this.timer, left: this.timer.left - (t - this.timer.since), since: null };
   }
 
   private resume(t: number): void {
-    if (this.timer && this.timer.since === null) this.timer = { left: this.timer.left, since: t };
+    if (this.timer && this.timer.since === null) this.timer = { ...this.timer, since: t };
   }
 
-  /** 타이머가 t까지 끝났으면 끝난 시각에 Timeout을 처리한다. */
+  /** 타이머가 t까지 끝났으면 끝난 시각에 켠 상태의 Timeout을 처리한다. 지금 상태가 켠 상태가 아니면 행동만 하고(from: 켠 상태) 옮기지 않는다. */
   private timeout(t: number, out: Happened[]): void {
     if (!this.timer || this.timer.since === null) return;
     const end = this.timer.since + this.timer.left;
     if (end > t) return;
+    const { owner, edge } = this.timer;
     this.timer = null;
-    const edge = this.current()?.next.find((e) => e.on.includes(TIMEOUT));
-    if (edge) this.take(edge, { t: end, trigger: TIMEOUT }, out);
+    if (!edge) return;
+    if (owner === this.state) this.take(edge, { t: end, trigger: TIMEOUT }, out);
+    else this.act(edge, { t: end, trigger: TIMEOUT }, out, owner);
   }
 
   private handle(x: Trigger, out: Happened[]): void {
     const device = deviceOf(x.trigger);
     if (device) this.devices.set(device, x.trigger);
+    // 다른 상태에서 켠 타이머: 켠 상태의 Stop_Timer 화살표 트리거면 멈춘다
+    const owner = this.timer && this.timer.owner !== this.state ? this.fsm.states.find((st) => st.id === this.timer!.owner) : undefined;
+    const stop = !!owner?.next.some((e) => e.action === STOP_TIMER && e.on.includes(x.trigger));
+    if (stop) {
+      this.timer = null;
+      out.push({ t: x.t, kind: "timer_stop", trigger: x.trigger });
+    }
     const edge = this.current()?.next.find((e) => e.on.includes(x.trigger));
     if (edge) this.take(edge, x, out);
-    else out.push({ t: x.t, kind: "ignore", trigger: x.trigger, from: this.state });
+    else if (!stop) out.push({ t: x.t, kind: "ignore", trigger: x.trigger, from: this.state });
   }
 
   private take(edge: Edge, x: Trigger, out: Happened[]): void {
     const from = this.state;
     if (edge.action === START_TIMER) {
-      const sec = this.current()?.timerSec;
+      const state = this.current();
       if (this.timer) out.push({ t: x.t, kind: "skip", trigger: x.trigger, action: START_TIMER });
-      else if (sec !== undefined) {
-        this.timer = { left: sec * 1000, since: x.t };
+      else if (state?.timerSec !== undefined) {
+        this.timer = { owner: from, edge: state.next.find((e) => e.on.includes(TIMEOUT)), left: state.timerSec * 1000, since: x.t };
         out.push({ t: x.t, kind: "timer_start", trigger: x.trigger });
       }
     } else if (edge.action === STOP_TIMER) {
-      if (!this.timer) out.push({ t: x.t, kind: "skip", trigger: x.trigger, action: STOP_TIMER });
+      // 다른 상태에서 켠 타이머는 그 상태의 Stop_Timer로만 멈춘다(handle)
+      if (!this.timer || this.timer.owner !== from) out.push({ t: x.t, kind: "skip", trigger: x.trigger, action: STOP_TIMER });
       else {
         this.timer = null;
         out.push({ t: x.t, kind: "timer_stop", trigger: x.trigger });
       }
-    } else if (edge.action !== undefined) {
-      const done = ALREADY[edge.action];
-      const device = done ? deviceOf(done) : null;
-      out.push({ t: x.t, kind: device && this.devices.get(device) === done ? "skip" : "action", trigger: x.trigger, action: edge.action });
-    }
+    } else this.act(edge, x, out);
     if (edge.to !== from) {
       out.push({ t: x.t, kind: "move", trigger: x.trigger, from, to: edge.to });
       this.enter(edge.to);
     }
   }
 
-  /** 다른 상태로 가면 돌던 타이머는 꺼진다(공통 규칙 3). */
+  /** 화살표의 로봇 행동. owner: 다른 상태에서 켠 타이머의 행동이면 켠 상태. */
+  private act(edge: Edge, x: Trigger, out: Happened[], owner?: string): void {
+    if (edge.action === undefined || edge.action === START_TIMER || edge.action === STOP_TIMER) return;
+    const done = ALREADY[edge.action];
+    const device = done ? deviceOf(done) : null;
+    out.push({ t: x.t, kind: device && this.devices.get(device) === done ? "skip" : "action", trigger: x.trigger, action: edge.action, ...(owner ? { from: owner } : {}) });
+  }
+
+  /** 상태를 옮긴다. 돌던 타이머는 켠 상태의 것이라 그대로 돈다(7절). */
   private enter(to: string): void {
     this.state = to;
-    this.timer = null;
   }
 }

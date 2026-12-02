@@ -2,7 +2,8 @@
 // 판단 한 번(/userfsm/happened 몸, node.ts)의 행동은 그 행동의 로봇 일 판단 기록이 되어 기존 계획 모드·실행 추적으로 간다.
 // 컵 치우기는 식탁에 남은 그 컵을 대상으로 하고, 컵 안 확인 없이 이동 → 집기 → 이동 → 놓기다(결정 4-5).
 // 미리 계획(plans/2026-12-03-demo-expectations.md 5절): 컵 치우기 화살표가 있는 상태(음수 중)에 들어갈 때 그 컵의 계획을 만든다.
-// 대상은 그 컵, 자리는 그 컵이 놓였던 식탁이다. 그 상태의 컵 치우기 행동은 같은 회차라 그 계획을 쓰고, 행동 없이 상태를 나가면 버린다.
+// 대상은 그 컵, 자리는 그 컵이 놓였던 식탁이다. 다음 컵 치우기 행동은 같은 회차라 그 계획을 쓴다. 다른 상태로 옮겨도 들고 있다
+// (그 상태에서 켠 타이머는 상태가 바뀌어도 돌기 때문이다, 같은 문서 7절). 다시 그 상태에 들어가면 새로 만든다.
 // 실행 중 취소(같은 문서 5·6절): sat down(chair) 또는 picked up cup((사람, 들고 있다, 그 컵) 시작)이면 남은 단계를 취소하고 대기 자리로 간다.
 // 시연자가 든 컵은 (camera_holder, 들고 있다, 컵)이라 picked up cup이 아니다(src/brain/keyword/triggers.ts).
 import { createHash } from "node:crypto";
@@ -33,8 +34,6 @@ export interface UserFsmActPorts {
   submit(d: DecisionRecord): void;
   /** 컵 치우기 계획을 미리 만든다(surface: 그 컵이 놓였던 식탁). */
   prepare(d: DecisionRecord, surface: string): void;
-  /** 미리 만든 계획을 버린다. */
-  drop(): void;
   /** 사용자 FSM이 낸 실행의 남은 단계를 멈춘다. */
   cancel(c: FsmCancel): void;
   /** 「turn off tv」: 기존 TV 끄기 길(/brain/tv_intent)로 보낸다. id: 이 행동의 판단 번호. */
@@ -52,8 +51,10 @@ const cupOfSurface = (world: WorldView) =>
   first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && !!o.surface && o.facts.place?.value !== "in_sink"));
 
 export class UserFsmAct {
-  /** 미리 만든 계획의 회차(그 상태·들어간 때). */
-  private armed: { state: string; episode: string } | null = null;
+  /** 마지막으로 본 상태. */
+  private at: string | null = null;
+  /** 미리 만든 계획의 회차(「상태@들어간 때」). */
+  private armed: string | null = null;
   /** 낸 실행이 있으면 그 회차(취소 Trigger를 받는다). */
   private dispatched: string | null = null;
   private readonly done = new Set<string>();
@@ -70,8 +71,8 @@ export class UserFsmAct {
       const key = JSON.stringify([h.t, h.kind, h.trigger, h.action ?? null, h.from ?? null, h.to ?? null]);
       if (this.done.has(key)) return;
       this.done.add(key);
-      // 그 사건 때 상태: 뒤 사건의 첫 from(그때까지 상태가 바뀌지 않았다), 없으면 판단 뒤 상태
-      const state = j.happened.slice(i + 1).find((x) => x.from !== undefined)?.from ?? j.state;
+      // 그 사건 때 상태: 뒤 사건(행동 밖)의 첫 from(그때까지 상태가 바뀌지 않았다), 없으면 판단 뒤 상태
+      const state = j.happened.slice(i + 1).find((x) => x.from !== undefined && x.kind !== "action")?.from ?? j.state;
       if (h.kind === "action" && h.action) this.act(h, state, j);
       else if ((h.kind === "move" || h.kind === "align") && h.to) this.enter(h.to, h.t);
     });
@@ -80,32 +81,31 @@ export class UserFsmAct {
     if (this.done.size > 512) this.done.clear();
   }
 
-  /** 상태에 들어감: 앞 미리 계획은 버리고, 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 미리 만든다. */
+  /** 상태에 들어감: 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 새로 미리 만든다(앞 준비는 ManualPlan.prepare가 버린다). */
   private enter(state: string, t: number): void {
-    if (this.armed?.state === state) return;
-    if (this.armed) {
-      this.armed = null;
-      this.p.drop();
-    }
+    if (this.at === state) return;
+    this.at = state;
     const clears = this.p.fsm().states.find((s) => s.id === state)?.next.some((e) => !!e.action && this.taskOf(e.action) === CLEAR_CUP);
     if (!clears) return;
     const episode = `${state}@${t}`;
-    this.armed = { state, episode };
+    this.armed = episode;
     const world = this.p.view();
     const cup = cupOfSurface(world);
     if (!cup?.surface) return;
     this.p.prepare(this.record(CLEAR_CUP, cup.id, episode, ["prepare", episode], world, `${state} → ${CLEAR_CUP}`, t), cup.surface);
   }
 
-  private act(h: Happened, state: string, j: FsmJudgment): void {
+  /** now: 그때 상태. 다른 상태에서 켠 타이머의 행동이면 켠 상태(h.from)를 쓴다. */
+  private act(h: Happened, now: string, j: FsmJudgment): void {
     const task = this.taskOf(h.action!);
     if (!task) return;
+    const state = h.from ?? now;
     const text = `${state} · ${h.trigger} → ${h.action}`;
     if (h.action === TV_OFF) return this.p.tvOff(this.idOf(["act", state, h.t, h.action]));
     // 컵 치우기 밖의 행동: 그 로봇 일 이름의 판단 기록(기존 계획 모드)
     if (task !== CLEAR_CUP) return this.p.submit(this.record(task, null, "", ["act", state, h.t, h.action], this.p.view(), text, j.observed_ms));
-    const episode = this.armed?.state === state ? this.armed.episode : `${state}@${h.t}`;
-    if (this.armed?.state === state) this.armed = null;
+    const episode = this.armed ?? `${state}@${h.t}`;
+    this.armed = null;
     const world = this.p.view();
     const cup = cupOnSurface(world);
     if (!cup) return;
