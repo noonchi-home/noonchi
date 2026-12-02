@@ -148,6 +148,8 @@ describe("신호를 일곱 관계와 속성으로 정한다", () => {
     const reuse = (more: GraphPhoto[]) => run([...drinkAndLeave, ...more]).map(s => s.household?.cup_motion?.action ?? null).filter(Boolean);
     expect(reuse([back(56_000), hold(58_000)])).toEqual(["leave", "return_and_hold"]);
     expect(reuse([back(56_000), drink(58_000)])).toEqual(["leave", "return_and_drink"]);
+    // 돌아오는 길에 자리 답 없이 컵을 든 사진이 끼어도 떠남은 이어진다(실제 07: 51.7초 한 장 뒤 53.7초 컵은 다시 식탁 위)
+    expect(reuse([at(54_000, [P, C], [R("d1", "holding", "d2")]), back(56_000), drink(58_000)])).toEqual(["leave", "return_and_drink"]);
     // 다른 사람 없이 돌아와도 식탁에 다가오지 않고(식탁에 서거나 앉지 않음) 들기만 하면 아니다
     expect(reuse([at(56_000, [P, C], [R("d1", "standing_at", "counter", "kitchen"), onTable]), hold(58_000)])).toEqual(["leave"]);
   });
@@ -167,6 +169,8 @@ describe("신호를 일곱 관계와 속성으로 정한다", () => {
     const stand = R("d1", "standing_at", "counter", "kitchen");
     expect(run([at(0, [P, C], [stand, R("d1", "holding", "d2")])])[0]!.household?.cup_handling).toEqual({ cup: "d2", by: "d1", action: "carry" });
     expect(run([at(0, [P, C], [stand, R("d1", "holding", "d2"), R("d1", "mouth_on", "d2")])])[0]!.household?.cup_handling ?? null).toBeNull();
+    // 어디 서 있는지 답이 없는 사람이 든 컵은 들고 감이 아니다(실제 07 51.7초: 앞뒤 사진은 리모컨·식탁 위 컵)
+    expect(run([at(0, [P, C], [R("d1", "holding", "d2")])])[0]!.household?.cup_handling ?? null).toBeNull();
   });
 
   it("TV: 비전 상태가 화면 사실이고, 리모컨을 들고 있는 사이 켜짐 → 꺼짐이면 사용자가 끈 것이다", () => {
