@@ -41,7 +41,7 @@ The numbers follow one cup-clearing pass from the stored rules to the stored res
 | ① | noonchi ↔ SQLite · History [Read/Write] | noonchi reads the current habit rules (an FSM) and recent history. |
 | ② | Phone App → noonchi · Frames + Pose [WSS] | The phone sends a frame and its pose every 0.1 seconds over the private Tailscale network. |
 | ③ | noonchi ↔ YOLO26 · Object Detection | YOLO26 finds people and objects in every frame and returns their positions, shapes, and poses. |
-| ④ | noonchi ↔ Qwen3-VL-4B · Scene Query [HTTP] | Every 2 seconds, noonchi sends five frames with the YOLO detections and receives a scene description such as “An empty cup is on the table. The person has left.” |
+| ④ | noonchi ↔ Qwen3-VL-8B · Scene Query [HTTP] | Every 2 seconds, noonchi sends five frames with the YOLO detections and receives a scene description such as “An empty cup is on the table. The person has left.” |
 | ⑤ | noonchi ↔ EXAONE 4.5 33B · Decision & Reflection [HTTP] | Every 5 seconds, noonchi sends observation text and the habit rules and receives a task such as “Clear the cup,” then the steps for it. The same model handles nightly reflection. |
 | ⑥ | noonchi → Phone App · Step Commands [WSS] | noonchi sends instructions such as “Please go to the table” and “Please pick up the cup” over the same connection as step ②. |
 | ⑦ | noonchi ↔ SQLite · History [Read/Write] | noonchi writes what happened. |
@@ -85,12 +85,12 @@ Each label sits next to the arrowhead it arrives at. On the Brain ↔ EXAONE lin
 | Brain ↔ EXAONE 3 (purple dotted, nightly) | Day's History at 23:30 | Next-day FSM |
 | Brain ↔ EXAONE 3 (finish the day, `FINISH_DAY=1`) | Today's History when the dashboard finishes the day | Next-day FSM, system day +1 |
 | Perception ↔ YOLO26 | Frame | Objects |
-| Perception ↔ Qwen3-VL-4B | 5 Frames + Objects, every 2 s | Scene Text |
+| Perception ↔ Qwen3-VL-8B | 5 Frames + Objects, every 2 s | Scene Text |
 
 ### Cup-clearing flow
 
 1. **Perception** receives a frame and pose from the phone every 0.1 seconds and sends each frame to **YOLO26**.
-2. Every 2 seconds, **Perception** sends five frames and the YOLO detections to **Qwen3-VL-4B** and combines the scene description with the detections.
+2. Every 2 seconds, **Perception** sends five frames and the YOLO detections to **Qwen3-VL-8B** and combines the scene description with the detections.
 3. **World State** keeps the current picture of the home, built from Perception and Devices.
 4. Every 5 seconds, **Brain** sends observation text and the habit rules to **EXAONE 4.5 33B**. EXAONE returns a task such as “Clear the cup.” Brain sends the chosen task back and receives the step plan.
 5. **Act** sends the steps to the phone, such as “Please go to the table” and “Please pick up the cup.”

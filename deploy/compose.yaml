@@ -170,7 +170,7 @@ services:
 
   vllm-vlm:
     <<: *vllm
-    command: ["--model", "${VLM_LIVE_MODEL:-Qwen/Qwen3-VL-4B-Instruct}", "--served-model-name", "vlm", "--gpu-memory-utilization", "${VLLM_VLM_GPU_SHARE:-0.30}",
+    command: ["--model", "${VLM_LIVE_MODEL:-Qwen/Qwen3-VL-8B-Instruct-FP8}", "--served-model-name", "vlm", "--gpu-memory-utilization", "${VLLM_VLM_GPU_SHARE:-0.30}",
               "--max-model-len", "8192", "--limit-mm-per-prompt", "{\"image\":1}"]
     ports: ["127.0.0.1:8410:8000"]
 
