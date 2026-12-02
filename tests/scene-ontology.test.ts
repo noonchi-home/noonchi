@@ -2,7 +2,7 @@
 // 클래스 셋(사람·물건·가구가전), 속성 셋(장소·내용물·비전 상태), 관계 일곱과 그 주어 → 대상 조합만 둔다. 목록 밖 묶음은 형식 검사가 버린다.
 import { describe, expect, it } from "vitest";
 import type { SceneGraph, SceneObservation } from "../src/contract/observe.js";
-import { graphSchema, parseGraph, SCENE_PROMPT } from "../src/observe/scene.js";
+import { graphSchema, graphWords, parseGraph, SCENE_PROMPT } from "../src/observe/scene.js";
 import { SceneGraphReader, relationText, type GraphPhoto } from "../src/world/index.js";
 import { ATTRIBUTE_VALUES, ATTRIBUTES, FURNITURE, graphGroupOf, ontologyAllows, RELATIONS, ROOMS } from "../src/world/vocab.js";
 
@@ -73,6 +73,22 @@ describe("낱말장 = 기획서 온톨로지", () => {
     // 칸·낱말 자체가 틀린 답은 다시 묻는다
     expect(() => parseGraph(JSON.stringify({ relations: [R("d1", "looking_at", "d3")] }), dets)).toThrow();
     expect(() => parseGraph(JSON.stringify({ relations: [R("d1", "holding", "d2", "hand")] }), dets)).toThrow();
+  });
+
+  it("에어컨(air_conditioner)은 가구·가전이다: 관계 대상·속성 주어로 쓰고, 비전 상태 켜짐·꺼짐은 작동 사실이다", () => {
+    expect(graphGroupOf("air_conditioner")).toBe("furniture");
+    expect(FURNITURE.air_conditioner.label).toBe("에어컨");
+    expect(graphWords([]).subjects).toContain("air_conditioner");
+    expect(graphWords([]).objects).toContain("air_conditioner");
+    expect(SCENE_PROMPT).toContain("air_conditioner");
+    const ok = [R("air_conditioner", "turned_on"), R("air_conditioner", "vision_unknown"), R("air_conditioner", "living_room"), R("d1", "standing_at", "air_conditioner")];
+    const bad = [R("air_conditioner", "empty"), R("air_conditioner", "holding", "d1")];
+    expect(parseGraph(JSON.stringify({ relations: [...ok, ...bad] }), [P])).toEqual({ relations: ok });
+    const [on, off] = run([at(0, [P], [R("air_conditioner", "turned_on"), R("d1", "standing_at", "air_conditioner")]), at(2000, [P], [R("air_conditioner", "turned_off")])]);
+    expect(states(on!, "air_conditioner")).toEqual(["in_use"]);
+    expect(states(on!, "d1")).toEqual(["standing"]);
+    expect(states(off!, "air_conditioner")).toEqual(["not_in_use"]);
+    expect(relationText(R("air_conditioner", "turned_on"))).toBe("에어컨 비전 상태: 켜짐");
   });
 
   it("Agent Trace 글은 기획서 낱말이다: 관계는 「주어 → 대상: 관계」, 속성은 「주어 속성: 값」", () => {

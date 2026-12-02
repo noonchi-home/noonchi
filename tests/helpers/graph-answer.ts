@@ -6,7 +6,7 @@ import { ATTRIBUTE_VALUES, FURNITURE, GRAPH_ACTOR, VISION_FACT, type FurnitureKe
 
 type Det = { id: string; class: string };
 const furnitureFor = (state: string): FurnitureKey | undefined =>
-  (Object.keys(FURNITURE) as FurnitureKey[]).find(k => FURNITURE[k].state === state);
+  (Object.keys(FURNITURE) as FurnitureKey[]).find(k => (FURNITURE[k] as { state?: string }).state === state);
 const rel = (subject: string, relation: string, object = "none", place = "unknown"): SceneRelation => ({ subject, relation, object, place });
 /** 설비 사실 → 비전 상태 값(TV 화면·싱크대 물·그 밖 쓰는 중). */
 const visionFor = (state: string) => Object.values(VISION_FACT).flatMap(v => Object.entries(v)).find(([, s]) => s === state)?.[0];

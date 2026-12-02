@@ -35,7 +35,7 @@ describe("World State 낱말 표", () => {
     const schema = JSON.stringify(graphSchema([]));
     for (const k of [...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES), ...Object.keys(ROOMS), ...Object.keys(FURNITURE)]) expect(schema, k).toContain(`"${k}"`);
     for (const k of Object.keys(ATTRIBUTE_VALUES).filter(k => ATTRIBUTE_VALUES[k as keyof typeof ATTRIBUTE_VALUES].attribute === "contents")) expect(STATES[k as keyof typeof STATES].facet, k).toBe("contents");
-    for (const [k, v] of Object.entries(FURNITURE)) expect(STATES[v.state].facet, k).toBe("place");
+    for (const [k, v] of Object.entries(FURNITURE)) if ("state" in v) expect(STATES[v.state].facet, k).toBe("place");
     for (const v of Object.values(VISION_FACT)) for (const s of Object.values(v)) expect(Object.keys(STATES)).toContain(s);
     for (const k of Object.keys(RELATIONS)) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\b${k}\\b`));
   });

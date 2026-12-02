@@ -292,8 +292,8 @@ export type AttributeValue = keyof typeof ATTRIBUTE_VALUES;
 
 export interface FurnitureEntry {
   label: string;
-  /** 물건이 이 위·안에 있을 때의 자리 사실. */
-  state: StateOf<"place">;
+  /** 물건이 이 위·안에 있을 때의 자리 사실. 물건을 두지 않는 가전(에어컨)은 없다. */
+  state?: StateOf<"place">;
   /** 사람이 이 위에 앉거나 누웠을 때의 자리 사실. */
   person?: StateOf<"place">;
   /** 식탁(컵 남김·돌아옴 규칙의 식탁). */
@@ -317,6 +317,7 @@ export const FURNITURE = {
   floor: { label: "바닥", state: "on_floor", person: "on_floor" },
   dish_rack: { label: "식기 건조대", state: "in_dish_rack" },
   refrigerator: { label: "냉장고", state: "in_fridge" },
+  air_conditioner: { label: "에어컨" },
 } as const satisfies Record<string, FurnitureEntry>;
 export type FurnitureKey = keyof typeof FURNITURE;
 
