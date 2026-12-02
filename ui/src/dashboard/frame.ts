@@ -9,13 +9,13 @@ import type { WorldView } from "../../../src/contract/world.ts";
 import { planMarks, thingAt, type GoalMarkInput, type Vec3 } from "./plan-marks";
 import { traceMarks, type TraceMark } from "./trace-marks";
 import { dashboardChecks, type Check } from "./checks/checks";
-import { conePixelBox, planDirToScreen, planToPixel, screenAngle, type OrthoCamera } from "../twin";
+import { fanPixelBox, planDirToScreen, planToPixel, screenAngle, type OrthoCamera } from "../twin";
 import type { Px } from "./camera";
 import { isOpen, stepIndex } from "./data";
 import type { HomeIndex } from "./home";
 import type { Box } from "./labels";
 
-/** 지도 위 로봇: 평면 자리, 그림 픽셀 자리, 머리 방향(그림 위 각도, 오른쪽 0 시계 +), 지금 방, 3D 원뿔이 그림에서 차지하는 상자(그림 픽셀, 꼭짓점 ~ 넓은 끝). */
+/** 지도 위 로봇: 평면 자리, 그림 픽셀 자리, 머리 방향(그림 위 각도, 오른쪽 0 시계 +), 지금 방, 시야각 부채꼴이 그림에서 차지하는 상자(그림 픽셀, 꼭짓점 ~ 호). */
 export interface RobotPose { position: XZ; px: Px; angle: number; room: string | null; body: Box }
 
 /** 지도 위 경로(그리지 않음, 카메라 맞춤·목적지용): 그림 픽셀 점들, 이동 단계마다 [시작, 끝] 점 번호. */
@@ -126,7 +126,7 @@ export function twinFrame(o: {
       px: planToPixel(cam, eye.position),
       angle: screenAngle(planDirToScreen(cam, [Math.cos((eye.yaw_deg * Math.PI) / 180), Math.sin((eye.yaw_deg * Math.PI) / 180)])),
       room,
-      body: conePixelBox(cam, eye),
+      body: fanPixelBox(cam, eye),
     }
     : null;
 

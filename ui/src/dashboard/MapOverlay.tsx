@@ -28,13 +28,13 @@ export const PRE_FADE = 0.35;
 /**
  * 3D 트윈 위 표시 판. 구운 보기 그림 픽셀(image) 크기의 판(data-map-plate) 하나에 같은 그림 픽셀 그림(LineDrawSvg)으로
  * 밝히지 않는 방 어둡게 칠한 층, 밝힌 방 테두리, 가전 확인 점, 트레이스 표시를 겹쳐 놓는다.
- * 트윈에는 집·클로이드 원뿔·밝힌 방·가전 상태·트레이스 표시만 있다. 길·고리도 트레이스 줄에서만 나온다:
+ * 트윈에는 집·클로이드 부채꼴·밝힌 방·가전 상태·트레이스 표시만 있다. 길·고리도 트레이스 줄에서만 나온다:
  * - 이동 안내 줄: 그 단계 구간(진행 중이면 진한 지금 구간, 끝났으면 지나온 길)과 진행 중이면 구간 끝 「이동 안내 · …」 이름표.
  * - 목표 준비·사용자 자리 이탈 줄: 대상 위 작은 빨간 고리(세 겹)와 미리 만든 계획의 길(준비됨은 흐림, 시작은 진함), 「목표 준비 · …」 이름표.
- * - 집기·배치·수행 안내·물건 상태 변화·근접 관찰·실행 보류 줄: 그 자리 점과 「줄 이름 · 결과」 이름표(Status). 근접 관찰 진행 중이면 클로이드 원뿔에서 대상까지 선.
+ * - 집기·배치·수행 안내·물건 상태 변화·근접 관찰·실행 보류 줄: 그 자리 점과 「줄 이름 · 결과」 이름표(Status). 근접 관찰 진행 중이면 클로이드 부채꼴에서 대상까지 선.
  * - 가전 줄: 그 가전 말풍선 칩 글.
  * 단계 번호·남은 길·사람 이름표·관계 이름표·지금 단계 이름표·두뇌 말풍선은 그리지 않는다. 이름표는 글을 자르지 않고 칸 안으로 옮긴다(labels.ts placeTag).
- * 클로이드(맞춘 눈)는 판에 그리지 않고 엔진 장면의 3D 원뿔이 따른다. frame.robot은 카메라 맞춤·말풍선 비킬 자리에만 쓴다.
+ * 클로이드(맞춘 눈)는 판에 그리지 않고 엔진 장면의 시야각 부채꼴이 따른다. frame.robot은 카메라 맞춤·말풍선 비킬 자리에만 쓴다.
  * 판 transform은 엔진이 그림을 그릴 때마다 그 지도 카메라로 바꾼다(React 상태를 거치지 않아 3D 그림과 같은 그림에 움직인다).
  * 어둡게 한 층은 계획의 밝힌 방 묶음(roomSets)마다 미리 만들고 지금 묶음만 opacity 1이다: 밝힌 방이 바뀌어도 새 모양을 그리지 않는다.
  * 선 굵기는 카메라가 다 옮긴 뒤 한 번 새 배율에 맞춘다. 방 이름표·확인한 기기 말풍선은 판 밖 상자 px에 두고(scene.ts가 고른다),
@@ -127,7 +127,7 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
   const { points, checks: shownChecks, labels, keep } = scene;
   const screenAt = (p: Px) => toScreen(view, size, p);
   // 트레이스 이름표: 가전 말풍선이 아닌 표시마다 「줄 이름 · 결과」(이동 구간은 진행 중일 때만). 칸 안에 끝까지 보이게 둔다
-  // 가린 자리·클로이드 원뿔·방 이름표와 겹치지 않게 비킨다
+  // 가린 자리·클로이드 부채꼴·방 이름표와 겹치지 않게 비킨다
   const around = (p: { x: number; y: number }, w: number, h: number): Box => ({ x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 });
   const taken: Box[] = [
     ...blocked, ...keep.map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom })), ...labels.map((l) => around(l.at, LABEL_BOX.w, LABEL_BOX.h)),
@@ -176,7 +176,7 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
             </div>
           );
         })}
-        {/* 근접 관찰 진행 중: 클로이드 원뿔에서 대상까지 선 */}
+        {/* 근접 관찰 진행 중: 클로이드 부채꼴에서 대상까지 선 */}
         {lookLines.map((m) => (
           <div key={m.rowId} data-trace-line={m.rowId} className="absolute inset-0">{draw(lineLayers("route", lineOf([frame.robot!.px, m.px]), k))}</div>
         ))}

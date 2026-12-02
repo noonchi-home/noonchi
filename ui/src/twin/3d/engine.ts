@@ -1,8 +1,8 @@
 // 대시보드 트윈 엔진 한 덩어리: 구운 GLB(r2b)를 고정 정사영 카메라(구운 보기)로 그린다. 카메라는 확대·이동만 하고, 바뀔 때만 그린다.
 // 불러오기 차례: 톤 → 렌더러 → 장면·자산 받기 → 구운 재질 → 빛 → 기본 보기 벽 → 땅 그림자 → 상태 → 정적 합치기 → 첫 그림.
 // 가전 상태(states)·배치 보정(layout)은 live.ts attachLive가 /events 메시지로 바꾼다.
-// 맞춘 눈(보는 방향 원뿔, eye.ts)은 집을 그린 뒤 깊이를 보지 않고 따로 그린다: 벽·가구에 가리지 않는다. 대시보드가 setEye로 넣는다.
-// 원뿔은 방 안·벽에서 떨어진 자리에 서고 새 자리까지 문을 지나 걸어간다(walk.ts, 그리는 자리만). 걷는 동안 그림마다 다시 그린다.
+// 맞춘 눈(보는 방향 시야각 부채꼴, eye.ts)은 집을 그린 뒤 깊이를 보지 않고 따로 그린다: 벽·가구에 가리지 않는다. 대시보드가 setEye로 넣는다.
+// 부채꼴은 방 안·벽에서 떨어진 자리에 서고 새 자리까지 문을 지나 걸어간다(walk.ts, 그리는 자리만). 걷는 동안 그림마다 다시 그린다.
 // 색은 토큰(scene3d)만 쓴다.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -10,7 +10,7 @@ import type { EyeEvent, Plan2 } from "../../../../src/contract/events.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
 import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
-import { CONE, createEyeCone, type EyeCone } from "./eye";
+import { FAN, createEyeFan, type EyeFan } from "./eye";
 import { bakedGround } from "./ground";
 import { HOME_LIGHTS, addLights } from "./light";
 import { LayoutOps } from "./live";
@@ -38,7 +38,7 @@ async function getJson<T>(url: string): Promise<T> {
 /** 집 전체가 상자를 꽉 채우는 지도 카메라(그림 가운데, cover 배율). */
 export const wholeCamera = (v: OrthoCamera, box: Box): MapCamera => ({ cx: v.width / 2, cy: v.height / 2, scale: Math.max(box.width / v.width, box.height / v.height) });
 
-/** data: 구운 장면(/api/scene/baked, 배치를 고치기 전). 구운 GLB 물건의 상태·정적 합치기·기본 보기를 잇는다. layout: 고친 배치(/api/scene). 원뿔 걷기 격자를 만든다. */
+/** data: 구운 장면(/api/scene/baked, 배치를 고치기 전). 구운 GLB 물건의 상태·정적 합치기·기본 보기를 잇는다. layout: 고친 배치(/api/scene). 부채꼴 걷기 격자를 만든다. */
 interface Loaded { data: SceneData; layout: SceneData; manifest: Manifest; gltf: { scene: THREE.Group }; ground: THREE.Texture | null; maps: Lightmaps; json: EngineIo["json"] }
 
 /** 엔진이 밖에서 받는 것: 렌더러, 서버 JSON, 구운 GLB, 그림. 시험은 가짜로 바꿔 넣어 불러오기·생성자를 그대로 지난다. */
@@ -90,9 +90,9 @@ export class TwinEngine {
   /** 배치 보정(옮기기·더하기·빼기). */
   readonly layout: LayoutOps;
   readonly info: { raised: string[]; actions: Record<string, number>; materials: Record<string, number>; merged: { before: number; after: number } };
-  /** 맞춘 눈 층(원뿔). 집 그림 위에 그린다. */
+  /** 맞춘 눈 층(부채꼴). 집 그림 위에 그린다. */
   private readonly eyeLayer = new THREE.Scene();
-  private readonly eye: EyeCone;
+  private readonly eye: EyeFan;
   private readonly guide: LiveWalkGuide;
   private readonly loop: RenderLoop;
   private readonly views = new Set<(c: MapCamera) => void>();
@@ -132,7 +132,7 @@ export class TwinEngine {
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
       const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json });
       await renderer.compileAsync(engine.scene, engine.camera);
-      // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 원뿔 재질도 미리 만든다
+      // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
       await renderer.compileAsync(engine.eyeLayer, engine.camera);
       engine.draw(performance.now());
       return engine;
@@ -173,8 +173,8 @@ export class TwinEngine {
     this.merge = bakedMerge(this.scene, this.root, data.objects, { clip: manifest.view.clip, dynamic: Object.keys(manifest.dynamic ?? {}), keep: [...shown.uppers, ...shown.rails] }, find);
     const merged = this.merge.build();
     // 맞춘 눈: 합치기 뒤 따로 둔 층이라 합쳐지지 않는다. 벽에서는 여유 거리만큼 띄운다
-    this.guide = liveWalkGuide(layout, CONE.wallClearance, () => json<{ scene: SceneData }>(SCENE_PATH).then((r) => r.scene));
-    this.eye = createEyeCone({ guide: this.guide });
+    this.guide = liveWalkGuide(layout, FAN.wallClearance, () => json<{ scene: SceneData }>(SCENE_PATH).then((r) => r.scene));
+    this.eye = createEyeFan({ guide: this.guide });
     this.eyeLayer.add(this.eye.group);
     this.info = { raised: shown.raised, actions: shown.actions, materials: { ...materials }, merged };
     const entries = new Map(data.objects.map((e) => [e.id, e]));
@@ -259,17 +259,17 @@ export class TwinEngine {
     if (!this.disposed) this.loop.request();
   }
 
-  /** 배치가 바뀌었다: 원뿔 걷기 격자를 서버 장면(고친 배치)으로 다시 만든다(서버 계획 선과 같은 격자). */
+  /** 배치가 바뀌었다: 부채꼴 걷기 격자를 서버 장면(고친 배치)으로 다시 만든다(서버 계획 선과 같은 격자). */
   layoutChanged(): void {
     if (!this.disposed) void this.guide.reload();
   }
 
-  /** 맞춘 눈을 원뿔로 보인다(null·추정 눈이면 숨김). 보이는 모양이 바뀔 때만 다시 그린다. */
+  /** 맞춘 눈을 부채꼴로 보인다(null·추정 눈이면 숨김). 보이는 모양이 바뀔 때만 다시 그린다. */
   setEye(eye: EyeEvent | null): void {
     if (!this.disposed && this.eye.setEye(eye)) this.requestRender();
   }
 
-  /** 원뿔을 그리는 자리: 눈 자리를 방 안·벽에서 떨어진 자리로 옮긴 것. 화면 표시(말풍선·이름표가 비킬 자리)에만 쓴다. */
+  /** 부채꼴을 그리는 자리: 눈 자리를 방 안·벽에서 떨어진 자리로 옮긴 것. 화면 표시(말풍선·이름표가 비킬 자리)에만 쓴다. */
   stand(p: Plan2): Plan2 {
     return this.guide.stand(p);
   }
