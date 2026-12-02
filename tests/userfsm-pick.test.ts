@@ -204,6 +204,15 @@ describe("카메라 Trigger의 시각은 그 변화가 난 시각이다(판단 �
     expect(r.timerEnd()).toBe(s(16));
   });
 
+  it("줄 시각이 사진 시각보다 늦으면(실제 04-4 33.6초: 하루 전 시각이 됐다) 사진 시각이고, 앞서 고른 변화보다 이른 줄(실제 04-4 34.7초에 고른 29.6초 줄)은 앞 변화 시각이다", async () => {
+    const lists2: PickLists = { states: ["drinking ongoing", "drinking done"], triggers: [
+      { name: "left seat(chair)", rule: "{person}{sitting_on}{chair} ends" }, { name: "sat down(chair)", rule: "{person}{sitting_on}{chair} starts" }] };
+    const SAT_CHAIR: Evidence = { subject: "person", relation: "sitting_on", object: "chair", change: "start" };
+    const p = new TriggerPicker(fakeLlm([say("drinking ongoing", "left seat(chair)", LEFT_CHAIR), say("drinking ongoing", "sat down(chair)", SAT_CHAIR)]), lists2, { offsetMinutes: 540 });
+    expect((await p.pick("21:04:03 end {person}{sitting_on}{chair}", s(2.4), "drinking ongoing")).result).toMatchObject({ t: s(2.4), trigger: "left seat(chair)" });
+    expect((await p.pick("21:04:01 start {person}{sitting_on}{chair}", s(4.4), "drinking ongoing")).result).toMatchObject({ t: s(2.4), trigger: "sat down(chair)" });
+  });
+
   it("LLM이 없음이라 해도 코드가 낸 변화의 시각은 줄 시각이고, 변화가 없으면 사진 시각이다", async () => {
     const p = new TriggerPicker(fakeLlm([say("drinking ongoing", "none"), say("drinking ongoing", "none")]), chairLists, { offsetMinutes: 540 });
     expect((await p.pick(leftChair, s(3.1), "drinking ongoing")).result).toMatchObject({ t: s(0), trigger: "left seat(chair)" });
