@@ -5,6 +5,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { clipObservation, runningDecision } from "../../src/dashboard/monitor-view";
 import { recentSessionTraceRows } from "../../src/dashboard/session-trace";
+import { USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels.ts";
 import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 import { ManualSessionPane, type SessionController } from "../../src/dashboard/ManualSessionPane";
 
@@ -121,6 +122,21 @@ it("Agent Trace는 사용자 상태·컵 상태·판단 대상 줄만 남긴 뒤
   // 구조화된 관찰이 없는 줄(TV 시청 종료 같은 사건 줄)은 그대로 둔다
   const watchEnd = { ...row("watch-end", undefined), name: "시청 종료" };
   expect(ids([watchEnd], [])).toEqual(["watch-end"]);
+});
+
+it("사용자 FSM 판단 줄이 있으면 Agent Trace는 Trigger 인식·FSM 이동·실행 단계(실행·도구·실행 전 검사) 줄만 보인다(W2-4 「Trigger(근거), FSM 이동, 실행 단계」)", () => {
+  const ids = (rows: readonly TraceRow[]) => recentSessionTraceRows(rows, ["cup_1"]).map(r => r.id);
+  const agent = (id: string, name: string): TraceRow => ({ ...row(id, undefined, "AGENT"), name });
+  const fsm = [agent("trigger", USER_FSM_TRACE_ROWS.trigger), agent("fsm", USER_FSM_TRACE_ROWS.move)];
+  const others = [row("cup-table", { kind: "state", subject: "cup_1", state: "on_table" }), row("person-in", { kind: "person_appeared", subject: "person" }),
+    { ...row("pam", undefined, "LLM"), name: "FSM 판단" }, agent("wait", "대기 판단")];
+  const run = [{ ...row("move", undefined, "EXECUTION"), name: "이동 안내" }, { ...row("tool", undefined, "TOOL"), name: "끄기 실행" },
+    { ...row("guard", undefined, "GUARDRAIL"), name: "실행 보류" }];
+  expect(ids([...fsm, ...others])).toEqual(["trigger", "fsm"]);
+  expect(ids([...fsm, ...others, ...run])).toEqual(["move", "tool", "guard"]);
+  expect(ids([fsm[0]!, ...others, run[0]!, fsm[1]!])).toEqual(["trigger", "move", "fsm"]);
+  // 사용자 FSM 줄이 없는 옛 기록은 예전처럼 거른다
+  expect(ids(others)).toEqual(["person-in", "pam", "wait"]);
 });
 
 it("Agent Trace 카드는 판단 대상을 받아 걸러진 줄만 그린다", () => {

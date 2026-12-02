@@ -1,0 +1,76 @@
+// 사용자 FSM 화면 이름: 상태·Trigger·근거(온톨로지 변화)를 한국어로. 공용 표라 서버(Agent Trace 줄, src/server/home/trace.ts)와
+// 대시보드(사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드, ui/src/dashboard/user-fsm.ts)가 같이 쓴다(scripts/lint-domains.ts TABLES).
+// 목록 이름은 영어다(결정 4-3, src/brain/keyword/lists.ts). 카메라 Trigger 이름은 Trigger 정의 표 label(triggers.ts)에서만 온다.
+import { TRIGGER_DEFS } from "../keyword/triggers.js";
+import { ATTRIBUTES, CLASSES, graphRelationWord, graphWord } from "../../world/vocab.js";
+
+/** run.ts IDLE과 같은 낱말. */
+const IDLE = "idle";
+
+/** 사용자 FSM 상태 이름(lists.ts STATES와 처음 상태 idle) → 화면 이름. */
+export const USER_FSM_STATE_TEXT: Readonly<Record<string, string>> = {
+  idle: "대기",
+  "drinking ongoing": "음수 중", "drinking done": "음수 끝", "eating ongoing": "식사 중", "eating done": "식사 끝",
+  "cooking ongoing": "요리 중", "cooking done": "요리 끝", "washing_dishes ongoing": "설거지 중", "washing_dishes done": "설거지 끝",
+  "watching_tv ongoing": "TV 시청 중", "watching_tv done": "TV 시청 끝", "using_phone ongoing": "휴대폰 사용 중", "using_phone done": "휴대폰 사용 끝",
+  "using_laptop ongoing": "노트북 사용 중", "using_laptop done": "노트북 사용 끝", "reading ongoing": "독서 중", "reading done": "독서 끝",
+  "grooming ongoing": "몸단장 중", "grooming done": "몸단장 끝", "resting ongoing": "휴식 중", "resting done": "휴식 끝",
+};
+
+/** 카메라 밖 Trigger(타이머·말·가전, lists.ts SPEECH_TRIGGERS·APPLIANCE_TRIGGERS) → 화면 이름. */
+export const USER_FSM_TRIGGER_TEXT: Readonly<Record<string, string>> = {
+  Timeout: "타이머 끝남", "said it is hot": "덥다고 말함", "asked for water": "물을 부탁함", "asked for beer": "맥주를 부탁함",
+  "called the robot": "로봇을 부름", "other request": "다른 부탁", "tv on": "TV 켜짐", "tv off": "TV 꺼짐", "fridge opened": "냉장고 열림",
+  "fridge closed": "냉장고 닫힘", "light on": "조명 켜짐", "light off": "조명 꺼짐", "aircon on": "에어컨 켜짐", "aircon off": "에어컨 꺼짐",
+};
+
+const CHANGE_TEXT = { start: "시작", end: "끝" } as const;
+
+/** 「drinking ongoing」 → 「음수 중」, 「idle」 → 「대기」. 표에 없는 상태는 받은 이름 그대로. */
+export function userStateText(state: string): string {
+  return Object.hasOwn(USER_FSM_STATE_TEXT, state) ? USER_FSM_STATE_TEXT[state]! : state;
+}
+
+/** 카메라 Trigger는 Trigger 정의 표 label, 타이머·말·가전은 이름 표. 어디에도 없는 이름(예: 「앉음(의자)」처럼 받은 값)은 그대로. */
+export function triggerText(trigger: string): string {
+  return TRIGGER_DEFS.find((d) => d.name === trigger)?.label ?? (Object.hasOwn(USER_FSM_TRIGGER_TEXT, trigger) ? USER_FSM_TRIGGER_TEXT[trigger]! : trigger);
+}
+
+/** 판단 글 낱말(person, cup_2, sink, not_visible, place) → 화면 이름. 「종류_번호」는 종류 낱말로 본다. */
+function word(w: string): string {
+  if (Object.hasOwn(ATTRIBUTES, w)) return ATTRIBUTES[w as keyof typeof ATTRIBUTES].label;
+  const named = graphWord(w);
+  if (named !== w) return named;
+  const kind = /^([a-z_]+?)_\d+$/.exec(w)?.[1];
+  return kind && Object.hasOwn(CLASSES, kind) ? graphWord(kind) : w;
+}
+
+/** 근거 한 줄: 관계의 시작·끝(주어 관계 대상 + 시작·끝), 또는 속성 값의 바뀜(종류 속성 + 앞 값 → 뒤 값). */
+export type TriggerEvidence =
+  | { kind: "relation"; what: string; change: string }
+  | { kind: "attribute"; what: string; from: string | null; to: string };
+
+/** 판단 AI가 낸 근거(worker1 pick.ts 꼴: {subject, relation, object, change} 또는 {class, attribute, from?, to}) → 화면 근거. 꼴이 다르면 null. */
+export function evidenceText(e: Record<string, string> | undefined): TriggerEvidence | null {
+  if (!e) return null;
+  if (e.subject && e.relation && e.object && (e.change === "start" || e.change === "end"))
+    return { kind: "relation", what: [word(e.subject), graphRelationWord(e.relation), word(e.object)].join(" "), change: CHANGE_TEXT[e.change] };
+  if (e.class && e.attribute && e.to) return { kind: "attribute", what: `${word(e.class)} ${word(e.attribute)}`, from: e.from ? word(e.from) : null, to: word(e.to) };
+  return null;
+}
+
+/** 근거 한 줄 글(장면 그래프 카드 Trigger 줄과 같은 꼴): 「사람 입에 대고 있다 컵 시작」, 「사람 장소 안 보임」, 「컵 장소 식탁 위 → 싱크대 안」. */
+export function evidenceLine(e: TriggerEvidence): string {
+  return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} ${e.from !== null ? e.from + " → " : ""}${e.to}`;
+}
+
+/** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger·FSM 이동·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts). */
+export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "FSM 이동" } as const;
+
+/** Agent Trace 사용자 FSM 줄 글(src/server/home/trace.ts): Trigger 인식 줄 입력(근거가 없을 때), FSM 이동 줄 출력. */
+export const USER_FSM_TRACE_TEXT = {
+  appliance: "가전 신호", timer: "타이머",
+  timerStart: (sec: number) => `타이머 시작 · ${sec}초`, timerStop: "타이머 멈춤",
+} as const;
+
+export { IDLE as USER_FSM_IDLE };
