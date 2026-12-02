@@ -264,6 +264,38 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     expect(s.last()).toMatchObject({kind:"place"});
     s.t.stop();
   });
+  it.each(["linked","link refused","resident carries","two held","not confirmed"] as const)(
+    "시연자가 든 컵이 계획 대상과 다른 id로 잡히면(실제 04 58.8초: 식탁의 물병을 cup_1로 잇고 든 머그는 cup_2) 그 컵을 계획 대상 id로 잇고 들기를 끝낸다: %s",async mode=>{
+      const links:[string,string][]=[];
+      const held=(id:string,at:number,actor:"performer"|"resident"="performer"):WorldObject=>({...cup("present","in_hand",at),id,position:null,surface:null,handling:{actor,action:"carry",at_ms:at}});
+      let w=world([cup("present","on_table")]);
+      const s=setup({w:()=>w,recordedPickPrecedes:()=>false,linkObject:(from,to)=>{
+        links.push([from,to]);
+        if (mode==="link refused") return false;
+        w=world([held("cup_1",s.clock.t),{...held(from,s.clock.t),status:"gone",followed_by:to}]);
+        return true;
+      }});
+      await s.decide({...decision,manualCup:{episode:"episode",policyVersion:2,target:"cup_1",selection:"carry_cup"}});
+      expect(s.last().kind).toBe("go");
+      s.clock.t+=600;
+      const other=held("cup_2",s.clock.t,mode==="resident carries" ? "resident" : "performer");
+      if (mode==="not confirmed") other.facts.place!.certainty="inferred";
+      w=world([cup("present","on_table",s.clock.t),other,...(mode==="two held" ? [held("cup_3",s.clock.t)] : [])]);
+      s.t.onWorld();
+      if (mode!=="linked") {
+        expect(links).toEqual(mode==="link refused" ? [["cup_2","cup_1"]] : []);
+        expect(s.commands().some(m=>m.kind==="pick")).toBe(false);
+        s.t.stop();
+        return;
+      }
+      expect(links).toEqual([["cup_2","cup_1"]]);
+      expect(s.last()).toMatchObject({kind:"pick"});
+      s.clock.t+=600;
+      w=world([held("cup_1",s.clock.t)]);
+      s.t.onWorld();
+      expect(s.last()).toMatchObject({kind:"go",target:{id:"sink_1"}});
+      s.t.stop();
+    });
   it.each(["sink answered","held before pick","sink box only","sink seen earlier","cup not in this photo","resident carries","two sink surfaces","measured elsewhere"] as const)(
     "폰 자리가 없는 녹화에서 시연자가 든 컵과 같은 사진에 VLM이 싱크대 상태를 답하면 싱크대 가기를 끝내고 놓기 명령을 보낸다(실제 04 77.21초): %s",async mode=>{
       const held=(at:number,actor:"performer"|"resident"="performer"):WorldObject=>({...cup("present","in_hand",at),handling:{actor,action:"carry",at_ms:at}});
