@@ -13,4 +13,4 @@ export { PAM_PERIOD, Trigger, type TriggerConfig, type TriggerPause, loadTrigger
 export { decisionWorld } from "./decision-view.js";
 export { USER_ROOM_MS, userRoomOf } from "./user-room.js";
 export { CLEARED_CUP_MS, activeClearedCup, clearedCupLine, nextClearedCup, withClearedPhoto, type ClearedCup, type ClearedCupState } from "./state/cleared-cup.js";
-export { SceneGraphReader, relationText, DRINK_PHOTOS, type GraphPhoto } from "./state/scene-graph.js";
+export { SceneGraphReader, relationText, type GraphPhoto } from "./state/scene-graph.js";
