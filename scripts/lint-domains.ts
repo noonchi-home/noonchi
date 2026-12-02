@@ -50,7 +50,7 @@ export const TABLES: readonly string[] = [
   "src/act/labels.ts",
   "src/devices/types.ts",
   "src/phone/sync/classes.ts",
-  "src/brain/keyword/triggers.ts", "src/brain/keyword/lists.ts",
+  "src/brain/keyword/triggers.ts", "src/brain/keyword/lists.ts", "src/brain/userfsm/labels.ts",
 ];
 
 /** 기반층 폴더. */

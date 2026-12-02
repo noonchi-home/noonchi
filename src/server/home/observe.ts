@@ -155,7 +155,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const judgments = ctx.env.NOONCHI_VIDEO_EXECUTION === "1" ? ctx.brain?.recordingJudgments : undefined;
   core.userFsmNode = await startUserFsmNode({
     bus, epoch, clock, log, llm: new PamLlm(pamSettings(ctx.env)), lists: PICK_LISTS, fsm: () => core.userFsm,
-    offsetMinutes: ctx.history.db.offsetMinutes, lang: "en",
+    offsetMinutes: ctx.history.db.offsetMinutes, lang: "en", judged: (b) => core.trace?.userFsm(b),
     ...(judgments ? { recording: { store: judgments, at: (ms: number) => core.phone?.recordingAt(ms) ?? null } } : {}),
   });
   const manager = new BusNode({ name: "manager", bus, epoch, clock, log });

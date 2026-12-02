@@ -44,6 +44,12 @@ export interface TraceTarget {
   placeTo?: string;
   /** 컵 습관 규칙 id(고정 글 화살표, src/brain/history/cup-rules.ts): 대기 판단·행동 선택 줄의 까닭 글. */
   cupRule?: "cup_leave_clear" | "cup_after_next";
+  /** 사용자 FSM(src/brain/userfsm): Trigger 인식 줄의 Trigger 이름과 판단 AI가 낸 근거(온톨로지 변화), FSM 이동 줄의 사건 종류와 타이머 초.
+   *  FSM 이동 줄의 상태는 personFrom → personState, 행동은 action(목록 이름). */
+  trigger?: string;
+  triggerEvidence?: Record<string, string>;
+  fsm?: "move" | "timer_start" | "timer_stop" | "action";
+  timerSec?: number;
 }
 
 /** 실행 전 검사 통과 항목: same 판단 뒤에 같은 대상을 다시 봄 · empty 대상 안이 비었음 · free 아무도 들거나 쓰지 않음. */
@@ -76,7 +82,8 @@ export type TraceEvent =
   | "closer" | "top" | "device_tool" | "move" | "pick" | "place" | "work" | "activity_result"
   | "person_left" | "person_changed" | "object_changed" | "device" | "guard"
   | "remote_sent" | "remote_pressed"
-  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "watch_end" | "person_moved" | "activity_changed";
+  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "watch_end" | "person_moved" | "activity_changed"
+  | "trigger" | "fsm_move";
 export type TraceOutput =
   | "goal_armed" | "goal_planning" | "goal_ready" | "goal_checking" | "goal_fired" | "goal_used" | "goal_dropped" | "check_passed"
   | "model_answer" | "scene_people" | "scene_objects" | "scene_people_objects" | "scene_no_target"

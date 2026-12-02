@@ -122,7 +122,8 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
 
   it("엔진 프레임마다 YOLO·VLM 기록이 대시보드로 가고 World State가 바뀌면 보내고, 프레임이 오는 동안 PAM을 5초마다 부른다. 표시 프레임은 관찰 흐름에 들어가지 않는다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    // 사용자 FSM 판단은 말 Trigger를 고른다(정의가 없는 말 Trigger는 근거 없이 받는다)
+    pam = await startFakePamLlm({ pick: () => ({ observation: "-", reasoning: "-", state: "unknown", trigger: "called the robot", evidence: null }) });
     srv = await startServer({
       env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
@@ -158,6 +159,8 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       expect([...kinds]).toEqual(expect.arrayContaining(["vlm", "detection", "pam_text", "decision"]));
       expect(srv.history.list({ kinds: ["vlm"] })[0]).toMatchObject({ text: "컵 내용물: 안 보임" });
       expect(srv.history.list({ kinds: ["pam_text"] }).map((r) => r.text)).toContain(decision.event.text_sent);
+      // 사용자 FSM 판단마다 Agent Trace에 「Trigger 인식」 줄이 생긴다
+      await until(dashBox, (m) => m.type === "trace" && m.rows.some((r: Msg) => r.name === "Trigger 인식" && r.output === "로봇을 부름"), 8000);
       const status = (await (await fetchRetry(`${srv.url}/api/brain`)).json()) as Msg;
       expect(status).toMatchObject({ ok: true, frames: 3, detected: 3, time_source: "phone", closer: { looks: 0, failed: 0, costUsd: 0 } });
       // 관찰 모드(보기 담당): 카메라를 맞추기 전 사진이라 판단 전 보기(B)를 부르지 않았다
@@ -172,6 +175,40 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       expect(await until(dashBox, (m) => m.type === "seen")).toMatchObject({ replay: true, shapes: [{ label: "cup" }] });
       expect(JSON.stringify(srv.history.list({}))).not.toContain('"seen"');
       late.close();
+    } finally {
+      dash.close();
+      phone.close();
+    }
+  }, 30_000);
+
+  it("시연(수동 학습 세션)에서는 판단 길이 사용자 FSM 판단 하나다: 사진마다 사용자 FSM 판단을 묻고, 옛 PAM 판단은 부르지 않는다", async () => {
+    fake = await startFakeOpenAI();
+    pam = await startFakePamLlm();
+    srv = await startServer({
+      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500",
+        NOONCHI_LEARNING_SESSION: "demo", ...pamLlmEnv(pam) }),
+      log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
+    });
+    const phoneUrl = new URL(srv.phoneUrls[0]!);
+    let dashBox: Msg[] = [];
+    const dash = await openWebSocket(`${srv.url.replace(/^http/, "ws")}/events`, { setup: (ws) => { dashBox = inbox(ws); } });
+    let phoneBox: Msg[] = [];
+    const phone = await openPhone(`ws://${phoneUrl.host}/phone/events`, { options: { origin: phoneUrl.origin }, setup: (ws) => { phoneBox = inbox(ws); } });
+    try {
+      await until(phoneBox, (m) => m.type === "status");
+      for (let i = 1; i <= 3; i++) {
+        const t = Date.now();
+        phone.send(encodeFramePacket({ kind: "engine", width: 4, height: 3, captured_at: t - 10 - (3 - i) * 2000, time_err_ms: 2 }, Buffer.from([0xff, 0xd8, i])));
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      await until(dashBox, (m) => m.type === "world" && m.world.objects.length === 1);
+      for (const start = Date.now(); pam.picks.length < 2 && Date.now() - start < 8000;) await new Promise((r) => setTimeout(r, 50));
+      expect(pam.picks.length).toBeGreaterThanOrEqual(2);
+      // PAM 판단을 부르는 틈(첫 프레임 직후·5초마다)을 지나도 옛 판단 요청·판단 기록이 없다
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(pam.bodies).toEqual([]);
+      expect(dashBox.some((m) => m.type === "brain" && m.event.type === "decision")).toBe(false);
+      expect(srv.history.list({ kinds: ["pam_text", "decision"] })).toEqual([]);
     } finally {
       dash.close();
       phone.close();
