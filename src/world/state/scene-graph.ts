@@ -1,8 +1,8 @@
-// 읽기 층: VLM 장면 그래프(기획서 온톨로지: 관계 일곱·속성 셋)를 World State가 받는 사실(물건·상태·사람·household 신호)로 바꾼다.
-// 사진 하나로 정하는 것(자리·자세·화면·내용물)과 최근 사진 흐름으로 정하는 것(마시는 중·떠남·같은 컵 다시 씀·싱크대에 넣음·리모컨 끔)이 있다.
+// 읽기 층: VLM 장면 그래프(기획서 온톨로지: 관계 일곱·속성 셋)를 World State가 받는 사실(물건·상태·사람·관계)로 바꾼다.
+// 사람이 무엇을 하는지(마시는 중·떠남·같은 컵 다시 씀·리모컨 끔)는 여기서 정하지 않는다: 판단 AI가 판단 글의 관계 변화로 Trigger를 고른다(2026-12-03 슬라이드 v7).
+// 로봇 실행 근거(시연자가 컵을 들고 감·싱크대에 놓음·싱크대 쥠)는 최근 사진 흐름으로 정한다.
 // 답에 없는 것은 모름이다(아니다가 아님). 실시간 관찰과 녹화 재생이 같은 읽기 층을 쓴다(src/observe/pipeline.ts). 낱말은 src/world/vocab.ts에서만 나온다.
 import type { HouseholdObservation, SceneGraph, SceneObject, SceneObservation, SceneRelation } from "../../contract/observe.js";
-import type { CupMotionClaim } from "../../contract/pictured-cup.js";
 import {
   ATTRIBUTE_VALUES, FOOD, FURNITURE, GRAPH_ACTOR, GRAPH_NONE, INSIDE_VISIBLE, STATES, VISION_FACT, VLM_FIND, graphClassOf, graphRelationWord, graphWord,
   type AttributeValue, type FurnitureEntry, type FurnitureKey, type RoomKey, type SCENE_STATES,
@@ -21,17 +21,11 @@ export interface GraphPhoto {
   memory?: boolean;
 }
 
-/** 「마시는 중」을 정하는 최근 사진 수(지금 사진 포함). */
-export const DRINK_PHOTOS = 3;
-/** 흐름 규칙이 돌아보는 길이(ms). 떠남도 이보다 오래되면 끝난다. */
+/** 흐름 규칙(들고 감·싱크대 쥠)이 돌아보는 길이(ms). */
 const HISTORY_MS = 300_000;
-/** 리모컨을 든 사진과 화면이 꺼진 사진 사이(ms): 사진 간격 약 2초의 이어진 두 장. */
-const REMOTE_MS = 3500;
 
 const attributeOf = (word: string) => (Object.hasOwn(ATTRIBUTE_VALUES, word) ? ATTRIBUTE_VALUES[word as AttributeValue].attribute : undefined);
 const furniture = (k: FurnitureKey): FurnitureEntry => FURNITURE[k];
-/** 입에 대면 먹는 중인 물건: 먹을 것과 그릇. */
-const EATEN: readonly string[] = [...FOOD, "bowl"];
 
 /** 한 사진의 관계를 사람·물건별 사실로 푼 것. */
 interface Read {
@@ -65,9 +59,6 @@ interface Read {
   /** 그 사진 감지 번호(종류별). */
   detsOf: (cls: string) => string[];
   /** 아래는 읽기 층이 정한 값. */
-  drinking: Set<string>;
-  eating: Set<string>;
-  sip: { cup: string; by: string } | null;
   tableCup: string | null;
   carry: { cup: string; by: string } | null;
 }
@@ -111,7 +102,7 @@ function parse(p: GraphPhoto): Read {
     sitting: on("sitting_on"), lying: on("lying_on"), standing: on("standing_at"),
     mouth: new Map(rels.filter(r => r.relation === "mouth_on").map(r => [r.subject, r.object] as const)),
     room, hidden, attrs, seen, relations: rels,
-    drinking: new Set(), eating: new Set(), sip: null, tableCup: null, carry: null,
+    tableCup: null, carry: null,
   };
 }
 
@@ -127,37 +118,16 @@ const atTable = (r: Read, person: string) => {
   return dining(stood) || stood === "chair" || dining(sat) || sat === "chair";
 };
 const tableSeen = (r: Read) => [...r.seen].some(dining);
-const holdsCup = (r: Read, person: string) => [...r.holder].some(([e, h]) => h === person && r.cls(e) === "cup");
 const vision = (r: Read, e: string) => (r.attrs.get(e) ?? []).filter(v => attributeOf(v) === "vision");
 
 export class SceneGraphReader {
   private reads: Read[] = [];
-  /** 지금 이어지는 떠남(식탁에 컵을 두고 간 때와 그 전 마신 사진). 다시 씀 주장을 내면 끝난다. */
-  private departure: { at: number; sip: Read } | null = null;
 
-  /** from: 마시는 중 근거로 셀 가장 이른 촬영 시각(지금 사람 등장 또는 안 보임이 시작된 때, World State 사람 since_ms). 그 앞 사진은 다른 등장이다. */
-  read(photo: GraphPhoto, from = Number.NEGATIVE_INFINITY): SceneObservation {
+  read(photo: GraphPhoto): SceneObservation {
     const r = parse(photo);
     while (this.reads.length && r.at - this.reads[0]!.at > HISTORY_MS) this.reads.shift();
     const before = this.reads.filter(x => x.at < r.at);
     const previous = before.at(-1) ?? null;
-    // 마시기 시작: 최근 사진(지금 포함 DRINK_PHOTOS장) 안에 사람 → 의자 앉아 있다와 사람 → 컵 입에 대고 있다가 있다. 한 사람만 보이는 사진들은 같은 사람이다
-    const recent = [...before.slice(-(DRINK_PHOTOS - 1)), r];
-    const solo = recent.every(x => x.people.length <= 1);
-    const same = (x: Read, person: string) => x.at < from ? [] : solo ? x.people : x.people.filter(p => p === person);
-    for (const person of r.people) {
-      const sat = recent.some(x => same(x, person).some(p => x.sitting.get(p) === "chair"));
-      const sipped = recent.some(x => same(x, person).some(p => { const cup = x.mouth.get(p); return !!cup && x.cls(cup) === "cup"; }));
-      if (sat && sipped) r.drinking.add(person);
-      // 먹는 중도 같은 원리다: 의자에 앉아 있다 + 음식·그릇을 입에 대고 있다
-      const ate = recent.some(x => same(x, person).some(p => { const food = x.mouth.get(p); return !!food && EATEN.includes(x.cls(food) ?? ""); }));
-      if (sat && ate && !r.drinking.has(person)) r.eating.add(person);
-    }
-    // 마신 컵은 컵 종류만: 입에 댄 것이 컵이 아니면(병) 컵 마심이 아니다
-    const drinker = r.people.find(p => r.drinking.has(p));
-    const mouthed = drinker ? r.mouth.get(drinker) : undefined;
-    const held = drinker ? [...r.holder].find(([e, h]) => h === drinker && r.cls(e) === "cup")?.[0] : undefined;
-    r.sip = !drinker ? null : mouthed ? (r.cls(mouthed) === "cup" ? { cup: mouthed, by: drinker } : null) : held ? { cup: held, by: drinker } : null;
     r.tableCup = tableCupOf(r);
     r.carry = this.carryOf(r);
     const household = this.household(r, previous, photo.memory === true);
@@ -172,7 +142,7 @@ export class SceneGraphReader {
   /** 들고 감: 폰을 든 사람이 든 컵, 또는 식탁 곁이 아닌 곳에 서서(앉거나 눕지 않음) 입에 대지 않고 든 컵. 어디 서 있는지 답이 없으면 아니다. */
   private carryOf(r: Read): { cup: string; by: string } | null {
     for (const [cup, by] of r.holder) {
-      if (r.cls(cup) !== "cup" || r.drinking.has(by) || r.mouth.get(by) === cup) continue;
+      if (r.cls(cup) !== "cup" || r.mouth.get(by) === cup) continue;
       if (by === GRAPH_ACTOR.id || (r.cls(by) === "person" && r.standing.has(by) && !r.sitting.has(by) && !r.lying.has(by) && !atTable(r, by))) return { cup, by };
     }
     return null;
@@ -196,19 +166,14 @@ export class SceneGraphReader {
     // 컵 없는 식탁 곁에 선 사람(식탁이 답에 나옴, 손은 빔)
     const arrival = r.people.length === 1 && tableSeen(r) && !r.tableCup && ![...r.holder.values()].includes(r.people[0]!) &&
       atTable(r, r.people[0]!) ? r.people[0]! : null;
-    // 사용자가 TV를 끔: 지금 TV 하나가 꺼짐이고, 이 사진이나 REMOTE_MS 안 앞 사진에서 한 사람이 리모컨을 들고 있었으며, 그 안의 앞 사진에 TV가 켜짐이었다
-    const near = this.reads.filter(x => x.at < r.at && r.at - x.at <= REMOTE_MS);
-    const remoteHeld = (x: Read) => x.people.length === 1 && [...x.holder].some(([e, h]) => h === x.people[0] && x.cls(e) === "remote");
-    const lit = (x: Read) => tvs(x).length === 1 && vision(x, tvs(x)[0]!).includes("turned_on");
-    const off = r.people.length === 1 && tvs(r).length === 1 && vision(r, tvs(r)[0]!).includes("turned_off");
-    const remote = off && (remoteHeld(r) || near.some(remoteHeld)) && near.some(lit) ? tvs(r)[0]! : null;
+    // 사람이 한 일(마심·떠남·다시 씀·리모컨 끔)은 주장하지 않는다(판단 AI가 판단 글로 Trigger를 고른다)
     return {
-      people, seats, dining_food, remote_off_tv: remote,
-      cup_drinking: r.sip, cup_on_dining_table: r.tableCup,
+      people, seats, dining_food, remote_off_tv: null,
+      cup_drinking: null, cup_on_dining_table: r.tableCup,
       cup_handling: this.handling(r, previous),
       cup_free_table_arrival: arrival, cup_missing_on_return: memory ? arrival : null,
       cup_pouring: null,
-      cup_motion: this.motion(r),
+      cup_motion: null,
       held_cup_over_basin: this.basin(r),
     };
   }
@@ -238,52 +203,6 @@ export class SceneGraphReader {
     return grip;
   }
 
-  /** 떠남·같은 컵 다시 씀 주장(사진 시각은 이 읽기 층이 본 사진들). */
-  private motion(r: Read): CupMotionClaim | null {
-    const history = this.reads.filter(x => x.at < r.at);
-    // 떠남이 끝남: 5분이 지남, 컵을 들고 감, 컵이 싱크대에 감, 사람 없는 식탁에 컵이 없음
-    if (this.departure && (r.at - this.departure.at > HISTORY_MS || !!r.carry || r.lowering.size > 0 ||
-        [...r.rest].some(([e, at]) => r.cls(e) === "cup" && at === "sink") || (r.people.length === 0 && tableSeen(r) && !r.tableCup))) this.departure = null;
-    // 마신 뒤 사진마다 사람 하나 이하이고, 손 밖의 컵은 식탁에 남은 그 컵 하나뿐이다. 손에 든 다른 컵은 주장이 가리키는 사진(마심·곁에 둠·다가옴·지금)에서만 막는다
-    // (08 e105: 돌아오는 사람 손의 리모컨을 상자 없는 컵으로 한 장 답했고, 떠난 컵은 식탁에 그대로였다)
-    const plain = (from: number) => [...history.filter(x => x.at >= from), r].every(x => x.people.length <= 1 &&
-      (x.cups.length <= 1 || (!!x.tableCup && x.cups.every(c => c === x.tableCup || x.holder.has(c)))));
-    const one = (x: Read) => x.cups.length <= 1;
-    if (!this.departure) {
-      const sip = history.filter(x => x.sip).at(-1);
-      if (!sip || !r.tableCup || !this.gone(r, sip)) return null;
-      // 마신 뒤 컵을 식탁에 두고 혼자 있는 사진 둘: 곁에 둠(before)과 떠나기 전 마지막 모습(motion)
-      const after = history.filter(x => x.at > sip.at && x.tableCup && x.people.length === 1 && !x.sip && !holdsCup(x, x.people[0]!));
-      const moving = after.at(-1);
-      const beside = moving && after.filter(x => x.at < moving.at).at(-1);
-      if (!moving || !beside || !plain(sip.at) || ![sip, beside, moving, r].every(one)) return null;
-      this.departure = { at: r.at, sip };
-      return { action: "leave", cup: r.tableCup, drinking_ms: sip.at, left_ms: null, before_ms: beside.at, motion_ms: moving.at, pour_ms: null,
-        identity: "same_person_and_cup", alternatives: "none_visible", motion: "person_moves_away_without_cup" };
-    }
-    const { sip } = this.departure;
-    const since = history.filter(x => x.at >= this.departure!.at);
-    const approach = since.find(x => one(x) && x.people.length === 1 && atTable(x, x.people[0]!) && since.some(y => y.at < x.at && y.people.length === 0 && y.tableCup));
-    const left = approach && since.filter(x => x.at < approach.at && x.people.length === 0 && x.tableCup).at(-1);
-    if (!approach || !left || r.people.length !== 1 || !plain(sip.at) || ![sip, left, r].every(one)) return null;
-    const base = { drinking_ms: sip.at, left_ms: left.at, before_ms: left.at, motion_ms: approach.at, pour_ms: null,
-      identity: "same_person_and_cup" as const, alternatives: "none_visible" as const, motion: "person_approaches_and_reaches_for_cup" as const };
-    if (r.sip) { this.departure = null; return { action: "return_and_drink", cup: r.sip.cup, ...base }; }
-    // 같은 사람이 돌아와 식탁에 남은 컵을 들고 있다
-    const lifted = [...r.holder].find(([e, h]) => h === r.people[0] && r.cls(e) === "cup")?.[0];
-    if (lifted) { this.departure = null; return { action: "return_and_hold", cup: lifted, ...base }; }
-    return null;
-  }
-
-  /** 마신 사람이 사라짐: 보이는 사람이 없거나(안 보임), 하나뿐인 사람이 앉았던 방과 다른 방에 있다. */
-  private gone(r: Read, sip: Read): boolean {
-    if (r.people.length === 0) return true;
-    // 식탁 곁(의자에 앉음·식탁이나 의자에 섬)이면 아직 그 자리다(PPT #16 떠남 = 사람 → 의자 관계가 사라짐). VLM이 같은 자리의 방 이름을 다르게 답해도 그렇다
-    if (r.people.length === 1 && atTable(r, r.people[0]!)) return false;
-    const sat = sip.room.get(sip.sip!.by), now = r.room.get(r.people[0]!);
-    return r.people.length === 1 && !!sat && !!now && sat !== "unknown" && now !== "unknown" && now !== sat;
-  }
-
   private observations(r: Read): SceneObservation["observations"] {
     const out: SceneObservation["observations"] = [];
     const add = (id: string, state: SceneState) => { if (!out.some(o => o.object_id === id && o.state === state)) out.push({ object_id: id, state }); };
@@ -300,10 +219,8 @@ export class SceneGraphReader {
       else if (r.standing.has(person)) { add(person, "standing"); posture("standing_at", r.standing.get(person)); }
       if ([...r.holder.values()].includes(person)) add(person, "holding_object");
       const sofa = r.sitting.get(person);
-      // 하는 일은 관계에서 정한다: 의자에 앉아 컵을 입에 댐 → 마시는 중, 음식·그릇을 입에 댐 → 먹는 중, 소파에 앉아 있고 TV가 켜짐 → TV 보는 중
-      if (r.drinking.has(person)) add(person, "drinking");
-      else if (r.eating.has(person)) add(person, "eating");
-      else if (sofa && "seat" in furniture(sofa) && tvOn) add(person, "watching_tv");
+      // 소파에 앉아 있고 같은 사진의 TV가 켜짐 → TV 보는 중(사진 한 장의 사실)
+      if (sofa && "seat" in furniture(sofa) && tvOn) add(person, "watching_tv");
     }
     // 장소가 안 보임이라고 답한 사람·물건은 이 사진에서 보이지 않는다(그 물건을 이 사진으로 만들거나 자리를 정하지 않는다)
     for (const thing of r.hidden) add(thing, "not_visible");

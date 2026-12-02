@@ -98,62 +98,6 @@ describe("신호를 일곱 관계와 속성으로 정한다", () => {
     at(8000, [C], [onTable]),
   ];
 
-  it("마시기 시작: 사람 → 의자 앉아 있다 + 사람 → 컵 입에 대고 있다(최근 3장 안)", () => {
-    const read = run(drinkAndLeave);
-    expect(read[1]!.household?.cup_drinking).toEqual({ cup: "d2", by: "d1" });
-    expect(states(read[1]!, "d1")).toEqual(expect.arrayContaining(["sitting", "on_chair", "drinking", "holding_object"]));
-    // 서서 입에 대면 마시기 시작이 아니다
-    const standing = run([at(0, [P, C], [R("d1", "standing_at", "dining_table"), ...sip])]);
-    expect(standing[0]!.household?.cup_drinking ?? null).toBeNull();
-    // 입에 대지 않고 들기만 하면 아니다
-    expect(run([at(0, [P, C], [sit, R("d1", "holding", "d2")])])[0]!.household?.cup_drinking ?? null).toBeNull();
-  });
-
-  it("먹는 중: 마시기와 같은 원리로 사람 → 의자 앉아 있다 + 사람 → 음식·그릇 입에 대고 있다(최근 3장 안)", () => {
-    const B = { id: "d3", class: "bowl", box: [260, 160, 40, 20] as const };
-    const read = run([at(0, [P, B], [sit, R("d1", "mouth_on", "d3")]), at(2000, [P, B], [sit, R("d3", "placed_on", "dining_table")])]);
-    expect(read.map(s => states(s, "d1"))).toEqual([expect.arrayContaining(["eating"]), expect.arrayContaining(["eating"])]);
-    expect(read[0]!.household?.cup_drinking ?? null).toBeNull();
-    // 서서 입에 대거나, 컵을 입에 대면 먹는 중이 아니다
-    expect(states(run([at(0, [P, B], [R("d1", "standing_at", "counter", "kitchen"), R("d1", "mouth_on", "d3")])])[0]!, "d1")).not.toContain("eating");
-    expect(states(run([at(0, [P, C], [sit, R("d1", "mouth_on", "d2")])])[0]!, "d1")).not.toContain("eating");
-  });
-
-  it("떠남: 앉아 마신 사람이 일어선 뒤 사라지고 식탁에 컵이 남으면 한 번", () => {
-    const claims = run(drinkAndLeave).map((s, i) => [drinkAndLeave[i]!.at, s.household?.cup_motion] as const).filter(([, c]) => c);
-    expect(claims).toEqual([[8000, { action: "leave", cup: "d2", drinking_ms: 2000, left_ms: null, before_ms: 4000, motion_ms: 6000, pour_ms: null,
-      identity: "same_person_and_cup", alternatives: "none_visible", motion: "person_moves_away_without_cup" }]]);
-    // 사람이 안 보임(장소 속성)이라고 답해도 떠남이다
-    const said = [...drinkAndLeave.slice(0, 4), at(8000, [C], [onTable, R("person_1", "not_visible", "none", "unknown")])];
-    expect(run(said).at(-1)!.household?.cup_motion?.action).toBe("leave");
-    // 다른 방에 서 있으면 떠남이다
-    const away = [...drinkAndLeave.slice(0, 4), at(8000, [P, C], [onTable, R("d1", "standing_at", "counter", "kitchen")])];
-    expect(run(away).at(-1)!.household?.cup_motion?.action).toBe("leave");
-    // 앉아 있는 동안은 떠남이 아니다
-    const seated = [...drinkAndLeave.slice(0, 3), at(6000, [P, C], [sit, onTable]), at(8000, [P, C], [sit, onTable])];
-    expect(run(seated).some(s => s.household?.cup_motion)).toBe(false);
-    // 식탁 곁(의자에 앉음·식탁에 섬)에 있는 동안은 VLM이 방 이름을 다르게 답해도 떠남이 아니다(실제 05: 마신 사진 kitchen, 26.4초 같은 자리 living_room)
-    const relabeled = [...drinkAndLeave.slice(0, 3).map(p => ({ ...p, graph: { relations: p.graph.relations.map(r => ({ ...r, place: "kitchen" })) } })),
-      at(6000, [P, C], [R("d1", "sitting_on", "chair"), R("d1", "standing_at", "dining_table"), onTable]),
-      at(8000, [P, C], [R("d1", "standing_at", "chair"), onTable])];
-    expect(run(relabeled).some(s => s.household?.cup_motion)).toBe(false);
-    // 그 뒤 식탁 곁을 떠나 안 보이면 그때 떠남이다
-    expect(run([...relabeled, at(10_000, [C], [onTable])]).at(-1)!.household?.cup_motion?.action).toBe("leave");
-  });
-
-  it("같은 컵 다시 씀: 떠난 사람이 돌아와 식탁에 남은 컵을 들고 있다·입에 대고 있다", () => {
-    const back = (t: number) => at(t, [P, C], [R("d1", "standing_at", "dining_table"), onTable]);
-    const hold = (t: number) => at(t, [P, C], [R("d1", "standing_at", "dining_table"), R("d1", "holding", "d2")]);
-    const drink = (t: number) => at(t, [P, C], [sit, ...sip]);
-    const reuse = (more: GraphPhoto[]) => run([...drinkAndLeave, ...more]).map(s => s.household?.cup_motion?.action ?? null).filter(Boolean);
-    expect(reuse([back(56_000), hold(58_000)])).toEqual(["leave", "return_and_hold"]);
-    expect(reuse([back(56_000), drink(58_000)])).toEqual(["leave", "return_and_drink"]);
-    // 돌아오는 길에 자리 답 없이 컵을 든 사진이 끼어도 떠남은 이어진다(실제 07: 51.7초 한 장 뒤 53.7초 컵은 다시 식탁 위)
-    expect(reuse([at(54_000, [P, C], [R("d1", "holding", "d2")]), back(56_000), drink(58_000)])).toEqual(["leave", "return_and_drink"]);
-    // 다른 사람 없이 돌아와도 식탁에 다가오지 않고(식탁에 서거나 앉지 않음) 들기만 하면 아니다
-    expect(reuse([at(56_000, [P, C], [R("d1", "standing_at", "counter", "kitchen"), onTable]), hold(58_000)])).toEqual(["leave"]);
-  });
-
   it("싱크대에 넣음: 컵 → 싱크대 안에 있다. 들고 있다가 함께 남아 있으면 아직 넣는 중이고, 손을 떼면 놓음이다", () => {
     const read = run([
       at(1000, [C], [R("camera_holder", "holding", "d2", "kitchen")]),
@@ -173,7 +117,7 @@ describe("신호를 일곱 관계와 속성으로 정한다", () => {
     expect(run([at(0, [P, C], [R("d1", "holding", "d2")])])[0]!.household?.cup_handling ?? null).toBeNull();
   });
 
-  it("TV: 비전 상태가 화면 사실이고, 리모컨을 들고 있는 사이 켜짐 → 꺼짐이면 사용자가 끈 것이다", () => {
+  it("TV: 비전 상태가 화면 사실이다(켜짐 → screen_on, 꺼짐 → screen_off)", () => {
     const seat = R("d1", "sitting_on", "couch");
     const photos = (holdRemote: boolean) => [
       at(0, [P, TV, REMOTE], [seat, R("d3", "turned_on"), R("d4", "placed_on", "couch")]),
@@ -183,8 +127,6 @@ describe("신호를 일곱 관계와 속성으로 정한다", () => {
     const read = run(photos(true));
     expect(states(read[0]!, "d3")).toEqual(["screen_on"]);
     expect(states(read[2]!, "d3")).toEqual(["screen_off"]);
-    expect(read.map(s => s.household?.remote_off_tv ?? null)).toEqual([null, null, "d3"]);
-    expect(run(photos(false)).map(s => s.household?.remote_off_tv ?? null)).toEqual([null, null, null]);
   });
 
   it("TV 보는 중: 소파에 앉아 있고 같은 사진의 TV가 켜짐이다. 시청 자리는 답에 소파가 나오면 보임, 없으면 모름이다", () => {
