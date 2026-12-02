@@ -1,0 +1,5779 @@
+{
+ "source": "01 TV 직접 끄기(sha256:053290dd…), production-graph 캐시 패킷 0~끝: YOLO 감지와 gpt-5.5 장면 그래프 답",
+ "packets": [
+  {
+   "frame": 0,
+   "offsetMs": 0,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "cup",
+     "score": 0.277,
+     "box": [
+      174,
+      168,
+      9,
+      15
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.486,
+     "box": [
+      18,
+      84,
+      84,
+      51
+     ]
+    },
+    {
+     "label": "oven",
+     "score": 0.378,
+     "box": [
+      456,
+      186,
+      24,
+      36
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "chair",
+      "relation": "kitchen",
+      "object": "none",
+      "place": "kitchen"
+     },
+     {
+      "subject": "floor",
+      "relation": "kitchen",
+      "object": "none",
+      "place": "kitchen"
+     },
+     {
+      "subject": "shelf",
+      "relation": "kitchen",
+      "object": "none",
+      "place": "kitchen"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 15,
+   "offsetMs": 500,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "cup",
+     "score": 0.445,
+     "box": [
+      171,
+      168,
+      12,
+      15
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.318,
+     "box": [
+      18,
+      84,
+      84,
+      51
+     ]
+    },
+    {
+     "label": "oven",
+     "score": 0.283,
+     "box": [
+      456,
+      186,
+      24,
+      36
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 30,
+   "offsetMs": 1000,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "cup",
+     "score": 0.264,
+     "box": [
+      168,
+      171,
+      12,
+      12
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.472,
+     "box": [
+      12,
+      84,
+      84,
+      51
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.298,
+     "box": [
+      0,
+      66,
+      102,
+      90
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 45,
+   "offsetMs": 1500,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.893,
+     "box": [
+      114,
+      60,
+      54,
+      207
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.436,
+     "box": [
+      0,
+      69,
+      93,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 60,
+   "offsetMs": 2000,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.928,
+     "box": [
+      126,
+      57,
+      78,
+      210
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.542,
+     "box": [
+      0,
+      87,
+      60,
+      51
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "dining_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "dining_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "shelf",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 75,
+   "offsetMs": 2500,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.907,
+     "box": [
+      147,
+      51,
+      66,
+      219
+     ]
+    },
+    {
+     "label": "cup",
+     "score": 0.444,
+     "box": [
+      93,
+      171,
+      12,
+      12
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.33,
+     "box": [
+      0,
+      87,
+      21,
+      48
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 90,
+   "offsetMs": 3000,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.901,
+     "box": [
+      162,
+      51,
+      66,
+      219
+     ]
+    },
+    {
+     "label": "cup",
+     "score": 0.375,
+     "box": [
+      147,
+      117,
+      9,
+      18
+     ]
+    },
+    {
+     "label": "cup",
+     "score": 0.326,
+     "box": [
+      33,
+      171,
+      15,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 105,
+   "offsetMs": 3500,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.896,
+     "box": [
+      183,
+      48,
+      66,
+      222
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 120,
+   "offsetMs": 4000,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.904,
+     "box": [
+      186,
+      45,
+      81,
+      222
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 135,
+   "offsetMs": 4500,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.905,
+     "box": [
+      204,
+      39,
+      72,
+      222
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.751,
+     "box": [
+      417,
+      99,
+      63,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 150,
+   "offsetMs": 5000,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.907,
+     "box": [
+      213,
+      36,
+      66,
+      234
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.89,
+     "box": [
+      345,
+      93,
+      123,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 160,
+   "offsetMs": 5333,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.915,
+     "box": [
+      210,
+      36,
+      75,
+      234
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.892,
+     "box": [
+      303,
+      90,
+      120,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 170,
+   "offsetMs": 5667,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.943,
+     "box": [
+      198,
+      33,
+      114,
+      237
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.836,
+     "box": [
+      270,
+      90,
+      105,
+      72
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 180,
+   "offsetMs": 6002,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.948,
+     "box": [
+      174,
+      27,
+      120,
+      243
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.869,
+     "box": [
+      258,
+      87,
+      81,
+      69
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 195,
+   "offsetMs": 6502,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.956,
+     "box": [
+      147,
+      24,
+      132,
+      243
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.361,
+     "box": [
+      243,
+      87,
+      45,
+      63
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 210,
+   "offsetMs": 7002,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.913,
+     "box": [
+      180,
+      15,
+      123,
+      252
+     ]
+    },
+    {
+     "label": "laptop",
+     "score": 0.319,
+     "box": [
+      105,
+      156,
+      51,
+      18
+     ]
+    },
+    {
+     "label": "suitcase",
+     "score": 0.332,
+     "box": [
+      393,
+      222,
+      66,
+      39
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.849,
+     "box": [
+      144,
+      87,
+      78,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 225,
+   "offsetMs": 7502,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.949,
+     "box": [
+      204,
+      12,
+      153,
+      255
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.299,
+     "box": [
+      432,
+      243,
+      36,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.844,
+     "box": [
+      117,
+      87,
+      102,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 240,
+   "offsetMs": 8002,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.951,
+     "box": [
+      213,
+      15,
+      168,
+      252
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.606,
+     "box": [
+      402,
+      237,
+      33,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.859,
+     "box": [
+      90,
+      87,
+      108,
+      72
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 252,
+   "offsetMs": 8402,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.952,
+     "box": [
+      234,
+      3,
+      183,
+      264
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.888,
+     "box": [
+      78,
+      84,
+      108,
+      72
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 267,
+   "offsetMs": 8902,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.948,
+     "box": [
+      234,
+      6,
+      153,
+      261
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.893,
+     "box": [
+      75,
+      81,
+      105,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 282,
+   "offsetMs": 9402,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.944,
+     "box": [
+      264,
+      33,
+      147,
+      234
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.908,
+     "box": [
+      75,
+      81,
+      105,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 297,
+   "offsetMs": 9902,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.942,
+     "box": [
+      240,
+      102,
+      207,
+      168
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.912,
+     "box": [
+      72,
+      78,
+      105,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 312,
+   "offsetMs": 10402,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.917,
+     "box": [
+      258,
+      123,
+      177,
+      147
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.905,
+     "box": [
+      66,
+      75,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 323,
+   "offsetMs": 10768,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.898,
+     "box": [
+      294,
+      117,
+      153,
+      153
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.919,
+     "box": [
+      63,
+      72,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 324,
+   "offsetMs": 10802,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.898,
+     "box": [
+      294,
+      114,
+      156,
+      156
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.288,
+     "box": [
+      282,
+      258,
+      18,
+      12
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.919,
+     "box": [
+      60,
+      72,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 339,
+   "offsetMs": 11302,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.877,
+     "box": [
+      318,
+      102,
+      156,
+      168
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.251,
+     "box": [
+      318,
+      252,
+      24,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.921,
+     "box": [
+      54,
+      69,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 354,
+   "offsetMs": 11802,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.908,
+     "box": [
+      303,
+      96,
+      168,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.915,
+     "box": [
+      48,
+      66,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 360,
+   "offsetMs": 12002,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.908,
+     "box": [
+      297,
+      93,
+      171,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.916,
+     "box": [
+      42,
+      63,
+      114,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 375,
+   "offsetMs": 12502,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.871,
+     "box": [
+      297,
+      90,
+      165,
+      177
+     ]
+    },
+    {
+     "label": "book",
+     "score": 0.313,
+     "box": [
+      288,
+      171,
+      51,
+      21
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.493,
+     "box": [
+      282,
+      147,
+      30,
+      24
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.901,
+     "box": [
+      42,
+      60,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 390,
+   "offsetMs": 13002,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.88,
+     "box": [
+      297,
+      87,
+      165,
+      180
+     ]
+    },
+    {
+     "label": "book",
+     "score": 0.301,
+     "box": [
+      285,
+      168,
+      51,
+      21
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.555,
+     "box": [
+      282,
+      141,
+      33,
+      27
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.911,
+     "box": [
+      36,
+      57,
+      114,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 405,
+   "offsetMs": 13502,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.897,
+     "box": [
+      297,
+      84,
+      165,
+      186
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.565,
+     "box": [
+      282,
+      141,
+      33,
+      24
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.907,
+     "box": [
+      36,
+      54,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 420,
+   "offsetMs": 14002,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.89,
+     "box": [
+      297,
+      84,
+      165,
+      183
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.569,
+     "box": [
+      282,
+      138,
+      30,
+      27
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.911,
+     "box": [
+      33,
+      54,
+      114,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "d2",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "dining_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "dining_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 432,
+   "offsetMs": 14402,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.883,
+     "box": [
+      294,
+      84,
+      168,
+      183
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.494,
+     "box": [
+      282,
+      138,
+      30,
+      24
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.425,
+     "box": [
+      345,
+      186,
+      30,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.911,
+     "box": [
+      33,
+      51,
+      114,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 447,
+   "offsetMs": 14902,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.878,
+     "box": [
+      294,
+      84,
+      168,
+      183
+     ]
+    },
+    {
+     "label": "book",
+     "score": 0.254,
+     "box": [
+      285,
+      162,
+      48,
+      21
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.33,
+     "box": [
+      282,
+      141,
+      33,
+      27
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.917,
+     "box": [
+      33,
+      51,
+      114,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 452,
+   "offsetMs": 15068,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.881,
+     "box": [
+      291,
+      81,
+      171,
+      186
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.461,
+     "box": [
+      282,
+      141,
+      33,
+      24
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.283,
+     "box": [
+      345,
+      186,
+      30,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.897,
+     "box": [
+      33,
+      51,
+      114,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 467,
+   "offsetMs": 15568,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.909,
+     "box": [
+      309,
+      81,
+      162,
+      186
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.906,
+     "box": [
+      33,
+      48,
+      114,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 482,
+   "offsetMs": 16068,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.876,
+     "box": [
+      312,
+      84,
+      156,
+      186
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.602,
+     "box": [
+      300,
+      234,
+      45,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.896,
+     "box": [
+      36,
+      48,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 497,
+   "offsetMs": 16568,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.906,
+     "box": [
+      285,
+      90,
+      177,
+      180
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.89,
+     "box": [
+      39,
+      51,
+      111,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 504,
+   "offsetMs": 16802,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.914,
+     "box": [
+      279,
+      93,
+      180,
+      177
+     ]
+    },
+    {
+     "label": "cell_phone",
+     "score": 0.254,
+     "box": [
+      270,
+      249,
+      18,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.89,
+     "box": [
+      39,
+      51,
+      114,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 519,
+   "offsetMs": 17303,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.916,
+     "box": [
+      273,
+      96,
+      189,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.902,
+     "box": [
+      42,
+      54,
+      114,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 534,
+   "offsetMs": 17803,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.915,
+     "box": [
+      285,
+      99,
+      180,
+      171
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.903,
+     "box": [
+      48,
+      57,
+      108,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 540,
+   "offsetMs": 18003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.919,
+     "box": [
+      309,
+      99,
+      159,
+      171
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.905,
+     "box": [
+      48,
+      57,
+      111,
+      78
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 555,
+   "offsetMs": 18503,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.928,
+     "box": [
+      360,
+      96,
+      114,
+      171
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.893,
+     "box": [
+      48,
+      60,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 560,
+   "offsetMs": 18670,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.919,
+     "box": [
+      360,
+      93,
+      120,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.891,
+     "box": [
+      48,
+      60,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 575,
+   "offsetMs": 19170,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.918,
+     "box": [
+      366,
+      93,
+      114,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.9,
+     "box": [
+      48,
+      60,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 590,
+   "offsetMs": 19670,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.928,
+     "box": [
+      375,
+      90,
+      105,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.321,
+     "box": [
+      363,
+      189,
+      36,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.905,
+     "box": [
+      51,
+      57,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 605,
+   "offsetMs": 20170,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.93,
+     "box": [
+      378,
+      87,
+      102,
+      180
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.4,
+     "box": [
+      363,
+      189,
+      33,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.902,
+     "box": [
+      51,
+      57,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 612,
+   "offsetMs": 20403,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.93,
+     "box": [
+      375,
+      87,
+      105,
+      180
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.9,
+     "box": [
+      48,
+      57,
+      111,
+      78
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 627,
+   "offsetMs": 20903,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.923,
+     "box": [
+      372,
+      87,
+      108,
+      180
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.898,
+     "box": [
+      48,
+      57,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 642,
+   "offsetMs": 21403,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.925,
+     "box": [
+      372,
+      87,
+      108,
+      180
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.899,
+     "box": [
+      48,
+      57,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 657,
+   "offsetMs": 21903,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.93,
+     "box": [
+      375,
+      87,
+      105,
+      180
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.27,
+     "box": [
+      363,
+      189,
+      33,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.904,
+     "box": [
+      51,
+      57,
+      108,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 672,
+   "offsetMs": 22403,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.927,
+     "box": [
+      378,
+      90,
+      102,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.307,
+     "box": [
+      366,
+      189,
+      30,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.905,
+     "box": [
+      51,
+      57,
+      111,
+      78
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 684,
+   "offsetMs": 22803,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.925,
+     "box": [
+      378,
+      90,
+      102,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.449,
+     "box": [
+      366,
+      192,
+      30,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.91,
+     "box": [
+      51,
+      57,
+      111,
+      78
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 699,
+   "offsetMs": 23303,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.925,
+     "box": [
+      378,
+      90,
+      102,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.386,
+     "box": [
+      366,
+      192,
+      30,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.907,
+     "box": [
+      51,
+      57,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 714,
+   "offsetMs": 23803,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.922,
+     "box": [
+      375,
+      90,
+      105,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.417,
+     "box": [
+      366,
+      192,
+      30,
+      15
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.905,
+     "box": [
+      51,
+      60,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 719,
+   "offsetMs": 23970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.922,
+     "box": [
+      375,
+      90,
+      105,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.438,
+     "box": [
+      366,
+      189,
+      30,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.908,
+     "box": [
+      51,
+      60,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 734,
+   "offsetMs": 24470,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.925,
+     "box": [
+      369,
+      93,
+      111,
+      174
+     ]
+    },
+    {
+     "label": "laptop",
+     "score": 0.263,
+     "box": [
+      18,
+      132,
+      51,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.899,
+     "box": [
+      51,
+      60,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 749,
+   "offsetMs": 24970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.925,
+     "box": [
+      369,
+      93,
+      111,
+      174
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.272,
+     "box": [
+      279,
+      258,
+      42,
+      12
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.902,
+     "box": [
+      54,
+      57,
+      108,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 764,
+   "offsetMs": 25470,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.929,
+     "box": [
+      372,
+      93,
+      108,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.9,
+     "box": [
+      54,
+      57,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 779,
+   "offsetMs": 25970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.931,
+     "box": [
+      375,
+      90,
+      105,
+      177
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.898,
+     "box": [
+      57,
+      54,
+      111,
+      78
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 794,
+   "offsetMs": 26470,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.93,
+     "box": [
+      378,
+      90,
+      102,
+      177
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.903,
+     "box": [
+      57,
+      54,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 809,
+   "offsetMs": 26970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.932,
+     "box": [
+      372,
+      90,
+      108,
+      177
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.904,
+     "box": [
+      60,
+      54,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 824,
+   "offsetMs": 27470,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.933,
+     "box": [
+      378,
+      87,
+      102,
+      180
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.9,
+     "box": [
+      60,
+      51,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 839,
+   "offsetMs": 27970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.938,
+     "box": [
+      384,
+      87,
+      96,
+      180
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.33,
+     "box": [
+      285,
+      252,
+      42,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.898,
+     "box": [
+      60,
+      51,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 854,
+   "offsetMs": 28472,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.934,
+     "box": [
+      381,
+      84,
+      99,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.63,
+     "box": [
+      285,
+      249,
+      45,
+      21
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.896,
+     "box": [
+      60,
+      48,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 864,
+   "offsetMs": 28805,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.933,
+     "box": [
+      384,
+      87,
+      96,
+      180
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.65,
+     "box": [
+      285,
+      249,
+      45,
+      21
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.9,
+     "box": [
+      60,
+      48,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 879,
+   "offsetMs": 29305,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.938,
+     "box": [
+      387,
+      84,
+      93,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.595,
+     "box": [
+      285,
+      249,
+      48,
+      21
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.904,
+     "box": [
+      60,
+      48,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 894,
+   "offsetMs": 29805,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.936,
+     "box": [
+      387,
+      84,
+      93,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.319,
+     "box": [
+      288,
+      249,
+      48,
+      21
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.895,
+     "box": [
+      60,
+      45,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 899,
+   "offsetMs": 29972,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.933,
+     "box": [
+      387,
+      84,
+      93,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.747,
+     "box": [
+      288,
+      249,
+      45,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.895,
+     "box": [
+      60,
+      45,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 900,
+   "offsetMs": 30005,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.932,
+     "box": [
+      387,
+      84,
+      93,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.652,
+     "box": [
+      288,
+      249,
+      45,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.889,
+     "box": [
+      60,
+      45,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 915,
+   "offsetMs": 30505,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.935,
+     "box": [
+      372,
+      84,
+      108,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.521,
+     "box": [
+      288,
+      249,
+      42,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.892,
+     "box": [
+      60,
+      45,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 930,
+   "offsetMs": 31005,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.935,
+     "box": [
+      351,
+      93,
+      129,
+      174
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.401,
+     "box": [
+      285,
+      249,
+      48,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.903,
+     "box": [
+      60,
+      45,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 935,
+   "offsetMs": 31172,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.935,
+     "box": [
+      354,
+      93,
+      126,
+      174
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.623,
+     "box": [
+      285,
+      249,
+      45,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.9,
+     "box": [
+      60,
+      48,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 936,
+   "offsetMs": 31205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.937,
+     "box": [
+      354,
+      90,
+      126,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.536,
+     "box": [
+      285,
+      249,
+      45,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.897,
+     "box": [
+      60,
+      48,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 951,
+   "offsetMs": 31705,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.926,
+     "box": [
+      372,
+      87,
+      108,
+      180
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.657,
+     "box": [
+      285,
+      249,
+      45,
+      21
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.884,
+     "box": [
+      60,
+      48,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 966,
+   "offsetMs": 32205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.929,
+     "box": [
+      384,
+      84,
+      96,
+      183
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.416,
+     "box": [
+      288,
+      252,
+      48,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.887,
+     "box": [
+      63,
+      48,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 971,
+   "offsetMs": 32372,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.867,
+     "box": [
+      342,
+      87,
+      138,
+      180
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.656,
+     "box": [
+      291,
+      252,
+      42,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.886,
+     "box": [
+      63,
+      51,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 986,
+   "offsetMs": 32872,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.904,
+     "box": [
+      297,
+      93,
+      183,
+      177
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.474,
+     "box": [
+      288,
+      252,
+      21,
+      12
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.888,
+     "box": [
+      63,
+      51,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1001,
+   "offsetMs": 33372,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.905,
+     "box": [
+      309,
+      93,
+      171,
+      174
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.892,
+     "box": [
+      66,
+      54,
+      108,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1007,
+   "offsetMs": 33572,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.908,
+     "box": [
+      312,
+      93,
+      168,
+      174
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.293,
+     "box": [
+      297,
+      168,
+      33,
+      36
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.89,
+     "box": [
+      66,
+      57,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1008,
+   "offsetMs": 33605,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.901,
+     "box": [
+      312,
+      93,
+      168,
+      174
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.311,
+     "box": [
+      297,
+      168,
+      30,
+      30
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.889,
+     "box": [
+      66,
+      57,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_on",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1023,
+   "offsetMs": 34105,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.906,
+     "box": [
+      312,
+      93,
+      168,
+      174
+     ]
+    },
+    {
+     "label": "book",
+     "score": 0.302,
+     "box": [
+      300,
+      171,
+      30,
+      33
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.899,
+     "box": [
+      63,
+      57,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1038,
+   "offsetMs": 34605,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.91,
+     "box": [
+      315,
+      96,
+      165,
+      171
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.344,
+     "box": [
+      300,
+      201,
+      36,
+      21
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.912,
+     "box": [
+      63,
+      57,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1043,
+   "offsetMs": 34772,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.925,
+     "box": [
+      306,
+      96,
+      174,
+      171
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.913,
+     "box": [
+      63,
+      57,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "holding",
+      "object": "remote_1",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "remote_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1058,
+   "offsetMs": 35272,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.917,
+     "box": [
+      300,
+      93,
+      180,
+      177
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.916,
+     "box": [
+      60,
+      54,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1073,
+   "offsetMs": 35772,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.918,
+     "box": [
+      291,
+      93,
+      180,
+      177
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.907,
+     "box": [
+      57,
+      51,
+      111,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1088,
+   "offsetMs": 36272,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.911,
+     "box": [
+      285,
+      90,
+      177,
+      180
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.91,
+     "box": [
+      54,
+      51,
+      111,
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1103,
+   "offsetMs": 36772,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.926,
+     "box": [
+      321,
+      105,
+      141,
+      162
+     ]
+    },
+    {
+     "label": "remote",
+     "score": 0.473,
+     "box": [
+      282,
+      249,
+      42,
+      18
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.909,
+     "box": [
+      54,
+      54,
+      111,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "sitting_on",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "placed_on",
+      "object": "coffee_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d3",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1115,
+   "offsetMs": 37172,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.909,
+     "box": [
+      240,
+      126,
+      213,
+      144
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.882,
+     "box": [
+      60,
+      57,
+      108,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "coffee_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1126,
+   "offsetMs": 37538,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.941,
+     "box": [
+      237,
+      39,
+      207,
+      228
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.921,
+     "box": [
+      72,
+      69,
+      105,
+      75
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "couch",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "couch",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1141,
+   "offsetMs": 38038,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.951,
+     "box": [
+      273,
+      15,
+      126,
+      252
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.916,
+     "box": [
+      102,
+      102,
+      102,
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1151,
+   "offsetMs": 38372,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.949,
+     "box": [
+      246,
+      33,
+      144,
+      237
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.891,
+     "box": [
+      123,
+      114,
+      99,
+      69
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1158,
+   "offsetMs": 38605,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.955,
+     "box": [
+      234,
+      39,
+      153,
+      231
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.897,
+     "box": [
+      141,
+      114,
+      96,
+      72
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "shelf",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1173,
+   "offsetMs": 39105,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.948,
+     "box": [
+      201,
+      42,
+      144,
+      228
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.811,
+     "box": [
+      177,
+      114,
+      69,
+      69
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1188,
+   "offsetMs": 39605,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.949,
+     "box": [
+      210,
+      48,
+      114,
+      219
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "tv_stand",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_1",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "shelf",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1200,
+   "offsetMs": 40007,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.928,
+     "box": [
+      222,
+      51,
+      102,
+      219
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.86,
+     "box": [
+      300,
+      108,
+      57,
+      60
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "d2",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "shelf",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1215,
+   "offsetMs": 40507,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.919,
+     "box": [
+      228,
+      51,
+      84,
+      219
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.86,
+     "box": [
+      309,
+      105,
+      105,
+      69
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1230,
+   "offsetMs": 41007,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.907,
+     "box": [
+      246,
+      51,
+      60,
+      216
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.892,
+     "box": [
+      360,
+      105,
+      117,
+      69
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1245,
+   "offsetMs": 41507,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.887,
+     "box": [
+      240,
+      48,
+      57,
+      201
+     ]
+    },
+    {
+     "label": "tv",
+     "score": 0.823,
+     "box": [
+      417,
+      105,
+      63,
+      78
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1260,
+   "offsetMs": 42007,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.903,
+     "box": [
+      216,
+      48,
+      63,
+      222
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "chair",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_1",
+      "relation": "turned_off",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "tv_stand",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1275,
+   "offsetMs": 42507,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.907,
+     "box": [
+      198,
+      42,
+      57,
+      228
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1290,
+   "offsetMs": 43007,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.908,
+     "box": [
+      171,
+      45,
+      57,
+      225
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1305,
+   "offsetMs": 43507,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.899,
+     "box": [
+      147,
+      48,
+      72,
+      219
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1320,
+   "offsetMs": 44007,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.903,
+     "box": [
+      123,
+      48,
+      75,
+      222
+     ]
+    },
+    {
+     "label": "cup",
+     "score": 0.309,
+     "box": [
+      51,
+      165,
+      15,
+      12
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1331,
+   "offsetMs": 44373,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.892,
+     "box": [
+      117,
+      48,
+      66,
+      219
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.629,
+     "box": [
+      0,
+      75,
+      27,
+      54
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "floor",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "cup_1",
+      "relation": "placed_on",
+      "object": "dining_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "cup_1",
+      "relation": "contents_unknown",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "dining_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "floor",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1332,
+   "offsetMs": 44407,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.897,
+     "box": [
+      114,
+      48,
+      72,
+      222
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.753,
+     "box": [
+      0,
+      75,
+      33,
+      54
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "d1",
+      "relation": "standing_at",
+      "object": "dining_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "d1",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "cup_1",
+      "relation": "placed_on",
+      "object": "dining_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "cup_1",
+      "relation": "contents_unknown",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "dining_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  },
+  {
+   "frame": 1347,
+   "offsetMs": 44907,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.911,
+     "box": [
+      96,
+      51,
+      66,
+      216
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.739,
+     "box": [
+      0,
+      78,
+      72,
+      54
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1362,
+   "offsetMs": 45407,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "person",
+     "score": 0.689,
+     "box": [
+      132,
+      90,
+      18,
+      132
+     ]
+    },
+    {
+     "label": "cup",
+     "score": 0.325,
+     "box": [
+      147,
+      159,
+      12,
+      12
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.616,
+     "box": [
+      24,
+      75,
+      81,
+      54
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1377,
+   "offsetMs": 45907,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "cup",
+     "score": 0.418,
+     "box": [
+      165,
+      153,
+      12,
+      15
+     ]
+    },
+    {
+     "label": "microwave",
+     "score": 0.744,
+     "box": [
+      51,
+      72,
+      78,
+      54
+     ]
+    }
+   ]
+  },
+  {
+   "frame": 1392,
+   "offsetMs": 46407,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "label": "microwave",
+     "score": 0.486,
+     "box": [
+      66,
+      66,
+      75,
+      51
+     ]
+    }
+   ],
+   "graph": {
+    "relations": [
+     {
+      "subject": "person_1",
+      "relation": "not_visible",
+      "object": "none",
+      "place": "unknown"
+     },
+     {
+      "subject": "cup_1",
+      "relation": "placed_on",
+      "object": "dining_table",
+      "place": "living_room"
+     },
+     {
+      "subject": "cup_1",
+      "relation": "contents_unknown",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "dining_table",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "chair",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     },
+     {
+      "subject": "shelf",
+      "relation": "living_room",
+      "object": "none",
+      "place": "living_room"
+     }
+    ]
+   }
+  }
+ ]
+}
