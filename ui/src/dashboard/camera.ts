@@ -1,6 +1,6 @@
 // 트윈 지도 카메라(순수 함수, 시안 A에서 옮김). 맞출 곳의 가운데를 트윈이 가리지 않는 빈 곳(지도 카메라 칸) 가운데에 두고 빈 곳을 채우게 당긴다
 // (2026-11-19 사용자 「지금 트윈이 너무 멀어. 3인칭일 때 화면 중앙에 확대되게 수정해」).
-// 계획 전 지켜보기는 클로이드가 있는 방과 그 원뿔(watchFocus), 이동 중이면 지금 구간과 목적지 둘레, 서 있는 단계면 그 단계 대상과 클로이드를 맞춘다.
+// 계획 전 지켜보기는 클로이드가 있는 방과 그 부채꼴(watchFocus), 이동 중이면 지금 구간과 목적지 둘레, 서 있는 단계면 그 단계 대상과 클로이드를 맞춘다.
 // 카메라는 「상자 가운데에 올 구운 보기 그림 픽셀 자리 + 배율」(twin/3d/view.ts MapCamera와 같음)이다.
 import type { BoxSize } from "./fit";
 import type { TwinFrame } from "./frame";
@@ -70,7 +70,7 @@ function moveFocus(frame: TwinFrame, shapes: RoomShape[], leg: { from: number; t
 
 /**
  * 지도가 맞출 곳. 계획 전 지켜보기(열린 계획 없음)는 null(watchFocus). 이동 중이면 지금 구간과 목적지 둘레만(moveFocus).
- * 서 있는 단계면 확인한 것(그 단계 대상 포함)·다음 이동 길·목적지·클로이드(바닥 자리와 원뿔)이고, 그 둘레 MIN_FOCUS까지 넓힌다. 밝힐 방 전체는 넣지 않는다(더 가깝게).
+ * 서 있는 단계면 확인한 것(그 단계 대상 포함)·다음 이동 길·목적지·클로이드(바닥 자리와 부채꼴)이고, 그 둘레 MIN_FOCUS까지 넓힌다. 밝힐 방 전체는 넣지 않는다(더 가깝게).
  */
 export function focusOf(frame: TwinFrame, shapes: RoomShape[]): Bounds | null {
   if (!frame.plan) return null;
@@ -95,7 +95,7 @@ export function activityFocus(frame: TwinFrame, rooms: RoomShape[]): Bounds | nu
 }
 
 /**
- * 계획 전 지켜보기가 맞출 곳: 클로이드(맞춘 눈)가 있는 방(바닥·벽 위)과 그 3D 원뿔, 사람 이름표 자리. 가운데를 두고 MIN_WATCH까지 넓힌다.
+ * 계획 전 지켜보기가 맞출 곳: 클로이드(맞춘 눈)가 있는 방(바닥·벽 위)과 그 시야각 부채꼴, 사람 이름표 자리. 가운데를 두고 MIN_WATCH까지 넓힌다.
  * 눈을 모르면(맞추기 전) 사람이 있는 방(livedOf). 방이 없으면 null.
  */
 export function watchFocus(frame: Pick<TwinFrame, "robot" | "planned">, shapes: RoomShape[]): Bounds | null {

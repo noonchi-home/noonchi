@@ -3,7 +3,7 @@ import type { Zone } from "../../../src/contract/stations.ts";
 import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { CONE, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { FAN, fanRim, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, toScreen, wholeOf, wideCamera } from "./camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
 import { evidenceSurface, type HomeIndex } from "./home";
@@ -51,13 +51,13 @@ function useCameraTrack(sha: string | null): CameraTrack | null {
   return got && got.sha === sha ? got.track : null;
 }
 
-/** 트윈이 맞출 클로이드 자리: 서 있으면 눈과 보는 방향 원뿔 끝, 걷는 중이면 그 이동 길의 처음과 끝(걷는 동안 보기가 흔들리지 않는다). 높이는 눈 높이. */
+/** 트윈이 맞출 클로이드 자리: 서 있으면 눈과 보는 방향 시야각 부채꼴 호의 양 끝·가운데, 걷는 중이면 그 이동 길의 처음과 끝(걷는 동안 보기가 흔들리지 않는다). 높이는 눈 높이. */
 export function cloidSpots(cloid: CloidAt | null): RecordedLocation[] {
   if (!cloid) return [];
   const { position, yaw_deg, height_m } = cloid.eye;
-  const a = (yaw_deg * Math.PI) / 180;
+  const half = FAN.spreadDeg / 2;
   const ends: [number, number][] = cloid.leg ? [cloid.leg[0]!, cloid.leg[cloid.leg.length - 1]!]
-    : [position, [position[0] + Math.cos(a) * CONE.length, position[1] + Math.sin(a) * CONE.length]];
+    : [position, fanRim(position, yaw_deg, -half), fanRim(position, yaw_deg, 0), fanRim(position, yaw_deg, half)];
   return ends.map((p): RecordedLocation => ({ id: "robot", spot: { position: p, height: height_m } }));
 }
 
