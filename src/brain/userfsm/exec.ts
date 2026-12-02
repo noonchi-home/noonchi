@@ -1,7 +1,7 @@
 // 사용자 FSM 행동 → 실행(슬라이드 「FSM-Gated Proactive Decision Agent」 Execution Module).
 // 판단 한 번(/userfsm/happened 몸, node.ts)의 행동은 그 행동의 로봇 일 판단 기록이 되어 기존 계획 모드·실행 추적으로 간다.
 // 컵 치우기는 식탁에 남은 그 컵을 대상으로 하고, 컵 안 확인 없이 이동 → 집기 → 이동 → 놓기다(결정 4-5).
-// 미리 계획: 컵 치우기 화살표가 있는 상태(음수 중)에 들어갈 때 그 컵의 계획을 만든다.
+// 미리 계획: 컵 치우기 화살표가 있는 상태(음수 중)에 들어갈 때 그 컵의 계획을 만든다(그때 컵이 놓였던 면을 모르면 면에 놓인 것을 본 판단 때).
 // 대상은 그 컵, 자리는 그 컵이 놓였던 식탁이다. 다음 컵 치우기 행동은 같은 회차라 그 계획을 쓴다. 다른 상태로 옮겨도 들고 있다
 // (그 상태에서 켠 타이머는 상태가 바뀌어도 돌기 때문이다, 같은 문서 7절). 다시 그 상태에 들어가면 새로 만든다.
 // 실행 중 취소(같은 문서 5·6절): sat down(chair) 또는 picked up cup((사람, 들고 있다, 그 컵) 시작)이면 남은 단계를 취소하고 대기 자리로 간다.
@@ -55,6 +55,8 @@ export class UserFsmAct {
   private at: string | null = null;
   /** 미리 만든 계획의 회차(「상태@들어간 때」). */
   private armed: string | null = null;
+  /** 들어갈 때 컵이 놓였던 면을 몰라 아직 못 만든 미리 계획(그 회차). 컵이 면에 놓인 것을 본 판단 때 만든다. */
+  private unprepared: { state: string; episode: string; t: number } | null = null;
   /** 낸 실행이 있으면 그 회차(취소 Trigger를 받는다). */
   private dispatched: string | null = null;
   private readonly done = new Set<string>();
@@ -62,6 +64,7 @@ export class UserFsmAct {
   constructor(private readonly p: UserFsmActPorts) {}
 
   judgment(j: FsmJudgment): void {
+    this.prepareLate();
     const cancel = this.dispatched && Object.hasOwn(CANCEL_TRIGGERS, j.trigger) ? CANCEL_TRIGGERS[j.trigger]! : null;
     if (cancel) {
       this.p.cancel({ kind: cancel });
@@ -85,14 +88,28 @@ export class UserFsmAct {
   private enter(state: string, t: number): void {
     if (this.at === state) return;
     this.at = state;
+    this.unprepared = null;
     const clears = this.p.fsm().states.find((s) => s.id === state)?.next.some((e) => !!e.action && this.taskOf(e.action) === CLEAR_CUP);
     if (!clears) return;
     const episode = `${state}@${t}`;
     this.armed = episode;
+    this.unprepared = { state, episode, t };
+    this.prepareLate();
+  }
+
+  /** 그 회차의 미리 계획이 아직 없고 컵이 놓였던 면을 알면 만든다(실제 04: 처음 본 컵이 손에 있어 들어갈 때는 면을 몰랐다). */
+  private prepareLate(): void {
+    const u = this.unprepared;
+    if (!u) return;
+    if (this.armed !== u.episode) {
+      this.unprepared = null;
+      return;
+    }
     const world = this.p.view();
     const cup = cupOfSurface(world);
     if (!cup?.surface) return;
-    this.p.prepare(this.record(CLEAR_CUP, cup.id, episode, ["prepare", episode], world, `${state} → ${CLEAR_CUP}`, t), cup.surface);
+    this.unprepared = null;
+    this.p.prepare(this.record(CLEAR_CUP, cup.id, u.episode, ["prepare", u.episode], world, `${u.state} → ${CLEAR_CUP}`, u.t), cup.surface);
   }
 
   /** now: 그때 상태. 다른 상태에서 켠 타이머의 행동이면 켠 상태(h.from)를 쓴다. */
@@ -106,6 +123,7 @@ export class UserFsmAct {
     if (task !== CLEAR_CUP) return this.p.submit(this.record(task, null, "", ["act", state, h.t, h.action], this.p.view(), text, j.observed_ms));
     const episode = this.armed ?? `${state}@${h.t}`;
     this.armed = null;
+    this.unprepared = null;
     const world = this.p.view();
     const cup = cupOnSurface(world);
     if (!cup) return;
