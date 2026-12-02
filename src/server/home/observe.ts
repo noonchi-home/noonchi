@@ -23,6 +23,7 @@ import { WorldState, loadFallConfig, restsFromLayout, startWorldMirror, startWor
 import { historyRoutesVia } from "../../record/index.js";
 import { routineReader } from "./history-writes.js";
 import { HEARD_MARK } from "../../world/labels.js";
+import { cameraSource } from "../../shared/manual-learning.js";
 import type { HomeCore } from "./core.js";
 
 /** 트윈의 식탁·책상·조리대·싱크대 윗면(물건의 트윈 위치). 바닥 크기는 배치에 없으면 카탈로그 값(그 면의 실제 사각형). 싱크볼 점(도면 설비 anchors.basin)이 있으면 그 싱크볼도.
@@ -121,6 +122,11 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const clock = core.busClock();
   const liveRef = "live:" + epoch.boot;
   const cameraAt = (at: number) => core.phone?.cameraInput(liveRef, at);
+  /** 카메라(실제·영상)로 본 TV 화면 꺼짐·켜짐의 관찰 시각. 그 사진이 이 기동의 카메라 입력일 때만. */
+  const cameraPowerAt = (change: Parameters<typeof observedPower>[0], power: "on" | "off") => {
+    const fact=observedPower(change);
+    if (fact?.power===power && cameraSource(fact.source) && powerEvidence(fact,liveRef,cameraAt)) return fact.observed;
+  };
   const bus = core.manual ? sessionBus(ctx.bus, epoch, core.manual, () => clock.now(), e => {
     void ctx.history.write.add("household", e.received_ms, e.message, {subject:e.session, data:{...e, home_id:core.twin.home.id}})
       .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
@@ -188,10 +194,8 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
     manualLearning: () => !!core.manual,
-    cameraScreenOffAt: change => {
-      const fact=observedPower(change);
-      if (fact?.power==="off" && (fact.source==="video" || fact.source==="camera") && powerEvidence(fact,liveRef,cameraAt)) return fact.observed;
-    },
+    cameraScreenOffAt: change => cameraPowerAt(change, "off"),
+    cameraScreenOnAt: change => cameraPowerAt(change, "on"),
     manualCameraSource: at => {
       const evidence = cameraAt(at)?.evidence;
       return evidence ? core.phone?.videoRun(evidence) ?? evidence.ref : undefined;

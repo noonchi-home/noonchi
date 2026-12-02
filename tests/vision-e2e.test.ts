@@ -1,5 +1,6 @@
 // 한양목련 끝까지(가짜 서버, 시험 모드): 시작 위치로 맞춘 폰이 주방에서 냉장고를 비춤 → YOLO(대본) 냉장고 상자 → VLM(가짜 OpenAI 호환 서버) 「열림」
 // → World State가 트윈 냉장고에 맞춤 → 허브 상태 문 열림(카메라로 봄) → 대시보드 state 메시지·PAM 관찰 텍스트.
+import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,11 +45,11 @@ describe("카메라로 가전 상태 맞추기, 한양목련 끝까지", () => {
   it("주방에서 냉장고가 열려 보이면 트윈 냉장고 문이 열림이 되고, 대시보드와 PAM 관찰 텍스트가 카메라로 본 것을 받는다", async () => {
     fake = await startFakeOpenAI({
       reply: (body) => {
-        if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+        if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
         const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
         const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
-        const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string }[];
-        return JSON.stringify({ scene: "kitchen", observations: dets.map((d) => ({ object_id: d.id, state: "open" })), summary: "냉장고 문이 열려 있다" });
+        const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
+        return JSON.stringify({ relations: graphRelations(dets, () => "open") });
       },
     });
     pam = await startFakePamLlm();

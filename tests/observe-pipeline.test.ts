@@ -1,4 +1,5 @@
 import { pipelineOn } from "./helpers/world-port.js";
+import { requestDets } from "./helpers/graph-answer.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { VlmClient } from "../src/infer/vlm.js";
@@ -20,7 +21,7 @@ const until = async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i
 function gatedVlm() {
   const gates: (() => void)[] = [];
   const vlm = { model: "gated", json: () => new Promise((ok) => {
-    gates.push(() => ok({ value: { scene: "kitchen", objects: [{ id: "v1", cls: "cup", box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 }, det: "d1" }], observations: [{ object_id: "d1", state: "in_sink" }], summary: `s${gates.length}` }, costUsd: 0, model: "gated", attempts: 1 }));
+    gates.push(() => ok({ value: { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] }, costUsd: 0, model: "gated", attempts: 1 }));
   }) } as unknown as VlmClient;
   return { vlm, gates };
 }
@@ -33,7 +34,7 @@ describe("관찰 흐름", () => {
     const p=pipelineOn({config:{engineMs:100,vlmMs:1000,vlmMaxInflight:1,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
       needsHouseholdPhoto:()=>household,localize:async f=>{requested.push(f.capturedAtMs);return {position:null,conflict:false};},
       detector:null,world:new WorldState({surfaces:()=>[],floorAt:()=>0,roomAt:()=>null,devices:()=>[]}),
-      vlm:{model:"test",json:async()=>({value:{scene:"home",summary:"",observations:[]},costUsd:0,model:"test"})} as unknown as VlmClient,emit:()=>{}});
+      vlm:{model:"test",json:async()=>({value:{relations:[]},costUsd:0,model:"test"})} as unknown as VlmClient,emit:()=>{}});
     const camera={origin:[0,1,0] as [number,number,number],orientation:[0,0,0,1] as [number,number,number,number],theta:0,projection:[]};
     try{
       const times=[1000,2000,3000,4000,7000,12900,13000,14000,23000,23100];
@@ -47,8 +48,7 @@ describe("관찰 흐름", () => {
   });
   it("같은 사진의 위치 답을 기다린 뒤에 그 사진을 기록한다. 위치를 모르면 AR 자세로 보고, AR 자세와 다르면 빈 구역 근거로 쓰지 않는다",async()=>{
     const world=new WorldState({surfaces:()=>[],floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
-    const vlm={model:"test",json:async()=>({value:{scene:"living",summary:"",observations:[],
-      household:{seats:"clear",people:[],dining_food:"unknown"}},costUsd:0,model:"test"})} as unknown as VlmClient;
+    const vlm={model:"test",json:async()=>({value:{relations:[{subject:"couch",relation:"fully_visible",object:"none",place:"couch"}]},costUsd:0,model:"test"})} as unknown as VlmClient;
     let answer!:(p:import("../src/contract/observe.js").PhotoFix)=>void;
     const pipeline=pipelineOn({config:{engineMs:1000,vlmMaxInflight:1,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
       needsHouseholdPhoto:()=>true,localize:()=>new Promise(r=>{answer=r;}),vlm,detector:new ScriptedDetector(()=>[]),world,emit:()=>{}});
@@ -73,7 +73,7 @@ describe("관찰 흐름", () => {
   });
   it("맞춘 새 원본만 부재와 사람 발자국의 근거로 쓴다. held·추정 눈·반복 원본은 제외한다", async () => {
     const world = new WorldState({ surfaces:()=>[], floorAt:()=>0, roomAt:()=>({id:"living",label:"거실"}), devices:()=>[] });
-    const vlm = { model:"test", json: async () => ({value:{scene:"living", observations:[],summary:"",household:{seats:"clear",people:[],dining_food:"unknown"}},costUsd:0,model:"test"}) } as unknown as VlmClient;
+    const vlm = { model:"test", json: async () => ({value:{relations:[{subject:"couch",relation:"fully_visible",object:"none",place:"couch"}]},costUsd:0,model:"test"}) } as unknown as VlmClient;
     const p = pipelineOn({config:{engineMs:1000,vlmMaxInflight:1,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
       detector:new ScriptedDetector(()=>[mkDet("person",.99,[40,35,20,32],0)]),world,vlm,emit:()=>{}});
     const camera={origin:[0,1,0] as [number,number,number],orientation:[0,0,0,1] as [number,number,number,number],theta:0,projection:[1,0,0,0,0,1,0,0,0,0,-1.0002,-1,0,0,-.020002,0]};
@@ -89,10 +89,8 @@ describe("관찰 흐름", () => {
       }
     } finally { await p.close(); }
   });
-  // 가로 유리컵 실제 판 r6(2026-11-18): VLM이 det를 비우고 답한 같은 잔이 YOLO 컵과 다른 물건이 됐다
-  it("VLM 물건이 det를 비워 답해도, 같은 사진 YOLO 감지와 상자가 겹치면(IoU 0.3 이상, 같은 종류·같은 무리) 그 감지 물건으로 잇고 사실을 넣는다", async () => {
-    const box = { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 };
-    const vlm = { model: "w", json: async () => ({ value: { scene: "k", objects: [{ id: "v1", cls: "cup", box, det: null }], observations: [{ object_id: "v1", state: "empty" }], summary: "s" }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
+  it("VLM이 감지 번호로 답한 컵 사실은 그 감지 물건에 들어간다", async () => {
+    const vlm = { model: "w", json: async () => ({ value: { relations: [{ subject: "d1", relation: "empty", object: "none", place: "unknown" }] }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
     const world = new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
     const p = pipelineOn({ config: { engineMs: 1000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 },
       detector: new ScriptedDetector(() => [mkDet("cup", 0.9, [220, 160, 40, 20], 41)]), vlm, world, emit: () => {}, broadcastWorld: () => {} });
@@ -112,7 +110,7 @@ describe("관찰 흐름", () => {
       return { detections: [], ms: 0, width: 100, height: 100 };
     } } as unknown as Detector;
     let sent = 0;
-    const vlm = { model: "w", json: async () => { sent++; return { value: { scene: "k", observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 }; } } as unknown as VlmClient;
+    const vlm = { model: "w", json: async () => { sent++; return { value: { relations: [] }, costUsd: 0, model: "w", attempts: 1 }; } } as unknown as VlmClient;
     const p = pipelineOn({ config: { engineMs: 100, vlmMs: 2000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 }, detector, vlm,
       world: new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }), emit: () => {}, broadcastWorld: () => {} });
     p.onEngine(jpeg(1), head(1000), null, null, 1005);   // VLM 프레임(첫 장): 감지 중
@@ -161,7 +159,7 @@ describe("관찰 흐름", () => {
     const calls: { images: Buffer[]; captions: string[] }[] = [];
     const vlm = { model: "w", json: async (req: { images: Buffer[]; captions: string[] }) => {
       calls.push({ images: req.images, captions: req.captions });
-      return { value: { scene: "k", observations: [], summary: "s" }, costUsd: 0.001, model: "w", attempts: 1 };
+      return { value: { relations: [] }, costUsd: 0.001, model: "w", attempts: 1 };
     } } as unknown as VlmClient;
     const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 }, detector: cupDet(), vlm,
       world: new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }), emit: () => {}, broadcastWorld: () => {} });
@@ -183,7 +181,7 @@ describe("관찰 흐름", () => {
 
   // 마시기·따르기 사건(Task 8): 사건 구간은 그 답이 본 가장 옛 사진 ~ 가장 새 사진이다
   it("장면 VLM 답을 World State에 넣을 때 그 답과 함께 보낸 가장 옛 사진의 촬영 시각을 넘긴다", async () => {
-    const vlm = { model: "w", json: async () => ({ value: { scene: "k", observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
+    const vlm = { model: "w", json: async () => ({ value: { relations: [] }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
     const world = new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
     const spans: [number, number | undefined][] = [];
     const apply = world.applyScene.bind(world);
@@ -201,7 +199,7 @@ describe("관찰 흐름", () => {
   it("붙잡은 장면(held)은 같은 사진이어도 VLM 간격(기본 2초)마다 새 관찰로 받는다. held가 없는 같은 사진은 그대로 버린다", async () => {
     const run = async (held: boolean) => {
       let sent = 0;
-      const vlm = { model: "w", json: async () => { sent++; return { value: { scene: "k", observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 }; } } as unknown as VlmClient;
+      const vlm = { model: "w", json: async () => { sent++; return { value: { relations: [] }, costUsd: 0, model: "w", attempts: 1 }; } } as unknown as VlmClient;
       const p = pipelineOn({ config: { engineMs: 100, vlmMs: 2000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 }, detector: null, vlm,
         world: new WorldState({ evidenceStepMs: 2000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }), emit: () => {}, broadcastWorld: () => {} });
       p.onEngine(jpeg(1), head(1000), null, null, 1005);
@@ -217,7 +215,7 @@ describe("관찰 흐름", () => {
 
   // 2026-11-20 pfsm9 머그: 놓기 조각이 끝난 뒤 첫 붙잡은 장면이 마지막 재생 프레임에서 VLM 간격만큼 뒤에야 들어가 VLM 사진 사이가 3.8초로 벌어졌다
   it("조각이 끝나 붙잡기로 바뀌어도 VLM은 영상이 돌 때와 같은 박자로 부른다: 붙잡은 장면은 VLM 차례가 되면 바로 새 관찰로 받는다", async () => {
-    const vlm = { model: "w", json: async () => ({ value: { scene: "k", observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
+    const vlm = { model: "w", json: async () => ({ value: { relations: [] }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
     const world = new WorldState({ evidenceStepMs: 2000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
     const seen: number[] = [];
     const apply = world.applyScene.bind(world);
@@ -234,7 +232,7 @@ describe("관찰 흐름", () => {
 
   it("엔진 프레임이 올 때마다(같은 사진·늦은 프레임 포함) onFrame을 부른다: 판단 시점이 관찰이 살아 있는지 본다", async () => {
     let frames = 0;
-    const vlm = { model: "w", json: async () => ({ value: { scene: "k", observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
+    const vlm = { model: "w", json: async () => ({ value: { relations: [] }, costUsd: 0, model: "w", attempts: 1 }) } as unknown as VlmClient;
     const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 }, detector: cupDet(), vlm,
       world: new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }), emit: () => {}, broadcastWorld: () => {}, onFrame: () => frames++ });
     p.onEngine(jpeg(1), head(40_000), null, null, 40_005);
@@ -251,7 +249,7 @@ describe("관찰 흐름", () => {
     const counts: number[] = [];
     const vlm = { model: "w", json: async (req: { images: Buffer[] }) => {
       counts.push(req.images.length);
-      return { value: { scene: "k", observations: [], summary: "s" }, costUsd: 0, model: "w", attempts: 1 };
+      return { value: { relations: [] }, costUsd: 0, model: "w", attempts: 1 };
     } } as unknown as VlmClient;
     const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000, vlmWindowFrames: 1 }, detector: cupDet(), vlm,
       world: new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }), emit: () => {}, broadcastWorld: () => {} });
@@ -302,7 +300,7 @@ describe("관찰 흐름", () => {
     const sent: string[] = [];
     const vlm = { model: "cap", json: async (req: { texts: string[] }) => {
       sent.push(req.texts.join("\n"));
-      return { value: { scene: "room", observations: [], summary: "s" }, costUsd: 0, model: "cap", attempts: 1 };
+      return { value: { relations: [] }, costUsd: 0, model: "cap", attempts: 1 };
     } } as unknown as VlmClient;
     // 실제 폰 프레임에서 본 모양: 흐린 프레임의 사람 0.31·병 0.27 같은 낮은 점수 감지가 진짜 감지와 함께 나온다
     const frames: Detection[][] = [
@@ -337,7 +335,7 @@ describe("관찰 흐름", () => {
   it("감지기가 낸 관절을 World State에 넣는다: 사람 자세만 넣고, 손목이 컵 상자 안이어도 컵 손에 있음은 넣지 않는다(물건 사실은 VLM으로만). 상태에 관절 모델 이름과 관절을 돌린 프레임 수", async () => {
     const worlds: WorldView[] = [];
     // 컵은 장면 VLM 물건(d2와 이음)으로 생긴다(VLM 사진 2장). 관절은 그 확인된 컵 상자를 본다
-    const vlm = { model: "v", json: async () => ({ value: { scene: "k", objects: [{ id: "v1", cls: "cup", box: { x: 0.6, y: 0.2, w: 0.1, h: 0.03 }, det: "d2" }], observations: [], summary: "s" }, costUsd: 0, model: "v", attempts: 1 }) } as unknown as VlmClient;
+    const vlm = { model: "v", json: async () => ({ value: { relations: [{ subject: "d2", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "v", attempts: 1 }) } as unknown as VlmClient;
     const dets: Detection[] = [mkDet("person", 0.9, [150, 40, 160, 300], 0), mkDet("cup", 0.9, [220, 160, 40, 20], 41)];
     const world = new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
     let n = 0;
@@ -357,8 +355,8 @@ describe("관찰 흐름", () => {
 
   it("감지가 실패한 프레임은 물체를 사라짐으로 세지 않고 YOLO 분석 없음으로 남기며, VLM은 그 프레임도 분석한다", async () => {
     // VLM은 YOLO와 상관없이 그 사진의 컵을 답한다
-    fake = await startFakeOpenAI({ reply: (b) => (b?.response_format?.json_schema?.name === "scene_observation"
-      ? JSON.stringify({ scene: "k", observations: [], objects: [{ id: "v1", cls: "cup", box: { x: 0.2, y: 0.2, w: 0.2, h: 0.2 }, det: null }], summary: "s" }) : null) });
+    fake = await startFakeOpenAI({ reply: (b) => (b?.response_format?.json_schema?.name === "scene_graph"
+      ? JSON.stringify({ relations: [{ subject: requestDets(b).some((d) => d.id === "d1") ? "d1" : "cup_1", relation: "placed_on", object: "desk", place: "desk" }] }) : null) });
     const logs: BrainLog[] = [];
     let fail = false;
     const det = { detect: async () => { if (fail) throw new Error("onnx"); return { detections: [mkDet("cup", 0.9, [220, 160, 40, 20], 41)], ms: 1 }; }, close: async () => {} } as unknown as Detector;

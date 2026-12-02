@@ -4,18 +4,18 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writ
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { EngineFrame, RegisteredPanel } from "../src/contract/observe.js";
+import type { EngineFrame } from "../src/contract/observe.js";
 import { createInference } from "../src/infer/inference.js";
 import { createDetector, detectorSpec, loadObserveConfig, vlmStepMs } from "../src/observe/pipeline.js";
 import type { RecordedSceneFrame, RecordingSceneSource } from "../src/observe/recorded-scenes.js";
-import { analyzeScene } from "../src/observe/scene.js";
+import { askSceneGraph } from "../src/observe/scene.js";
+import { FrameRing } from "../src/observe/ring.js";
 import { readRegisteredPanels } from "./registered-panels.js";
-import { accepts } from "../src/world/index.js";
-import { readFootageCoverage, readFootageResults, runFootageBatches } from "./footage-batches.js";
+import { accepts, activeClearedCup, clearedCupLine, nextClearedCup, SceneGraphReader, withClearedPhoto, type ClearedCupState } from "../src/world/index.js";
+import { readFootageCoverage, readFootageResults, readFootageSettings, runFootageBatches } from "./footage-batches.js";
 import { loadFootageAnalysis } from "./footage-fsm.js";
 import { readFootageSequence } from "./footage-sequence.js";
 import { readTvSequence } from "./footage-tv-sequence.js";
-import { extendCupWindow, rememberCupWindow, type CupWindowMemory } from "./scene-cup-window.js";
 
 const sha = (value: Buffer | string) => createHash("sha256").update(value).digest("hex");
 async function fileSha(path: string) {
@@ -27,26 +27,11 @@ interface Packet {
   index: number; offsetMs: number; width: number; height: number;
   jpegSha: string; dataSha: string; scene: boolean;
 }
-interface Batch {
-  packets: Packet[]; history: Packet[]; firstPts: number; lastEngine: number; lastScene: number;
-  cupWindow?: CupWindowMemory<Packet>;
-}
+interface Batch { packets: Packet[]; firstPts: number; lastEngine: number; lastScene: number }
 function checked(path: string, digest: string) {
   const bytes = readFileSync(path);
   assert.equal(sha(bytes), digest, "원본 촬영 캐시 파일이 바뀌었습니다.");
   return bytes;
-}
-
-function picturedTv(frame: RecordedSceneFrame, panel: RegisteredPanel, power: "screen_on" | "screen_off") {
-  if (!frame.scene) return;
-  const detections = frame.detection.detections.filter(accepts);
-  if (detections.filter(d => d.label === "tv").length !== 1) return;
-  const tv = detections.findIndex(d => d.label === "tv" && d.box.every((v, i) => v === panel.box[i]));
-  if (tv < 0) return;
-  const id = "d" + (tv + 1);
-  const states = frame.scene.observations.filter(o => o.object_id === id).map(o => o.state);
-  if (states.includes(power) && !states.includes(power === "screen_on" ? "screen_off" : "screen_on") &&
-    !states.includes("not_visible")) return id;
 }
 
 /** Only committed complete caches for a SHA-addressed film can serve the recording phone. */
@@ -105,22 +90,9 @@ export class ProductionSceneCache implements RecordingSceneSource {
     const registration=this.panelAt?.(clip,offsetMs,jpegSha,receipts,ms=>this.frames(clip).get(ms)?.jpegSha);
     result.registeredPanel=registration?.registeredPanel;
     result.viewingPosition=registration?.viewingPosition;
-    const operation = registration?.remoteOperation;
-    const household = result.scene?.household;
-    if (operation && household && result.registeredPanel && household.people.length === 1 &&
-        household.people[0]?.id === operation.person && household.people[0].attention === "toward_tv" &&
-        (!household.remote_off_tv || household.remote_off_tv === operation.tv) &&
-        picturedTv(result, result.registeredPanel, "screen_off") === operation.tv) {
-      const people = result.detection.detections.filter(accepts)
-        .flatMap((det, i) => det.label === "person" ? ["d" + (i + 1)] : []);
-      if (people.length === 1 && people[0] === operation.person && operation.precedingPanels.some(photo =>
-          picturedTv(this.readPacket(clip, frames.get(photo.offsetMs)!), photo.panel, "screen_on"))) {
-        household.remote_off_tv = operation.tv;
-      }
-    }
     if (result.sceneInputs !== undefined) {
       const inputs = result.sceneInputs;
-      assert.ok(result.scene && Array.isArray(inputs) && inputs.at(-1)?.offsetMs === offsetMs);
+      assert.ok(result.graph && Array.isArray(inputs) && inputs.at(-1)?.offsetMs === offsetMs);
       let previous = -1;
       for (const item of inputs) {
         assert.ok(item.offsetMs > previous && frames.get(item.offsetMs)?.jpegSha === item.jpegSha &&
@@ -175,9 +147,8 @@ export async function prepareProductionScenes(file: string, root: string, env: N
   const { vlm, endpoints } = createInference(env);
   const moduleHash = (path: string) => sha(readFileSync(fileURLToPath(new URL(path, import.meta.url))));
   const profile = "production-scene-" + sha(JSON.stringify({ sourceCode: moduleHash("./production-scene-cache.ts"),
-    cupWindow:moduleHash("./scene-cup-window.ts"), cupRelations:moduleHash("../src/observe/recorded-cup-motion.ts"),
-    householdSchema:moduleHash("../src/bus/household-observation.ts"),
-    sceneCode: moduleHash("../src/observe/scene.ts"), config, detectorProfile, detectorConfig, reviewProfile, sequenceProfile, tvEvidence, model: vlm.model,
+    ring: moduleHash("../src/observe/ring.ts"), reader: moduleHash("../src/world/state/scene-graph.ts"), cleared: moduleHash("../src/world/state/cleared-cup.ts"),
+    vocab: moduleHash("../src/world/vocab.ts"), sceneCode: moduleHash("../src/observe/scene.ts"), config, detectorProfile, detectorConfig, reviewProfile, sequenceProfile, tvEvidence, model: vlm.model,
     endpoint: sha(endpoints.vlm.baseUrl), settings: endpoints.vlm.extraBody }));
   const detector = await createDetector(env, line => console.error(line));
   assert.ok(detector, "이 촬영에 사용할 실제 감지 모델을 열지 못했습니다.");
@@ -189,14 +160,38 @@ export async function prepareProductionScenes(file: string, root: string, env: N
     renameSync(path + ".pending", path);
     return sha(bytes);
   };
+  // The same photo window (FrameRing), question (askSceneGraph), reader and cleared-cup memory as the live pipeline (src/observe/pipeline.ts analyzeWindow).
+  const ring = new FrameRing(config.keepMs);
+  const reader = new SceneGraphReader();
+  const carried = new Set<number>(), atSink = new Set<number>();
+  let cleared: ClearedCupState = { tableAt: null, cleared: null };
+  let clearedPhoto: EngineFrame | null = null;
+  let fresh = true;
+  // Resuming a partly made cache: replay the saved answers in order so the photo window, reader and cleared-cup memory are as they were.
+  const replay = () => {
+    for (const block of readFootageResults(output)) for (const saved of (block.result as Batch).packets) {
+      const answer: RecordedSceneFrame = JSON.parse(checked(join(dir, saved.index + ".json"), saved.dataSha).toString());
+      const jpeg = checked(join(dir, saved.index + ".jpg"), saved.jpegSha);
+      const engine: EngineFrame = { id: "source-" + saved.index, capturedAtMs: saved.offsetMs, latestAtMs: saved.offsetMs, width: saved.width, height: saved.height,
+        jpeg, sha256: saved.jpegSha, eye: null, view: null, vlm: saved.scene };
+      ring.push(engine, { stream: digest, offsetMs: saved.offsetMs, indexedFrame: true });
+      if (answer.detection.detections.some(d => d.label === "person") && answer.detection.detections.some(d => d.label === "sink")) atSink.add(saved.offsetMs);
+      if (!answer.graph) continue;
+      const dets = answer.detection.detections.filter(accepts).map((d, i) => ({ id: "d" + (i+1), class: d.label, box: d.box }));
+      const remembered = activeClearedCup(cleared, saved.offsetMs);
+      const scene = reader.read({ frameId: engine.id, at: saved.offsetMs, width: saved.width, height: saved.height, dets, graph: answer.graph, memory: !!remembered });
+      if (scene.household?.cup_handling?.action === "carry") carried.add(saved.offsetMs);
+      cleared = nextClearedCup(cleared, scene, saved.offsetMs);
+    }
+  };
   try {
     return await runFootageBatches({ file, output, profile, sourceRef: digest, batchSize: 36, overlap: 0, width: 480,
       analyze: async (block, previous) => {
         const prior = previous as Batch | undefined;
+        if (prior && fresh) replay();
+        fresh = false;
         const firstPts = prior?.firstPts ?? block.frames[0].ptsMs;
         let lastEngine = prior?.lastEngine ?? -Infinity, lastScene = prior?.lastScene ?? -Infinity;
-        let history = prior?.history ?? [];
-        let cupWindow:CupWindowMemory<Packet> = prior?.cupWindow ?? {drinking:[],departure:[]};
         const packets: Packet[] = [];
         for (const frame of block.frames) {
           const offsetMs = Math.round(frame.ptsMs - firstPts);
@@ -207,38 +202,56 @@ export async function prepareProductionScenes(file: string, root: string, env: N
           const detection = await detector.detect(frame.jpeg);
           assert.ok(detection.width === frame.width && detection.height === frame.height);
           const jpegSha = write(frame.index + ".jpg", frame.jpeg);
-          let saved: RecordedSceneFrame = { offsetMs, firstOffsetMs: offsetMs, detection, scene: null, model: vlm.model };
+          let saved: RecordedSceneFrame = { offsetMs, firstOffsetMs: offsetMs, detection, graph: null, model: vlm.model };
           const sees = required || offsetMs - lastScene >= vlmStepMs(config);
           const p: Packet = { index: frame.index, width: frame.width, height: frame.height, offsetMs, jpegSha, dataSha: "", scene: sees };
+          const engine: EngineFrame = { id: "source-" + frame.index, capturedAtMs: offsetMs, latestAtMs: offsetMs, width: frame.width, height: frame.height,
+            jpeg: frame.jpeg, sha256: jpegSha, eye: null, view: null, vlm: sees };
+          ring.push(engine, { stream: digest, offsetMs, indexedFrame: true });
+          if (detection.detections.some(d => d.label === "person") && detection.detections.some(d => d.label === "sink")) atSink.add(offsetMs);
           if (sees) {
             const count = config.vlmWindowFrames ?? 5;
-            history = [...history.filter(h => offsetMs - h.offsetMs <= count * vlmStepMs(config)), p].slice(-count);
-            const shown = extendCupWindow(p, history, cupWindow);
-            const input: EngineFrame[] = shown.map(h => ({ id: "source-" + h.index, capturedAtMs: h.offsetMs, latestAtMs: h.offsetMs,
-              width: h.width, height: h.height, jpeg: h === p ? frame.jpeg : checked(join(dir, h.index + ".jpg"), h.jpegSha),
-              sha256: h.jpegSha, eye: null, view: null }));
+            const frames = ring.window(engine, count, count * vlmStepMs(config), { carried: f => carried.has(f.capturedAtMs), atSink: f => atSink.has(f.capturedAtMs) });
+            const remembered = activeClearedCup(cleared, offsetMs);
+            if (!remembered) clearedPhoto = null;
+            else if (clearedPhoto?.capturedAtMs !== remembered.since_ms) clearedPhoto = ring.frames().find(x => x.capturedAtMs === remembered.since_ms) ?? null;
+            const photo = remembered && clearedPhoto && clearedPhoto.capturedAtMs < offsetMs ? clearedPhoto : undefined;
+            const memory = remembered ? clearedCupLine(remembered, offsetMs, !!photo) : undefined;
+            const asked = withClearedPhoto(frames, photo, x => x.capturedAtMs);
             const dets = detection.detections.filter(accepts).map((d, i) => ({ id: "d" + (i+1), class: d.label, box: d.box, score: d.score, foot: d.foot }));
-            const response = await analyzeScene(vlm, input, dets, undefined, undefined, history[0].offsetMs);
-            assert.ok(response.scene, "원본 프레임 " + frame.index + " 장면 분석 실패: " + (response.error ?? "no response"));
-            saved = { ...saved, firstOffsetMs: history[0].offsetMs, scene: response.scene, model: response.model,
-              sceneInputs: input.map(f => ({ offsetMs: f.capturedAtMs, jpegSha: f.sha256 })) };
-            const h=response.scene.household;
-            const motion=h?.cup_motion;
-            cupWindow=rememberCupWindow(cupWindow,p,{
-              drinking:!!h?.cup_drinking, supportedWithPerson:!!h?.cup_on_dining_table && h.people.length===1,
-              departure:motion?.action==="leave", reuse:!!motion && motion.action!=="leave", pouring:!!h?.cup_pouring,
-              departureSip:motion?.action==="leave" ? shown.find(p=>p.offsetMs===motion.drinking_ms) : undefined,
-              carrying:h?.cup_handling?.by==="camera_holder" && h.cup_handling.action==="carry",
-            });
+            const started = Date.now();
+            const response = await askSceneGraph(vlm, asked, dets, undefined, undefined, memory);
+            assert.ok(response.graph, "원본 프레임 " + frame.index + " 장면 분석 실패: " + (response.error ?? "no response"));
+            saved = { ...saved, firstOffsetMs: frames[0]!.capturedAtMs, graph: response.graph, model: response.model, latencyMs: Date.now() - started,
+              sceneInputs: asked.map(f => ({ offsetMs: f.capturedAtMs, jpegSha: f.sha256 })) };
+            const scene = reader.read({ frameId: engine.id, at: offsetMs, width: frame.width, height: frame.height, dets, graph: response.graph, memory: !!remembered });
+            if (scene.household?.cup_handling?.action === "carry") carried.add(offsetMs);
+            cleared = nextClearedCup(cleared, scene, offsetMs);
             lastScene = offsetMs;
           }
           p.dataSha = write(frame.index + ".json", Buffer.from(JSON.stringify(saved)));
           packets.push(p);
         }
-        return { packets, history, cupWindow, firstPts, lastEngine, lastScene } satisfies Batch;
+        return { packets, firstPts, lastEngine, lastScene } satisfies Batch;
       },
     });
   } finally { await detector.close?.(); }
+}
+
+type SavedInputs = { offsetMs: number; sceneInputs?: { offsetMs: number; jpegSha: string }[];
+  inference?: { images?: { index?: number; offsetMs: number; jpegSha: string }[] } };
+
+/** The saved packets a stored scene answer was given, from its scene inputs or an inference receipt. */
+export function primarySceneInputs<T extends { offsetMs: number; jpegSha: string }>(primary: SavedInputs, packetAt: (offsetMs: number) => T | undefined): T[] {
+  const listed = primary.sceneInputs ?? primary.inference?.images ?? [];
+  let previous = -1;
+  return listed.map(item => {
+    const packet = packetAt(item.offsetMs);
+    assert.ok(packet && packet.jpegSha === item.jpegSha && item.offsetMs > previous && item.offsetMs <= primary.offsetMs,
+      "장면 답의 원본 사진 시각 또는 SHA가 저장한 사진과 다릅니다.");
+    previous = item.offsetMs;
+    return packet;
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

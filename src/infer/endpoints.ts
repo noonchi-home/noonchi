@@ -14,7 +14,7 @@ type Env = Record<string, string | undefined>;
 
 // vllm 모델 이름 vlm은 compose vllm-vlm의 --served-model-name이다(Hugging Face 모델은 compose VLM_LIVE_MODEL).
 export const VLM_PRESETS: Record<InferenceMode, { baseUrl: string; model: string; keyEnv: string; extraBody: Record<string, unknown> }> = {
-  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", keyEnv: "OPENAI_API_KEY", extraBody: { reasoning_effort: "none" } },
+  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-5.5", keyEnv: "OPENAI_API_KEY", extraBody: { reasoning_effort: "none" } },
   vllm: { baseUrl: "http://vllm-vlm:8000/v1", model: "vlm", keyEnv: "VLLM_API_KEY", extraBody: {} },
 };
 

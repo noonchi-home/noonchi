@@ -23,7 +23,7 @@ function scene(view: CameraView | null = null, seen: Detection = cup) {
   let ids = new Map<string, string>();
   for (let i = 1; i <= 3; i++) ids = see(w, frame(i, view), [seen]).ids;
   const box = { x: seen.box[0] / 480, y: seen.box[1] / 360, w: seen.box[2] / 480, h: seen.box[3] / 360 };
-  const obs = (states: string[]): SceneObservation => ({ scene: "k", objects: [{ id: "v1", cls: seen.label, box, det: "d1" }], observations: states.map((state) => ({ object_id: "d1", state: state as SceneObservation["observations"][number]["state"] })), summary: "s" });
+  const obs = (states: string[]): SceneObservation => ({ objects: [{ id: "v1", cls: seen.label, box, det: "d1" }], observations: states.map((state) => ({ object_id: "d1", state: state as SceneObservation["observations"][number]["state"] }))});
   const say = (i: number, ...states: string[]) => w.applyScene(`e${i}`, i * 1000, obs(states), ids);
   const crop = (i: number, ...states: string[]) => w.applyCloserScene(`e${i}`, i * 1000, obs(states), ids);
   /** 그 초 원본 프레임을 위에서 본 답(대상 확인을 거친 장, src/observe/pipeline.ts topLook). */

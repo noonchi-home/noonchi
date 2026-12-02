@@ -47,7 +47,7 @@ it.each(["정리", "확인만", "재생 전환"] as const)("실서버 수동 반
     await replay.publish("perception","/perception/scene",{kind:"frame", frame:{id,capturedAtMs:at,latestAtMs:at,...LOOK_SIZE,eye:null,view},dets});
     await replay.publish("perception","/perception/scene",{kind:"scene",frame_id:id,observed_ms:at,
       look:{view,...LOOK_SIZE,fresh:true,eye:[view.origin[0],view.origin[2]],person_ids:drinking?["d1"]:[],dets:dets.map((d,i)=>({id:"d"+(i+1),box:d.box}))},
-      scene:{scene:"living",summary:"",household:{seats:"clear",dining_food:"unknown",people:drinking?[{id:"d1",attention:"elsewhere"}]:[]},
+      scene:{household:{seats:"clear",dining_food:"unknown",people:drinking?[{id:"d1",attention:"elsewhere"}]:[]},
         objects:[{id:"v1",cls:"cup",det:cupDet,box:{x:cupBox[0]/480,y:cupBox[1]/360,w:cupBox[2]/480,h:cupBox[3]/360}}],
         observations:[{object_id:"v1",state:phase==="sink"?"in_sink":"on_table"},
           ...(phase==="empty" || phase==="has_contents"?[{object_id:"v1",state:"interior_visible"},{object_id:"v1",state:phase}] as const:[]),

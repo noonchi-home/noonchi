@@ -20,7 +20,7 @@ const OBJECTS = (Object.keys(CLASSES) as ClassKey[]).filter((k) => CLASSES[k].ro
 const ws = () => new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
 const CUP: [number, number, number, number] = [230, 170, 20, 10];
 const frame = (id: string, at: number): EngineFrame => ({ ...engineFrame(id, at, { view: LOOK_VIEW, jpeg: Buffer.from(id) }), eye: { position: [0, 0], height_m: 1.5, yaw_deg: 0, pitch_deg: 0 } as never });
-const cupScene: SceneObservation = { scene: "k", summary: "s", objects: [{ id: "v1", cls: "cup", box: { x: CUP[0] / 480, y: CUP[1] / 360, w: CUP[2] / 480, h: CUP[3] / 360 }, det: null }], observations: [] };
+const cupScene: SceneObservation = { objects: [{ id: "v1", cls: "cup", box: { x: CUP[0] / 480, y: CUP[1] / 360, w: CUP[2] / 480, h: CUP[3] / 360 }, det: null }], observations: [] };
 
 describe("YOLO 물건 감지는 World State 물건을 바꾸지 않는다", () => {
   it("모든 물건 종류 감지와 그 상자를 쥔·입에 댄 관절을 3초 넣어도 VLM이 확정한 컵은 그대로이고 새 물건·후보·사실이 생기지 않는다", () => {

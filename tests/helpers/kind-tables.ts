@@ -26,6 +26,9 @@ export const TEMP_ALLOW: readonly { file: string; text: string; why: string }[] 
 export const TABLE_ALLOW: readonly { file: string; name: string; why: string }[] = [
   { file: "src/world/vocab.ts", name: "CLASSES", why: "감지 종류(COCO) 낱말 표: 사람·물건·가구·가전 설비 종류가 함께 있다" },
   { file: "src/world/vocab-doc.ts", name: "CLASS_DOC", why: "감지 종류(COCO) 낱말 표의 문서 글(계기 예)" },
+  { file: "src/world/vocab.ts", name: "PLACES", why: "장면 그래프 장소 낱말 표(가구·설비·방): 장소 이름 sink·refrigerator가 종류 이름과 겹친다" },
+  { file: "src/world/state/scene-graph.ts", name: "grip", why: "싱크대 쥠 답 모양(계약 held_cup_over_basin의 cup·sink 칸)" },
+  { file: "src/bus/household-observation.ts", name: "held_cup_over_basin", why: "싱크대 쥠 계약 모양: cup·sink 칸은 그 컵과 싱크대 id다" },
   { file: "scripts/demo-start.ts", name: "DEMO_STARTS", why: "시연 장면 이름 → 시작 위치 표(장면 이름 tv·microwave가 종류 이름과 겹친다)" },
   { file: "src/phone/sync/classes.ts", name: "LANDMARK_KEYS", why: "위치 맞추기 기준점 감지 종류(COCO) 목록" },
   { file: "src/phone/sync/landmarks.ts", name: "LANDMARK_TYPES", why: "기준점 감지 종류(COCO) → 트윈 type 표" },
@@ -121,6 +124,8 @@ function names(kp: KindProject): Names & { checker: Checker; project: Project } 
   throw new Error("src/contract/devices.ts·src/world/vocab.ts를 읽지 못했어요");
 }
 
+/** 짚은 자리 이름(KindTableHit.name)과 TABLE_ALLOW 이름을 맞추는 선언 종류. */
+const DECL_KINDS = new Set([SyntaxKind.VariableDeclaration, SyntaxKind.FunctionDeclaration, SyntaxKind.MethodDeclaration, SyntaxKind.PropertyDeclaration, SyntaxKind.PropertyAssignment]);
 const FROM_REGISTRY = /\b(KINDS|KIND_ORDER)\b/;
 const KIND_TYPE_ANNOTATION = /\bRecord<\s*DeviceKind\b|\bDeviceKind\s*\[\s*\]|Array<\s*DeviceKind\s*>/;
 
@@ -152,16 +157,17 @@ export function findKindTables(kp: KindProject, file: string, opts: { as?: strin
   const lineText = (line: number) => text.slice(lineStarts[line - 1], lineStarts[line] ?? text.length).trim();
   const src = (node: Node) => text.slice(node.getStart(sf), node.end);
   const hits: KindTableHit[] = [];
-  const owner = (node: Node): string => {
+  /** 그 자리를 품은 선언 이름들(안쪽부터): 변수·함수·메서드·클래스 속성·객체 속성. */
+  const declNames = (node: Node): string[] => {
+    const out: string[] = [];
     for (let p: Node | undefined = node; p; p = p.parent) {
-      if (p.kind === SyntaxKind.VariableDeclaration || p.kind === SyntaxKind.FunctionDeclaration || p.kind === SyntaxKind.MethodDeclaration
-        || p.kind === SyntaxKind.PropertyDeclaration || p.kind === SyntaxKind.PropertyAssignment) {
-        const nm = nameText((p as unknown as { name?: Node }).name);
-        if (nm) return nm;
-      }
+      if (!DECL_KINDS.has(p.kind)) continue;
+      const nm = nameText((p as unknown as { name?: Node }).name);
+      if (nm) out.push(nm);
     }
-    return "";
+    return out;
   };
+  const owner = (node: Node): string => declNames(node)[0] ?? "";
   const add = (node: Node, rule: string) => {
     const line = lineOf(node.getStart(sf));
     const t = lineText(line);
@@ -214,16 +220,9 @@ export function findKindTables(kp: KindProject, file: string, opts: { as?: strin
     }
     return undefined;
   };
-  /** 그 자리를 품은 선언이 TABLE_ALLOW에 있는가. */
-  const tableAllowed = (node: Node): boolean => {
-    for (let p: Node | undefined = node; p; p = p.parent) {
-      if (p.kind === SyntaxKind.VariableDeclaration) {
-        const nm = nameText((p as unknown as { name?: Node }).name);
-        if (TABLE_ALLOW.some((a) => a.file === repoPath && a.name === nm)) return true;
-      }
-    }
-    return false;
-  };
+  /** 그 자리를 품은 선언(짚은 자리 이름과 같은 선언 종류)이 TABLE_ALLOW에 있는가. */
+  const tableAllowed = (node: Node): boolean =>
+    declNames(node).some((nm) => TABLE_ALLOW.some((a) => a.file === repoPath && a.name === nm));
   const compareOps = new Set([SyntaxKind.EqualsEqualsEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken, SyntaxKind.EqualsEqualsToken, SyntaxKind.ExclamationEqualsToken]);
   const compareAllowed = COMPARE_ALLOW.includes(repoPath);
 

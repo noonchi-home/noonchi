@@ -10,7 +10,7 @@ import type { WorldChange } from "../src/contract/world.js";
 import { sayLine } from "../src/act/say.js";
 import { SAY_TEXT } from "../src/act/labels.js";
 import { sha256 } from "../src/observe/ring.js";
-import { SCENE_JSON_SCHEMA, SCENE_PROMPT } from "../src/observe/scene.js";
+import { graphSchema, SCENE_PROMPT } from "../src/observe/scene.js";
 import { FALL_DEFAULTS, fallPose, loadFallConfig, type FallConfig } from "../src/world/fall.js";
 import { describePose } from "../src/world/pose.js";
 import { pixelOf, restsFromLayout, type RestSpot } from "../src/world/place.js";
@@ -78,7 +78,7 @@ describe("쓰러짐 의심: 관절 자세 변화", () => {
     expect(early.some((c) => c.text === FALL_LINE)).toBe(false);
     const changes = run(w, 6300, 6300, flat);
     expect(posture(w, 6300)).toBe("fall_suspected");
-    expect(changes).toContainEqual({ kind: "person_state", at_ms: 6300, subject: "person", meaningful: true, text: FALL_LINE });
+    expect(changes).toContainEqual({ kind: "person_state", at_ms: 6300, subject: "person", state: "fall_suspected", meaningful: true, text: FALL_LINE });
     // 누운 채 이어져도 사실은 그대로이고 줄은 다시 내지 않는다
     const later = run(w, 6600, 9000, flat);
     expect(posture(w, 9000)).toBe("fall_suspected");
@@ -112,7 +112,7 @@ describe("쓰러짐 의심: 관절 자세 변화", () => {
     run(w, 0, 3000, standing);
     run(w, 3300, 6300, flat);
     const { ids } = w.applyDetections(frame(6400), [person]);
-    w.applyScene("e6400", 6400, { scene: "living", observations: [{ object_id: "d1", state: "standing" }], summary: "s" }, ids);
+    w.applyScene("e6400", 6400, { observations: [{ object_id: "d1", state: "standing" }]}, ids);
     expect(posture(w, 6400)).toBe("fall_suspected");
   });
 
@@ -145,7 +145,7 @@ describe("쓰러짐 의심: 관절 자세 변화", () => {
   // 침대·소파 위로 빼려면 기하(몸 점이 그 가구 자리에 비침)에 더해 그 사람을 본 최근 VLM 자리 답이 그 가구 위여야 한다. 기하는 후보만 고른다
   /** 그 사람(감지 d1)을 본 VLM 답 하나(자리 값). */
   const vlmSays = (w: WorldState, t: number, state: string) =>
-    w.applyScene(`e${t}`, t, { scene: "living", observations: [{ object_id: "d1", state: state as never }], summary: "s" }, new Map([["d1", "person"]]));
+    w.applyScene(`e${t}`, t, { observations: [{ object_id: "d1", state: state as never }]}, new Map([["d1", "person"]]));
   /** 트윈 높이 h에 옆으로(z) 누운 몸(엉덩이 x, 어깨 z −0.5, 무릎 z +0.4)의 관절을 그 카메라로 비춘다. */
   const lyingAt = (view: CameraView, x: number, h: number) => {
     const size = { width: 480, height: 360 };
@@ -361,7 +361,7 @@ describe("쓰러짐 의심: 관절 자세 변화", () => {
 
   it("쓰러짐 의심은 관절만 정한다: VLM 스키마 enum·프롬프트에 없다", () => {
     expect(SCENE_STATES as readonly string[]).not.toContain("fall_suspected");
-    expect(JSON.stringify(SCENE_JSON_SCHEMA)).not.toContain("fall_suspected");
+    expect(JSON.stringify(graphSchema([]))).not.toContain("fall_suspected");
     expect(SCENE_PROMPT).not.toContain("fall_suspected");
   });
 });

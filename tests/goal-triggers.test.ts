@@ -3,7 +3,6 @@ import { viewerAt } from "../src/goal/tv-watch.js";
 import { GoalTriggers } from "../src/goal/triggers.js";
 import { WorldState } from "../src/world/index.js";
 import { locateZone } from "../src/layout/index.js";
-import { parseScene } from "../src/observe/scene.js";
 import type { CameraView, SceneLookInput, SceneObservation } from "../src/contract/observe.js";
 import type { StationMap } from "../src/contract/stations.js";
 import type { DecisionRecord } from "../src/contract/events.js";
@@ -23,7 +22,7 @@ function rig(cadence = 2000) {
   function tick(now: number) { return triggers.evaluateTriggers({...w.view(now), devices:[tv]}, rev, map, now); }
   function photo(at: number, override:Partial<SceneLookInput> = {}, household:SceneObservation["household"] = {...empty,people:[]}, observations:SceneObservation["observations"] = [], id=String(at)) {
     const look: SceneLookInput = {view:camera,width:100,height:100,fresh:true,person_ids:[],...override};
-    const scene = parseScene(JSON.stringify({scene:"living",summary:"",observations,household}),new Set(look.person_ids));
+    const scene: SceneObservation = {observations,household};
     w.applyScene(id,at,scene,new Map(look.person_ids?.map(p=>[p,"person"])),look);
     rev++;
     return tick(at);

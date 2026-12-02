@@ -2,6 +2,7 @@
 // 실제 폰으로 한 단계씩 알려 준다. 폰 엔진 프레임 → YOLO(대본)·VLM(가짜 OpenAI 호환 서버) → World State 관찰 텍스트(들은 말 한 줄) → PAM(시험용 PAM 자리 coachPredict)
 // → 계획 모드(같은 가짜 서버, tests/helpers/planner.ts 라면 대본) → 실제 폰 명령. 다른 행동·혼잣말은 관찰 모드(같은 가짜 서버)가 고른다.
 // 한양목련 집(수납장·싱크대·인덕션). 맞추기 전이라 폰 눈 위치를 몰라 이동 단계는 「완료」·말로 넘긴다. 기다리기는 2초 대본.
+import { graphRelations } from "./helpers/graph-answer.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -59,11 +60,11 @@ async function start(o: { scene?: Scene } = {}) {
   });
   fake = await startFakeOpenAI({
     reply: (body) => {
-      if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+      if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
       const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
       const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
       const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-      return JSON.stringify({ scene: "kitchen", observations: dets.flatMap((d) => (scene.facts[d.class] ?? []).map((state) => ({ object_id: d.id, state }))), summary: "주방" });
+      return JSON.stringify({ relations: graphRelations(dets, (d) => scene.facts[d.class]) });
     },
     respond: (body): FakeResponse | null => {
       const planned = planning(body);

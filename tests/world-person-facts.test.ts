@@ -13,7 +13,7 @@ const frame = (id: string, at: number): EngineFrame => ({ ...engineFrame(id, at,
 const PERSON = det("person", 0.9, [40, 40, 120, 280], 0);
 const CUP: [number, number, number, number] = [230, 170, 20, 10];
 const scene = (states: string[]): SceneObservation => ({
-  scene: "k", summary: "사람이 컵으로 마신다", objects: [{ id: "v1", cls: "cup", box: { x: CUP[0] / 480, y: CUP[1] / 360, w: CUP[2] / 480, h: CUP[3] / 360 }, det: null }],
+  objects: [{ id: "v1", cls: "cup", box: { x: CUP[0] / 480, y: CUP[1] / 360, w: CUP[2] / 480, h: CUP[3] / 360 }, det: null }],
   observations: states.map((state) => ({ object_id: "v1", state: state as never })),
 });
 /** 사람이 보이게 YOLO 사람 감지를 3초 넣는다. */

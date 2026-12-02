@@ -44,7 +44,7 @@ describe("집기·내려놓기 대상(focus)", () => {
       for (let t = 0; t <= 2000; t += 500) full(v, `e${t}`, t, [cupIn]);
       v.focus("cup_1", { step: "carry", spot: null });
       for (let t = 2500; t <= 5000; t += 500) full(v, `e${t}`, t, [cupIn, atSink]);
-      if (held) for (const at of [4000, 4500]) v.applyScene(`h${at}`, at, { scene: "k", summary: "s", observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_2"]]));
+      if (held) for (const at of [4000, 4500]) v.applyScene(`h${at}`, at, { observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_2"]]));
       expect(v.view(5000).objects.map((o) => o.id)).toEqual(["cup_1", "cup_2"]);
       v.focus("cup_1", { step: "place", spot: eyeAt });
       return v.view(5000).objects.find((o) => o.id === "cup_2");
@@ -57,7 +57,7 @@ describe("집기·내려놓기 대상(focus)", () => {
   it("든 물건(carry)이 손에 있고 자리를 잃었으면(시야 밖·자리 모름) 폰 눈을 모르는 사진의 같은 종류 새 감지도 대상으로 잇는다", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);
-    for (const at of [2000, 2500]) w.applyScene(`h${at}`, at, { scene: "k", summary: "s", observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
+    for (const at of [2000, 2500]) w.applyScene(`h${at}`, at, { observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
     w.focus("cup_1", { step: "carry", spot: null });
     see(w, engineFrame("n3000", 3000, { view: AWAY_VIEW }), []);
     expect(w.view(3000).objects[0]!.status).toBe("out_of_view");
@@ -69,8 +69,8 @@ describe("집기·내려놓기 대상(focus)", () => {
   it("손에 있던 물건이 다른 자리 1m 안에 다시 보이면(내려놓음) 그 물건이다: 새 id를 만들지 않는다", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);
-    w.applyScene("s1", 2000, { scene: "k", summary: "s", observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
-    w.applyScene("s2", 2500, { scene: "k", summary: "s", observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
+    w.applyScene("s1", 2000, { observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
+    w.applyScene("s2", 2500, { observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
     expect(w.view(2500).objects[0]!.facts.place?.value).toBe("in_hand");
     full(w, "e3000", 3000, []);
     const r = full(w, "e3500", 3500, [det("cup", [270, 170, 20, 10])]);   // 0.354m 옆
@@ -157,11 +157,11 @@ describe("내려놓기 단계: 목적지에 새로 보인 컵은 대상", () => 
   it("내려놓기 중 대상의 놓인 곳은 목적지에서 먼 면 위 값(식탁 위)으로 바뀌지 않는다(손에 있음 → 목적지 쪽만)", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);
-    const hand = (at: number) => w.applyScene(`h${at}`, at, { scene: "k", summary: "s", observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
+    const hand = (at: number) => w.applyScene(`h${at}`, at, { observations: [{ object_id: "d1", state: "in_hand" }] }, new Map([["d1", "cup_1"]]));
     hand(2000);
     hand(2500);
     w.focus("cup_1", { step: "place", spot: [9, 9] });
-    for (const at of [3000, 3500]) w.applyScene(`t${at}`, at, { scene: "k", summary: "s", observations: [{ object_id: "d1", state: "on_table" }] }, new Map([["d1", "cup_1"]]));
+    for (const at of [3000, 3500]) w.applyScene(`t${at}`, at, { observations: [{ object_id: "d1", state: "on_table" }] }, new Map([["d1", "cup_1"]]));
     expect(w.view(3500).objects[0]!.facts.place?.value).toBe("in_hand");
   });
 });

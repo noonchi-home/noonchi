@@ -90,8 +90,10 @@ export function checkPlan(i: CheckInput): CheckResult {
       const stale = i.seenSince === undefined ? o.last_seen_ms <= i.decision.atMs || i.nowMs - o.last_seen_ms > i.staleMs : o.last_seen_ms < i.seenSince;
       if (stale) return failOn("stale", o.id);
       const inUse = o.facts.use?.value === "in_use";
-      const holds = holdsTarget(i.world, target, spec.carry !== undefined);
-      if (o.facts.place?.value === "in_hand" || inUse || holds) {
+      // The camera holder (performer) is the plan's hands: their hold on the target does not block the plan (user decision 11-28).
+      const performerHolds = o.handling?.actor === "performer" && o.facts.place?.value === "in_hand";
+      const holds = !performerHolds && holdsTarget(i.world, target, spec.carry !== undefined);
+      if ((o.facts.place?.value === "in_hand" && !performerHolds) || inUse || holds) {
         return o.carried === true && o.facts.place?.value === "in_hand" && !inUse && !holds ? { ok: false, reason: "in_hand", text: CHECK_TEXT.in_hand, carried: true } : fail("in_hand");
       }
       all.push(o);

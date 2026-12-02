@@ -74,12 +74,17 @@ export interface EngineFrame {
   vlm?: boolean;
 }
 
+/** 장면 그래프 관계 하나(VLM 답). 낱말은 src/world/vocab.ts의 RELATIONS·GRAPH_STATES·PLACES뿐이다. 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 물건은
+ *  「종류_번호」, 폰을 든 사람은 camera_holder, 가구·방은 장소 낱말, 대상이 없으면 none이다. World State 입력(SceneObservation.relations)에서는 번호 대신 종류 낱말이다. */
+export interface SceneRelation { subject: string; relation: string; object: string; place: string }
+/** VLM 장면 답 한 번: 지금 사진(CURRENT)의 관계 묶음. 자유 글은 없다. */
+export interface SceneGraph { relations: SceneRelation[] }
+
 /** VLM이 그 사진에서 찾은 물건 하나(VLM 물건 목록): 번호(v1…), 종류(src/world/vocab.ts VLM_FIND), 상자(그 사진 너비·높이의 비율 0~1),
  *  같은 물건의 감지 번호(감지 목록에 있을 때만, 없으면 null). 가까이 본 사진이면 잘라 키운 사진 기준이다. */
 export interface SceneObject { id: string; cls: string; box: { x: number; y: number; w: number; h: number }; det: string | null }
 
-/** VLM 장면 분석 한 번의 결과: 가장 새 사진의 장면 설명, 감지 id마다 보이는 사실(낱말 표의 장면 상태), 여러 장 사이 요약.
- *  observe/scene.ts의 SceneSchema(zod)와 같은 모양을 손으로 적은 것이다. 그 파일이 두 타입이 같은지 양쪽으로 확인한다(계약은 zod를 가져오지 않는다). */
+/** 장면 VLM 답을 읽기 층(src/world/state/scene-graph.ts)이 바꾼 World State 입력: 감지 id마다 사실(낱말 표의 장면 상태), 물건, 집 신호, 관계. 자유 글은 없다. */
 export interface HouseholdObservation {
   seats: "clear" | "obscured" | "unknown";
   people: { id: string | null; attention: "toward_tv" | "elsewhere" | "unknown" }[];
@@ -89,6 +94,8 @@ export interface HouseholdObservation {
   cup_on_dining_table?: string | null;
   cup_handling?: { cup: string; by: string; action: "carry" | "place_in_sink" } | null;
   cup_free_table_arrival?: string | null;
+  /** The current person back at the dining table while a Memory line says a cup was put in the sink, and no cup is on it. */
+  cup_missing_on_return?: string | null;
   cup_pouring?: { cup: string; by: string } | null;
   cup_motion?: CupMotionClaim | null;
   /** Current cup and sink boxes, compared with a cited earlier source photo of the performer carrying this cup. */
@@ -97,11 +104,11 @@ export interface HouseholdObservation {
 }
 export interface SceneObservation {
   household?: HouseholdObservation;
-  scene: string;
   observations: { object_id: string; state: (typeof SCENE_STATES)[number] }[];
   /** VLM 물건 목록(감지에 없는 물건도). 옛 답에는 없다(없으면 빈 목록과 같다). */
   objects?: SceneObject[];
-  summary: string;
+  /** 이 답의 관계(주어·대상은 종류 낱말). Agent Trace 「VLM 장면 해석」 줄이 바뀐 관계만 낸다. */
+  relations?: SceneRelation[];
 }
 
 /** 장면 VLM 답을 받은 사진의 카메라·크기와 그때 폰 눈 자리(트윈 [x, y], 없으면 null): 집 상태가 VLM 물건 상자를 트윈 자리로 옮긴다(src/world/state/sceneobjects.ts SceneLook). */

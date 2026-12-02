@@ -53,10 +53,10 @@ export function topLook(o: { contents?: "empty" | "has_contents" } = {}) {
     },
     /** 가짜 VLM: 위에서 보기 요청(TOP_NOTE)이면 d1 내용물로 답하고, 아니면 null(그 시험의 답으로). */
     reply(body: any): string | null {
-      if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+      if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
       const text = (Array.isArray(body.messages) ? body.messages : []).map((m: { content: unknown }) => textOf(m.content)).join("\n");
       if (!text.includes(TOP_NOTE)) return null;
-      return JSON.stringify({ scene: "kitchen", observations: [{ object_id: "d1", state: o.contents ?? "empty" }], summary: "위에서 본 컵" });
+      return JSON.stringify({ relations: [{ subject: "d1", relation: o.contents ?? "empty", object: "none", place: "unknown" }] });
     },
   };
 }

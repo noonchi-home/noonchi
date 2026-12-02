@@ -89,6 +89,19 @@ describe("viewer evidence and learned authority", () => {
     ]);
   });
 
+  it("TV가 켜짐으로 확인되기 전에 보낸 시청은 켜짐 확인 뒤 다음 시청 사진에서 한 번 더 보낸다(같은 원본만)", () => {
+    const send=vi.fn(), feed=new TvEvidencePublisher(send);
+    const sample=(at:number)=>feed.sample("tv","watching",at,null,1,"movie");
+    sample(100);
+    sample(150);
+    feed.screenOn("tv",160,"other");
+    sample(170);
+    feed.screenOn("tv",180,"movie");
+    sample(190);
+    sample(200);
+    expect(send.mock.calls.map(([e])=>[e.signal,e.observed_ms])).toEqual([["watching",100],["watching",190]]);
+  });
+
   it("requires fresh watching after the registered screen goes dark", () => {
     const send=vi.fn(), feed=new TvEvidencePublisher(send);
     const sample=(signal:"watching"|"viewing_area_empty", at:number, since:number|null=null)=>feed.sample("tv",signal,at,since,1,"movie");

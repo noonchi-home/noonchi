@@ -1,6 +1,7 @@
 /** Capture times must name photos actually shown to the model. */
 export interface CupMotionClaim {
-  action: "leave" | "return_and_drink" | "return_and_pour";
+  /** return_and_hold: the returning person picks up the cup left on the table (reader rule, 12-02). */
+  action: "leave" | "return_and_drink" | "return_and_pour" | "return_and_hold";
   cup: string;
   drinking_ms: number;
   left_ms: number | null;

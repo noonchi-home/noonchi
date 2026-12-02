@@ -34,6 +34,7 @@ import type { EyePose } from "../../contract/events.js";
 import type { VlmMissing, WorldChange, WorldEye, WorldFixture, WorldObject, WorldPerson, WorldSurfaceSeen, WorldView, YoloMissing } from "../../contract/world.js";
 import type { Detection, FrameMeta, Pose, SceneObservation } from "../../contract/observe.js";
 import { PicturedCupMotion } from "./pictured-cup-motion.js";
+import { activeClearedCup, nextClearedCup, type ClearedCupState } from "./cleared-cup.js";
 import { headWithin } from "../../shared/cut.js";
 import type { DeviceState, SightEvidence, VisionResult } from "../../contract/devices.js";
 import { CHANGE_TEXT, HEARD_MAX } from "../labels.js";
@@ -92,6 +93,10 @@ function sizeView(xs: readonly { height: number; width: number }[], at: [number,
 export class WorldState {
   private readonly core: WorldCore;
   private householdPhoto: WorldView["household_photo"];
+  private cleared: ClearedCupState = { tableAt: null, cleared: null };
+  /** The latest pictured grip over the basin and the household photo before the current one. */
+  private basinReach: { cup: string; surface: string; label: string; at: number; stream: string } | null = null;
+  private priorPhotoAt: number | null = null;
   private sceneAt = -Infinity;
   private tableContinuityBreakAt = -Infinity;
   private picturedTable: {cup:string; surface:string; stream:string; at:number; since:number} | null = null;
@@ -149,7 +154,19 @@ export class WorldState {
     this.noteDrinkingCup(frameId, capturedAtMs, scene, ids, look, !!sourceStream);
     if (sourceStream) this.noteCupMotion(frameId, capturedAtMs, sourceStream, scene, ids);
     if (capturedAtMs===this.sceneAt) this.noteBasinReach(frameId,capturedAtMs,sourceStream,scene,ids);
+    if (capturedAtMs===this.sceneAt) this.noteBasinRelease(frameId,capturedAtMs,sourceStream,scene);
+    if (capturedAtMs===this.sceneAt) this.noteClearedCup(frameId,capturedAtMs,scene,ids);
     return [...back, ...linked, ...facts];
+  }
+
+  /** The next scene question carries the cleared-cup memory. A return answer counts only for the one person in this photo. */
+  private noteClearedCup(frame:string, at:number, scene:SceneObservation, ids:ReadonlyMap<string,string>) {
+    const photo=this.householdPhoto, h=scene.household;
+    const own=photo?.id===frame && photo.at_ms===at ? photo : undefined;
+    if (own && h?.cup_missing_on_return && h.people.length===1 && ids.get(h.cup_missing_on_return)===PERSON) own.cup_missing_on_return=true;
+    this.cleared=nextClearedCup(this.cleared,scene,at);
+    const active=activeClearedCup(this.cleared,at);
+    if (own && active) own.cleared_cup={...active};
   }
 
   private noteBasinReach(frame:string, at:number, stream:string | undefined, scene:SceneObservation, ids:ReadonlyMap<string,string>) {
@@ -176,13 +193,36 @@ export class WorldState {
     if (target.handling?.at_ms===at && target.handling.action==="carry" && target.handling.actor==="performer")
       this.picturedCarries.set(at,target.id);
     const reach=h.held_cup_over_basin;
-    if (reach?.identity!=="same_camera_holder_and_cup" || reach.contact!=="gripped_at_open_kitchen_basin_rim" || ids.get(reach.cup)!==target.id ||
-      this.picturedCarries.get(reach.carry_ms)!==target.id || reach.carry_ms>=at) return;
+    if (reach?.identity!=="same_camera_holder_and_cup" || reach.contact!=="gripped_at_open_kitchen_basin_rim" || ids.get(reach.cup)!==target.id) return;
     const sinks=[...ids.entries()].filter(([,id])=>this.core.fixtures.get(id)?.cls==="sink");
     const surfaces=this.core.o.surfaces().filter(s=>s.kind==="sink");
     const sink=surfaces.length===1 ? surfaces[0] : null;
-    if (sinks.length===1 && sinks[0]![0]===reach.sink && sink?.basin)
+    if (sinks.length!==1 || sinks[0]![0]!==reach.sink || !sink?.basin) return;
+    // The grip itself is enough for the release in the next photo; exposing the reach also needs the cited earlier carry.
+    this.basinReach={cup:target.id,surface:sink.id,label:sink.label,at,stream};
+    photo.basin_grip={cup:target.id,surface:sink.id};
+    // The cited carry photo lies in this performer's uninterrupted carry of the same cup (the map is cleared on any break).
+    const carried=[...this.picturedCarries].filter(([,cup])=>cup===target.id).map(([time])=>time);
+    if (reach.carry_ms<at && carried.some(time=>time<=reach.carry_ms))
       photo.held_cup_over_basin={cup:target.id,surface:sink.id,carry_ms:reach.carry_ms};
+  }
+
+  /** The photo right after a pictured grip over the basin: the scene model says the camera holder released a cup into the sink.
+   *  The cup itself may be out of the shot, so the gripped cup is in the sink (pure VLM reading, user decision 12-01). */
+  private noteBasinRelease(frame:string, at:number, stream:string | undefined, scene:SceneObservation) {
+    const reach=this.basinReach, photo=this.householdPhoto, release=scene.household?.cup_handling;
+    if (!reach || at<=reach.at || photo?.id!==frame || photo.at_ms!==at) return;
+    this.basinReach=null;
+    if (stream!==reach.stream || this.priorPhotoAt!==reach.at || release?.action!=="place_in_sink" ||
+        (release.by!=="camera_holder" && release.by!=="previous_carrier")) return;
+    const target=this.core.objects.get(reach.cup);
+    if (!target || target.cls!=="cup" || target.status==="gone" || (target.facts.place?.at_ms ?? -Infinity) > at) return;
+    // A boxed cup in this photo goes through the normal handling facts instead.
+    if ((scene.objects ?? []).some(o=>o.cls==="cup")) return;
+    target.facts.place={value:"in_sink",certainty:"confirmed",at_ms:at,since_ms:at};
+    target.surface=reach.surface;
+    target.surfaceLabel=reach.label;
+    target.handling={actor:"performer",action:"place_in_sink",at_ms:at};
   }
 
   private noteCupMotion(frame:string, at:number, stream:string, scene:SceneObservation, ids:ReadonlyMap<string,string>) {
@@ -198,15 +238,22 @@ export class WorldState {
     const pictured=this.picturedTable;
     const p=h.cup_pouring;
     const receiver=p && p.by===h.people[0]?.id && ids.get(p.by)===PERSON ? picturedCup(p.cup) : null;
+    // The cup the one visible person holds (in hand) in this photo: a return may pick up the cup left on the table.
+    const inHand=cups.filter(o=>scene.observations.some(ob=>(ob.object_id===o.id || ob.object_id===o.det) && ob.state==="in_hand"));
+    const held=h.people.length===1 && inHand.length===1 ? picturedCup(inHand[0]!.id) : null;
     const detections=[...ids.values()].filter(id=>id===PERSON).length;
     const people=Math.max(h.people.length,detections,this.core.crowdAt===at ? 2 : 0);
+    // Cups as World State tracks them: two boxes the scene model gave for one tracked cup are one cup; an unlinked box stays its own.
+    const tracked_cups=new Set(cups.map(o=>ids.get(o.id) ?? "box:"+o.id));
     photo.image_cup_motion=this.picturedCups.observe({
-      at,stream,people,cups:cups.length,singleCup:cups.length===1 ? picturedCup(cups[0]!.id)?.id ?? null : null,
-      drinking:photo.image_drinking_cup ?? null,pourInto:receiver?.id ?? null,
+      at,stream,people,cups:tracked_cups.size,singleCup:tracked_cups.size===1 ? picturedCup(cups[0]!.id)?.id ?? null : null,
+      drinking:photo.image_drinking_cup ?? null,pourInto:receiver?.id ?? null,held:held?.id ?? null,
       supported:supported?.surface && supported.facts.place?.value==="on_table" && supported.facts.place.certainty==="confirmed"
         ? {cup:supported.id,table:supported.surface,
           ...(pictured?.at===at && pictured.cup===supported.id && pictured.surface===supported.surface && pictured.stream===stream
-            ? {picturedSince:pictured.since} : {})} : null,
+            ? {picturedSince:pictured.since} : {}),
+          // A measured cup: its confirmed table place began at the first answer that saw it there.
+          ...(supported.position ? {placedSince:supported.facts.place.since_ms} : {})} : null,
     },tracked && h.cup_motion ? {...h.cup_motion,cup:tracked.id} : null);
   }
 
@@ -221,7 +268,7 @@ export class WorldState {
       oldCup.surfaceLabel=null;
     }
     const cited=stream && scene.household?.cup_on_dining_table;
-    if(!cited || !scene.objects?.some(o=>o.id===cited && o.cls==="cup"))return;
+    if(!cited || !scene.objects?.some(o=>(o.id===cited || o.det===cited) && o.cls==="cup"))return;
     const cup=this.core.objects.get(ids.get(cited) ?? "");
     const tables=this.core.o.surfaces().filter(s=>s.dining);
     const table=tables[0];
@@ -428,6 +475,7 @@ export class WorldState {
     }
     this.sceneAt = at;
     if (!h && !old) return;
+    this.priorPhotoAt = old?.at_ms ?? null;
     const photo: NonNullable<WorldView["household_photo"]> = {id, at_ms:at, serial:(old?.serial ?? 0)+1, proof:null, ...answered};
     // Carry the previous capture across one capacity skip, even if a STATE subscriber misses that update.
     if (capped && old?.proof && old.id !== id) photo.cap_from_ms = old.at_ms;

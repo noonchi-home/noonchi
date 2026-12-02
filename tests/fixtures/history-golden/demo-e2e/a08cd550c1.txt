@@ -9,11 +9,14 @@
 [판단·실행·답] feedback 치워 주세요 · 질문: 컵을 치울까요?
 [판단·실행·답] execution 계획
 [판단·실행·답] execution 실행 중
-[집 상태] world VLM: 집
+[집 상태] world VLM: 사람 → 의자: 앉아 있음 · 컵 → 식탁: 놓여 있음 · 컵: 비어 있음
 [집 상태] detection 사람 보임
 [집 상태] world 사람 거실·복도에 있음
-[집 상태] detection 컵 cup_1 보임 · 거실·복도 식탁 위
+[집 상태] world VLM: 사람 → 컵: 들고 있음 · 사람 → 컵: 입에 댐
+[집 상태] world 사람 물건을 들고 있음
+[집 상태] world 사람 마시는 중
 [집 상태] detection 사람 안 보임
+[집 상태] detection 컵 cup_1 보임 · 거실·복도 식탁 위
 [집 상태] world 컵 cup_1 비어 있음
 [있음] decision 대기 valid
 [있음] execution 대기

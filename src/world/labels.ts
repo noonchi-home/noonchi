@@ -79,7 +79,9 @@ export const CHANGE_TEXT = {
   remotePressed: (label: string) => `${label} 리모컨 전원 누름`,
   deviceAttr: (label: string, attr: string, to: unknown) => `${label} ${attr} ${String(to)}`,
   remaining: (min: number) => `남은 시간 ${min}분`,
-  vlm: (summary: string) => `VLM: ${summary}`,
+  vlm: (relations: string) => `VLM: ${relations}`,
+  /** 장면 답에 관계가 하나도 없을 때의 관찰 기록 글. */
+  vlmNone: "보이는 관계 없음",
   /** 실제 폰이 들은 말 한 마디(그 순간 판단에만 쓴다. 기록에는 HEARD_MARK만 남긴다). */
   heard: (said: string) => `사람이 말함: 「${said}」`,
   vlmMissing: { cap: "요청이 몰려 VLM 분석 없음", timeout: "시간 초과로 VLM 분석 없음", format: "형식 오류로 VLM 분석 없음", error: "호출 오류로 VLM 분석 없음", stale: "늦게 온 사진이라 VLM 분석 없음" },

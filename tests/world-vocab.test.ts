@@ -6,11 +6,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DOC_PATH, renderDoc } from "../scripts/world-vocab-doc.js";
 import { COCO_LABELS } from "../src/observe/detector.js";
-import { SCENE_JSON_SCHEMA, SCENE_PROMPT, SCENE_STATES as SCENE_ENUM } from "../src/observe/scene.js";
+import { graphSchema, SCENE_PROMPT } from "../src/observe/scene.js";
 import { CONDITION_KINDS } from "../src/world/conditions.js";
 import { OBJECT_NAME, STATE_TEXT } from "../src/world/labels.js";
 import { WorldState } from "../src/world/state/world.js";
-import { CLASSES, POSE_POSTURE, SCENE_STATES, STATES, type ClassKey } from "../src/world/vocab.js";
+import { CLASSES, GRAPH_STATES, PLACES, POSE_POSTURE, RELATIONS, SCENE_STATES, STATES, type ClassKey } from "../src/world/vocab.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ws = () => new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
@@ -31,15 +31,14 @@ describe("World State 낱말 표", () => {
     expect(STATE_TEXT).toEqual(Object.fromEntries(stateKeys.map((k) => [k, STATES[k as keyof typeof STATES].label])));
   });
 
-  it("VLM 스키마 enum과 프롬프트는 낱말 표의 사실 값 가운데 관절만 정하는 값을 뺀 전부다", () => {
-    expect([...SCENE_ENUM]).toEqual([...SCENE_STATES]);
-    const schema = JSON.stringify(SCENE_JSON_SCHEMA);
-    for (const k of SCENE_STATES) expect(schema).toContain(`"${k}"`);
+  it("VLM 장면 그래프 enum은 낱말 표의 관계·한 자리 사실·장소이고, 한 자리 사실과 장소의 자리 값은 낱말 표의 사실 값이다", () => {
+    const schema = JSON.stringify(graphSchema([]));
+    for (const k of [...Object.keys(RELATIONS), ...GRAPH_STATES, ...Object.keys(PLACES)]) expect(schema, k).toContain(`"${k}"`);
+    for (const k of GRAPH_STATES) expect(Object.keys(STATES), k).toContain(k);
+    for (const [k, v] of Object.entries(PLACES)) if ("state" in v) expect(STATES[v.state].facet, k).toBe("place");
+    for (const k of Object.keys(RELATIONS)) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\b${k}\\b`));
     // 관절만 정하는 값(pose: 쓰러짐 의심)은 VLM에 묻지 않는다
-    const vlmKeys = stateKeys.filter((k) => !(STATES[k as keyof typeof STATES] as { pose?: true }).pose);
-    expect(vlmKeys).toEqual((SCENE_STATES as readonly string[]).filter((k) => k in STATES));
-    expect(vlmKeys.length).toBeLessThan(stateKeys.length);
-    for (const k of vlmKeys) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\b${k}\\b`));
+    expect(schema).not.toContain("fall_suspected");
   });
 
   it("감지기는 사람·물건·가전 설비 종류만 내고 가구·나머지 COCO 종류는 거른다", () => {
@@ -99,6 +98,6 @@ describe("World State 낱말 표", () => {
     expect(STATES.see_through).toMatchObject({ facet: "body", label: "속이 비침", for: ["object"] });
     expect(STATES.opaque).toMatchObject({ facet: "body", label: "불투명", for: ["object"] });
     expect(SCENE_STATES).toEqual(expect.arrayContaining(["see_through", "opaque"]));
-    expect(SCENE_PROMPT).toMatch(/Cup, bottle and bowl sides: see_through \(.+\), opaque \(.+\)\./);
+    expect(SCENE_PROMPT).toMatch(/see_through \(.+\), opaque \(.+\)/);
   });
 });

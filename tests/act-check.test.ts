@@ -311,3 +311,16 @@ describe("찾을 자리(lostTarget): 대상이 안 보일 때 마지막으로 �
     expect(lostTarget({ world: world([]), cls: "cup", now: 20_000, freshMs: 3000 })).toBeNull();
   });
 });
+
+describe("실행 전 검사: 시연자가 든 대상", () => {
+  it("시연자(카메라를 든 사람)가 든 대상 컵은 손에 있음으로 막지 않고, 사용자가 든 컵·쓰는 중인 컵은 그대로 막는다", () => {
+    const held = { place: { value: "in_hand", at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" as const } };
+    const holding = { ...base().world.person, holding: ["cup_1"], facts: { holding: { value: "holding_object", at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" as const } } };
+    const performer = obj({ facts: held, handling: { actor: "performer", action: "carry", at_ms: 9_000 } });
+    expect(checkPlan(base({ world: { ...base().world, objects: [performer], person: holding } }))).toEqual({ ok: true });
+    expect(checkPlan(base({ world: { ...base().world, objects: [obj({ facts: held, handling: { actor: "resident", action: "carry", at_ms: 9_000 } })] } })))
+      .toMatchObject({ reason: "in_hand" });
+    expect(checkPlan(base({ world: { ...base().world, objects: [obj({ ...performer, facts: { ...held, use: fact("in_use") } })] } })))
+      .toMatchObject({ reason: "in_hand" });
+  });
+});

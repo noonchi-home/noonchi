@@ -1,3 +1,4 @@
+import { graphRelations } from "./helpers/graph-answer.js";
 import { cupSession } from "./helpers/cup-session.js";
 // 처음부터 끝까지(가짜 서버): 폰 엔진 프레임 → YOLO(대본)·VLM(가짜 OpenAI 호환 서버, 컵 자리 대본) → World State → PAM(시험용 PAM 자리: 컵 치우기)
 // → 에이전트 계획 모드(같은 가짜 서버의 도구 호출) → 실행 전 검사 → 실제 폰 단계 명령(소리) → 「완료」 단추·World State 컵 자리·말 「다 했어」로 한 단계씩 → 완료, 그리고 한 시간축 기록·대시보드 메시지.
@@ -50,7 +51,7 @@ afterEach(async (ctx) => {
 const inbox = (list: Msg[]) => (ws: WebSocket) => ws.on("message", (d, bin) => { if (!bin) list.push(JSON.parse(String(d)) as Msg); });
 const PERSON = det("person", 0.9, [40, 40, 120, 280]);
 /** 가짜 서버가 받은 장면 VLM 요청 수. */
-const sceneCalls = (vlm: FakeServer) => vlm.requests.filter((r) => (r.body as Msg | undefined)?.response_format?.json_schema?.name === "scene_observation").length;
+const sceneCalls = (vlm: FakeServer) => vlm.requests.filter((r) => (r.body as Msg | undefined)?.response_format?.json_schema?.name === "scene_graph").length;
 /** 떠남 화살표(컵 치우기)는 직전 상태 drinking에서만 나간다: 사람이 보여 마시는 중(VLM 사실)이고 판단이 그 상태를 본 뒤 사람이 떠난다.
  *  사람은 장면 VLM이 한 장을 본 바로 뒤에 들어온다. VLM은 2초(VLM_FRAME_MS 기본)마다 한 장을 보고 사람 등장 확인은 0.6초(PERSON_RETURN_MS)라,
  *  들어오는 때를 맞추지 않으면 그 등장의 첫 VLM 답이 등장 확인 전에 오는 판(사실만 넣고 「사람 마시는 중」 줄은 없음, src/world/state/facts.ts applyScene)과
@@ -238,13 +239,13 @@ describe("NOONCHI 처음부터 끝까지", () => {
     // VLM은 두 컵 모두 늘 「식탁 위」로 본다(놓기는 「완료」로 끝낸다). 위에서 보기 요청은 비어 있음
     fake = await startFakeOpenAI({
       reply: (body) => {
-        if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+        if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
         const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
         const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
         const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
         const seen = top.reply(body);
         if (seen) return seen;
-        return JSON.stringify({ scene: "kitchen", observations: dets.map((d) => ({ object_id: d.id, state: d.class === "person" ? "drinking" : "on_table" })), summary: "컵 둘" });
+        return JSON.stringify({ relations: graphRelations(dets, (d) => d.class === "person" ? "drinking" : "on_table") });
       },
       respond: plannerRespond(CUP_SCRIPTS),
     });

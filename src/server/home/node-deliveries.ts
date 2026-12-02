@@ -5,6 +5,7 @@ import type { NodeDelivery, SpatialFrame, StoredNodeDelivery } from "../../contr
 import type { CameraInput } from "../../contract/manual-learning.js";
 import type { WorldView } from "../../contract/world.js";
 import { observedPower } from "../../devices/index.js";
+import { cameraSource } from "../../shared/manual-learning.js";
 import type { HistoryDb } from "../../brain/index.js";
 import type { SessionTraceRevision } from "../../contract/trace.js";
 
@@ -91,7 +92,8 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
       const s = e.body as Body<"/perception/scene">;
       return {scene_kind:s.kind, frame_id:s.kind === "frame" ? s.frame.id : "frame_id" in s ? s.frame_id : null,
         ...(s.kind === "frame" ? {camera:s.frame.eye, camera_source:s.frame.fresh_position ? "localized" : "estimated"} : {}),
-        observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과"};
+        observed_ms:s.kind === "frame" ? s.frame.capturedAtMs : "observed_ms" in s ? s.observed_ms : undefined,message:"사진 관찰 결과",
+        ...(s.kind === "scene" || s.kind === "closer_scene" ? {relations:s.scene.relations ?? []} : {})};
     }
     case "/world/changes": return { message:"집 상태 변경" };
     case "/perception/frame": return { observed_ms:(e.body as Body<"/perception/frame">).observed_ms, message:"카메라 프레임 수신" };
@@ -151,8 +153,9 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
       if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
       const d = e.topic === "/world/state" ? worldDetails(e.body as Body<"/world/state">, to) : details(e, to);
       if (!d) return;
-      const filmedPower = e.topic === "/device/changes" && d.state_source === "video";
-      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching" || filmedPower) && d.observed_ms !== undefined) {
+      // 카메라로 본 전원 변화는 사진처럼 그 사진의 녹화 자리를 단다(실시간 폰 사진이면 녹화 없음)
+      const cameraPower = e.topic === "/device/changes" && cameraSource(d.state_source);
+      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching" || cameraPower) && d.observed_ms !== undefined) {
         const clip = recordingAt(d.observed_ms);
         Object.assign(d, captureDetails(clip, inputAt?.(d.observed_ms), "camera" in d));
       }

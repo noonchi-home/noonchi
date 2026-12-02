@@ -3,6 +3,7 @@
 // 그 뒤 250ms마다 같은 epoch·자세·투영으로 pose와 엔진 프레임 → YOLO(대본: 처음 6장 사람+컵, 그 뒤 컵만)·VLM(가짜 OpenAI 호환 서버, 컵은 식탁 위)
 // → World State → PAM(시험용 PAM 자리: 사람이 없고 컵이 남으면 컵 치우기) → 에이전트 계획 모드(가짜 서버 도구 호출) → 승인한 일이라 바로 첫 명령
 // → 「완료」 네 번으로 네 단계(컵 안 보기 없음) → 실행 done. 카메라가 움직이지 않으므로 이동 단계도 「완료」로 넘긴다. 면인 명령 대상(식탁·싱크대)은 윗면 가운데로 온다.
+import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +18,6 @@ import { ScriptedDetector, det } from "./helpers/detectors.js";
 import { startFakePamLlm, type FakePamLlm, pamLlmEnv } from "./helpers/pam.js";
 import { CUP_SCRIPTS, plannerRespond } from "./helpers/planner.js";
 import { openPhone, openWebSocket } from "./helpers/ws.js";
-import { INSIDE_VISIBLE } from "../src/world/vocab.js";
 import { useLearnedMemory } from "./helpers/memory.js";
 
 type Msg = Record<string, any>;
@@ -57,13 +57,13 @@ describe("영상 모드 처음부터 끝까지", () => {
     let inside = false;
     fake = await startFakeOpenAI({
       reply: (body) => {
-        if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+        if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
         const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
         const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
         const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
         // 사람은 식탁에서 컵으로 마시는 중이다(떠남 화살표 컵 치우기는 직전 상태 drinking에서만 나간다). 컵을 쓰는 중이라 미리 세운 목표로 시작하고,
         // 고정 자세라 1단계는 폰 위치로 끝나지 않아 「완료」로 넘긴다(떠난 뒤 컵을 다시 보면 2단계로, 2026-11-19 여기서 멈췄다)
-        return JSON.stringify({ scene: "kitchen", observations: dets.flatMap((d) => (d.class === "cup" ? (inside ? ["on_table", INSIDE_VISIBLE, "empty"] : ["on_table"]).map((state) => ({ object_id: d.id, state })) : d.class === "person" ? [{ object_id: d.id, state: "drinking" }] : [])), summary: "컵" });
+        return JSON.stringify({ relations: graphRelations(dets, (d) => d.class === "cup" ? (inside ? ["on_table", "empty"] : ["on_table"]) : d.class === "person" ? "drinking" : null) });
       },
       respond: plannerRespond(CUP_SCRIPTS),
     });

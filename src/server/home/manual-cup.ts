@@ -3,9 +3,21 @@ import { decisionWorld } from "../../brain/index.js";
 import { checkDecision, followedId } from "../../act/index.js";
 import type { CupEvent } from "../../contract/cup.js";
 import type { DecisionRecord } from "../../contract/events.js";
-import type { ManualObservation, ManualSignal } from "../../contract/manual-learning.js";
+import type { ManualEvidence, ManualObservation, ManualRuntime, ManualSignal } from "../../contract/manual-learning.js";
 import type { WorldObject, WorldView } from "../../contract/world.js";
+import { sameCameraRun } from "../../shared/manual-learning.js";
 import type { HomeCore } from "./core.js";
+
+/** The planned cup is still the plan's: left on the table and pending, or, for a carry, picked up by the performer after the decision
+ *  (the pick step then finishes on the in-hand fact). Scenario steps are not blocked by the performer moving first (user decision 11-28). */
+export function manualCupStillTarget(original: { target: string; episode: string; inspectOnly?: boolean }, cup: ManualRuntime["cup"] | undefined,
+  world: WorldView, targets: readonly string[]): boolean {
+  if (!cup || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target)) return false;
+  if (cup.left && (original.inspectOnly || cup.pending)) return true;
+  const held = world.objects.find(o => o.id === targets[0]);
+  return !original.inspectOnly && cup.sent && held?.facts.place?.certainty === "confirmed" && held.facts.place.value === "in_hand" &&
+    held.handling?.actor === "performer";
+}
 
 /** Changes of a confirmed cup fact enter the same learner as annotated footage. */
 export class ManualCupFeed {
@@ -37,8 +49,7 @@ export class ManualCupFeed {
     const ref = "live:" + this.core.epoch.boot;
     const carry = phone.cameraInput(ref,h.prior_carry_ms).evidence;
     const release = phone.cameraInput(ref,h.at_ms).evidence;
-    if (!carry || !release || carry.medium !== release.medium || carry.ref !== release.ref || carry.offsetMs >= release.offsetMs) return;
-    if (release.medium === "video" && (!phone.videoRun(release) || phone.videoRun(release) !== phone.videoRun(carry))) return;
+    if (!sameCameraRun(carry, release, e => phone.videoRun(e))) return;
     return h;
   }
   picturedOnSource(world:WorldView):boolean {
@@ -50,16 +61,15 @@ export class ManualCupFeed {
         pictured.drinking_ms<this.sourceStart || (pictured.action==="cup_reused" && !episode.left)) return false;
     const times=[pictured.drinking_ms,...(pictured.left_ms===null ? [] : [pictured.left_ms]),pictured.at];
     const phone=core.phone;
-    const run=phone?.videoRun();
-    if (!run || !core.manual!.canDispatchFrom(episode.episode,run) ||
-        (pictured.action==="cup_reused" && (!episode.leftEvidence || !core.manual!.canDispatchFrom(episode.leftEvidence,run)))) return false;
-    let previous=-Infinity;
-    return times.every(at=>{
-      const proof=phone?.cameraInput("live:"+core.epoch.boot,at).evidence;
-      if (!proof || proof.medium!=="video" || proof.ref!==this.source || phone?.videoRun(proof)!==run || proof.offsetMs<=previous) return false;
-      previous=proof.offsetMs;
-      return true;
-    });
+    if (!phone) return false;
+    // 근거 사진들이 이 장면의 같은 카메라 흐름(실시간 폰 기동 하나 또는 녹화 재생 한 번)에서 차례로 찍혔다
+    const proofs=times.map(at=>phone.cameraInput("live:"+core.epoch.boot,at).evidence);
+    const recordedRun=(e:ManualEvidence)=>phone.videoRun(e);
+    if (proofs[0]?.ref!==this.source || !proofs.every((proof,i)=>i===0 || sameCameraRun(proofs[i-1],proof,recordedRun))) return false;
+    // 실행해도 되는 관찰: 녹화면 지금 재생 실행의 관찰, 실시간이면 실시간 관찰(canDispatchFrom)
+    const run=phone.videoRun();
+    return core.manual!.canDispatchFrom(episode.episode,run) &&
+      (pictured.action!=="cup_reused" || (!!episode.leftEvidence && core.manual!.canDispatchFrom(episode.leftEvidence,run)));
   }
   event(e: CupEvent, world: WorldView): void {
     // A person returning to the table alone does not establish they needed the removed cup.
@@ -115,6 +125,13 @@ export class ManualCupFeed {
     const returning=previous?.left && previous.id===drinking && photo?.image_cup_motion!==undefined;
     if (drinking && !returning && drinkingAt !== undefined && this.facts.get("drinking") !== drinking) this.send("drinking", drinking, "resident", drinkingAt);
     this.facts.set("drinking", drinking ?? "");
+    // The scene model saw the resident back at the table after the remembered cup went into the sink.
+    const missing = photo?.cup_missing_on_return && photo.at_ms >= this.sourceStart && now - photo.at_ms <= period
+      ? String(photo.cleared_cup?.since_ms ?? photo.id) : null;
+    if (missing && this.facts.get("missing") !== missing) {
+      this.facts.set("missing", missing);
+      this.send("cup_missing_on_return", previous?.id ?? "cup", "resident", photo!.at_ms);
+    }
     const cup = manual.latest().runtime.cup;
     const model = cup && cups.find(o => o.id === followedId(world, cup.id));
     if (!cup || !model || (this.source && cup.scene !== this.source)) return;

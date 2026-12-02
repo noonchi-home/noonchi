@@ -24,7 +24,7 @@ const cupFar = det("cup", [130, 100, 20, 10]);
 const person = det("person", [150, 20, 120, 330], 0.9);
 const pass = (frameId: string, atMs: number, dets: Detection[]): CloserPass => ({ frameId, capturedAtMs: atMs, view: LOOK_VIEW, ...LOOK_SIZE, dets: dets.map((d) => ({ ...d, edge: false })) });
 const meta = (id: string, atMs: number): FrameMeta => { const { jpeg: _jpeg, sha256: _sha, ...m } = engineFrame(id, atMs); return m; };
-const said = (...obs: [string, string][]): SceneObservation => ({ scene: "k", observations: obs.map(([object_id, state]) => ({ object_id, state: state as never })), summary: "s" });
+const said = (...obs: [string, string][]): SceneObservation => ({ observations: obs.map(([object_id, state]) => ({ object_id, state: state as never }))});
 /** 그 사진 VLM 답: 감지(d1…)와 이은 VLM 물건(v1…, 물건은 VLM 답으로만 생긴다)과 사실. */
 const sceneOf = (dets: Detection[], ...obs: [string, string][]): SceneObservation => ({ ...said(...obs), objects: vlmObjects(dets, LOOK_SIZE, accepts) });
 /** 그 사진의 카메라·크기·폰 눈(카메라 자리)·감지(바닥 점): 이어진 VLM 물건은 감지 바닥 점 자리다. */

@@ -26,7 +26,7 @@ it("requires the model's exact original photos to have arrived in this playback"
           const current = all[f.index]!;
           const sceneInputs = [undefined, [all[0],current], [{...all[0],jpegSha:hash("wrong")}, current],
             [all[4],current], [current,all[0],current]][f.index];
-          const body = JSON.stringify({offsetMs:f.ptsMs,firstOffsetMs:0,scene:{},sceneInputs});
+          const body = JSON.stringify({offsetMs:f.ptsMs,firstOffsetMs:0,graph:{relations:[]},sceneInputs});
           writeFileSync(join(images, f.index + ".json"), body);
           writeFileSync(join(images, f.index + ".jpg"), f.jpeg);
           return {...current,index:f.index,height:f.height,width:f.width,scene:true,dataSha:hash(body)};

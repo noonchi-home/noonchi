@@ -29,7 +29,7 @@ const closer = (w: WorldState, looks: CloserPass[], idsFrom?: string, facts: [st
   const sent = looks.find((l) => l.frameId === sentId);
   if (!sent || !r.pending) return { changes: r.changes, ids: r.ids };
   const objects = sent.dets.flatMap((d, i) => (w.closerObject(d) ? [{ id: `v${i + 1}`, cls: d.label, box: { x: d.box[0] / 480, y: d.box[1] / 360, w: d.box[2] / 480, h: d.box[3] / 360 }, det: `d${i + 1}` }] : []));
-  const changes = w.applyCloserScene(sent.frameId, sent.capturedAtMs, { scene: "k", objects, observations: facts.map(([object_id, state]) => ({ object_id, state })), summary: "" }, r.ids, r.pending,
+  const changes = w.applyCloserScene(sent.frameId, sent.capturedAtMs, { objects, observations: facts.map(([object_id, state]) => ({ object_id, state }))}, r.ids, r.pending,
     { view: sent.view, width: sent.width, height: sent.height, crop: [0, 0, sent.width, sent.height] });
   return { changes: [...r.changes, ...changes], ids: r.ids };
 };
@@ -312,7 +312,7 @@ describe("같은 원본 프레임의 VLM 답: 전체 사진과 잘라 본 사진
     for (let i = 1; i <= 3; i++) ids = full(w, `e${i}`, i * 1000, dets).ids;
     return { w, ids };
   };
-  const scene = (...states: SceneState[]): SceneObservation => ({ scene: "k", observations: states.map((state) => ({ object_id: "d1", state })), summary: "" });
+  const scene = (...states: SceneState[]): SceneObservation => ({ observations: states.map((state) => ({ object_id: "d1", state }))});
   const crop = new Map([["d1", "cup_1"]]);
   const facts = (w: WorldState, nowMs = 3000) => w.view(nowMs).objects[0]!.facts;
 
@@ -362,13 +362,13 @@ describe("가까이 본 사진의 VLM 답(applyCloserScene)", () => {
     const w = ws();
     let ids = new Map<string, string>();
     for (let i = 1; i <= 3; i++) ids = full(w, `e${i}`, i * 1000, [cupIn, person]).ids;
-    w.applyScene("e3", 3000, { scene: "kitchen", observations: [{ object_id: "d1", state: "in_use" }, { object_id: "d2", state: "standing" }], summary: "s1" }, ids);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "in_use" }, { object_id: "d2", state: "standing" }]}, ids);
     return w;
   };
 
   it("그 사진에서 잡은 물건 id의 사실만 넣고, 장면 요약·답에 없는 면·지금만 맞는 사실은 그대로 둔다", () => {
     const w = seeded();
-    const changes = w.applyCloserScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "in_sink" }, { object_id: "d1", state: "empty" }, { object_id: "d2", state: "sitting" }], summary: "s2" },
+    const changes = w.applyCloserScene("e3", 3000, { observations: [{ object_id: "d1", state: "in_sink" }, { object_id: "d1", state: "empty" }, { object_id: "d2", state: "sitting" }]},
       new Map([["d1", "cup_1"]]));
     // 안 내용 짐작(한 장)은 변화 줄이 없다(내용물 갱신기, tests/world-contents.test.ts)
     expect(changes.map((c) => [c.kind, c.text])).toEqual([["state", "컵 cup_1 싱크대 안"]]);
@@ -376,13 +376,13 @@ describe("가까이 본 사진의 VLM 답(applyCloserScene)", () => {
     expect(v.objects[0]!.facts).toMatchObject({ place: { value: "in_sink" }, contents: { value: "empty" }, use: { value: "in_use" } });
     expect(v.person.facts.posture).toMatchObject({ value: "standing" });
     // 요약이 그대로 s1이라 같은 요약은 변화가 아니다
-    expect(w.applyScene("e4", 4000, { scene: "k", observations: [], summary: "s1" }, new Map()).filter((c) => c.kind === "vlm")).toEqual([]);
+    expect(w.applyScene("e4", 4000, { observations: []}, new Map()).filter((c) => c.kind === "vlm")).toEqual([]);
   });
 
   it("가까이 본 답이 면 값을 새로 넣거나 바꾸면 그 원본 사진의 촬영 시각(closer_ms)을 남긴다. 같은 값이 이어지는 동안 남고 다른 값이 들어오면 없어진다. 같은 값을 다시 본 것은 남기지 않는다", () => {
     const w = seeded();
     const ids = new Map([["d1", "cup_1"]]);
-    const said = (state: SceneState): SceneObservation => ({ scene: "k", observations: [{ object_id: "d1", state }], summary: "" });
+    const said = (state: SceneState): SceneObservation => ({ observations: [{ object_id: "d1", state }]});
     // 자리 면으로 본다(안 내용은 내용물 갱신기가 정한다, tests/world-contents.test.ts)
     const place = (nowMs: number) => w.view(nowMs).objects[0]!.facts.place;
     w.applyCloserScene("e3", 3000, said("in_sink"), ids);
@@ -402,7 +402,7 @@ describe("가까이 본 사진의 VLM 답(applyCloserScene)", () => {
   it("가까이 본 답이 면 값을 새로 넣거나 바꾼 횟수(closer_rev)는 지금 값의 출처와 따로 남는다: 전체 사진이 값을 바꿔 closer_ms가 없어져도 줄지 않고, 판단 기록 요약에도 실린다", () => {
     const w = seeded();
     const ids = new Map([["d1", "cup_1"]]);
-    const said = (state: SceneState): SceneObservation => ({ scene: "k", observations: [{ object_id: "d1", state }], summary: "" });
+    const said = (state: SceneState): SceneObservation => ({ observations: [{ object_id: "d1", state }]});
     const cup = (nowMs: number) => w.view(nowMs).objects[0]!;
     expect(cup(3000).closer_rev).toBeUndefined();
     w.applyCloserScene("e3", 3000, said("in_sink"), ids);
@@ -423,7 +423,7 @@ describe("가까이 본 사진의 VLM 답(applyCloserScene)", () => {
   });
 
   it("이미 있는 물건도 그 상자에 가림(not_visible)과 사실을 함께 답하면 답 순서와 상관없이 그 상자의 사실을 넣지 않는다", () => {
-    const hidden = (first: SceneState, second: SceneState): SceneObservation => ({ scene: "k", observations: [{ object_id: "d1", state: first }, { object_id: "d1", state: second }], summary: "" });
+    const hidden = (first: SceneState, second: SceneState): SceneObservation => ({ observations: [{ object_id: "d1", state: first }, { object_id: "d1", state: second }]});
     for (const scene of [hidden("not_visible", "in_sink"), hidden("in_sink", "not_visible")]) {
       const w = seeded();
       expect(w.applyCloserScene("e3", 3000, scene, new Map([["d1", "cup_1"]]))).toEqual([]);
@@ -436,18 +436,18 @@ describe("가까이 본 사진의 VLM 답(applyCloserScene)", () => {
   it("같은 원본 프레임에서 나온 답은 한 번만 넣고, 같은 촬영의 같은 값으로 확신을 올리지 않는다", () => {
     const w = seeded();
     const ids = new Map([["d1", "cup_1"]]);
-    w.applyScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "empty" }, { object_id: "d1", state: "in_use" }], summary: "s1" }, new Map([["d1", "cup_1"]]));
-    expect(w.applyCloserScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "empty" }, { object_id: "d1", state: "in_sink" }], summary: "x" }, ids)).toHaveLength(1);
-    expect(w.applyCloserScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "in_sink" }, { object_id: "d1", state: "has_contents" }], summary: "x" }, ids)).toEqual([]);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "empty" }, { object_id: "d1", state: "in_use" }]}, new Map([["d1", "cup_1"]]));
+    expect(w.applyCloserScene("e3", 3000, { observations: [{ object_id: "d1", state: "empty" }, { object_id: "d1", state: "in_sink" }]}, ids)).toHaveLength(1);
+    expect(w.applyCloserScene("e3", 3000, { observations: [{ object_id: "d1", state: "in_sink" }, { object_id: "d1", state: "has_contents" }]}, ids)).toEqual([]);
     expect(w.view(3000).objects[0]!.facts).toMatchObject({ contents: { value: "empty", certainty: "inferred" }, place: { value: "in_sink", certainty: "inferred" } });
-    w.applyCloserScene("e5", 5000, { scene: "k", observations: [{ object_id: "d1", state: "in_sink" }], summary: "x" }, ids);
+    w.applyCloserScene("e5", 5000, { observations: [{ object_id: "d1", state: "in_sink" }]}, ids);
     expect(w.view(5000).objects[0]!.facts.place).toMatchObject({ value: "in_sink", certainty: "confirmed" });
   });
 });
 
 describe("가까이 보기 새 물건은 VLM 물건으로만(잘라 본 YOLO 감지는 그 물건 자리만 고친다)", () => {
   const said = (objects: { det: string; cls?: string }[], ...obs: [string, SceneState][]): SceneObservation => ({
-    scene: "k", summary: "s", observations: obs.map(([object_id, state]) => ({ object_id, state })),
+    observations: obs.map(([object_id, state]) => ({ object_id, state })),
     objects: objects.map((o, i) => ({ id: `v${i + 1}`, cls: o.cls ?? "cup", box: { x: 230 / 480, y: 170 / 360, w: 20 / 480, h: 10 / 360 }, det: o.det })),
   });
   const holds = (w: WorldState, nowMs: number) => w.view(nowMs).objects.map((o) => [o.id, o.closer_hold, o.followed_by]);
@@ -538,7 +538,7 @@ describe("가까이 본 VLM 물건(applyCloserScene objects)", () => {
   const vbox = { x: 110 / 240, y: 80 / 180, w: 20 / 240, h: 10 / 180 };
   const look = (atMs: number) => ({ view: LOOK_VIEW, ...LOOK_SIZE, crop: R, capturedAtMs: atMs });
   const vscene = (facts: SceneState[] = [], det: string | null = null): SceneObservation => ({
-    scene: "k", summary: "A metallic/opaque cup sits on a surface",
+    
     objects: [{ id: "v1", cls: "cup", box: vbox, det }],
     observations: facts.map((state) => ({ object_id: "v1", state })),
   });

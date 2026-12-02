@@ -56,7 +56,7 @@ describe("토픽 표", () => {
   });
   it("사진 없이 같은 장면의 시청·식탁 근거를 운반하고 옛 답도 읽는다", () => {
     const schema = TOPICS["/perception/scene"].body;
-    const body = {kind:"scene", frame_id:"f", observed_ms:2000, scene:{scene:"living",summary:"",observations:[]}};
+    const body = {kind:"scene", frame_id:"f", observed_ms:2000, scene:{observations:[]}};
     expect(schema.safeParse(body).success).toBe(true);
     const household = {seats:"clear",people:[{id:null,attention:"unknown"}],dining_food:"yes"};
     expect(schema.safeParse({...body,scene:{...body.scene,household}}).success).toBe(true);
@@ -149,7 +149,7 @@ describe("낡은 메시지", () => {
 
 describe("인식·집 상태 토픽 모양(묶음 2)", () => {
   const ok = (t: TopicName, b: unknown) => TOPICS[t].body.safeParse(b).success;
-  const scene = { scene: "kitchen", observations: [{ object_id: "d1", state: SCENE_STATES[0] }], summary: "컵 하나" };
+  const scene = { observations: [{ object_id: "d1", state: SCENE_STATES[0] }], relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }] };
   const mask = { at: [1, 2, 3, 4], cols: 2, rows: 1, bits: "wA==" };
 
   const view = { origin: [0, 1.5, 0], orientation: [0, 0, 0, 1], theta: 0, projection: Array(16).fill(0) };

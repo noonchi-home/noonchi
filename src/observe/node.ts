@@ -50,6 +50,8 @@ export async function startPerceptionNode(o: { routes?: (node: BusNode) => void;
     waits.set(look, w);
   };
   node.on("/world/state", (b) => { latest = b.view; });
+  let photo: { at_ms: number; cleared_cup?: { since_ms: number; from_table: boolean } } | null = null;
+  node.on("/world/household_photo", (b) => { if (!photo || b.photo.at_ms >= photo.at_ms) photo = b.photo; });
   node.on("/world/closer", (b) => { finish(b.look, new Map(Object.entries(b.ids))); });
   const publish = (what: string, p: Promise<void>) => { p.catch((e: Error) => log(`[인식] ${what} 발행 실패: ${e.message}`)); };
   /** 입력은 낸 차례대로 하나씩, 실패하면 같은 봉투로 다시(src/bus/outbox.ts). */
@@ -69,6 +71,7 @@ export async function startPerceptionNode(o: { routes?: (node: BusNode) => void;
       return w.done.finally(() => waits.delete(look));
     },
     view: () => latest,
+    clearedCup: () => photo?.cleared_cup ?? null,
   };
   o.routes?.(node);
   await node.prepare();

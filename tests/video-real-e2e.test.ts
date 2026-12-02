@@ -2,6 +2,7 @@
 // 실제 폰 명령(글·종류·단계 차례)·명령 지움, 단계 끝(실행 기록)·피드백, 대시보드 계획 단계 상태, World State 컵 자리가 하나도 다르지 않다.
 // 다를 수 있는 것은 held(붙잡은 장면)와 시작 자세 fixed뿐이고(tests/video-mode-parity.test.ts 허용 갈래) 이 대본은 둘 다 쓰지 않는다.
 // 흐름은 tests/noonchi-e2e.test.ts 첫 시험과 같다(가짜 OpenAI 호환 서버·시험용 PAM 자리·대본 YOLO, 기본 집).
+import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,11 +53,11 @@ async function cupRun(query: string, videoDir: string) {
     reply: (body) => {
       const seen = top.reply(body);
       if (seen) return seen;
-      if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+      if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
       const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
       const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
       const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-      return JSON.stringify({ scene: "kitchen", observations: dets.map((d) => ({ object_id: d.id, state: d.class === "person" ? "eating" : cupPlace })), summary: "컵" });
+      return JSON.stringify({ relations: graphRelations(dets, (d) => d.class === "person" ? "eating" : cupPlace) });
     },
     respond: plannerRespond(CUP_SCRIPTS),
   });

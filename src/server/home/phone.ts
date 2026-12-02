@@ -187,6 +187,8 @@ export async function startPhone(core: HomeCore): Promise<void> {
     },
     onNavigationPose:p=>{ if(!core.closed) core.out.phone?.push("/phone/pose",p); },
     onEye: (eye) => {
+      // 폰 보정 기록은 「여기서 시작」·맞춤으로 변환이 있을 때의 눈만 쓴다(창가 고정 추정 눈은 아님)
+      core.lastEye = { eye, atMs: core.nowMs(), anchored: !!core.phone?.syncState().rigid };
       appNow.broadcast({ type: "eye", eye });
       plans.onEye([eye.position[0], eye.position[1]], eye.estimated === true);
       core.tracker?.onEye([eye.position[0], eye.position[1]], eye.estimated === true);

@@ -28,7 +28,7 @@ function goneAt(w: WorldState, from: number, to: number, view = LOOK_VIEW): numb
   return null;
 }
 const household = (people: number): SceneObservation => ({
-  scene: "living", summary: "", objects: [], observations: [],
+  objects: [], observations: [],
   household: { seats: "clear", dining_food: "unknown", people: Array.from({ length: people }, (_, i) => ({ id: `p${i + 1}`, attention: "elsewhere" as const })) },
 });
 const look = { view: LOOK_VIEW, ...LOOK_SIZE, eye: [0, 0] as [number, number], fresh: true, person_ids: [], dets: [] };

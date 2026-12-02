@@ -48,6 +48,8 @@ export interface Run {
   looks: number; lookAt: number; stepEnd: AbortController | null;
   /** 같은 행동 다시 계획 간격을 세려고 적은 시각(Job.at). */
   gapAt: number;
+  /** The performer already held the plan's cup when the steps before the pick ran (steps.ts performerTookCup). */
+  heldBeforePick?: true;
   /** First of two original interior images from the preceding inspection of this same cup episode. */
   inspectedFromMs?: number;
   /** 켜라고 한 가전과 지금 켜기 회차(추적을 풀어도 지우지 않는다. 다시 걸면 새 회차로 바뀐다). 읽기 전용 복사본이고 회차 값은 SafetyTracker의 #cycles만 바꾼다. */

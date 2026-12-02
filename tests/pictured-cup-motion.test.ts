@@ -75,3 +75,83 @@ it("a second sip requires the confirmed departure, an actual approach and the sa
     expect(model.observe(last,claim)).toBeNull();
   }
 });
+
+it("a return may cite a later photo that confirmed the same departure again",()=>{
+  const model=start();
+  expect(model.observe(frame(40,{people:0}),left)?.action).toBe("cup_left");
+  // The same departure confirmed again at 45 (same cup, table and sip).
+  expect(model.observe(frame(45,{people:0}),left)).toBeNull();
+  model.observe(frame(50,{people:0}),null);
+  model.observe(frame(60),null);
+  expect(model.observe(frame(70,{drinking:cup,supported:null}),{...reuse,left_ms:45,before_ms:45}))
+    .toMatchObject({action:"cup_reused",cup,at:70,left_ms:40,table});
+  // A cited time that neither confirmed this departure nor shows the cup alone on that table is refused.
+  const other=start();
+  other.observe(frame(40,{people:0}),left);
+  other.observe(frame(45,{people:0,supported:null}),null);
+  other.observe(frame(50,{people:0}),null);
+  other.observe(frame(60),null);
+  expect(other.observe(frame(70,{drinking:cup,supported:null}),{...reuse,left_ms:45,before_ms:45})).toBeNull();
+});
+
+it("a departure confirmed again after a new uninterrupted table view still counts as the cited departure",()=>{
+  const model=new PicturedCupMotion();
+  model.observe(frame(10,{drinking:cup,supported:null}),null);
+  model.observe(frame(20,{supported:null}),null);
+  model.observe(frame(30,{supported:{cup,table,picturedSince:20}}),null);
+  expect(model.observe(frame(40,{people:0,supported:{cup,table,picturedSince:20}}),left)?.action).toBe("cup_left");
+  // A new table view started at 44: the repeat cannot reuse the first corroboration, but confirms the same departure.
+  model.observe(frame(44,{people:0,supported:{cup,table,picturedSince:44}}),null);
+  expect(model.observe(frame(45,{people:0,supported:{cup,table,picturedSince:44}}),left)).toBeNull();
+  model.observe(frame(50,{people:0}),null);
+  model.observe(frame(60),null);
+  expect(model.observe(frame(70,{drinking:cup,supported:null}),{...reuse,left_ms:45,before_ms:45}))
+    .toMatchObject({action:"cup_reused",left_ms:40});
+});
+
+it("a return may cite a photo after the departure that shows the same cup alone on that table",()=>{
+  const cite=(extra:Partial<PicturedCupFrame>)=>{
+    const model=start();
+    expect(model.observe(frame(40,{people:0}),left)?.action).toBe("cup_left");
+    model.observe(frame(45,extra),null);
+    model.observe(frame(50,{people:0}),null);
+    model.observe(frame(60),null);
+    return model.observe(frame(70,{drinking:cup,supported:null}),{...reuse,left_ms:45,before_ms:50});
+  };
+  expect(cite({people:0})).toMatchObject({action:"cup_reused",left_ms:40});
+  expect(cite({people:1})).toBeNull();
+  expect(cite({people:0,supported:{cup,table:"other-table"}})).toBeNull();
+});
+
+it("돌아와 식탁에 남은 그 컵을 들면(그 사진에서 한 사람이 그 컵을 듦) 같은 컵 다시 씀이다. 다른 컵을 들거나 들지 않으면 아니다", () => {
+  const hold: CupMotionClaim = { ...reuse, action: "return_and_hold" };
+  for (const [held, expected] of [[cup, "cup_reused"], ["other", null], [null, null]] as const) {
+    const model = start();
+    model.observe(frame(40, { people: 0 }), left);
+    model.observe(frame(50, { people: 0 }), null);
+    model.observe(frame(60), null);
+    expect(model.observe(frame(70, { held, supported: null }), hold)?.action ?? null, String(held)).toBe(expected);
+  }
+});
+
+it("자리를 잰 컵: 식탁 옆 사진에서 자리가 아직 확정 전이어도, 뒤에 확정된 그 식탁 자리 사실이 그 사진부터 이어졌으면 떠남이다", () => {
+  for (const [since, expected] of [[20, "cup_left"], [25, null]] as const) {
+    const model = new PicturedCupMotion();
+    model.observe(frame(10, { drinking: cup, supported: null }), null);
+    model.observe(frame(20, { supported: null }), null);
+    model.observe(frame(30, { supported: { cup, table, placedSince: since } }), null);
+    expect(model.observe(frame(40, { people: 0, supported: { cup, table, placedSince: since } }), left)?.action ?? null, String(since)).toBe(expected);
+  }
+});
+
+it("지금 사진의 식탁 이어짐이 식탁 옆 사진부터면, 그 사이 걸어 나간 사진에서 아직 확정 전이어도 떠남이다", () => {
+  for (const [since, expected] of [[20, "cup_left"], [25, null]] as const) {
+    for (const key of ["picturedSince", "placedSince"] as const) {
+      const model = new PicturedCupMotion();
+      model.observe(frame(10, { drinking: cup, supported: null }), null);
+      model.observe(frame(20, { supported: null }), null);
+      model.observe(frame(30, { supported: null }), null);
+      expect(model.observe(frame(40, { people: 0, supported: { cup, table, [key]: since } }), left)?.action ?? null, `${key} ${since}`).toBe(expected);
+    }
+  }
+});
