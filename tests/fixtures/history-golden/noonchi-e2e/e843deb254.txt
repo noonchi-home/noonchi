@@ -17,9 +17,11 @@
 [집 상태] world VLM: 사람 → 의자: 앉아 있다
 [집 상태] world 사람 앉아 있음
 [집 상태] world 사람 의자 위
+[집 상태] world 사람 의자에 앉음
 [집 상태] world VLM: 사람 → 컵: 들고 있다 · 사람 → 컵: 입에 대고 있다
 [집 상태] world 사람 물건을 들고 있음
 [집 상태] world 사람 마시는 중
+[집 상태] world 컵 cup_1 입에 댐
 [집 상태] detection 사람 안 보임
 [집 상태] world VLM: 폰을 든 사람 → 컵: 들고 있다
 [집 상태] world 컵 cup_1 손에 있음
@@ -29,6 +31,7 @@
 [집 상태] world VLM: 사람 → 의자: 앉아 있다
 [집 상태] world 사람 앉아 있음
 [집 상태] world 사람 의자 위
+[집 상태] world 사람 의자에 앉음
 [집 상태] world VLM: 사람 → 그릇: 입에 대고 있다
 [집 상태] world 사람 먹는 중
 [집 상태] detection 사람 안 보임
@@ -38,6 +41,7 @@
 [집 상태] world VLM: 사람 → 의자: 앉아 있다
 [집 상태] world 사람 앉아 있음
 [집 상태] world 사람 의자 위
+[집 상태] world 사람 의자에 앉음
 [집 상태] world VLM: 사람 → 그릇: 입에 대고 있다
 [집 상태] world 사람 먹는 중
 [집 상태] detection 사람 안 보임

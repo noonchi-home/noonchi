@@ -10,9 +10,8 @@ const lists: PickLists = {
   states: ["drinking ongoing", "drinking done", "eating ongoing", "eating done", "watching_tv ongoing", "watching_tv done", "using_phone ongoing", "using_phone done", "using_laptop ongoing", "using_laptop done", "washing_dishes ongoing", "washing_dishes done"],
   triggers: [
     { name: "sat down", rule: "{person}{sitting_on}{…} starts" },
-    { name: "left seat", rule: "{person}{left_seat}{…} starts" },
+    { name: "left seat", rule: "{person}{<room>} ends and {person}{not_visible} starts" },
     { name: "lay down on sofa", rule: "{person}{lying_on}{sofa} starts" },
-    { name: "fall suspected", rule: "{person}{fallen_on}{floor} starts" },
     { name: "drinking started", rule: "" },
     { name: "drinking stopped", rule: "" },
   ],
@@ -57,12 +56,16 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain('{"class": "person", "attribute": "place", "from": "living", "to": "not_visible"}');
     expect(systemText(m)).toContain('"evidence": <근거 또는 null>}');
     expect(systemText(m)).toContain("사람이 보이고 무슨 활동인지 관찰로 분명하면 «unknown»이라고 하지 말고");
-    // 장면그래프: 사람 줄은 방만, 물건 줄은 상태와 방, 자세·마심은 관계 줄. 활동 이름이 없다, 내용물 모름은 비었다는 뜻이 아니다
+    // B 장면그래프(슬라이드 v7): 사람 줄은 방 또는 안 보임, 물건 줄은 내용물·비전 상태와 방, 자세·들기·입에 댐·놓인 곳은 관계 줄. 활동 이름이 없다
     expect(systemText(m)).toContain("사람 줄 {person}{방}");
-    expect(systemText(m)).toContain("물건 줄 {물건}{상태}{방}");
-    expect(systemText(m)).toContain("관계 줄 {person}{관계}{대상}");
+    expect(systemText(m)).toContain("사람이 안 보이면 {person}{not_visible}");
+    expect(systemText(m)).toContain("물건 줄 {물건}{값}{방}");
+    expect(systemText(m)).toContain("관계 줄 {주어}{관계}{대상}");
     expect(systemText(m)).toContain("sitting_on(그 위에 앉음)");
-    expect(systemText(m)).toContain("drinking_from(그것으로 마심)");
+    expect(systemText(m)).toContain("mouth_on(그 가장자리가 입술에 닿음)");
+    expect(systemText(m)).toContain("inside(그 안에 있음, 예: {cup_2}{inside}{sink})");
+    // 온톨로지에 없는 줄·답(자리 안 보임, 마심·따름 관계)은 설명하지 않는다
+    for (const gone of ["seat out of view", "seat_out_of_view", "left_seat", "drinking_from", "pouring_into", "fallen_on"]) expect(systemText(m)).not.toContain(gone);
     // 바꾸기 전 줄 모양(가구 위·싱크대 안·사람 자세 상태)은 설명하지 않는다
     for (const old of ["on_*", "in_sink", "at_*", "fall_suspected", "{person}{sitting}"]) expect(systemText(m)).not.toContain(old);
     expect(systemText(m)).toContain("contents_unknown(안쪽이 안 보여 내용물을 모름. 비었다는 뜻이 아니다)");
@@ -72,7 +75,6 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).not.toContain("drinking started ()");
     expect(systemText(m)).toContain("eating ongoing");
     expect(systemText(m)).toContain("  · sat down ({person}{sitting_on}{…} starts)");
-    expect(systemText(m)).toContain("그 줄이 없으면 «seat out of view»을 고르지 않는다");
     expect(systemText(m)).toContain("그 밖에는 «(새로)»가 붙은 줄에 나온 변화만 트리거로 고른다");
     expect(systemText(m)).not.toContain("clear cup");
   });
@@ -145,11 +147,10 @@ describe("트리거 고르기", () => {
     expect(await p.pick("21:04:10 사람이 말함: 「물 좀」", s(10), "idle")).toMatchObject({ result: { t: s(10), trigger: "asked for water" }, rejected: [] });
   });
 
-  it("자리 안 보임은 {person}{seat_out_of_view} 줄이 있을 때만 받는다", async () => {
-    const p = new TriggerPicker(fakeLlm([say("unknown", "seat out of view"), say("unknown", "seat out of view")]), lists);
-    expect(await p.pick("[ongoing] {person}{left_seat}{living} since 15:24:32 (3s)", s(0), "drinking ongoing"))
-      .toMatchObject({ result: { t: s(0), trigger: "none" }, rejected: ["«{person}{seat_out_of_view}» 줄이 없는데 고른 «seat out of view»"] });
-    expect((await p.pick("[ongoing] {person}{seat_out_of_view}{living} since 15:24:32 (3s)", s(2), "drinking ongoing")).result).toEqual({ t: s(2), trigger: "seat out of view" });
+  it("자리 안 보임(seat out of view)은 고를 수 있는 답이 아니다", async () => {
+    const p = new TriggerPicker(fakeLlm([say("unknown", "seat out of view")]), lists);
+    expect(await p.pick("[ongoing] {person}{not_visible} since 15:24:32 (3s)", s(0), "drinking ongoing"))
+      .toMatchObject({ result: { t: s(0), trigger: "none" }, rejected: ["목록에 없는 트리거: seat out of view"] });
   });
 
   it("목록 밖 답·JSON 아닌 답·LLM 실패는 상태 unknown, 트리거 none으로 바꾸고 까닭을 남긴다", async () => {
@@ -160,27 +161,23 @@ describe("트리거 고르기", () => {
     expect(await p.pick("", s(4), "idle")).toEqual({ result: { t: s(4), trigger: "none" }, raw: null, rejected: ["LLM 실패: 시간 초과"] });
   });
 
-  it("답이 run.ts까지 가서 상태를 맞추고, 자리 떠남으로 타이머를 켜고, 자리 안 보임으로 멈춘다", async () => {
+  it("답이 run.ts까지 가서 상태를 맞추고, 자리 떠남으로 타이머를 켠다", async () => {
     const fsm: UserFsm = { states: [
       { id: "watching_tv ongoing", timerSec: 10, next: [{ on: ["left seat"], action: "Start_Timer", to: "watching_tv ongoing" }, { on: ["Timeout"], action: "turn off tv", to: "watching_tv done" }] },
       { id: "watching_tv done", next: [] },
     ] };
     const r = new UserFsmRunner(fsm);
     const p = new TriggerPicker(fakeLlm([
-      say("watching_tv ongoing", "sat down", SAT), say("watching_tv ongoing", "none"), say("unknown", "left seat", LEFT), say("unknown", "seat out of view"), say("unknown", "none"),
+      say("watching_tv ongoing", "sat down", SAT), say("watching_tv ongoing", "none"), say("unknown", "left seat", LEFT),
     ]), lists);
-    const outOfView = "[ongoing] {person}{seat_out_of_view}{living} since 21:04:06 (0s)";
     const left = "21:04:04 end {person}{living}\n21:04:04 start {person}{not_visible}";
     const step = async (sec: number, text = sitting) => r.camera((await p.pick(text, s(sec), r.state)).result);
     await step(0);
     expect(await step(2)).toEqual([{ t: s(2), kind: "align", trigger: "align", from: "idle", to: "watching_tv ongoing" }]);
     expect(await step(4, left)).toEqual([{ t: s(4), kind: "timer_start", trigger: "left seat" }]);
-    expect(await step(6, outOfView)).toEqual([]);
-    // 0:06~0:16은 멈춰 있었으니 0:16에 다시 세면 남은 8초 → 0:24에 끝난다
-    expect(await step(16, outOfView)).toEqual([]);
-    expect(r.camera({ t: s(24), trigger: "none" })).toEqual([
-      { t: s(24), kind: "action", trigger: "Timeout", action: "turn off tv" },
-      { t: s(24), kind: "move", trigger: "Timeout", from: "watching_tv ongoing", to: "watching_tv done" },
+    expect(r.camera({ t: s(14), trigger: "none" })).toEqual([
+      { t: s(14), kind: "action", trigger: "Timeout", action: "turn off tv" },
+      { t: s(14), kind: "move", trigger: "Timeout", from: "watching_tv ongoing", to: "watching_tv done" },
     ]);
   });
 });
