@@ -209,13 +209,16 @@ export class Starter extends Part {
     let out: PlanResult | Promise<PlanResult>;
     try {
       const plan = () => this.o.planner(d, job.abort.signal);
+      // 자리 떠남 때 미리 만든 컵 치우기 계획이 있는 그 컵·회차의 판단이면 그 계획을 다시 낸다(계획 모드를 다시 부르지 않는다, manual-plan.ts take)
+      const manual = core.manualPlan.take(d, job.abort.signal, plan);
       // 사람이 떠난 목표와 같은 행동이면 미리 만든 계획을 이 판단으로 다시 검사해 쓴다(계획 모드를 다시 부르지 않는다, goal.ts take)
-      const ready = core.goal.take(d, job.abort.signal, plan);
+      const ready = manual ? null : core.goal.take(d, job.abort.signal, plan);
+      if (manual) this.o.trace?.link({ decision_id: d.id, attempt: attempt.key }, { goal_id: manual.prepared });
       if (ready) {
         job.prepared = { goal: ready.goal, seenSince: ready.seenSince, leftAt: ready.leftAt, meal: ready.meal };
         this.o.trace?.link({ decision_id: d.id, attempt: attempt.key }, { goal_id: ready.goal });
       }
-      out = ready ? ready.out : plan();
+      out = manual ? manual.out : ready ? ready.out : plan();
     } catch (e) {
       out = { ok: false, error: (e as Error).message };
     }

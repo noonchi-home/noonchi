@@ -55,6 +55,13 @@ export class Dock extends Part {
   private readonly reach = new StationReach();
   /** 바로 정리로 컵을 치운 계획이 끝난 뒤 식탁 관찰 자리로 돌아가는 기한(시계 ms). */
   private mealLookUntil = 0;
+  /** 끝난 뒤 돌아갈 자리로 가는 길에 오른(go) 계획의 판단 id. */
+  private departed: string | null = null;
+
+  /** 그 판단의 계획이 끝난 뒤 로봇이 돌아갈 자리로 가는 길에 올랐는가(그 자리를 떴다). */
+  leftAfter(decision: string): boolean {
+    return this.departed === decision;
+  }
 
   private context(now: number) {
     // 사용자 방은 한 사람만 보인 사진으로 쌓인 자취의 마지막 방(src/world/user-room.ts)
@@ -116,6 +123,7 @@ export class Dock extends Part {
       q.target = place;
       q.charging = destination.kind === "dock";
       q.phase = "go";
+      this.departed = q.decision;
     }
     const target = q.target;
     const near = q.charging ? DOCK.nearM : STATION_NEAR_M;

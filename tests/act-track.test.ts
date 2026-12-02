@@ -46,6 +46,7 @@ import { deviceRunner } from "../src/act/devices.js";
 import { det } from "./helpers/detectors.js";
 import { heardAtOf } from "./helpers/ws.js";
 import { see as vlmSee } from "./helpers/vlm-scene.js";
+import { TRACE_OUTPUT, TraceJournal } from "../src/record/index.js";
 
 const cooktop = (state: string[], history: WorldView["devices"][number]["history"] = []): WorldView["devices"][number] => ({ id: "induction_1", kind: "cooktop", label: "인덕션", status: state.join(" "), state: state as WorldView["devices"][number]["state"], active: false, changed_ms: 0, event_ms: null, started_ms: null, remaining_min: null, history });
 
@@ -3666,5 +3667,142 @@ describe("말 부탁 → 계획 모드(request_task, 묻기 답)", () => {
     await k.decide({ ...ask("pam-5", 5), atMs: 10_000 });
     await k.answer("plan:pam-5", "keep");
     expect(k.decisions().filter((d) => d.source === "speech")).toEqual([]);
+  });
+});
+
+// 사용자 결정 12-02 「4번」(기획서 #15·3.3·3.4): 자리 떠남 때 계획 모드를 한 번 불러 컵 치우기 계획 하나를 준비한다. 컵 안 확인 판단은 그 계획의 앞부분(가기 → 위에서 보기),
+// 컵 치우기 판단은 다시 짜지 않고 같은 계획을 쓴다: 확인한 로봇이 식탁에 그대로면 남은 단계(들기부터), 대기 자리로 가는 길이면 처음부터.
+// 쓰는 조건은 대상 관계 하나(같은 컵이 준비 때 면 위, 시연자 손의 컵은 이 계획의 손). 다시 씀·#20 취소면 버린다.
+describe("수동 컵: 자리 떠남 때 미리 만든 컵 치우기 계획", () => {
+  const manual = (id: string, seq: number, selection: "inspect_cup" | "carry_cup" | "ask_resident"): DecisionRecord => ({ ...decision, id, seq, prediction: null,
+    manualCup: { episode: "episode", policyVersion: 2, target: "cup_1", selection, ...(selection === "inspect_cup" ? { inspectOnly: true as const } : {}) } });
+  const ahead = manual("manual-prep", 0, "carry_cup");
+  const FULL = ["식탁으로 가기", TOP_TEXT.label("컵"), STEP_LABEL.pickCup, STEP_LABEL.goSink, STEP_LABEL.placeCup];
+  const onTable = () => world([cup("present", "on_table")]);
+  function prepSetup(w: () => WorldView, over: Parameters<typeof setup>[0] = {}) {
+    const planner = testPlanner(llm);
+    const calls: string[] = [];
+    let now = () => 0;
+    const journal = new TraceJournal("e", () => now(), () => {});
+    // 서버처럼 수동 컵 판단은 컵 안 보기 단계를 넣는다(src/server/home/act.ts planCtx)
+    const ctx = (d: DecisionRecord) => ({ ...planContext({ decision: d, world: w(), floor: smallFloor(), task: { ...taskOf("컵 치우기")!, topLook: true } }), topLook: true as const });
+    const s = setup({ w, trace: journal, ...over,
+      // 실제 계획 모드처럼 지연이 있다(가짜 OpenAI 서버 + 0.3초): 그동안 온 판단은 만드는 중인 호출을 기다린다
+      planner: async (d, signal) => { calls.push(d.id); await new Promise((r) => setTimeout(r, 300)); return planner.plan(ctx(d), signal); },
+      reuse: (d, plan, rename) => resubmit(plan, ctx(d), rename) });
+    now = () => s.clock.t;
+    const labels = () => s.plans.current()?.steps.map((x) => x.label);
+    const traced = () => journal.snapshot().rows.filter((r) => r.refs.goal_id === ahead.id).map((r) => r.output);
+    return { ...s, calls, labels, traced };
+  }
+
+  it("V3(#15): 자리 떠남 때 계획 모드를 한 번 부르고 폰에는 아무것도 보내지 않으며, TV 시청 판단의 컵 치우기는 다시 부르지 않고 그 계획을 처음부터 실행한다", async () => {
+    const s = prepSetup(onTable);
+    s.t.prepareManualCup(ahead, "t");
+    expect(s.traced()).toEqual([TRACE_OUTPUT.goal_planning]);
+    await s.t.idle();
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.commands()).toEqual([]);
+    expect(s.traced()).toEqual([TRACE_OUTPUT.goal_planning, TRACE_OUTPUT.goal_ready]);
+    await s.decide(manual("manual-carry", 2, "carry_cup"));
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.labels()).toEqual(FULL);
+    expect(s.plans.current()?.id).toBe("plan:manual-carry");
+    expect(s.last()).toMatchObject({ kind: "go", text: "식탁으로 이동해 주세요" });
+    expect(s.traced().at(-1)).toBe(TRACE_OUTPUT.goal_used);
+    s.t.stop();
+  });
+
+  it("V2(04): 만드는 중에 온 컵 안 확인 판단은 그 호출을 기다려 앞부분만 하고, 확인 중 온 컵 치우기 판단은 다시 짜지 않고 들기부터 잇는다", async () => {
+    const s = prepSetup(onTable);
+    s.t.prepareManualCup(ahead, "t");
+    await s.decide(manual("manual-inspect", 2, "inspect_cup"));
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.labels()).toEqual(FULL.slice(0, 2));
+    expect(s.plans.current()?.id).toBe("plan:manual-inspect");
+    await s.answer("plan:manual-inspect", "done");
+    await s.decide(manual("manual-carry", 3, "carry_cup"));
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.labels()).toEqual(FULL.slice(2));
+    expect(s.last()).toMatchObject({ kind: "pick", text: "컵을 들어 주세요" });
+    s.t.stop();
+  });
+
+  it("시연자가 확인 중 그 컵을 먼저 들면(04 performerHeld) 손에서 본 빔으로 확인을 마치고, 컵 치우기는 같은 계획의 남은 단계(들기부터)로 간다", async () => {
+    let w = onTable();
+    const s = prepSetup(() => w);
+    s.t.prepareManualCup(ahead, "t");
+    await s.decide(manual("manual-inspect", 2, "inspect_cup"));
+    await s.answer("plan:manual-inspect", "done");
+    s.clock.t += 2000;
+    const at = s.clock.t;
+    w = world([{ ...cup("present", "in_hand", at), surface: null, carried: true, handling: { actor: "performer", action: "carry", at_ms: at - 1200 },
+      facts: { place: { value: "in_hand", at_ms: at, since_ms: at - 1200, certainty: "confirmed" },
+        contents: { value: "empty", at_ms: at, since_ms: at - 1500, certainty: "confirmed", inside_ms: [at - 1500, at] } } }]);
+    s.t.onWorld();
+    s.t.onWorld();
+    expect(s.plans.current()).toMatchObject({ id: "plan:manual-inspect", status: "done" });
+    await s.decide(manual("manual-carry", 3, "carry_cup"));
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.labels()).toEqual(FULL.slice(2));
+    s.t.stop();
+  });
+
+  it("V3(08·09): 확인을 마치고 대기 자리로 가는 길에 오른 뒤 TV 시청 판단의 컵 치우기는 다시 부르지 않고 같은 계획을 처음부터 실행한다", async () => {
+    let w = onTable();
+    const s = prepSetup(() => w, { dock: () => [11, 0, 11], batteryLow: () => true });
+    s.t.prepareManualCup(ahead, "t");
+    await s.decide(manual("manual-inspect", 2, "inspect_cup"));
+    await s.answer("plan:manual-inspect", "done");
+    s.clock.t += 2000;
+    const at = s.clock.t;
+    w = world([{ ...cup("present", "on_table", at),
+      facts: { place: { value: "on_table", at_ms: at, since_ms: 0, certainty: "confirmed" },
+        contents: { value: "empty", at_ms: at, since_ms: at - 1500, certainty: "confirmed", inside_ms: [at - 1500, at] } } }]);
+    s.t.onWorld();
+    s.t.onWorld();
+    expect(s.plans.current()).toMatchObject({ id: "plan:manual-inspect", status: "done" });
+    s.clock.t += DOCK.lookMs;
+    s.t.onEye([7, 3]);
+    s.t.tick();
+    expect(s.t.machineFacts().dock).toBe("go");
+    await s.decide(manual("manual-carry", 3, "carry_cup"));
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.labels()).toEqual(FULL);
+    s.t.stop();
+  });
+
+  it("준비한 뒤 컵이 다른 면으로 옮겨졌으면 그 계획을 버리고 지금처럼 새로 짠다", async () => {
+    let w = onTable();
+    const s = prepSetup(() => w);
+    s.t.prepareManualCup(ahead, "t");
+    await s.t.idle();
+    w = world([{ ...cup("present", "on_table"), surface: "t2", surface_label: "탁자" }]);
+    await s.decide(manual("manual-carry", 2, "carry_cup"));
+    expect(s.calls).toEqual(["manual-prep", "manual-carry"]);
+    expect(s.traced()).toContain(TRACE_OUTPUT.goal_dropped);
+    s.t.stop();
+  });
+
+  it.each(["다시 씀 표시 풀림", "#20 취소(다시 씀)", "만드는 중 다시 씀"] as const)("사용자가 그 컵을 다시 쓰면 준비한 계획을 버리고, 그 뒤 판단은 버린 계획을 쓰지 않는다: %s", async (mode) => {
+    const s = prepSetup(onTable);
+    s.t.prepareManualCup(ahead, "t");
+    if (mode !== "만드는 중 다시 씀") await s.t.idle();
+    if (mode === "#20 취소(다시 씀)") s.t.cancelManualCup({ kind: "reuse", target: "cup_1" });
+    else s.t.dropManualCup();
+    await s.t.idle();
+    expect(s.traced().at(-1)).toBe(TRACE_OUTPUT.goal_dropped);
+    await s.decide(manual("manual-carry", 2, "carry_cup"));
+    expect(s.calls).toEqual(["manual-prep", "manual-carry"]);
+    s.t.stop();
+  });
+
+  it("남은 음료 묻기 판단은 준비한 계획을 쓰지 않고 지금처럼 판단 뒤에 만든다", async () => {
+    const s = prepSetup(onTable);
+    s.t.prepareManualCup(ahead, "t");
+    await s.t.idle();
+    await s.decide(manual("manual-ask", 2, "ask_resident"));
+    expect(s.calls).toEqual(["manual-prep", "manual-ask"]);
+    s.t.stop();
   });
 });

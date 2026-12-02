@@ -23,6 +23,8 @@ export function manualCupStillTarget(original: { target: string; episode: string
 export class ManualCupFeed {
   private readonly facts = new Map<string, string>();
   private submitted: string | null = null;
+  /** 컵 치우기 계획 준비를 부른 떠남 표시(회차·떠남 관찰). */
+  private prepared: string | null = null;
   private captureMs: number | null = null;
   private source: string | null = null;
   private sourceStart = -Infinity;
@@ -164,8 +166,36 @@ export class ManualCupFeed {
       this.facts.set("contents", mark);
     }
   }
+  /** 사용자 FSM이 자리 떠남 화살표를 탄 때(런타임 cup.prepare) 그 컵의 컵 치우기 계획을 실행 추적에 한 번 미리 만들게 하고, 표시가 풀리면(다시 씀) 버리게 한다
+   *  (사용자 결정 12-02, 기획서 #15·3.3·3.4). 판단 기록 모양은 dispatch의 컵 치우기와 같다. 로봇 FSM·폰은 그대로다. */
+  private prepare(world: WorldView): void {
+    const {core} = this;
+    const latest = core.manual!.latest();
+    const cup = latest.runtime.cup;
+    const mark = cup?.prepare ? JSON.stringify([cup.episode, cup.prepare]) : null;
+    if (mark === this.prepared) return;
+    if (!cup?.prepare) {
+      this.prepared = null;
+      core.tracker?.dropManualCup();
+      return;
+    }
+    const run = core.phone?.videoRun();
+    if (!(run ? latest.videoRun === run : latest.live) || !core.phone?.acceptsManualActions() || !core.manual!.canDispatchFrom(cup.prepare, run)) return;
+    const actual = world.objects.find(o => o.id === followedId(world, cup.id));
+    if (!actual?.surface || actual.facts.place?.value !== "on_table" || !core.goalFacts?.meal?.surfaces.includes(actual.surface)) return;
+    const digest = createHash("sha256").update(JSON.stringify([core.manual!.session, cup.episode, "prepare"])).digest("base64url");
+    const atMs = core.nowMs();
+    const record: DecisionRecord = {
+      id: "manual-" + digest, seq: latest.seq, atMs, textSent: latest.runtime.decision?.reason ?? "", finalTime: new Date(atMs).toISOString(),
+      status: "valid", prediction: null, action: "컵 치우기", tasks: ["컵 치우기"], world: decisionWorld(world), memoryVersion: latest.versions.fsm,
+      manualCup: { target: cup.id, episode: cup.episode, policyVersion: latest.versions.policy, selection: "carry_cup" },
+    };
+    this.prepared = mark;
+    core.tracker?.prepareManualCup(record, actual.surface);
+  }
   dispatch(world: WorldView): void {
     const {core} = this;
+    this.prepare(world);
     const latest = core.manual!.latest();
     const {cup, decision} = latest.runtime;
     const run = core.phone?.videoRun();
