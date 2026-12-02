@@ -282,6 +282,8 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
   });
   it.each([
     { actor:"resident", household:oneViewer },
+    // PPT #14 낱말장에는 「TV를 봄」 관계가 없다: 시청(toward_tv)은 시청 자리에 앉고 같은 사진의 TV가 켜짐일 때만이라, TV가 꺼진 사진의 사람은 elsewhere다(실제 01 34.8초)
+    { actor:"resident", household:{...oneViewer, people:[{id:"d2",attention:"elsewhere" as const}]} },
     { actor:"unknown", household:{...oneViewer, remote_off_tv:null} },
     { actor:"unknown", household:{...oneViewer, remote_off_tv:"d3"} },
     { actor:"unknown", household:{...oneViewer, people:[]} },

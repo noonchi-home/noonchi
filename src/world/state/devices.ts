@@ -117,7 +117,8 @@ export class DeviceSight extends Part {
     if (!m) return [];
     const household = scene.household;
     const viewer = household?.people.length === 1 ? household.people[0] : null;
-    const remoteTarget = viewer?.id && viewer.attention === "toward_tv" && ids.get(viewer.id) === PERSON
+    // 리모컨으로 끔은 읽기 층이 정한다(한 사람이 리모컨을 들고, 앞 사진에 켜짐, 이 사진에 꺼짐). 시청(toward_tv)은 TV가 켜진 사진에서만이라 여기서 묻지 않는다
+    const remoteTarget = viewer?.id && ids.get(viewer.id) === PERSON
       && [...ids.values()].filter(id => id === PERSON).length === 1 && this.core.crowdAt !== capturedAtMs ? household?.remote_off_tv : null;
     const stable: [string, Record<string, unknown>, Record<string, SightEvidence>, boolean][] = [];
     for (const [tmp, { cls, link, close }] of m.dets) {
