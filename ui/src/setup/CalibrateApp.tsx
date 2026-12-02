@@ -4,6 +4,7 @@
 // 구간: 좁은 방에서는 영상을 5초 구간(SEG_MS)으로 나눠 구간마다 다시 선다. 영상 아래 5초 칸마다 그 구간의 시작 자리(앞 구간 기록의 끝 점,
 // 첫 칸은 영상 시작 자리)와 점 수를 보이고, 앞 구간 기록이 없으면 「앞 구간 먼저」다. 칸을 고르고 「여기서 시작」하면 3·2·1을 센 뒤
 // 서버(POST …/<sha>/start)가 지금 폰 자세를 그 구간 시작 자리(src/shared/track-segment.ts)에 맞추고, 그 5초만 재생·기록한 뒤 멈추고 다음 칸을 고른다.
+// 영상 아래에는 대시보드와 같은 트윈에 지금 폰 눈을 그려(CalibrateTwin) 구간 시작 자리에서 제대로 움직이는지 본다.
 // 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -16,6 +17,8 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../c
 import { Slider } from "../components/ui/slider";
 import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
 import { api } from "../lib/api";
+import { useHealth } from "../lib/use-health";
+import { CalibrateTwin } from "./CalibrateTwin";
 
 type Start = NonNullable<CameraTrackVideo["start"]>;
 const TICK_MS = 250;
@@ -76,6 +79,7 @@ const START_TEXT: Record<NonNullable<CameraTrackStart["reason"]>, string> = {
 };
 
 export function CalibrateApp() {
+  const home = useHealth()?.home?.id ?? null;
   const video = useRef<HTMLVideoElement>(null);
   const run = useRef(newRun());
   const [videos, setVideos] = useState<CameraTrackVideo[]>([]);
@@ -310,6 +314,7 @@ export function CalibrateApp() {
           </button>
         </Item>)}
       </section>
+      {home && <CalibrateTwin home={home}/>}
     </div>
     <div className="flex flex-col gap-4">
       <section aria-label="영상 목록">
