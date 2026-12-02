@@ -31,11 +31,12 @@ export const UNKNOWN_STATE = "unknown";
 const DEFS = new Map(TRIGGER_DEFS.map((d) => [d.name, d]));
 const GENERATION: Generation = { temperature: 0, enable_thinking: false };
 const DAY_S = 86_400;
-/** 판단 글 줄 시각(그날의 초, 판단 글 시간대) → 그 초가 시작한 촬영 시각(ms). 판단한 사진 시각 t보다 늦을 수 없다. */
+/** 판단 글 줄 시각(그날의 초, 판단 글 시간대) → 그 초가 시작한 촬영 시각(ms). 사진 시각 t와 가장 가까운 날로 잇고, t보다 늦으면 t다
+ *  (줄 시각은 사진 뒤에 온 감지로 정해진 사실일 수 있다, 실제 04-4 33.6초). */
 function lineMs(sec: number, t: number, offsetMinutes: number): number {
   const local = t + offsetMinutes * 60_000;
-  const back = ((Math.floor(local / 1000) - sec) % DAY_S + DAY_S) % DAY_S;
-  return t - (local % 1000) - back * 1000;
+  const diff = ((sec - Math.floor(local / 1000)) % DAY_S + DAY_S + DAY_S / 2) % DAY_S - DAY_S / 2;
+  return Math.min(t, t - (local % 1000) + diff * 1000);
 }
 
 // 낮 지시문은 PAM 논문 판단 지시문(src/brain/pam/prompts/paper/predictor_fsm.txt)을 뼈대로 쓰고(역할·환경·입력·할 일·기억은 참고·
@@ -158,6 +159,8 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
 export class TriggerPicker {
   /** 직전 판단에서 다룬, 「(새로)」를 가릴 줄들. */
   private seen = new Set<string>();
+  /** 앞서 고른 카메라 Trigger의 시각: 뒤에 고른 변화는 이보다 이르지 않다(FSM이 사건을 고른 차례대로 받는다). */
+  private lastAt = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly llm: Pick<PamLlm, "complete">,
@@ -226,7 +229,9 @@ export class TriggerPicker {
     const evidence = change?.evidence;
     // 카메라 Trigger의 시각은 그 변화가 난 시각(판단 글 줄 시각)이다: 판단은 한 번에 하나라 변화가 적힌 사진보다 늦은 사진에서 고를 수 있고,
     // FSM 시각(타이머 시작 · Timeout · Stop_Timer 차례)은 변화가 난 시각으로 센다. 판단 글 시간대를 모르면 사진 시각이다
-    const at = change && this.o.offsetMinutes !== undefined ? lineMs(change.sec, t, this.o.offsetMinutes) : t;
+    // 남아 있던 옛 변화를 뒤 판단에서 골랐으면(실제 04-4 34.7초에 고른 29.6초 줄) 앞서 고른 변화 시각이다
+    const at = change && this.o.offsetMinutes !== undefined ? Math.min(t, Math.max(this.lastAt, lineMs(change.sec, t, this.o.offsetMinutes))) : t;
+    if (trigger !== NOTHING) this.lastAt = Math.max(this.lastAt, at);
     return { result: { t: at, trigger, ...(evidence ? { evidence } : {}), ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
   }
 }
