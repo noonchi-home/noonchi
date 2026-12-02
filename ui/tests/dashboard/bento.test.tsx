@@ -56,18 +56,18 @@ describe("장면 중심 대시보드", () => {
     expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);
   });
 
-  it.each([[1440, 900], [1366, 768]])("%d×%d: 가로 영상이 들어와도 트윈이 왼쪽 열에서 더 큰 칸이다", (width, height) => {
+  it.each([[1440, 900], [1366, 768]])("%d×%d: 가로 영상이 들어와도 트윈이 왼쪽 열에서 Vision보다 작지 않다", (width, height) => {
     size(width, height);
     render(<DashboardScreen {...scene({ phone: { kind: "image", src: "/eye.jpg", width: 2400, height: 1080 } })} />);
     const phone = box("Vision"), twin = box("Digital Twin");
     expect(phone.h).toBeLessThanOrEqual(Math.round((phone.w * 1080) / 2400));
-    expect(twin.h).toBeGreaterThan(phone.h);
+    expect(twin.h).toBeGreaterThanOrEqual(phone.h);
     expect(twin.y).toBe(phone.y + phone.h + 16);
     expect(twin.y + twin.h).toBe(height - 16);
   });
 
   it.each([[1280, 720], [1440, 900], [1920, 1080]])(
-    "%d×%d: 왼쪽 열에 Vision 위·큰 트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",
+    "%d×%d: 왼쪽 열에 Vision 위·Vision보다 작지 않은 트윈 아래, 오른쪽에 Agent Trace를 화면 높이 전체로 두고 다음 단계에서도 칸·미디어를 유지한다",
     (width, height) => {
       size(width, height);
       const mounted = render(<DashboardScreen {...scene()} />);
@@ -75,7 +75,8 @@ describe("장면 중심 대시보드", () => {
       expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(names);
       expect([twin.x, twin.w]).toEqual([phone.x, phone.w]);
       expect(twin.y).toBe(phone.y + phone.h + 16);
-      expect(twin.h / (twin.h + phone.h)).toBeGreaterThanOrEqual(0.6);
+      expect(twin.h).toBeGreaterThanOrEqual(phone.h);
+      expect(phone.h).toBe(Math.min(Math.round((phone.w * 9) / 16), Math.floor((height - 48) / 2)));
       expect(phone.w / (phone.w + trace.w)).toBeCloseTo(0.62, 2);
       expect(trace.x).toBe(phone.x + phone.w + 16);
       expect(trace.y).toBe(phone.y);
@@ -89,11 +90,11 @@ describe("장면 중심 대시보드", () => {
     },
   );
 
-  it("1920×1080에서 트윈이 Vision보다 넓은 면적을 쓴다", () => {
+  it("1920×1080에서 Vision과 트윈이 같은 높이다", () => {
     size(1920, 1080);
     render(<DashboardScreen {...scene()} />);
     expect(names.map(box)).toEqual([
-      { x: 16, y: 16, w: 1161, h: 412 }, { x: 16, y: 444, w: 1161, h: 620 }, { x: 1193, y: 16, w: 711, h: 1048 },
+      { x: 16, y: 16, w: 1161, h: 516 }, { x: 16, y: 548, w: 1161, h: 516 }, { x: 1193, y: 16, w: 711, h: 1048 },
     ]);
   });
 
@@ -105,7 +106,7 @@ describe("장면 중심 대시보드", () => {
       const before = box("Vision");
       mounted.rerender(<DashboardScreen {...scene({ phone: { kind: "image", src: "/sample.png", width: fw, height: fh } })} />);
       expect(box("Vision")).toEqual(before);
-      expect(box("Digital Twin").h).toBeGreaterThan(before.h);
+      expect(box("Digital Twin").h).toBeGreaterThanOrEqual(before.h);
     },
   );
 

@@ -71,3 +71,22 @@ export function observedTvResults(events: readonly StoredNodeDelivery[]) {
   }
   return results;
 }
+
+/** 보이는 시점의 마지막 가전 전달(명령 또는 전원 변화)의 TV 결과. 같은 전원 변화를 world·brain·goal이 따로 받아도
+ *  그 변화의 결과다(결과는 첫 전달에 붙는다). 마지막 전달이 새 명령이거나 결과가 없는 변화면 없다. */
+export function latestTvResult(events: readonly StoredNodeDelivery[]): { device: string; power: Power; elapsedMs: number } | undefined {
+  let last: StoredNodeDelivery | undefined;
+  for (let i = events.length - 1; i >= 0 && !last; i--) {
+    const e = events[i]!;
+    if (e.topic === "/device/command" || (e.topic === "/device/changes" && !!e.power)) last = e;
+  }
+  if (!last?.device_id || last.topic !== "/device/changes") return;
+  const results = observedTvResults(events);
+  const same = (e: StoredNodeDelivery) => e.topic === "/device/changes" && e.session === last.session &&
+    e.device_id === last.device_id && e.power === last.power && e.observed_ms === last.observed_ms &&
+    e.recording?.ref === last.recording?.ref && e.recording?.offsetMs === last.recording?.offsetMs;
+  for (const e of events) {
+    const result = same(e) ? results.get(e.id) : undefined;
+    if (result) return { device: last.device_id, ...result };
+  }
+}

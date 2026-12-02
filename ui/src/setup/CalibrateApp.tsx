@@ -1,0 +1,202 @@
+// 폰 보정 화면(/calibrate/): 실제 폰을 들고 영상을 찍은 자리에 서서 PC 영상의 카메라 움직임을 따라 하는 동안,
+// 재생 중 250ms마다 영상 시각을 서버(POST /api/phone/camera-track/<sha>)로 보내 그때 폰 눈을 그 영상의 카메라 길로 남긴다.
+// 「멈춤」은 멈춘 시각을 한 번 보낸다. 「시작」과 막대 이동마다 새 기록(run)이라 서버가 그 기록이 덮은 구간의 예전 점을 지운다.
+// 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CameraTrackPhone, CameraTrackRecord, CameraTrackVideo } from "../../../src/contract/camera-track.ts";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Item, ItemActions, ItemContent, ItemTitle } from "../components/ui/item";
+import { Slider } from "../components/ui/slider";
+import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
+import { api } from "../lib/api";
+
+type Start = NonNullable<CameraTrackVideo["start"]>;
+const TICK_MS = 250;
+const POLL_MS = 1000;
+
+let runs = 0;
+/** 기록 한 번의 이름: 「시작」·막대 이동마다 새로. */
+const newRun = () => `${Date.now().toString(36)}-${++runs}`;
+
+/** 초 → 「m:ss.s」. */
+function clock(seconds: number): string {
+  const d = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * 10));
+  return `${Math.floor(d / 600)}:${((d % 600) / 10).toFixed(1).padStart(4, "0")}`;
+}
+
+/** 서버 시작 자리가 그 영상의 시작 자리와 같은가(1cm·0.5° 안). */
+function sameStart(a: Start | null, b: Start | null): boolean {
+  if (!a || !b) return false;
+  const turn = Math.abs((((a.yaw_deg - b.yaw_deg) % 360) + 540) % 360 - 180);
+  return Math.abs(a.position[0] - b.position[0]) <= 0.01 && Math.abs(a.position[1] - b.position[1]) <= 0.01 && turn <= 0.5;
+}
+
+const RECORD_TEXT: Record<NonNullable<CameraTrackRecord["reason"]>, string> = {
+  no_eye: "폰 눈 없음", stale_eye: "폰 눈 없음", not_started: "여기서 시작 전",
+};
+
+export function CalibrateApp() {
+  const video = useRef<HTMLVideoElement>(null);
+  const run = useRef(newRun());
+  const [videos, setVideos] = useState<CameraTrackVideo[]>([]);
+  const [phone, setPhone] = useState<CameraTrackPhone | null>(null);
+  const [sha, setSha] = useState<string | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Start | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [last, setLast] = useState<CameraTrackRecord | null>(null);
+  const chosen = videos.find((v) => v.sha === sha) ?? null;
+  const start = chosen?.start ?? null;
+
+  // 영상 목록·폰 상태: 1초마다
+  useEffect(() => {
+    let live = true;
+    const read = () => void api<{ videos: CameraTrackVideo[]; phone: CameraTrackPhone }>("/api/phone/camera-track").then((r) => {
+      if (!live || !r.ok || !r.json) return;
+      setVideos(r.json.videos);
+      setPhone(r.json.phone);
+      setSha((now) => now ?? r.json!.videos[0]?.sha ?? null);
+    }).catch(() => {});
+    read();
+    const timer = setInterval(read, POLL_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, []);
+
+  useEffect(() => {
+    void api<{ start: Start | null }>("/api/phone/start-pose").then((r) => {
+      const s = r.ok ? r.json?.start : null;
+      setSaved(s ? { position: [s.position[0], s.position[1]], yaw_deg: s.yaw_deg } : null);
+    }).catch(() => {});
+  }, []);
+
+  // 고른 영상의 시작 자리 이름
+  const startKey = start ? `${start.position[0]},${start.position[1]},${start.yaw_deg}` : "";
+  useEffect(() => {
+    setLabel(null);
+    if (!start) return;
+    let live = true;
+    void api<{ start: { label: string } | null }>("/api/phone/start-pose/preview", { position: start.position, yaw_deg: start.yaw_deg }).then((r) => {
+      if (live && r.ok && r.json?.start) setLabel(r.json.start.label);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [startKey]);
+
+  const nowMs = () => Math.round((video.current?.currentTime ?? 0) * 1000);
+  const send = useCallback((ms: number) => {
+    if (!sha) return;
+    const at = sha;
+    void api<CameraTrackRecord>(`/api/phone/camera-track/${at}`, { ms, run: run.current }).then((r) => {
+      if (!r.ok || !r.json) return;
+      const result = r.json;
+      setLast(result);
+      setVideos((all) => all.map((v) => (v.sha === at ? { ...v, points: result.points } : v)));
+    }).catch(() => {});
+  }, [sha]);
+
+  // 재생 중 250ms마다 영상 시각
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => {
+      setTime(video.current?.currentTime ?? 0);
+      send(nowMs());
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [playing, send]);
+
+  const play = () => {
+    const el = video.current;
+    if (!el) return;
+    run.current = newRun();
+    void Promise.resolve(el.play()).catch(() => {});
+    setPlaying(true);
+  };
+  const stop = () => {
+    video.current?.pause();
+    setPlaying(false);
+    setTime(video.current?.currentTime ?? 0);
+    send(nowMs());
+  };
+  const seek = (value: number | readonly number[]) => {
+    const ms = Array.isArray(value) ? value[0]! : (value as number);
+    if (video.current) video.current.currentTime = ms / 1000;
+    setTime(ms / 1000);
+    run.current = newRun();
+  };
+  const choose = (next: string) => {
+    if (next === sha) return;
+    if (playing) { video.current?.pause(); setPlaying(false); }
+    setSha(next);
+    setLast(null);
+    setTime(0);
+  };
+  const putStart = () => {
+    if (!start) return;
+    void api<{ start: Start | null }>("/api/phone/start-pose", { position: start.position, yaw_deg: start.yaw_deg }).then((r) => {
+      const s = r.ok ? r.json?.start : null;
+      if (s) setSaved({ position: [s.position[0], s.position[1]], yaw_deg: s.yaw_deg });
+    }).catch(() => {});
+  };
+
+  return <main className="grid min-h-screen grid-cols-[minmax(0,1fr)_376px] items-start gap-6 p-6">
+    <div className="flex min-w-0 flex-col gap-4">
+      <video ref={video} src={sha ? `/api/manual-learning/video/${sha}.mp4` : undefined} className="aspect-video w-full" playsInline preload="metadata"
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)} onTimeUpdate={(e) => { if (!playing) setTime(e.currentTarget.currentTime); }}
+        onEnded={() => { if (playing) stop(); }}/>
+      <div className="flex items-center gap-4">
+        {playing ? <Button onClick={stop}>멈춤</Button> : <Button onClick={play} disabled={!sha}>시작</Button>}
+        <span>{clock(time)} / {clock(duration)}</span>
+        <Slider className="flex-1" min={0} max={Math.max(1, Math.round(duration * 1000))} step={100} value={Math.round(time * 1000)} onValueChange={seek} aria-label="영상 시각"/>
+      </div>
+    </div>
+    <div className="flex flex-col gap-4">
+      <section aria-label="영상 목록">
+        <Card>
+          <CardHeader><CardTitle>영상</CardTitle></CardHeader>
+          <CardContent className="flex flex-col gap-1">
+            {videos.map((v) => <Item key={v.sha} asChild size="sm" variant={v.sha === sha ? "muted" : "default"}>
+              <button type="button" aria-pressed={v.sha === sha} onClick={() => choose(v.sha)}>
+                <ItemContent><ItemTitle>{v.title}</ItemTitle></ItemContent>
+                <ItemActions>점 {v.points}</ItemActions>
+              </button>
+            </Item>)}
+          </CardContent>
+        </Card>
+      </section>
+      <section aria-label="시작 자리">
+        <Card>
+          <CardHeader><CardTitle>시작 자리</CardTitle></CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <CardDescription>{start ? (label ? `${label} · ${Math.round(start.yaw_deg)}°` : "") : "시작 자리 없음"}</CardDescription>
+            <div className="flex items-center gap-3">
+              <Button variant="outline" onClick={putStart} disabled={!start}>이 영상 시작 자리 넣기</Button>
+              {sameStart(saved, start) && <span>넣음</span>}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+      <section aria-label="폰">
+        <Card>
+          <CardHeader><CardTitle>폰</CardTitle></CardHeader>
+          <CardContent className="flex flex-col items-start gap-2">
+            <Status variant={phone?.connected ? "success" : "warning"}><StatusIndicator/><StatusLabel>{phone?.connected ? "연결됨" : "연결 안 됨"}</StatusLabel></Status>
+            <Status variant={phone?.started ? "success" : "warning"}><StatusIndicator/><StatusLabel>{phone?.started ? "여기서 시작 완료" : "여기서 시작 전"}</StatusLabel></Status>
+          </CardContent>
+        </Card>
+      </section>
+      <section aria-label="기록">
+        <Card>
+          <CardHeader><CardTitle>기록</CardTitle></CardHeader>
+          <CardContent className="flex flex-col items-start gap-2">
+            <span>점 {chosen?.points ?? 0}</span>
+            {last && (last.recorded
+              ? <Status variant="success"><StatusIndicator live/><StatusLabel>기록 중</StatusLabel></Status>
+              : <Status variant="warning"><StatusIndicator/><StatusLabel>{RECORD_TEXT[last.reason ?? "no_eye"]}</StatusLabel></Status>)}
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  </main>;
+}

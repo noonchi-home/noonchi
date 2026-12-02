@@ -4,7 +4,9 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
 import { recentSessionTraceRows, recordedTraceAt } from "./session-trace";
 import { api } from "../lib/api";
-import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
+import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, lastWhere, observedPersonState, personChange, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
+import { sceneGraphRows } from "./scene-graph";
+import { runningDecision } from "./monitor-view";
 import { recordedEntities } from "./recorded-entities";
 import { recordedPhoneCommand } from "./recorded-phone-command";
 import { archivedNodAge, phoneAcknowledgements } from "./phone-acknowledgements";
@@ -91,6 +93,15 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     }
     return starts;
   },[points]);
+  /** 클립마다 순번 범위: 녹화 재생의 사용자 상태는 이 범위의 같은 영상 관찰만 본다. */
+  const clipRanges=useMemo(()=>{
+    const ranges=new Map<string,{from:number;to:number}>();
+    for (const p of points) if (p.segment) {
+      const r=ranges.get(p.segment);
+      ranges.set(p.segment,r ? {from:Math.min(r.from,p.seq),to:Math.max(r.to,p.seq)} : {from:p.seq,to:p.seq});
+    }
+    return ranges;
+  },[points]);
   useEffect(() => {
     if (!exportClock || !latest || !first?.playback) return;
     const inspect=(e:Event) => {
@@ -104,14 +115,23 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const entries=point.archiveStartSeq===undefined ? latest.entries : latest.entries.filter(row=>row.seq>=point.archiveStartSeq!);
         const space=recordedEntities({entries,session:latest.session,seq:history.seq},visible,point.playback,through,television);
         const rows=recordedTraceAt(traceHistory,point,clipStarts.get(point.segment??"")??0);
-        const trace=recentSessionTraceRows(rows).map(row=>[row.id,row.rev]);
-        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,archivedNodAge(acknowledgements[index], ms)]);
+        // 화면과 같은 판단 대상으로 거른 Agent Trace, 근거 사진 시각의 사용자 상태(ManualSessionPane)
+        const known=entries.filter(row=>row.seq<=history.seq);
+        const decision=known.at(-1)?.runtime.decision;
+        const running=runningDecision(known,lastWhere(visible,e=>e.robot_state!==undefined)?.robot_state);
+        const trace=recentSessionTraceRows(rows,[running?.target,decision?.target]).map(row=>[row.id,row.rev]);
+        const range=clipRanges.get(point.segment??"");
+        const person=point.playback && range ? observedPersonState(latest.entries,point.playback,range) : undefined;
+        // 장면 그래프 카드(받은 장면 답)와 트리거 줄도 화면처럼 센다(ManualSessionPane)
+        const scene=sceneGraphRows(through);
+        const change=point.playback && range && person!==undefined ? personChange(latest.entries,point.playback,range) : personChange(known);
+        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,scene,change,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }
     };
     window.addEventListener("noonchi-archive-updates",inspect);
     return () => window.removeEventListener("noonchi-archive-updates",inspect);
-  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts]);
+  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts,clipRanges]);
   useEffect(() => {
     if (film === null || !session || !first?.segment || pinned) return;
     setTake({ session, film, segment: first.segment });
@@ -214,5 +234,9 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     phoneAcknowledgement: acknowledgements[index]?.id,
     archivedNodAge: exportClock ? archivedNodAge(acknowledgements[index], frameMs) : undefined,
     exportTime:exportClock ? frameMs : undefined,
+    /** 지금 영상 0초의 캡처 시각(ms). 영상 밖이면 undefined. */
+    clipStartMs: clipStarts.get(point.segment ?? ""),
+    /** 지금 클립의 순번 범위. 영상 밖이면 undefined. */
+    clipRange: clipRanges.get(point.segment ?? ""),
     seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
 }

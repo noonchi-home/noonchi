@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { Button } from "../components/ui/button";
 import { Item, ItemTitle } from "../components/ui/item";
-import { Status } from "../components/ui/status";
-import { busGroups, busMessage, recentBusActivity } from "./bus-activity";
+import { busMessage, recentBusActivity } from "./bus-activity";
 import { MonitorMascot } from "./MonitorMascot";
 import { WORDS } from "./words";
 
@@ -26,34 +25,22 @@ export function StatePair({ person, robot, onOpen }: {
   </Item>;
 }
 
+/** Node Bus: 지금까지 받은 가장 최근 전달 한 줄(「보낸 노드 → 받은 노드 · 메시지 · 걸린 시간」). 카드 크기는 고정이다(2026-12-01 사용자 결정). */
 export function NodeBus({ events, verification }: { events: readonly StoredNodeDelivery[]; verification?:string }) {
-  const recent = recentBusActivity(events);
-  const current = recent.at(-1);
+  const current = recentBusActivity(events).at(-1);
   const transitMs = current && current.received_ms - current.issued_ms;
+  const transit = transitMs !== undefined && Number.isFinite(transitMs) && transitMs >= 0 &&
+    (transitMs === 0 ? W.sameStamp : (transitMs / 1000).toLocaleString("ko-KR", {maximumFractionDigits: 3}) + "초");
   return <Item asChild variant="monitor" aria-label={W.bus} className="monitor-node-bus">
     <section>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <h2>{W.bus}</h2>
-        {transitMs !== undefined && Number.isFinite(transitMs) && transitMs >= 0 &&
-          <small>{W.lastTransit} {transitMs === 0 ? W.sameStamp : (transitMs / 1000).toLocaleString("ko-KR", {maximumFractionDigits: 3}) + "초"}</small>}
+        {verification && <small data-bus-footer>{verification}</small>}
       </div>
-      <div className="monitor-bus-groups">{busGroups.map(group => <div key={group.name}
-        role="group" aria-label={W.groups[group.name]} data-bus-group={group.name}>
-        <h3>{W.groups[group.name]}</h3>
-        {group.nodes.map(node => {
-          const incoming = recent.filter(event => event.to === node);
-          return <Status key={node} role="group" aria-label={node} data-bus-node={node} data-bus-recipient={node}
-            size="node" variant={node === current?.from || node === current?.to ? "delivery" : "default"}>
-            {incoming.length ? <ol>{incoming.map(event => <li key={event.id} data-delivery-id={event.id}
-              aria-current={event === current ? "true" : undefined}>
-              <span data-bus-route={event === current ? "" : undefined}>{event.from} → {node}</span>
-              <span className="monitor-bus-message" data-bus-message={event === current ? "" : undefined}>{busMessage(event, events)}</span>
-            </li>)}</ol> : node}
-          </Status>;
-        })}
-      </div>)}</div>
-      {!current && <p data-bus-message>{W.noDelivery}</p>}
-      {verification && <p>{verification}</p>}
+      <p data-bus-line>{current ? <>
+        <span data-bus-route>{current.from} → {current.to}</span> · <span data-bus-message>{busMessage(current, events)}</span>
+        {transit && <> · <span data-bus-transit>{transit}</span></>}
+      </> : W.noDelivery}</p>
     </section>
   </Item>;
 }

@@ -1,18 +1,90 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { CONE, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, toScreen, wholeOf, wideCamera } from "./camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
 import { evidenceSurface, type HomeIndex } from "./home";
 import type { SessionController } from "./ManualSessionPane";
 import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
+import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
+import { cloidNow, filmAt } from "./cloid-track";
+import type { CameraTrack } from "../../../src/contract/camera-track.ts";
+import { lineLayers } from "./marks";
+import { api } from "../lib/api";
 
 export interface RecordedLayout {
   home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
   source?: string;
+  /** 클로이드 걷기 길(cloid-walk.ts). 없으면 클로이드는 시작 자리에만 있다. */
+  way?: CloidWay | null;
+}
+
+type Start = { position: [number, number]; yaw_deg: number };
+/** 그 실행의 시작 자리(GET /api/phone/start-pose). 없거나 받지 못하면 null. */
+function useStartPose(): Start | null {
+  const [start, setStart] = useState<Start | null>(null);
+  useEffect(() => {
+    let live = true;
+    void api<{ start: Start | null }>("/api/phone/start-pose").then((r) => {
+      const s = r.ok ? r.json?.start : null;
+      if (live && s) setStart({ position: [s.position[0], s.position[1]], yaw_deg: s.yaw_deg });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return start;
+}
+
+/** 그 영상의 카메라 길(폰 보정 기록, GET /api/phone/camera-track/<sha>). 없거나(track null) 받지 못하면 null. */
+function useCameraTrack(sha: string | null): CameraTrack | null {
+  const [got, setGot] = useState<{ sha: string; track: CameraTrack | null } | null>(null);
+  useEffect(() => {
+    if (!sha) return;
+    let live = true;
+    void api<{ track: CameraTrack | null }>(`/api/phone/camera-track/${sha}`).then((r) => {
+      if (live) setGot({ sha, track: r.ok ? r.json?.track ?? null : null });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [sha]);
+  return got && got.sha === sha ? got.track : null;
+}
+
+/** 트윈이 맞출 클로이드 자리: 서 있으면 눈과 보는 방향 원뿔 끝, 걷는 중이면 그 이동 길의 처음과 끝(걷는 동안 보기가 흔들리지 않는다). 높이는 눈 높이. */
+export function cloidSpots(cloid: CloidAt | null): RecordedLocation[] {
+  if (!cloid) return [];
+  const { position, yaw_deg, height_m } = cloid.eye;
+  const a = (yaw_deg * Math.PI) / 180;
+  const ends: [number, number][] = cloid.leg ? [cloid.leg[0]!, cloid.leg[cloid.leg.length - 1]!]
+    : [position, [position[0] + Math.cos(a) * CONE.length, position[1] + Math.sin(a) * CONE.length]];
+  return ends.map((p): RecordedLocation => ({ id: "robot", spot: { position: p, height: height_m } }));
+}
+
+/** 폰 보정 기록(카메라 길)이 있으면 트윈이 맞출 자리: 길 전체의 가장 작은 x·y와 가장 큰 x·y(눈 높이). 폰을 돌리거나 걸어도 보기가 흔들리지 않는다. */
+export function trackSpots(track: CameraTrack): RecordedLocation[] {
+  if (!track.points.length) return [];
+  const xs = track.points.map((p) => p.position[0]), ys = track.points.map((p) => p.position[1]);
+  const corners: [number, number][] = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+  return corners.map((p): RecordedLocation => ({ id: "robot", spot: { position: p, height: CLOID.height_m } }));
+}
+
+/** 클로이드가 걷는 중 남은 길: 21st.dev Line Draw SVG 경로 선(계획 선과 같은 route 색·굵기). 엔진 카메라가 움직이면 따라간다. 격자 점은 그리지 않는다. */
+function CloidRoute({ route, projection, cam, box, engine }: {
+  route: [number, number][]; projection: OrthoCamera; cam: MapCamera; box: { width: number; height: number }; engine: TwinEngine | null;
+}) {
+  const [drawn, setDrawn] = useState<MapCamera | null>(null);
+  useLayoutEffect(() => {
+    setDrawn(engine?.current() ?? null);
+    return engine?.onView(setDrawn);
+  }, [engine]);
+  const view = engine && drawn ? drawn : cam;
+  const points = route.map((p) => toScreen(view, box, planToPixel(projection, p)));
+  if (points.length < 2) return null;
+  const d = `M${points.map((s) => `${s.x.toFixed(1)},${s.y.toFixed(1)}`).join("L")}`;
+  return <div data-cloid-route className="absolute inset-0">
+    {lineLayers("route", d, 1).map((l, i) => <LineDrawSvg key={i} tone={l.tone} path={l.d} strokeWidth={l.width} width={box.width} height={box.height} className="absolute inset-0 h-full w-full"/>)}
+  </div>;
 }
 const zero = {top:6, right:16, bottom:6, left:16};
 
@@ -89,7 +161,18 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const matching = layout && layout.home === session.latest?.home ? layout : null;
   const frame = session.space;
   const projection = matching?.projection;
-  const focus = frame && matching ? observedFocus(frame.focus, matching, engine) : null;
+  // 클로이드: 그 영상의 카메라 길(폰 보정 기록)이 있으면 눈은 그 길을 따르고(cloid-track.ts), 없으면 시작 자리에서
+  // 이동 단계(식탁·싱크대로 가기) 동안 격자 길을 걷는다(cloid-walk.ts). 남은 길·이동 길은 둘 다 이동 단계 격자 길. 둘 다 모르면 기록된 프레임 카메라
+  const start = useStartPose();
+  const { sha: filmSha, ms: filmMs } = filmAt(session);
+  const fetched = useCameraTrack(filmSha);
+  const track = fetched && matching && fetched.home === matching.home ? fetched : null;
+  const moves = useMemo(() => session.clipStartMs === undefined ? [] : cloidMoves(session.through, session.clipStartMs),
+    [session.through, session.clipStartMs]);
+  const cloid = useMemo(() => matching && filmMs !== null ? cloidNow({ start, moves, way: matching.way ?? null, track, ms: filmMs }) : null,
+    [start, matching, moves, track, filmMs]);
+  // 트윈은 관찰한 것과 클로이드를 함께 맞춘다(라이브 대시보드도 지켜볼 때 클로이드가 있는 방을 맞춘다)
+  const focus = frame && matching ? observedFocus([...frame.focus, ...(track ? trackSpots(track) : cloidSpots(cloid))], matching, engine) : null;
   const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
   const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine);
   const reducedMotion = useReducedMotionNow();
@@ -97,13 +180,16 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
     if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);
   },[engine,session.exportTime]);
   const exporting=session.exportTime !== undefined;
+  // 걷는 동안·길을 따르는 동안은 영상 내보내기가 매 프레임 찍도록 움직이는 중으로 답한다
+  const walking = useRef(false);
+  walking.current = !!cloid?.moving;
   useEffect(() => {
     if (!exporting || !engine) return;
-    const inspect=(e:Event) => { (e as CustomEvent<{moving:boolean}>).detail.moving=engine.archiveMoving; };
+    const inspect=(e:Event) => { (e as CustomEvent<{moving:boolean}>).detail.moving=engine.archiveMoving || walking.current; };
     window.addEventListener("noonchi-archive-motion",inspect);
     return () => window.removeEventListener("noonchi-archive-motion",inspect);
   },[exporting,engine]);
-  const camera = frame?.camera;
+  const camera = cloid?.eye ?? frame?.camera;
   useEffect(() => {
     engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null);
   }, [engine,camera]);
@@ -124,6 +210,7 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
         {!engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
+        {cloid?.route && <CloidRoute route={cloid.route} projection={projection} cam={cam} box={box} engine={engine}/>}
         <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>
       </>}
     </div>

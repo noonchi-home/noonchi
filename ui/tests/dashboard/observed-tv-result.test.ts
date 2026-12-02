@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
-import { observedTvResults } from "../../src/dashboard/observed-tv-result";
+import { latestTvResult, observedTvResults } from "../../src/dashboard/observed-tv-result";
 
 const epoch = 1796016662539;
 const clip = "sha256:" + "a".repeat(64);
@@ -47,5 +47,20 @@ describe("TV power seen after a command", () => {
       [on, command, ack, { ...off, command_id: "other" }],
     ];
     for (const events of cases) expect([...observedTvResults(events)]).toEqual([]);
+  });
+});
+
+describe("TV result for the latest device delivery", () => {
+  it("finds the result when the same sighting reaches world and goal after brain (take 02: 742·743·744)", () => {
+    const sight = [{ ...off, to: "world" }, { ...off, id: 11, to: "brain" }, { ...off, id: 12, to: "goal" }];
+    expect(latestTvResult([on, command, ack, ...sight])).toEqual({ device: "tv_living", power: "off", elapsedMs: 6268 });
+  });
+
+  it("has no result before the sighting, after a newer command, or for a later unrelated change", () => {
+    expect(latestTvResult([on, command, ack])).toBeUndefined();
+    expect(latestTvResult([on, command, ack, off, { ...command, id: 13, command_id: "request-2" }])).toBeUndefined();
+    const later = { ...off, id: 14, power: "on" as const, observed_ms: epoch + 49673, received_ms: off.received_ms + 5000,
+      issued_ms: off.issued_ms + 5000, recording: { ref: clip, offsetMs: 49673 } };
+    expect(latestTvResult([on, command, ack, off, later])).toBeUndefined();
   });
 });

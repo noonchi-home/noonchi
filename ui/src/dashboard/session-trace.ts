@@ -1,9 +1,41 @@
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace";
 import { TRACE_KEPT } from "../../../src/shared/trace";
+import { CLASSES, STATES } from "../../../src/world/vocab";
 import type { SessionPoint } from "./manual-timeline";
 
-export function recentSessionTraceRows(rows: readonly TraceRow[]) {
-  return rows.slice(-5);
+const PERSON = new Set(["person_appeared", "person_gone", "person_state", "person_room"]);
+/** 식탁 위·손에 있음·싱크대 안·비어 있음·음료 있음·내용물 모름. */
+const CUP_STATES = new Set(["on_table", "in_hand", "in_sink", "empty", "has_contents", "contents_unknown"]);
+
+/** 물건 id의 종류(cup_1 → cup, tv_room → tv, tv_62442cb3 → tv). */
+function classOf(id: string) {
+  let found: string | undefined;
+  for (const key of Object.keys(CLASSES))
+    if ((id === key || id.startsWith(key + "_")) && key.length > (found?.length ?? 0)) found = key;
+  return found;
+}
+
+/** OBSERVATION 줄은 사용자 상태 변화, 컵 상태, 지금 판단·계획의 대상 물건 줄만 보인다.
+ *  보이는 모양(불투명·속이 비침), 화면 켜짐·꺼짐, 대상이 아닌 설비·물건, 등장·사라짐은 뺀다. 구조화된 관찰이 없는 사건 줄과 다른 종류 줄은 그대로 둔다.
+ *  화면 켜짐·꺼짐은 사진마다 흔들리는 답이다. 확인된 가전 전원은 「가전 상태 변화」 줄(구조화된 관찰 없음)이 보인다. */
+function shownRow(row: TraceRow, targets: ReadonlySet<string>) {
+  const o = row.observation;
+  if (row.kind !== "OBSERVATION" || !o) return true;
+  if (PERSON.has(o.kind)) return true;
+  if (o.kind !== "state" && o.kind !== "fixture" && o.kind !== "device") return false;
+  if (o.state && (STATES[o.state].facet === "body" || STATES[o.state].facet === "screen")) return false;
+  const kind = classOf(o.subject);
+  if (kind === "cup" && o.kind === "state" && o.state && CUP_STATES.has(o.state)) return true;
+  return kind !== undefined && targets.has(kind);
+}
+
+/** Agent Trace 줄 수(2026-12-02 사용자 확정: 장면 그래프 카드를 더하고 세 줄). */
+export const TRACE_ROWS = 3;
+
+/** 거른 뒤 최근 TRACE_ROWS 줄. targets는 지금 판단·실행 중 판단의 대상 id다. */
+export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = []) {
+  const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));
+  return rows.filter(row => shownRow(row, kinds)).slice(-TRACE_ROWS);
 }
 
 export function applyTraceRow(rows:Map<string,TraceRow>, row:TraceRow) {

@@ -10,7 +10,7 @@ const page = (p: string) => readFileSync(at(p), "utf8");
 const FONT_IMPORT = 'import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";';
 
 describe("입구 HTML", () => {
-  it.each([["index.html", "hub"], ["setup/index.html", "setup"], ["phone/index.html", "phone"]])("%s는 얼굴 상자 파비콘을 넣고 data-surface=%s를 단다", (p, surface) => {
+  it.each([["index.html", "hub"], ["setup/index.html", "setup"], ["phone/index.html", "phone"], ["calibrate/index.html", "hub"]])("%s는 얼굴 상자 파비콘을 넣고 data-surface=%s를 단다", (p, surface) => {
     const html = page(p);
     expect(html).toContain(`<html lang="ko" data-surface="${surface}">`);
     expect(html).toContain('<link rel="icon" href="/favicon.ico" sizes="any">');
@@ -27,7 +27,7 @@ describe("입구 HTML", () => {
     expect(page("public/brand/README.md")).toContain("noonchi-home/wiki");
   });
 
-  it.each(["src/dashboard/main.tsx", "src/setup/main.tsx", "src/phone/main.tsx", "src/mobile/main.tsx"])("%s는 묶은 글꼴을 싣는다(외부 CDN 없음)", (p) => {
+  it.each(["src/dashboard/main.tsx", "src/setup/main.tsx", "src/phone/main.tsx", "src/mobile/main.tsx", "src/setup/calibrate-main.tsx"])("%s는 묶은 글꼴을 싣는다(외부 CDN 없음)", (p) => {
     expect(page(p)).toContain(FONT_IMPORT);
     expect(page(p)).not.toContain("@fontsource-variable/noto-sans-kr");
   });

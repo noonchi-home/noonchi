@@ -220,7 +220,23 @@ describe("밤 반성 보기 배치", () => {
 });
 
 describe("라이브 보기 Vision 칸은 들어온 영상 비율", () => {
-  it.each([[1440, 900], [1366, 768], [1920, 720], [1024, 1366]])("%d×%d: 전체 열 높이의 60% 이상을 트윈에 확보하고 넓은 영상의 남는 공간도 트윈에 준다", (width, height) => {
+  // Vision은 16:9 원본 높이까지 키우되 트윈보다 커지지 않는다(2026-12-01 사용자 「원본보다 작게 나온다」 → 「같은 높이」)
+  it("1280×848(영상 크기): Vision과 트윈이 400px씩이다", () => {
+    const L = sceneLayout({ width: 1280, height: 848 }, MASCOT);
+    expect([L.video.height, L.twin.height]).toEqual([400, 400]);
+    expect(L.video.height).toBeLessThan(Math.round((L.video.width * 9) / 16));
+  });
+
+  it.each([[1280, 848], [1440, 900], [1366, 768], [1920, 1080]])("%d×%d: Vision은 16:9 높이나 왼쪽 열 절반 중 낮은 쪽이고 나머지는 트윈이다", (width, height) => {
+    const L = sceneLayout({ width, height }, MASCOT);
+    const column = height - 2 * 16 - 16;
+    expect(L.video.height).toBe(Math.min(Math.round((L.video.width * 9) / 16), Math.floor(column / 2)));
+    expect(L.twin.top).toBe(L.video.top + L.video.height + 16);
+    expect(L.twin.top + L.twin.height).toBe(height - 16);
+    expect(L.twin.height).toBeGreaterThanOrEqual(L.video.height);
+  });
+
+  it.each([[1440, 900], [1366, 768], [1920, 720], [1024, 1366]])("%d×%d: 트윈은 Vision보다 작지 않고 넓은 영상의 남는 공간도 트윈에 준다", (width, height) => {
     const view = { width, height };
     const wide = sceneLayout(view, MASCOT, 2400 / 1080), base = sceneLayout(view, MASCOT);
     expect(wide.video.width).toBe(base.video.width);
@@ -228,7 +244,7 @@ describe("라이브 보기 Vision 칸은 들어온 영상 비율", () => {
     expect(wide.twin.top).toBe(wide.video.top + wide.video.height + 16);
     expect(wide.twin.top + wide.twin.height).toBe(height - 16);
     expect(wide.twin.height).toBeGreaterThanOrEqual(base.twin.height);
-    expect(base.twin.height / (base.video.height + base.twin.height)).toBeGreaterThanOrEqual(0.6);
+    expect(base.twin.height).toBeGreaterThanOrEqual(base.video.height);
     expect(wide.trace).toEqual(base.trace);
     expect(reflectionLayout(view, MASCOT, 2400 / 1080)).toMatchObject({ twin: reflectionLayout(view, MASCOT).twin, trace: base.trace });
   });

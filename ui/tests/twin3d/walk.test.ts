@@ -147,10 +147,11 @@ describe("원뿔 그릴 자리 보정", () => {
     const home = resolveHome(resolve(dirname(fileURLToPath(import.meta.url)), "../../../twin"), "mokryeon_180b");
     const catalog = loadCatalog(home.catalogDir);
     const before = withFootprints(loadScene(home)!, (type: string) => catalog.get(type)?.footprint);
-    const from = before.stations.stations.find((s) => s.id === "living_standby")!.position as Plan2;
+    // 출발점은 거실 바닥 고정 점이다: 거실 대기 자리는 사용자가 옮기는 자료라 이 시험의 소파 줄과 겹칠 수 있다(2026-12-01 대기 자리 이동)
+    const from: Plan2 = [6.98, 6.38];
     const table = (before.objects as SceneObject[]).find((o) => o.type === "dining_table")!;
     const to = before.stations.surface_fronts.find((f) => f.surface_id === table.id)!.position as Plan2;
-    // 소파를 거실 대기 자리 → 식탁 앞자리 길(z 6.3 줄) 위로 옮긴 장면
+    // 소파를 거실 출발점 → 식탁 앞자리 길(z 6.3 줄) 위로 옮긴 장면
     const after = structuredClone(before);
     const sofa = (after.objects as SceneObject[]).find((o) => o.id === "sofa_a848b595")!;
     sofa.plan.position = [8.2, 6.3];
