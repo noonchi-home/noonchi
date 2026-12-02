@@ -25,7 +25,9 @@ export { BrainPlans, NightReflection, dailyMemory, planningRoutes, type MakePlan
 export { decisionLog } from "./decide.js";
 export { findRoutines, minuteOfDay, routineAllows, routineEdge, withRoutines, ROUTINE_WINDOW_MIN, STUDY_STATE, type HelpRoutine } from "./history/routines.js";
 export { readDayMemory } from "./history/reflect.js";
-export { ManualLearning, StaleManualCursor } from "./manual/store.js";
+export { ManualLearning, StaleManualCursor, UserFsmVersions, type UserFsmVersion } from "./manual/store.js";
+export { reflectUserFsm } from "./manual/reflection.js";
+export { UserFsmAct, type FsmJudgment } from "./userfsm/exec.js";
 export { ApplianceTriggers, PICK_LISTS, startUserFsmNode, UserFsmJudge } from "./userfsm/node.js";
 export { JudgmentFiles, judgmentKey } from "./userfsm/recorded.js";
 export type { UserFsm } from "./userfsm/fsm.js";

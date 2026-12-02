@@ -131,6 +131,12 @@ export class HomeCore {
   userFsmNode: Awaited<ReturnType<typeof import("../../brain/index.js").startUserFsmNode>> | null = null;
   /** 판단 노드가 쓰는 사용자 FSM(판본 저장이 바꾼다). 처음은 빈 FSM이다(src/brain/userfsm/night.ts). */
   userFsm: import("../../brain/index.js").UserFsm = { states: [] };
+  /** 사용자 FSM 판본 DB(그날 판단 기록·밤마다 판본, src/server/home/userfsm.ts). */
+  userFsmVersions: import("../../brain/index.js").UserFsmVersions | null = null;
+  /** 사용자 FSM 행동 → 실행(src/brain/userfsm/exec.ts). */
+  userFsmAct: import("../../brain/index.js").UserFsmAct | null = null;
+  /** 사용자 FSM이 마지막으로 낸 TV 끄기 요청(실행이 허락할 때 본다). */
+  userFsmTv: { id: string; target: string; until: number } | null = null;
   brainPlans: BrainPlans | null = null;
   brainStatus: Body<"/act/status"> | null = null;
   makePlan!: MakePlan;

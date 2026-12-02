@@ -29,6 +29,7 @@ import { HttpError, type Handler, type RouteKit } from "./routes/kit.js";
 import { agentRoutes } from "./routes/agent.js";
 import { brainRoutes } from "./routes/brain.js";
 import { manualRoutes } from "./routes/manual-learning.js";
+import { userFsmRoutes } from "./routes/userfsm.js";
 import { devicesRoutes, type MatterControl, type MatterInfoView } from "./routes/devices.js";
 import { serveMokryeonFloorPlan } from "./routes/home-floor-plan.js";
 import { homeRoutes, layoutRoutes } from "./routes/layout.js";
@@ -121,6 +122,8 @@ export interface AppOptions {
   /** 기록 DB(src/brain/history/db.ts). 있으면 GET /api/history·/api/history/day/{날짜}·/api/decisions. */
   history?: HistoryDb;
   manual?: import("../brain/index.js").ManualLearning;
+  /** 사용자 FSM(src/server/home/userfsm.ts). 있으면 GET /api/userfsm(지금 판본·상태)·POST /api/userfsm/night(밤 자기반성). */
+  userFsm?: { now: () => unknown; night: () => Promise<unknown> };
   nodeDeliveries?: (q: import("./home/node-deliveries.js").DeliveryQuery) => import("../contract/node-delivery.js").StoredNodeDelivery[];
   sessionTrace?: (q: import("./home/node-deliveries.js").DeliveryQuery) => import("../contract/trace.js").SessionTraceRevision[];
   /** 그날 반성(src/brain/history/reflect.ts). 있으면 POST /api/reflection/run. */
@@ -213,6 +216,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
   observeRoutes(kit);
   brainRoutes(kit);
   manualRoutes(kit);
+  userFsmRoutes(kit);
   layoutRoutes(kit);
   phoneRoutes(kit);
   planRoutes(kit);

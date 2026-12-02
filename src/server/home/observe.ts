@@ -25,6 +25,7 @@ import { routineReader } from "./history-writes.js";
 import { HEARD_MARK } from "../../world/labels.js";
 import { cameraSource } from "../../shared/manual-learning.js";
 import type { HomeCore } from "./core.js";
+import { onUserFsmJudgment } from "./userfsm.js";
 
 /** 트윈의 식탁·책상·조리대·싱크대 윗면(물건의 트윈 위치). 바닥 크기는 배치에 없으면 카탈로그 값(그 면의 실제 사각형). 싱크볼 점(도면 설비 anchors.basin)이 있으면 그 싱크볼도.
  *  배치가 바뀌면 다시 만든다. */
@@ -135,6 +136,8 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
         });
       }
       planningRoutes(node, core.makePlan, clock);
+      // 사용자 FSM 판단 → 그날 기록 · 행동 실행(src/server/home/userfsm.ts)
+      node.on("/userfsm/happened", (j) => { if (!core.closed) onUserFsmJudgment(core, j); });
       node.on("/brain/nudge", ({ rev }, ctx) => afterRev(rev, ctx, () => { if (!core.closed) core.decider?.nudge(); }));
       node.on("/act/status", (s) => { core.brainStatus = s; });
       node.on("/perception/frame_seen", () => core.decider?.onFrame());
