@@ -28,6 +28,8 @@ export interface FakePamLlm {
   calls: PamView["role"][];
   /** 실제로 받은 LLM 요청 본문. */
   requests: Record<string, unknown>[];
+  /** 받은 사용자 FSM 판단(Trigger Perception) 요청: 지시문과 판단 글, 실제 본문(차례대로). 판단·반성 차례(bodies·calls)와 따로 둔다. */
+  picks: { system: string; text: string; request: Record<string, unknown> }[];
   close(): Promise<void>;
 }
 export interface FakePamLlmOptions {
@@ -41,6 +43,8 @@ export interface FakePamLlmOptions {
   chunk?: (v: ChunkView) => unknown;
   /** 시각 찾기 답(기본 물은 것마다 빈 시각, 안 보인 구간 없음). */
   mark?: (v: MarkView) => unknown;
+  /** 사용자 FSM 판단 답(기본 Trigger 없음·상태 모름). 문자열이면 답 글 그대로. */
+  pick?: (text: string) => unknown;
   /** 갈래별 HTTP 상태(예: { predict: 500 }). */
   status?: Partial<Record<PamView["role"], number>>;
   /** 갈래별 답 사용량(기본 0). */
@@ -231,10 +235,15 @@ const nothingFound = (v: MarkView) => ({ candidates: v.candidates.map(([state, c
 const usageOf = (u?: { prompt_tokens: number; completion_tokens: number }) =>
   ({ prompt_tokens: u?.prompt_tokens ?? 0, completion_tokens: u?.completion_tokens ?? 0, total_tokens: (u?.prompt_tokens ?? 0) + (u?.completion_tokens ?? 0) });
 
+/** 사용자 FSM 판단 기본 답: 바뀐 것 없음, 상태 모름. */
+const NO_TRIGGER = { observation: "-", reasoning: "-", state: "unknown", trigger: "none", evidence: null };
+const textOf = (c: string | { text?: string }[] | undefined) => typeof c === "string" ? c : (c ?? []).map((p) => p.text ?? "").join("");
+
 export async function startFakePamLlm(o: FakePamLlmOptions = {}): Promise<FakePamLlm> {
   const bodies: PamView[] = [];
   const calls: PamView["role"][] = [];
   const requests: Record<string, unknown>[] = [];
+  const picks: FakePamLlm["picks"] = [];
   const send = (res: ServerResponse, status: number, b: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(b));
@@ -246,6 +255,15 @@ export async function startFakePamLlm(o: FakePamLlmOptions = {}): Promise<FakePa
     for await (const c of req) parts.push(c as Buffer);
     const raw = Buffer.concat(parts).toString("utf8");
     const body = JSON.parse(raw) as Record<string, unknown> & { messages: { content: string | { text: string }[] }[]; model: string };
+    // 사용자 FSM 판단 노드의 Trigger Perception(src/brain/userfsm/pick.ts): 판단 글은 「[Current state]」·「[지금 상태]」로 시작한다
+    const text = textOf(body.messages[1]?.content);
+    if (/^\[(Current state|지금 상태)\]/.test(text)) {
+      picks.push({ system: textOf(body.messages[0]?.content), text, request: body });
+      const answer = o.pick?.(text) ?? NO_TRIGGER;
+      const content = typeof answer === "string" ? answer : JSON.stringify(answer);
+      return send(res, 200, { id: "fake", object: "chat.completion", created: 0, model: body.model,
+        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }], usage: usageOf() });
+    }
     requests.push(body);
     const v = pamView(body);
     bodies.push(v);
@@ -260,7 +278,7 @@ export async function startFakePamLlm(o: FakePamLlmOptions = {}): Promise<FakePa
   });
   const { port } = await listenRetry(server, 0, "127.0.0.1");
   return {
-    url: `http://127.0.0.1:${port}/v1`, bodies, calls, requests,
+    url: `http://127.0.0.1:${port}/v1`, bodies, calls, requests, picks,
     close: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()); }),
   };
 }

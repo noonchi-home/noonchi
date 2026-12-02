@@ -1,6 +1,6 @@
 // 집 실행 묶음의 판단·검사·실행 잇기(src/act·src/brain 판단 호출): 클로이드 계획(PlanHub), 실행 설정, 생각 메시지·판단 호출(PAM)·실행 추적, 보기 담당(관찰 모드).
 // 판단 → 계획(에이전트 계획 모드) → 실행 전 검사 → 실행 추적이 실제 폰에 명령을 낸다. 생각 메시지는 판단 기록 뒤에 따로 만들어 대시보드로 보내고 기록 DB(thought)에 남긴다.
-import { manualViewer, viewerAt } from "../../goal/index.js";
+import { viewerAt } from "../../goal/index.js";
 import { ExecutionTracker, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, loadActConfig } from "../../act/index.js";
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
@@ -418,11 +418,6 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       tvAllowed:job=>{
         const fact=viewerAt(core.goalFacts,job.target_id,now());
         const latest=view().household_photo;
-        if (core.manual) {
-          const empty = manualViewer(fact, latest, now(), core.goalFacts?.photoValidUntil) === "viewing_area_empty" ||
-            (!view().person.visible && core.picturedViewer?.vacant(job.target_id,core.phone?.videoRun(),now())===true);
-          return !!core.phone?.acceptsManualActions() && !!core.manualTv?.permits(job, empty);
-        }
         // 근거가 지금 것이어야 한다: VLM 사진이면 가장 새 집 사진, YOLO 프레임이면 지금 World State에도 시청 자리에서 사용자를 못 본 구간이 이어진다
         const fresh=fact.by==="yolo" ? !!view().person.vacant : !!(latest?.proof && latest.at_ms===fact.photo);
         return !!(fresh &&

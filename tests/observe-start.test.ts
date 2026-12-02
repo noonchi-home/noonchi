@@ -50,13 +50,15 @@ const cup: Detection = det("cup", 0.9, [1, 1, 2, 1], 41);
 describe("startServer(BRAIN=1) + 관찰 흐름", () => {
   it("서버를 끄면 집의 새 일(나가 있는 판단 요청)을 먼저 끊고, 그다음 진행 중인 반성 요청을 끊는다", async () => {
     fake = await startFakeOpenAI();
-    const seen = { predict: 0, reflect: 0 };
+    const seen = { predict: 0, pick: 0, reflect: 0 };
     const aborted: string[] = [];
+    /** PAM 판단·사용자 FSM 판단(Trigger Perception, 판단 글이 「[Current state]」로 시작)·반성 요청 가르기. */
+    const kindOf = (raw: string) => raw.includes("task inference module") ? "predict" : raw.includes("[Current state]") ? "pick" : "reflect";
     // 답하지 않는 PAM LLM
     const hang = createServer(async (req) => {
       let raw = "";
       for await (const c of req) raw += c;
-      seen[raw.includes("task inference module") ? "predict" : "reflect"]++;
+      seen[kindOf(raw)]++;
     });
     const { port } = await listenRetry(hang, 0, "127.0.0.1");
     // 서버 안에서 PAM LLM으로 나가는 요청이 끊기는 차례(부른 쪽 신호가 끊기는 순간)를 적는다
@@ -64,7 +66,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.includes(`127.0.0.1:${port}/`)) {
-        const kind = String(init?.body ?? "").includes("task inference module") ? "predict" : "reflect";
+        const kind = kindOf(String(init?.body ?? ""));
         init?.signal?.addEventListener("abort", () => aborted.push(kind));
       }
       return realFetch(input, init);
@@ -88,6 +90,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
         }
       };
       await wait(() => seen.predict > 0, "판단 요청");
+      await wait(() => seen.pick > 0, "사용자 FSM 판단 요청");
       await srv.historyWriter.add("detection", Date.now(), "사람 보임");
       const day = srv.history.dayOf(Date.now());
       const running = fetchRetry(`${srv.url}/api/reflection/run`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ day }) }).catch(() => null);
@@ -97,6 +100,9 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       expect(aborted).toContain("predict");
       expect(aborted).toContain("reflect");
       expect(aborted.indexOf("predict")).toBeLessThan(aborted.indexOf("reflect"));
+      // 사용자 FSM 판단 노드의 판단 요청도 새 일로 반성보다 먼저 끊는다
+      expect(aborted).toContain("pick");
+      expect(aborted.indexOf("pick")).toBeLessThan(aborted.indexOf("reflect"));
       await running;
       phone.close();
     } finally {

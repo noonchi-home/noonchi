@@ -1,0 +1,41 @@
+// 사용자 FSM 판단 노드(src/brain/userfsm/node.ts)가 내는 것과 녹화 판단 답 저장소. 순수 타입만 둔다: ui/가 그대로 가져다 쓴다.
+
+/** 사용자 FSM이 한 일 하나(src/brain/userfsm/run.ts Happened와 같은 모양). */
+export interface UserFsmEvent {
+  t: number;
+  /** move 화살표로 이동, align 화살표 없이 LLM 상태로 이동, unknown_state LLM이 FSM에 없는 상태를 말함, ignore 무시,
+   *  action 로봇 행동, skip 이미 되어 있어 넘어감, timer_start·timer_stop 타이머. */
+  kind: "move" | "align" | "unknown_state" | "ignore" | "action" | "skip" | "timer_start" | "timer_stop";
+  trigger: string;
+  from?: string;
+  to?: string;
+  action?: string;
+}
+
+/** /userfsm/happened 몸: 새 집 사진(VLM 답) 하나에 대한 판단 한 번. */
+export interface UserFsmJudgment {
+  /** 판단한 사진의 촬영 시각. */
+  observed_ms: number;
+  /** Trigger Perception이 고른 Trigger(없음·자리 안 보임 포함). 버린 답이면 none. */
+  trigger: string;
+  /** 고른 Trigger의 근거(온톨로지 변화). 답에 없으면 뺀다. */
+  evidence?: Record<string, string>;
+  /** LLM이 말한 지금 상태(모르면 뺀다). */
+  said?: string;
+  /** 형식 검사로 버린 까닭. */
+  rejected: string[];
+  /** 이 판단(앞서 온 가전 Trigger 포함)으로 사용자 FSM이 한 일. */
+  happened: UserFsmEvent[];
+  /** 판단 뒤 사용자 FSM 상태. */
+  state: string;
+}
+
+/** 녹화 한 자리에서 받은 판단 LLM 답. key는 녹화 자리와 지시문으로 만든다(src/brain/userfsm/recorded.ts judgmentKey). */
+export interface SavedJudgment { key: string; offsetMs: number; raw: string; latencyMs: number }
+/** 녹화마다 판단 답을 두는 곳(ref = 녹화 영상). */
+export interface JudgmentStore {
+  get(ref: string, key: string): SavedJudgment | undefined;
+  put(ref: string, saved: SavedJudgment): void;
+}
+/** 사진 시각 → 녹화 자리(녹화 재생이 아니면 null). */
+export type RecordingAt = (photoMs: number) => { ref: string; offsetMs: number } | null;

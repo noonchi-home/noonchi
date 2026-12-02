@@ -1,6 +1,6 @@
 import { openLocalizer } from "../../localize/index.js";
 import { ManualTv } from "./manual-tv.js";
-import { observedPower, powerEvidence, powerInputSource, sawRemoteOff } from "../../devices/index.js";
+import { observedPower, powerEvidence, powerInputSource } from "../../devices/index.js";
 import { sessionBus } from "./node-deliveries.js";
 import { phoneCommandRoutes, phoneOwnerRoutes } from "../../phone/index.js";
 import { showStatus } from "./say.js";
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { HelpRoutine } from "../../brain/index.js";
 import { GoalTriggers, startGoalNode, publishTvHabit, watchEndPlace, type GoalNode } from "../../goal/index.js";
 import { managerRoutes } from "../../manage/index.js";
-import { BrainPlans, planningRoutes } from "../../brain/index.js";
+import { BrainPlans, PamLlm, PICK_LISTS, pamSettings, planningRoutes, startUserFsmNode } from "../../brain/index.js";
 import { BusNode, Outbox } from "../../bus/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
@@ -114,9 +114,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     void ctx.history.write.add("household", e.received_ms, e.message, {subject:e.session, data:{...e, home_id:core.twin.home.id}})
       .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
   }, at => core.phone?.recordingAt(at) ?? null, at => cameraAt(at)?.source, at => core.phone?.recordingRunAt(at)) : ctx.bus;
-  if (core.manual) core.manualTv = new ManualTv({learning:core.manual, now:() => clock.now(),
-    videoRun:evidence => core.phone?.videoRun(evidence),
-    rev:() => core.brainMirror?.rev() ?? 0, stamp:id => signals.powerStamp(id), out:() => core.out.brain});
+  if (core.manual) core.manualTv = new ManualTv({videoRun:evidence => core.phone?.videoRun(evidence)});
   core.worldNode = await startWorldNode({ bus, epoch, world: core.world!, clock, log });
   core.perception = await startPerceptionNode({ bus, epoch, clock, log, routes: (n) => lookRoutes(n, () => core.pipeline, clock) });
   let first: () => void = () => {};
@@ -128,16 +126,12 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     routes: (node, afterRev) => {
       core.out.brain = new Outbox(node, { clock, log });
       if (core.manualTv) {
-        node.on("/goal/tv_evidence", e => {
-          core.manualTv!.viewer(e, cameraAt(e.observed_ms)?.evidence ?? null);
-        });
         node.on("/device/changes", event => {
           if (event.note.kind !== HOUSEHOLD_KINDS.viewerPower) return;
           const fact = observedPower(event);
           if (!fact) return;
           const evidence = powerEvidence(fact, liveRef, cameraAt, at => core.phone?.recordedInput(at) ?? null);
-          if (evidence) core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown",
-            evidence, fact.observed, sawRemoteOff(event.state, evidence, cameraAt));
+          if (evidence) core.manualTv!.power(event.id, fact.power, evidence, fact.observed);
         });
       }
       planningRoutes(node, core.makePlan, clock);
@@ -153,6 +147,13 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       core.decider?.onChanges(changes);
     },
     onView: () => brainReady(),
+  });
+  // 사용자 FSM 판단 노드: 새 집 사진마다 판단 글 → Trigger Perception → 사용자 FSM. 녹화 재생이면 판단 답을 녹화 자리마다 저장해 다시 쓴다
+  const judgments = ctx.env.NOONCHI_VIDEO_EXECUTION === "1" ? ctx.brain?.recordingJudgments : undefined;
+  core.userFsmNode = await startUserFsmNode({
+    bus, epoch, clock, log, llm: new PamLlm(pamSettings(ctx.env)), lists: PICK_LISTS, fsm: () => core.userFsm,
+    offsetMinutes: ctx.history.db.offsetMinutes, lang: "en",
+    ...(judgments ? { recording: { store: judgments, at: (ms: number) => core.phone?.recordingAt(ms) ?? null } } : {}),
   });
   const manager = new BusNode({ name: "manager", bus, epoch, clock, log });
   core.managerNode = manager;
@@ -288,7 +289,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     core.tvPower?.listenDevices(devices, deviceOut, deviceRunner(signals, core.policy, core.twin.rooms), id => signals.powerStamp(id));
   await phone.prepare();
   await devices.prepare();
-  for (const n of [core.worldNode.node, core.perception.node, core.mirror.node, core.brainMirror.node, goal.mirror.node, manager, phone, devices, recorder]) n.start();
+  for (const n of [core.worldNode.node, core.perception.node, core.mirror.node, core.brainMirror.node, core.userFsmNode.mirror.node, goal.mirror.node, manager, phone, devices, recorder]) n.start();
   const send = (s: Parameters<Parameters<typeof signals.subscribe>[0]>[0], initial: boolean) => {
     const spec = specOf.get(s.id);
     const power=signals.powerStamp(s.id);
@@ -324,6 +325,7 @@ export async function drainNodes(core: HomeCore, ms = DRAIN_MS): Promise<boolean
   const inputs = await Promise.all([core.perception?.drain(ms), core.out.act?.drain(ms), core.out.brain?.drain(ms), core.out.phone?.drain(ms), core.out.devices?.drain(ms)]);
   const world = (await core.worldNode?.settle(left())) ?? true;
   const brain = (await core.brainMirror?.node.settled(left())) ?? true;
+  const userFsm = ((await core.userFsmNode?.mirror.node.settled(left())) ?? true) && ((await core.userFsmNode?.drain(left())) ?? true);
   const mirror = (await core.mirror?.node.settled(left())) ?? true;
   const goal = (await core.goalMirror?.node.settled(left())) ?? true;
   const manager = (await core.managerNode?.settled(left())) ?? true;
@@ -337,7 +339,7 @@ export async function drainNodes(core: HomeCore, ms = DRAIN_MS): Promise<boolean
   const outcomes = (await core.out.act?.drain(left())) ?? true;
   const delivered = (await core.phoneNode?.settled(left())) ?? true;
   const recorded = (await core.machineRecorder?.settled(left())) ?? true;
-  return inputs.every((x) => x !== false) && world && brain && mirror && goal && manager && orders && goals && applied && transitions && device && replies && confirmed && outcomes && delivered && recorded;
+  return inputs.every((x) => x !== false) && world && brain && userFsm && mirror && goal && manager && orders && goals && applied && transitions && device && replies && confirmed && outcomes && delivered && recorded;
 }
 
 /** 노드를 끝낸다. 먼저 닫기 전 비우기(drainNodes, 기한을 넘겨도 멈춘다: 닫기가 걸리지 않게)를 하고,
@@ -348,7 +350,7 @@ export async function stopNodes(core: HomeCore): Promise<void> {
   core.followupFeedback.clear();
   await core.localizer?.close();
   await drainNodes(core, 3 * DRAIN_MS);
-  for (const n of [core.perception?.node, core.worldNode?.node, core.brainMirror?.node, core.goalMirror?.node, core.managerNode, core.mirror?.node, core.phoneNode, core.devicesNode, core.machineRecorder]) await n?.stop();
+  for (const n of [core.perception?.node, core.worldNode?.node, core.brainMirror?.node, core.userFsmNode?.mirror.node, core.goalMirror?.node, core.managerNode, core.mirror?.node, core.phoneNode, core.devicesNode, core.machineRecorder]) await n?.stop();
 }
 
 /** 목표 노드의 거울·감시(TV 규칙·사용자 찾기·습관 방문)를 집 묶음에 둔다: 집 사진 요청과 하루 마치기의 진행 중인 일(src/server/finish-day.ts homeBusy)이 읽는다. */
