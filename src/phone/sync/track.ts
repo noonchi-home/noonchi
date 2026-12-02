@@ -2,11 +2,14 @@
 // PC가 보낸 영상 시각(ms)마다 지금 폰 눈 자세를 점으로 남겨 영상별 카메라 길(PHONE_VIDEO_DIR/<sha>.track.json)로 쓴다.
 // 「여기서 시작」으로 시작 자리 변환이 정해진 뒤의 눈만 쓴다(맞춤 전 어림 눈도 받는다). 창가 고정 추정 눈은 쓰지 않는다.
 // 기록 한 번(run: PC가 「시작」·막대 이동마다 새 이름)이 덮은 구간 [첫 ms, 끝 ms] 안의 예전 점은 지우고 그 기록의 점을 넣는다.
+// 구간 시작(start): 좁은 방에서 구간마다 다시 설 때, 막대 시각의 구간 시작 자리(src/shared/track-segment.ts)에 지금 폰 자세를 맞추라고
+// 폰 쪽에 보낸다(「여기서 시작」과 같은 변환, 받는 자리만 다르다). 그 뒤 기록은 그 점에서 이어진다.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import type { CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackVideo } from "../../contract/camera-track.js";
+import type { CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackStart, CameraTrackVideo } from "../../contract/camera-track.js";
 import type { EyePose } from "../../contract/events.js";
+import { segmentStart } from "../../shared/track-segment.js";
 
 /** 이보다 오래된 폰 눈이면 그 시각을 기록하지 않는다(폰 화면이 꺼졌거나 연결이 끊김). */
 export const TRACK_EYE_MAX_AGE_MS = 1000;
@@ -45,6 +48,9 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 /** 지금 폰 눈과 받은 시각. anchored: 「여기서 시작」이나 맞춤으로 AR → 평면 변환이 있다. */
 export interface TrackEye { eye: EyePose; atMs: number; anchored: boolean }
 
+/** 지금 폰 자세를 평면 자리·방향(도)으로 맞춘다. 1초 안에 온 폰 자세가 없으면 false. */
+export type TrackStartAt = (position: [number, number], yawDeg: number) => boolean;
+
 /** 진행 중인 기록 한 번: 시작 때의 점(base), 이 기록이 덮은 구간, 이 기록의 점. */
 interface Run { id: string; first: number; last: number; base: CameraTrackPoint[]; own: CameraTrackPoint[] }
 
@@ -80,6 +86,7 @@ export class CameraTrackRecorder {
     private readonly home: string,
     private readonly eyeNow: () => TrackEye | null,
     private readonly nowMs: () => number = Date.now,
+    private readonly startAt: TrackStartAt = () => false,
   ) {}
 
   /** 그 영상의 카메라 길. 없으면 null. */
@@ -99,8 +106,9 @@ export class CameraTrackRecorder {
     const out: CameraTrackVideo[] = [];
     for (const s of sources) {
       if (!s.ref || s.excluded) continue;
-      const file = fileName(s.source);
-      const take = takes.find((t) => fileName(t.source) === file);
+      // macOS에서 온 sources.json은 NFD 한글, placements.json은 NFC라 둘 다 NFC로 맞춰 짝짓는다
+      const file = fileName(s.source).normalize("NFC");
+      const take = takes.find((t) => fileName(t.source).normalize("NFC") === file);
       out.push({
         sha: s.ref, title: take?.title ?? file.replace(/\.[^.]+$/, ""),
         start: take ? { position: [take.position[0], take.position[1]], yaw_deg: take.yawDeg } : null,
@@ -115,6 +123,17 @@ export class CameraTrackRecorder {
     const now = this.eyeNow();
     const connected = !!now && this.nowMs() - now.atMs <= TRACK_EYE_MAX_AGE_MS;
     return { connected, started: connected && now!.anchored };
+  }
+
+  /** 구간 시작: 영상 시각 ms의 구간 시작 자리에 지금 폰 자세를 맞춘다. 점은 남기거나 지우지 않는다. */
+  start(sha: string, ms: number): CameraTrackStart {
+    cameraTrackPath(this.dir, sha);
+    if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) throw new CameraTrackError("영상 시각(ms)은 0 이상의 숫자여야 합니다");
+    const video = this.videos().find((v) => v.sha === sha);
+    const start = segmentStart(this.get(sha)?.points ?? [], video?.start ?? null, Math.round(ms));
+    if (!start) return { started: false, start: null, reason: "no_start" };
+    if (!this.startAt([start.position[0], start.position[1]], start.yaw_deg)) return { started: false, start, reason: "no_eye" };
+    return { started: true, start };
   }
 
   /** 기록 run의 영상 시각 ms에 지금 폰 눈을 남긴다. 폰 눈을 못 쓰면 남기지 않고 까닭을 돌려준다. */

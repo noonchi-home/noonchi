@@ -1,5 +1,6 @@
 // 폰 보정 기록(src/phone/sync/track.ts): PC가 보낸 영상 시각(ms)마다 지금 폰 눈 자세를 점으로 남겨 PHONE_VIDEO_DIR/<sha>.track.json에 쓴다.
 // 기록 한 번(run: PC 「시작」·막대 이동마다 새로)이 덮은 구간 [첫 ms, 끝 ms] 안의 예전 기록 점은 지우고 새 점을 넣는다.
+// 구간 시작(start): 막대 시각 이하 마지막 기록 점(영상 처음이거나 없으면 영상 시작 자리)에 지금 폰 자세를 맞추라고 폰에 보낸다.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,10 +13,16 @@ const dirs: string[] = [];
 afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
 const tempDir = () => { const d = mkdtempSync(join(tmpdir(), "track-")); dirs.push(d); return d; };
 
-/** 바꿀 수 있는 폰 눈과 서버 시계. */
+/** 바꿀 수 있는 폰 눈과 서버 시계. starts: 구간 시작으로 폰에 맞추라고 보낸 자리·방향, phoneOk: 폰이 맞췄는지. */
 function rig(dir: string) {
-  const state = { now: 100_000, eye: null as null | { eye: EyePose; atMs: number; anchored: boolean } };
-  const recorder = new CameraTrackRecorder(dir, "mokryeon_180b", () => state.eye, () => state.now);
+  const state = {
+    now: 100_000, eye: null as null | { eye: EyePose; atMs: number; anchored: boolean },
+    starts: [] as { position: [number, number]; yawDeg: number }[], phoneOk: true,
+  };
+  const recorder = new CameraTrackRecorder(dir, "mokryeon_180b", () => state.eye, () => state.now, (position, yawDeg) => {
+    state.starts.push({ position, yawDeg });
+    return state.phoneOk;
+  });
   const look = (x: number, y: number, yaw: number, pitch = -10, height = 1.2, anchored = true) => {
     state.eye = { eye: { position: [x, y], yaw_deg: yaw, pitch_deg: pitch, height_m: height }, atMs: state.now, anchored };
   };
@@ -126,6 +133,18 @@ describe("폰 보정 기록", () => {
     ]);
   });
 
+  it("영상 목록: macOS에서 온 sources.json의 NFD 한글 이름도 placements.json의 NFC 이름과 짝짓는다", () => {
+    const dir = tempDir();
+    const nfd = "시나리오 2_(물컵)/물컵치우기(기다림x).MOV".normalize("NFD");
+    expect(nfd).not.toBe(nfd.normalize("NFC"));
+    writeFileSync(join(dir, "sources.json"), JSON.stringify([{ source: nfd, ref: SHA }]));
+    writeFileSync(join(dir, "placements.json"), JSON.stringify({
+      takes: { "take-04": { title: "04 남은 컵 정리", source: "물컵치우기(기다림x).MOV".normalize("NFC"), position: [10.77, 2.59], yawDeg: 118 } },
+    }));
+    const { recorder } = rig(dir);
+    expect(recorder.videos()).toEqual([{ sha: SHA, title: "04 남은 컵 정리", start: { position: [10.77, 2.59], yaw_deg: 118 }, points: 0 }]);
+  });
+
   it("영상 목록: sources.json이 없으면 빈 목록, placements.json이 없으면 시작 자리는 모두 null", () => {
     const dir = tempDir();
     const { recorder } = rig(dir);
@@ -143,6 +162,47 @@ describe("폰 보정 기록", () => {
     expect(recorder.phone()).toEqual({ connected: true, started: true });
     state.now += 1001;
     expect(recorder.phone()).toEqual({ connected: false, started: false });
+  });
+
+  it("구간 시작: 막대 시각 이하의 마지막 기록 점에 지금 폰 자세를 맞추고, 영상 처음(0)이거나 그 앞 점이 없으면 영상 시작 자리", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "sources.json"), JSON.stringify([{ source: "a/물컵치우기(기다림x).MOV", ref: SHA }]));
+    writeFileSync(join(dir, "placements.json"), JSON.stringify({
+      takes: { "take-04": { title: "04 남은 컵 정리", source: "물컵치우기(기다림x).MOV", position: [10.77, 2.59], yawDeg: 118 } },
+    }));
+    const { state, recorder, look } = rig(dir);
+    look(2, 0, 92);
+    recorder.record(SHA, 2500, "seg-1");
+    look(3, 0, 93);
+    recorder.record(SHA, 5000, "seg-1");
+    expect(recorder.start(SHA, 5000)).toEqual({ started: true, start: { ms: 5000, position: [3, 0], yaw_deg: 93 } });
+    expect(recorder.start(SHA, 4999.6)).toEqual({ started: true, start: { ms: 5000, position: [3, 0], yaw_deg: 93 } });
+    expect(recorder.start(SHA, 4999)).toEqual({ started: true, start: { ms: 2500, position: [2, 0], yaw_deg: 92 } });
+    expect(recorder.start(SHA, 1000)).toEqual({ started: true, start: { ms: null, position: [10.77, 2.59], yaw_deg: 118 } });
+    // 0초에 기록 점이 있어도 첫 구간은 영상 시작 자리
+    look(9, 9, 10);
+    recorder.record(SHA, 0, "other");
+    expect(recorder.start(SHA, 0)).toEqual({ started: true, start: { ms: null, position: [10.77, 2.59], yaw_deg: 118 } });
+    expect(state.starts).toEqual([
+      { position: [3, 0], yawDeg: 93 }, { position: [3, 0], yawDeg: 93 }, { position: [2, 0], yawDeg: 92 },
+      { position: [10.77, 2.59], yawDeg: 118 }, { position: [10.77, 2.59], yawDeg: 118 },
+    ]);
+    // 구간 시작은 점을 남기거나 지우지 않는다
+    expect(msX(dir)).toEqual([[0, 9], [2500, 2], [5000, 3]]);
+  });
+
+  it("구간 시작: 시작 자리가 없으면 no_start(폰에 보내지 않음), 폰 자세를 맞추지 못하면 no_eye", () => {
+    const dir = tempDir();
+    const { state, recorder, look } = rig(dir);
+    expect(recorder.start(SHA, 3000)).toEqual({ started: false, start: null, reason: "no_start" });
+    expect(state.starts).toEqual([]);
+    look(4, 1, 30);
+    recorder.record(SHA, 2000, "seg-1");
+    state.phoneOk = false;
+    expect(recorder.start(SHA, 3000)).toEqual({ started: false, start: { ms: 2000, position: [4, 1], yaw_deg: 30 }, reason: "no_eye" });
+    expect(() => recorder.start("../x", 0)).toThrow();
+    expect(() => recorder.start(SHA, -1)).toThrow();
+    expect(() => recorder.start(SHA, Number.NaN)).toThrow();
   });
 
   it("sha가 16진 64자가 아니거나 ms가 0 미만·숫자 아님이거나 기록 이름이 비면 거절한다", () => {
