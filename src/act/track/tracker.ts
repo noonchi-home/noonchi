@@ -346,6 +346,25 @@ export class ExecutionTracker {
     if (open && matches(open.decision) && (cause.kind === "replay" || !open.carried.size)) core.steps.finish(open, "failed", reason, "cancelled");
   }
 
+  /** 사용자 FSM이 낸 컵 치우기 실행 중 sat down(chair) 또는 (사람, 들고 있다, 그 컵) 시작이면 남은 단계를 취소하고 대기 자리로 간다
+   *  (plans/2026-12-03-demo-expectations.md 5·6절). 미리 만든 계획도 버린다. */
+  cancelFsmCup(cause: "sat_down" | "picked_up"): void {
+    const core = this.core;
+    const reason = cause === "sat_down" ? EXEC_TEXT.fsmSatDown : EXEC_TEXT.inHandStop;
+    const matches = (decision: DecisionRecord) => !!decision.manualCup?.userFsm;
+    const open = core.open();
+    if (open && matches(open.decision)) {
+      core.manualPlan.drop();
+      core.dock.returnOnCancel(open.decision.id);
+      core.steps.finish(open, "failed", reason, "cancelled");
+      return;
+    }
+    if (!open && core.planning && matches(core.planning.decision)) {
+      core.manualPlan.drop();
+      core.start.dropPlanning(reason);
+    }
+  }
+
   /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 PAM 판단과 같다). */
   onRequest(r: SpeechRequest): void {
     this.core.directives.cancel();

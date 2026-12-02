@@ -360,7 +360,9 @@ export interface DecisionRecord {
   /** Manually reflected resident rule, bound to the original cup and evidence before the planner runs. */
   manualCup?: { target: string; episode: string; policyVersion: number; inspectOnly?: true; selection?: "inspect_cup" | "ask_resident" | "carry_cup";
     /** 미리 만든 컵 치우기 계획을 그 확인을 한 식탁에서 이어 쓴다: 위에서 보기까지 뺀 남은 단계(src/act/robot/manual-plan.ts). */
-    afterInspect?: true };
+    afterInspect?: true;
+    /** 사용자 FSM 행동에서 온 판단(src/brain/userfsm/exec.ts): 회차는 타이머를 켠 상태·때, 옛 수동 세션 검사를 거치지 않는다. */
+    userFsm?: true };
   /** World snapshot at request dispatch; older recordings omit it. */
   request_rev?: number;
   id: string;

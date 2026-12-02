@@ -173,6 +173,8 @@ export class AdaptiveExecution extends Part {
       const object = target;
       // 지금 사진에 보이는 대상이 사람 손에 있음(confirmed)이면 근거는 이미 있다: 근거 찾기 없이 그 까닭으로 닫는다
       if (result.kind === "ready" && object?.facts.place?.value === "in_hand" && object.facts.place.certainty === "confirmed") {
+        // 사용자 FSM 컵 치우기는 (사람, 들고 있다, 그 컵)으로 멈추면 대기 자리로 간다(plans/2026-12-03-demo-expectations.md 5절)
+        if (r.decision.manualCup?.userFsm) this.core.dock.returnOnCancel(r.decision.id);
         this.core.steps.finish(r, "failed", EXEC_TEXT.inHandStop, "cancelled");
         return true;
       }
