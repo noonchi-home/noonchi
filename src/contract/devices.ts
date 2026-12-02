@@ -39,6 +39,8 @@ export interface Readback {
   source: "thinq" | "relay";
   deviceId: string;
   at: string;
+  /** 녹화 가전 신호를 다시 읽은 값이면 그 신호가 있던 녹화 원본 위치(src/devices/relay/recorded.ts). 실제 가전에서 읽은 값에는 없다. */
+  recording?: { ref: string; offsetMs: number };
 }
 
 /** 카메라로 본 가전 상태. */

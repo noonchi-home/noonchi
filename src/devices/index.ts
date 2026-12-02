@@ -23,3 +23,4 @@ export { ThinqClient, ThinqError, thinqConfig } from "./thinq/client.js";
 export { ThinqLink, DEFAULT_POLL_MS, DEFAULT_READBACK_MS } from "./thinq/link.js";
 export { RelayClient, RelayError, relayConfig, type RelayConfig } from "./relay/client.js";
 export { RelayLink, DEFAULT_RELAY_POLL_MS } from "./relay/link.js";
+export { RecordedRelay, recordedSignals, type RecordedSignal, type RecordedSignals } from "./relay/recorded.js";

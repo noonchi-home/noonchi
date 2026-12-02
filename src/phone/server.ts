@@ -163,6 +163,10 @@ export interface PhoneServer {
   syncState(): SyncState;
   cameraInput(liveRef: string, observedMs: number, captureMs?: number | null): CameraInput;
   recordingAt(captureMs: number): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
+  /** 지금 재생 중인 녹화 원본과 그 위치(그 재생 실행에서 마지막으로 받은 프레임). 녹화 재생이 아니면 null. */
+  recordingNow(): Pick<ManualEvidence, "ref" | "offsetMs"> | null;
+  /** 녹화 원본 위치의 근거(external)를 지금 재생 실행에 묶어 만든다. 재생 중인 원본이 아니거나 아직 그 위치에 이르지 않았으면 null. */
+  recordedInput(at: Pick<ManualEvidence, "ref" | "offsetMs">): ManualEvidence | null;
   recordingRunAt(captureMs: number): string | undefined;
   /** The same recording client received the preceding pick before both original pictures in this walk. */
   recordedPickPrecedes(plan:string, pickStep:string, goStep:string, carryAt:number, reachAt:number):boolean;
@@ -208,6 +212,11 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     sentPick?:{plan:string;step:string}; receivedPick?:{plan:string;step:string;offsetMs:number}} | null = null;
   const videoRun = (input?: ManualEvidence) => owner?.active && owner.client.readyState === WebSocket.OPEN &&
     (!input || runs.get(input) === owner.run) ? owner.run : undefined;
+  const recordingNow = (): Pick<ManualEvidence, "ref" | "offsetMs"> | null => {
+    const run = videoRun(), at = evidence?.lastRecorded() ?? null;
+    const frame = run && at !== null && evidence?.runAt(at) === run ? evidence.at(at) : null;
+    return frame && {ref:frame.ref, offsetMs:frame.offsetMs};
+  };
 
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
@@ -610,6 +619,14 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       return input;
     },
     recordingAt: captureMs => evidence?.at(captureMs) ?? null,
+    recordingNow,
+    recordedInput: at => {
+      const now = recordingNow(), run = videoRun();
+      if (!now || !run || now.ref !== at.ref || at.offsetMs > now.offsetMs) return null;
+      const input: ManualEvidence = {ref:at.ref, offsetMs:at.offsetMs, medium:"external"};
+      runs.set(input, run);
+      return input;
+    },
     recordingRunAt: captureMs => evidence?.runAt(captureMs),
     recordedPickPrecedes(plan,pickStep,goStep,carryAt,reachAt) {
       const pick=owner?.receivedPick;

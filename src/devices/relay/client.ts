@@ -12,6 +12,8 @@ import { fetchRetry, isLoopbackHost } from "../../shared/net.js";
 /** 중계가 본 상태. unknown: 중계가 아직 TV 응답을 확인하지 못함. */
 export interface RelayState {
   power: "on" | "off" | "unknown";
+  /** 녹화 가전 신호면 그 녹화 원본 위치(src/devices/relay/recorded.ts). 실제 중계 답에는 없다. */
+  recording?: { ref: string; offsetMs: number };
   /** 마지막으로 바뀐 시각(ISO). */
   since?: string | null;
 }

@@ -153,12 +153,12 @@ export class RelayLink {
       return null;
     }
     if (this.failing.delete(id)) this.log(`중계: ${spec.label} 상태를 다시 읽었어요.`);
-    await this.apply(spec, target, state.power);
+    await this.apply(spec, target, state.power, state.recording);
     return state;
   }
 
   /** 중계가 알린 전원을 읽은 값으로 두고 트윈에 비춘다. 「모름」이면 읽은 값을 지운다. 처음이거나 바뀌었으면 알린다. */
-  private async apply(spec: DeviceSpec, target: string, power: RelayState["power"]): Promise<void> {
+  private async apply(spec: DeviceSpec, target: string, power: RelayState["power"], recording?: RelayState["recording"]): Promise<void> {
     if (this.stopped) return;
     if (power === "unknown") {
       // 중계도 모른다: 읽은 값을 지워 「모름」으로 보인다
@@ -166,7 +166,7 @@ export class RelayLink {
       return;
     }
     const first = !this.backs.has(spec.id);
-    this.backs.set(spec.id, { source: "relay", deviceId: target, at: this.now().toISOString() });
+    this.backs.set(spec.id, { source: "relay", deviceId: target, at: this.now().toISOString(), ...(recording ? { recording: { ...recording } } : {}) });
     const changed = await this.mirror(spec, power === "on");
     if ((first || changed) && !this.stopped) this.listener?.(spec.id);
   }
