@@ -36,10 +36,10 @@
     {"id": "dining_chair_78d2a498", "type": "dining_chair", "label": "거실·복도 식탁 의자 2", "room": "living", "position": [9.2342, 4.2631], "facing_deg": 0.0, "label_name": "식탁 의자_1"},
     {"id": "dining_chair_a2480df6", "type": "dining_chair", "label": "거실·복도 식탁 의자 3", "room": "living", "position": [10.703, 4.2938], "facing_deg": 180.0, "label_name": "식탁 의자_2"},
     {"id": "dining_chair_0c88369b", "type": "dining_chair", "label": "거실·복도 식탁 의자 4", "room": "living", "position": [10.6954, 3.5384], "facing_deg": 180.0, "label_name": "식탁 의자_3"},
-    {"id": "wardrobe_821557c9", "type": "wardrobe_5", "label": "침실 3 옷장", "room": "bed_ne", "position": [15.8625, 3.6764], "facing_deg": 180.0, "label_name": "옷장"},
-    {"id": "storage_cabinet_6ca18ec6", "type": "storage_cabinet_3", "label": "침실 3 수납장 1", "room": "bed_ne", "position": [12.1969, 2.8614], "facing_deg": 0.0, "label_name": "수납장"},
-    {"id": "storage_cabinet_90380e6a", "type": "storage_cabinet_4", "label": "침실 3 수납장 2", "room": "bed_ne", "position": [12.1969, 3.6859], "facing_deg": 0.0, "label_name": "수납장"},
-    {"id": "storage_cabinet_21cbd674", "type": "storage_cabinet_5", "label": "침실 3 수납장 3", "room": "bed_ne", "position": [14.4191, 2.6344], "facing_deg": 90.0, "label_name": "수납장"},
+    {"id": "wardrobe_821557c9", "type": "wardrobe_5", "label": "침실 3 옷장 1", "room": "bed_ne", "position": [15.8625, 3.6764], "facing_deg": 180.0, "label_name": "옷장"},
+    {"id": "wardrobe_6ca18ec6", "type": "wardrobe_6", "label": "침실 3 옷장 2", "room": "bed_ne", "position": [12.1969, 2.8614], "facing_deg": 0.0, "label_name": "수납장"},
+    {"id": "wardrobe_90380e6a", "type": "wardrobe_7", "label": "침실 3 옷장 3", "room": "bed_ne", "position": [12.1969, 3.6859], "facing_deg": 0.0, "label_name": "수납장"},
+    {"id": "wardrobe_21cbd674", "type": "wardrobe_8", "label": "침실 3 옷장 4", "room": "bed_ne", "position": [14.4191, 2.6344], "facing_deg": 90.0, "label_name": "수납장"},
     {"id": "tv_62442cb3", "type": "tv", "label": "거실·복도 TV", "room": "living", "position": [11.4412, 9.9068], "facing_deg": 180.0, "label_name": "TV", "on": "tv_stand_2fdbdf48"}
   ]
 }

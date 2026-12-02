@@ -1,7 +1,7 @@
 // @vitest-environment node
-// 맞춘 눈 표시(보는 방향 원뿔만): 맞춘 눈일 때만 보이고, null·추정 눈이면 숨는다.
-// 원뿔 꼭짓점은 height_m(트윈 높이 0 기준), 축은 yaw·pitch 방향이다.
-// limited면 원뿔이 viz.cone.limited 색이다. 구운 보기 그림 위 원뿔은 conePixelBox 안에 있다.
+// 맞춘 눈 표시(보는 방향 시야각 부채꼴만): 맞춘 눈일 때만 보이고, null·추정 눈이면 숨는다.
+// 부채꼴은 눈 높이(height_m, 트윈 높이 0 기준) 수평면에 눕고, 꼭짓점이 눈 자리, 가운데 방향이 yaw, 펼친 각이 영상 카메라 가로 시야각이다.
+// 꼭짓점에서 진하고 호에서 투명하다. limited면 viz.cone.limited 색이다. 구운 보기 그림 위 부채꼴은 fanPixelBox 안에 있다.
 // 그리는 자리 보정: 벽 속 눈은 방 안에 서고, 벽 너머 새 자리로는 문을 지나 걸어간다(벽을 지나는 직선이 아니다).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import type { EyeEvent, Plan2 } from "../../../src/contract/events.ts";
 import { viz } from "../../../src/design/tokens.ts";
 import { floorPlanFrom, roomAt } from "../../../src/layout/route.ts";
-import { CONE, conePixelBox, createEyeCone, type EyeCone } from "../../src/twin/3d/eye";
+import { CAMERA } from "../../src/phone/core/video-ar.js";
+import { FAN, fanPixelBox, createEyeFan, type EyeFan } from "../../src/twin/3d/eye";
 import { MOKRYEON_MAP_CAMERA as CAM, planToPixel } from "../../src/twin/3d/projection";
 import { walkGuide } from "../../src/twin/3d/walk";
 
@@ -19,7 +20,7 @@ const file = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const SCENE = JSON.parse(readFileSync(file("../../../twin/apartment/scene.json"), "utf8")) as { plan: { walls: { a: Plan2 | null; b: Plan2 | null }[] } };
 const FP = floorPlanFrom(SCENE);
 
-const part = (d: EyeCone, name: string) => {
+const part = (d: EyeFan, name: string) => {
   d.group.updateMatrixWorld(true);
   const o = d.group.getObjectByName(name);
   if (!o) throw new Error(`${name} 없음`);
@@ -31,15 +32,17 @@ const meshes = (o: THREE.Object3D) => {
   o.traverse((n) => { if (n instanceof THREE.Mesh) out.push(n); });
   return out;
 };
-const colorOf = (m: THREE.Mesh) => `#${(m.material as THREE.MeshBasicMaterial).color.getHexString()}`;
-const dirOf = (yaw: number, pitch: number) => {
-  const a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180;
-  return new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));
+/** 메시 정점(월드 좌표). 부채꼴은 0번이 꼭짓점이고 나머지가 호 위 점이다. */
+const corners = (m: THREE.Mesh) => {
+  m.updateMatrixWorld(true);
+  const pos = m.geometry.getAttribute("position");
+  return Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
 };
+const colorOf = (m: THREE.Mesh) => `#${(m.material as THREE.MeshBasicMaterial).color.getHexString()}`;
 
-describe("맞춘 눈 표시(원뿔만)", () => {
+describe("맞춘 눈 표시(시야각 부채꼴만)", () => {
   it("처음과 null·추정 눈이면 숨고, 맞춘 눈이면 보인다", () => {
-    const d = createEyeCone();
+    const d = createEyeFan();
     expect(d.group.visible).toBe(false);
     d.setEye(null);
     expect(d.group.visible).toBe(false);
@@ -54,48 +57,57 @@ describe("맞춘 눈 표시(원뿔만)", () => {
     expect(d.group.visible).toBe(false);
   });
 
-  it("눈 층에는 원뿔만 있다: 그리는 것은 열린 원뿔 하나이고 빛을 받는 재질·다른 모델이 없다", () => {
-    const d = createEyeCone();
+  it("눈 층에는 시야각 부채꼴만 있다: 그리는 것은 평평한 부채꼴 하나이고 빛을 받는 재질·다른 모델이 없다", () => {
+    const d = createEyeFan();
     d.setEye(EYE);
-    expect(d.group.children.map((c) => c.name)).toEqual(["eye_cone"]);
-    expect(meshes(d.group).map((m) => m.name).sort()).toEqual(["eye_cone_face"]);
+    expect(d.group.children.map((c) => c.name)).toEqual(["eye_fan"]);
+    expect(meshes(d.group).map((m) => m.name).sort()).toEqual(["eye_fan_face"]);
     for (const m of meshes(d.group)) expect(m.material).toBeInstanceOf(THREE.MeshBasicMaterial);
   });
 
-  it("원뿔 꼭짓점 높이는 height_m(서버 카메라 원점 [x, height_m, y]와 같다), 축은 yaw·pitch 방향이다", () => {
-    const d = createEyeCone();
+  it("펼친 각은 영상 카메라(video-ar CAMERA 세로 시야각, 16:9 가로 영상)의 가로 시야각이고, 길이는 2 m다", () => {
+    const h = (2 * Math.atan(Math.tan((CAMERA.fovDeg * Math.PI) / 360) * (16 / 9)) * 180) / Math.PI;
+    expect(FAN.spreadDeg).toBeCloseTo(h, 6);
+    expect(FAN.spreadDeg).toBeGreaterThan(65);
+    expect(FAN.length).toBe(2);
+  });
+
+  it("부채꼴은 눈 높이(height_m) 수평면에 눕고, 꼭짓점이 눈 자리, 가운데 방향이 yaw, 양 끝이 yaw ± 펼친 각/2다(pitch는 쓰지 않는다)", () => {
+    const d = createEyeFan();
     for (const [pos, yaw, pitch, h] of [[[3, 4], 30, -25, 1.4], [[6, 1], -120, 10, 1.2], [[1, 1], 180, -60, 0.9]] as const) {
       d.setEye({ ...EYE, position: [pos[0], pos[1]], yaw_deg: yaw, pitch_deg: pitch, height_m: h });
-      const apex = world(part(d, "eye_cone"));
-      expect(apex.x).toBeCloseTo(pos[0], 6);
-      expect(apex.y).toBeCloseTo(h, 6);
-      expect(apex.z).toBeCloseTo(pos[1], 6);
-      // 열린 원뿔은 꼭짓점에서 축 쪽으로 길이만큼 뻗는다
-      const face = part(d, "eye_cone_face") as THREE.Mesh;
-      face.geometry.computeBoundingBox();
-      expect(face.geometry.boundingBox!.min.x).toBeCloseTo(0, 6);
-      expect(face.geometry.boundingBox!.max.x).toBeCloseTo(CONE.length, 6);
-      const axis = face.localToWorld(new THREE.Vector3(CONE.length, 0, 0)).sub(apex);
-      expect(axis.length()).toBeCloseTo(CONE.length, 6);
-      expect(axis.normalize().dot(dirOf(yaw, pitch))).toBeCloseTo(1, 4);
+      const apex = world(part(d, "eye_fan"));
+      expect([apex.x, apex.y, apex.z].map((v) => +v.toFixed(6))).toEqual([pos[0], h, pos[1]]);
+      const face = part(d, "eye_fan_face") as THREE.Mesh;
+      const rim = corners(face).slice(1).map((v) => v.sub(apex));
+      for (const v of rim) {
+        expect(v.y).toBeCloseTo(0, 6);
+        expect(v.length()).toBeCloseTo(FAN.length, 6);
+      }
+      const angles = rim.map((v) => (Math.atan2(v.z, v.x) * 180) / Math.PI);
+      const off = angles.map((a) => ((((a - yaw) % 360) + 540) % 360) - 180);
+      expect(Math.min(...off)).toBeCloseTo(-FAN.spreadDeg / 2, 4);
+      expect(Math.max(...off)).toBeCloseTo(FAN.spreadDeg / 2, 4);
     }
   });
 
-  it("원뿔은 예전 뷰어 것이다: 열린 원뿔(반지름 0.32·길이 0.9 m, 24칸)의 재질(불투명도 0.8, 양면, 차례 10)이고 깊이를 보지도 쓰지도 않는다(벽에 가리지 않는다)", () => {
-    const d = createEyeCone();
-    const parts = meshes(part(d, "eye_cone"));
-    const face = part(d, "eye_cone_face") as THREE.Mesh;
-    expect((face.geometry as THREE.ConeGeometry).parameters).toMatchObject({ radius: 0.32, height: 0.9, radialSegments: 24, openEnded: true });
-    expect(new Set(parts.map((m) => m.material)).size).toBe(1);
-    for (const m of parts) {
-      const mat = m.material as THREE.MeshBasicMaterial;
-      expect([mat.opacity, mat.transparent, mat.depthTest, mat.depthWrite, mat.side, m.renderOrder]).toEqual([0.8, true, false, false, THREE.DoubleSide, 10]);
-    }
+  it("꼭짓점에서 진하고 멀어질수록 옅어져 호에서 투명하다(정점 알파 1 → 0, 재질 불투명도 0.8). 양면, 차례 10, 깊이를 보지도 쓰지도 않는다(벽에 가리지 않는다)", () => {
+    const d = createEyeFan();
+    d.setEye(EYE);
+    const face = part(d, "eye_fan_face") as THREE.Mesh;
+    const color = face.geometry.getAttribute("color");
+    expect(color.itemSize).toBe(4);
+    const alpha = Array.from({ length: color.count }, (_, i) => color.getW(i));
+    expect(alpha[0]).toBe(1);
+    expect(alpha.slice(1).every((a) => a === 0)).toBe(true);
+    expect(alpha.length).toBeGreaterThan(16);
+    const mat = face.material as THREE.MeshBasicMaterial;
+    expect([mat.vertexColors, mat.opacity, mat.transparent, mat.depthTest, mat.depthWrite, mat.side, face.renderOrder]).toEqual([true, 0.8, true, false, false, THREE.DoubleSide, 10]);
   });
 
-  it("tracking limited면 원뿔 색이 viz.cone.limited, ok면 viz.cone.ok다(색은 이 두 토큰뿐)", () => {
-    const d = createEyeCone();
-    const face = part(d, "eye_cone_face") as THREE.Mesh;
+  it("tracking limited면 부채꼴 색이 viz.cone.limited, ok면 viz.cone.ok다(색은 이 두 토큰뿐)", () => {
+    const d = createEyeFan();
+    const face = part(d, "eye_fan_face") as THREE.Mesh;
     d.setEye(EYE);
     expect(meshes(d.group).map(colorOf)).toEqual([viz.cone.ok]);
     d.setEye({ ...EYE, tracking: "limited" });
@@ -104,36 +116,33 @@ describe("맞춘 눈 표시(원뿔만)", () => {
     expect(colorOf(face)).toBe(viz.cone.ok);
   });
 
-  it("비킬 상자(conePixelBox)가 원뿔을 다 담는다: 구운 보기 그림 위 원뿔 꼭짓점이 모두 상자 안이고, 상자는 그보다 3 px 넘게 크지 않다. 보는 방향에 따라 달라진다", () => {
-    const d = createEyeCone();
+  it("비킬 상자(fanPixelBox)가 부채꼴을 다 담는다: 구운 보기 그림 위 부채꼴 꼭짓점이 모두 상자 안이고, 상자는 그보다 3 px 넘게 크지 않다. 보는 방향에 따라 달라진다", () => {
+    const d = createEyeFan();
     for (const [x, y, h, yaw, pitch] of [[3, 4, 1.4, 0, 0], [6, 1, 1.1, 90, -10], [3, 4, 1.4, -135, -60], [6, 1, 0.9, 200, 35], [10.6, 8.6, 1.1, 262.2, -10], [5, 5, 1.3, 45, -89]] as const) {
       const eye = { ...EYE, position: [x, y] as Plan2, height_m: h, yaw_deg: yaw, pitch_deg: pitch };
       d.setEye(eye);
       d.group.updateMatrixWorld(true);
-      const box = conePixelBox(CAM, eye);
+      const box = fanPixelBox(CAM, eye);
       const seen = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-      for (const m of meshes(d.group)) {
-        const pos = m.geometry.getAttribute("position");
-        for (let i = 0; i < pos.count; i++) {
-          const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-          const [u, w] = planToPixel(CAM, [v.x, v.z], v.y);
-          seen.x0 = Math.min(seen.x0, u); seen.x1 = Math.max(seen.x1, u); seen.y0 = Math.min(seen.y0, w); seen.y1 = Math.max(seen.y1, w);
-        }
+      for (const v of corners(part(d, "eye_fan_face") as THREE.Mesh)) {
+        const [u, w] = planToPixel(CAM, [v.x, v.z], v.y);
+        seen.x0 = Math.min(seen.x0, u); seen.x1 = Math.max(seen.x1, u); seen.y0 = Math.min(seen.y0, w); seen.y1 = Math.max(seen.y1, w);
       }
       const where = `${[x, y, h, yaw, pitch]}`;
-      expect(seen.x0, where).toBeGreaterThanOrEqual(box.x0 - 1e-6);
-      expect(seen.y0, where).toBeGreaterThanOrEqual(box.y0 - 1e-6);
-      expect(seen.x1, where).toBeLessThanOrEqual(box.x1 + 1e-6);
-      expect(seen.y1, where).toBeLessThanOrEqual(box.y1 + 1e-6);
+      // 메시 정점은 Float32로 저장돼 그림 px로 1e-6쯤 어긋난다: 1e-3 px 안이면 담은 것으로 본다
+      expect(seen.x0, where).toBeGreaterThanOrEqual(box.x0 - 1e-3);
+      expect(seen.y0, where).toBeGreaterThanOrEqual(box.y0 - 1e-3);
+      expect(seen.x1, where).toBeLessThanOrEqual(box.x1 + 1e-3);
+      expect(seen.y1, where).toBeLessThanOrEqual(box.y1 + 1e-3);
       for (const gap of [seen.x0 - box.x0, seen.y0 - box.y0, box.x1 - seen.x1, box.y1 - seen.y1]) expect(gap, where).toBeLessThan(3);
     }
     // 같은 자리·높이여도 보는 방향이 다르면 상자가 다르다
-    const [a, b] = [conePixelBox(CAM, { ...EYE, yaw_deg: 0 }), conePixelBox(CAM, { ...EYE, yaw_deg: 180 })];
+    const [a, b] = [fanPixelBox(CAM, { ...EYE, yaw_deg: 0 }), fanPixelBox(CAM, { ...EYE, yaw_deg: 180 })];
     expect(Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1)).toBeGreaterThan(20);
   });
 
   it("거의 같은 눈(2 cm·1° 안)이면 다시 그리지 않고, 움직이거나 상태가 바뀌면 다시 그린다", () => {
-    const d = createEyeCone();
+    const d = createEyeFan();
     expect(d.setEye(null)).toBe(false);
     expect(d.setEye(EYE)).toBe(true);
     expect(d.setEye({ ...EYE, at: "t2" })).toBe(false);
@@ -148,13 +157,13 @@ describe("맞춘 눈 표시(원뿔만)", () => {
   });
 
   it("yaw는 360° 둘레로 견준다(179°와 −179°는 2° 차이)", () => {
-    const d = createEyeCone();
+    const d = createEyeFan();
     d.setEye({ ...EYE, yaw_deg: 179.8 });
     expect(d.setEye({ ...EYE, yaw_deg: -179.8 })).toBe(false);
   });
 
   it("쓸 수 없는 값(NaN)이면 숨긴다", () => {
-    const d = createEyeCone();
+    const d = createEyeFan();
     d.setEye(EYE);
     d.setEye({ ...EYE, height_m: Number.NaN });
     expect(d.group.visible).toBe(false);
@@ -162,8 +171,8 @@ describe("맞춘 눈 표시(원뿔만)", () => {
 });
 
 describe("그리는 자리 보정(벽 뚫지 않기)", () => {
-  const guide = walkGuide(SCENE, CONE.wallClearance);
-  const feet = (d: EyeCone): Plan2 => { const p = world(part(d, "eye_cone")); return [p.x, p.z]; };
+  const guide = walkGuide(SCENE, FAN.wallClearance);
+  const feet = (d: EyeFan): Plan2 => { const p = world(part(d, "eye_fan")); return [p.x, p.z]; };
   const toWalls = (p: Plan2) => Math.min(...SCENE.plan.walls.flatMap((w) => {
     if (!w.a || !w.b) return [];
     const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1];
@@ -171,27 +180,27 @@ describe("그리는 자리 보정(벽 뚫지 않기)", () => {
     return [Math.hypot(p[0] - (w.a[0] + dx * t), p[1] - (w.a[1] + dy * t))];
   }));
 
-  it("벽 속 눈이 와도 원뿔은 방 안, 벽에서 벽 반 두께 + 벽 여유 거리만큼 떨어진 자리에 서고, 원뿔 높이·방향은 눈 그대로다", () => {
-    const d = createEyeCone({ guide });
+  it("벽 속 눈이 와도 부채꼴은 방 안, 벽에서 벽 반 두께 + 벽 여유 거리만큼 떨어진 자리에 서고, 부채꼴 높이·방향은 눈 그대로다", () => {
+    const d = createEyeFan({ guide });
     d.setEye({ ...EYE, position: [7.2, 9], yaw_deg: 40 });
     const at = feet(d);
     expect(roomAt(FP, at)).not.toBeNull();
-    expect(toWalls(at)).toBeGreaterThanOrEqual(0.06 + CONE.wallClearance - 1e-9);
-    const apex = world(part(d, "eye_cone"));
+    expect(toWalls(at)).toBeGreaterThanOrEqual(0.06 + FAN.wallClearance - 1e-9);
+    const apex = world(part(d, "eye_fan"));
     expect([apex.x, apex.z]).toEqual(at);
     expect(apex.y).toBe(1.4);
     expect(d.at()).toEqual(at);
   });
 
   it("처음 보이는 눈은 그 자리에 바로 선다(걷지 않는다)", () => {
-    const d = createEyeCone({ guide });
+    const d = createEyeFan({ guide });
     d.setEye({ ...EYE, position: [6.5, 9] });
     expect(feet(d)).toEqual([6.5, 9]);
     expect(d.tick(0)).toBe(false);
   });
 
-  it("거실에서 벽 너머 침실로 눈이 옮겨 가면 원뿔은 문을 지나 걸어가고, 가는 동안 벽에서 떨어져 있다", () => {
-    const d = createEyeCone({ guide });
+  it("거실에서 벽 너머 침실로 눈이 옮겨 가면 부채꼴은 문을 지나 걸어가고, 가는 동안 벽에서 떨어져 있다", () => {
+    const d = createEyeFan({ guide });
     d.setEye({ ...EYE, position: [6.5, 9] });
     expect(d.setEye({ ...EYE, position: [8.5, 9] })).toBe(true);
     // 받자마자는 그대로 있고, 그림마다 조금씩 간다
@@ -215,7 +224,7 @@ describe("그리는 자리 보정(벽 뚫지 않기)", () => {
   });
 
   it("같은 방 안 작은 움직임은 몇 그림 안에 따라간다", () => {
-    const d = createEyeCone({ guide });
+    const d = createEyeFan({ guide });
     d.setEye({ ...EYE, position: [5, 9] });
     d.setEye({ ...EYE, position: [5.08, 9] });
     d.tick(0);
@@ -228,7 +237,7 @@ describe("그리는 자리 보정(벽 뚫지 않기)", () => {
   });
 
   it("아주 먼 새 자리(다시 맞춤)는 걷지 않고 바로 옮긴다", () => {
-    const d = createEyeCone({ guide });
+    const d = createEyeFan({ guide });
     d.setEye({ ...EYE, position: [1.5, 10.5] });
     d.setEye({ ...EYE, position: [9.3, 0.9] });
     expect(feet(d)).toEqual([9.3, 0.9]);
@@ -236,7 +245,7 @@ describe("그리는 자리 보정(벽 뚫지 않기)", () => {
   });
 
   it("숨었다 다시 보이면 걷던 길을 버리고 새 자리에 바로 선다", () => {
-    const d = createEyeCone({ guide });
+    const d = createEyeFan({ guide });
     d.setEye({ ...EYE, position: [6.5, 9] });
     d.setEye({ ...EYE, position: [8.5, 9] });
     d.setEye(null);

@@ -9,7 +9,7 @@ import { avoidBoxes, placeLabel } from "../../src/dashboard/labels";
 import { pageLayout, type Rect } from "../../src/dashboard/layout";
 import { MASCOT } from "../../src/lib/mascot-image";
 import { LABEL_BOX, mapScene, type Box } from "../../src/dashboard/scene";
-import { conePixelBox } from "../../src/twin/3d/eye";
+import { fanPixelBox } from "../../src/twin/3d/eye";
 import { planToPixel } from "../../src/twin/3d/projection";
 import { observedFocus } from "../../src/dashboard/RecordedHome";
 import type { RecordedLocation } from "../../src/dashboard/recorded-entities";
@@ -20,9 +20,9 @@ const around = (p: { x: number; y: number }, r: number): Box => ({ x0: p.x - r, 
 const inside = (p: { x: number; y: number }, b: Box) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
 /** 목적지(둘레 24) 표시 반지름(px). */
 const TARGET_R = 26;
-/** 클로이드 3D 원뿔이 화면에서 차지하는 상자: 순간 n의 눈으로 잰 꼭짓점 공 ~ 원뿔 넓은 끝(conePixelBox)을 상자 px로. */
+/** 클로이드 시야각 부채꼴이 화면에서 차지하는 상자: 순간 n의 눈으로 잰 부채꼴 상자(fanPixelBox)를 상자 px로. */
 function coneBox(n: number, cam: { cx: number; cy: number; scale: number }, box: { width: number; height: number }): Box {
-  const b = conePixelBox(CAM, moment(n).eye);
+  const b = fanPixelBox(CAM, moment(n).eye);
   const [a, c] = [toScreen(cam, box, [b.x0, b.y0]), toScreen(cam, box, [b.x1, b.y1])];
   return { x0: a.x, y0: a.y, x1: c.x, y1: c.y };
 }

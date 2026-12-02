@@ -1,4 +1,4 @@
-// 맞춘 눈 표시(원뿔)를 그릴 자리 보정(그리는 자리만, 눈 자세 값은 그대로): 평면 점을 방 안·벽에서 떨어진 자리로 옮기고(stand),
+// 맞춘 눈 표시(부채꼴)를 그릴 자리 보정(그리는 자리만, 눈 자세 값은 그대로): 평면 점을 방 안·벽에서 떨어진 자리로 옮기고(stand),
 // 두 자리 사이는 계획 선·폰 안내와 같은 이동 가능 점 격자 길로 잇는다(path, src/layout/walk-grid.ts gridRoute). 0.6m 안 한 방 안 움직임은 곧은 선이다. 격자가 없는 곳(욕실 등)은 길이 없다.
 import type { Plan2 } from "../../../../src/contract/events.ts";
 import type { SceneJson } from "../../../../src/contract/layout.ts";
@@ -71,7 +71,7 @@ function sides(c: Plan2, a: Plan2, b: Plan2, m: number): Plan2[] {
 }
 const dist = (a: Plan2, b: Plan2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** reach: 그리는 표시가 벽에서 떨어질 반지름(m). 원뿔은 벽 여유 거리(eye.ts CONE.wallClearance)을 준다. */
+/** reach: 그리는 표시가 벽에서 떨어질 반지름(m). 시야각 부채꼴은 벽 여유 거리(eye.ts FAN.wallClearance)를 준다. */
 export function walkGuide(scene: unknown, reach: number): WalkGuide {
   const fp = floorPlanFrom(scene);
   const plan = (scene as WalkScene).plan ?? {};

@@ -5,7 +5,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import { STEP_LABEL } from "../../../src/act/labels";
 import { CLOID, cloidAt, cloidMoves, type CloidWay } from "../../src/dashboard/cloid-walk";
 import { cloidSpots, trackSpots } from "../../src/dashboard/RecordedHome";
-import { CONE } from "../../src/twin";
+import { FAN } from "../../src/twin";
 
 type XZ = [number, number];
 function change(id: number, issued: number, label?: string): StoredNodeDelivery {
@@ -98,17 +98,19 @@ describe("cloidAt", () => {
 });
 
 describe("cloidSpots", () => {
-  // 트윈이 맞출 클로이드 자리: 서 있으면 눈과 원뿔 끝(0.9 m 앞), 걷는 중이면 이동 길 처음과 끝
+  // 트윈이 맞출 클로이드 자리: 서 있으면 눈과 시야각 부채꼴 호의 양 끝·가운데(2 m 앞), 걷는 중이면 이동 길 처음과 끝
   const eye = { position: [1, 2] as XZ, yaw_deg: 0, height_m: CLOID.height_m, pitch_deg: CLOID.pitch_deg };
   it("클로이드가 없으면 맞출 자리도 없다", () => {
     expect(cloidSpots(null)).toEqual([]);
   });
-  it("서 있으면 눈 자리와 보는 방향 원뿔 끝을 맞춘다", () => {
+  it("서 있으면 눈 자리와 보는 방향 시야각 부채꼴 호의 양 끝·가운데를 맞춘다", () => {
     const spots = cloidSpots({ eye, route: null, leg: null });
-    expect(spots.map((s) => s.spot)).toEqual([
-      { position: [1, 2], height: CLOID.height_m },
-      { position: [1 + CONE.length, 2], height: CLOID.height_m },
-    ]);
+    const half = (FAN.spreadDeg * Math.PI) / 360;
+    const want: XZ[] = [[1, 2], [1 + 2 * Math.cos(half), 2 - 2 * Math.sin(half)], [3, 2], [1 + 2 * Math.cos(half), 2 + 2 * Math.sin(half)]];
+    expect(spots.map((s) => ("height" in s.spot ? s.spot.height : null))).toEqual(want.map(() => CLOID.height_m));
+    const got = spots.map((s) => ("position" in s.spot ? s.spot.position : [NaN, NaN]));
+    expect(got).toHaveLength(4);
+    got.forEach((p, i) => { expect(p[0]).toBeCloseTo(want[i]![0], 9); expect(p[1]).toBeCloseTo(want[i]![1], 9); });
   });
   it("걷는 중이면 지금 자리가 아니라 이동 길의 처음과 끝을 맞춘다", () => {
     const spots = cloidSpots({ eye: { ...eye, position: [2, 0] }, route: [[2, 0], [4, 0]], leg: [[0, 0], [2, 0], [4, 0]] });

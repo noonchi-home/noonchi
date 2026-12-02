@@ -225,7 +225,7 @@ export interface LiveEngine {
   readonly states: LiveStates;
   readonly layout: LayoutOps;
   requestRender(): void;
-  /** 배치가 바뀌었다(원뿔 걷기 격자를 고친 배치로 다시 만든다). */
+  /** 배치가 바뀌었다(부채꼴 걷기 격자를 고친 배치로 다시 만든다). */
   layoutChanged(): void;
 }
 

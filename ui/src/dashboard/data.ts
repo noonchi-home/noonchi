@@ -138,7 +138,7 @@ export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData
       return { ...s, plan: p, plans: p ? plansNext(s.plans, p) : s.plans };
     }
     case "eye":
-      // 맞춤이 풀리면(추정 눈) 맞춘 눈을 지운다: 트윈 시선 원뿔을 숨긴다
+      // 맞춤이 풀리면(추정 눈) 맞춘 눈을 지운다: 트윈 시야각 부채꼴을 숨긴다
       return m.eye.estimated ? (s.eye ? { ...s, eye: null } : s) : { ...s, eye: m.eye };
     case "goal":
       return s.goal?.id === m.goal.id && s.goal.status === m.goal.status && s.goal.prep === m.goal.prep ? s : { ...s, goal: m.goal };

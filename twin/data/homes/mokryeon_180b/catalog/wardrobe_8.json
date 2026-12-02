@@ -1,16 +1,16 @@
 {
-  "type": "storage_cabinet_4",
-  "label": "수납장",
+  "type": "wardrobe_8",
+  "label": "옷장",
   "family": "bedroom",
   "category": "furniture",
   "node_type": "furniture",
   "mount": "floor",
   "footprint": [
-    0.575,
+    2.109,
     0.671
   ],
-  "height": 2.1,
-  "model": "assets/furniture/storage_cabinet_4.glb",
+  "height": 2.3,
+  "model": "assets/furniture/wardrobe_8.glb",
   "blocks_walk": true,
   "blocks_view": true,
   "anchors": {
