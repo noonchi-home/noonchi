@@ -5355,7 +5355,7 @@
   },
   {
    "id": "wardrobe_821557c9",
-   "name": "침실 3 옷장",
+   "name": "침실 3 옷장 1",
    "type": "wardrobe_5",
    "asset": "assets/furniture/wardrobe_5.glb",
    "category": "furniture",
@@ -5402,10 +5402,10 @@
    }
   },
   {
-   "id": "storage_cabinet_6ca18ec6",
-   "name": "침실 3 수납장 1",
-   "type": "storage_cabinet_3",
-   "asset": "assets/furniture/storage_cabinet_3.glb",
+   "id": "wardrobe_6ca18ec6",
+   "name": "침실 3 옷장 2",
+   "type": "wardrobe_6",
+   "asset": "assets/furniture/wardrobe_6.glb",
    "category": "furniture",
    "node_type": "furniture",
    "mount": "floor",
@@ -5445,15 +5445,15 @@
     "size": "label",
     "facing": "inferred",
     "height": "catalog",
-    "model": "substitute",
+    "model": "builder",
     "builder": "wardrobe"
    }
   },
   {
-   "id": "storage_cabinet_90380e6a",
-   "name": "침실 3 수납장 2",
-   "type": "storage_cabinet_4",
-   "asset": "assets/furniture/storage_cabinet_4.glb",
+   "id": "wardrobe_90380e6a",
+   "name": "침실 3 옷장 3",
+   "type": "wardrobe_7",
+   "asset": "assets/furniture/wardrobe_7.glb",
    "category": "furniture",
    "node_type": "furniture",
    "mount": "floor",
@@ -5493,15 +5493,15 @@
     "size": "label",
     "facing": "inferred",
     "height": "catalog",
-    "model": "substitute",
+    "model": "builder",
     "builder": "wardrobe"
    }
   },
   {
-   "id": "storage_cabinet_21cbd674",
-   "name": "침실 3 수납장 3",
-   "type": "storage_cabinet_5",
-   "asset": "assets/furniture/storage_cabinet_5.glb",
+   "id": "wardrobe_21cbd674",
+   "name": "침실 3 옷장 4",
+   "type": "wardrobe_8",
+   "asset": "assets/furniture/wardrobe_8.glb",
    "category": "furniture",
    "node_type": "furniture",
    "mount": "floor",
@@ -5541,7 +5541,7 @@
     "size": "label",
     "facing": "inferred",
     "height": "catalog",
-    "model": "substitute",
+    "model": "builder",
     "builder": "wardrobe"
    }
   },
