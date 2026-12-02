@@ -181,6 +181,40 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     }
   }, 30_000);
 
+  it("시연(수동 학습 세션)에서는 판단 길이 사용자 FSM 판단 하나다: 사진마다 사용자 FSM 판단을 묻고, 옛 PAM 판단은 부르지 않는다", async () => {
+    fake = await startFakeOpenAI();
+    pam = await startFakePamLlm();
+    srv = await startServer({
+      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500",
+        NOONCHI_LEARNING_SESSION: "demo", ...pamLlmEnv(pam) }),
+      log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
+    });
+    const phoneUrl = new URL(srv.phoneUrls[0]!);
+    let dashBox: Msg[] = [];
+    const dash = await openWebSocket(`${srv.url.replace(/^http/, "ws")}/events`, { setup: (ws) => { dashBox = inbox(ws); } });
+    let phoneBox: Msg[] = [];
+    const phone = await openPhone(`ws://${phoneUrl.host}/phone/events`, { options: { origin: phoneUrl.origin }, setup: (ws) => { phoneBox = inbox(ws); } });
+    try {
+      await until(phoneBox, (m) => m.type === "status");
+      for (let i = 1; i <= 3; i++) {
+        const t = Date.now();
+        phone.send(encodeFramePacket({ kind: "engine", width: 4, height: 3, captured_at: t - 10 - (3 - i) * 2000, time_err_ms: 2 }, Buffer.from([0xff, 0xd8, i])));
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      await until(dashBox, (m) => m.type === "world" && m.world.objects.length === 1);
+      for (const start = Date.now(); pam.picks.length < 2 && Date.now() - start < 8000;) await new Promise((r) => setTimeout(r, 50));
+      expect(pam.picks.length).toBeGreaterThanOrEqual(2);
+      // PAM 판단을 부르는 틈(첫 프레임 직후·5초마다)을 지나도 옛 판단 요청·판단 기록이 없다
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(pam.bodies).toEqual([]);
+      expect(dashBox.some((m) => m.type === "brain" && m.event.type === "decision")).toBe(false);
+      expect(srv.history.list({ kinds: ["pam_text", "decision"] })).toEqual([]);
+    } finally {
+      dash.close();
+      phone.close();
+    }
+  }, 30_000);
+
   it("통로를 잃으면(Redis가 다시 켜짐) 그 까닭을 남기고 서버를 닫은 뒤 끝 코드 1로 끝낸다", async () => {
     let lose: ((e: Error) => void) | null = null;
     let code: number | null = null;
