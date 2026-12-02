@@ -136,6 +136,20 @@ describe("물건은 장면 VLM 답으로만", () => {
     expect(w.view(2000).objects[0]!.facts.contents?.value).toBe("empty");
   });
 
+  // 07 같은 컵 재사용(take-7-ExEc0U): 감지 상자 없이 손에 든 병(bottle_1)은 든 사람 상자를 받는데, 식탁 위 컵 감지 상자가 그 안에 들어
+  // 한 물건으로 합쳐졌다. 확인된 컵이 세 장 동안 안 보인 셈이 돼 새 cup_3이 생겼고, 돌아와 마신 컵이 떠난 컵과 다른 컵이 됐다
+  it("같은 답이 하나는 손에, 하나는 면 위에 있다고 한 두 물건은 상자가 겹쳐도 두 물건이다", () => {
+    const w = confirmed();
+    const ids = new Map<string, string>();
+    const held: SceneObservation = {
+      objects: [{ id: "bottle_1", cls: "bottle", box: frac([200, 100, 120, 120]), det: null }, { id: "v_d2", cls: "cup", box: frac(CUP), det: "d2" }],
+      observations: [{ object_id: "bottle_1", state: "in_hand" }, { object_id: "d2", state: "on_table" }],
+    };
+    for (const [i, t] of [3000, 4000, 5000].entries()) w.applyScene(`e${3 + i}`, t, held, ids, { ...look, dets: [{ id: "d2", box: CUP, foot: [240, 180] }] });
+    expect(ids.get("v_d2")).toBe("cup_1");
+    expect(objs(w, 5000)).toEqual([["cup_1", "present"]]);
+  });
+
   it("상자가 겹쳐도 서로 다른 YOLO 감지와 이은 두 물건(det)은 두 물건이다", () => {
     const w = ws();
     const two: SceneObservation = { observations: [],
