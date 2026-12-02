@@ -192,7 +192,7 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     const screen=det("tv",boxAt(0,0,160,90));
     const person=det("person",[18,H-170,60,170]);
     const scene:SceneObservation={household:oneViewer,observations:[
-      {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"sitting"},{object_id:"d2",state:"watching_tv"}]};
+      {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"sitting"},{object_id:"d2",state:"on_sofa"},{object_id:"d2",state:"watching_tv"}]};
     let seq=0;
     function observed(device:string,box:Detection["box"],original:boolean) {
       const f={...frame(++seq,aim(EYE,[0,1,0]),EYE),view:null,eye:null,
@@ -240,7 +240,7 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
       clock.set(17_000);
       const late: Body<"/perception/scene"> = {kind:"scene",frame_id:meta.id,observed_ms:meta.capturedAtMs,look,
         scene:{household:oneViewer,observations:[
-          {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"watching_tv"},{object_id:"d2",state:"sitting"}]}};
+          {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"watching_tv"},{object_id:"d2",state:"sitting"},{object_id:"d2",state:"on_sofa"}]}};
       await publish(late);
       await publish(late);
       expect(received.map(({device_id,signal,observed_ms}) => [device_id,signal,observed_ms])).toEqual([["tv_living","watching",2000]]);
@@ -256,7 +256,7 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     const screen = det("tv", boxAt(0,0,160,90));
     const viewer = det("person", [18, H-170, 60, 170]);
     const watching: SceneObservation["observations"] = [
-      {object_id:"d1",state:"screen_on"}, {object_id:"d2",state:"sitting"}, {object_id:"d2",state:"watching_tv"},
+      {object_id:"d1",state:"screen_on"}, {object_id:"d2",state:"sitting"}, {object_id:"d2",state:"on_sofa"}, {object_id:"d2",state:"watching_tv"},
     ];
     let n = 0;
     function capture(observations = watching, household = oneViewer, dets = [screen,viewer]) {
@@ -276,10 +276,45 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     expect(capture([...watching, {object_id:"d2",state:"standing"}]).proof?.watching_tv).toBeUndefined();
     expect(capture([...watching, {object_id:"d2",state:"using_phone"}]).proof?.watching_tv).toBeUndefined();
     expect(capture(watching, {...oneViewer,people:[{id:"d1",attention:"toward_tv"}]}).proof?.watching_tv).toBeUndefined();
-    expect(capture(watching, {...oneViewer,people:[{id:"d2",attention:"elsewhere"}]}).proof?.watching_tv).toBeUndefined();
+    // 시청 자리에 앉았는지는 자리 사실로 본다(읽기 층 attention이 아니다): 소파가 아닌 자리면 켜진 TV가 보여도 아니다
+    expect(capture(watching.filter(o => o.state !== "on_sofa")).proof?.watching_tv).toBeUndefined();
     expect(capture(watching, oneViewer, [screen,viewer,viewer]).proof?.watching_tv).toBeUndefined();
     expect(capture(watching, oneViewer, [screen,viewer,screen]).proof?.watching_tv).toBeUndefined();
   });
+  it("TV 켜짐 & 사용자 위치 확인(기획서 #15): 사진 밖 TV도 신호 상태가 켜짐이면 소파에 혼자 앉은 사용자는 시청이다", async () => {
+    const sofa: SceneObservation["observations"] = [{object_id:"d1",state:"sitting"},{object_id:"d1",state:"on_sofa"}];
+    const viewer = det("person", [18, H-170, 60, 170]);
+    async function seated(power: "on" | "off" | null | "seen_on", observations = sofa) {
+      const home = apartment(power === null ? {tv_living:{kind:"none"}} : {});
+      if (power === "on" || power === "off") expect((await home.hub.command("tv_living", {type:power})).ok).toBe(true);
+      if (power === "seen_on") {
+        // 카메라가 켜짐을 두 번 이어 봐 허브 상태가 된 TV(비전 상태)
+        const tvView = aim(EYE, home.editor.center("tv_living")!.position), screen = det("tv", boxAt(0, 0, 160, 90));
+        for (const i of [1, 2]) {
+          const f = frame(i, tvView, EYE), {ids} = home.world.applyDetections(f, [screen]);
+          home.world.applyScene(f.id, f.capturedAtMs, {observations:[{object_id:"d1",state:"screen_on"}]}, ids,
+            {view:tvView, width:W, height:H, fresh:true, person_ids:[], dets:[{id:"d1", box:screen.box}]}, f.capturedAtMs, f.capturedAtMs);
+        }
+        expect(home.hub.get("tv_living")).toMatchObject({twin:{power:"on"}, vision:{applied:true}});
+      }
+      const view = aim(EYE, [EYE[0] + 3, 1, EYE[2]]);
+      const f = frame(3, view, EYE);
+      const {ids} = home.world.applyDetections(f, [viewer]);
+      // 09 37.6초처럼 TV가 사진 밖이라 읽기 층은 시청을 모른다(attention unknown)
+      home.world.applyScene(f.id, f.capturedAtMs, {observations, household:{seats:"clear", dining_food:"unknown", people:[{id:"d1", attention:"unknown"}]}}, ids,
+        {view, width:W, height:H, fresh:true, person_ids:["d1"], dets:[{id:"d1", box:viewer.box}]}, f.capturedAtMs, f.capturedAtMs + 1000);
+      return home.world.householdNow()?.proof;
+    }
+    expect(await seated("on")).toMatchObject({watching_tv:"tv_living"});
+    // 신호가 꺼짐이거나 신호가 없으면(안 보이는 TV는 켜짐으로 치지 않는다) 소파에 앉아도 시청이 아니다
+    expect((await seated("off"))?.watching_tv).toBeUndefined();
+    expect((await seated(null))?.watching_tv).toBeUndefined();
+    expect((await seated("seen_on"))?.watching_tv).toBeUndefined();
+    // 시청 자리가 아니거나 다른 일을 하면 아니다
+    expect((await seated("on", [{object_id:"d1",state:"sitting"},{object_id:"d1",state:"on_chair"}]))?.watching_tv).toBeUndefined();
+    expect((await seated("on", [...sofa, {object_id:"d1",state:"drinking"}]))?.watching_tv).toBeUndefined();
+  });
+
   it.each([
     { actor:"resident", household:oneViewer },
     // PPT #14 낱말장에는 「TV를 봄」 관계가 없다: 시청(toward_tv)은 시청 자리에 앉고 같은 사진의 TV가 켜짐일 때만이라, TV가 꺼진 사진의 사람은 elsewhere다(실제 01 34.8초)

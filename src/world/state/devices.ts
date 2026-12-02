@@ -97,6 +97,12 @@ export class DeviceSight extends Part {
     this.links.delete(frameId);
   }
 
+  /** 신호 상태(실제 가전·트윈이 알린 값, 카메라로 본 값이 아님)가 켜짐인 TV가 하나뿐이면 그 TV. */
+  signalOnTv(): string | undefined {
+    const on = [...this.devs.values()].filter(d => d.kind === cameraKindOf("tv") && d.status !== null && !d.vision && d.state.includes("on"));
+    return on.length === 1 ? on[0]!.id : undefined;
+  }
+
   litTv(frameId: string, scene: SceneObservation, requireRegistered=false): string | undefined {
     const frame = this.links.get(frameId);
     if (!frame) return;

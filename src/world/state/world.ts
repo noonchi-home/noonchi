@@ -41,7 +41,9 @@ import { CHANGE_TEXT, HEARD_MAX } from "../labels.js";
 import { inView, type PlaneSurface } from "../place.js";
 import { relatedDeviceIds } from "../relations.js";
 import { cameraKindOf } from "../../devices/kinds.js";
-import { FRESH_MS, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, STATES, sameDrinkware } from "../vocab.js";
+import { FRESH_MS, FURNITURE, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, STATES, sameDrinkware } from "../vocab.js";
+/** 시청 자리(소파 등 앉는 자리)에 있는 사람의 자리 사실. */
+const SEAT_PLACES = Object.values(FURNITURE).flatMap(f => "seat" in f && "person" in f ? [f.person] : []);
 import { canRelink } from "../accept.js";
 import { PERSON, WorldCore, type Plan2, type V3 } from "./core.js";
 import { Detections } from "./objects.js";
@@ -462,8 +464,12 @@ export class WorldState {
     const postures = new Set(states.filter(s => s === "sitting" || s === "standing" || s === "lying"));
     const seated = postures.size === 1 && !states.includes("not_visible") ? postures.has("sitting") : null;
     const activities = new Set(states.filter(s => s !== "not_visible" && s !== INSIDE_VISIBLE && STATES[s].facet === "activity"));
-    const watching = match?.id != null && match.attention === "toward_tv" && ids?.get(match.id) === PERSON && this.core.crowdAt !== at
-      && seated && activities.size === 1 && activities.has("watching_tv") ? this.core.sight.litTv(id, scene!, !look?.fresh) : undefined;
+    // 시청(기획서 #15 「TV 켜짐 & 사용자 위치 확인」): 혼자 보이는 사용자가 시청 자리(소파)에 앉아 다른 일(마심·먹음 등)을 하지 않고, World의 TV가 켜짐이다.
+    // TV 켜짐은 이 사진의 비전 상태 켜짐이거나 신호 상태 켜짐이다. 사진 밖 TV는 신호가 없으면 켜짐으로 치지 않는다
+    const atSeat = states.some(s => (SEAT_PLACES as readonly string[]).includes(s));
+    const busy = [...activities].some(a => a !== "watching_tv");
+    const watching = match?.id != null && ids?.get(match.id) === PERSON && this.core.crowdAt !== at && seated && atSeat && !busy
+      ? this.core.sight.litTv(id, scene!, !look?.fresh) ?? this.core.sight.signalOnTv() : undefined;
     if (at <= this.sceneAt) {
       // A late interruption can disprove continuous vacancy without replacing the latest capture.
       if (old && old.id !== id && (old.proof?.person_count === 0 || old.cap_from_ms !== undefined)) {
@@ -491,7 +497,7 @@ export class WorldState {
       }
     }
     photo.proof = {...(watching ? {watching_tv:watching} : {}), ...(look.localized_position ? {localized_position:look.localized_position, localized_fixtures:[...fixtures]} : {}), camera:look.view, seats:h.seats, dining_food:h.dining_food, person_count:Math.max(h.people.length, look.person_ids.length),
-      person: position && match ? {position, room:this.core.o.roomAt(position)?.id ?? null, seated, attention:match.attention} : null};
+      person: position && match ? {position, room:this.core.o.roomAt(position)?.id ?? null, seated, attention:watching ? "toward_tv" : match.attention} : null};
     return watching;
   }
 
