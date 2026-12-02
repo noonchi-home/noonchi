@@ -51,6 +51,8 @@ export interface ObserveConfig {
   vlmWindowFrames?: number;
   /** 시작 로그에 남길 설정 경고(옛 뜻으로 읽은 값). 시험이 손으로 만든 설정에는 없다. */
   warnings?: string[];
+  /** VLM_FACTS_ONLY=1(키워드 실험 모드): VLM에 사진 한 장의 장면그래프만 묻는다(하는 일·순간 동작 빼고 사람이 서 있는 곳·사람 → 물건 관계 더함, src/observe/scene.ts). 기본은 꺼짐. */
+  keyword?: boolean;
 }
 
 /** VLM 창 기본 크기: PAM 원래 입력처럼 2초 간격 5장. */
@@ -81,6 +83,7 @@ export function loadObserveConfig(env: Env): ObserveConfig {
   return {
     engineMs, vlmMs, vlmMaxInflight: int(env, "VLM_MAX_INFLIGHT", 4, 1), vlmTimeoutMs: vlmTimeoutMs(env),
     detectQueueMax: int(env, "DETECT_QUEUE_MAX", 8, 1), keepMs: Math.max(20_000, vlmWindowFrames * vlmMs), vlmWindowFrames, warnings,
+    ...(env.VLM_FACTS_ONLY?.trim() === "1" ? { keyword: true } : {}),
   };
 }
 
@@ -283,13 +286,13 @@ export class ObservationPipeline {
     const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config));
     this.spanOf.set(f.id, frames[0]?.capturedAtMs ?? f.capturedAtMs);
     const [result] = await Promise.all([measuredTrace(this.o.trace, "vlm", {}, signal,
-      () => analyzeScene(this.o.vlm, frames, d, signal), sceneTrace), this.photoChecks.get(f)]);
+      () => analyzeScene(this.o.vlm, frames, d, signal, undefined, { keyword: this.o.config.keyword }), sceneTrace), this.photoChecks.get(f)]);
     return result;
   }
 
   private async analyzeCloser(f: EngineFrame, d: SceneDetection[], signal: AbortSignal) {
     const r = await measuredTrace(this.o.trace, "closer_vlm", { request_id: this.traceRequests.get(f) }, signal,
-      () => analyzeScene(this.closerVlm, [f], d, signal, this.topIds.has(f.id) ? TOP_NOTE : CLOSER_NOTE), sceneTrace);
+      () => analyzeScene(this.closerVlm, [f], d, signal, this.topIds.has(f.id) ? TOP_NOTE : CLOSER_NOTE, { keyword: this.o.config.keyword }), sceneTrace);
     if (!hasPrice(r.model)) this.closerUnpriced = true;
     return r;
   }
@@ -815,6 +818,7 @@ export async function createPipeline(o: {
   o.log(`관찰 흐름: 엔진 프레임 ${config.engineMs}ms · VLM 프레임 ${vlmStepMs(config)}ms · 감지 ${detector ? `${detector.name}(${detector.provider})` : "없음(VLM만)"} · VLM ${vlm.model} 최근 ${config.vlmWindowFrames}장 동시 ${config.vlmMaxInflight}개${closerNote} · 감지 대기열 ${config.detectQueueMax}`);
   if (detector?.decoder === "jpeg-js") o.log("[경고] sharp를 불러오지 못했습니다. JPEG을 jpeg-js로 풉니다(한 장에 약 30ms 더 걸립니다).");
   if (o.dataset) o.log("[경고] 시험 자료 모으기가 켜져 있습니다. 엔진 프레임을 디스크에 씁니다.");
+  if (config.keyword) o.log("[경고] VLM_FACTS_ONLY=1: VLM에 사진 한 장의 장면그래프(상태·자리·사람 → 물건 관계)만 묻습니다(하는 일·순간 동작 없음). 키워드 실험용입니다.");
   for (const w of config.warnings ?? []) o.log(w);
   return new ObservationPipeline({
     config, detector, vlm, closerVlm, world: o.world, emit: o.emit, onFrame: o.onFrame, onView: o.onView, onSeen: o.onSeen, dataset: o.dataset, onDetected: o.onDetected, localize:o.localize, needsHouseholdPhoto:o.needsHouseholdPhoto, vlmFast: o.vlmFast, clock: o.inject?.clock, trace: o.trace,

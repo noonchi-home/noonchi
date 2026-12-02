@@ -1,0 +1,1082 @@
+[
+ {
+  "n": "01",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 150599,
+  "ann_id": 472908,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000150599.jpg"
+ },
+ {
+  "n": "02",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 39211,
+  "ann_id": 2150894,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000039211.jpg"
+ },
+ {
+  "n": "03",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 448181,
+  "ann_id": 186653,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000448181.jpg"
+ },
+ {
+  "n": "04",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 519479,
+  "ann_id": 460167,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000519479.jpg"
+ },
+ {
+  "n": "05",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 530439,
+  "ann_id": 430524,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000530439.jpg"
+ },
+ {
+  "n": "06",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 110562,
+  "ann_id": 471731,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000110562.jpg"
+ },
+ {
+  "n": "07",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 86011,
+  "ann_id": 443414,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000086011.jpg"
+ },
+ {
+  "n": "08",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 554711,
+  "ann_id": 444569,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000554711.jpg"
+ },
+ {
+  "n": "09",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 165742,
+  "ann_id": 190833,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000165742.jpg"
+ },
+ {
+  "n": "10",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 80053,
+  "ann_id": 1682647,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000080053.jpg"
+ },
+ {
+  "n": "11",
+  "label": "eating",
+  "obj": "pizza",
+  "image_id": 441491,
+  "ann_id": 482796,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000441491.jpg"
+ },
+ {
+  "n": "12",
+  "label": "eating",
+  "obj": "cake",
+  "image_id": 300876,
+  "ann_id": 492553,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000300876.jpg"
+ },
+ {
+  "n": "13",
+  "label": "eating",
+  "obj": null,
+  "image_id": 157767,
+  "ann_id": 195601,
+  "people_in_photo": 13,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000157767.jpg"
+ },
+ {
+  "n": "14",
+  "label": "eating",
+  "obj": null,
+  "image_id": 492625,
+  "ann_id": 448712,
+  "people_in_photo": 4,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000492625.jpg"
+ },
+ {
+  "n": "15",
+  "label": "eating",
+  "obj": "donut",
+  "image_id": 2225,
+  "ann_id": 436204,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000002225.jpg"
+ },
+ {
+  "n": "16",
+  "label": "eating",
+  "obj": "sandwich",
+  "image_id": 28719,
+  "ann_id": 532657,
+  "people_in_photo": 5,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000028719.jpg"
+ },
+ {
+  "n": "17",
+  "label": "eating",
+  "obj": null,
+  "image_id": 143154,
+  "ann_id": 424037,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000143154.jpg"
+ },
+ {
+  "n": "18",
+  "label": "eating",
+  "obj": null,
+  "image_id": 480624,
+  "ann_id": 424286,
+  "people_in_photo": 5,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000480624.jpg"
+ },
+ {
+  "n": "19",
+  "label": "eating",
+  "obj": "cake",
+  "image_id": 86646,
+  "ann_id": 528589,
+  "people_in_photo": 4,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000086646.jpg"
+ },
+ {
+  "n": "20",
+  "label": "eating",
+  "obj": "pizza",
+  "image_id": 250383,
+  "ann_id": 1226970,
+  "people_in_photo": 13,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000250383.jpg"
+ },
+ {
+  "n": "21",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 145751,
+  "ann_id": 475175,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000145751.jpg"
+ },
+ {
+  "n": "22",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 476398,
+  "ann_id": 192132,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000476398.jpg"
+ },
+ {
+  "n": "23",
+  "label": "just_sitting",
+  "obj": "couch",
+  "image_id": 243260,
+  "ann_id": 211967,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000243260.jpg"
+ },
+ {
+  "n": "24",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 222430,
+  "ann_id": 196925,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000222430.jpg"
+ },
+ {
+  "n": "25",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 470364,
+  "ann_id": 206328,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000470364.jpg"
+ },
+ {
+  "n": "26",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 297562,
+  "ann_id": 1731030,
+  "people_in_photo": 10,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000297562.jpg"
+ },
+ {
+  "n": "27",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 36561,
+  "ann_id": 233486,
+  "people_in_photo": 6,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000036561.jpg"
+ },
+ {
+  "n": "28",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 173959,
+  "ann_id": 1319588,
+  "people_in_photo": 14,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000173959.jpg"
+ },
+ {
+  "n": "29",
+  "label": "just_sitting",
+  "obj": "bench",
+  "image_id": 365068,
+  "ann_id": 499113,
+  "people_in_photo": 4,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000365068.jpg"
+ },
+ {
+  "n": "30",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 531144,
+  "ann_id": 491160,
+  "people_in_photo": 5,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000531144.jpg"
+ },
+ {
+  "n": "31",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 473219,
+  "ann_id": 210559,
+  "people_in_photo": 5,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000473219.jpg"
+ },
+ {
+  "n": "32",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 115870,
+  "ann_id": 199524,
+  "people_in_photo": 5,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000115870.jpg"
+ },
+ {
+  "n": "33",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 532693,
+  "ann_id": 2153692,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000532693.jpg"
+ },
+ {
+  "n": "34",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 431047,
+  "ann_id": 480074,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000431047.jpg"
+ },
+ {
+  "n": "35",
+  "label": "reading",
+  "obj": null,
+  "image_id": 484351,
+  "ann_id": 1723147,
+  "people_in_photo": 14,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000484351.jpg"
+ },
+ {
+  "n": "36",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 47511,
+  "ann_id": 552398,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000047511.jpg"
+ },
+ {
+  "n": "37",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 357383,
+  "ann_id": 2163717,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000357383.jpg"
+ },
+ {
+  "n": "38",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 328,
+  "ann_id": 470613,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000000328.jpg"
+ },
+ {
+  "n": "39",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 499268,
+  "ann_id": 421564,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000499268.jpg"
+ },
+ {
+  "n": "40",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 502240,
+  "ann_id": 471868,
+  "people_in_photo": 8,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000502240.jpg"
+ },
+ {
+  "n": "41",
+  "label": "talking_on_phone",
+  "obj": null,
+  "image_id": 125129,
+  "ann_id": 436055,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000125129.jpg"
+ },
+ {
+  "n": "42",
+  "label": "talking_on_phone",
+  "obj": null,
+  "image_id": 380913,
+  "ann_id": 455716,
+  "people_in_photo": 6,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000380913.jpg"
+ },
+ {
+  "n": "43",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 87920,
+  "ann_id": 190610,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000087920.jpg"
+ },
+ {
+  "n": "44",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 434897,
+  "ann_id": 451214,
+  "people_in_photo": 4,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000434897.jpg"
+ },
+ {
+  "n": "45",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 71938,
+  "ann_id": 497969,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000071938.jpg"
+ },
+ {
+  "n": "46",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 226762,
+  "ann_id": 447630,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000226762.jpg"
+ },
+ {
+  "n": "47",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 442225,
+  "ann_id": 1206060,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000442225.jpg"
+ },
+ {
+  "n": "48",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 234031,
+  "ann_id": 196141,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000234031.jpg"
+ },
+ {
+  "n": "49",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 501652,
+  "ann_id": 514792,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000501652.jpg"
+ },
+ {
+  "n": "50",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 498747,
+  "ann_id": 520682,
+  "people_in_photo": 9,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000498747.jpg"
+ },
+ {
+  "n": "51",
+  "label": "holding_cup",
+  "obj": "bottle",
+  "image_id": 112065,
+  "ann_id": 223133,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000112065.jpg"
+ },
+ {
+  "n": "52",
+  "label": "holding_cup",
+  "obj": "bottle",
+  "image_id": 253967,
+  "ann_id": 480971,
+  "people_in_photo": 5,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000253967.jpg"
+ },
+ {
+  "n": "53",
+  "label": "holding_cup",
+  "obj": "cup",
+  "image_id": 213247,
+  "ann_id": 501895,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000213247.jpg"
+ },
+ {
+  "n": "54",
+  "label": "holding_cup",
+  "obj": "cup",
+  "image_id": 259761,
+  "ann_id": 1323679,
+  "people_in_photo": 14,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000259761.jpg"
+ },
+ {
+  "n": "55",
+  "label": "holding_cup",
+  "obj": "wine glass",
+  "image_id": 412362,
+  "ann_id": 567147,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000412362.jpg"
+ },
+ {
+  "n": "56",
+  "label": "holding_cup",
+  "obj": "wine glass",
+  "image_id": 247839,
+  "ann_id": 517286,
+  "people_in_photo": 14,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000247839.jpg"
+ },
+ {
+  "n": "57",
+  "label": "holding_cup",
+  "obj": "bottle",
+  "image_id": 25057,
+  "ann_id": 2152357,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000025057.jpg"
+ },
+ {
+  "n": "58",
+  "label": "holding_cup",
+  "obj": "cup",
+  "image_id": 293548,
+  "ann_id": 1694459,
+  "people_in_photo": 13,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000293548.jpg"
+ },
+ {
+  "n": "59",
+  "label": "holding_cup",
+  "obj": "cup",
+  "image_id": 546052,
+  "ann_id": 474726,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000546052.jpg"
+ },
+ {
+  "n": "60",
+  "label": "holding_cup",
+  "obj": "bottle",
+  "image_id": 198492,
+  "ann_id": 511940,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000198492.jpg"
+ },
+ {
+  "n": "61",
+  "label": "drinking",
+  "obj": "cup",
+  "image_id": 553709,
+  "ann_id": 464064,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000553709.jpg"
+ },
+ {
+  "n": "62",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 218093,
+  "ann_id": 429900,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000218093.jpg"
+ },
+ {
+  "n": "63",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 381682,
+  "ann_id": 1735922,
+  "people_in_photo": 4,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000381682.jpg"
+ },
+ {
+  "n": "64",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 308487,
+  "ann_id": 1273138,
+  "people_in_photo": 8,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000308487.jpg"
+ },
+ {
+  "n": "65",
+  "label": "drinking",
+  "obj": "cup",
+  "image_id": 208476,
+  "ann_id": 451741,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000208476.jpg"
+ },
+ {
+  "n": "66",
+  "label": "drinking",
+  "obj": "cup",
+  "image_id": 497009,
+  "ann_id": 426704,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000497009.jpg"
+ },
+ {
+  "n": "67",
+  "label": "drinking",
+  "obj": null,
+  "image_id": 546229,
+  "ann_id": 1711235,
+  "people_in_photo": 4,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000546229.jpg"
+ },
+ {
+  "n": "68",
+  "label": "drinking",
+  "obj": "bottle",
+  "image_id": 477466,
+  "ann_id": 1234813,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000477466.jpg"
+ },
+ {
+  "n": "69",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 287586,
+  "ann_id": 435872,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000287586.jpg"
+ },
+ {
+  "n": "70",
+  "label": "drinking",
+  "obj": "cup",
+  "image_id": 318442,
+  "ann_id": 1737363,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000318442.jpg"
+ },
+ {
+  "n": "71",
+  "label": "drinking",
+  "obj": "bottle",
+  "image_id": 297299,
+  "ann_id": 462413,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000297299.jpg"
+ },
+ {
+  "n": "72",
+  "label": "drinking",
+  "obj": "bottle",
+  "image_id": 579760,
+  "ann_id": 186131,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000579760.jpg"
+ },
+ {
+  "n": "73",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 464283,
+  "ann_id": 1725560,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000464283.jpg"
+ },
+ {
+  "n": "74",
+  "label": "drinking",
+  "obj": "cup",
+  "image_id": 254994,
+  "ann_id": 443865,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000254994.jpg"
+ },
+ {
+  "n": "75",
+  "label": "drinking",
+  "obj": "cup",
+  "image_id": 413044,
+  "ann_id": 463122,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000413044.jpg"
+ },
+ {
+  "n": "76",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 319350,
+  "ann_id": 2157780,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000319350.jpg"
+ },
+ {
+  "n": "77",
+  "label": "drinking",
+  "obj": "bottle",
+  "image_id": 532058,
+  "ann_id": 437251,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000532058.jpg"
+ },
+ {
+  "n": "78",
+  "label": "drinking",
+  "obj": "wine glass",
+  "image_id": 425361,
+  "ann_id": 461444,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000425361.jpg"
+ },
+ {
+  "n": "79",
+  "label": "holding_cup",
+  "obj": "cup",
+  "image_id": 504516,
+  "ann_id": 197290,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000504516.jpg"
+ },
+ {
+  "n": "80",
+  "label": "holding_cup",
+  "obj": "cup",
+  "image_id": 412362,
+  "ann_id": 500089,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000412362.jpg"
+ },
+ {
+  "n": "81",
+  "label": "holding_cup",
+  "obj": "wine glass",
+  "image_id": 479126,
+  "ann_id": 2152991,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000479126.jpg"
+ },
+ {
+  "n": "82",
+  "label": "holding_cup",
+  "obj": "bottle",
+  "image_id": 343248,
+  "ann_id": 474809,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000343248.jpg"
+ },
+ {
+  "n": "83",
+  "label": "holding_cup",
+  "obj": "wine glass",
+  "image_id": 107234,
+  "ann_id": 464359,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000107234.jpg"
+ },
+ {
+  "n": "84",
+  "label": "holding_cup",
+  "obj": "bottle",
+  "image_id": 80651,
+  "ann_id": 450498,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000080651.jpg"
+ },
+ {
+  "n": "85",
+  "label": "holding_cup",
+  "obj": "wine glass",
+  "image_id": 254869,
+  "ann_id": 184024,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000254869.jpg"
+ },
+ {
+  "n": "86",
+  "label": "eating",
+  "obj": "broccoli",
+  "image_id": 10785,
+  "ann_id": 465848,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000010785.jpg"
+ },
+ {
+  "n": "87",
+  "label": "eating",
+  "obj": "spoon",
+  "image_id": 328757,
+  "ann_id": 443506,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000328757.jpg"
+ },
+ {
+  "n": "88",
+  "label": "eating",
+  "obj": null,
+  "image_id": 234347,
+  "ann_id": 458811,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000234347.jpg"
+ },
+ {
+  "n": "89",
+  "label": "eating",
+  "obj": "spoon",
+  "image_id": 109937,
+  "ann_id": 187004,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000109937.jpg"
+ },
+ {
+  "n": "90",
+  "label": "eating",
+  "obj": "sandwich",
+  "image_id": 4386,
+  "ann_id": 436260,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000004386.jpg"
+ },
+ {
+  "n": "91",
+  "label": "eating",
+  "obj": "fork",
+  "image_id": 496571,
+  "ann_id": 431428,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000496571.jpg"
+ },
+ {
+  "n": "92",
+  "label": "eating",
+  "obj": "fork",
+  "image_id": 204549,
+  "ann_id": 1720748,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000204549.jpg"
+ },
+ {
+  "n": "93",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 389554,
+  "ann_id": 455203,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000389554.jpg"
+ },
+ {
+  "n": "94",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 315742,
+  "ann_id": 480829,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000315742.jpg"
+ },
+ {
+  "n": "95",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 126974,
+  "ann_id": 1739942,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000126974.jpg"
+ },
+ {
+  "n": "96",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 315577,
+  "ann_id": 1726052,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000315577.jpg"
+ },
+ {
+  "n": "97",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 356570,
+  "ann_id": 472038,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000356570.jpg"
+ },
+ {
+  "n": "98",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 177015,
+  "ann_id": 1752244,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000177015.jpg"
+ },
+ {
+  "n": "99",
+  "label": "using_laptop",
+  "obj": "laptop",
+  "image_id": 280761,
+  "ann_id": 193513,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000280761.jpg"
+ },
+ {
+  "n": "100",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 61414,
+  "ann_id": 421061,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000061414.jpg"
+ },
+ {
+  "n": "101",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 316237,
+  "ann_id": 465809,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000316237.jpg"
+ },
+ {
+  "n": "102",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 65982,
+  "ann_id": 493087,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000065982.jpg"
+ },
+ {
+  "n": "103",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 539259,
+  "ann_id": 460149,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000539259.jpg"
+ },
+ {
+  "n": "104",
+  "label": "talking_on_phone",
+  "obj": null,
+  "image_id": 71306,
+  "ann_id": 483450,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000071306.jpg"
+ },
+ {
+  "n": "105",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 579655,
+  "ann_id": 438341,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000579655.jpg"
+ },
+ {
+  "n": "106",
+  "label": "talking_on_phone",
+  "obj": "cell phone",
+  "image_id": 360328,
+  "ann_id": 195716,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000360328.jpg"
+ },
+ {
+  "n": "107",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 189163,
+  "ann_id": 448472,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000189163.jpg"
+ },
+ {
+  "n": "108",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 190829,
+  "ann_id": 521169,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000190829.jpg"
+ },
+ {
+  "n": "109",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 68277,
+  "ann_id": 427697,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000068277.jpg"
+ },
+ {
+  "n": "110",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 172617,
+  "ann_id": 441109,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000172617.jpg"
+ },
+ {
+  "n": "111",
+  "label": "reading",
+  "obj": null,
+  "image_id": 307768,
+  "ann_id": 513239,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000307768.jpg"
+ },
+ {
+  "n": "112",
+  "label": "reading",
+  "obj": null,
+  "image_id": 321169,
+  "ann_id": 467335,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000321169.jpg"
+ },
+ {
+  "n": "113",
+  "label": "reading",
+  "obj": "book",
+  "image_id": 168775,
+  "ann_id": 196173,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000168775.jpg"
+ },
+ {
+  "n": "114",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 201426,
+  "ann_id": 440231,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000201426.jpg"
+ },
+ {
+  "n": "115",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 415073,
+  "ann_id": 198490,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000415073.jpg"
+ },
+ {
+  "n": "116",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 314147,
+  "ann_id": 458500,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000314147.jpg"
+ },
+ {
+  "n": "117",
+  "label": "just_sitting",
+  "obj": "couch",
+  "image_id": 563885,
+  "ann_id": 442868,
+  "people_in_photo": 1,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000563885.jpg"
+ },
+ {
+  "n": "118",
+  "label": "just_sitting",
+  "obj": "couch",
+  "image_id": 393777,
+  "ann_id": 203238,
+  "people_in_photo": 2,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000393777.jpg"
+ },
+ {
+  "n": "119",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 373713,
+  "ann_id": 188856,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000373713.jpg"
+ },
+ {
+  "n": "120",
+  "label": "just_sitting",
+  "obj": "chair",
+  "image_id": 78858,
+  "ann_id": 499779,
+  "people_in_photo": 3,
+  "url": "http://images.cocodataset.org/val2014/COCO_val2014_000000078858.jpg"
+ }
+]
