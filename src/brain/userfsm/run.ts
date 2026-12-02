@@ -5,6 +5,7 @@
 // 먼저 트리거로 지금 상태의 화살표를 탄다(없으면 무시하고 기록). 그다음 LLM이 두 번 연속 같은 상태를 말했는데 지금 상태와 다르면 그 상태로 맞춘다:
 // 「지금 → 그 상태」 화살표가 있으면 그 행동도 하고, 없으면 행동 없이 옮기고 기록한다(밤 자기반성 재료). FSM에 없는 상태면 무시하고 기록한다.
 import { headWithin } from "../../shared/cut.js";
+import type { Evidence } from "../keyword/triggers.js";
 import { START_TIMER, STOP_TIMER, TIMEOUT, type Edge, type State, type UserFsm } from "./fsm.js";
 
 /** 처음 상태. 맨 처음에만 있고 다시 돌아오지 않는다. 이름·답 낱말은 목록과 같은 영어다(2026-12-02 사용자 결정). */
@@ -16,7 +17,8 @@ export const SEAT_UNSEEN = "seat out of view";
 /** LLM이 말한 상태로 맞출 때 기록에 쓰는 트리거 이름. */
 export const ALIGN = "align";
 
-export interface Trigger { t: number; trigger: string }
+/** Trigger 하나: 사진·신호 시각과 이름, 그리고 근거(온톨로지 변화 또는 가전 신호 상태의 바뀜, src/brain/keyword/triggers.ts). */
+export interface Trigger { t: number; trigger: string; evidence?: Evidence }
 /** 카메라 결과: 트리거와, LLM이 말한 지금 상태(판단 못 하면 비움). */
 export interface CameraResult extends Trigger { state?: string }
 export interface Happened {
