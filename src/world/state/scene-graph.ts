@@ -168,11 +168,11 @@ export class SceneGraphReader {
     return { observations: this.observations(r), objects: objectsOf(r, photo), household, relations: named(r) };
   }
 
-  /** 들고 감: 폰을 든 사람이 든 컵, 또는 앉거나 눕지 않고 식탁 곁도 아닌 사람이 입에 대지 않고 든 컵. */
+  /** 들고 감: 폰을 든 사람이 든 컵, 또는 식탁 곁이 아닌 곳에 서서(앉거나 눕지 않음) 입에 대지 않고 든 컵. 어디 서 있는지 답이 없으면 아니다. */
   private carryOf(r: Read): { cup: string; by: string } | null {
     for (const [cup, by] of r.holder) {
       if (r.cls(cup) !== "cup" || r.drinking.has(by) || r.mouth.get(by) === cup) continue;
-      if (by === GRAPH_ACTOR.id || (r.cls(by) === "person" && !r.sitting.has(by) && !r.lying.has(by) && !atTable(r, by))) return { cup, by };
+      if (by === GRAPH_ACTOR.id || (r.cls(by) === "person" && r.standing.has(by) && !r.sitting.has(by) && !r.lying.has(by) && !atTable(r, by))) return { cup, by };
     }
     return null;
   }
