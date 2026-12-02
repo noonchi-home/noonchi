@@ -133,6 +133,8 @@ export interface WorldPort {
   view(): WorldView | null;
   /** 가장 새 집 사진(/world/household_photo)의 치운 기억. 장면 질문에 한 줄로 붙인다. */
   clearedCup?(): NonNullable<WorldView["household_photo"]>["cleared_cup"] | null;
+  /** 가장 새 집 상태의 사람 since_ms(지금 등장 또는 안 보임이 시작된 때, 아직 없으면 null). 마시는 중 근거 사진의 경계다. */
+  personSince?(): number | null;
 }
 
 /** 눈 자리만(폰 눈 사건의 추적 상태·시각 칸은 집 상태로 보내지 않는다). */
@@ -339,7 +341,8 @@ export class ObservationPipeline {
 
   /** 장면 그래프 → World State 입력. 같은 읽기 층이 실시간 답과 녹화 답을 읽는다. */
   private readGraph(f: EngineFrame, d: readonly SceneDetection[], graph: SceneGraph, memory: boolean): SceneObservation {
-    return this.reader.read({ frameId: f.id, at: f.capturedAtMs, width: f.width, height: f.height, dets: d, graph, memory });
+    // 마시는 중은 지금 사람 등장(또는 안 보임)이 시작된 뒤 사진만 근거로 센다: 떠났다 다시 보인 사람에게 앞 등장의 입에 댐을 붙이지 않는다
+    return this.reader.read({ frameId: f.id, at: f.capturedAtMs, width: f.width, height: f.height, dets: d, graph, memory }, this.o.world.personSince?.() ?? undefined);
   }
 
   private async analyzeCloser(f: EngineFrame, d: SceneDetection[], signal: AbortSignal) {

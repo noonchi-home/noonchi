@@ -47,7 +47,7 @@ const SEAT_PLACES = Object.values(FURNITURE).flatMap(f => "seat" in f && "person
 import { canRelink } from "../accept.js";
 import { PERSON, WorldCore, type Plan2, type V3 } from "./core.js";
 import { Detections } from "./objects.js";
-import { People } from "./people.js";
+import { People, spotInCameraView } from "./people.js";
 import { SceneFacts } from "./facts.js";
 import { CloserLook, type CloserDetection, type CloserLookAt, type CloserPass, type CloserPending } from "./closer.js";
 import { SceneObjects, type SceneLook } from "./sceneobjects.js";
@@ -324,6 +324,10 @@ export class WorldState {
     const c = this.core, g = c.fastGone;
     // 로봇 실행 단계 중(acting)에는 VLM이 폰을 든 시연자를 사람으로 답할 수 있어 되돌리지 않는다
     if (!g || c.person.visible || c.acting || at < g.at || !look?.fresh || !scene.household?.people.length) return [];
+    // 빠른 떠남은 떠난 자리가 화면 안인데 YOLO가 못 볼 때만 정한다. 그 자리가 안 보이는 사진(폰이 다른 곳을 봄)에 사람이 있으면 YOLO가 놓친 것이 아니라
+    // 사람이 자리를 옮긴 것이다: 되돌리지 않고 새 등장으로 센다(떠나기 전 사실·등장 시각을 이어 붙이지 않는다).
+    const spot = c.person.position;
+    if (!spot || !spotInCameraView(look.view, spot, c.o.floorAt)) return [];
     c.fastGone = null;
     c.fastBlocked = true;
     c.person.visible = true;

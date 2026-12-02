@@ -122,6 +122,14 @@ describe("떠남 → 사람 안 보임", () => {
     }
   });
 
+  it("떠난 자리가 화면 밖인 사진(폰이 다른 곳을 봄)의 VLM 답에 사람이 있으면 되돌리지 않는다: 사람이 자리를 옮겼다", () => {
+    const w = ws();
+    seen(w, 0, 3000);
+    expect(goneAt(w, 3100, 9000)).toBe(3600);
+    w.applyScene("v3700", 3700, household(1), new Map(), { ...look, view: AWAY_VIEW }, 3700, 5300);
+    expect(w.view(5300).person.visible).toBe(false);
+  });
+
   it("로봇 실행 단계 중에는 VLM 답에 사람이 있어도 되돌리지 않는다(폰을 든 시연자일 수 있다)", () => {
     const w = ws();
     seen(w, 0, 3000);

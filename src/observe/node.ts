@@ -72,6 +72,7 @@ export async function startPerceptionNode(o: { routes?: (node: BusNode) => void;
     },
     view: () => latest,
     clearedCup: () => photo?.cleared_cup ?? null,
+    personSince: () => latest?.person.since_ms ?? null,
   };
   o.routes?.(node);
   await node.prepare();
