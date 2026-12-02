@@ -300,7 +300,7 @@ export function CalibrateApp() {
         <Slider className="flex-1" min={0} max={Math.max(1, Math.round(duration * 1000))} step={100} value={Math.round(time * 1000)} onValueChange={seek} aria-label="영상 시각"/>
       </div>
       <section aria-label="5초 구간" className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
-        {cells.map((c) => <Item key={c.at} asChild size="sm" variant={c.at === segAt ? "muted" : "outline"}>
+        {cells.map((c) => <Item key={c.at} asChild size="sm" variant={c.at === segAt ? "muted" : "default"}>
           <button type="button" aria-pressed={c.at === segAt} onClick={() => pick(c.at)}>
             <ItemContent>
               <ItemTitle>{mmss(c.at)}–{mmss(c.end)}</ItemTitle>
