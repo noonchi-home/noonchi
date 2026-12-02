@@ -123,6 +123,25 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(r.submitted[0]!.id).not.toBe(ahead.id);
   });
 
+  it("음수 중에 들어갈 때 컵이 놓였던 면을 모르면(실제 04: 처음 본 컵이 손에 있음) 그 회차에서 컵이 면에 놓인 것을 본 첫 판단 때 한 번 만들고, 컵 치우기는 그 회차다", () => {
+    const r = rig("drinking done", { now: [inHand()] });
+    r.objects.now = [cup({ surface: null, facts: place("in_hand") } as Partial<WorldObject>)];
+    r.judge(7_600, DRINK);
+    r.judge(9_600, "none");
+    expect(r.prepared).toHaveLength(0);
+    r.objects.now = [cup()];
+    r.judge(13_600, "none");
+    expect(r.prepared).toHaveLength(1);
+    const [ahead, surface] = r.prepared[0]!;
+    expect(surface).toBe("dining_table");
+    expect(ahead).toMatchObject({ action: "컵 치우기", manualCup: { target: "cup_1", userFsm: true } });
+    r.judge(15_600, "none");
+    expect(r.prepared).toHaveLength(1);
+    r.judge(20_000, LEAVE);
+    r.judge(37_000, "none");
+    expect(r.submitted[0]!.manualCup?.episode).toBe(ahead.manualCup?.episode);
+  });
+
   it("처음 본 판단이 이미 음수 중이면 그때 한 번 미리 만든다", () => {
     const r = rig("drinking ongoing");
     r.judge(10_000, "none");
