@@ -127,6 +127,10 @@ export class HomeCore {
   checkingVisit: (import("../../goal/index.js").CheckingVisit & {cup:string;surface:string}) | null = null;
   managerNode: BusNode | null = null;
   brainMirror: WorldMirror | null = null;
+  /** 사용자 FSM 판단 노드(src/brain/userfsm/node.ts). World가 있을 때만. */
+  userFsmNode: Awaited<ReturnType<typeof import("../../brain/index.js").startUserFsmNode>> | null = null;
+  /** 판단 노드가 쓰는 사용자 FSM(판본 저장이 바꾼다). 처음은 빈 FSM이다(src/brain/userfsm/night.ts). */
+  userFsm: import("../../brain/index.js").UserFsm = { states: [] };
   brainPlans: BrainPlans | null = null;
   brainStatus: Body<"/act/status"> | null = null;
   makePlan!: MakePlan;

@@ -6,16 +6,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { copyRules } from "../scripts/lint-ui-copy.js";
 import type { Detection, EngineFrame, CameraView, HouseholdObservation, SceneObservation } from "../src/contract/observe.js";
-import type { CameraInput } from "../src/contract/manual-learning.js";
-import { observedPower, powerEvidence, sawRemoteOff } from "../src/devices/power-evidence.js";
-import { ManualTv } from "../src/server/home/manual-tv.js";
 import { manualViewer } from "../src/goal/tv-evidence.js";
 import { BusNode, MemoryBus, VirtualClock, type Body } from "../src/bus/index.js";
 import { startGoalNode } from "../src/goal/start.js";
 import { GoalTriggers } from "../src/goal/triggers.js";
 import { startWorldNode } from "../src/world/node.js";
 import { settle } from "../src/record/replay.js";
-import { ManualLearning } from "../src/brain/manual/store.js";
 import type { WorldChange } from "../src/contract/world.js";
 import { MemoryHub } from "../src/devices/hub/memory.js";
 import { SignalHub, type SignalSource } from "../src/devices/hub/signals.js";
@@ -313,45 +309,6 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     // 시청 자리가 아니거나 다른 일을 하면 아니다
     expect((await seated("on", [{object_id:"d1",state:"sitting"},{object_id:"d1",state:"on_chair"}]))?.watching_tv).toBeUndefined();
     expect((await seated("on", [...sofa, {object_id:"d1",state:"drinking"}]))?.watching_tv).toBeUndefined();
-  });
-
-  it.each([
-    { actor:"resident", household:oneViewer },
-    // PPT #14 낱말장에는 「TV를 봄」 관계가 없다: 시청(toward_tv)은 시청 자리에 앉고 같은 사진의 TV가 켜짐일 때만이라, TV가 꺼진 사진의 사람은 elsewhere다(실제 01 34.8초)
-    { actor:"resident", household:{...oneViewer, people:[{id:"d2",attention:"elsewhere" as const}]} },
-    { actor:"unknown", household:{...oneViewer, remote_off_tv:null} },
-    { actor:"unknown", household:{...oneViewer, remote_off_tv:"d3"} },
-    { actor:"unknown", household:{...oneViewer, people:[]} },
-    { actor:"unknown", household:{...oneViewer, people:[...oneViewer.people,...oneViewer.people]} },
-    { actor:"unknown", household:oneViewer, onClip:"different" },
-    { actor:"unknown", household:oneViewer, lastClip:"different" },
-    { actor:"agent", household:oneViewer, command:true },
-  ])("실제 화면 전이와 단독 시청자의 리모컨 조작을 같은 영상에서 확인해 소등 주체를 기록한다 %#", ({actor, household, onClip, lastClip, command}) => {
-    const home = apartment({tv_living:{kind:"none"}});
-    const view = aim(EYE, home.editor.center("tv_living")!.position);
-    const store = new ManualLearning(":memory:","tv-operation","home");
-    const input = (at:number): CameraInput => {
-      const ref = at <= 4000 ? onClip : at === 8000 ? lastClip : undefined;
-      return {source:"video",evidence:{medium:"video",ref:ref ?? "clip",offsetMs:at}};
-    };
-    let clock = 0;
-    const feed = new ManualTv({learning:store,now:()=>clock,rev:()=>0,stamp:()=>undefined,out:()=>undefined});
-    const stop = home.hub.subscribe(state => {
-      const fact = observedPower({id:state.id,state,note:{source:"video"}});
-      if (!fact) return;
-      const evidence = powerEvidence(fact,"boot",input)!;
-      feed.power(state.id,fact.power,command ? "agent" : "unknown",evidence,fact.observed,sawRemoteOff(state,evidence,input));
-    });
-    try {
-      for (const i of [1,2,3,4]) {
-        clock = i * 2000;
-        look(home.world,i,view,EYE,[det("tv",boxAt(0,0,160,90)),det("person",boxAt(-0.7,0,60,180))],
-          [{object_id:"d1",state:i <= 2 ? "screen_on" : "screen_off"}], i === 3 ? household : undefined);
-      }
-      const observations = store.snapshot().entries.flatMap(e => e.observation ?? []);
-      expect(observations.map(o => o.signal)).toEqual(["tv_on","tv_off"]);
-      expect(observations.at(-1)).toMatchObject({actor, target:"tv_living", evidence:{medium:"video",ref:"clip",offsetMs:6000}});
-    } finally {stop(); store.close();}
   });
 
   it("거실에서 TV 화면 켜짐을 두 장 보면 신호 없는 거실 TV가 켜짐이 된다", () => {

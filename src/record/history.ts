@@ -5,6 +5,7 @@
 // 녹화하는 SENSOR(record: true)는 커서(mode "all")로 다 읽는다. 사진 토픽과 /bus/dead는 녹화하지 않는다.
 import type { BrainLog, DecisionRecord, FeedbackLog } from "../contract/events.js";
 import type { PlanView } from "../contract/plan.js";
+import type { UserFsmJudgment } from "../contract/userfsm.js";
 import type { WorldChange } from "../contract/world.js";
 import { decisionLog, deviceRecorder, recordPlan, recordBrainLog, recordFeedback, storeThought, type HistoryDb } from "../brain/index.js";
 import { TOPICS, msgId, type BusNode, type Envelope, type TopicName } from "../bus/index.js";
@@ -64,6 +65,10 @@ export function recordWrites(db: HistoryDb, o: { now: () => number; keepHeard?: 
     for (const m of messages) storeThought(db, home, m);
   };
   history["/brain/decision"] = (b) => recordBrainLog(db, decisionLog(b.decision as DecisionRecord, Number(b.at_ms), keep));
+  history["/userfsm/happened"] = (b) => {
+    const j = b as unknown as UserFsmJudgment;
+    db.add("userfsm", j.observed_ms, `${j.trigger} · ${j.state}`, { data: j });
+  };
   history["/act/log"] = (b) => {
     if (b.type === "plan") { if (b.plan) recordPlan(db, b.plan as PlanView, o.now()); }
     else if (b.type === "feedback") recordFeedback(db, b as unknown as FeedbackLog);

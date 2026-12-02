@@ -1,4 +1,4 @@
-import type { ManualEntry, ManualEvidence, ManualSignal, ManualSnapshot, ManualState } from "../../../src/contract/manual-learning.ts";
+import type { ManualEntry, ManualEvidence, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
 
@@ -124,48 +124,6 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
   return [START, ...points];
 }
 
-/** 녹화 재생의 사용자 상태: 지금 영상 시각 이하의 근거 시각을 가진 같은 영상 관찰 중 마지막 관찰 뒤의 FSM 상태.
- *  range는 이 클립의 순번 범위다(같은 영상을 나중에 다시 튼 관찰을 섞지 않는다).
- *  이 영상 관찰이 아직 없으면 그 첫 관찰 앞의 상태, 범위 안에 이 영상 관찰이 하나도 없으면 undefined. */
-export function observedPersonState(entries: readonly ManualEntry[], clip: FilmPosition, range: {from:number; to:number}): ManualState | null | undefined {
-  const nowMs = Math.round(clip.seconds * 1000);
-  let first: ManualEntry | undefined, last: ManualEntry | undefined, lastMs = -Infinity;
-  for (const e of entries) {
-    const evidence = e.observation?.evidence;
-    if (!evidence || e.seq < range.from || e.seq > range.to || position(evidence)?.url !== clip.url) continue;
-    first ??= e;
-    if (evidence.offsetMs <= nowMs && evidence.offsetMs >= lastMs) { last = e; lastMs = evidence.offsetMs; }
-  }
-  if (last) return last.runtime.current;
-  if (!first) return undefined;
-  const firstSeq = first.seq;
-  return lastWhere(entries, e => e.seq < firstSeq)?.runtime.current ?? null;
-}
-
-/** 사용자 FSM의 마지막 바뀜(전 → 후)과 그 근거 관찰 신호. 바뀐 때부터 다음 바뀜까지 같은 값이다.
- *  clip·range가 있으면 녹화 재생: observedPersonState와 같은 관찰(이 클립의 같은 영상, 근거 시각이 지금 영상 시각 이하)을 근거 시각 차례로 본다.
- *  없으면 실시간: 기록 차례대로 본다. 바뀜이 없거나 마지막 바뀜에 관찰이 없으면 null. */
-export function personChange(entries: readonly ManualEntry[], clip?: FilmPosition | null, range?: {from:number; to:number}):
-  { signal: ManualSignal; from: ManualState | null; to: ManualState | null } | null {
-  let state: ManualState | null = null;
-  let seen: readonly ManualEntry[] = entries;
-  if (clip && range) {
-    const nowMs = Math.round(clip.seconds * 1000);
-    const own = entries.filter(e => e.observation && e.seq >= range.from && e.seq <= range.to && position(e.observation.evidence)?.url === clip.url);
-    if (!own.length) return null;
-    const firstSeq = own[0]!.seq;
-    state = lastWhere(entries, e => e.seq < firstSeq)?.runtime.current ?? null;
-    seen = own.filter(e => e.observation!.evidence.offsetMs <= nowMs)
-      .sort((a, b) => a.observation!.evidence.offsetMs - b.observation!.evidence.offsetMs || a.seq - b.seq);
-  }
-  let change: ReturnType<typeof personChange> = null;
-  for (const e of seen) {
-    const next = e.runtime.current;
-    if (next !== state) change = e.observation ? { signal: e.observation.signal, from: state, to: next } : null;
-    state = next;
-  }
-  return change;
-}
 
 function position(e: Pick<ManualEvidence,"ref"|"offsetMs"> | null): FilmPosition | null {
   if (!e || !/^(?:sha256:)?[a-f0-9]{64}$/.test(e.ref) || !Number.isSafeInteger(e.offsetMs) || e.offsetMs < 0) return null;

@@ -59,3 +59,16 @@ describe("사람 방 기록", () => {
     expect(db.list({ kinds: ["world"] })[0]!.data).toMatchObject({ kind: "person_room", room: "kitchen" });
   });
 });
+
+describe("사용자 FSM 판단 기록", () => {
+  it("/userfsm/happened 판단 하나는 사진 시각의 userfsm 줄 하나로 남고, data에 판단 전체(밤 반성 재료)가 있다", () => {
+    const db = HistoryDb.open(":memory:");
+    const T = Date.parse("2026-12-03T10:00:04+09:00");
+    const judgment = { observed_ms: T, trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, rejected: [],
+      happened: [{ t: T, kind: "timer_start", trigger: "left seat" }], state: "drinking ongoing" };
+    recordWrites(db, { now: () => T + 3000 })["/userfsm/happened"]!(judgment, T + 3000, {} as never);
+    const rows = db.list({ kinds: ["userfsm"] });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "userfsm", at_ms: T, text: "left seat · drinking ongoing", data: judgment });
+  });
+});

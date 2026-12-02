@@ -4,7 +4,8 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
 import { recentSessionTraceRows, recordedTraceAt } from "./session-trace";
 import { api } from "../lib/api";
-import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, lastWhere, observedPersonState, personChange, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
+import { userFsmState, userFsmTrigger } from "./user-fsm";
+import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, lastWhere, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
 import { sceneGraphRows } from "./scene-graph";
 import { runningDecision } from "./monitor-view";
 import { recordedEntities } from "./recorded-entities";
@@ -120,18 +121,17 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const decision=known.at(-1)?.runtime.decision;
         const running=runningDecision(known,lastWhere(visible,e=>e.robot_state!==undefined)?.robot_state);
         const trace=recentSessionTraceRows(rows,[running?.target,decision?.target]).map(row=>[row.id,row.rev]);
-        const range=clipRanges.get(point.segment??"");
-        const person=point.playback && range ? observedPersonState(latest.entries,point.playback,range) : undefined;
-        // 장면 그래프 카드(받은 장면 답)와 트리거 줄도 화면처럼 센다(ManualSessionPane)
+        // 사용자 상태 카드·장면 그래프 카드(받은 장면 답)·Trigger 줄도 화면처럼 센다(ManualSessionPane)
+        const person=userFsmState(through);
         const scene=sceneGraphRows(through);
-        const change=point.playback && range && person!==undefined ? personChange(latest.entries,point.playback,range) : personChange(known);
-        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,scene,change,archivedNodAge(acknowledgements[index], ms)]);
+        const trigger=userFsmTrigger(through);
+        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,scene,trigger,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }
     };
     window.addEventListener("noonchi-archive-updates",inspect);
     return () => window.removeEventListener("noonchi-archive-updates",inspect);
-  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts,clipRanges]);
+  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts]);
   useEffect(() => {
     if (film === null || !session || !first?.segment || pinned) return;
     setTake({ session, film, segment: first.segment });

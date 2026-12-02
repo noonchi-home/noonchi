@@ -3,8 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import type WebSocket from "ws";
-import { ManualLearning } from "../src/brain/manual/store.js";
-import { sourceKey } from "../src/brain/manual/runtime.js";
 import type { ManualEvidence } from "../src/contract/manual-learning.js";
 import { ManualTv } from "../src/server/home/manual-tv.js";
 import { encodeFramePacket } from "../src/phone/packet.js";
@@ -102,9 +100,7 @@ it("sends commands to the sole playback phone and binds each camera observation 
   } finally { await phone.close(); rmSync(dir,{recursive:true,force:true}); }
 });
 
-it("dispatches the learned TV decision for the active recording and revokes it when that recording disconnects", () => {
-  const manual = new ManualLearning(":memory:","one","home");
-  let now = 1;
+it("keeps a recorded TV power stamp only for the active recording run", () => {
   let active: string | undefined = "this-connection";
   const frames = new Set<ManualEvidence>();
   const captured = (offsetMs:number) => {
@@ -112,28 +108,17 @@ it("dispatches the learned TV decision for the active recording and revokes it w
     frames.add(evidence);
     return evidence;
   };
-  const offers:string[] = [];
-  const tv = new ManualTv({learning:manual,now:()=>now++,rev:()=>1,stamp:()=>undefined,
-    out:()=>({push:(_topic,body)=>{if ("id" in body) offers.push(String(body.id)); return true;}}),
-    videoRun:evidence=>!evidence || frames.has(evidence) ? active : undefined});
-  try {
-    for (const signal of ["tv_on","watching","viewer_left","viewing_area_empty","tv_off"] as const)
-      manual.observe({atMs:now++,scene:"first",actor:"resident",target:"screen",signal,evidence:{medium:"external",ref:"first",offsetMs:now}},false);
-    expect(manual.reflect("manual-click",manual.cursor,now++).versions.fsm).toBe(1);
-    tv.power("screen","on","unknown",captured(1),now++);
-    tv.viewer({device_id:"screen",signal:"watching",observed_ms:now++,rev:1},captured(2));
-    tv.viewer({device_id:"screen",signal:"viewer_left",observed_ms:now++,rev:1},captured(3));
-    tv.viewer({device_id:"screen",signal:"viewing_area_empty",observed_ms:now++,rev:1},captured(4));
-    expect(offers).toHaveLength(1);
-    const entry = manual.latest();
-    expect(entry).toMatchObject({videoRun:active,observation:{evidence:{medium:"video"}},runtime:{decision:{action:"turn_off",id:offers[0]}}});
-    expect(entry.live).toBeUndefined();
-    expect(manual.canDispatchFrom(sourceKey(entry.observation!),active)).toBe(true);
-    expect(manual.canDispatchFrom(sourceKey(entry.observation!))).toBe(false);
-    const job={source:"manual_fsm",kind:"tv_off",id:offers[0]!,rev:1,target_id:"screen",goal_id:null,until_ms:now+1000} as const;
-    expect(tv.permits(job,true)).toBe(true);
-    active=undefined;
-    expect(tv.permits(job,true)).toBe(false);
-    expect(tv.recordedStamp("screen")).toBeUndefined();
-  } finally { manual.close(); }
+  const tv = new ManualTv({videoRun:evidence=>!evidence || frames.has(evidence) ? active : undefined});
+  tv.power("screen","on",captured(1),1);
+  expect(tv.recordedStamp("screen")).toEqual({power:"on",generation:1,command_id:null});
+  tv.power("screen","on",captured(2),2);
+  expect(tv.recordedStamp("screen")).toEqual({power:"on",generation:1,command_id:null});
+  tv.power("screen","off",captured(3),3);
+  expect(tv.recordedStamp("screen")).toEqual({power:"off",generation:2,command_id:null});
+  // 더 옛 관찰은 버린다
+  tv.power("screen","on",captured(0),0);
+  expect(tv.recordedStamp("screen")).toMatchObject({power:"off"});
+  // 그 녹화 연결이 끊기면 도장이 없다(실시간 허브 도장을 쓴다)
+  active=undefined;
+  expect(tv.recordedStamp("screen")).toBeUndefined();
 });
