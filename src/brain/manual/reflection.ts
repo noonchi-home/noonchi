@@ -1,5 +1,10 @@
 import type { ManualComparison, ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualScores, ManualSignal, ManualVersions } from "../../contract/manual-learning.js";
 import { advance, idle, recordingRef, sourceKey, validateManualFsm } from "./runtime.js";
+import type { PamLlm } from "../pam/llm.js";
+import { TIMEOUT, type Lang, type Lists } from "../userfsm/fsm.js";
+import { buildFsm } from "../userfsm/night.js";
+import type { CameraResult } from "../userfsm/run.js";
+import type { UserFsmVersion, UserFsmVersions } from "./store.js";
 
 type Episode = { target: string; kind: "tv" | "cup"; rows: ManualObservation[] };
 function captureTimeline(records: ManualEntry[]) {
@@ -225,4 +230,25 @@ export function propose(records: ManualEntry[], before: ManualVersions, fsm: Man
   if (cases.some(carriedCup) && !cases.some(personalCup))
     reason.push("사용자가 컵을 들고 정리함 · 식탁에 남기고 떠난 뒤 도움을 받은 근거는 별도 확인");
   return { fsm: fs, policy: pol, before, evidence, reviewedEvidence: events.map(sourceKey), reason, comparisons: combinations, independentValidation: false };
+}
+
+/** 저장하는 판본의 타이머 초. 밤 LLM이 낸 전이는 그대로 두고 타이머 초만 이 값으로 저장한다. */
+export const TIMER_SEC = 16;
+
+/** 밤 자기반성(슬라이드 「밤 자기반성」): 지금 날 판단 기록과 지금 판본으로 night.ts가 새 FSM을 한 번 만들고,
+ *  타이머 초만 TIMER_SEC로 맞춰 그날 판본으로 저장한다. 낮 기록 줄은 판단마다 고른 Trigger와 LLM이 말한 상태, 그 판단에 함께 들어온 가전 Trigger다. */
+export async function reflectUserFsm(llm: Pick<PamLlm, "complete">, versions: UserFsmVersions, lists: Lists,
+  o: { atMs: number; offsetMinutes?: number; lang?: Lang; timeoutMs?: number }): Promise<UserFsmVersion> {
+  const rows = versions.records(versions.day());
+  const day: CameraResult[] = [];
+  for (const j of rows) {
+    const seen = new Set<string>();
+    for (const h of j.happened)
+      if (h.trigger !== j.trigger && h.trigger !== TIMEOUT && !seen.has(h.t + h.trigger)) { seen.add(h.t + h.trigger); day.push({ t: h.t, trigger: h.trigger }); }
+    day.push({ t: j.observed_ms, trigger: j.trigger, ...(j.said ? { state: j.said } : {}) });
+  }
+  const built = await buildFsm(llm, { day, happened: rows.flatMap((j) => j.happened), previous: versions.latest().fsm, lists },
+    { ...(o.offsetMinutes !== undefined ? { offsetMinutes: o.offsetMinutes } : {}), ...(o.lang ? { lang: o.lang } : {}), ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) });
+  const fsm = { states: built.fsm.states.map((x) => (x.timerSec === undefined ? x : { ...x, timerSec: TIMER_SEC })) };
+  return versions.save({ ...built, fsm }, o.atMs);
 }

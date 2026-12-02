@@ -12,7 +12,7 @@ import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { HabitFsm } from "../../contract/habit.js";
 export { goalRecorder } from "../../record/index.js";
-import type { WorldInput, WorldView } from "../../contract/world.js";
+import type { WorldInput, WorldObject, WorldView } from "../../contract/world.js";
 import type { SignalHub } from "../../devices/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { PlanView } from "../../contract/plan.js";
@@ -133,6 +133,20 @@ export function prepareAct(core: HomeCore): void {
 }
 
 /** 생각 메시지·판단 호출(PAM)·실행 추적을 잇는다(관찰 흐름이 있을 때). 판단·실행 기록을 보내는 emit을 돌려준다. */
+/** 옛 수동 세션 컵 판단(src/server/home/manual-cup.ts)인가: 집기 전에 컵 안을 보고, 실행 전에 그 세션 회차·폰 수동 행동을 다시 본다.
+ *  사용자 FSM 컵 치우기(src/brain/userfsm/exec.ts)는 둘 다 하지 않는다. */
+export const oldManualCup = (d: DecisionRecord): d is DecisionRecord & { manualCup: NonNullable<DecisionRecord["manualCup"]> } =>
+  !!d.manualCup && !d.manualCup.userFsm;
+
+/** 사용자 FSM 컵 치우기의 계획 입력: 마시는 중(손에 든 때) 미리 만드는 계획의 대상 컵은 그 컵이 놓였던 식탁 위에 있는 것으로 둔다
+ *. 실행 때 그 컵이 그 식탁 위가 아니면
+ *  미리 만든 계획을 버리고 다시 만든다(src/act/robot/manual-plan.ts related). */
+export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number): WorldObject {
+  const place = o.facts.place?.value;
+  if (!d.manualCup?.userFsm || o.cls !== "cup" || !o.surface || place === "on_table" || place === "in_sink") return o;
+  return { ...o, facts: { ...o.facts, place: { value: "on_table", certainty: "confirmed", at_ms: nowMs, since_ms: nowMs } } };
+}
+
 export function startAct(core: HomeCore): (event: BrainLog) => void {
   const { ctx, twin, signals, policy, approvals, planner, plans, placeNames, layout } = core;
   const { env, history } = ctx;
@@ -290,7 +304,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   };
   const discardLeftover = (world: WorldView) => answers.allowDiscard(home.id, resident(world));
   const planCtx = (d: DecisionRecord, task: TaskSpec, world: WorldView, ahead?: PlanAhead): PlanContext => ({
-    decision: d, task: d.manualCup ? { ...task, topLook: true } : task,
+    decision: d, task: oldManualCup(d) ? { ...task, topLook: true } : task,
     world, floor: plans.floor(), places: core.places(), names: placeNames, rooms: twin.rooms, devices: deviceViews(signals), nowIso: new Date(now()).toISOString(),
     placed: new Map(core.tracker?.placed() ?? []), ...(ahead ? { ahead } : {}),
     // 계획 길은 폰 안내와 같은 이동 가능 점 격자를 따른다(src/layout/walk-grid.ts)
@@ -310,7 +324,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     const cue = beer ? core.beer?.available(action) : null;
     if (beer && !cue) return { ok: false, error: "현재 맥주를 도울 근거가 없어요." };
     const current = brainView();
-    const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target)) }
+    const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target))
+      .map(o => fsmCupOnTable(decision, o, now())) }
       : cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
     const basins = cue?.object ? (core.beer?.basinIds() ?? []) : [];
     if (cue?.object && !basins.length) return { ok: false, error: "놓을 싱크볼을 확인할 수 없어요." };
@@ -443,7 +458,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     askFirst: ctx.askFirst,
     check: (d, p, seenSince) => {
       const world = view();
-      if (d.manualCup) {
+      if (oldManualCup(d)) {
         const original = d.manualCup;
         const cup = core.manual?.latest().runtime.cup;
         const targets = planObjectsOf(p, world, "cup", true);

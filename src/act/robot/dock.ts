@@ -76,8 +76,13 @@ export class Dock extends Part {
     return !!h && "states" in h.memory && h.memory.states.some((s) => s.next.some((e) => cupRuleOf(s.id, { to: e.to, on: e.on, action: e.action ?? null }) === "cup_leave_clear"));
   }
 
+  /** 취소해도 돌아갈 판단(사용자 FSM 컵 치우기 중 다시 앉음). */
+  private readonly backAfterCancel = new Set<string>();
+  returnOnCancel(decision: string): void { this.backAfterCancel.add(decision); }
+
   planClosed(r: Run, close: "done" | "failed" | "cancelled" | null): void {
-    if (this.core.stopped || close === null || close === "cancelled" || r.at < 0) return;
+    const back = this.backAfterCancel.delete(r.decision.id);
+    if (this.core.stopped || close === null || (close === "cancelled" && !back) || r.at < 0) return;
     const now = this.clock.now();
     if (close === "done" && r.decision.action === MEAL_LOOK_ACTION && this.leaveClear()) this.mealLookUntil = now + MEAL_LOOK_MS;
     const ctx = this.context(now);
