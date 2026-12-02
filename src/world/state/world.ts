@@ -263,6 +263,8 @@ export class WorldState {
   private notePicturedTable(at:number, scene:SceneObservation, ids:ReadonlyMap<string,string>, stream?:string) {
     const old=this.picturedTable;
     if(old && at <= old.at)return;
+    // The camera holder looked elsewhere: a photo of the same stream whose answer does not show that cup keeps its table (2026-12-03 control rule, 05 kitchen photos).
+    if(old && old.stream===stream && !(scene.objects ?? []).some(o=>ids.get(o.id)===old.cup))return;
     this.picturedTable=null;
     const oldCup=old && this.core.objects.get(old.cup);
     if(old && oldCup && oldCup.position === null && oldCup.surface === old.surface) {

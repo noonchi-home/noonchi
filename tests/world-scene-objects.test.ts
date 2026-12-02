@@ -56,6 +56,23 @@ describe("장면 VLM 물건: VLM 무조건 우선", () => {
       expect(photo(5000,"v1","different-session").objects[0]?.surface).toBeNull();
     }
   });
+  // 시연자 카메라가 다른 곳을 비춰 컵이 답에 없는 사진은 컵이 식탁을 떠난 것이 아니다(2026-12-03 control 원칙, 05: 35초 부엌 사진 뒤 미리 만든 컵 치우기가 「대상을 다시 확인하지 못함」으로 닫혔다)
+  it("식탁으로 특정한 위치 없는 컵은 그 컵이 답에 없는 사진(카메라가 다른 곳)에서 식탁 자리를 지키고, 그 컵을 다시 보며 식탁을 말하지 않으면 비운다", () => {
+    const table={id:"registered-dining-table",label:"식탁",kind:"table" as const,dining:true as const,center:[8,4] as [number,number],top:.75,radius:1};
+    const world=new WorldState({evidenceStepMs:1000,surfaces:()=>[table],floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
+    const photo=(at:number,relation:string|null,cup=true)=>{
+      const scene:SceneObservation={objects:cup?[{id:"v1",cls:"cup",box:frac(CUP),det:null}]:[],
+        observations:cup?[{object_id:"v1",state:"on_table"}]:[],household:{seats:"unknown",dining_food:"unknown",people:[],cup_on_dining_table:relation}};
+      world.applyScene("e"+at,at,scene,new Map(),undefined,at,at,undefined,"source");
+      return world.view(at).objects.find((o)=>o.id==="cup_1");
+    };
+    photo(1000,"v1");
+    expect(photo(2000,"v1")?.surface).toBe(table.id);
+    expect(photo(3000,null,false)?.surface).toBe(table.id);
+    expect(photo(4000,null,false)?.surface).toBe(table.id);
+    expect(photo(5000,null)?.surface).toBeNull();
+  });
+
   it("YOLO가 놓쳐도 장면 VLM이 그 자리 컵을 답하는 동안은 사라지지 않고, VLM이 그 컵을 빼고 답하면 사라진다", () => {
     const run = (vlm: boolean) => {
       const w = ws();
