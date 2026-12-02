@@ -19,7 +19,7 @@ export const SEAT_UNSEEN = "seat out of view";
 /** LLM이 말한 상태로 맞출 때 기록에 쓰는 트리거 이름. */
 export const ALIGN = "align";
 
-/** Trigger 하나: 사진·신호 시각과 이름, 그리고 근거(온톨로지 변화 또는 가전 신호 상태의 바뀜, src/brain/keyword/triggers.ts). */
+/** Trigger 하나: 시각(카메라 Trigger는 그 변화가 난 시각, 가전 Trigger는 신호 시각, 없음은 사진 시각)과 이름, 그리고 근거(온톨로지 변화 또는 가전 신호 상태의 바뀜, src/brain/keyword/triggers.ts). */
 export interface Trigger { t: number; trigger: string; evidence?: Evidence }
 /** 카메라 결과: 트리거와, LLM이 말한 지금 상태(판단 못 하면 비움). */
 export interface CameraResult extends Trigger { state?: string }
