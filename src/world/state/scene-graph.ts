@@ -211,7 +211,8 @@ export class SceneGraphReader {
       const where = (k: FurnitureKey | undefined) => (k ? (furniture(k).person as SceneState | undefined) : undefined);
       // 자세 관계 사실(판단 글 관계 줄 {person}{sitting_on}{chair}): 가구 낱말은 그 가구의 물건 자리 사실의 가구 부분이다(couch → on_sofa → sofa)
       const posture = (rel: "sitting_on" | "lying_on" | "standing_at", k: FurnitureKey | undefined) => {
-        const v = k && `${rel}.${furniture(k).state.replace(/^(on|in)_/, "")}`;
+        const place = k && furniture(k).state;
+        const v = place && `${rel}.${place.replace(/^(on|in)_/, "")}`;
         if (v && Object.hasOwn(STATES, v)) add(person, v as SceneState);
       };
       if (r.sitting.has(person)) { add(person, "sitting"); const w = where(r.sitting.get(person)); if (w) add(person, w); posture("sitting_on", r.sitting.get(person)); }
@@ -225,7 +226,7 @@ export class SceneGraphReader {
     // 장소가 안 보임이라고 답한 사람·물건은 이 사진에서 보이지 않는다(그 물건을 이 사진으로 만들거나 자리를 정하지 않는다)
     for (const thing of r.hidden) add(thing, "not_visible");
     for (const [thing] of r.holder) if (r.cls(thing) !== "person") add(thing, "in_hand");
-    for (const [thing, at] of r.rest) if (r.cls(thing) !== "person") add(thing, furniture(at).state);
+    for (const [thing, at] of r.rest) { const place = furniture(at).state; if (r.cls(thing) !== "person" && place) add(thing, place); }
     for (const [thing, values] of r.attrs) for (const v of values) {
       if (attributeOf(v) === "contents") {
         add(thing, v as SceneState);
