@@ -347,7 +347,7 @@ export class Agent {
         const calling = views.find((p) => p.service);
         reply = waiting ? askApproval(waiting.reason) : calling ? calling.reason : RISKY_REPLY;
       }
-      // 외부 연락을 막았으면(받는 이 없음·기억을 읽을 수 없음) 정한 답(「보호자 연락처가 등록되지 않았어요.」)
+      // 외부 연락을 막았으면(받는 이 없음·기억을 읽을 수 없음) 정한 답(「AS센터 연락처가 등록되지 않았어요.」)
       const missing = actions.find((a) => a.tool === CALL_SERVICE && a.error !== undefined && SERVICE_BLOCKED.has(a.error));
       if (missing) reply = missing.error!;
     }

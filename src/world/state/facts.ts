@@ -1,6 +1,6 @@
 // World State의 VLM 사실(SceneFacts): 면(facet)마다 하나, 그 종류에 없는 면·그 대상에 붙지 않는 값은 버린다. 촬영 시각이 더 오래된 답은 버리고, 같은 값이 연속 두 번이면 confirmed.
 // 지금만 맞는 면은 그 대상을 본 프레임의 VLM 답에 없으면 지운다. VLM 답은 원본 프레임·대상·면마다 한 번만 세고, 같은 원본 프레임이면 잘라 본 사진의 답이 앞선다.
-// 관절이 붙인 사실·들고 가는 중인 물건의 자리·쓰러짐 의심 중 자세는 VLM 답이 덮지 않는다.
+// 관절이 붙인 사실·들고 가는 중인 물건의 자리는 VLM 답이 덮지 않는다.
 // 물건 안 내용(contents)은 이 규칙이 아니라 내용물 갱신기(contents.ts)가 정한다. 몸통(body) 답을 받은 물건은 갱신기가 내용물을 다시 쓴다(불투명이면 「안이 안 보임」).
 import type { Facet, WorldChange, WorldObject } from "../../contract/world.js";
 import type { SceneObservation } from "../../contract/observe.js";
@@ -251,7 +251,7 @@ export class SceneFacts extends Part {
         continue;
       }
       if (target.kind === "object" && facet === "body") bodies.add(id);
-      if (core.people.poseHolds(target.facts[facet], capturedAtMs) || core.scene.carriedPlace(id, facet) || core.people.fallHeld(id, facet)) continue;
+      if (core.people.poseHolds(target.facts[facet], capturedAtMs) || core.scene.carriedPlace(id, facet)) continue;
       // 들려 있지 않은 물건의 놓인 곳은 트윈 면으로 정한다(식탁 위 잔을 VLM이 「선반 위」로 답했다, 가로 유리컵 r4·r6). VLM 말은 손에 있음·싱크대 안처럼 트윈 면으로 모르는 것에만 쓴다
       const placed = target.kind === "object" && facet === "place" ? this.twinPlace(core.objects.get(id)!, value) : value;
       if (placed === null) continue;

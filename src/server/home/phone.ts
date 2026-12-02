@@ -86,10 +86,10 @@ export function syncPhoneClaims(core: HomeCore): void {
   if (core.talk.inflight || now - core.talk.at < TALK_QUIET_MS) next.set("dialog", "dialog");
   const cmd = core.command;
   if (cmd) {
-    const kind = cmd.grade === "safety" ? "safety" : /^(peek|find|visit):/.test(cmd.id) ? "peek" : "plan";
+    const kind = /^(peek|find|visit):/.test(cmd.id) ? "peek" : "plan";
     next.set("command:" + cmd.id + ":" + cmd.step, kind);
   }
-  core.policy.visibleApprovals(tokens.map((p) => p.token), cmd?.grade === "safety" ? null : tokens[0]?.token ?? null, cmd?.grade === "safety");
+  core.policy.visibleApprovals(tokens.map((p) => p.token), tokens[0]?.token ?? null);
   for (const [id, kind] of next) {
     if (core.phoneClaims.get(id) === kind) continue;
     // 같은 ms에 생긴 승인도 실제 폰 카드에 추가된 차례를 지킨다.
@@ -288,7 +288,6 @@ export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void
   // 대시보드 비전 미니맵 자막: 명령 글이 바뀔 때만(지우면 null). 승인 흐름 질문(승인·거절, 계속·그만)은 싣지 않는다(대시보드에는 승인을 보이지 않는다)
   const text = captionOf(core.command);
   if (text !== shown) core.app?.broadcast({ type: "phone_command", text });
-  // 안전 명령(끄기 안내·부탁)은 실제 폰에서 승인 대기 카드보다 먼저 보인다: 가린 동안 승인 시간 제한을 멈춘다
   syncPhoneClaims(core);
   core.phone?.command(m);
   if (m.type === "command" && core.phone?.ready()) core.manual?.receipt({kind:"phone_command",planId:m.id,step:m.step,text:m.text}, core.nowMs(), JSON.stringify([m.step,m.text]));

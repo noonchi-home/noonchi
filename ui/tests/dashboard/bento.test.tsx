@@ -186,22 +186,22 @@ describe("장면 중심 대시보드", () => {
     expect(output()).toEqual(before);
   });
 
-  it("겹치는 활동과 관련 안전 근거를 함께 갱신하고 알약과 활동 펼치기 단추만 둔다", () => {
+  it("겹치는 활동과 관련 보류 근거를 함께 갱신하고 알약과 활동 펼치기 단추만 둔다", () => {
     size(390, 740);
     const pendingAc: TraceRow = { ...base, id: "home:3", activity_id: "home:a2", kind: "AGENT", name: "행동 선택", input: "에어컨", output: "에어컨 켜기", state: "pending", ended_ms: null };
-    const safety: TraceRow = { ...base, id: "home:4", activity_id: "home:a3", kind: "GUARDRAIL", name: "안전 상태", input: "안전 검사", output: "쓰러짐 의심" };
-    const guard: TraceRow = { ...base, id: "home:5", cause_id: "home:4", kind: "GUARDRAIL", name: "실행 보류", input: "실행 전 검사", output: "안전 조치 우선" };
-    const mounted = render(<DashboardScreen {...scene({ trace: [picking, pendingAc, safety, guard] })} />);
+    const held: TraceRow = { ...base, id: "home:4", activity_id: "home:a3", kind: "GUARDRAIL", name: "실행 보류", input: "실행 전 검사", output: "대상 사용 중" };
+    const guard: TraceRow = { ...base, id: "home:5", cause_id: "home:4", kind: "GUARDRAIL", name: "실행 보류", input: "실행 전 검사", output: "근거가 달라져 실행 보류" };
+    const mounted = render(<DashboardScreen {...scene({ trace: [picking, pendingAc, held, guard] })} />);
     const trace = within(panel("Agent Trace"));
     expect(trace.getAllByText(/에어컨 켜기/).length).toBeGreaterThan(0);
-    expect(trace.getAllByText(/쓰러짐 의심/).length).toBeGreaterThan(0);
+    expect(trace.getAllByText(/대상 사용 중/).length).toBeGreaterThan(0);
     const steps = Array.from(panel("Agent Trace").querySelectorAll<HTMLElement>("[data-slot=trace-step]"));
-    expect(steps.find(row => /실행 보류.*안전 조치 우선.*쓰러짐 의심/.test(row.textContent ?? ""))).toBeVisible();
+    expect(steps.find(row => /실행 보류.*근거가 달라져 실행 보류.*대상 사용 중/.test(row.textContent ?? ""))).toBeVisible();
     const buttons = trace.getAllByRole("button", { hidden: true });
     expect(buttons.filter(button => button.getAttribute("data-slot") === "scroll-to-bottom")).toHaveLength(1);
     expect(buttons.filter(button => button.getAttribute("data-slot") !== "scroll-to-bottom")
       .every(button => button.hasAttribute("aria-expanded"))).toBe(true);
-    mounted.rerender(<DashboardScreen {...scene({ trace: [{ ...picking, rev: 2, state: "done", ended_ms: 450, output: "수행 확인" }, pendingAc, safety, guard] })} />);
+    mounted.rerender(<DashboardScreen {...scene({ trace: [{ ...picking, rev: 2, state: "done", ended_ms: 450, output: "수행 확인" }, pendingAc, held, guard] })} />);
     expect(trace.getAllByText(/수행 확인/).length).toBeGreaterThan(0);
     expect(trace.queryByText(/시연자 수행 대기/)).toBeNull();
   });

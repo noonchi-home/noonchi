@@ -2,7 +2,7 @@
 // 종류·사실 값·면·신뢰도는 낱말 표(src/world/vocab.ts)를 따른다.
 // - 물건: 장면 VLM 답(objects)으로만 생기고·확정되고·사라진다(사용자 결정 2026-11-18, sceneobjects.ts). YOLO 물건 감지는 World State에 들어가지 않는다
 //   (미니맵 표시·폰 위치 맞추기만 쓴다). 같은 물건은 트윈 자리 + 종류(마시는 그릇 무리), 확정은 VLM 사진 2장, 사라짐은 시야 안 VLM 사진 3장.
-// - 사람: YOLO 사람 감지로 등장·사라짐(Confirmer, 등장 2초·사라짐 4초)·자리·방, 관절로 자세·쓰러짐 의심. 관절은 물건을 보지 않는다.
+// - 사람: YOLO 사람 감지로 등장·사라짐(Confirmer, 등장 2초·사라짐 4초)·자리·방, 관절로 자세. 관절은 물건을 보지 않는다.
 // - 가전 설비(TV·냉장고·전자레인지·오븐·토스터·싱크대): 보임·사라짐 없이 방(클로이드 눈의 방)마다 종류 하나. VLM 사실만 쌓고 같은 방 트윈 가전 id를 붙인다.
 // - VLM 사실: 면(facet)마다 하나. 그 종류에 없는 면·그 대상에 붙지 않는 값은 버린다. 촬영 시각이 더 오래된 답은 버리고, 같은 값이 연속 두 번이면 confirmed.
 //   지금만 맞는 면(vocab NOW_FACETS: 쓰는 중, 사람 들고 있음·하는 일·자리)은 그 대상을 본 프레임의 VLM 답에 없으면 지운다. 사람이 안 보이면 사람 사실을 지운다.
@@ -27,8 +27,8 @@
 // - 가전: 모든 가전의 상태 키(vocab DEVICE_STATES), 바뀐 속성의 이력, 사건 줄(세탁 끝남), 남은 시간, 오래 이어진 상태(tick: 냉장고 문 1분).
 // - 카메라로 가전 상태 맞추기(src/world/sight.ts): 가전 설비 상자마다 그 사진의 방·시야·상자 방향으로 트윈 가전 하나를 고르고(못 고르면 설비 link에 까닭),
 //   그 프레임 VLM 답의 값이 연속으로 이어지면 see(허브 observe)로 넘긴다. 카메라로 본 값이 상태가 된 가전 줄은 「카메라로 봄」을 붙이고, 실제 상태와 다르면 다름 줄 하나.
-// 파일 나눔(src/world/state/): world.ts 겉 클래스 WorldState·공개 메서드·view, core.ts 안쪽 공유 객체 WorldCore(물건·가전 설비·사람·등장 셈·관절 사실·쓰러짐)와 작은 도우미,
-// objects.ts 감지 합치기·물건 움직임·들고 감 보호, people.ts 사람 자리·방·관절·쓰러짐 의심, facts.ts VLM 사실, closer.ts 가까이 보기·지킴·옮김 표시,
+// 파일 나눔(src/world/state/): world.ts 겉 클래스 WorldState·공개 메서드·view, core.ts 안쪽 공유 객체 WorldCore(물건·가전 설비·사람·등장 셈·관절 사실)와 작은 도우미,
+// objects.ts 감지 합치기·물건 움직임·들고 감 보호, people.ts 사람 자리·방·관절, facts.ts VLM 사실, closer.ts 가까이 보기·지킴·옮김 표시,
 // devices.ts 가전 설비·카메라로 본 가전·가전 상태. 다른 도메인은 src/world/index.ts로 가져온다.
 import type { EyePose } from "../../contract/events.js";
 import type { VlmMissing, WorldChange, WorldEye, WorldFixture, WorldObject, WorldPerson, WorldSurfaceSeen, WorldView, YoloMissing } from "../../contract/world.js";
@@ -38,8 +38,7 @@ import { activeClearedCup, nextClearedCup, type ClearedCupState } from "./cleare
 import { headWithin } from "../../shared/cut.js";
 import type { DeviceState, SightEvidence, VisionResult } from "../../contract/devices.js";
 import { CHANGE_TEXT, HEARD_MAX } from "../labels.js";
-import { inView, type PlaneSurface, type RestSpot } from "../place.js";
-import type { FallConfig } from "../fall.js";
+import { inView, type PlaneSurface } from "../place.js";
 import { relatedDeviceIds } from "../relations.js";
 import { cameraKindOf } from "../../devices/kinds.js";
 import { FRESH_MS, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, STATES, sameDrinkware } from "../vocab.js";
@@ -73,10 +72,6 @@ export interface WorldStateOptions {
   identityM?: number;
   /** 등장·사라짐·관절 사실 확인에서 한 장으로 치는 시간(ms, 기본 EVIDENCE_STEP_MS 2000). 장면을 다른 간격(1초)으로 적은 시험이 그 간격을 준다. */
   evidenceStepMs?: number;
-  /** 쓰러짐 의심 시간·각도(src/world/fall.ts, 기본 FALL_DEFAULTS). */
-  fall?: FallConfig;
-  /** 트윈의 침대·소파(그 위에 누운 것은 쓰러짐 의심이 아니다). 없으면 없음. */
-  rests?: () => RestSpot[];
   /** 방·평면 점이 든 사람 구역(자리·구역 지도). 있으면 보기의 사람에 zone 칸을 싣는다(Vision 「장소」 칩). */
   zoneAt?: (room: string | null, p: Plan2) => { id: string; name: string } | null;
 }

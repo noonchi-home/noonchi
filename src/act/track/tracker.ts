@@ -3,24 +3,11 @@
 // 통과하면 에이전트를 계획 모드로 한 번 부른다(planner). 같은 행동은 planGapMs 안에 다시 부르지 않는다(「가까이 본 뒤 다시 판단」으로 닫은 계획은 세지 않는다). 주기 tick은 에이전트를 부르지 않는다.
 // 손으로 켜는 위험 가전(코치 계획의 do 단계, AgentStep.hand가 위험 목록 가전을 켬): 그 단계가 되면 명령보다 먼저 안전 문구와 함께 묻는다(승인·거절, 단계 id :hand).
 // 승인 뒤에만 켜라는 명령을 보내고, 거절이면 취소로 닫는다. 답은 기억하지 않는다(다음 판에도 또 묻는다). 묻는 동안은 「완료」·말·비전으로 넘어가지 않는다.
-// 켜라는 명령을 보낸 가전은 작동 한 번이 끝난 것을 확인할 때까지 「켠 것」(hot)으로 본다. 켜기 회차(Run.onAt: 회차 번호·켜라고 한 시각·부탁 시각)는 풀어도 남는다.
-// 작동 끝남은 cycleEnded 하나만 판정하고(명시 근거만: 켜라고 한 뒤 촬영된 아는 켜짐 → 꺼짐, 또는 부탁 뒤 촬영된 가까이 본 명시 꺼짐) 추적은 releaseIfOff 하나만 푼다.
-// 「완료」·말·만료·끄기 단계 넘김은 풀지 않는다(끄기 do 단계는 「완료」로 넘어가도 hot이 남고, 추적이 풀리면 그 단계도 끝난다).
-// 켠 채 계획이 닫히면(그만·시간 초과·실패·새 계획·끝까지 마침) handOver가 가전마다 끄라는 안내 하나(명령 id는 닫힌 계획 id, 단계 id off:<계획>:<가전>:<회차>,
-// src/act/off-step.ts, 「완료」 하나)를 줄에 넣고 실제 폰 명령 줄에 보통 명령처럼 차례로 띄운다. 상태가 이미 꺼짐인데 끝남을 확인하지 못한 가전은 보이게 해 달라는 부탁(답 단추 없음)으로 넣는다. 안내의 「완료」는 풀리지 않으면 부탁으로 바뀐다.
-// 안내는 offHoldMs마다 다시 읽고, 줄에 다른 가전이 기다리면 차례를 돌린다. 풀린 가전이 rearmMs 안에 다시 켜지면 다시 건다(rearmIfOn).
-// 안내가 남아 있는 동안 폰이 필요한 새 계획(needsPhone)은 첫 명령(승인 질문 포함)을 미루고(실행 기록 EXEC_TEXT.deferred), 안내가 다 풀리면 시작한다.
-// 폰이 필요 없는 가전 계획은 그대로 돌고, 그 알림 줄(say)은 안내가 떠 있는 동안 명령 줄로 보내지 않는다.
-// 폰이 필요한 다른 계획이 도는 동안 다시 걸려 생긴 안내는 그 계획이 끝난 뒤 띄우고(그 계획은 막지 않는다), 기다리는 동안 붙은 폰에 소리로만 알린다
-// (sayAloud, CAUTION_TEXT.rearmed, offHoldMs마다 다시, 여러 가전이 기다리면 돌아가며). 그 시각은 offTold()로 말풍선 카드가 본다.
 // 다시 알리기(tell)는 모델이 쓴 글이라, 위험 가전 이름이 나오거나 지금 단계가 위험 가전 단계(대상이 위험 가전이거나 hand_device가 붙음)면 보내지 않는다(기본 거부).
 // 코치 행동(TaskSpec.coach) 계획이 열려 있거나 만드는 중이면 coaching()이 참이다: 그동안 판단 호출(PAM)을 쉰다.
 // 폰 판본(phoneReady, src/phone/server.ts): 판본이 맞는 실제 폰이 없으면 폰이 필요한 계획(needsPhone)만 시작을 미루고(실행 기록 EXEC_TEXT.phoneOld, 한 번),
 // 맞는 폰이 붙으면 시작한다. 계획 도중 폰에 물어야 할 때(승인·시간 초과 질문) 맞는 폰이 없으면 기다리지 않고 실패로 닫는다(EXEC_TEXT.phoneGone).
 // 들은 말(onHeard)은 말할 때 폰에 떠 있던 명령(at)의 답일 때만 받는다: 다른 명령·옛 탭(at 없음)이면 버린다(stale). 「그만」은 at과 상관없다.
-// 저절로 꺼지는 가전의 꺼짐 기다리기(selfStopWait, 전자레인지 「다 되기 기다리기」)는 끝 조건(지금 상태 꺼짐) 대신 이 계획이 켠 그 가전의 지금 회차가 풀렸을 때만 넘긴다.
-// 끄기 do와 같은 판단(offReleased): 실행 추적이 든 풀린 근거(Run.ends, cycleEnded로 풀 때 남김)로 보고 가전 이력에 기대지 않으며, 그 뒤 새 켜짐이면 새 회차로 다시 건다.
-// 그 단계가 showAskMs 넘게 안 끝나고 상태가 이미 꺼짐이면(켜짐을 놓침) 그 단계 id로 보이게 해 달라는 부탁을 한 번 띄운다.
 // 다른 행동 알림(코치 계획, 관찰 모드 계기 off_track): 사람 단계가 진행 중인데 의미 있는 변화(사람 방·가전 상태·가전 설비 상태)가 왔고 그 단계가 넘어가지 않았거나,
 // 이동이 아닌 단계에서 폰이 그 단계 자리를 떠나 다른 평면도 자리 가까이로 갔으면 strayed를 부른다(결정론). 단계마다 strayMax번(받은 것만), strayGapMs에 한 번.
 // 무엇이 틀렸는지와 할 말은 관찰 모드(LLM)가 정한다. tell: 지금 명령 글을 그 한 줄로 바꿔 읽고 tellHoldMs 뒤 원래 명령으로 되돌린다(읽지 않음).
@@ -56,7 +43,7 @@
 // 치운 물건(placed): 놓기 단계를 끝낸 물건과 그 계획의 넣은 곳(끝낸 때 싱크볼 안이면 그 싱크볼)을 남긴다. VLM 자리 사실이 싱크대 안이 아니어도
 // 계획 전·실행 전 검사·계획 입력·제출 검사와 대상 고르기가 이미 치운 것으로 본다. 다시 집거나(손에 있음 확인됨) 그 영역 밖(다른 면, 싱크볼이면 싱크볼 밖)에서 보이면 지운다.
 // 파일 나눔(src/act/track/): tracker.ts 겉 클래스·공개 메서드·tick, core.ts 안쪽 공유 객체 TrackCore(상태·기록·실제 폰 길)와 Run, start.ts 판단 받기·계획 시작,
-// steps.ts 단계 진행·치운 물건, approval.ts 승인 질문, safety.ts 켠 위험 가전 추적·끄기 안내(SafetyTracker, 추적 상태는 # 칸), answers.ts 폰 명령 줄·답·말·보내기,
+// steps.ts 단계 진행·치운 물건, approval.ts 승인 질문, answers.ts 폰 명령 줄·답·말·보내기,
 // coach.ts 다시 알리기·다른 행동·조용한 단계, contents.ts 내용물 보류(실행 전 검사가 컵 안을 몰라 막은 계획: 잘라 보기 → 사진 기다리기 → 가까이 가서 위에서 보기, 사용자에게 묻지 않음),
 // find.ts 찾기(대상이 안 보여 검사가 막은 판단·계획: 마지막으로 본 자리로 가기 → 비추기 → 다시 가까이 보기, 사용자에게 묻지 않음), phone-line.ts 사람 단계 명령 줄 규칙.
 // 다른 도메인은 src/act/index.ts로 가져온다.
@@ -64,7 +51,7 @@ import type { BrainLog, ExecState, DecisionRecord } from "../../contract/events.
 import type { RobotFacts } from "../../machines/index.js";
 import { RobotMachine } from "../robot/machine.js";
 import type { HeardAt, PlannedCommandMessage } from "../../contract/phone.js";
-import type { OffTrack, PlanView, XZ } from "../../contract/plan.js";
+import type { PlanView, XZ } from "../../contract/plan.js";
 import type { WorldChange, WorldView } from "../../contract/world.js";
 import type { FloorPlan, PlaceNames } from "../../layout/index.js";
 import type { PlanHub } from "../hub.js";
@@ -81,7 +68,6 @@ import { Answers, type HeardResult } from "./answers.js";
 import type { Stray } from "../robot/coach.js";
 import type { ContentsLook } from "../robot/contents.js";
 import { OPEN, TrackCore, type TrackConfig } from "./core.js";
-import { SafetyTracker, type Cycle, type CycleEnd } from "./safety.js";
 import { AdaptiveExecution } from "./adaptive.js";
 import { Starter } from "../robot/start.js";
 import { UseWatch } from "../../manage/index.js";
@@ -94,7 +80,6 @@ export { DONE_NOTICE_MS } from "../robot/phone-line.js";
 export type { HeardResult } from "./answers.js";
 export type { Stray } from "../robot/coach.js";
 export type { ContentsLook } from "../robot/contents.js";
-export type { Cycle, CycleEnd } from "./safety.js";
 export type { Stall } from "../robot/steps.js";
 
 /** 기기 단계 실행(src/server/home/act.ts: 기기 도구 + 정책). run이 승인 토큰을 내면 실제 폰에 묻고 confirm·cancel로 답한다.
@@ -175,12 +160,6 @@ export interface TrackerOptions {
   strayMax?: number;
   /** tell로 바꾼 명령 글을 이만큼(ms) 뒤 원래 명령으로 되돌린다. */
   tellHoldMs?: number;
-  /** 켠 채 닫힌 계획의 끄기 안내를 이만큼(ms)마다 다시 읽는다(줄에 다른 가전 안내가 있으면 차례를 돌린다). 지우지 않는다. */
-  offHoldMs?: number;
-  /** 풀린 가전이 풀린 근거 촬영 시각 뒤 이만큼(ms) 안에 다시 켜지면 추적을 다시 건다. */
-  rearmMs?: number;
-  /** 끄기 do 단계가 이만큼(ms) 넘게 안 끝나고 그 가전 상태가 이미 꺼짐이면 보이게 해 달라는 부탁을 한 번 보낸다. */
-  showAskMs?: number;
   /** 실행 전 검사의 낡음 기준(ms, STALE_MS). 실행 전 찾기가 찾았다고 보는 신선도다. 없으면 3초. */
   staleMs?: number;
   /** 집기·놓기 단계가 이만큼(ms) 안 끝나면 stalled를 부른다(단계 시작 뒤, 받은 부름 뒤). */
@@ -217,8 +196,6 @@ export interface TrackerOptions {
     /** 판본이 맞는 실제 폰이 붙어 있는가(src/phone/server.ts ready). 없으면 늘 붙어 있다고 본다. */
     ready?: () => boolean;
     recordedPickPrecedes?: (plan:string,pickStep:string,goStep:string,carryAt:number,reachAt:number)=>boolean;
-    /** 명령 줄을 바꾸지 않고 붙은 폰에 소리로만 알린다(src/server/home/act.ts가 폰 서버 reply에 잇는다). 줄에서 기다리는 끄기 안내가 쓴다. */
-    sayAloud?: (text: string) => void;
     /** 실제 폰에 승인 대기(가전·외부 연락)가 떠 있는가. 그동안 가까이 가서 보라고 하지 않고 보류에서 풀린 첫 명령도 미룬다. 없으면 없다고 본다. */
     approvalsWaiting?: () => boolean;
     /** 실제 폰 대화를 쓰는 중인가(에이전트가 들은 말을 처리하는 중이거나 끝난 지 얼마 안 됨). 그동안 가까이 가서 보라고 하지 않고 보류에서 풀린 첫 명령도 미룬다.
@@ -287,11 +264,10 @@ export interface TrackerOptions {
   };
 }
 
-/** 기본값: 다시 읽기 30초, 비전 상태 0.5초에 한 번, 검사 3초, 승인 답 2분, 같은 행동 다시 계획 15초, 그대로 두기 기록 60초에 한 번, 멈춘 단계 8초·단계마다 3번,
- *  끄기 안내 다시 읽기 2분, 다시 걸기 10분, 끄기 단계 부탁 20초. 단계 시간 한도는 계획 단계마다 있다. */
+/** 기본값: 다시 읽기 30초, 비전 상태 0.5초에 한 번, 검사 3초, 승인 답 2분, 같은 행동 다시 계획 15초, 그대로 두기 기록 60초에 한 번, 멈춘 단계 8초·단계마다 3번.
+ *  단계 시간 한도는 계획 단계마다 있다. */
 export const TRACK_DEFAULTS = {
-  repeatMs: 30_000, visionMs: 500, recheckMs: 3000, askMs: 120_000, planGapMs: 15_000, stallMs: 8000, stallMax: 3, offHoldMs: 120_000, strayGapMs: 6000, strayMax: 2, tellHoldMs: 8000,
-  rearmMs: 600_000, showAskMs: 20_000,
+  repeatMs: 30_000, visionMs: 500, recheckMs: 3000, askMs: 120_000, planGapMs: 15_000, stallMs: 8000, stallMax: 3, strayGapMs: 6000, strayMax: 2, tellHoldMs: 8000,
 } as const;
 
 export class ExecutionTracker {
@@ -302,14 +278,12 @@ export class ExecutionTracker {
     const cfg: TrackConfig = {
       repeatMs: o.repeatMs ?? TRACK_DEFAULTS.repeatMs, visionMs: o.visionMs ?? TRACK_DEFAULTS.visionMs, recheckMs: o.recheckMs ?? TRACK_DEFAULTS.recheckMs,
       askMs: o.askMs ?? TRACK_DEFAULTS.askMs, planGapMs: o.planGapMs ?? TRACK_DEFAULTS.planGapMs,
-      stallMs: o.stallMs ?? TRACK_DEFAULTS.stallMs, stallMax: o.stallMax ?? TRACK_DEFAULTS.stallMax, offHoldMs: o.offHoldMs ?? TRACK_DEFAULTS.offHoldMs,
+      stallMs: o.stallMs ?? TRACK_DEFAULTS.stallMs, stallMax: o.stallMax ?? TRACK_DEFAULTS.stallMax,
       strayGapMs: o.strayGapMs ?? TRACK_DEFAULTS.strayGapMs, strayMax: o.strayMax ?? TRACK_DEFAULTS.strayMax, tellHoldMs: o.tellHoldMs ?? TRACK_DEFAULTS.tellHoldMs,
-      rearmMs: o.rearmMs ?? TRACK_DEFAULTS.rearmMs, showAskMs: o.showAskMs ?? TRACK_DEFAULTS.showAskMs,
     };
     const core = new TrackCore(o, clock, cfg);
     core.adaptive = new AdaptiveExecution(core);
     core.start = new Starter(core);
-    core.safety = new SafetyTracker(core);
     core.answers = new Answers(core);
     core.use = new UseWatch({
       world: o.state.view, tasks: o.brain.tasks, touching: () => core.touching(),
@@ -318,7 +292,7 @@ export class ExecutionTracker {
     });
     core.goal = new GoalWatch({
       world: o.goals.view ?? o.state.view, now: () => clock.now(), stopped: () => core.stopped, openState: () => core.open()?.state ?? null,
-      planning: () => !!core.planning, docking: () => core.dock.busy(), notices: () => core.safety.offTrack().notices,
+      planning: () => !!core.planning, docking: () => core.dock.busy(),
       placed: () => core.steps.placed(), holding: () => core.use.holding(), planner: o.goals.prepare ?? o.planner, habit: o.brain.habit,
       meal: o.goals.meal, reuse: o.goals.reuse, surfaces: o.layout.surfaces, tasks: o.brain.tasks, nudge: o.brain.nudge, onGoal: o.goals.publish,
       thought: o.events.thought, log: o.events.log, goalArmMs: o.goalArmMs, learning: o.manager.learning,
@@ -419,7 +393,6 @@ export class ExecutionTracker {
     const core = this.core;
     if (!core.stopped) core.adaptive.handoffTick();
     core.steps.placed();
-    core.safety.reminderTick();
     core.coach.see(changes);
     // 미리 세운 목표: 사람이 떠남(사람 사라짐 변화)을 그 자리에서 본다(판단을 바로 부르게 한다, goal.ts)
     if (!core.stopped) this.changedGoal();
@@ -461,9 +434,8 @@ export class ExecutionTracker {
   /** 타이머(250ms)가 부른다: 검사 다시 보기, 지금 단계 보기, 멈춘 단계 알림, 다시 읽기, 시간 초과. 에이전트는 부르지 않는다. */
   tick(): void {
     const core = this.core;
-    const { steps, safety } = core;
+    const { steps } = core;
     if (!core.stopped) core.adaptive.handoffTick();
-    if (!core.stopped) safety.reminderTick();
     if (!core.stopped) core.directives.tick();
     if (!core.stopped && core.start.resumeRequest()) return;
     const r = core.run;
@@ -500,7 +472,6 @@ export class ExecutionTracker {
       core.robot.commands.show(r.sent);
     }
     core.coach.strayNear(r, step);
-    safety.offAsk(r, step, now);
     // 조용한 단계가 QUIET_HINT_MS 안에 안 끝나면 한 번 읽는다(그 단계는 혼자 해낸 것으로 세지 않는다)
     if (r.quietOn && r.sent && now - r.stepAt >= QUIET_HINT_MS) {
       r.quietOn = false;
@@ -567,26 +538,6 @@ export class ExecutionTracker {
     if (core.stopped) return false;
     const open = core.open();
     return taskOf(open?.plan.task ?? null)?.coach === true || taskOf(core.planning?.decision.action ?? null)?.coach === true;
-  }
-
-  /** 줄에서 기다리는 끄기 안내를 마지막으로 소리로 알린 가전 이름과 시각(Date.now, 대시보드 말풍선 카드). 없으면 null. */
-  offTold(): { device: string; atMs: number } | null {
-    return this.core.safety.offTold();
-  }
-
-  /** 끄기 안내 때문에 새 계획 시작을 미루는 중이면 기다리는 가전 이름(대시보드 말풍선 카드). 아니면 null. */
-  offWaiting(): string | null {
-    return this.core.safety.offWaiting();
-  }
-
-  /** 끄기 추적 요약(GET /api/plan off, 영상 판정): 지금 계획 hot 가전과 끄기 안내가 떠 있거나 줄에서 기다리는 가전. 멈췄으면 빈 요약. */
-  offTrack(): OffTrack {
-    return this.core.safety.offTrack();
-  }
-
-  /** 켠 위험 가전 추적(시험·안내 자리): 지금 계획의 hot, 가전마다 지금 켜기 회차, 풀린 가전과 그 근거. */
-  safety(): { hot: string[]; cycles: Record<string, Cycle>; released: Record<string, { planId: string; evidenceAt: number; via: CycleEnd["via"] }> } {
-    return this.core.safety.snapshot();
   }
 
   /** 만들던 계획이 끝날 때까지 기다린다(시험용). */

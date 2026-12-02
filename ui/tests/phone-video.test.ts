@@ -667,16 +667,16 @@ describe("영상 입력 모드: 명령 시각 기록·화면", () => {
     expect(doc).toMatch(/window\.__noonchiVideo = \{ t0, ended, hold, commands: .*clips: .*, at \}/);
   });
 
-  it("말의 at 기록(at)은 화면이 바뀔 때마다 실제 폰 말과 같은 heardAtOf로 다시 쓴다: 안전 명령이 승인 카드를 가린 동안에는 승인 token을 싣지 않는다", async () => {
+  it("말의 at 기록(at)은 화면이 바뀔 때마다 실제 폰 말과 같은 heardAtOf로 다시 쓴다: 승인 카드가 명령을 가린 동안에는 명령을 싣지 않는다", async () => {
     const { ws, startAr } = make();
     await startAr();
     const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
     ws.push({ type: "reply", text: "", pending: [DOOR] });
     expect(window.__noonchiVideo!.at).toEqual({ kind: "none", pending: ["t1"] });
-    ws.push(command({ id: "plan:pam-0", step: "off:plan:pam-0:induction_1:1", text: "인덕션을 꺼 주세요", grade: "safety" }));
-    expect(window.__noonchiVideo!.at).toEqual({ kind: "command", id: "plan:pam-0", step: "off:plan:pam-0:induction_1:1", pending: [] });
-    ws.push({ type: "command_clear", id: "plan:pam-0" });
+    ws.push(command({ id: "plan:pam-0", step: "plan:pam-0:1", text: "컵을 들어 주세요" }));
     expect(window.__noonchiVideo!.at).toEqual({ kind: "none", pending: ["t1"] });
+    ws.push({ type: "reply", text: "", pending: [] });
+    expect(window.__noonchiVideo!.at).toEqual({ kind: "command", id: "plan:pam-0", step: "plan:pam-0:1", pending: [] });
   });
 
   it("t0: 시계를 맞추기 전에는 폰 시계의 재생 시작 시각, 맞춘 뒤 첫 프레임에서 서버 시계(오프셋 1000 ms)로 고친다", async () => {

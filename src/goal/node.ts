@@ -23,7 +23,7 @@ export function goalRoutes(node: BusNode, clock: Clock, triggers?: GoalTriggers,
     node.on("/manager/request",()=>rooms?.interrupt());
   }
   node.on("/act/work", (w) => {
-    rooms?.setBusy(w.emergency || w.requested || w.active || !!w.activeAction || w.docking);
+    rooms?.setBusy(w.requested || w.active || !!w.activeAction || w.docking);
     const goal = goalState(w.goal, w.plan);
     const last = lane.last();
     if (goal.id === last?.id && last.state === "done" && goal.state === "started") return;

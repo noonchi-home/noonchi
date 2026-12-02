@@ -16,11 +16,7 @@ export class RobotMachine {
   private readonly lane = new MachineLane<RobotState>();
 
   constructor(private readonly core: TrackCore) {
-    this.commands = new RobotPhone(core.o.phone.toPhone, (command) => {
-      const plan = core.run?.plan;
-      const step = plan?.view.id === command.id ? plan.steps.find((s) => s.id === command.step) : undefined;
-      return !!step && core.safety.turnsOff(step);
-    });
+    this.commands = new RobotPhone(core.o.phone.toPhone);
     core.steps = new Steps(core);
     core.approval = new Approvals(core);
     core.coach = new Coach(core);
@@ -49,9 +45,8 @@ export class RobotMachine {
       dock: c.dock.state(),
       inspection: inspecting ? (walking ? "go" as const : "look" as const) : null,
       blocked: find?.blockedAt != null || hold?.pausedAt != null || (!find && r?.verify?.at != null) || r?.asking?.why === "again"
-        || (r?.state === "planned" && !r.asking && (r.phoneWait || r.deferred || r.busyAt !== null || r.usedAt !== null)),
+        || (r?.state === "planned" && !r.asking && (r.phoneWait || r.busyAt !== null || r.usedAt !== null)),
       asking: !!r?.asking,
-      off: c.safety.offShown(),
       requested: !!decision && (decision.source === "speech" || saidIn(decision.textSent).length > 0),
       active: !!r || !!c.planning,
       goalId: c.run?.goal ?? null,

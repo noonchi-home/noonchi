@@ -8,7 +8,7 @@ A task planner publishes a plan to show the intended action, route, and progress
 |---|---|
 | `POST /api/plan` | Send `{ "plan": PlanView }`. A successful response contains `ok: true` and the stored plan. Invalid input returns HTTP 400 with the offending field. |
 | `POST /api/plan/:id/steps/:stepId` | Send a new step status, for example `{ "status": "done" }`. The server advances the revision. |
-| `GET /api/plan` | Returns `{ ok, plan, off }`. The plan may be `null`. When the tracker is available, `off.hot` lists risky appliances being tracked and `off.notices` lists appliances with a visible or queued switch-off reminder. Otherwise `off` is `null`. |
+| `GET /api/plan` | Returns `{ ok, plan }`. The plan may be `null`. |
 
 Use `http://127.0.0.1:8200` for the local server. Local loopback requests to a server started with `npm start` can publish directly. For a remote client or a Compose deployment, send `Authorization: Bearer <PLAN_TOKEN>`. An unauthorized write returns HTTP 403.
 

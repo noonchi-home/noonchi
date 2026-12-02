@@ -76,7 +76,6 @@ export const STATE_DOC: Record<StateKey, { how?: string; example: string }> = {
   standing: { how: "Pose cue: upright torso and nearly vertical thighs.", example: "A seated person stood up." },
   sitting: { how: "Pose cue: thighs angled more than 45° from vertical.", example: "A person is sitting at the dining table." },
   lying: { how: "Pose cue: torso angled more than 60° from vertical.", example: "A person is lying on the floor." },
-  fall_suspected: { how: "A rapid change from standing to a horizontal torso and thighs within two seconds persists for three seconds. Furniture and scene evidence can identify a bed or sofa.", example: "Someone fell and has not stood up." },
   holding_object: { how: "The scene observation describes a held object.", example: "A person's hands are empty." },
   eating: { example: "A person is eating at the dining table." },
   drinking: { example: "A person drank and then put down the cup." },
@@ -103,7 +102,7 @@ export const STATE_DOC: Record<StateKey, { how?: string; example: string }> = {
   walking: { example: "A person is walking." },
   entering_home: { how: "Someone comes in through the entrance during the observed sequence.", example: "A person entered the home." },
   leaving_home: { how: "Someone leaves through the entrance during the observed sequence.", example: "A person left home while the air conditioner was on." },
-  lying_on_floor: { how: "Lying on a floor away from a bed or sofa is distinct from the fall alert.", example: "A person has been lying motionless on the floor for 30 seconds." },
+  lying_on_floor: { how: "Lying on a floor away from a bed or sofa.",example: "A person has been lying motionless on the floor for 30 seconds." },
   other: { example: "A person is doing an activity outside the vocabulary." },
   unknown: { example: "The activity cannot be determined." },
 };

@@ -31,7 +31,7 @@ export function needsPhone(plan: Pick<AgentPlan, "steps">, approval: ApprovalWhy
 }
 
 /** 저절로 꺼지는 가전의 꺼짐 기다리기인가: wait이고 until이 정확히 {"device": 그 가전, "state": "off"}이며 그 가전 종류가 등록부 selfStop(src/devices/kinds.ts isSelfStop).
- *  맞으면 그 가전 id, 아니면 null. 실행 추적은 이 단계를 끝 조건 대신 작동 한 번 끝남(cycleEnded)으로 넘긴다. */
+ *  맞으면 그 가전 id, 아니면 null. */
 export function selfStopWait(step: Pick<AgentStep, "kind" | "until">, devices: readonly { id: string; kind: string }[]): string | null {
   if (step.kind !== "wait" || !step.until) return null;
   const u = step.until as Record<string, unknown>;

@@ -23,7 +23,6 @@ export interface CallServiceBody {
   device: { id: string; label: string; kind: string } | null;
   problem: string | null;
   error_code: string | null;
-  person: string | null;
   /** 사용자가 승인한 때(ISO). */
   approved_at: string;
 }
@@ -47,7 +46,7 @@ function notSent(e: unknown): boolean {
 
 export function callServiceBody(call: ServiceCall, meta: { id: string; approvedAt: string }, home: CallServiceHome | null): CallServiceBody {
   return {
-    version: 1, id: meta.id, kind: call.kind, to: call.to, home, device: call.device, problem: call.problem, error_code: call.errorCode, person: call.person,
+    version: 1, id: meta.id, kind: call.kind, to: call.to, home, device: call.device, problem: call.problem, error_code: call.errorCode,
     approved_at: meta.approvedAt,
   };
 }

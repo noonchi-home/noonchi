@@ -73,25 +73,21 @@ Before filming, `npx tsx scripts/demo-check.ts cup --to D [--from D]` and `npx t
 
 ### External contact service
 
-A voice request can ask `call_service` to contact an appliance service center or a guardian. Recipients come only from `RUNTIME_DIR/homes/<home>/contacts.json`. Missing or invalid contacts block the request. The phone displays the recipient and outgoing details and asks for approval each time. When configured, `CALL_SERVICE_URL` receives a JSON POST with a ten-second timeout. An uncertain delivery can reuse its persisted request ID on a later approval for the same contact and incident. Service implementations should deduplicate on `id`.
+A voice request can ask `call_service` to contact an appliance service center. Recipients come only from `RUNTIME_DIR/homes/<home>/contacts.json`. Missing or invalid contacts block the request. The phone displays the recipient and outgoing details and asks for approval each time. When configured, `CALL_SERVICE_URL` receives a JSON POST with a ten-second timeout. An uncertain delivery can reuse its persisted request ID on a later approval for the same contact and incident. Service implementations should deduplicate on `id`.
 
-Example contacts file and two request bodies (fictional contacts):
+Example contacts file and request body (fictional contacts):
 
 ```json
-{"as_center":{"name":"Appliance Service","phone":"555-0100"},"guardian":{"name":"Home Contact","phone":"555-0101"}}
+{"as_center":{"name":"Appliance Service","phone":"555-0100"}}
 ```
 
 ```json
-{"version":1,"id":"6f1c2a9e-3b7d-4c1e-9a52-0d8e4f7b21c3","kind":"as_center","to":{"name":"Appliance Service","phone":"555-0100"},"home":{"id":"example","name":"Example Home"},"device":{"id":"washer_1","label":"Washer","kind":"washer"},"problem":"Stops during the spin cycle","error_code":"UE","person":null,"approved_at":"2026-11-17T10:00:00Z"}
-```
-
-```json
-{"version":1,"id":"0b9e7d41-58a2-4f36-8c1d-2e6a9f3b7c50","kind":"guardian","to":{"name":"Home Contact","phone":"555-0101"},"home":{"id":"example","name":"Example Home"},"device":null,"problem":null,"error_code":null,"person":"Resident requested assistance","approved_at":"2026-11-17T10:00:00Z"}
+{"version":1,"id":"6f1c2a9e-3b7d-4c1e-9a52-0d8e4f7b21c3","kind":"as_center","to":{"name":"Appliance Service","phone":"555-0100"},"home":{"id":"example","name":"Example Home"},"device":{"id":"washer_1","label":"Washer","kind":"washer"},"problem":"Stops during the spin cycle","error_code":"UE","approved_at":"2026-11-17T10:00:00Z"}
 ```
 
 ## Phone alignment and video mode
 
-On the HTTPS web phone home, tap **클로이드 켜기** to start WebXR in the page. In the installed Android app, the same button opens `/phone/` through Chrome TWA. On `/phone/`, tap **카메라 켜기** and grant the required permissions. At the saved starting position, face the saved direction and tap **여기서 시작**. Camera poses and capture timestamps tie observations to the digital twin. Keep the intended appliance in view when a step asks for visual confirmation. A suspected fall or a risky appliance can take priority over an ordinary instruction.
+On the HTTPS web phone home, tap **클로이드 켜기** to start WebXR in the page. In the installed Android app, the same button opens `/phone/` through Chrome TWA. On `/phone/`, tap **카메라 켜기** and grant the required permissions. At the saved starting position, face the saved direction and tap **여기서 시작**. Camera poses and capture timestamps tie observations to the digital twin. Keep the intended appliance in view when a step asks for visual confirmation.
 
 The phone uses the browser's speech recognition and synthesis when available. Spoken replies are scoped to the question or step visible when the person starts speaking. Explicit new instructions and reminders can speak in Korean. A duplicate delivery or a restored command on reconnect keeps the text without speaking it again. The phone pauses listening while it speaks and keeps the relevant answer buttons available.
 

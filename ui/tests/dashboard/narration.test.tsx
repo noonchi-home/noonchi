@@ -43,21 +43,12 @@ it("폰 송신과 계획 단계를 구분하고 해제·예정·종료 상태에
   expect(other).not.toMatch(/컵을 들어|식탁.*마쳤/);
 });
 
-it("유효한 안전 안내만 앞세우고 해제 뒤에는 일반 설명으로 돌아간다", () => {
-  const safety = reduceDash(cup, { type: "say", safety: true, text: "사람이 쓰러진 것 같아요." }, 0);
-  const lines = narrationOf(safety, command, true);
-  expect(lines.status).toBe("사람이 쓰러진 것 같아요.");
-  expect(JSON.stringify(lines)).not.toMatch(/컵|식탁/);
-  const cleared = reduceDash(safety, { type: "say", text: "사적인 말" }, 0);
-  expect(narrationOf(cleared, command, true)).toEqual(narrationOf(cup, command, true));
-});
-
-it("접속 전과 연결 단절 중에는 보관된 판단·명령·안전 안내를 현재처럼 표시하지 않는다", () => {
-  const saved = reduceDash(cup, { type: "say", safety: true, text: "기존 안전 안내" }, 0);
+it("접속 전과 연결 단절 중에는 보관된 판단·명령·말을 현재처럼 표시하지 않는다", () => {
+  const saved = reduceDash(cup, { type: "say", text: "기존 말" }, 0);
   for (const connected of [null, false]) {
     const lines = narrationOf(saved, command, connected);
     expect(lines.status).toContain("연결");
-    expect(JSON.stringify(lines)).not.toMatch(/컵|식탁|기존 안전 안내/);
+    expect(JSON.stringify(lines)).not.toMatch(/컵|식탁|기존 말/);
   }
   expect(narrationOf(saved, command, false).status).not.toBe(narrationOf(saved, command, null).status);
   expect(narrationOf(EMPTY_DASH, null, true).status).toContain("기다");

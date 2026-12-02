@@ -103,8 +103,6 @@ export interface StateEntry {
   for: readonly Target[];
   /** VLM 프롬프트에 붙이는 영어 설명(src/observe/scene.ts). */
   hint?: string;
-  /** 관절만 정하는 값: VLM 스키마·프롬프트에 넣지 않는다(쓰러짐 의심, src/world/fall.ts). */
-  pose?: true;
 }
 
 /** VLM·관절이 고르는 사실 값. 키가 VLM 스키마 enum이고, 글이 관찰 텍스트다. */
@@ -136,7 +134,6 @@ export const STATES = {
   standing: { facet: "posture", label: "서 있음", for: ["person"] },
   sitting: { facet: "posture", label: "앉아 있음", for: ["person"] },
   lying: { facet: "posture", label: "누워 있음", for: ["person"] },
-  fall_suspected: { facet: "posture", label: "쓰러짐 의심", for: ["person"], pose: true },
   holding_object: { facet: "holding", label: "물건을 들고 있음", for: ["person"] },
   eating: { facet: "activity", label: "먹는 중", for: ["person"] },
   drinking: { facet: "activity", label: "마시는 중", for: ["person"] },
@@ -189,10 +186,8 @@ export const sameDrinkware = (a: string, b: string): boolean =>
 export const VLM_ONLY = ["not_visible"] as const;
 /** 이 사진에서 입구 너머 바닥이나 내용물을 직접 보았다는 근거. 물건 상태로 저장하지 않는다. */
 export const INSIDE_VISIBLE = "interior_visible" as const;
-/** 관절만 정하는 사실 값(pose). */
-type PoseOnly = { [K in StateKey]: (typeof STATES)[K] extends { pose: true } ? K : never }[StateKey];
-/** VLM 스키마 enum: 관절만 정하는 값을 뺀 사실 값 전부 + VLM만 내는 값. */
-export const SCENE_STATES = [...(Object.keys(STATES) as StateKey[]).filter((k): k is Exclude<StateKey, PoseOnly> => !("pose" in STATES[k])), ...VLM_ONLY, INSIDE_VISIBLE] as const;
+/** VLM 스키마 enum: 사실 값 전부 + VLM만 내는 값. */
+export const SCENE_STATES = [...(Object.keys(STATES) as StateKey[]), ...VLM_ONLY, INSIDE_VISIBLE] as const;
 
 // ── 장면 그래프(VLM 답) ──
 // VLM은 사진마다 (주어, 관계, 대상, 장소) 묶음만 답한다(사용자 결정 2026-12-02). 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 물건·사람은 「종류_번호」,
@@ -296,11 +291,6 @@ export const NOW_FACETS: Readonly<Record<Target, readonly Facet[]>> = {
 
 /** 관절 자세 → 사람 자세 값(src/world/pose.ts Posture). 다리 가림·모름은 사실을 바꾸지 않는다. */
 export const POSE_POSTURE = { standing: "standing", sitting: "sitting", lying: "lying" } as const satisfies Record<string, StateOf<"posture">>;
-/** 쉬는 가구 종류 → 그 위에 있는 사람의 자리 값. 쓰러짐 의심(src/world/fall.ts)은 몸이 그 가구 자리에 비치고 VLM이 이 자리라고 답했을 때만 그 가구 위로 뺀다. */
-export const REST_PLACES = { bed: "on_bed", sofa: "on_sofa" } as const satisfies Record<string, StateOf<"place">>;
-export type RestKind = keyof typeof REST_PLACES;
-/** 쓰러짐 의심(src/world/fall.ts): 서 있다가 갑자기 바닥에 누운 자세로 이어지면 사람 자세를 이 값으로 둔다. */
-export const POSE_FALL = "fall_suspected" as const satisfies StateOf<"posture">;
 /** 관절로 든 물건이 보이면 그 물건의 자리 값과 사람의 들고 있음 값. */
 export const POSE_HOLD = { object: "in_hand", person: "holding_object" } as const satisfies { object: StateOf<"place">; person: StateOf<"holding"> };
 

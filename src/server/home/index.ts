@@ -24,7 +24,6 @@ import type { HubKind, MatterTransport, StartHubOptions } from "../hubFactory.js
 import { prepareAct, startAct, startLooker, startPlans } from "./act.js";
 import { captionOf } from "../../act/index.js";
 import { startAgent, watchFocus } from "./agent.js";
-import { homeSafety } from "./machines.js";
 import { preparePhone, startPhone } from "./phone.js";
 import { drainNodes, startPipeline, startWorld, startNodes, stopNodes } from "./observe.js";
 import { onReflection, sayTimer, startSay } from "./say.js";
@@ -38,7 +37,6 @@ import { HomeTrace } from "./trace.js";
 import { homeBusy, homeDayMoved } from "../finish-day.js";
 
 export { phoneVideoDir } from "./phone.js";
-export { restSource } from "./observe.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -154,7 +152,6 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
   });
   core.trace.objects = () => core.view()?.objects ?? [];
   core.trace.surfaces = () => core.surfaces();
-  core.trace.currentSafety = () => homeSafety(core);
   for (const state of core.signals.states()) core.trace.device(state, core.specOf.get(state.id)?.kind, true);
   try {
     const session = ctx.env.NOONCHI_LEARNING_SESSION?.trim();
@@ -238,9 +235,9 @@ function startApp(core: HomeCore): void {
     manual: core.manual ?? undefined, sceneRuntimeDir:ctx.runtimeDir, signShot:shotSigner(ctx.runtimeDir,ctx.env),
     localizeStatus: () => core.localizer?.status() ?? null,
     phoneSync: () => core.phone?.syncState() ?? null,
-    plan: plans, offTrack: () => core.tracker?.offTrack() ?? null, history: history.db, reflect: history.reflect, day: history.day, finishDay: history.finishDay, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
+    plan: plans, history: history.db, reflect: history.reflect, day: history.day, finishDay: history.finishDay, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
     bakedScene: () => core.scene && withFootprints(core.scene, (type) => layout?.catalog.get(type)?.footprint),
-    brainLast: () => [...todayReflection(history.db), ...(core.lastDecision ? [core.lastDecision] : [])], thoughtLast: () => core.thoughts?.last() ?? null, seenLast: () => core.lastSeen, say: () => ({ text: core.said, ...(core.saidSafety ? { safety: true as const } : {}) }),
+    brainLast: () => [...todayReflection(history.db), ...(core.lastDecision ? [core.lastDecision] : [])], thoughtLast: () => core.thoughts?.last() ?? null, seenLast: () => core.lastSeen, say: () => ({ text: core.said }),
     actMode: () => core.mode(),
     goalLast: () => core.goal,
     habitLast: () => core.habit,

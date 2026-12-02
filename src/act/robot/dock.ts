@@ -8,7 +8,6 @@ import { josa } from "../../shared/korean.js";
 import { StationReach, stationSeen } from "./station-arrival.js";
 import { dockId } from "../dock-step.js";
 import { DOCK_TEXT, VISION_TEXT } from "../labels.js";
-import { emergencyOf } from "../mode.js";
 import { cupRuleOf } from "../../brain/index.js";
 import { STEP_DONE } from "../prompts.js";
 import { Part, type Run } from "../track/core.js";
@@ -71,7 +70,7 @@ export class Dock extends Part {
   }
 
   planClosed(r: Run, close: "done" | "failed" | "cancelled" | null): void {
-    if (this.core.stopped || close === null || close === "cancelled" || r.at < 0 || this.emergency()) return;
+    if (this.core.stopped || close === null || close === "cancelled" || r.at < 0) return;
     const now = this.clock.now();
     if (close === "done" && r.decision.action === MEAL_LOOK_ACTION && this.leaveClear()) this.mealLookUntil = now + MEAL_LOOK_MS;
     const ctx = this.context(now);
@@ -97,7 +96,7 @@ export class Dock extends Part {
     const now = this.clock.now();
     const q = core.docking;
     if (!q && !this.standby) return;
-    if (core.stopped || core.open() || core.planning || core.finding || core.idlePeek || core.directives.shown() || this.emergency()) return this.drop();
+    if (core.stopped || core.open() || core.planning || core.finding || core.idlePeek || core.directives.shown()) return this.drop();
     if (!q) {
       if (this.standby && (this.distance(this.standby,now) ?? Infinity) > STATION_NEAR_M) this.standby = null;
       return;
@@ -151,12 +150,7 @@ export class Dock extends Part {
   busy(): boolean {
     const q = this.core.docking;
     if (!q || this.core.stopped) return false;
-    if (this.emergency()) { this.drop(); return false; }
     return q.charging || !!q.target;
-  }
-
-  private emergency(): boolean {
-    return emergencyOf({world:this.o.state.view(),offNotices:this.core.safety.offTrack().notices});
   }
 
   drop(): void {
@@ -167,7 +161,6 @@ export class Dock extends Part {
   }
 
   private blocked(): boolean {
-    return !this.core.start.phoneOk() || this.core.safety.offPending() || !!this.core.safety.shownOff()
-      || !!this.o.phone.approvalsWaiting?.() || !!this.o.phone.talking?.();
+    return !this.core.start.phoneOk() || !!this.o.phone.approvalsWaiting?.() || !!this.o.phone.talking?.();
   }
 }

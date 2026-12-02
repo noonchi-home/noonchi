@@ -15,8 +15,8 @@
 // --approve: 단계 id가 :approve·:hand로 끝나는 질문에만 그 초 뒤 「승인」, --done-on: 위 줄이 그 글과 같은 명령에만 그 초 뒤 「완료」를 누른다.
 // --answer <초>:<답 단추 글>(여러 번): 위 줄이 「?」로 끝나는 질문(승인·켜기 질문 빼고, 남은 음료 질문 등)에 그 초 뒤 그 글 답 단추를 누른다(없으면 누르지 않는다).
 //   누를 때 지금 명령의 계획 id·단계 id·위 줄이 예약한 것과 모두 같을 때만 누른다. 누른 것은 시각표에 「누름」 줄.
-// 끝내기(judgeState): 계획이 닫혔고 누를 답이 없고 끄기 추적(hot·끄기 안내, GET /api/plan의 같은 답)이 남지 않으면 끝, 영상이 멈춘(첫 영상 끝·단계 영상 마지막 장면 붙잡기) 뒤 --tail초,
-// 지금 영상 길이 + 60초, 판 전체 --max초. 끄기 안내가 남은 채 끝나면 「끝까지 돌지 않음」에 남긴다.
+// 끝내기(judgeState): 계획이 닫혔고 누를 답이 없으면 끝, 영상이 멈춘(첫 영상 끝·단계 영상 마지막 장면 붙잡기) 뒤 --tail초,
+// 지금 영상 길이 + 60초, 판 전체 --max초.
 // 계획이 끝남(done)이면 폰 명령 줄의 완료 문장(done:<계획 id>, src/act/done-step.ts)이 보인 뒤 DONE_TAIL_MS(2초)까지 더 보고 끝낸다(8초 안에 안 오면 그냥 끝).
 // 미니맵 판 기록(run.json)에 그 완료 문장 영상 시각(doneMs)과 빠르기(rate)를 남긴다: scripts/minimap-cut.ts가 마지막 조각 끝에서 완료 문장 + 2초까지 남긴다.
 // 영상 모드 판정: 헤드리스 크롬 하나(가로 폰 844×390)로 폰 페이지 <phone>/phone/?clip=<clip>을 열고 「카메라 켜기」를 눌러 영상을 끝까지 튼다.
@@ -26,7 +26,7 @@
 // 그 단계 영상으로 바꿔 튼다(영상 시각은 이어 셈). --step·--approve·--done-on이 있으면 --done-after 기본은 0이다(고른 명령 밖에는 단추를 누르지 않고 비전·폰 위치로 단계가 넘어가는지 본다).
 // 판마다 서버를 새로 띄운다. 앞 판 계획이 끝나지 않았거나 엔진 프레임을 이미 받은 서버(World State가 남음)면 크롬을 띄우기 전에 멈춘다.
 // 1초마다 window.__noonchiVideo(t0·받은 명령·바꾼 단계 영상의 영상 시각·끝)와 GET /api/world(눈 자리·컵)를 읽는다(World State를 못 받으면 넘어감).
-// 새 명령이 오면 --done-after초 뒤 엄지 자리 첫 답 단추(승인·완료)를 누른다(0이면 안 누름). 끄기 안내(off:)와 계획이 끝난 뒤 충전 자리 명령(dock:)은 누르지 않는다:
+// 새 명령이 오면 --done-after초 뒤 엄지 자리 첫 답 단추(승인·완료)를 누른다(0이면 안 누름). 계획이 끝난 뒤 충전 자리 명령(dock:)은 누르지 않는다:
 // 충전 자리 명령은 단계 영상이 없어도 폰 페이지가 그쪽으로 걷기만 하고, 판정은 계획이 끝나면 끝난다.
 // 영상이 끝나도 계획이 열려 있으면 최대 30초 더 보고, 남은 답과 그 뒤 온 명령을 누른다. 단계 영상이 새로 시작되면 끝 시각을 지우고 다시 끝날 때까지 본다.
 // t0는 폰 페이지가 서버 시계로 고친 마지막 값을 쓴다. 서버 기록·트윈 줄·누름은 폰 페이지가 남긴 [서버 시각, 영상 시각] 짝(__noonchiVideo.sync)으로
@@ -81,10 +81,8 @@ import { heldLock, withHeavy, type Lock } from "./twin3d/heavy.js";
 import { CUT_RUN_FILE, demoFile, encodeDemo, RECORD_FPS, startRecording, type CutRun, type Recorded, type Recording } from "./video-record.js";
 import { det } from "../tests/helpers/detectors.js";
 import type { SceneJson } from "../src/contract/layout.js";
-import type { OffTrack } from "../src/contract/plan.js";
 import { isDockStep } from "../src/act/dock-step.js";
 import { isDoneStep } from "../src/act/done-step.js";
-import { isOffStep } from "../src/act/off-step.js";
 import { resolveTwinStudioDir } from "../src/layout/twin-files.js";
 import { resolveHome } from "../src/layout/homes.js";
 import { loadScene } from "../src/layout/scene.js";
@@ -105,7 +103,7 @@ const DASH_WAIT_MS = 8_000;
 /** 마지막 눈 줄에서 이만큼(m) 옮기면 눈 줄을 다시 쓴다 */
 const EYE_MOVE_M = 0.5;
 /** 시각표(timeline)가 줄로 만드는 서버 기록 종류. GET /api/history의 kinds로 가져온다. */
-export const FETCH_KINDS: readonly string[] = ["detection", "decision", "plan", "execution", "look", "goal", "planner", "person", "robot", "safety", "manager"];
+export const FETCH_KINDS: readonly string[] = ["detection", "decision", "plan", "execution", "look", "goal", "planner", "person", "robot", "manager"];
 /** 영상이 끝난 뒤 남은 답 누르기·계획 끝을 더 기다리는 시간 */
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -243,8 +241,8 @@ export function timeline(t0: number | ((atMs: number) => number), history: Histo
     } else if (h.kind === "goal") {
       // 미리 세운 목표의 전환(세움·계획 준비됨·사람 떠남·씀·버림, 서버 goalRecorder)
       raw.push({ ms, kind: "목표", text: h.text, n: 1, from: `goal:${h.subject ?? ""}` });
-    } else if (h.kind === "person" || h.kind === "robot" || h.kind === "safety" || h.kind === "manager") {
-      const names = { person: "사람", robot: "로봇", safety: "안전", manager: "관리" } as const;
+    } else if (h.kind === "person" || h.kind === "robot" || h.kind === "manager") {
+      const names = { person: "사람", robot: "로봇", manager: "관리" } as const;
       raw.push({ ms, kind: names[h.kind], text: h.text, n: 1, from: h.kind });
     } else if (h.kind === "planner") {
       raw.push({ ms, kind: "계획 모드", text: h.text, n: 1, from: "planner" });
@@ -364,7 +362,7 @@ const CUP_RANK: Record<WorldObject["status"], number> = { present: 0, out_of_vie
 
 /** --step 판의 단계 판정 줄: 첫 명령 계획의 끝난 단계 수, 누른 단추 수, 마지막 World State의 눈 방과 컵(보이는 것 먼저, 그다음 마지막에 본 것) 놓인 곳. */
 /** 판정 기준 계획(2026-11-18 wide-glass q2: 첫 명령이 찾기라 끝난 컵 치우기 계획을 「안 끝남 · 0/0개」로 봤다): 명령을 낸 계획(plan:) 가운데
- *  기록의 목표가 컵 치우기인 마지막 계획(wide-mug g1: 마지막으로 실행된 것), 없으면 마지막 계획. 찾기(find:)·충전 자리(dock:)·끄기 안내(off:)·
+ *  기록의 목표가 컵 치우기인 마지막 계획(wide-mug g1: 마지막으로 실행된 것), 없으면 마지막 계획. 찾기(find:)·충전 자리(dock:)·
  *  계획 밖 가까이 보기(peek:)는 계획이 아니다. 계획 명령이 하나도 없으면 기록의 마지막 컵 치우기 계획(wide-glass c1: 명령 없이 실패한 계획), 그것도 없으면 null. */
 export function mainPlan(commands: readonly VideoCommand[], history: readonly HistoryRow[]): string | null {
   const ids = [...new Set(commands.map((c) => c.id).filter((id) => id.startsWith("plan:")))];
@@ -407,7 +405,7 @@ function placeName(word: string): string {
  *   그 단계 명령이 없으면 「단계 명령 없음: <단계 이름>」. 있으면 아직 안 쓴 --step(<종류>:<낱말>:<영상>) 가운데 같은 종류에서 대상 id에 낱말이 드는 것을 찾아 맞음으로 세고,
  *   같은 종류가 있는데 낱말이 맞는 것이 없으면 「단계 자리 틀림: 세탁기 ≠ 식탁」(첫 같은 종류 --step을 쓴다). 같은 종류 --step이 없으면 볼 수 없어 세지 않는다.
  *   계획에 없는 --step(찾기가 생길 때만 쓰는 go:cup 등)은 선택이라 세지 않는다(wide-tall q3 거짓 실패).
- * 계획 밖 명령(충전 자리 dock:·끄기 안내 off:·내용물 보기 peek:·찾기 find:와 계획 줄의 찾기 :find:)과 질문(:approve·:hand·:again)은 세지 않고, 단계마다 마지막 명령으로 맞춘다.
+ * 계획 밖 명령(충전 자리 dock:·내용물 보기 peek:·찾기 find:와 계획 줄의 찾기 :find:)과 질문(:approve·:hand·:again)은 세지 않고, 단계마다 마지막 명령으로 맞춘다.
  * 단계 명령이 하나도 없으면 「단계 명령 없음」, 판정 기준 계획 상태(planStatus)를 주면 끝남이 아닐 때 맨 앞에 「계획 없음·실패·취소·안 끝남」으로 실패다
  * (wide-glass c1: 명령 0개로 「컵 치우기 실패」, wide-tall m1: 「계획됨」뒤 명령 없음이 「0/0 맞음」으로 거짓 통과했다).
  * 컵 치우기 판(cupClear)이면 끝에 집은 컵이 싱크대 안이어야 한다: 집기 명령의 대상 컵에서 옮김 표시(followed_by)만 따라간 마지막 물건으로 보고,
@@ -416,10 +414,10 @@ function placeName(word: string): string {
 export function stepPlaces(steps: readonly string[], commands: readonly VideoCommand[], world: WorldView | null,
   o: { plan?: string | null; cupClear?: boolean; planSteps?: readonly { id: string; label: string; kind: string }[]; planStatus?: string | null } = {}): { ok: boolean; text: string; problems: string[] } {
   const plan = o.plan === undefined ? mainPlan(commands, []) : o.plan;
-  // 그 계획의 단계 명령만, 단계마다 마지막 명령(찾기 앞뒤로 같은 단계가 다시 나간다). 계획 줄의 찾기(:find:)·질문·끄기 안내·충전 자리는 뺀다(wide-mug g1)
+  // 그 계획의 단계 명령만, 단계마다 마지막 명령(찾기 앞뒤로 같은 단계가 다시 나간다). 계획 줄의 찾기(:find:)·질문·충전 자리는 뺀다(wide-mug g1)
   const last = new Map<string, VideoCommand>();
   for (const c of commands) {
-    if (c.id !== plan || !c.kind || c.step.includes(":find:") || /:(approve|hand|again)$/.test(c.step) || isOffStep(c.step) || isDockStep(c.step)) continue;
+    if (c.id !== plan || !c.kind || c.step.includes(":find:") || /:(approve|hand|again)$/.test(c.step) || isDockStep(c.step)) continue;
     last.set(c.step, c);
   }
   const pool = [...last.values()];
@@ -507,12 +505,12 @@ export function markdown(o: { clip: string; mode: string; ranAt: string; memory?
 // 서버 상태
 
 type PlanNow = { status?: string; goal?: string } | null;
-/** GET /api/plan 답(계획과 끄기 추적 요약). */
-type PlanAnswer = { plan: PlanNow; off?: OffTrack | null } | null;
+/** GET /api/plan 답. */
+type PlanAnswer = { plan: PlanNow } | null;
 
-/** 끝낼지 볼 값을 GET /api/plan 한 답에서 함께 읽는다: 계획 상태와 끄기 추적(hot·끄기 안내)이 남았는지. 따로 읽으면 계획이 막 닫힌 순간 생긴 끄기 안내를 놓친다. */
-export function judgeInput(a: PlanAnswer): { planStatus: string | undefined; offOpen: boolean } {
-  return { planStatus: a?.plan?.status, offOpen: !!a?.off && (a.off.hot.length > 0 || a.off.notices.length > 0) };
+/** 끝낼지 볼 계획 상태를 GET /api/plan 답에서 읽는다. */
+export function judgeInput(a: PlanAnswer): { planStatus: string | undefined } {
+  return { planStatus: a?.plan?.status };
 }
 type BrainNow = {
   frames?: number; vlm?: { sent?: number; costUsd?: number }; closer?: { looks?: number; model?: string }; look?: { calls?: number; costUsd?: number | null } | null;
@@ -542,9 +540,9 @@ export const DONE_TAIL_MS = 2000;
 /** 계획이 끝난 뒤 완료 문장을 기다리는 가장 긴 시간 ms(그 안에 안 오면 그냥 끝낸다). */
 const DONE_WAIT_MS = 8000;
 
-/** 끝내기: watch 더 본다, done 계획이 명시적으로 닫혔고(done·failed·cancelled) 누를 답이 없고 끄기 추적(hot·끄기 안내)이 남지 않음,
+/** 끝내기: watch 더 본다, done 계획이 명시적으로 닫혔고(done·failed·cancelled) 누를 답이 없음,
  *  끝남(done)이면 완료 문장(doneNotice)이 보인 뒤 DONE_TAIL_MS가 지났거나 끝난 뒤 DONE_WAIT_MS 안에 오지 않음,
- *  tail_over 영상이 멈춘 뒤 tailMs가 지남(끄기 안내가 남았으면 계획이 닫혀도 여기까지 본다: 카메라가 꺼짐 확인을 이어 가게 폰을 닫지 않는다),
+ *  tail_over 영상이 멈춘 뒤 tailMs가 지남,
  *  clip_over 지금 영상이 그 길이 + 60초를 넘게 도는 중, max_over 판 전체가 maxMs를 넘음. */
 export function judgeState(o: {
   /** 영상이 멈춘 지(첫 영상 끝 __noonchiVideo.ended, 또는 붙잡는 중 __noonchiVideo.hold) ms. 도는 중이면 null. */
@@ -554,15 +552,13 @@ export function judgeState(o: {
   /** 지금 도는 영상(첫 영상이나 바꾼 단계 영상)이 시작된 뒤 ms와 그 영상 길이 ms. */
   clipPlayedMs: number; clipDurationMs: number | null;
   due: number; planStatus: string | undefined; tailMs: number; totalMs: number; maxMs: number;
-  /** 끄기 추적(지금 계획 hot·끄기 안내)이 남아 있는가(judgeInput, GET /api/plan off). */
-  offOpen: boolean;
   /** 완료 문장: 폰 명령 줄에 보인 지 ms(아직이면 null), 계획이 끝난 것을 본 지 ms. 없으면 기다리지 않는다. */
   doneNotice?: { shownForMs: number | null; waitedMs: number };
 }): "watch" | "done" | "tail_over" | "clip_over" | "max_over" {
   if (o.totalMs > o.maxMs) return "max_over";
   const n = o.doneNotice;
   const noticeOk = o.planStatus !== "done" || !n || (n.shownForMs !== null ? n.shownForMs >= DONE_TAIL_MS : n.waitedMs > DONE_WAIT_MS);
-  if (o.due === 0 && PLAN_END.has(o.planStatus ?? "") && !o.offOpen && (!o.untilEnd || o.stillForMs !== null) && noticeOk) return "done";
+  if (o.due === 0 && PLAN_END.has(o.planStatus ?? "") && (!o.untilEnd || o.stillForMs !== null) && noticeOk) return "done";
   // 계획을 만드는 중이거나 조회가 실패한(undefined) 때는 닫힌 계획으로 보지 않는다: 영상이 멈춰도 tail까지 본다
   if (o.stillForMs !== null) return o.stillForMs > o.tailMs ? "tail_over" : "watch";
   if (o.clipDurationMs !== null && o.clipPlayedMs > o.clipDurationMs + 60_000) return "clip_over";
@@ -576,10 +572,9 @@ export interface PlannedClick { at: number; label: string | null; id: string; st
 export function plannedClicks(cmd: VideoCommand, rule: ClickRule, now: number): PlannedClick[] {
   const at = (ms: number, label: string | null): PlannedClick => ({ at: now + ms, label, id: cmd.id, step: cmd.step, text: cmd.text });
   const out: PlannedClick[] = [];
-  // 닫힌 계획의 끄기 안내·부탁(src/act/off-step.ts)에는 어떤 누르기도 예약하지 않는다(같은 글의 라면 12번 명령과 가른다)
   // 계획이 끝난 뒤 충전 자리 명령(src/act/dock-step.ts)도 누르지 않는다: 판정은 계획이 끝나면 끝나고, 폰 페이지는 단계 영상 없이 그쪽으로 걷기만 한다
   // 계획을 마친 완료 문장(src/act/done-step.ts)에는 단추가 없다
-  if (isOffStep(cmd.step) || isDockStep(cmd.step) || isDoneStep(cmd.step)) return out;
+  if (isDockStep(cmd.step) || isDoneStep(cmd.step)) return out;
   if (rule.approveAfterMs > 0 && /:(approve|hand)$/.test(cmd.step)) out.push(at(rule.approveAfterMs, "승인"));
   for (const d of rule.doneOn) if (d.text === cmd.text) out.push(at(d.afterMs, "완료"));
   if (/\?$/.test(cmd.text.trim()) && !/:(approve|hand)$/.test(cmd.step)) for (const a of rule.answers) out.push(at(a.afterMs, a.label));
@@ -1203,29 +1198,28 @@ async function main(): Promise<number> {
         const still = seen.record ? seen.record.ended || seen.record.hold !== null : seen.ended;
         stillSince = still ? stillSince ?? Date.now() : null;
         const clipDurationMs = clips.at(-1)?.duration_ms ?? (seen.duration !== null ? seen.duration * 1000 : null);
-        const { planStatus, offOpen } = judgeInput(await planNow());
+        const { planStatus } = judgeInput(await planNow());
         if (planStatus === "done") planDoneAt ??= Date.now();
         // 영상 시각은 원본 시각이라 빠르기를 낮추면 그만큼 오래 돈다
         const clipRealMs = clipDurationMs === null ? null : clipDurationMs / args.rate;
         const state = judgeState({
           stillForMs: stillSince === null ? null : Date.now() - stillSince, untilEnd: fakeMode, clipPlayedMs: Date.now() - clipAt, clipDurationMs: clipRealMs,
-          due: due.length, planStatus, tailMs: args.tailMs, totalMs: Date.now() - runStart, maxMs: args.maxMs, offOpen,
+          due: due.length, planStatus, tailMs: args.tailMs, totalMs: Date.now() - runStart, maxMs: args.maxMs,
           doneNotice: { shownForMs: noticeAt === null ? null : Date.now() - noticeAt, waitedMs: planDoneAt === null ? 0 : Date.now() - planDoneAt },
         });
         if(scenario) {
           const result=await scenarioResult(Math.min(firstT0,seen.record?.t0??firstT0),commands,
             {t0:seen.record?.t0??firstT0,sync:seen.record?.sync??[],clips:seen.record?.clips??clips},false);
-          if(result.passed && !offOpen) break;
+          if(result.passed) break;
           // 되돌릴 수 없는 실패면 영상·VLM 호출을 더 쓰지 않는다. 판정은 아래 마지막 판정이 다시 낸다
           if(scenarioSettled(result)) break;
           if(stop || Date.now()-runStart>=args.maxMs){
-            unfinished.push((stop?"중단":"전체 시간 초과")+" · "+(result.firstMismatch??"끄기 안내 대기"));
+            unfinished.push((stop?"중단":"전체 시간 초과")+" · "+(result.firstMismatch??"판정 대기"));
             break;
           }
           await sleep(1000);
           continue;
         }
-        if (offOpen && state !== "watch" && state !== "done") unfinished.push("끄기 안내가 풀리지 않음");
         if (state === "clip_over") { unfinished.push(`${Math.round((clipRealMs! + 60_000) / 1000)}초 안에 영상이 끝나지 않음`); break; }
         if (state === "max_over") { unfinished.push(`판 전체 ${Math.round(args.maxMs / 1000)}초를 넘음`); break; }
         if (state !== "watch") break;

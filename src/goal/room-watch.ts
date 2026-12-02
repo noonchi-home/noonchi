@@ -103,7 +103,7 @@ export class RoomWatch {
     if (this.pending) this.send({op:"withdraw",id:this.pending.id,rev:this.pending.rev});
     this.pending=null;this.selected=null;
   }
-  /** 그만·비상·바쁨·요청: 내놓은 방문을 거두고, 목표 없이 간 자리의 도착도 잊는다(멈춘 뒤 다른 곳 사진으로 식탁 관찰 자리로 다시 가지 않게). */
+  /** 그만·바쁨·요청: 내놓은 방문을 거두고, 목표 없이 간 자리의 도착도 잊는다(멈춘 뒤 다른 곳 사진으로 식탁 관찰 자리로 다시 가지 않게). */
   interrupt() { this.withdraw();this.ended=true;this.watching=null; }
 
   private missed(job:Offer) {
@@ -111,7 +111,7 @@ export class RoomWatch {
       this.visited.push(job.target_id);
   }
   setBusy(busy:boolean) { this.busy=busy;if (busy) this.interrupt(); }
-  /** 실행 쪽이 바쁜가(계획·비상·부탁·복귀, /act/work). */
+  /** 실행 쪽이 바쁜가(계획·부탁·복귀, /act/work). */
   isBusy() { return this.busy; }
   revoked(id:string,now:number) {
     const job=this.pending;

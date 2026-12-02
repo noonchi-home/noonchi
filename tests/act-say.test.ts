@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { PlannedCommand } from "../src/contract/phone.js";
 import type { PlanView } from "../src/contract/plan.js";
 import type { WorldView } from "../src/contract/world.js";
-import { SAY_DONE_MS, SAY_LOOK_MS, SAY_TOLD_MS, sayLine, sayOf } from "../src/act/say.js";
+import { SAY_DONE_MS, SAY_LOOK_MS, SAY_TOLD_MS, sayLine } from "../src/act/say.js";
 import { SAY_TEXT, STEP_COMMAND, STEP_LABEL, STEP_TEXT } from "../src/act/labels.js";
-import { POSE_FALL } from "../src/world/vocab.js";
 
 const T = Date.parse("2026-11-09T00:00:00Z");
 const plan = (status: PlanView["status"], goal = "컵 치우기", at = T): PlanView => ({
@@ -98,26 +97,6 @@ describe("말풍선 카드 글", () => {
       expect(say({ plan: coach(), command: { ...asking, text: "냄비가 뜨거워져요. 인덕션을 켤까요?" } })).toBe("라면 끓이는 법을 알려 드릴게요.");
       expect(say({ plan: coach(), command: asking })).not.toBe("폰으로 물어봤어요.");
     });
-    it("끄기 안내가 떠 있는 동안은 「불을 끌게요.」(계획이 닫힌 뒤에도)", () => {
-      const off = { ...cmd("off:plan:d1:induction_1:1"), text: "인덕션을 꺼 주세요" };
-      expect(say({ plan: coach("cancelled"), command: off })).toBe("불을 끌게요.");
-      expect(say({ plan: null, command: off })).toBe("불을 끌게요.");
-      expect(say({ plan: coach("cancelled"), command: null })).toBe("라면 끓이기 알려 주기를 그만뒀어요.");
-    });
-
-    it("다시 걸린 끄기 안내가 줄에서 기다리면(다른 계획이 도는 중) 20초 동안 「인덕션이 다시 켜졌어요.」, 그 뒤 그 계획 줄로 돌아온다", () => {
-      const b = coach("running");
-      const told = { device: "인덕션", atMs: T };
-      expect(say({ plan: b, command: null, offTold: told })).toBe("인덕션이 다시 켜졌어요.");
-      expect(say({ plan: b, command: null, offTold: told, nowMs: T + SAY_DONE_MS })).toBe("인덕션이 다시 켜졌어요.");
-      expect(say({ plan: b, command: null, offTold: told, nowMs: T + SAY_DONE_MS + 1 })).toBe(say({ plan: b, command: null, nowMs: T + SAY_DONE_MS + 1 }));
-    });
-
-    it("끄기 안내 때문에 새 계획을 미루는 동안은 「인덕션 꺼짐을 기다리고 있어요.」(끄기 안내 글보다 먼저)", () => {
-      const off = { ...cmd("off:plan:d0:induction_1:1"), id: "plan:d0", text: "인덕션을 꺼 주세요" };
-      expect(say({ plan: coach("planned"), command: off, offWait: "인덕션" })).toBe("인덕션 꺼짐을 기다리고 있어요.");
-      expect(say({ plan: coach("planned"), command: off, offWait: null })).toBe("불을 끌게요.");
-    });
   });
   it("가까이 보는 중이면 6초 동안 계획이 있든 없든 「싱크대를 가까이 보고 있어요.」, 승인 질문 중에도 같다. 6초가 지나면 앞 글로 돌아간다", () => {
     const look = { place: "싱크대", atMs: T };
@@ -134,32 +113,9 @@ describe("말풍선 카드 글", () => {
 
 describe("말풍선 카드 글: 외부 연락 결과", () => {
   const service = { text: "AS센터에 전화를 요청했어요.", atMs: T - 1000 };
-  const fallen = { objects: [], person: { facts: { posture: { value: POSE_FALL } } } } as unknown as WorldView;
   it("결과는 20초 동안 계획·지켜보기 글보다 먼저 말하고, 20초가 지나면 원래 글이다", () => {
     expect(say({ service })).toBe("AS센터에 전화를 요청했어요.");
     expect(say({ service, plan: plan("running") })).toBe("AS센터에 전화를 요청했어요.");
     expect(say({ service: { ...service, atMs: T - SAY_DONE_MS - 1 } })).toBe("지켜보고 있어요.");
-  });
-  it("안전 알림(쓰러짐 의심·다시 켜짐·끄기 안내·꺼짐 기다림)은 결과보다 먼저다", () => {
-    expect(say({ service, world: fallen })).toBe(say({ world: fallen }));
-    expect(say({ service, offTold: { device: "인덕션", atMs: T - 500 } })).toBe("인덕션이 다시 켜졌어요.");
-    expect(say({ service, offWait: "인덕션" })).toBe(say({ offWait: "인덕션" }));
-    expect(say({ service, command: cmd("off:plan:d1:1") })).toBe(say({ command: cmd("off:plan:d1:1") }));
-  });
-});
-
-// Codex(2a449e5 data.ts:75·126): 안전 알림 뒤 생각 두 줄이 오면 그 알림이 메시지 상자 밖으로 밀렸다. 서버가 안전 알림인 말에 표시를 단다
-describe("말풍선 말의 안전 알림 표시(sayOf safety)", () => {
-  const fallen = { objects: [], person: { facts: { posture: { value: POSE_FALL } } } } as unknown as WorldView;
-  const of = (o: Partial<Parameters<typeof sayOf>[0]>) => sayOf({ plan: null, command: null, world: null, nowMs: T, ...o });
-  it("쓰러짐 의심·다시 켜짐·꺼짐 기다림·끄기 안내는 safety이고, 글은 sayLine과 같다", () => {
-    for (const o of [{ world: fallen }, { offTold: { device: "인덕션", atMs: T - 500 } }, { offWait: "인덕션" }, { command: cmd("off:plan:d1:1") }]) {
-      expect(of(o)).toEqual({ text: say(o), safety: true });
-    }
-  });
-  it("그 밖의 말(지켜보기·외부 연락 결과·가까이 보기·계획 단계)은 safety가 아니다", () => {
-    for (const o of [{}, { service: { text: "AS센터에 전화를 요청했어요.", atMs: T - 1000 } }, { look: { place: "식탁", atMs: T - 1000 } }, { plan: plan("running") }]) {
-      expect(of(o)).toEqual({ text: say(o), safety: false });
-    }
   });
 });

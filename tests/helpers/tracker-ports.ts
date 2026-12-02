@@ -19,7 +19,6 @@ export type TrackerFixture = Omit<TrackerOptions, "state" | "layout" | "phone" |
   toPhone: TrackerOptions["phone"]["toPhone"];
   phoneReady?: TrackerOptions["phone"]["ready"];
   recordedPickPrecedes?: TrackerOptions["phone"]["recordedPickPrecedes"];
-  sayAloud?: TrackerOptions["phone"]["sayAloud"];
   approvalsWaiting?: TrackerOptions["phone"]["approvalsWaiting"];
   talking?: TrackerOptions["phone"]["talking"];
   sentSeq?: TrackerOptions["brain"]["sentSeq"];
@@ -55,7 +54,7 @@ export function testTracker(options: TrackerFixture): ExecutionTracker {
     discardLeftover, rememberLeftover,
     world, guardObject, focusObject, linkObject, contentsAction,
     floor, walking, locate, dock, batteryLow, surfaces, names,
-    toPhone, phoneReady, recordedPickPrecedes, sayAloud, approvalsWaiting, talking,
+    toPhone, phoneReady, recordedPickPrecedes, approvalsWaiting, talking,
     sentSeq, onSpeech, onRefused, habit, nudge, tasks,
     meal, onGoal, goalWorld, prepareGoal, reuse, goalUpdate,
     offerSpeech, cancelSpeech, learning,
@@ -69,7 +68,7 @@ export function testTracker(options: TrackerFixture): ExecutionTracker {
     cupAnswers: {discardLeftover, rememberLeftover},
     state: { view: world, guardObject, focusObject, linkObject, contentsAction },
     layout: { floor, walking, locate, dock, batteryLow, surfaces, names },
-    phone: { toPhone, ready: phoneReady, recordedPickPrecedes, sayAloud, approvalsWaiting, talking },
+    phone: { toPhone, ready: phoneReady, recordedPickPrecedes, approvalsWaiting, talking },
     brain: { sentSeq, onSpeech, onRefused, habit, nudge, tasks },
     goals: { meal, publish: onGoal, view: goalWorld, prepare: prepareGoal, reuse, update: goalUpdate },
     manager: { offerSpeech, cancelSpeech, learning },

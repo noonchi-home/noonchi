@@ -40,9 +40,9 @@ export function startAgent(core: HomeCore): void {
   if (!layout) log(`[경고] ${home.scenePath}이 없어 배치 보정을 끕니다(twin-studio에서 집을 먼저 빌드하세요).`);
   // 들은 말(실제 폰이 들은 말 가운데 명령의 답이 아닌 말)을 기록·방송에 그대로 남길지(KEEP_HEARD_TEXT=1, 기본 꺼짐: 「들은 말 있음」만)
   const keepHeard = /^(1|true|on)$/i.test(env.KEEP_HEARD_TEXT?.trim() ?? "");
-  // 외부 연락(call_service: AS센터 전화·보호자 연락): 받는 이는 등록부(runtime/homes/<집>/contacts.json)에서 정하고, 승인되면 CALL_SERVICE_URL로 보낸다.
+  // 외부 연락(call_service: AS센터 전화): 받는 이는 등록부(runtime/homes/<집>/contacts.json)에서 정하고, 승인되면 CALL_SERVICE_URL로 보낸다.
   // 주소가 없으면 통로가 없어 부르지 않는다(연결 없음). 결과는 기록 DB service 줄(KEEP_HEARD_TEXT가 꺼져 있으면 받는 이·내용은 가림)과
-  // 대시보드 말풍선 카드(SAY_DONE_MS 동안 안전 알림 다음 차례, 거절은 승인 답이라 보이지 않음)에 남긴다
+  // 대시보드 말풍선 카드(SAY_DONE_MS 동안, 거절은 승인 답이라 보이지 않음)에 남긴다
   const service = callServiceFrom(env, { id: home.id, name: home.name });
   const { contacts, warning: contactsWarning } = loadContacts(contactsPath(runtimeDir, home.id));
   if (contactsWarning) log(`[경고] ${contactsWarning}`);

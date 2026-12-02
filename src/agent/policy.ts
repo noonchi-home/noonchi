@@ -1,7 +1,7 @@
 // 승인 정책(src/agent/approval.ts 규칙): 가전 명령은 말로 시킨 것이라 그 말이 승인이다. 위험 목록만 승인 토큰이 있어야 실행하고 늘 묻는다:
 // 위험 켜기 종류(등록부 riskyOn: 인덕션·전자레인지)는 끄기 말고 상태를 바꾸는 명령 전부, 그 밖에는 등록부 confirm 명령(현관 잠금 해제).
 // 판정은 needsConfirm 하나다. 위험 목록의 답(승인·거절)은 둘 다 이번만이라 승인 기억에 남기지 않는다.
-// 외부 연락(call_service: AS센터 전화·보호자 연락)도 밖으로 나가는 일이라 위험 목록처럼 늘 묻고 답 둘 다 이번만이다(askService). 대기는 같은 시간 제한·멈춤을 쓴다.
+// 외부 연락(call_service: AS센터 전화)도 밖으로 나가는 일이라 위험 목록처럼 늘 묻고 답 둘 다 이번만이다(askService). 대기는 같은 시간 제한·멈춤을 쓴다.
 
 import { randomUUID } from "node:crypto";
 import type { ServiceCall } from "../contract/service.js";
@@ -162,8 +162,6 @@ export class Policy {
   private readonly now: () => number;
   /** 닫혔다(집을 닫는 중): 가전 명령·승인 실행을 하지 않는다. */
   private closed = false;
-  private safetyHidden = false;
-  private phoneCovered = false;
   private hiddenApprovals = new Set<string>();
   private readonly pausedAt = new Map<string, number>();
   readonly approvals: ApprovalBook;
@@ -182,19 +180,8 @@ export class Policy {
     return reason ? reason(device.label) : `${device.label}: 사용자 승인이 필요합니다.`;
   }
 
-  /** 안전 안내로 가려진 시간은 승인 대기의 남은 시간에서 빼지 않는다. */
-  pause(on: boolean): void {
-    if (this.safetyHidden === on) return;
-    this.purge();
-    this.safetyHidden = on;
-    this.syncDeadlines();
-  }
-
-  paused(): boolean { return this.safetyHidden || this.phoneCovered; }
-
   /** 폰에 올라온 승인 중 보이는 것 하나만 시간을 센다. 다른 세션의 승인에는 영향을 주지 않는다. */
-  visibleApprovals(tokens: readonly string[], visible: string | null, covered = false): void {
-    this.phoneCovered = covered;
+  visibleApprovals(tokens: readonly string[], visible: string | null): void {
     this.purge();
     this.hiddenApprovals = new Set(tokens.filter((token) => token !== visible));
     this.syncDeadlines();
@@ -204,7 +191,7 @@ export class Policy {
     const now = this.now();
     for (const p of [...this.tokens.values(), ...this.calls.values()]) {
       const since = this.pausedAt.get(p.token);
-      if (this.safetyHidden || this.hiddenApprovals.has(p.token)) {
+      if (this.hiddenApprovals.has(p.token)) {
         if (since === undefined) this.pausedAt.set(p.token, now);
       } else if (since !== undefined) {
         p.expiresAt += now - since;
@@ -226,7 +213,6 @@ export class Policy {
     this.purge();
     const p: PendingConfirmation = { token: randomUUID(), deviceId, command: structuredClone(cmd), reason, expiresAt: this.now() + this.ttlMs };
     this.tokens.set(p.token, p);
-    if (this.safetyHidden) this.pausedAt.set(p.token, this.now());
     return structuredClone(p);
   }
 
@@ -248,7 +234,6 @@ export class Policy {
     this.purge();
     const p: PendingService = { token: randomUUID(), call: structuredClone(call), reason: serviceAsk(call), expiresAt: this.now() + this.ttlMs };
     this.calls.set(p.token, p);
-    if (this.safetyHidden) this.pausedAt.set(p.token, this.now());
     return structuredClone(p);
   }
 

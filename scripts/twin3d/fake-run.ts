@@ -150,7 +150,7 @@ function coachMoment(fp: FloorPlan, world: WorldView, way: WalkWay): Moment {
       { type: "say", text: say({ ...plan, status: "planned" }, null) },
       { type: "say", text: say(plan, command(0, "수납장으로 가 주세요")) },
       { type: "say", text: say(plan, command(1, "냄비를 꺼내 주세요")) },
-      { type: "mode", mode: modeNow({ world, offNotices: [], coaching: true, plan }) },
+      { type: "mode", mode: modeNow({ coaching: true, plan }) },
       { type: "habit", habit: habitView(LEARNED_FSM_MEMORY, 1) },
     ],
   };
@@ -223,7 +223,7 @@ function build(): { moments: Moment[]; coach: Moment } {
       // 지켜보기는 마시는 중 화살표 없음, 계획 순간은 배운 뒤 기억의 마시는 중 → 떠남(컵 치우기, learned)
       action: n === 0 ? null : ACTION,
       fsm: fsmStep(LEARNED_FSM_MEMORY, n === 0 ? { observation: "o", reasoning: "r", task_index: -1, state: "drinking", from: null, next_index: -1 } : { observation: "o", reasoning: "r", task_index: 0, state: "away", from: "drinking", next_index: 0 }),
-      assist: modeNow({ world, offNotices: [], coaching: false, action: n === 0 ? null : ACTION }), memory_version: 1,
+      assist: modeNow({ coaching: false, action: n === 0 ? null : ACTION }), memory_version: 1,
       world: { objects: [{ id: cup.id, cls: cup.cls, status: cup.status, surface: cup.surface, surface_label: cup.surface_label, error_m: null, facts: {} }], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
     };
     const shapes = cupShapes(eye, score);
@@ -253,7 +253,7 @@ function build(): { moments: Moment[]; coach: Moment } {
       { type: "phone_command", text: captionOf(command) },
       { type: "say", text: sayLine({ plan: open, command, world, nowMs: now }) },
       // 서버가 정한 지금 행동 모드(src/act/mode.ts): 컵 치우기는 눈치 모드
-      { type: "mode", mode: modeNow({ world, offNotices: [], coaching: false, action: decision.action }) },
+      { type: "mode", mode: modeNow({ coaching: false, action: decision.action }) },
       { type: "world", world: n === 0 ? drinking : left },
       habit,
       // 지켜보기: 세운 목표와 그 줄(메시지 상자), 계획 순간: 떠난 뒤 판단이 같은 행동을 골라 씀

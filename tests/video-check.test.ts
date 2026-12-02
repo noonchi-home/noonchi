@@ -482,7 +482,7 @@ describe("video-check", () => {
       expect(r.problems).toEqual(["단계 자리 틀림: 세탁기 ≠ 식탁"]);
       expect(r.text).toBe("단계 자리: 3/4 맞음 · 단계 자리 틀림: 세탁기 ≠ 식탁 · 치운 컵 싱크대 안");
     });
-    it("그 단계의 명령이 없거나 치운 컵이 싱크대 안이 아니면 실패다. 계획 밖 명령(충전 자리·끄기 안내·질문)은 세지 않는다", () => {
+    it("그 단계의 명령이 없거나 치운 컵이 싱크대 안이 아니면 실패다. 계획 밖 명령(충전 자리·질문)은 세지 않는다", () => {
       const extra = [...RIGHT.slice(0, 3), { video_ms: 9000, id: "dock:1", step: "dock:1:1", text: "충전 자리로 가 주세요", kind: "go", target: { id: "dock", label: "충전 자리" } }];
       const onTable = world(9000, null, [cup("cup_3", "on_table")]);
       const r = stepPlaces(STEPS, extra, onTable, { cupClear: true, planSteps: PLAN_STEPS });
@@ -611,7 +611,7 @@ describe("video-check", () => {
   });
 
   it("영상이 멈춘 뒤에는 단추를 누르지 않는 판도 계획이 열려 있으면 tail(기본 30초)까지 더 본다", () => {
-    const at = (stillForMs: number, due: number, planStatus: string | undefined) => judgeState({ stillForMs, clipPlayedMs: 0, clipDurationMs: 10_000, due, planStatus, tailMs: 30_000, totalMs: 60_000, maxMs: 1_800_000, offOpen: false });
+    const at = (stillForMs: number, due: number, planStatus: string | undefined) => judgeState({ stillForMs, clipPlayedMs: 0, clipDurationMs: 10_000, due, planStatus, tailMs: 30_000, totalMs: 60_000, maxMs: 1_800_000 });
     expect(at(5_000, 0, "running")).toBe("watch");
     expect(at(5_000, 0, "planned")).toBe("watch");
     expect(at(5_000, 1, undefined)).toBe("watch");
@@ -623,7 +623,7 @@ describe("video-check", () => {
   });
 
   describe("끝내기(judgeState)", () => {
-    const base = { stillForMs: null as number | null, clipPlayedMs: 10_000, clipDurationMs: 30_000 as number | null, due: 0, planStatus: "running" as string | undefined, tailMs: 300_000, totalMs: 100_000, maxMs: 1_800_000, offOpen: false };
+    const base = { stillForMs: null as number | null, clipPlayedMs: 10_000, clipDurationMs: 30_000 as number | null, due: 0, planStatus: "running" as string | undefined, tailMs: 300_000, totalMs: 100_000, maxMs: 1_800_000 };
     it("붙잡는 중 + 계획 열림 + 멈춘 지 100초, tail 300 → watch. 301초 → tail_over", () => {
       expect(judgeState({ ...base, stillForMs: 100_000 })).toBe("watch");
       expect(judgeState({ ...base, stillForMs: 301_000 })).toBe("tail_over");
@@ -651,19 +651,10 @@ describe("video-check", () => {
       expect(judgeState({ ...base, planStatus: undefined, stillForMs: 301_000 })).toBe("tail_over");
       for (const s of ["done", "failed", "cancelled"]) expect(judgeState({ ...base, planStatus: s, stillForMs: 1_000 }), s).toBe("done");
     });
-    it("계획 상태와 끄기 추적은 GET /api/plan 한 답에서 함께 읽는다: 계획이 막 닫힌 답에 끄기 안내가 있으면 끝내지 않는다", () => {
-      expect(judgeInput({ plan: { status: "cancelled" }, off: { hot: [], notices: ["induction_1"] } })).toEqual({ planStatus: "cancelled", offOpen: true });
-      expect(judgeInput({ plan: { status: "done" }, off: { hot: ["induction_1"], notices: [] } })).toEqual({ planStatus: "done", offOpen: true });
-      expect(judgeInput({ plan: { status: "done" }, off: { hot: [], notices: [] } })).toEqual({ planStatus: "done", offOpen: false });
-      expect(judgeInput(null)).toEqual({ planStatus: undefined, offOpen: false });
-      expect(judgeState({ ...base, ...judgeInput({ plan: { status: "cancelled" }, off: { hot: [], notices: ["induction_1"] } }) })).toBe("watch");
-    });
-
-    it("계획이 done이어도 끄기 안내(off: 명령)가 명령 줄에 남아 있으면 끝내지 않고 tail까지 본다. 안내가 풀리면 done", () => {
-      expect(judgeState({ ...base, planStatus: "done", offOpen: true })).toBe("watch");
-      expect(judgeState({ ...base, planStatus: "cancelled", offOpen: true, stillForMs: 100_000 })).toBe("watch");
-      expect(judgeState({ ...base, planStatus: "done", offOpen: true, stillForMs: 301_000 })).toBe("tail_over");
-      expect(judgeState({ ...base, planStatus: "done", offOpen: false, stillForMs: 100_000 })).toBe("done");
+    it("계획 상태는 GET /api/plan 답에서 읽는다", () => {
+      expect(judgeInput({ plan: { status: "cancelled" } })).toEqual({ planStatus: "cancelled" });
+      expect(judgeInput(null)).toEqual({ planStatus: undefined });
+      expect(judgeState({ ...base, ...judgeInput({ plan: { status: "cancelled" } }) })).toBe("done");
     });
     it("단계 영상이 20초짜리면 80초 넘게 돌 때 clip_over다(첫 영상 길이와 상관없다)", () => {
       expect(judgeState({ ...base, clipDurationMs: 20_000, clipPlayedMs: 80_000 })).toBe("watch");
@@ -782,7 +773,7 @@ describe("video-check", () => {
       expect(isDockStep(dock.step)).toBe(true);
       for (const r of [rule({ doneAfterMs: 3000 }), rule({ approveAfterMs: 2000, doneOn: [{ afterMs: 1000, text: "충전 자리로 가 주세요" }] })]) expect(plannedClicks(dock, r, 0)).toEqual([]);
       const due = plannedClicks(dock, rule({ doneAfterMs: 3000 }), 0).length;
-      expect(judgeState({ stillForMs: null, clipPlayedMs: 5_000, clipDurationMs: 60_000, due, planStatus: "done", tailMs: 30_000, totalMs: 60_000, maxMs: 1_800_000, offOpen: false })).toBe("done");
+      expect(judgeState({ stillForMs: null, clipPlayedMs: 5_000, clipDurationMs: 60_000, due, planStatus: "done", tailMs: 30_000, totalMs: 60_000, maxMs: 1_800_000 })).toBe("done");
     });
 
     /** 가짜 페이지: 지금 명령 기록과 위 줄·단추. clickChoice 식을 그 페이지에서 돌린다. */
@@ -803,14 +794,6 @@ describe("video-check", () => {
     }
     const planned = { id: "plan:pam-3", step: "plan:pam-3:3", text: "그릇을 전자레인지에 넣어 주세요", label: "완료" };
 
-    it("step이 off:인 끄기 안내 명령에는 --done-after·--done-on·--approve 어떤 누르기도 예약하지 않는다. 같은 글의 라면 12번 명령에는 --done-on이 눌린다", () => {
-      const rule: ClickRule = { approveAfterMs: 1_000, doneOn: [{ afterMs: 10_000, text: "인덕션을 꺼 주세요" }], doneAfterMs: 3_000, answers: [] };
-      const off: VideoCommand = { video_ms: 0, id: "plan:pam-1", step: "off:plan:pam-1:induction_1:1", text: "인덕션을 꺼 주세요" };
-      expect(plannedClicks(off, rule, 0)).toEqual([]);
-      expect(plannedClicks({ ...off, step: "off:plan:pam-1:induction_1:1", text: "인덕션이 보이게 폰을 가까이 대 주세요" }, rule, 0)).toEqual([]);
-      expect(plannedClicks({ ...off, step: "plan:pam-1:12" }, rule, 0)).toEqual([expect.objectContaining({ at: 10_000, label: "완료", step: "plan:pam-1:12" })]);
-    });
-
     it("--say의 at은 페이지가 화면에 맞춰 남긴 at 기록(__noonchiVideo.at) 그대로다. 마지막 명령·따로 남은 대기 목록으로 만들지 않는다. 기록이 없으면 none", () => {
       const sent: string[] = [];
       const sockets = [{ readyState: 1, url: "ws://pc/phone/events?video=a.mp4", send: (d: string) => sent.push(d) }, { readyState: 1, url: "ws://pc/api/events", send: () => {} }];
@@ -820,8 +803,8 @@ describe("video-check", () => {
         const send = (0, eval)(`(${SEND_SAY})`) as (this: unknown[], text: string) => boolean;
         g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:pam-1", step: "plan:pam-1:1", text: "a" }, { video_ms: 1, id: "plan:pam-1", step: "plan:pam-1:2", text: "b" }], at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } } };
         expect(send.call(sockets, "완료")).toBe(true);
-        // 안전 명령이 승인 카드를 가린 동안: 승인 token은 기록에 없어 싣지 않는다
-        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:pam-1", step: "plan:pam-1:2", text: "b" }], at: { kind: "command", id: "plan:pam-0", step: "off:plan:pam-0:induction_1:1", pending: [] }, pending: ["t1"] } };
+        // 기록의 at이 마지막 명령과 달라도 그 기록 그대로다: 따로 남은 승인 token은 기록에 없어 싣지 않는다
+        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:pam-1", step: "plan:pam-1:2", text: "b" }], at: { kind: "command", id: "plan:pam-0", step: "plan:pam-0:3", pending: [] }, pending: ["t1"] } };
         expect(send.call(sockets, "승인")).toBe(true);
         g.window = {};
         expect(send.call(sockets, "불 꺼 줘")).toBe(true);
@@ -829,7 +812,7 @@ describe("video-check", () => {
       } finally { g.window = keep; }
       expect(sent.map((s) => JSON.parse(s))).toEqual([
         { type: "say", text: "완료", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } },
-        { type: "say", text: "승인", at: { kind: "command", id: "plan:pam-0", step: "off:plan:pam-0:induction_1:1", pending: [] } },
+        { type: "say", text: "승인", at: { kind: "command", id: "plan:pam-0", step: "plan:pam-0:3", pending: [] } },
         { type: "say", text: "불 꺼 줘", at: { kind: "none", pending: [] } },
       ]);
     });

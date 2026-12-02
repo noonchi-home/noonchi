@@ -18,7 +18,7 @@ it("관리자와 목표의 상태는 각 노드만 내고 폰 명령은 로봇�
 it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 상태가 같다", async () => {
   const epoch = { boot: "b", home: "h" };
   const bag = Bag.open(":memory:");
-  const work = { at_ms: 1, goal: null, plan: null, active: false, requested: false, emergency: false,
+  const work = { at_ms: 1, goal: null, plan: null, active: false, requested: false,
     handling: null, activeAction: null, docking: false, mode: "noonchi" as const, tasks: ["컵 치우기"] };
   const g = { id: "g", action: "컵 치우기", status: "armed" as const,
     prep: "waiting" as const, reason: null, gone_ms: null };
@@ -32,7 +32,7 @@ it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 �
   try {
     for (const n of nodes) await n.prepare();
     for (const n of [...nodes, rec]) n.start();
-    for (const [i, w] of [work, { ...work, goal: g }, { ...work, goal: g, emergency: true }].entries()) {
+    for (const [i, w] of [work, { ...work, goal: g }, { ...work, goal: g, requested: true }].entries()) {
       await clock.advanceTo(i + 1, async () => {});
       await act.publish("/act/work", { ...w, at_ms: i + 1 });
       await settle(bus, [...nodes, rec]);
@@ -61,8 +61,8 @@ it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 �
   try {
     const result = await run();
     expect(result.rows.filter((s) => s.startsWith("goal:"))).toEqual(["goal:idle", "goal:armed"]);
-    expect(result.rows.filter((s) => s.startsWith("manager:"))).toEqual(["manager:idle", "manager:goal", "manager:safety"]);
-    expect(result.state).toEqual({ goal: "armed", manager: "safety" });
+    expect(result.rows.filter((s) => s.startsWith("manager:"))).toEqual(["manager:idle", "manager:goal", "manager:request"]);
+    expect(result.state).toEqual({ goal: "armed", manager: "request" });
     const live = bag.range(0, 4).flatMap(({ e }) =>
       e.topic === "/goal/changes" && "state" in e.body ? ["goal:" + e.body.state]
         : e.topic === "/manager/changes" && "owner" in e.body ? ["manager:" + e.body.owner] : []);

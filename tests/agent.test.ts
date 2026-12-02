@@ -654,7 +654,8 @@ describe("시스템 프롬프트·공급자 선택", () => {
     expect(p.split("\n")).toContain("- 가전 제어·배치·외부 연락·할 일 부탁이 아닌 말(혼잣말, 주변 대화)에는 leave_it만 부르고 답 글을 쓰지 않는다.");
     // 로봇 할 일 목록의 일을 부탁하면 request_task(기억에 그 화살표가 없어도 계획 모드로 간다)
     expect(p).toMatch(/할 일 목록의 일을 부탁하면.*request_task로 넘긴다/);
-    expect(p).toMatch(/AS센터 전화를 부탁하면 call_service\(kind as_center.*보호자 연락이 필요하면 call_service\(kind guardian.*늘 사용자 승인을 먼저 묻는다/);
+    expect(p).toMatch(/AS센터 전화를 부탁하면 call_service\(kind as_center.*늘 사용자 승인을 먼저 묻는다/);
+    expect(p).not.toMatch(/guardian|보호자/);
   });
 
   it("AGENT_PROVIDER > ANTHROPIC_API_KEY > openai, 공급자는 openai·anthropic뿐이다", () => {

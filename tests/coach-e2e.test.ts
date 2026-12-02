@@ -3,7 +3,7 @@
 // → 계획 모드(같은 가짜 서버, tests/helpers/planner.ts 라면 대본) → 실제 폰 명령. 다른 행동·혼잣말은 관찰 모드(같은 가짜 서버)가 고른다.
 // 한양목련 집(수납장·싱크대·인덕션). 맞추기 전이라 폰 눈 위치를 몰라 이동 단계는 「완료」·말로 넘긴다. 기다리기는 2초 대본.
 import { graphRelations } from "./helpers/graph-answer.js";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -222,14 +222,14 @@ describe("코치 모드: 라면 끓이기 알려 주기", () => {
     await s.pump(() => s.replies().some((m) => m.text === "에어컨을 켰어요."), "가전 요청의 답");
     expect(srv!.hub.get(s.light)!.twin.power).toBe("on");
 
-    // 끝까지: 면 넣기 완료 → 기다리기 → 인덕션 끄기(허브 꺼짐: 확인된 꺼짐이라 추적도 풀린다) → 알림 → 완료. 끄기 안내는 없다
+    // 끝까지: 면 넣기 완료 → 기다리기 → 인덕션 끄기(허브 꺼짐) → 알림 → 완료
     s.answer({ id: planId, step: `${planId}:10` });
     await s.pump(() => !!s.said("인덕션을 꺼 주세요"), "12번");
     expect(s.said("인덕션을 꺼 주세요")).toMatchObject({ step: `${planId}:12`, kind: "do" });
     await srv!.hub.command(s.cooktop, { type: "off" });
     await s.pump(() => !!s.said("라면이 다 됐어요."), "끝 알림");
     await s.pump(async () => (await s.history("execution")).some((r) => r.subject === planId && r.text === "완료"), "완료");
-    // 코치 계획이 끝나고 비상이 없으니 눈치 모드로 돌아온다
+    // 코치 계획이 끝나면 눈치 모드로 돌아온다
     await s.pump(() => s.modes().at(-1) === "noonchi", "눈치 모드로 돌아옴");
     expect(s.modes().filter((m, i, all) => i === 0 || m !== all[i - 1])).toEqual(["noonchi", "coach", "noonchi"]);
     // 진행 중에는 PAM을 부르지 않는다(시작 때 나가 있던 판단 하나까지는 봐준다)
@@ -262,39 +262,6 @@ describe("코치 모드: 라면 끓이기 알려 주기", () => {
     expect(s.dash.filter((m) => m.type === "agent" && m.event === "reply").map((m) => m.message)).toContain("들은 말 있음");
     expect(readFileSync(join(s.runtimeDir, "homes", "mokryeon_180b", "lessons.json"), "utf8")).not.toMatch(/알려 줘|뭐 해야/);
   }, 120_000);
-
-  it("인덕션을 켠 뒤 「그만」이면 계획을 취소하고 「…꺼 주세요」 명령을 보낸다. 「완료」로는 풀리지 않고 보이게 해 달라는 부탁으로 바뀌며, 허브 꺼짐을 보면 지운다", async () => {
-    const s = await cooking();
-    const planId = await toStep(s, 7);
-    s.answer({ id: planId, step: `${planId}:7:hand` }, "approve");
-    await s.pump(() => !!s.said("인덕션을 켜 주세요"), "켜라는 명령");
-    await srv!.hub.command(s.cooktop, { type: "on" });
-    s.say("그만");
-    await s.pump(() => s.commands().some((m) => m.step === `off:${planId}:${s.cooktop}:1`), "끄기 안내");
-    const off = s.commands().find((m) => m.step === `off:${planId}:${s.cooktop}:1`)!;
-    expect(off).toMatchObject({ id: planId, choices: [{ id: "done", label: "완료" }], speak: true, grade: "safety" });
-    expect(off.text).toMatch(/인덕션.* 꺼 주세요$/);
-    // 계획은 닫혔지만 켠 위험 가전 끄기 안내가 유효한 동안(비상)은 코치 모드다
-    await s.pump(() => s.modes().at(-1) === "coach", "비상 코치 모드");
-    // 끄기 안내가 승인 대기 카드를 가리는 동안 승인 시간 제한이 멈춘다
-    expect(srv!.policy.paused()).toBe(true);
-    // GET /api/plan은 닫힌 계획 상태와 끄기 추적 요약을 한 답으로 준다(영상 판정이 같은 순간 값으로 끝낼지 본다)
-    const planNow = async () => (await (await fetchRetry(`${srv!.url}/api/plan`)).json()) as { plan: { id: string; status: string } | null; off: { hot: string[]; notices: string[] } | null };
-    expect(await planNow()).toMatchObject({ plan: { id: planId, status: "cancelled" }, off: { hot: [], notices: [s.cooktop] } });
-    await s.pump(async () => (await s.history("execution")).some((r) => r.subject === planId && r.text === "사용자가 그만둠"), "취소 기록");
-    await s.pump(() => s.dash.some((m) => m.type === "say" && m.text === "불을 끌게요."), "말풍선 카드");
-    s.answer(off);
-    await s.pump(() => s.commands().some((m) => m.step === `off:${planId}:${s.cooktop}:1` && m.choices.length === 0), "부탁으로 바뀜");
-    expect(s.commands().at(-1)).toMatchObject({ id: planId, step: `off:${planId}:${s.cooktop}:1`, text: "인덕션이 보이게 폰을 가까이 대 주세요", choices: [] });
-    expect(s.phone.at(-1)?.type).toBe("command");
-    await srv!.hub.command(s.cooktop, { type: "off" });
-    await s.pump(() => s.phone.at(-1)?.type === "command_clear", "안내 지움");
-    // 꺼짐을 보면 비상이 풀려 눈치 모드로 돌아온다
-    await s.pump(() => s.modes().at(-1) === "noonchi", "비상이 풀려 눈치 모드");
-    expect(srv!.policy.paused()).toBe(false);
-    expect((await planNow()).off).toEqual({ hot: [], notices: [] });
-    expect(existsSync(join(s.runtimeDir, "homes", "mokryeon_180b", "lessons.json"))).toBe(false);
-  }, 90_000);
 
   it("평소에는 눈치 모드다: 들은 말이 없는 PAM 요청의 행동 목록에는 코치 행동이 없고 명령이 나가지 않으며, 대시보드 모드 말풍선은 눈치 모드다", async () => {
     const s = await start({ scene: { dets: [PERSON], facts: { person: ["standing"] } } });

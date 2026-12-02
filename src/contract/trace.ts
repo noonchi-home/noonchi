@@ -74,7 +74,7 @@ export interface SessionTraceRevision { id: number; seq: number; session: string
 export type TraceEvent =
   | "goal" | "action" | "wait" | "replan" | "pam" | "vlm" | "closer_vlm" | "observer" | "planner" | "dialog" | "check"
   | "closer" | "top" | "device_tool" | "move" | "pick" | "place" | "work" | "activity_result"
-  | "person_left" | "person_changed" | "object_changed" | "device" | "safety" | "guard"
+  | "person_left" | "person_changed" | "object_changed" | "device" | "guard"
   | "remote_sent" | "remote_pressed"
   | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "watch_end" | "person_moved" | "activity_changed";
 export type TraceOutput =
@@ -83,8 +83,7 @@ export type TraceOutput =
   | "selected" | "select_cup" | "waiting" | "late" | "replanned"
   | "failed" | "stopped" | "found" | "unconfirmed" | "cup_empty" | "cup_contents"
   | "step_done" | "place_done" | "move_done" | "activity_done" | "activity_cancelled" | "activity_failed"
-  | "safety_fall" | "safety_monitor" | "safety_device" | "safety_cleared"
-  | "guard_busy" | "guard_safety" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
+  | "guard_busy" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
   | "device_ack" | "command_received" | "approval_needed" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
   | "remote_signal_sent" | "remote_key_pressed"
   | "viewer_left" | "seat_empty" | "screen_on" | "user_off" | "user_on" | "goal_confirmed" | "guard_checking";

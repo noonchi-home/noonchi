@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MachineLane, goalState, managerState, robotState, safetyState, type RobotFacts } from "../src/machines/view.js";
+import { MachineLane, goalState, managerState, robotState, type RobotFacts } from "../src/machines/view.js";
 
-const idle: RobotFacts = { step: null, dock: null, inspection: null, blocked: false, off: false, observing: false, asking: false };
+const idle: RobotFacts = { step: null, dock: null, inspection: null, blocked: false, observing: false, asking: false };
 
 describe("기계 상태 기록", () => {
   it("현재 계획의 각 단계, 관찰과 충전 복귀를 한 번씩 남긴다", () => {
@@ -24,18 +24,13 @@ describe("기계 상태 기록", () => {
     expect(robotState({ ...idle, inspection: "go" }).state).toBe("move");
     expect(robotState({ ...idle, inspection: "look" }).state).toBe("observe");
     expect(robotState({ ...idle, inspection: "go", blocked: true }).state).toBe("recover");
-    expect(robotState({ ...idle, off: true }).state).toBe("run");
     expect(robotState({ ...idle, asking: true })).toEqual({ state: "run", step: null });
   });
 
-  it("가전이 켜진 때와 실제 끄기 안내를 구별하고, 관리자는 안전·말 부탁·목표 순서로 맡는다", () => {
-    expect(safetyState(false, { hot: [], notices: [] }).state).toBe("normal");
-    expect(safetyState(false, { hot: ["hob"], notices: [] }).state).toBe("suspect");
-    expect(safetyState(false, { hot: [], notices: ["hob"] }).state).toBe("emergency");
-    expect(safetyState(true, { hot: [], notices: [] }).state).toBe("emergency");
-    expect(managerState({ emergency: true, requested: true, goal: true, mode: "coach", tasks: [] }).owner).toBe("safety");
-    expect(managerState({ emergency: false, requested: true, goal: true, mode: "noonchi", tasks: [] }).owner).toBe("request");
-    expect(managerState({ emergency: false, requested: false, goal: true, mode: "noonchi", tasks: [] }).owner).toBe("goal");
+  it("관리자는 말 부탁·목표 순서로 맡는다", () => {
+    expect(managerState({ requested: true, goal: true, mode: "noonchi", tasks: [] }).owner).toBe("request");
+    expect(managerState({ requested: false, goal: true, mode: "noonchi", tasks: [] }).owner).toBe("goal");
+    expect(managerState({ requested: false, goal: false, mode: "noonchi", tasks: [] }).owner).toBe("idle");
   });
 
   it("목표 계획과 다른 계획의 끝을 구별한다", () => {

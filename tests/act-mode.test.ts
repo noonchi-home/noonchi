@@ -1,30 +1,18 @@
-// 모드 정하기 한 곳(src/act/mode.ts, 2026-11-18 사용자 결정): 평소에는 눈치 모드다. 코치 모드는 비상(쓰러짐 의심·켠 위험 가전 끄기 안내가 유효)이거나
-// 사람이 말로 코치 행동을 부탁해 그 코치 계획이 열려 있을 때만이고, 그 계획이 끝나고 비상이 풀리면 눈치 모드로 돌아온다. PAM 행동 목록은 모드를 따른다.
+// 모드 정하기 한 곳(src/act/mode.ts, 2026-11-18 사용자 결정): 평소에는 눈치 모드다. 코치 모드는
+// 사람이 말로 코치 행동을 부탁해 그 코치 계획이 열려 있을 때만이고, 그 계획이 끝나면 눈치 모드로 돌아온다. PAM 행동 목록은 모드를 따른다.
 import { describe, expect, it } from "vitest";
 import { modeNow, pamTasks } from "../src/act/mode.js";
 import { TASK_NAMES, TASKS, tasksFor } from "../src/act/tasks.js";
 import type { PlanView } from "../src/contract/plan.js";
-import type { WorldView } from "../src/contract/world.js";
-import { POSE_FALL } from "../src/world/vocab.js";
 
-const fallen = { person: { facts: { posture: { value: POSE_FALL } } } } as unknown as WorldView;
-const sitting = { person: { facts: { posture: { value: "sitting" } } } } as unknown as WorldView;
-const calm = { world: sitting, offNotices: [] as string[], coaching: false };
+const calm = { coaching: false };
 const COACH = TASK_NAMES.filter((n) => TASKS[n]!.coach);
 
 describe("지금 모드(modeNow)", () => {
   it("평소에는 눈치 모드다: 사람이 있어도, 눈치 행동을 골라도", () => {
     expect(modeNow(calm)).toBe("noonchi");
-    expect(modeNow({ ...calm, world: null })).toBe("noonchi");
     expect(modeNow({ ...calm, action: "컵 치우기" })).toBe("noonchi");
     expect(modeNow({ ...calm, action: null })).toBe("noonchi");
-  });
-
-  it("비상이면 코치 모드다: 쓰러짐 의심, 켠 위험 가전 끄기 안내가 떠 있거나 줄에서 기다림. 풀리면 눈치 모드로 돌아온다", () => {
-    expect(modeNow({ ...calm, world: fallen })).toBe("coach");
-    expect(modeNow({ ...calm, offNotices: ["induction_1"] })).toBe("coach");
-    expect(modeNow({ ...calm, world: fallen, action: "컵 치우기" })).toBe("coach");
-    expect(modeNow(calm)).toBe("noonchi");
   });
 
   it("코치 행동 계획이 열려 있거나 만드는 중이면 코치 모드고, 이번 판단이 코치 행동을 골랐으면 코치 모드다. 계획이 끝나면 눈치 모드로 돌아온다", () => {

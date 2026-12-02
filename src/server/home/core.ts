@@ -156,8 +156,6 @@ export class HomeCore {
   statusSent: string | null = null;
   actStatus: Body<"/act/status"> | null = null;
   said: string | null = null;
-  /** 지금 말풍선 말이 안전 알림인가(src/act/say.ts sayOf). */
-  saidSafety = false;
   /** 대시보드에 마지막으로 보낸 행동 모드. */
   modeSent: Mode | null = null;
   /** 마지막 미리 세운 목표(src/goal/watch.ts, 접속한 대시보드에 다시 보낸다). */
@@ -191,10 +189,10 @@ export class HomeCore {
     return this.mirror?.view() ?? null;
   }
 
-  /** 지금 행동 모드(눈치·코치)를 정하는 한 곳(src/act/mode.ts): 비상(쓰러짐 의심·끄기 안내)이거나 코치 계획이 열려 있거나 만드는 중이면 코치.
+  /** 지금 행동 모드(눈치·코치)를 정하는 한 곳(src/act/mode.ts): 코치 계획이 열려 있거나 만드는 중이면 코치.
    *  action: 판단 기록에 붙일 때 이번 판단이 고른 행동. 집 상태는 거울 보기다. */
   mode(action: string | null = null): Mode {
     const tracker = this.tracker;
-    return modeNow({ world: this.view(), offNotices: tracker?.offTrack().notices ?? [], coaching: tracker?.coaching() ?? false, plan: this.plans.current(), action });
+    return modeNow({ coaching: tracker?.coaching() ?? false, plan: this.plans.current(), action });
   }
 }

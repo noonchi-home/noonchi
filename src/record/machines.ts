@@ -1,6 +1,6 @@
 import { GOAL_LOG, ROBOT_STATE_LABELS } from "../act/labels.js";
 import type { HistoryDb } from "../brain/index.js";
-import type { ManagerState, RobotState, SafetyState } from "../contract/machines.js";
+import type { ManagerState, RobotState } from "../contract/machines.js";
 import type { PendingGoal } from "../contract/goal.js";
 import type { Body, Envelope, TopicName } from "../bus/index.js";
 import { assistanceOutcome } from "../shared/assistance-outcome.js";
@@ -34,8 +34,7 @@ export const newRecordMemo = (): RecordMemo => ({ phoneStep: "", goal: null });
 /** 중복 막기 상태 칸을 쓰는 토픽(토픽마다 RELIABLE이라 한 번에 하나씩 오므로 칸마다 차례가 지켜진다). */
 export const MEMO_FIELD: Partial<Record<TopicName, keyof RecordMemo>> = { "/act/phone_changes": "phoneStep", "/brain/goal_changes": "goal" };
 
-const SAFETY = { normal: "평소", suspect: "확인 중", emergency: "안전 알림" } satisfies Record<SafetyState["state"], string>;
-const OWNER = { safety: "안전 확인", request: "말로 부탁한 일", goal: "목표 실행", idle: "지켜봄" } satisfies Record<ManagerState["owner"], string>;
+const OWNER = { request: "말로 부탁한 일", goal: "목표 실행", idle: "지켜봄" } satisfies Record<ManagerState["owner"], string>;
 
 /** 기계 전이는 받았을 때마다 한 줄이다. 예전 목표 사건은 준비 실패의 까닭과 실행 기록 문구도 보존한다. */
 export function machineWrites(db: HistoryDb, memo: RecordMemo = newRecordMemo()) {
@@ -88,7 +87,6 @@ export function machineWrites(db: HistoryDb, memo: RecordMemo = newRecordMemo())
       const step = b.step as { plan_id: string; label: string } | null;
       db.add("robot", Number(b.since_ms), step?.label ?? ROBOT_STATE_LABELS[b.state as RobotState["state"]], { subject: step?.plan_id, data: b });
     },
-    "/safety/changes": (b) => db.add("safety", Number(b.since_ms), SAFETY[b.state as SafetyState["state"]], { data: b }),
     "/manager/changes": (b) => db.add("manager", Number(b.since_ms), OWNER[b.owner as ManagerState["owner"]], { data: b }),
   } satisfies Partial<Record<TopicName, (b: Record<string, unknown>, stamp: number, header: Envelope<TopicName>["header"]) => void>>;
 }

@@ -107,17 +107,6 @@ describe("대시보드 자료", () => {
     expect(talkOf(feed([branchDecision(BRANCHES.clear, 1)]))).toBeNull();
     expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), one])))).not.toContain("배운 습관");
   });
-  // Codex(2a449e5 data.ts:75·126): 쓰러짐·끄기 안내 뒤 생각 두 줄이 오면 아직 유효한 안전 알림이 밀려 사라졌다
-  it("안전 알림(say safety)이 유효한 동안 메시지 상자 최신 줄은 늘 그 알림이고, 안전 아닌 말이 오면 풀린다", () => {
-    const fall = "사람이 쓰러진 것 같아요.";
-    const s = feed([said("pam-0", 5, "식탁을 보고 있어요"), { type: "say", text: fall, safety: true }, said("pam-1", 10, "사람이 보여요", "자세가 낮아요")]);
-    expect(textsOf(s)).toEqual(["사람이 보여요", "자세가 낮아요", fall]);
-    const more = reduceDash(s, said("pam-2", 20, "계속 지켜볼게요"), 0);
-    expect(textsOf(more)).toEqual(["자세가 낮아요", "계속 지켜볼게요", fall]);
-    const over = reduceDash(more, { type: "say", text: "지켜보고 있어요." }, 0);
-    expect(textsOf(over)).toEqual(["자세가 낮아요", "계속 지켜볼게요", "지켜보고 있어요."]);
-    expect(textsOf(reduceDash(more, { type: "say", text: null }, 0))).toEqual(["사람이 보여요", "자세가 낮아요", "계속 지켜볼게요"]);
-  });
   it("지금 행동의 모드(modeNow)는 서버가 정한 mode 메시지 그대로다(src/act/mode.ts): 판단·계획의 행동 종류로 화면이 따로 정하지 않는다. 받기 전이면 없다", () => {
     const one = said("pam-1", 10, "컵을 살피고 있어요");
     const mode = (m: "noonchi" | "coach"): ServerMessage => ({ type: "mode", mode: m });
@@ -153,7 +142,7 @@ describe("대시보드 자료", () => {
     const seen = (run.moments[1]!.messages as ServerMessage[]).find((m) => m.type === "seen")!;
     expect(seen).toMatchObject({ type: "seen", frame: { width: 405, height: 228 }, shapes: [{ label: "cup" }] });
     expect(reduceDash(s, seen, 5)).toBe(s);
-    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "mode", "people", "personFed", "plan", "plans", "reflection", "robots", "safety", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
+    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "mode", "people", "personFed", "plan", "plans", "reflection", "robots", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
   });
   describe("반성 뒤 메시지 상자", () => {
     const NIGHT = { from: "drinking", to: "*", on: "밤에 사용자가 식탁을 떠난다.", when: null as string | null, action: "컵 치우기" };

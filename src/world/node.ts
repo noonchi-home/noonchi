@@ -62,7 +62,6 @@ export class WorldInputs {
   /** /perception/scene 입력 하나. 가까이 보기 답(closer_scene·closer_end)이면 VLM 합치기 뒤의 최종 id 표도 돌려준다. */
   scene(b: SceneInput): SceneResult {
     switch (b.kind) {
-      // VLM 전용으로 바뀔 자리: YOLO 임시 갈래(feat/vlm-objects를 합치면 쓰러짐 신호 하나만 남는다)
       case "eye":
         this.world.setEye(b.eye, b.at_ms);
         return { changes: [] };

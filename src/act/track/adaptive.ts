@@ -139,11 +139,6 @@ export class AdaptiveExecution extends Part {
     if (!this.o.assistance || r.attempt.ended || taskOf(r.decision.action)?.coach) return false;
     const a = r.attempt;
     const step = r.plan.steps[i];
-    if (this.core.start.context().emergency) {
-      this.o.trace?.event("guard", { plan_id: r.plan.view.id, attempt: a.key }, "guard_safety");
-      this.core.steps.finish(r, "failed", EXEC_TEXT.goalSafety, "cancelled");
-      return true;
-    }
     if (r.safePlace) return false;
     const policy = this.policy(r.decision);
     if (r.at < 0 && policy === "defer_proactive") {

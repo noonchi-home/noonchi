@@ -6,7 +6,7 @@ import { phoneCommandRoutes, phoneOwnerRoutes } from "../../phone/index.js";
 import { showStatus } from "./say.js";
 import { deviceRunner, progressRoutes } from "../../act/index.js";
 import { applyPhoneProgress, showPhoneCommand, syncPhoneClaims } from "./phone.js";
-// 집 실행 묶음의 관찰 흐름·World State 잇기(src/observe·src/world): 트윈 윗면·침대 소파(쓰러짐 의심에서 뺄 자리), World State, 관찰 흐름(YOLO·VLM),
+// 집 실행 묶음의 관찰 흐름·World State 잇기(src/observe·src/world): 트윈 윗면, World State, 관찰 흐름(YOLO·VLM),
 // 주기 타이머(관찰·판단·실행 추적·보기 담당·말풍선 카드). 관찰 흐름은 BRAIN=1이고 PHONE_PORT가 있을 때만 켠다(폰 카메라가 입력).
 import { join } from "node:path";
 import type { HelpRoutine } from "../../brain/index.js";
@@ -19,7 +19,7 @@ import type { BrainLog, SeenEvent } from "../../contract/events.js";
 import type { WorldChange } from "../../contract/world.js";
 import { floorLookup, roomNamedAt, locateZone, zoneAt, type LayoutEditor } from "../../layout/index.js";
 import { createPipeline, loadObserveConfig, LookClient, lookRoutes, startPerceptionNode, vlmStepMs } from "../../observe/index.js";
-import { WorldState, loadFallConfig, restsFromLayout, startWorldMirror, startWorldNode, surfacesFromLayout, type PlaneSurface, type RestSpot } from "../../world/index.js";
+import { WorldState, startWorldMirror, startWorldNode, surfacesFromLayout, type PlaneSurface } from "../../world/index.js";
 import { historyRoutesVia } from "../../record/index.js";
 import { routineReader } from "./history-writes.js";
 import { HEARD_MARK } from "../../world/labels.js";
@@ -44,24 +44,7 @@ export function surfaceSource(editor: LayoutEditor | undefined): () => PlaneSurf
   })));
 }
 
-/** 트윈의 침대·소파: 그 위에 누운 것은 쓰러짐 의심(src/world/fall.ts)이 아니다. 바닥 크기는 배치에 없으면 카탈로그, 누울 면 높이는 카탈로그 첫 면(매트리스).
- *  배치가 바뀌면 다시 만든다. */
-export function restSource(editor: LayoutEditor | undefined): () => RestSpot[] {
-  if (!editor) return () => [];
-  let cache: RestSpot[] | null = null;
-  editor.subscribe(() => { cache = null; });
-  return () => (cache ??= restsFromLayout(editor.objects().map((o) => {
-    const info = editor.typeInfo(o.type);
-    const footprint = o.footprint ?? info?.footprint;
-    const surface = info?.surfaces?.[0]?.height;
-    return {
-      id: o.id, name: o.name, type: o.type, plan: o.plan.position, base: o.position[1], facing_deg: o.plan.facing_deg,
-      ...(footprint ? { footprint } : {}), ...(surface !== undefined ? { surface } : {}),
-    };
-  })));
-}
-
-/** 트윈 윗면과 World State(BRAIN=1이고 PHONE_PORT가 있을 때). 카메라로 본 가전 상태는 허브로 넘기고, 침대·소파는 쓰러짐 의심에서 뺀다. */
+/** 트윈 윗면과 World State(BRAIN=1이고 PHONE_PORT가 있을 때). 카메라로 본 가전 상태는 허브로 넘긴다. */
 export function startWorld(core: HomeCore): void {
   const { ctx, twin, signals, layout, specOf } = core;
   const { env, log } = ctx;
@@ -73,7 +56,7 @@ export function startWorld(core: HomeCore): void {
   // 카메라로 본 가전 상태는 허브로 넘긴다(src/devices/hub/signals.ts observe): 실제 출처가 없으면 기기 상태가 되고, 실제 상태와 다르면 처음 한 번 로그에 남긴다
   const world = brainWanted && core.phoneOn
     ? new WorldState({
-      surfaces, floorAt: floorLookup(core.plan.rooms), roomAt: roomNamedAt(core.floorPlan, twin.rooms), devices: () => signals.list(), fall: loadFallConfig(env), rests: restSource(layout?.editor),
+      surfaces, floorAt: floorLookup(core.plan.rooms), roomAt: roomNamedAt(core.floorPlan, twin.rooms), devices: () => signals.list(),
       locate: (id) => { const c = layout?.editor.center(id); return c ? [c.position[0], c.position[2]] : null; },
       place: (id) => layout?.editor.center(id)?.position ?? null,
       // 사람 구역(Vision 「장소」 칩): 목표 판정(src/goal/triggers.ts)과 같은 0.1m 경계, 경계 위는 구역 없음
@@ -282,7 +265,6 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   phone.on("/brain/link_changes", (event) => core.app?.broadcast({ type: "brain", event }));
   phone.on("/act/progress_result", (r) => core.progress.receive(r));
   phone.every(250, () => syncPhoneClaims(core));
-  phone.on("/phone/say", ({ text, grade }) => { if (!core.closed) core.phone?.reply(text, grade); });
   // 미니맵 물체 모양(가장 새 것)은 대시보드로만 보낸다(초당 10번이라 기록 DB·실행 기록에 넣지 않는다)
   phone.on("/perception/detections", (b) => {
     const e: SeenEvent = { type: "seen", at_ms: core.nowMs(), frame_id: b.frame_id, captured_at_ms: b.observed_ms, frame: b.frame, shapes: b.shapes };

@@ -32,7 +32,7 @@ export const VISION_TEXT = {
   movedNear: (place: string) => `폰이 ${place} 가까이로 감`,
 };
 
-/** 가전 이름을 하나도 못 찾았을 때 묻는 글·끄기 안내에 쓰는 말(src/act/track/core.ts handLabel). */
+/** 가전 이름을 하나도 못 찾았을 때 묻는 글에 쓰는 말(src/act/track/core.ts handLabel). */
 export const DEVICE_UNKNOWN = "가전";
 
 export const GOAL = { clearCup: "컵 치우기", askUser: "사용자에게 물어보기" };
@@ -48,8 +48,6 @@ const WILL_END: readonly [string, string][] = [
  *  실제 폰 명령(STEP_COMMAND·STEP_TEXT)만 사람에게 「~주세요」다(2026-11-18 사용자 바로잡음). */
 export const SAY_TEXT = {
   watching: "지켜보고 있어요.",
-  /** 사람 자세가 쓰러짐 의심(src/world/fall.ts)인 동안: 다른 글보다 먼저. */
-  fall: "사람이 쓰러진 것 같아요.",
   /** 반성 뒤: 새로 배운 습관 수, 새로 배운 것이 없으면 쓰고 있는 습관 수. */
   learned: (n: number) => `어제 기록으로 새 습관 ${n}개를 배웠어요.`,
   using: (n: number) => `배운 습관 ${n}개를 쓰고 있어요.`,
@@ -68,14 +66,9 @@ export const SAY_TEXT = {
   waiting: (label: string) => `${josa(label, "을/를")} 기다리고 있어요.`,
   device: (label: string) => `${josa(label, "을/를")} 하고 있어요.`,
   asked: "폰으로 물어봤어요.",
-  /** 코치 계획: 다시 알린 뒤, 조용한 단계(소리로 읽지 않고 지켜봄), 켠 채 닫힌 계획의 끄기 안내가 떠 있는 동안. */
+  /** 코치 계획: 다시 알린 뒤, 조용한 단계(소리로 읽지 않고 지켜봄). */
   retold: "다시 알려 줬어요.",
   quiet: (label: string) => `${josa(label, "을/를")} 지켜보고 있어요.`,
-  offAsked: "불을 끌게요.",
-  /** 끄기 안내가 남아 새 계획 시작을 미루는 동안(그 가전 이름). */
-  offWait: (device: string) => `${device} 꺼짐을 기다리고 있어요.`,
-  /** 다른 계획이 도는 동안 닫힌 계획의 가전이 다시 켜져 끄기 안내가 줄에서 기다릴 때(20초). */
-  rearmed: (device: string) => `${josa(device, "이/가")} 다시 켜졌어요.`,
   done: (goal: string) => DONE[goal] ?? `${josa(goal, "을/를")} 마쳤어요.`,
   stopped: (goal: string) => `${josa(goal, "을/를")} 그만뒀어요.`,
 };
@@ -151,7 +144,7 @@ export const GOAL_LOG = {
   failedWhy: (why: string) => `계획 못 만듦 · ${why}`,
   dropPlan: (why: string) => `준비한 계획 버림 · ${why}`,
   why: {
-    took: "들고 나감", back: "다시 나타남", moved: "컵이 옮겨지거나 사라짐", replaced: "다른 일이 맡음", safety: "안전 알림", mode: "코치 모드", dock: "충전 자리로 가는 중",
+    took: "들고 나감", back: "다시 나타남", moved: "컵이 옮겨지거나 사라짐", replaced: "다른 일이 맡음", mode: "코치 모드", dock: "충전 자리로 가는 중",
     expired: "30분 지남", pam: "FSM 판단이 고르지 않음", stale: "준비한 계획이 지금과 안 맞음", stop: "그만", learning: "관찰 학습 중", resumed: "컵 사용 계속",
   },
   /** 계획 검사 글이 없는 까닭: 받은 계획이 목표 물건이 아닌 같은 종류 물건을 다룸, 목표 물건이 미리 만든 때와 다른 면에 있음, 미리 만든 계획이 없음. */
@@ -230,15 +223,12 @@ export const CLOSER_TEXT = (place: string) => `${josa(place, "이/가")} 보이�
 /** 위험 가전을 켜는 단계에서 켜기 전 질문 앞에 읽는 안전 한 줄(가전 종류마다, 서버 글, 등록부 riskyOn.caution). 열쇠는 가전 종류다. */
 export const CAUTION_LINE: Record<string, string> = Object.fromEntries(KIND_ORDER.flatMap((k) => { const r = KINDS[k].riskyOn; return r ? [[k, r.caution]] : []; }));
 
-/** 손으로 켜는 위험 가전(src/act/robot/approval.ts·safety.ts): 켜기 전에 안전 문구와 함께 묻는 글, 켠 채 계획이 닫혔을 때 끄라고 알리는 명령. */
 /** 판본이 다른(옛) 폰 탭에 보내는 명령 줄 글(src/phone/server.ts). 옛 탭도 그리는 보통 명령으로 간다. */
 export const REFRESH_TEXT = "화면을 새로 고쳐 주세요";
 
+/** 손으로 켜는 위험 가전(src/act/robot/approval.ts): 켜기 전에 안전 문구와 함께 묻는 글. */
 export const CAUTION_TEXT = {
   ask: (caution: string, label: string) => `${caution} ${josa(label, "을/를")} 켤까요?`.trim(),
-  off: (label: string) => `${josa(label, "을/를")} 꺼 주세요`,
-  /** 다른 계획이 도는 동안 닫힌 계획의 가전이 다시 켜졌을 때 폰에 소리로만 알리는 글(명령 줄은 그 계획 것 그대로). */
-  rearmed: (label: string) => `${josa(label, "이/가")} 다시 켜졌어요. 꺼 주세요`,
 };
 
 /** 시간 안에 끝나지 않은 단계를 실제 폰에 다시 묻는 글(src/act/robot/steps.ts timeout, 답은 계속·그만). */
@@ -264,8 +254,6 @@ export const EXEC_TEXT = {
   deviceUnverified: "가전 명령 결과를 확인하지 못함", busy: "할 일 중 기다리는 동안이라 쓰지 않음",
   closerNewer: "가까이 본 뒤 다시 판단",
   kept: "그대로 두기로 함", topUnknown: "위에서 봐도 컵 안을 몰라 그만둠",
-  /** 켠 위험 가전 끄기 안내가 남아 새 계획 시작을 미룸(그 가전 이름). */
-  deferred: (device: string) => `${device} 꺼짐 확인 전이라 새 일을 미룸`,
   /** 판본이 맞는 실제 폰이 없어 폰이 필요한 계획 시작을 미룸. 계획 도중 폰이 없어 물을 수 없어 닫음. 말할 때와 다른 명령에 온 말 답을 버림. */
   phoneOld: "폰 화면 새로 고침 전이라 새 일을 미룸",
   phoneGone: "폰이 없어 물을 수 없어 그만둠",
@@ -283,14 +271,12 @@ export const EXEC_TEXT = {
   inHandStop: "사람이 그 물건을 쓰는 중이라 멈췄어요.",
   /** 손대는 단계(집기·내려놓기·들고 가기) 중 받은 다른 행동 판단: 계획을 바꾸지 않는다(src/act/robot/start.ts). */
   handling: "물건을 다루는 중이라 새 판단을 미룸",
-  safetyWait: "안전 안내가 끝나면 부탁을 이어 갈게요.",
   requestWait: "먼저 부탁하신 일을 하고 있어요.",
   /** 충전 자리 돌아가기(src/act/robot/dock.ts): 계획이 끝난 뒤 사용자 위치 확인·충전 자리로 가는 동안 받은 행동 판단. */
   docking: "복귀 중이라 새 일을 미룸",
   /** 미리 세운 목표(src/goal/watch.ts)와 같은 행동을 사람이 떠나기 전에 고른 판단: 목표가 맡는다(사람이 떠나면 판단을 다시 부른다). */
   goalWait: "다 쓰고 떠나면 할 일로 두었어요",
   beforeLeave: "사람이 떠나기 전 판단이라 쓰지 않음",
-  goalSafety: "안전 알림이 있어 시작하지 않아요",
 } as const;
 
 /** 충전 자리 돌아가기(src/act/robot/dock.ts): 실제 폰 명령(사람에게 「주세요」), 대상·비전 이름, 메시지 상자 줄(클로이드가 직접 하는 말). */
@@ -349,7 +335,6 @@ export const TRACE_TEXT = {
     back: () => "사람이 돌아옴",
     moved: (item: string) => `${josa(item, "이/가")} 옮겨짐`,
     replaced: () => "다른 판단이 맡음",
-    safety: () => "안전 알림 먼저",
     mode: () => "지금 행동 목록에 없음",
     dock: () => "충전 자리로 가는 중",
     expired: () => "준비 시간 지남",

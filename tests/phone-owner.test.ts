@@ -7,11 +7,9 @@ import { Policy } from "../src/agent/policy.js";
 describe("폰 한 자리", () => {
   it("같은 차례면 먼저 낸 쪽을 지키고, 높은 쪽을 거두면 바로 아래 일로 돌아온다", () => {
     const claims = new PhoneClaims();
-    for (const [id, kind] of [["cup", "peek"], ["plan", "plan"], ["speech", "dialog"], ["a", "approval"], ["b", "approval"], ["off", "safety"]] as const) {
+    for (const [id, kind] of [["cup", "peek"], ["plan", "plan"], ["speech", "dialog"], ["a", "approval"], ["b", "approval"]] as const) {
       claims.set(id, kind);
     }
-    expect(claims.owner()).toEqual({ claim_id: "off", kind: "safety" });
-    claims.set("off", null);
     claims.set("a", "approval");
     for (const id of ["a", "b", "speech", "plan", "cup"]) {
       expect(claims.owner()?.claim_id).toBe(id);
@@ -32,13 +30,12 @@ describe("폰 한 자리", () => {
     const b = policy.issue("b", { type: "on" }, "승인 B");
     policy.visibleApprovals([a.token, b.token], a.token);
     t = 80;
-    policy.pause(true);
+    policy.visibleApprovals([a.token, b.token], null);
     t = 160;
     const c = policy.issue("c", { type: "on" }, "승인 C");
     policy.visibleApprovals([a.token, b.token, c.token], null);
     t = 200;
     policy.visibleApprovals([a.token, b.token, c.token], a.token);
-    policy.pause(false);
     t = 221;
     expect(policy.pending().map((p) => p.token)).toEqual([b.token, c.token]);
     policy.visibleApprovals([b.token, c.token], b.token);

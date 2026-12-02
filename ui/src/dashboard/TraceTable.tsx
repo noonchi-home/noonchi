@@ -19,7 +19,7 @@ const stepStatus = (row: TraceRow, running: boolean): TraceStatus =>
 
 function detailOf(row: TraceRow, guard?: string): string {
   const io = `${row.input} → ${row.output}`;
-  return guard ? `${io} · 관련 안전 개입 · ${guard}` : io;
+  return guard ? `${io} · 관련 개입 · ${guard}` : io;
 }
 
 function groupStatus(activity: TraceActivity, completion: TraceCompletion | undefined, running: boolean): TraceStatus {
