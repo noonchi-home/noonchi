@@ -66,8 +66,9 @@ export class SceneObjects extends Part {
     /** 이 답이 본 물건(가림 답은 있다는 근거가 아니라 빼고, 사라짐 셈을 막지 않는다). */
     const saw = new Set<string>();
     const said = (id: string) => scene.observations.filter((ob) => ob.object_id === id).map((ob) => ob.state as string);
+    const inHand = (v: SceneObj) => [...said(v.id), ...(v.det ? said(v.det) : [])].includes(POSE_HOLD.object);
     // 한 답 안에서 같은 무리 상자가 크게 겹치면 한 물건이다(가로 유리컵 v1: 한 잔을 상자 둘로 답했다). 겹친 번호는 앞 번호의 물건 id를 받는다
-    const { kept, alias } = dedupe(scene.objects ?? []);
+    const { kept, alias } = dedupe(scene.objects ?? [], inHand);
     // 물건마다 상자·바닥 점 자리를 먼저 낸다
     const items = (blind ? [] : kept).filter((v) => OBJ_CLASSES.has(v.cls)).map((v) => {
       const cls = v.cls as ObjClass;
@@ -424,12 +425,14 @@ const insideOf = (a: SceneObj["box"], b: SceneObj["box"]): number => {
   return (x * y) / (Math.min(a.w * a.h, b.w * b.h) || 1);
 };
 /** 한 답의 VLM 물건에서 앞 물건과 같은 무리이고 상자가 SAME_BOX_IOU 넘게 겹치는 것을 뺀다(서로 다른 감지 번호와 이은 둘은 두지 않는다). alias: 뺀 번호 → 남긴 번호. */
-function dedupe(objects: readonly SceneObj[]): { kept: SceneObj[]; alias: Map<string, string> } {
+function dedupe(objects: readonly SceneObj[], inHand: (v: SceneObj) => boolean): { kept: SceneObj[]; alias: Map<string, string> } {
   const kept: SceneObj[] = [];
   const alias = new Map<string, string>();
   for (const v of objects) {
-    // 서로 다른 YOLO 감지와 이은 물건은 다른 물건이다
-    const same = kept.find((k) => sameDrinkware(k.cls, v.cls) && (iouOf(k.box, v.box) >= SAME_BOX_IOU || insideOf(k.box, v.box) >= SAME_BOX_INSIDE) && !(k.det && v.det && k.det !== v.det));
+    // 서로 다른 YOLO 감지와 이은 물건은 다른 물건이다. 같은 답이 하나는 손에, 하나는 손 밖에 있다고 했어도 다른 물건이다
+    // (감지 없이 든 물건은 든 사람 상자를 받아, 그 사람 앞 식탁 위 컵 상자를 품는다: 07 같은 컵 재사용)
+    const same = kept.find((k) => sameDrinkware(k.cls, v.cls) && (iouOf(k.box, v.box) >= SAME_BOX_IOU || insideOf(k.box, v.box) >= SAME_BOX_INSIDE) &&
+      !(k.det && v.det && k.det !== v.det) && inHand(k) === inHand(v));
     if (same) alias.set(v.id, same.id);
     else kept.push(v);
   }
