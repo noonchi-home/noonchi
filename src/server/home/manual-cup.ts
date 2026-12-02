@@ -139,7 +139,9 @@ export class ManualCupFeed {
     const place = model.facts.place;
     const released = handling?.prior_carry_ms !== undefined && handling.at_ms === model.last_seen_ms &&
       (!place || place.at_ms < handling.at_ms || place.value === "in_sink");
-    if (handling && (released || (place?.certainty === "confirmed" && place.value === (handling.action === "carry" ? "in_hand" : "in_sink")))) {
+    // 보이는 주민이 놓았고(그 사진의 싱크대 안 사실과 함께) 그 사진 뒤까지 싱크대 안이다: 자리 확정(세 번째 사진)을 기다리지 않는다(녹화 03은 그 전에 끝난다)
+    const witnessed = handling?.action === "place_in_sink" && handling.actor === "resident" && place?.value === "in_sink" && place.at_ms >= handling.at_ms;
+    if (handling && (released || witnessed || (place?.certainty === "confirmed" && place.value === (handling.action === "carry" ? "in_hand" : "in_sink")))) {
       const signal = handling.action === "place_in_sink" ? "cup_in_sink" : handling.actor === "resident" ? "cup_carried_by_resident" : "cup_carried";
       const observed = JSON.stringify([cup.episode, signal, handling.actor]);
       if (this.facts.get("handling") !== observed) {
@@ -175,8 +177,11 @@ export class ManualCupFeed {
     if (!cup.leftEvidence || !core.manual!.canDispatchFrom(cup.episode, run) || !core.manual!.canDispatchFrom(cup.leftEvidence, run)) return;
     if (!core.out.brain || !core.phoneReady || !core.phone?.acceptsManualActions() || core.nowMs()-latest.atMs > 10000) return;
     const actual = world.objects.find(o => o.id === followedId(world, cup.id));
-    if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed" || actual.facts.place.value !== "on_table"
-      || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id)) return;
+    if (!actual || actual.status !== "present" || core.nowMs() - actual.last_seen_ms > 10000 || actual.facts.place?.certainty !== "confirmed") return;
+    // 컵 안 확인 중에 시연자가 먼저 든 떠난 컵(FSM performerHeld)은 손에 든 그대로 다음 계획을 낸다.
+    const performerHeld = !inspectOnly && cup.performerHeld && actual.facts.place.value === "in_hand" && actual.handling?.actor === "performer";
+    if (!performerHeld && (actual.facts.place.value !== "on_table"
+      || !actual.surface || !core.goalFacts?.meal?.surfaces.includes(actual.surface) || world.person.holding.includes(actual.id))) return;
     // The phone accepts plan IDs up to 64 characters, including "plan:".
     const key = [core.manual!.session, cup.episode];
     if (inspectOnly) key.push("inspect");

@@ -69,12 +69,16 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
   }
   const cup = r.cup;
   if (cup?.id === o.target) {
-    if (o.signal === "cup_on_table") cup.onTable = true;
+    if (o.signal === "cup_on_table") { cup.onTable = true; delete cup.performerHeld; }
     if (o.signal === "cup_empty") cup.contents = "empty";
     if (o.signal === "cup_contains_drink") cup.contents = "drink";
     if (o.signal === "cup_contents_unknown") cup.contents = "unknown";
     if (o.signal === "cup_left" && !cup.left) { cup.left = true; cup.leftEvidence = evidenceId; }
-    if (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried") {
+    // 컵 안 확인 중에 시연자가 그 컵을 먼저 들면 떠난 컵으로 남긴다: 손에서 본 내용물 확정으로 다음 판단(운반·묻기)을 이어 간다
+    // 
+    if (o.signal === "cup_carried" && o.actor === "performer" && cup.inspecting && cup.left && cup.pending && !cup.sent) {
+      cup.onTable = false; cup.performerHeld = true;
+    } else if (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried") {
       cup.onTable = false; cup.left = false; cup.pending = false;
       delete cup.leftEvidence;
       if (r.timer?.target === cup.id) r.timer = null;
@@ -83,6 +87,7 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (o.signal === "cup_reused" || (o.signal === "drinking" && cup.left)) {
       const newUse = cup.left || cup.sent;
       cup.left = false; delete cup.leftEvidence; cup.pending = false; cup.sent = false; cup.nextKnown = false; cup.contents = "unknown";
+      delete cup.inspecting; delete cup.performerHeld;
       if (newUse) cup.episode = evidenceId;
       if (r.timer?.target === o.target) r.timer = null;
     }
@@ -112,10 +117,13 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
   if (cup?.left && cup.nextKnown && considersLeftCup) cup.pending = true;
   if (cup?.left && !cup.sent && (cup.pending || considersLeftCup)
     && (o.signal === "cup_left" || policy.reconsiderOn.includes(o.signal))) {
-    if (!cup.onTable) select("observe_next", "원래 컵이 식탁에 남았는지 확인", cup.id);
+    if (!cup.onTable && !cup.performerHeld) select("observe_next", "원래 컵이 식탁에 남았는지 확인", cup.id);
     else if (!cup.pending && !cup.nextKnown && (policy.priority[0] === "observe_next" || cup.contents !== "unknown")) {
       select("observe_next", "사용 종료 미확정 · 다음 활동 관찰", cup.id);
-    } else if (cup.contents === "unknown") select("inspect_cup", "컵 내용물 미확인", cup.id, cup.episode);
+    } else if (cup.contents === "unknown") {
+      select("inspect_cup", "컵 내용물 미확인", cup.id, cup.episode);
+      cup.inspecting = true;
+    }
     else if (!cup.pending) select("observe_next", "사용 종료 미확정 · 다음 활동 관찰", cup.id);
     else if (cup.contents === "drink") select("ask_resident", "남은 음료 처리 의사 확인", cup.id, cup.episode);
     else {

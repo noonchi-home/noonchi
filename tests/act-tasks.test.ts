@@ -162,6 +162,17 @@ describe("사람이 그 물건을 쓰는 중인가(usingNow, 쓰는 중 지킴�
     expect(usingNow(person([], {}, { fixtures: [microwave] }), "microwave")).toEqual({ why: { kind: "using" }, ids: null });
     expect(usingNow(person([cupAt({ facts: { use: seen("in_use", 6_000) } })]), "cup")).toEqual({ why: { kind: "using" }, ids: ["cup_1"] });
   });
+  it("시연자(폰 든 사람)가 확정으로 든 컵은 쓰는 중이 아니다: 계획의 손이다(checkPlan과 같음, 실제 04 74.67초 1.8초 대기)", () => {
+    const held = (actor: "performer" | "resident") => cupAt({ facts: { place: seen("in_hand", 6_000) }, handling: { actor, action: "carry", at_ms: 6_000 } });
+    expect(usingNow(person([held("performer")]), "cup")).toBeNull();
+    expect(usingNow(person([held("performer")], { facts: { holding: seen("holding_object") } }), "cup")).toBeNull();
+    expect(usingNow(person([held("performer")], { facts: { holding: seen("holding_object") }, holding: ["cup_1"] }), "cup")).toBeNull();
+    // 주민이 든 컵, 시연자 컵과 함께 든 다른 컵, 마시는 중은 지금처럼 쓰는 중이다
+    expect(usingNow(person([held("resident")]), "cup")).toEqual({ why: { kind: "holding" }, ids: ["cup_1"] });
+    expect(usingNow(person([held("performer"), cupAt({ id: "cup_2" })], { facts: { holding: seen("holding_object") }, holding: ["cup_2"] }), "cup"))
+      .toEqual({ why: { kind: "holding" }, ids: ["cup_2"] });
+    expect(usingNow(person([held("performer")], { facts: { activity: seen("drinking") } }), "cup")).toEqual({ why: { kind: "act", act: "drinking" }, ids: null });
+  });
   it("다른 종류를 쓰는 것, 사람이 나타나기 전에 본 사실, 사람이 안 보일 때는 쓰는 중이 아니다", () => {
     expect(usingNow(person([cupAt()], { facts: { holding: seen("holding_object") }, holding: ["book_1"] }), "cup")).toBeNull();
     expect(usingNow(person([cupAt()], { facts: { activity: seen("watching_tv") } }), "cup")).toBeNull();

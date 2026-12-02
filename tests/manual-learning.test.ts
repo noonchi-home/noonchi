@@ -294,6 +294,59 @@ describe("수동 자기반성 세션", () => {
     } finally { store.close(); }
   });
 
+  it("컵 안을 확인하는 중에 시연자가 그 컵을 먼저 들어도 떠난 컵으로 남아, 손에서 본 빔 확정으로 바로 운반을 고른다(실제 04: 59.98초 듦, 61.21초 빔, 시연자가 먼저 움직여도 시나리오 단계는 막지 않음)", () => {
+    const store = new ManualLearning(":memory:", "resident-run", "home");
+    let at = 0;
+    let scene = "01";
+    const see = (signal: ManualSignal, actor: ManualObservation["actor"] = "resident", target = "cup") =>
+      store.observe({ atMs: ++at, scene, target, signal, actor, evidence: { ref: scene, offsetMs: at, medium: "video" } });
+    try {
+      see("tv_on", "unknown", "tv"); see("watching", "resident", "tv"); see("tv_off", "resident", "tv");
+      store.reflect("01", store.cursor, at);
+      scene = "03";
+      see("drinking"); see("cup_on_table", "unknown"); see("cup_carried_by_resident"); see("cup_in_sink");
+      expect(store.reflect("03", store.cursor, at).versions.fsm).toBe(2);
+      scene = "04";
+      see("drinking"); see("cup_on_table", "unknown");
+      expect(see("cup_left").runtime.decision?.action).toBe("inspect_cup");
+      const held = see("cup_carried", "performer");
+      expect(held.runtime.cup).toMatchObject({ left: true, pending: true, sent: false });
+      expect(held.runtime.decision?.action).toBe("wait");
+      expect(see("cup_empty", "unknown").runtime.decision).toMatchObject({ action: "carry_cup", target: "cup" });
+      expect(see("cup_contents_unknown", "unknown").runtime.decision?.action).toBe("wait");
+      see("cup_in_sink", "performer");
+      scene = "05";
+      see("drinking"); see("cup_on_table", "unknown");
+      const early = see("cup_left");
+      see("cup_empty", "unknown"); see("cup_carried", "performer"); see("cup_in_sink", "performer");
+      see("cup_carried_by_resident"); see("drinking");
+      scene = "07";
+      see("drinking"); see("cup_on_table", "unknown"); see("cup_left");
+      at += 28_000;
+      see("cup_reused");
+      const changed = store.reflect("07", store.cursor, at);
+      expect(changed.versions).toEqual({ fsm: 3, policy: 1 });
+      expect(changed.reflection?.evidence).toContain(JSON.stringify(["05", early.observation!.evidence.offsetMs, "cup", "cup_left"]));
+    } finally { store.close(); }
+  });
+
+  it.each(["no inspection","resident"] as const)("확인을 고르지 않았거나 주민이 들고 가면 컵 들고 감은 지금처럼 떠난 컵을 거둔다 %s", mode => {
+    const cup = { id: "cup", episode: "e", onTable: true, contents: "unknown" as const, left: true, nextKnown: false, pending: true, sent: false,
+      ...(mode === "no inspection" ? {} : { inspecting: true as const }) };
+    const r = advance({ ...idle(), current: "drinking", cup }, emptyFsm(), basePolicy(),
+      { atMs: 1, signal: "cup_carried", target: "cup", actor: mode === "resident" ? "resident" : "performer", scene: "s", evidence: { ref: "s", offsetMs: 1, medium: "video" } });
+    expect(r.cup).toMatchObject({ left: false, pending: false });
+  });
+
+  it.each(["cup_on_table","cup_reused"] as const)("시연자가 든 확인 중 컵이 식탁에 다시 놓이거나(%s) 새로 쓰이면 시연자 듦·확인 표시를 지운다", signal => {
+    const cup = { id: "cup", episode: "e", onTable: false, contents: "unknown" as const, left: true, nextKnown: false, pending: true, sent: false,
+      inspecting: true as const, performerHeld: true as const };
+    const r = advance({ ...idle(), current: "drinking", cup }, emptyFsm(), basePolicy(),
+      { atMs: 1, signal, target: "cup", actor: signal === "cup_reused" ? "resident" : "unknown", scene: "s", evidence: { ref: "s", offsetMs: 1, medium: "video" } });
+    expect(r.cup?.performerHeld).toBeUndefined();
+    expect(r.cup?.inspecting).toBe(signal === "cup_on_table" ? true : undefined);
+  });
+
   it.each(["cup_carried_by_resident","cup_carried"] as const)("마신 컵을 직접 들고 간 기록(%s)과 식탁에 남기고 떠난 기록을 구별한다", carried => {
     const store = new ManualLearning(":memory:", "carry", "home");
     try {
