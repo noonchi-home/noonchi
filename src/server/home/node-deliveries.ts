@@ -12,8 +12,13 @@ import type { SessionTraceRevision } from "../../contract/trace.js";
 type Details = Pick<NodeDelivery, "message"> & Partial<NodeDelivery>;
 function details(e: Envelope<TopicName>, to: NodeName): Details | null {
   // A recorder subscribes to state transitions that have no other receiver. It does not represent a product node.
-  if (to === "recorder" && e.topic !== "/robot/changes" && e.topic !== "/brain/goal_changes" && e.topic !== "/device/power_intent" && e.topic !== "/act/directive_result" && e.topic !== "/phone/command_sent") return null;
+  if (to === "recorder" && e.topic !== "/robot/changes" && e.topic !== "/brain/goal_changes" && e.topic !== "/device/power_intent" && e.topic !== "/act/directive_result" && e.topic !== "/phone/command_sent" && e.topic !== "/userfsm/happened") return null;
   switch (e.topic) {
+    case "/userfsm/happened": {
+      const b = e.body as Body<"/userfsm/happened">;
+      return { observed_ms:b.observed_ms, userfsm:{ trigger:b.trigger, ...(b.evidence ? {evidence:b.evidence} : {}), happened:b.happened, state:b.state,
+        ...(b.timer_end_ms !== undefined ? {timer_end_ms:b.timer_end_ms} : {}) }, message:b.trigger };
+    }
     case "/device/command": {
       const b = e.body as Body<"/device/command">;
       return { device_id:typeof b.device_id === "string" ? b.device_id : undefined, command_id:b.command_id, status:"requested", message:b.tool === "turn_on" ? "TV 켜기 요청" : "TV 끄기 요청" };
@@ -155,7 +160,7 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
       if (!d) return;
       // 카메라로 본 전원 변화는 사진처럼 그 사진의 녹화 자리를 단다(실시간 폰 사진이면 녹화 없음)
       const cameraPower = e.topic === "/device/changes" && cameraSource(d.state_source);
-      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching" || cameraPower) && d.observed_ms !== undefined) {
+      if (recordingAt && (e.topic === "/perception/frame" || e.topic === "/perception/scene" || e.topic === "/world/tv_watching" || e.topic === "/userfsm/happened" || cameraPower) && d.observed_ms !== undefined) {
         const clip = recordingAt(d.observed_ms);
         Object.assign(d, captureDetails(clip, inputAt?.(d.observed_ms), "camera" in d));
       }

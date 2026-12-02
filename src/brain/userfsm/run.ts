@@ -101,6 +101,11 @@ export class UserFsmRunner {
     this.enter(said);
   }
 
+  /** 세는 중인 타이머가 끝날 시각(ms). 타이머가 없거나 멈췄으면 null. */
+  timerEnd(): number | null {
+    return this.timer && this.timer.since !== null ? this.timer.since + this.timer.left : null;
+  }
+
   private current(): State | undefined {
     return this.fsm.states.find((s) => s.id === this.state);
   }

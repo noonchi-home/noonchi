@@ -860,7 +860,11 @@ export class ObservationPipeline {
 }
 
 /** 시험용 주입. detector는 null이면 감지기 없이(VLM만). */
-export interface PipelineInject { detector?: Detector | null; vlm?: VlmClient; clock?: { now(): number }; recordingScenes?: RecordingSceneSource }
+export interface PipelineInject {
+  detector?: Detector | null; vlm?: VlmClient; clock?: { now(): number }; recordingScenes?: RecordingSceneSource;
+  /** 녹화 재생의 판단 LLM 답 저장소(사용자 FSM 판단 노드, NOONCHI_VIDEO_EXECUTION=1일 때만). */
+  recordingJudgments?: import("../contract/userfsm.js").JudgmentStore;
+}
 
 /** 감지기 값: YOLO26n-seg(저장소 models/, BRAIN_YOLO_PATH로 파일 직접)와 관절 YOLO26n-pose(BRAIN_POSE_PATH), CPU 추론 스레드 수 BRAIN_YOLO_THREADS(8),
  *  실행 장치 BRAIN_YOLO_PROVIDER(auto·dml·cpu, 기본 auto), 관절 간격 BRAIN_POSE_EVERY(1 이상 정수, 기본 3). 틀린 장치·간격이면 오류. */

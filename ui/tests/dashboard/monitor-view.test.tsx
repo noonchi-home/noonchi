@@ -4,7 +4,6 @@ import type { ManualDecision, ManualEntry, ManualObservation, ManualSnapshot, Ma
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { clipObservation, runningDecision } from "../../src/dashboard/monitor-view";
-import { observedPersonState } from "../../src/dashboard/manual-timeline";
 import { recentSessionTraceRows } from "../../src/dashboard/session-trace";
 import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 import { ManualSessionPane, type SessionController } from "../../src/dashboard/ManualSessionPane";
@@ -53,20 +52,6 @@ const entries04: ManualEntry[] = [
 ];
 const upTo = (seq: number) => entries04.filter(e => e.seq <= seq);
 const range = { from: 26, to: 50 };
-
-it("녹화 재생의 사용자 상태는 근거 사진 시각에 맞춰 바뀐다(04: 30초 음수 중, 41초 음수 끝)", () => {
-  const at = (seconds: number, list = entries04) => observedPersonState(list, { url, seconds }, range);
-  expect(at(8)).toBeNull();
-  expect(at(30)).toBe("drinking");
-  expect(at(39)).toBe("drinking");
-  expect(at(41)).toBe("drink_ended");
-  expect(at(63)).toBe("drink_ended");
-  // 다른 영상의 관찰만 있으면 근거 시각으로 정하지 않는다
-  expect(observedPersonState(entries04, { url: "/api/manual-learning/video/" + "ab".repeat(32) + ".mp4", seconds: 30 }, range)).toBeUndefined();
-  // 같은 영상을 나중에 다시 튼 관찰(이 클립 밖 순번)은 섞지 않는다
-  const replay = { ...seen(60, 5_000, "resident", "drinking", "drinking", wait), seq: 60 };
-  expect(at(8, [...entries04, replay])).toBeNull();
-});
 
 it("로봇이 판단한 행동을 실행하는 동안은 그 판단을 현재 판단으로 둔다", () => {
   expect(runningDecision(upTo(47), "move")).toEqual(carry);
@@ -166,17 +151,14 @@ function controller(seconds: number, shownSeq: number, robot: StoredNodeDelivery
 const person = () => within(screen.getByRole("region", { name: "현재 상태" })).getAllByRole("button")[0]!;
 const said = () => screen.getByLabelText("눈치").textContent;
 
-it("04 확인 시각마다 사용자 상태와 현재 판단 말을 맞춘다", () => {
+// 사용자 상태 카드는 사용자 FSM 판단(/userfsm/happened)을 따른다(scene-graph.test.tsx). 학습 기록만 있으면 비어 있다
+it("04 확인 시각마다 현재 판단 말을 맞추고, 사용자 상태 카드는 학습 기록으로 채우지 않는다", () => {
   // 8초: 앞선 장면의 모의 기록 관찰은 말하지 않는다
   const view = render(<ManualSessionPane session={controller(8, 26, "idle")} />);
   expect(said()).not.toMatch(/모의 기록/);
   expect(person()).not.toHaveTextContent(/음수/);
-  // 30초: 근거 사진(29.5초)은 지났지만 기록은 아직 안 닿았다
-  view.rerender(<ManualSessionPane session={controller(30, 26, "idle")} />);
-  expect(person()).toHaveTextContent("음수 중");
-  // 41초: 떠남 근거(40.8초)
   view.rerender(<ManualSessionPane session={controller(41, 31, "idle")} />);
-  expect(person()).toHaveTextContent("음수 끝");
+  expect(person()).not.toHaveTextContent(/음수/);
   // 63초: 컵을 옮기는 중. FSM은 대기를 냈지만 현재 판단은 컵 정리다
   view.rerender(<ManualSessionPane session={controller(63, 47, "move", traceRows04)} />);
   expect(screen.getByRole("region", { name: "현재 판단" })).toHaveTextContent("컵 정리 시작");
