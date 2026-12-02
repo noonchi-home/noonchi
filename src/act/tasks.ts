@@ -233,15 +233,20 @@ export function usingNow(world: WorldView, cls: string): Use | null {
   const from = p.since_ms ?? Number.NEGATIVE_INFINITY;
   const fresh = (f: WorldFact | undefined, value: string) => f?.value === value && f.at_ms >= from;
   const mine = world.objects.filter((o) => o.cls === cls);
-  const inHand = mine.filter((o) => fresh(o.facts.place, "in_hand")).map((o) => o.id);
+  // 시연자(폰 든 사람)가 든 컵은 쓰는 중이 아니다: 계획의 손이다(11-28 사용자 결정, checkPlan의 performerHolds와 같음)
+  const performer = new Set(mine.filter((o) => o.handling?.actor === "performer" && o.facts.place?.value === "in_hand").map((o) => o.id));
+  const inHand = mine.filter((o) => fresh(o.facts.place, "in_hand") && !performer.has(o.id)).map((o) => o.id);
   const known = (ids: string[]) => {
     const ok = [...new Set(ids)].filter((id) => mine.some((o) => o.id === id));
     return ok.length ? ok : null;
   };
   const act = p.facts.activity;
   if (act && act.at_ms >= from && USE_ACTS[act.value as StateKey]?.includes(cls)) return { why: { kind: "act", act: act.value as StateKey }, ids: known(inHand) };
-  if (fresh(p.facts.holding, "holding_object") && holdsTarget(world, cls)) {
-    const held = p.holding.filter((id) => id.replace(/_\d+$/, "") === cls);
+  const heldIds = p.holding.filter((id) => id.replace(/_\d+$/, "") === cls);
+  // 든 것이 시연자가 든 컵뿐이거나, 무엇을 들었는지 모르는데 그 종류 가운데 시연자가 든 컵이 있으면 그 듦은 시연자다
+  const performerHolding = performer.size > 0 && heldIds.every((id) => performer.has(id));
+  if (fresh(p.facts.holding, "holding_object") && holdsTarget(world, cls) && !performerHolding) {
+    const held = heldIds;
     // 든 것 가운데 World State 물건이 아닌 id(확인 전 물건)나 무엇인지 모르는 듦이 있으면 어느 물건인지 몰라 종류 전체다
     const unknown = held.length === 0 || held.some((id) => !mine.some((o) => o.id === id));
     return { why: { kind: "holding" }, ids: unknown ? null : known([...held, ...inHand]) };

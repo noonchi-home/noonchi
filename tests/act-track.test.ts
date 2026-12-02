@@ -19,7 +19,7 @@ import { ApprovalStore, type ApprovalAnswer } from "../src/agent/approval.js";
 import type { AgentStep } from "../src/agent/planTools.js";
 import type { PlanResult } from "../src/agent/index.js";
 import { checkDecision, checkPlan, type CheckResult } from "../src/act/check.js";
-import { TASKS, clearsAway, putAway, targetOf } from "../src/act/tasks.js";
+import { TASKS, clearsAway, putAway, targetOf, taskOf } from "../src/act/tasks.js";
 import { PlanDraft, resubmit } from "../src/agent/planTools.js";
 import type { BrainLog, CloserResult, DecisionRecord } from "../src/contract/events.js";
 import type { HeardAt, PlannedCommand, PlannedCommandMessage } from "../src/contract/phone.js";
@@ -263,6 +263,62 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     expect(s.last()).toMatchObject({kind:"place"});
     s.t.stop();
   });
+  it.each(["sink answered","held before pick","sink box only","sink seen earlier","cup not in this photo","resident carries","two sink surfaces","measured elsewhere"] as const)(
+    "폰 자리가 없는 녹화에서 시연자가 든 컵과 같은 사진에 VLM이 싱크대 상태를 답하면 싱크대 가기를 끝내고 놓기 명령을 보낸다(실제 04 77.21초): %s",async mode=>{
+      const held=(at:number,actor:"performer"|"resident"="performer"):WorldObject=>({...cup("present","in_hand",at),handling:{actor,action:"carry",at_ms:at}});
+      const sinkTop={id:"sink_1",label:"싱크대",center:[5,1] as [number,number],top:0.9,radius:0.4,kind:"sink" as const};
+      const surfaces=mode==="two sink surfaces" ? [sinkTop,{...sinkTop,id:"sink_2",center:[9,1] as [number,number]}] : [sinkTop];
+      let w=world([mode==="held before pick" ? held(9_000) : cup("present")]);
+      const s=setup({w:()=>w,surfaces:()=>surfaces,recordedPickPrecedes:()=>false});
+      await s.decide({...decision,manualCup:{episode:"episode",policyVersion:2,target:"cup_1",selection:"carry_cup"}});
+      if (mode!=="held before pick") {
+        expect(s.last().kind).toBe("go");
+        await s.answer(s.last().id,"done");
+      }
+      s.clock.t+=600;
+      w=world([held(s.clock.t)]);
+      s.t.onWorld();
+      if (mode==="held before pick") {
+        expect(s.last()).toMatchObject({kind:"pick"});
+        s.clock.t+=600;
+        w=world([held(s.clock.t)]);
+        s.t.onWorld();
+      }
+      expect(s.last()).toMatchObject({kind:"go",target:{id:"sink_1"}});
+      s.clock.t+=600;
+      const at=s.clock.t;
+      const seen=mode==="cup not in this photo" ? at-600 : at;
+      w=world([{...held(seen,mode==="resident carries" ? "resident" : "performer"),position:null,surface:null}],undefined,at);
+      w.frame_ms=at;
+      const fact=(t:number)=>({value:"not_in_use",at_ms:t,since_ms:t,certainty:"confirmed" as const});
+      w.fixtures=[{id:"sink_room",cls:"sink",room:null,room_label:null,device:null,first_seen_ms:at-600,
+        last_seen_ms:mode==="sink seen earlier" ? at-600 : at,facts:{use:fact(mode==="sink box only" || mode==="sink seen earlier" ? at-600 : at)},answered_ms:at}];
+      w.household_photo={id:"photo"+at,at_ms:at,serial:at,proof:null};
+      if (mode==="measured elsewhere") w.eye={position:[1,2],at_ms:at,height_m:1,yaw_deg:0,pitch_deg:0,room:"hall",room_label:null};
+      s.t.onWorld();
+      if (mode==="sink answered" || mode==="held before pick") expect(s.last()).toMatchObject({kind:"place"});
+      else expect(s.commands().some(m=>m.kind==="place")).toBe(false);
+      s.t.stop();
+    });
+  it.each(["performer","resident","not confirmed"] as const)(
+    "컵 안 확인 계획 중에 시연자가 그 컵을 들고 손에서 본 빔이 확정되면 확인을 마친다(실제 04: 59.98초 듦, 61.21초 빔, 11-28 사용자 결정을 확인 계획에도) %s", async mode => {
+      let w = world([cup("present", "on_table")]);
+      const planner = testPlanner(llm);
+      // 서버처럼 수동 컵 판단은 컵 안 보기 단계를 넣는다(src/server/home/act.ts planCtx)
+      const s = setup({ w: () => w, planner: (d, signal) => planner.plan({ ...planContext({ decision: d, world: w, floor: smallFloor(), task: { ...taskOf("컵 치우기")!, topLook: true } }), topLook: true }, signal) });
+      await s.decide({ ...decision, manualCup: { episode: "episode", policyVersion: 2, target: "cup_1", selection: "inspect_cup", inspectOnly: true } });
+      expect(s.plans.current()?.steps.map((x) => x.label), JSON.stringify(s.logs.slice(-3))).toEqual(["식탁으로 가기", TOP_TEXT.label("컵")]);
+      expect(s.last().kind).toBe("go");
+      s.clock.t += 2000;
+      const at = s.clock.t;
+      w = world([{ ...cup("present", "in_hand", at), carried: true, handling: { actor: mode === "resident" ? "resident" : "performer", action: "carry", at_ms: at - 1200 },
+        facts: { place: { value: "in_hand", at_ms: at, since_ms: at - 1200, certainty: "confirmed" },
+          contents: { value: "empty", at_ms: at, since_ms: at - 1500, certainty: mode === "not confirmed" ? "inferred" : "confirmed", inside_ms: [at - 1500, at] } } }]);
+      s.t.onWorld();
+      s.t.onWorld();
+      expect(s.exec().map((l) => l.state).includes("done")).toBe(mode === "performer");
+      s.t.stop();
+    });
   // 가로 유리컵 실제 판 r5(2026-11-18): 집기·내려놓기 중 들린 컵·놓인 컵이 새 id가 돼 단계가 늦거나 끝나지 않았다. 실행 추적이 지금 대상을 World State에 알린다
   it("집기·내려놓기 단계가 되면 그 대상과 자리(집기는 컵 자리, 내려놓기는 목적지)를 World State focus로 알리고, 다른 단계·계획 끝에는 푼다", async () => {
     let w = world([cup("present")]);

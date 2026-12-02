@@ -363,7 +363,14 @@ export class Steps extends Part {
   private picturedSinkArrival(r:Run, step:AgentStep, next:AgentStep | undefined, world:WorldView):boolean {
     const manual=r.decision.manualCup, pick=r.plan.steps[r.at-1], photo=world.household_photo;
     // A cup the performer held before the pick command has no command-before-carry receipt; the pictured grip alone is the arrival.
-    const reach=photo?.held_cup_over_basin ?? (r.heldBeforePick && photo?.basin_grip ? {...photo.basin_grip,carry_ms:null} : undefined);
+    const grip:{cup:string|null;surface:string;carry_ms:number|null}|undefined=photo?.held_cup_over_basin ?? (r.heldBeforePick && photo?.basin_grip ? {...photo.basin_grip,carry_ms:null} : undefined);
+    // 폰 자리가 없는 녹화: 시연자가 든 컵과 같은 사진에서 VLM이 이 집 하나뿐인 싱크대의 상태를 답했으면(싱크대 안을 읽을 만큼 비춤) 도착이다.
+    // 장면 그래프 답은 싱크대 쥠을 내려 넣는 사진에서야 말해 놓기 명령이 놓은 뒤에 갔다(12-02 실제 04: 싱크대 답 77.21초, 내려 넣음 82.38초).
+    const sinks=this.o.layout.surfaces?.().filter(x=>x.kind==="sink") ?? [];
+    const sinkSeen=world.fixtures.filter(f=>f.cls==="sink");
+    const answered=!grip && !!photo && sinks.length===1 && sinkSeen.length===1 &&
+      Object.values(sinkSeen[0]!.facts).some(f=>f?.at_ms===photo.at_ms);
+    const reach=grip ?? (answered ? {cup:null,surface:sinks[0]!.id,carry_ms:null} : undefined);
     if (!photo || !reach || photo.proof || r.asking || manual?.selection!=="carry_cup" || manual.inspectOnly) return false;
     if (r.plan.task!==r.decision.action || !clearsAway(taskOf(r.plan.task),"cup")) return false;
     if (step.kind!=="go" || step.target!==reach.surface || !step.until || !("phone_near" in step.until) ||
@@ -374,9 +381,12 @@ export class Steps extends Part {
     const now=this.clock.now();
     const eye=this.conditionView(world).eye;
     if (eye && now-eye.at_ms<=FRESH_MS) return false;
-    if (reach.cup!==target || followedId(world,manual.target)!==target || photo.at_ms<r.stepAt || photo.at_ms!==world.frame_ms ||
+    if ((reach.cup!==null && reach.cup!==target) || followedId(world,manual.target)!==target || photo.at_ms<r.stepAt || photo.at_ms!==world.frame_ms ||
       photo.at_ms>now || now-photo.at_ms>(this.o.staleMs ?? STALE_DEFAULT_MS)) return false;
-    const held=world.objects.find(o=>o.id===target && o.cls==="cup" && o.status==="present" && o.last_seen_ms===photo.at_ms)?.facts.place;
+    const cup=world.objects.find(o=>o.id===target && o.cls==="cup" && o.status==="present" && o.last_seen_ms===photo.at_ms);
+    // 싱크대 답 도착은 그 사진에서 시연자(폰 든 사람)가 그 컵을 들고 오는 중일 때만이다
+    if (reach.cup===null && (cup?.handling?.actor!=="performer" || cup.handling.action!=="carry" || cup.handling.at_ms!==photo.at_ms)) return false;
+    const held=cup?.facts.place;
     return held?.value==="in_hand" && held.at_ms===photo.at_ms &&
       (reach.carry_ms===null || this.o.phone.recordedPickPrecedes?.(r.plan.view.id,pick.id,step.id,reach.carry_ms,photo.at_ms)===true);
   }
@@ -454,7 +464,10 @@ export class Steps extends Part {
     const pair = fact?.inside_ms;
     const inspected=r.decision.manualCup?.target;
     const from=inspected && id===followedId(world,inspected) && r.inspectedFromMs!==undefined ? Math.min(since,r.inspectedFromMs) : since;
-    if (!cup || cup.carried || cup.facts.place?.value === "in_hand" || !pair || pair[0] < from || this.clock.now() - pair[1] > TOP_CONFIRM.gapMs) return null;
+    // 컵 안 확인 계획 중에 시연자가 그 컵을 들었으면 손에 든 컵에서 본 확정으로 확인을 마친다(11-28 사용자 결정 「시연자가 먼저 움직여도 시나리오 단계는 막지 않는다」를 확인 계획에도, 12-02 control)
+    const performerHolds = !!r.decision.manualCup?.inspectOnly && cup?.handling?.actor === "performer"
+      && cup.facts.place?.value === "in_hand" && cup.facts.place.certainty === "confirmed";
+    if (!cup || ((cup.carried || cup.facts.place?.value === "in_hand") && !performerHolds) || !pair || pair[0] < from || this.clock.now() - pair[1] > TOP_CONFIRM.gapMs) return null;
     return fact.certainty === "confirmed" && (fact.value === "empty" || fact.value === "has_contents") ? fact.value : null;
   }
 
