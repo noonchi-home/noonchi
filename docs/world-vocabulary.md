@@ -9,7 +9,7 @@ Scene VLM responses supply objects and their attributes. Two matching scene obse
 <!-- vocab:classes -->
 | Key | Korean label | Role | YOLO26s COCO | Min. score | Facet | Example trigger |
 | --- | --- | --- | --- | --- | --- | --- |
-| `person` | 사람 | Person | 0 person | 0.5 | Posture, Location, Holding, Activity, Momentary action | A person has been out of view for 30 minutes and a cup remains on the dining table. |
+| `person` | 사람 | Person | 0 person | 0.5 | Posture, Location, Holding, Activity, Momentary action, Posture relation (keyword mode) | A person has been out of view for 30 minutes and a cup remains on the dining table. |
 | `cup` | 컵 | Object | 40 wine glass, 41 cup | 0.4 | Location, Contents, Body, Use, Momentary action | An empty cup remains on the dining table after the person leaves. |
 | `bottle` | 병 | Object | 39 bottle | 0.4 | Location, Contents, Body, Use, Momentary action | A bottle has been on the floor for ten minutes. |
 | `beer_can` | 맥주 캔 | Object | — (VLM only) | 0.4 | Location, Contents, Body, Use, Momentary action | The same beer can remains on the coffee table after the viewer leaves. |
@@ -125,6 +125,29 @@ A fact belongs to a facet such as location, contents, posture or activity. Use t
 | `lying_on_floor` | 바닥에 누워 있음 | Activity | Person | VLM, Lying on a floor away from a bed or sofa is distinct from the fall alert. | A person has been lying motionless on the floor for 30 seconds. |
 | `other` | 다른 일을 하는 중 | Activity | Person | VLM | A person is doing an activity outside the vocabulary. |
 | `unknown` | 하는 일 모름 | Activity | Person | VLM | The activity cannot be determined. |
+| `sitting_on.chair` | 의자에 앉음 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person sits on a chair. | A person sits on a dining chair. |
+| `sitting_on.sofa` | 소파에 앉음 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person sits on the sofa. | A person sits on the sofa watching TV. |
+| `sitting_on.bed` | 침대에 앉음 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person sits on the bed. | A person sits on the edge of the bed. |
+| `sitting_on.floor` | 바닥에 앉음 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person sits on the floor. | A person sits on the living room floor. |
+| `lying_on.sofa` | 소파에 누움 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person lies on the sofa. | A person lies on the sofa. |
+| `lying_on.bed` | 침대에 누움 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person lies on the bed. | A person lies on the bed. |
+| `lying_on.floor` | 바닥에 누움 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person lies on the floor. | A person lies on the floor. |
+| `standing_at.table` | 식탁 앞에 섬 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person stands at the table. | A person stands at the dining table pouring water. |
+| `standing_at.sink` | 싱크대 앞에 섬 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person stands at the sink. | A person stands at the sink with the tap running. |
+| `standing_at.counter` | 조리대 앞에 섬 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person stands at the counter or stove. | A person stands at the stove stirring a pot. |
+| `standing_at.fridge` | 냉장고 앞에 섬 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person stands in front of the fridge. | A person stands at the open fridge. |
+| `standing_at.tv` | TV 앞에 섬 | Posture relation (keyword mode) | Person | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). The person stands in front of the TV. | A person stands in front of the TV holding the remote. |
+| `drinking_from` | 마심 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item the person drinks from. | A person drinks from a mug. |
+| `mouth_on` | 입에 댐 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item touching the lips other than drinking. | A person bites a sandwich. |
+| `pouring_into` | 따름 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the vessel that receives the liquid. | A person pours water from a bottle into a cup. |
+| `rinsing` | 헹굼 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item held under running water. | A person rinses a cup under the tap. |
+| `wiping` | 닦음 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item being wiped. | A person wipes a bowl with a cloth. |
+| `stirring` | 휘젓기·뜨기 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the container a held utensil is inside. | A person stirs a pot with a ladle. |
+| `cutting` | 자름 | Contact (keyword mode) | Object | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the food a held knife rests on. | A person cuts a carrot. |
+| `touching` | 만짐 | Contact (keyword mode) | Object, Fixture | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item a hand rests on without lifting it. | A person holds the fridge door handle. |
+| `pressing` | 누름 | Contact (keyword mode) | Object, Fixture | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item whose screen, keys or buttons a finger touches. | A person types on a laptop. |
+| `reaching_into` | 손을 넣음 | Contact (keyword mode) | Object, Fixture | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the container or appliance a hand is inside. | A person reaches into the fridge. |
+| `looking_at` | 봄 | Gaze (keyword mode) | Object, Fixture | VLM, Asked only in keyword mode (VLM_FACTS_ONLY=1). Recorded on the item the face points at. | A person looks at the TV from the sofa. |
 <!-- /vocab:states -->
 
 ## Rooms and people

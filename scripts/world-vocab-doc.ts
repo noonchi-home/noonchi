@@ -16,7 +16,7 @@ export const DOC_PATH = fileURLToPath(new URL("../docs/world-vocabulary.md", imp
 export const DOC_HOME = "mokryeon_180b";
 
 const ROLE = { person: "Person", object: "Object", fixture: "Fixture", scene: "Scene furniture (filtered)" } as const;
-const FACET = { place: "Location", contents: "Contents", body: "Body", open: "Open state", use: "Use", screen: "Screen", posture: "Posture", holding: "Holding", activity: "Activity", moment: "Momentary action" } as const;
+const FACET = { place: "Location", contents: "Contents", body: "Body", open: "Open state", use: "Use", screen: "Screen", posture: "Posture", holding: "Holding", activity: "Activity", moment: "Momentary action", contact: "Contact (keyword mode)", gaze: "Gaze (keyword mode)", posture_rel: "Posture relation (keyword mode)" } as const;
 const TARGET = { person: "Person", object: "Object", fixture: "Fixture" } as const;
 const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`;
 const table = (head: string[], rows: (string | number)[][]) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");

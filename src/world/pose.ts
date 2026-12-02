@@ -1,6 +1,7 @@
 // 사람 관절 규칙(출처: docs/provenance.md). YOLO26-pose 관절 17개(COCO) → 자세·손목, 한 사람 고르기, 손에 듦.
 // - 자세: 어깨·엉덩이 가운데를 이은 몸통이 수직에서 60° 넘게 기울면 누움, 아니면 엉덩이·무릎을 이은 허벅지가 45° 넘으면 앉음, 아니면 서 있음.
 //   무릎이 안 보이면 다리 가림(upright), 엉덩이가 안 보이고 어깨만 보여도 다리 가림. 관절은 신뢰도 0.3 이상만 쓴다.
+//   허벅지가 사진에서 몸통 길이 × THIGH_MIN보다 짧으면(카메라 쪽을 향함) 기울기를 믿지 않고 다리 가림으로 둔다(VLM 자세 답을 따른다).
 //   출처 규칙의 「어깨·엉덩이가 없고 상자가 가로로 1.4배 넘게 길면 누움」은 쓰지 않는다: 팔만 보이거나 상반신이 가까운 폰 프레임에서
 //   누움으로 잘못 나왔다(Pexels 프레임 43장 중 7장, 맞은 것 없음).
 // - 중력 기준 기울기(lean, 쓰러짐 의심 src/world/fall.ts): 사진 세로가 아니라 그 점에서 사진에 비친 중력 방향(down, 카메라 자세로 구함)에서 몸통·허벅지가
@@ -27,6 +28,10 @@ export const KPT_HIGH = 0.5;
 export const LYING_DEG = 60;
 /** 앉음 규칙: 허벅지가 수직에서 이만큼(°) 넘게 기울면 앉음. */
 export const SITTING_DEG = 45;
+/** 허벅지가 사진에서 몸통 길이의 이 비율보다 짧으면(카메라 쪽을 향해 줄어 보임) 각도를 믿지 않고 다리 가림(upright)으로 둔다.
+ *  앞에서 찍은 앉은 사람이 「서 있음」으로 나와 VLM의 「앉아 있음」과 번갈아 나왔다.
+ *  0.5는 시작 값이다: 근거 측정 없음. */
+export const THIGH_MIN = 0.5;
 
 /** upright: 몸은 서 있는데 다리가 가려 서기·앉기를 모름. */
 export type Posture = "standing" | "sitting" | "lying" | "upright" | "unknown";
@@ -78,7 +83,7 @@ export function describePose(p: Pose, down?: (pt: Pt) => Pt | null): PoseInfo {
   if (sh && hip) {
     for (const i of [L_SH, R_SH, L_HIP, R_HIP]) if (k[i]![2] >= KPT_LOW) used.push(k[i]![2]);
     if (tilt(sh, hip) > LYING_DEG) posture = "lying";
-    else if (knee) posture = tilt(hip, knee) > SITTING_DEG ? "sitting" : "standing";
+    else if (knee) posture = dist(hip, knee) < THIGH_MIN * torso ? "upright" : tilt(hip, knee) > SITTING_DEG ? "sitting" : "standing";
     else posture = "upright";
   } else if (sh) posture = "upright";
 
