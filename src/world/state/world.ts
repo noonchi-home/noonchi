@@ -240,9 +240,12 @@ export class WorldState {
     const people=Math.max(h.people.length,detections,this.core.crowdAt===at ? 2 : 0);
     // Cups as World State tracks them: two boxes the scene model gave for one tracked cup are one cup; an unlinked box stays its own.
     const tracked_cups=new Set(cups.map(o=>ids.get(o.id) ?? "box:"+o.id));
+    // The one tracked cup outside a hand, when every other cup in this photo is in a hand.
+    const loose=cups.filter(o=>!inHand.includes(o)), looseIds=new Set(loose.map(o=>ids.get(o.id) ?? "box:"+o.id));
+    const unheld=looseIds.size===1 ? picturedCup(loose[0]!.id)?.id ?? null : null;
     photo.image_cup_motion=this.picturedCups.observe({
       at,stream,people,cups:tracked_cups.size,singleCup:tracked_cups.size===1 ? picturedCup(cups[0]!.id)?.id ?? null : null,
-      drinking:photo.image_drinking_cup ?? null,pourInto:receiver?.id ?? null,held:held?.id ?? null,
+      drinking:photo.image_drinking_cup ?? null,pourInto:receiver?.id ?? null,held:held?.id ?? null,unheld,
       supported:supported?.surface && supported.facts.place?.value==="on_table" && supported.facts.place.certainty==="confirmed"
         ? {cup:supported.id,table:supported.surface,
           ...(pictured?.at===at && pictured.cup===supported.id && pictured.surface===supported.surface && pictured.stream===stream

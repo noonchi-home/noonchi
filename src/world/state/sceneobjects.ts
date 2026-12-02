@@ -106,10 +106,20 @@ export class SceneObjects extends Part {
       it.obj = core.matchAt(it.cls, it.spot.position, used, VLM_MATCH_M);
       if (it.obj) used.add(it.obj.id);
     }
-    // 2차: 남은 든 물건은 VLM 해석으로 잇는다(liftTarget): 같은 답에서 VLM이 제자리에 있다고 한 물건(1차)은 빼고 남은 같은 종류 확인 물건
+    // 같은 답이 손 밖(가림 아님)이라 한 물건이 시야 안·처음 본 순서로 이을 같은 종류 물건(손에 있음이 아닌 것)은 든 물건이 가져가지 않는다
+    // (08 e105: 식탁 위 컵 감지와 손의 상자 없는 컵을 한 답에 냈는데, 든 쪽이 떠난 컵을 가져가 식탁 컵이 이어지지 않았다)
+    const reserved = new Set<string>();
+    for (const it of items) {
+      if (it.lifted || it.hidden || it.obj) continue;
+      const taken = new Set([...used, ...reserved]);
+      const kin = look ? (it.cls === "beer_can" ? null : this.inViewKin(it.cls, taken, look.view)) : this.blindKin(it.cls, taken, true);
+      if (kin?.cls === it.cls && kin.facts.place?.value !== POSE_HOLD.object) reserved.add(kin.id);
+    }
+    const forLift = () => new Set([...used, ...reserved]);
+    // 2차: 남은 든 물건은 VLM 해석으로 잇는다(liftTarget): 같은 답에서 VLM이 제자리에 있다고 한 물건(1차·위 몫)은 빼고 남은 같은 종류 확인 물건
     for (const it of items) {
       if (!it.lifted || it.obj) continue;
-      it.obj = this.liftTarget(it.cls, used, at);
+      it.obj = this.liftTarget(it.cls, forLift(), at);
       // A fridge may hide a can until it is in hand. Two fresh, separate captures can establish a can without assigning it a surface.
       if (!it.obj && it === heldBeer && eye && look?.fresh) {
         it.obj = this.confirmHeldBeer(at, frameId, eye, used);
@@ -134,7 +144,7 @@ export class SceneObjects extends Part {
       // 같은 컵이 새 id가 됐다(가로 유리컵 r10·키 큰 컵 r4·머그 r7 재생). 새 물건은 시야 안 확인 물건보다 VLM이 더 많이 답할 때만 만든다
       if (!obj && !lifted && look && cls !== "beer_can") obj = this.inViewKin(cls, used, look.view);
       // 맞추기 전(카메라를 본 적 없음): 자리를 모르니 같은 무리 물건을 처음 본 순서로 잇는다. 손에 든 물건은 같은 종류만(냉장고에서 꺼낸 병이 식탁 컵이 되지 않게)
-      if (!obj && !look) obj = this.blindKin(cls, used, lifted);
+      if (!obj && !look) obj = this.blindKin(cls, lifted ? forLift() : used, lifted);
       // VLM 무조건 우선: YOLO가 못 봤어도 VLM이 본 물건은 있다. 놓인 자리와 그 사진의 폰 눈을 알 때(맞추기 전은 자리 없이) 후보로 만든다.
       // 손에 든 물건은 놓인 자리가 아니라 카메라가 있으면 만들지 않는다(1인칭 집기: 든 컵이 새 id가 되지 않게). 사진 끝에 닿은 상자는 놓인 자리를 몰라 만들지 않는다
       if (!obj && !hidden && (look ? !lifted && !edge && !!placed?.position && !!eye : true) && vlmFirst(false, true)) {

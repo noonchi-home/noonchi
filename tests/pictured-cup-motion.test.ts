@@ -76,6 +76,32 @@ it("a second sip requires the confirmed departure, an actual approach and the sa
   }
 });
 
+// 08 e105 (2026-12-02): a returning resident's remote answered as a held cup while the left cup stayed on the table.
+it("after the sip, a held extra cup is refused only in cited photos; a second person or another cup outside a hand is refused anywhere",()=>{
+  const back=(between:PicturedCupFrame,claim:CupMotionClaim=reuse)=>{
+    const model=start();
+    model.observe(frame(40,{people:0}),left);
+    model.observe(between,null);
+    model.observe(frame(50,{people:0}),null);
+    model.observe(frame(60),null);
+    return model.observe(frame(70,{drinking:cup,supported:null}),claim)?.action ?? null;
+  };
+  expect(back(frame(45,{cups:2,singleCup:null,unheld:cup}))).toBe("cup_reused");
+  for (const between of [frame(45,{cups:2,singleCup:null,unheld:null}),frame(45,{cups:2,singleCup:null,unheld:"other"}),
+    frame(45,{cups:2,singleCup:null}),frame(45,{people:2,cups:2,singleCup:null,unheld:cup}),frame(45,{singleCup:"other"})])
+    expect(back(between),JSON.stringify(between)).toBeNull();
+  // A cited photo with a held extra cup is refused.
+  expect(back(frame(45,{people:0,cups:2,singleCup:null,unheld:cup}),{...reuse,left_ms:45})).toBeNull();
+  const leaveHeld=start();
+  leaveHeld.observe(frame(35,{cups:2,singleCup:null,unheld:cup}),null);
+  expect(leaveHeld.observe(frame(40,{people:0}),left)?.action).toBe("cup_left");
+  const beforeHeld=new PicturedCupMotion();
+  beforeHeld.observe(frame(10,{drinking:cup,supported:null}),null);
+  beforeHeld.observe(frame(20,{cups:2,singleCup:null,unheld:cup}),null);
+  beforeHeld.observe(frame(30),null);
+  expect(beforeHeld.observe(frame(40,{people:0}),left)).toBeNull();
+});
+
 it("a return may cite a later photo that confirmed the same departure again",()=>{
   const model=start();
   expect(model.observe(frame(40,{people:0}),left)?.action).toBe("cup_left");
