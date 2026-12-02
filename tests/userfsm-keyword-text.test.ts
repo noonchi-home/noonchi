@@ -28,19 +28,16 @@ const llm = (answers: string[]) => {
 };
 
 describe("판단 글(keyword) → 낮 판단(userfsm)", () => {
-  it("소파에 누움·쓰러짐 의심·자리 안 보임: KeywordGraph가 쓴 줄이 있으면 받는다", async () => {
+  it("소파에 누움·자리 안 보임: KeywordGraph가 쓴 줄이 있으면 받는다", async () => {
     const g = new KeywordGraph({ offsetMinutes: 540 });
     const sit = g.text(view(T(2), { facts: { posture_rel: fact("sitting_on.sofa", T(1), T(2)) } }), [], T(2));
     const lie = g.text(view(T(4), { facts: { posture_rel: fact("lying_on.sofa", T(3), T(4)) } }), [], T(4));
-    const fall = g.text(view(T(6), { facts: { posture: fact("fall_suspected", T(5), T(6)) } }), [], T(6));
     const away = g.text(view(T(8), { visible: false, out_of_view: true }), [], T(8));
     expect(sit).toContain("start {person}{sitting_on}{sofa}");
     expect(lie).toContain("start {person}{lying_on}{sofa}");
-    expect(fall).toContain("start {person}{fallen_on}{floor}");
-    const p = new TriggerPicker(llm([answer("sat down"), answer("lay down on sofa"), answer("fall suspected"), answer("seat out of view")]), lists);
+    const p = new TriggerPicker(llm([answer("sat down"), answer("lay down on sofa"), answer("seat out of view")]), lists);
     expect((await p.pick(sit, T(2), "idle")).result.trigger).toBe("sat down");
     expect(await p.pick(lie, T(4), "idle")).toMatchObject({ result: { trigger: "lay down on sofa" }, rejected: [] });
-    expect(await p.pick(fall, T(6), "idle")).toMatchObject({ result: { trigger: "fall suspected" }, rejected: [] });
     expect(await p.pick(away, T(8), "idle")).toMatchObject({ result: { trigger: "seat out of view" }, rejected: [] });
   });
 

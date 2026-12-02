@@ -2,9 +2,11 @@
 // fsm 쪽(src/brain/userfsm/fsm.ts Lists)은 읽어서 쓰기만 한다.
 // 세 목록은 서로 연결하지 않는다: 어느 트리거로 어느 상태에 가고 무슨 행동을 하는지는 밤에 LLM이 정한다(정답 누설 막기, 사용자 「왜 우릭 정답을 만들고있는거임?」).
 // 2026-12-02 사용자 결정: 사진 AI가 사진 한 장의 장면그래프를 바로 답하고(VLM_FACTS_ONLY=1), 판단 글은 {person}{방}, {물건}{상태}{방}, {person}{관계}{대상} 줄이다
-// (src/brain/keyword/text.ts). 상황(하는 일)은 판단 AI가 장면그래프 변화로 판단한다. 상태·하는 일 트리거는 이름만 둔다(사용자 「2」).
+// (src/brain/keyword/text.ts). 상황(하는 일)은 판단 AI가 장면그래프 변화로 판단한다. 상태는 이름만 둔다(사용자 「2」). 카메라 트리거는 온톨로지 변화다(2026-12-03, triggers.ts).
 // 이름은 영어다(사용자 「앵간하면 영어로」): 판단 글 낱말(World State 영어 키)과 같은 말로 맞춘다. 상태 이름의 활동과 트리거 이름의 활동은 같은 낱말이다
 // (예: 트리거 「drinking started」 ↔ 상태 「drinking ongoing」). 예전 「음수 중」↔「마시기 시작」처럼 이름이 달라 판단 AI가 상태를 못 고르던 일을 막는다.
+
+import { TRIGGER_DEFS, triggerRule } from "./triggers.js";
 
 /** 하는 일 10개: 트리거 「<활동> started」·「<활동> stopped」와 상태 「<활동> ongoing」·「<활동> done」의 앞부분. 사진 한 장 낱말로 알아챌 길이 없는 활동은 뺐다(12-02). */
 export const ACTIVITIES = [
@@ -15,27 +17,9 @@ export const ACTIVITIES = [
 export const DOING = " ongoing";
 export const DONE = " done";
 
-/** 카메라 트리거 32개와 판단 글로 알아내는 기준. {…}{…}{…}는 판단 글 줄 그대로(cup_N은 컵·병·캔: cup_N, bottle_N, beer_can_N).
- *  하는 일 시작·멈춤 20개는 기준 없이 이름만(빈 글): 판단 AI가 장면그래프 변화로 판단한다. fsm 쪽 LLM이 최근 판단 글을 보고 고른다.
- *  「put cup in sink」도 이름만이다: 장소가 방이 되어(12-02) 「싱크대 안」 줄이 없다. */
-export const CAMERA_TRIGGERS: Readonly<Record<string, string>> = {
-  // 사람 오가기·자리·자세. 어디서 떠났는지는 지금 상태로 안다(2026-12-01 사용자 「가」)
-  "person appeared": "{person}{…} starts right after {person}{left_seat|seat_out_of_view|not_visible}{…}",
-  "left seat": "{person}{left_seat}{…} starts",
-  "sat down": "{person}{sitting_on}{…} starts",
-  "lay down on sofa": "{person}{lying_on}{sofa} starts",
-  "lay down on bed": "{person}{lying_on}{bed} starts",
-  "fall suspected": "{person}{fallen_on}{floor} starts",
-  // 하는 일 시작·멈춤: 이름만
-  ...Object.fromEntries(ACTIVITIES.flatMap((a) => [[`${a} started`, ""], [`${a} stopped`, ""]])),
-  // 컵·물건
-  "picked up cup": "{person}{holding}{cup_N} starts",
-  "put down cup": "{person}{holding}{cup_N} ends while {cup_N} stays in view",
-  "poured into cup": "{person}{pouring_into}{cup_N} starts",
-  "cup became empty": "{cup_N}{empty}{…} starts",
-  "put cup in sink": "",
-  "stood at fridge": "{person}{standing_at}{fridge} starts",
-};
+/** 카메라 Trigger와 판단 글로 알아내는 기준: 온톨로지 변화 정의(src/brain/keyword/triggers.ts TRIGGER_DEFS)에서 나온다(2026-12-03 슬라이드 v7).
+ *  온톨로지로 적을 수 없는 하는 일 시작·멈춤 등은 빠졌다(triggers.ts NEW_WORD_CANDIDATES). */
+export const CAMERA_TRIGGERS: Readonly<Record<string, string>> = Object.fromEntries(TRIGGER_DEFS.map((d) => [d.name, triggerRule(d)]));
 
 /** 말 트리거 5개: 들은 말 줄(「사람이 말함: 「…」」)을 보고 고른다. 말은 판단에만 쓰고 기록에는 가려진다. */
 export const SPEECH_TRIGGERS: Readonly<Record<string, string>> = {
@@ -51,7 +35,7 @@ export const APPLIANCE_TRIGGERS = [
   "tv on", "tv off", "fridge opened", "fridge closed", "light on", "light off", "aircon on", "aircon off",
 ] as const;
 
-/** 트리거 45개(카메라 32 + 말 5 + 가전 8). Timeout은 fsm 규칙이 따로 더하므로 넣지 않는다. 「없음」「자리 안 보임」은 트리거가 아니다. */
+/** 트리거(카메라 + 말 5 + 가전 8). Timeout은 fsm 규칙이 따로 더하므로 넣지 않는다. 「없음」「자리 안 보임」은 트리거가 아니다. */
 export const TRIGGERS = [...Object.keys(CAMERA_TRIGGERS), ...Object.keys(SPEECH_TRIGGERS), ...APPLIANCE_TRIGGERS];
 
 /** 상태 20개: 「활동 + ongoing/done」. 설명 없이 이름만 준다(2026-12-02 사용자 「2」). 처음 상태 「대기」는 fsm 쪽이 따로 둔다. */
