@@ -89,6 +89,8 @@ describe("사용자 FSM 판단 노드", () => {
     expect(out[2]).toMatchObject({ trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, state: "drinking ongoing", rejected: [] });
     expect(out.at(-1)).toMatchObject({ state: "drinking done" });
     expect(happened.filter((h) => h.kind === "action")).toHaveLength(1);
+    // 판단 뒤 세는 중인 타이머가 끝날 시각(화면의 남은 초): 자리 떠남(4초) + 10초, Timeout 뒤에는 없다
+    expect(out.map((b) => b.timer_end_ms ?? null)).toEqual([null, null, T(14), T(14), T(14), T(14), T(14), null]);
   });
 
   it("09 녹화 TV 신호(/device/changes, 녹화 읽기)는 「tv on」 가전 Trigger로 runner에 들어간다", async () => {

@@ -27,7 +27,7 @@ it("/perception/scene 전달 기록에 그 장면 답의 관계(종류 낱말)�
 
 it("/userfsm/happened 전달 기록: 받은 판단에 고른 Trigger·근거·FSM이 한 일·판단 뒤 상태와 사진의 녹화 자리를 싣는다", () => {
   const judgment = { observed_ms: 40, trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, rejected: [],
-    happened: [{ t: 40, kind: "timer_start", trigger: "left seat" }], state: "drinking ongoing" };
+    happened: [{ t: 40, kind: "timer_start", trigger: "left seat" }], state: "drinking ongoing", timer_end_ms: 45 };
   const written: NodeDelivery[] = [];
   const raw = { publish: () => {}, subscribe: () => () => {}, close: async () => {} } as unknown as Bus;
   const bus = sessionBus(raw, epoch, { session: "s", cursor: 1 }, () => 100, e => written.push(e), (at) => ({ ref: "sha256:clip", offsetMs: at - 10 }));
@@ -37,5 +37,5 @@ it("/userfsm/happened 전달 기록: 받은 판단에 고른 Trigger·근거·FS
   expect(written.map((w) => w.to)).toEqual(["recorder", "act"]);
   for (const w of written) expect(w).toMatchObject({ from: "userfsm", topic: "/userfsm/happened", observed_ms: 40, message: "left seat",
     recording: { ref: "sha256:clip", offsetMs: 30 },
-    userfsm: { trigger: "left seat", evidence: judgment.evidence, happened: judgment.happened, state: "drinking ongoing" } });
+    userfsm: { trigger: "left seat", evidence: judgment.evidence, happened: judgment.happened, state: "drinking ongoing", timer_end_ms: 45 } });
 });
