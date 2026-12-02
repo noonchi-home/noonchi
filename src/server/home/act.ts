@@ -31,6 +31,7 @@ import { HomeCup } from "./cup.js";
 import { manualCupStillTarget } from "./manual-cup.js";
 import { tracedRun } from "./device-trace.js";
 import { TvPowerWire } from "./tv-power-wire.js";
+import { userFsmTvAllowed } from "./userfsm.js";
 
 /** 명령 대상·가까이 볼 자리(이름과 트윈 자리 [x, 높이, y]): 면(식탁·싱크대처럼 윗면이 있는 배치)이면 윗면 가운데(싱크볼이 있으면 윗면 높이의 싱크볼 가운데),
  *  그 밖은 배치 가운데. 배치 가운데는 싱크대면 높이 약 0.45m라, 대상을 겨눈 폰 사진에서 윗면(컵이 놓이는 곳)보다 한참 아래다.
@@ -431,6 +432,8 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         return core.looker?.chooseStation(places,job.direction,visited,signal) ?? Promise.resolve(null);
       },
       tvAllowed:job=>{
+        // 사용자 FSM이 낸 「turn off tv」는 FSM이 게이트다: 그 요청이면 허락한다(src/server/home/userfsm.ts)
+        if (job.kind === "tv_off" && job.source === "manual_fsm") return userFsmTvAllowed(core, job);
         const fact=viewerAt(core.goalFacts,job.target_id,now());
         const latest=view().household_photo;
         // 근거가 지금 것이어야 한다: VLM 사진이면 가장 새 집 사진, YOLO 프레임이면 지금 World State에도 시청 자리에서 사용자를 못 본 구간이 이어진다

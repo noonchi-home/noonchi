@@ -34,6 +34,7 @@ import { deliveries, traceRevisions } from "./node-deliveries.js";
 import { listHomes, validateStations, withFootprints } from "../../layout/index.js";
 import { createApp, type TwinHomeApp } from "../app.js";
 import { HomeTrace } from "./trace.js";
+import { startUserFsmAct, userFsmNight } from "./userfsm.js";
 import { homeBusy, homeDayMoved } from "../finish-day.js";
 
 export { phoneVideoDir } from "./phone.js";
@@ -168,6 +169,7 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
     }
     startWorld(core);
     prepareAct(core);
+    startUserFsmAct(core);
     startSay(core);
     if (core.world) {
       const emit = startAct(core);
@@ -195,6 +197,7 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
     await core.pipeline?.close().catch(() => {});
     await stopNodes(core).catch(() => {});
     core.manual?.close();
+    core.userFsmVersions?.close();
     core.unsubHistory();
     await core.signals.stop().catch(() => {});
     throw e;
@@ -235,7 +238,8 @@ function startApp(core: HomeCore): void {
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,
     phonePortal: () => core.phone ?? null, mode: ctx.mode, learning: () => ctx.learning(), webDir: ctx.webDir, allowOrigin: ctx.allowOrigin, planToken: ctx.planToken, ready: ctx.ready,
     start: startStore && { get: () => startStore.get(), save: (raw) => startStore.save(raw), preview: (raw) => startStore.preview(raw), clear: () => startStore.clear() },
-    manual: core.manual ?? undefined, sceneRuntimeDir:ctx.runtimeDir, signShot:shotSigner(ctx.runtimeDir,ctx.env),
+    manual: core.manual ?? undefined, sceneRuntimeDir:ctx.runtimeDir,
+    userFsm: { now: () => ({ ...core.userFsmVersions?.latest(), state: core.userFsmNode?.judge.state ?? null }), night: () => userFsmNight(core) }, signShot:shotSigner(ctx.runtimeDir,ctx.env),
     localizeStatus: () => core.localizer?.status() ?? null,
     phoneSync: () => core.phone?.syncState() ?? null,
     plan: plans, history: history.db, reflect: history.reflect, day: history.day, finishDay: history.finishDay, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
@@ -315,7 +319,7 @@ function runtime(core: HomeCore): HomeRuntime {
         // 노드: 새 일을 만드는 쪽(인식) → 집 상태 → 거울·폰·가전 차례(그 뒤 변화가 대시보드로 가지 않는다)
         ["노드", () => stopNodes(core)], ["눈 화면", () => feed?.close()],
         ["폰 서버", () => phoneNow?.close()], ["추적", () => core.trace?.close()], ["앱", () => appNow.close()], ["배치", () => layout?.editor.close()], ["ThinQ", () => core.link?.stop()], ["TV 중계", () => core.relay?.stop()],
-        ["기록", core.unsubHistory], ["학습 세션", () => core.manual?.close()], ["허브", () => signals.stop()],
+        ["기록", core.unsubHistory], ["학습 세션", () => core.manual?.close()], ["사용자 FSM 판본", () => core.userFsmVersions?.close()], ["허브", () => signals.stop()],
       ];
       for (const [name, step] of steps) {
         try {
