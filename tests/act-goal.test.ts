@@ -24,7 +24,6 @@ import type { PendingGoal } from "../src/contract/goal.js";
 import type { PlannedCommandMessage } from "../src/contract/phone.js";
 import type { WorldObject, WorldSighting, WorldView } from "../src/contract/world.js";
 import type { PlaneSurface } from "../src/world/index.js";
-import { POSE_FALL } from "../src/world/vocab.js";
 import { smallFloor } from "./helpers/floor.js";
 import { cupSteps, fillSteps, idsFrom, planCalls, planContext, planTurn, startFakePlanner, testPlanner, type FakePlanner } from "./helpers/planner.js";
 import { SMALL_SCENE } from "./helpers/floor.js";
@@ -382,17 +381,13 @@ describe("미리 세운 목표: 세우기와 미리 만들기", () => {
     expect(s.t.goal()).toMatchObject({ object: "cup_2", prep: "failed", plan: null });
   });
 
-  it("세우지 않는 때: 습관 기억이 없음, 코치 모드 행동 목록, 쓰러짐 의심, 다른 계획이 열려 있음", async () => {
+  it("세우지 않는 때: 습관 기억이 없음, 코치 모드 행동 목록, 다른 계획이 열려 있음", async () => {
     for (const over of [{ habit: () => null }, { tasks: () => tasksFor("coach") }] as Partial<TrackerFixture>[]) {
       const s = goalSetup({ over });
       s.person({ act: "drinking" });
       s.tick();
       expect(s.goals).toEqual([]);
     }
-    const fall = goalSetup();
-    fall.person({ act: "drinking", posture: POSE_FALL });
-    fall.tick();
-    expect(fall.goals).toEqual([]);
     const busy = goalSetup();
     await busy.decide(pam("pam-1", 1, busy.clock.t, "사용자에게 물어보기"));
     busy.person({ act: "drinking" });
@@ -707,11 +702,7 @@ describe("미리 세운 목표: 맞지 않게 되면 버리고 지금 길로", (
     expect(s.commands().at(-1)).toMatchObject({ id: "plan:pam-5" });
   });
 
-  it("안전·모드·시간: 쓰러짐 의심이면 safety, 행동 목록이 코치 모드로 바뀌면 mode, 세운 지 goalArmMs가 지나면 expired, 사람이 떠난 뒤 15초 안에 PAM이 고르지 않으면 pam", async () => {
-    const f = await ready();
-    f.person({ act: "drinking", posture: POSE_FALL });
-    f.tick();
-    expect(last(f)).toMatchObject({ status: "dropped", reason: "safety" });
+  it("모드·시간: 행동 목록이 코치 모드로 바뀌면 mode, 세운 지 goalArmMs가 지나면 expired, 사람이 떠난 뒤 15초 안에 PAM이 고르지 않으면 pam", async () => {
     let coach = false;
     const m = await ready({ over: { tasks: () => (coach ? tasksFor("coach") : NOONCHI) } });
     coach = true;
@@ -1392,35 +1383,6 @@ describe("미리 세운 목표: Codex 검토(59447ec) 고침", () => {
     s.gone();
     s.tick(2500);
   }
-
-  it("P1: 받아 쓰던 미리 만들기를 기다리는 사이 쓰러짐 의심이 생기면 첫 명령을 보내지 않고, 목표는 안전 알림으로 버린다", async () => {
-    let release: (r: PlanResult) => void = () => {};
-    let pending: Promise<PlanResult> | null = null;
-    const s = goalSetup({
-      over: {
-        planner: (d, signal, ahead) => {
-          if (!ahead) return testPlanner(llm).plan(planContext({ decision: d, world: s.world(), floor: s.plans.floor() }), signal);
-          pending = new Promise<PlanResult>((r) => { release = r; });
-          return pending;
-        },
-      },
-    });
-    s.person({ act: "drinking" });
-    s.tick();
-    expect(s.t.goal()?.prep).toBe("planning");
-    s.gone();
-    s.t.onDecision(pam("pam-1", 1, s.clock.t));
-    // 목표는 받아 쓰기로 떼어졌다. 그사이 사람이 다시 보이고 쓰러짐 의심
-    s.person({ posture: POSE_FALL });
-    s.tick();
-    const done = await testPlanner(llm).plan({ ...planContext({ decision: { ...pam("goal-1", 0, s.clock.t), prediction: null }, world: s.world(), floor: s.plans.floor() }), ahead: { trigger: "t", on: null, object: "cup_1" } });
-    release(done);
-    await s.t.idle();
-    s.tick();
-    expect(s.commands().some((c) => c.text === "식탁으로 이동해 주세요")).toBe(false);
-    expect(s.logs.filter((l) => l.type === "execution" && l.plan_id === "plan:pam-1").at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.goalSafety });
-    expect(s.goals.at(-1)).toMatchObject({ status: "dropped", reason: "safety" });
-  });
 
   it("P2: 계획 대상이 지금 종류가 컵인 bottle_n이어도 목표 물건으로 받고(미리 만들기 준비됨), 떠나기 직전 사진으로 시작하면 집기 전에 다시 본다(없으면 찾기)", async () => {
     const cup = { ...cupOn({ id: "bottle_1", seen: 10_000 }) };

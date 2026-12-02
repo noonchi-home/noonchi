@@ -1,5 +1,5 @@
 // 실행 추적의 판단 받기·계획 시작(Starter): 판단 하나마다 한 번만 정하고(늦은 답·실패·대기·같은 행동·잠시 뒤는 기록만), 계획 전 검사를 통과하면
-// 에이전트 계획 모드를 한 번 부른다. 받은 계획은 실행 전 검사·승인·끄기 안내·폰 판본을 거쳐 첫 단계를 시작한다(tryStart).
+// 에이전트 계획 모드를 한 번 부른다. 받은 계획은 실행 전 검사·승인·폰 판본을 거쳐 첫 단계를 시작한다(tryStart).
 // 계획 없는 행동(그대로 두기)의 기록과 같은 행동 다시 계획 간격도 여기서 센다.
 import { CONTENTS_HOLD } from "./contents.js";
 import type { CheckFail, CheckResult } from "../check.js";
@@ -12,7 +12,6 @@ import { CHANGE_TEXT, saidIn } from "../../world/labels.js";
 import { decisionWorld } from "../../world/index.js";
 import { isoWithOffset } from "../../shared/time.js";
 import type { SpeechRequest } from "../track/tracker.js";
-import { emergencyOf } from "../mode.js";
 import { Part, clsOf, type Job, type Run } from "../track/core.js";
 import { goalOf } from "../track/attempt.js";
 
@@ -54,8 +53,7 @@ export class Starter extends Part {
       if (gate !== "defer") this.speechWaiting = null;
     }
     if (gate === "take" || gate === "dock" && this.returningFromCupCheck(d)) this.onDecision(d, resumed, pre);
-    else this.note(d, gate === "dock" ? EXEC_TEXT.docking : gate === "request" ? EXEC_TEXT.requestWait
-      : this.context().emergency ? EXEC_TEXT.safetyWait : EXEC_TEXT.handling);
+    else this.note(d, gate === "dock" ? EXEC_TEXT.docking : gate === "request" ? EXEC_TEXT.requestWait : EXEC_TEXT.handling);
   }
 
   private returningFromCupCheck(d:DecisionRecord):boolean {
@@ -89,7 +87,6 @@ export class Starter extends Part {
       handling: r && c.touching(r) ? c.stepOf(r)?.id ?? null : null,
       requested: this.speechWaiting !== null || r?.decision.source === "speech" || c.planning?.decision.source === "speech" || c.finding?.decision.source === "speech",
       docking: c.dock.busy(),
-      emergency: emergencyOf({ world: this.o.state.view(), offNotices: c.safety.offTrack().notices }),
     };
   }
 
@@ -139,14 +136,14 @@ export class Starter extends Part {
     if (!d.action) return this.note(d, EXEC_TEXT.wait);
     // 미리 세운 목표와 같은 행동인데 사람이 떠난 뒤의 판단이 아니면 목표가 맡는다(사람이 떠나면 판단을 다시 부른다, goal.ts)
     if (d.source !== "speech" && ((d.goal && !core.goal.current()) || core.goal.holds(d))) return this.note(d, EXEC_TEXT.goalWait);
-    // 사람이 떠나 목표가 판단을 부른 뒤에는 떠나기 전 관찰로 고른 다른 행동을 받지 않는다(말로 한 부탁·비상은 받는다)
+    // 사람이 떠나 목표가 판단을 부른 뒤에는 떠나기 전 관찰로 고른 다른 행동을 받지 않는다(말로 한 부탁은 받는다)
     if (this.beforeLeave(d)) return this.note(d, EXEC_TEXT.beforeLeave);
     // 계획이 끝난 뒤 사용자 위치 확인·충전 자리로 가는 동안은 새 일을 미룬다(충전 자리에서 시작한다, dock.ts).
-    // 비상이면 busy가 거두고, 사람이 말로 한 부탁(들은 말이 든 판단)은 복귀를 멈추고 바로 받는다(그 들은 말은 다시 판단에 가지 않는다)
+    // 사람이 말로 한 부탁(들은 말이 든 판단)은 복귀를 멈추고 바로 받는다(그 들은 말은 다시 판단에 가지 않는다)
     const context = this.context();
     const spoken = d.source === "speech" || saidIn(d.textSent).length > 0;
     const gate = core.manager.offer(d, spoken, context.docking && this.returningFromCupCheck(d) ? {...context,docking:false} : context, resumed);
-    if (gate === "defer") return this.note(d, context.emergency ? EXEC_TEXT.safetyWait : EXEC_TEXT.handling);
+    if (gate === "defer") return this.note(d, EXEC_TEXT.handling);
     if (gate === "request") return this.note(d, EXEC_TEXT.requestWait);
     if (gate === "dock") return this.note(d, EXEC_TEXT.docking);
     if (gate === "hands") return this.note(d, EXEC_TEXT.handling);
@@ -162,7 +159,7 @@ export class Starter extends Part {
     const advancing=followsCupCheck(core.planning?.decision ?? core.run?.decision,d);
     if ((open?.decision.action === d.action && (!followsCupCheck(open.decision,d) || core.touching(open))) ||
       (core.planning?.decision.action === d.action && !followsCupCheck(core.planning.decision,d))) return this.note(d, EXEC_TEXT.same);
-    // 손대는 단계(집기·내려놓기·들고 가기) 중에는 다른 행동 판단으로 계획을 바꾸지 않는다(계획이 끝난 뒤 다시 판단). 비상과 사람이 말로 한 부탁만 바꾼다
+    // 손대는 단계(집기·내려놓기·들고 가기) 중에는 다른 행동 판단으로 계획을 바꾸지 않는다(계획이 끝난 뒤 다시 판단). 사람이 말로 한 부탁만 바꾼다
     // (wide-mug q3: 집기 중 폰 든 사람이 보여 「컵에 콜라 따라 주기」가 컵 치우기를 갈아 치웠다)
     // 그 행동 대상을 찾는 중이면 기록만 하고 가장 새 판단으로 바꿔 둔다(찾으면 그 판단으로 다시 본다, find.ts)
     if (core.finder.same(d)) return this.note(d, EXEC_TEXT.findingSame(core.finder.name()!));
@@ -285,10 +282,9 @@ export class Starter extends Part {
     return left.length > 0 && left.every((o) => kept.has(o.id));
   }
 
-  /** 사람이 떠나 목표가 판단을 부른 뒤 온, 떠나기 전 관찰의 다른 행동 판단인가(goal.ts beforeLeave). 사람이 말로 한 부탁과 비상은 아니다. */
+  /** 사람이 떠나 목표가 판단을 부른 뒤 온, 떠나기 전 관찰의 다른 행동 판단인가(goal.ts beforeLeave). 사람이 말로 한 부탁은 아니다. */
   private beforeLeave(d: DecisionRecord): boolean {
-    return this.core.goal.beforeLeave(d) && !saidIn(d.textSent).length
-      && !emergencyOf({ world: this.o.state.view(), offNotices: this.core.safety.offTrack().notices });
+    return this.core.goal.beforeLeave(d) && !saidIn(d.textSent).length;
   }
 
   /** 「가까이 본 뒤 다시 판단」으로 닫은 계획은 같은 행동 다시 계획 간격(planGapMs)에 넣지 않는다: 다음 판단이 새 사실로 바로 다시 고른다.
@@ -369,7 +365,7 @@ export class Starter extends Part {
       });
       const candidate = target?.target ? this.o.layout.floor().objects.get(target.target) : undefined;
       if (core.open() !== previous || job.attempt.ended) return;
-      if (this.context().emergency || !r.ok || !prefix || g?.kind !== "deliver" || state.person.room !== room ||
+      if (!r.ok || !prefix || g?.kind !== "deliver" || state.person.room !== room ||
           candidate?.room !== room || target?.object !== g.objectId) {
         return core.steps.finish(previous, "failed", "바뀐 자리에서 안전하게 이어갈 수 없어요.", "cancelled");
       }
@@ -398,8 +394,7 @@ export class Starter extends Part {
     if (gate !== "take") {
       this.ungap(d, job.at);
       if (gate === "defer") this.deferredDrafts.add(d);
-      const text = gate === "dock" ? EXEC_TEXT.docking : gate === "request" ? EXEC_TEXT.requestWait
-        : context.emergency ? EXEC_TEXT.safetyWait : EXEC_TEXT.handling;
+      const text = gate === "dock" ? EXEC_TEXT.docking : gate === "request" ? EXEC_TEXT.requestWait : EXEC_TEXT.handling;
       return cancelDraft(text);
     }
     // 만드는 사이 사람이 떠나 목표가 판단을 불렀으면 떠나기 전 판단의 계획은 시작하지 않는다(판단 받을 때와 같은 지킴)
@@ -430,7 +425,7 @@ export class Starter extends Part {
     const run: Run = {
       plan: r.plan, decision: d, attempt: job.attempt, state: "decided", since: now, at: -1, stepAt: now, spokeAt: now, visionAt: now, sent: null,
       asking: null, askAt: now, watch: null, others, alias: new Map([...ids].map((id) => [id, id])), carried: new Set(), placeAt: (id) => (id ? this.o.layout.floor().objects.get(id)?.position ?? null : null), deadline: now, again: false, device: "idle", gen: 0,
-      looks: 0, lookAt: Number.NEGATIVE_INFINITY, stepEnd: null, gapAt: job.at, onAt: new Map(), ends: new Map(), offAsked: -1, deferred: false, phoneWait: false, phone: false,
+      looks: 0, lookAt: Number.NEGATIVE_INFINITY, stepEnd: null, gapAt: job.at, phoneWait: false, phone: false,
       strays: 0, strayAt: Number.NEGATIVE_INFINITY, strayNear: null, told: null, helped: false,
       quiet: taskOf(r.plan.task)?.coach ? quietLabels(this.o.lessons?.get(r.plan.task) ?? null) : new Set(), quietOn: false, outcomes: [], hold: null, top: null, window: null, heldIds: new Set(), busyAt: null, usedAt: null,
       // 미리 만든 계획은 쓰는 중이라 미룬 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다(사람 요청이 먼저)
@@ -466,17 +461,11 @@ export class Starter extends Part {
   /** 첫 단계를 시작해 본다(계획을 받을 때·검사를 다시 볼 때·승인 답 뒤). 첫 명령 전에 가까이 보기가 볼 면을 바꿨으면 시작하지 않고
    *  「가까이 본 뒤 다시 판단」으로 닫는다(다음 판단이 새 사실로 다시 고른다). 첫 명령을 보낸 뒤에는 보지 않는다. */
   tryStart(r: Run, last: boolean): void {
-    const { safety, steps } = this.core;
+    const { steps } = this.core;
     // 이번 보류에서 본 컵의 내용물은 「가까이 본 뒤 다시 판단」에서 뺀다(행동 조건은 아래 검사가 다시 본다)
     if (this.closerNewer(r.decision, r.heldIds)) {
       this.ungap(r.decision, r.gapAt);
       return steps.finish(r, "failed", EXEC_TEXT.closerNewer, "cancelled");
-    }
-    // 미리 세운 목표 실행은 첫 명령 전에 안전(쓰러짐 의심·끄기 안내)을 다시 보고, 비상이면 시작하지 않는다
-    // (받아 쓰던 미리 만들기를 기다리는 동안은 목표를 떼어 목표의 안전 버림이 보지 않는다, Codex 59447ec P1)
-    if (r.goal !== null && emergencyOf({ world: this.o.state.view(), offNotices: safety.offTrack().notices })) {
-      this.o.trace?.event("guard", { plan_id: r.plan.view.id, attempt: r.attempt.key }, "guard_safety");
-      return steps.finish(r, "failed", EXEC_TEXT.goalSafety, "cancelled");
     }
     // 사람이 계획 대상을 쓰는 중이면 사람이 사라질 때까지 첫 명령·찾기·가까이 보기를 미룬다(holdMs 넘으면 닫음, src/manage/use.ts)
     if (this.userBusy(r)) return;
@@ -547,17 +536,6 @@ export class Starter extends Part {
     r.busyAt = null;
     const why = this.core.approval.need(r);
     r.phone = needsPhone(r.plan, why, this.o.appliances.handDevices?.() ?? []);
-    // 끄기 안내가 남아 있으면 폰이 필요한 계획은 첫 명령(승인 질문 포함)을 미룬다(한 번 기록): 안내가 다 풀리면 nextReminder가 다시 부른다.
-    // 폰이 필요 없는 가전 계획은 그대로 시작한다
-    if (r.phone && safety.offPending()) {
-      const id = safety.pendingDevice()!;
-      if (!r.deferred) {
-        r.deferred = true;
-        this.core.emit(r.plan.view.id, "planned", EXEC_TEXT.deferred(this.core.handLabel(id)));
-      }
-      if (!safety.shownOff()) safety.nextReminder();
-      return;
-    }
     // 폰이 필요한 계획은 판본이 맞는 실제 폰이 붙어 있을 때만 시작한다(한 번 기록, 붙으면 tick이 다시 부른다)
     if (!this.phoneOk() && r.phone) {
       if (!r.phoneWait) {
@@ -629,7 +607,7 @@ export class Starter extends Part {
     if (!v || !step || !touches(step, v.objectId)) return false;
     const now = this.clock.now();
     v.at ??= now;
-    if (r.meal && (!this.mealCup(r,true,v.at) || emergencyOf({world:this.o.state.view(),offNotices:this.core.safety.offTrack().notices}) ||
+    if (r.meal && (!this.mealCup(r,true,v.at) ||
       this.core.use.busy({cls:"cup",id:r.meal.object}))) {
       if (now-v.at >= this.cfg.recheckMs) this.core.steps.finish(r,"failed",CHECK_TEXT.stale);
       return true;
@@ -666,7 +644,7 @@ export class Starter extends Part {
   }
 
   private traceHold(d: DecisionRecord, text: string): void {
-    const output = text === EXEC_TEXT.safetyWait ? "guard_safety" : text === EXEC_TEXT.handling ? "guard_busy"
+    const output = text === EXEC_TEXT.handling ? "guard_busy"
       : text === EXEC_TEXT.closerNewer || text === EXEC_TEXT.beforeLeave ? "guard_changed"
       // 다음 활동 확인 중 들어온 컵 치우기 답: 확인 전이라 보류(⑤ 냉장고 앞)
       : text === EXEC_TEXT.goalWait && this.core.goal.current()?.status === "checking" ? "guard_checking" : null;

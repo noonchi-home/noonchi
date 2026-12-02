@@ -36,14 +36,8 @@ export interface GoalState {
   reason: GoalDrop | null;
   result: "done" | "failed" | "cancelled" | null;
 }
-export interface SafetyState {
-  state: "normal" | "suspect" | "emergency";
-  fall: boolean;
-  hot: string[];
-  notices: string[];
-}
 export interface ManagerState {
-  owner: "safety" | "request" | "goal" | "idle";
+  owner: "request" | "goal" | "idle";
   mode: "noonchi" | "coach";
   tasks: string[];
 }

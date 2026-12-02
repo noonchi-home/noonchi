@@ -428,7 +428,7 @@ describe("시나리오 2 판단 기능", () => {
     try {
       for (const n of nodes) await n.prepare();
       for (const n of nodes) n.start();
-      await act.publish("/act/work", { active: false, activeAction: null, docking: false, emergency: false, goal: null, handling: null, requested: false, at_ms: Date.now(), mode: "noonchi", tasks: [], plan: null });
+      await act.publish("/act/work", { active: false, activeAction: null, docking: false, goal: null, handling: null, requested: false, at_ms: Date.now(), mode: "noonchi", tasks: [], plan: null });
       await settle(bus, nodes);
       const r: HelpRoutine = { action: WATER_ACTION, place: DESK, place_label: "책상", room: "bed_sw", center_min: minuteNow(), window_min: 15, days: ["a", "b", "c"] };
       habits.tick({ now: Date.now(), rev: 3, map, routines: [r], offsetMinutes: 540, busy: false, dayOf: (ms) => calendarDay(ms, 540) });

@@ -1,12 +1,11 @@
 // World State(src/world/state/)의 안쪽 공유 객체 WorldCore: 부분(objects YOLO 감지(사람·가전 설비·관절)·sceneobjects 장면 VLM 물건·people 사람·관절·facts VLM 사실·closer 가까이 보기·devices 카메라로 본 가전)이
-// 함께 쓰는 상태(물건·가전 설비·사람·등장 셈·관절이 붙인 사실·쓰러짐)와 작은 도우미(물건 만들기·잊기·이름·보임 판단·자리 고칠 촬영·지킴).
+// 함께 쓰는 상태(물건·가전 설비·사람·등장 셈·관절이 붙인 사실)와 작은 도우미(물건 만들기·잊기·이름·보임 판단·자리 고칠 촬영·지킴).
 // 부분은 이 객체를 받는 작은 클래스(Part)이고 서로를 이 객체의 칸으로 부른다. 부분끼리는 값 import가 없다(WorldState가 만들어 잇는다, world.ts).
 import type { Facet, FixtureClass, ObjClass, WorldFact, WorldObject, WorldSighting } from "../../contract/world.js";
 import type { Detection } from "../../contract/observe.js";
 import { OBJ_CLASSES, accepts } from "../accept.js";
 import { Confirmer, EVIDENCE_STEP_MS } from "../confirm.js";
 import { objectName } from "../labels.js";
-import { FALL_DEFAULTS, FallWatch, type FallConfig } from "../fall.js";
 import type { SightLink } from "../sight.js";
 import { CLASSES, NEAR_M, sameDrinkware, STATES, type ClassKey, type StateKey, type Target } from "../vocab.js";
 import type { CloserLook } from "./closer.js";
@@ -182,9 +181,6 @@ export class WorldCore {
   /** 관절이 붙인 사실(그 사실 객체). VLM이 같은 면을 다시 쓰면 새 객체라 빠진다. */
   readonly byPose = new WeakSet<WorldFact>();
   readonly identityM: number;
-  /** 쓰러짐 의심(가장 확실한 한 사람의 관절 자세 변화). */
-  readonly fall: FallWatch;
-  readonly fallCfg: FallConfig;
   /** 사람 감지가 둘 넘게 보인 마지막 촬영 시각(VLM 자리 사실은 사람을 하나로 합치므로 그동안의 답은 누구의 것인지 모른다). */
   crowdAt = Number.NEGATIVE_INFINITY;
   /** 사람이 있던 자리가 화면 안인데 YOLO가 그 사람을 못 본 첫 촬영 시각(이어지는 동안). 보거나 자리가 화면 밖이면 null. */
@@ -211,8 +207,6 @@ export class WorldCore {
   sight!: DeviceSight;
 
   constructor(readonly o: WorldStateOptions) {
-    this.fallCfg = o.fall ?? FALL_DEFAULTS;
-    this.fall = new FallWatch(this.fallCfg);
     this.identityM = o.identityM ?? 0.25;
     this.stepMs = o.evidenceStepMs ?? EVIDENCE_STEP_MS;
     // 사람만 센다(YOLO 사람 감지 가운데 사용자로 세는 상자, people.ts users): 등장(안 보임 → 보임) PERSON_RETURN_MS 이어 보임, 사라짐 2장(4초).

@@ -3,7 +3,7 @@
 // 넘긴다(그 뒤는 에이전트·승인 정책이 맡는다). 실제 폰에 명령·질문이 떠 있으면 말을 먼저 그 답으로 맞춰 보고(onAnswer),
 // 답 단추(answer)는 onChoice로 넘긴다(src/contract/phone.ts). 명령 대상의 트윈 자리는 맞춘 변환으로 AR 자리로 바꿔 보내고(맞추기 전 null),
 // 맞춤이 바뀌면 지금 명령을 다시 보낸다(speak false). 위치 맞춤 모듈(src/phone/sync)의 상태가 바뀌면 붙은 폰 모두에 상태를 보낸다.
-// 명령의 소리 등급(grade)은 실행 추적이 붙여 온 그대로 보낸다(src/act/talk-grade.ts). 실제 폰은 안전·질문 말을 자르지 않고 끝까지 읽는다.
+// 명령의 소리 등급(grade)은 실행 추적이 붙여 온 그대로 보낸다(src/act/robot/phone.ts). 실제 폰은 질문 말을 자르지 않고 끝까지 읽는다.
 // 인증은 없다: 이 PC와 Tailscale serve로 들어온 tailnet 기기만 닿는다.
 // 폰 화면은 React 빌드 ui/dist/phone/이고 빌드 파일은 /assets/다(대시보드와 같은 빌드). 영상 모드 영상은 /phone/videos/다(videoDir, Range).
 // 폰 판본(src/contract/phone-version.ts): 연결마다 hello를 기다린다. 판본이 맞는 hello를 받기 전에는 그 연결에 계획 명령을 보내지 않고 답(answer·say·confirm·cancel)을
@@ -170,9 +170,6 @@ export interface PhoneServer {
   videoRun(evidence?: ManualEvidence): string | undefined;
   /** 판본이 맞는 실제 폰(맞는 hello를 받은 연결)이 하나라도 붙어 있는가. */
   ready(): boolean;
-  /** 말의 답 메시지(pending 없음)를 판본이 맞는 붙은 폰 모두에 보낸다. 폰은 명령 줄을 건드리지 않고 소리로 읽고 잠깐 알림 줄에 남긴다.
-   *  grade safety(다시 켜짐 경고)면 폰이 자르지 않고 끝까지 읽는다. */
-  reply(text: string, grade?: "safety"): void;
   /** 실제 폰 명령(command)·지우기(command_clear)를 연결된 폰 모두에 보내고 지금 명령으로 둔다. 새로 붙은 폰은 상태 다음에
    *  지금 명령을 speak false로, 명령이 없으면 id 없는 command_clear를 받는다(다시 켠 서버에 다시 붙은 폰의 이전 명령이 지워진다). */
   command(msg: PlannedCommandMessage): void;
@@ -623,9 +620,6 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       return !!carry && !!reach && carry.ref===reach.ref && pick.offsetMs<carry.offsetMs && carry.offsetMs<reach.offsetMs;
     },
     ready,
-    reply(text, grade) {
-      for (const ws of wss.clients) if (ok(ws)) reply(ws, { type: "reply", text, ...(grade ? { grade } : {}) } satisfies PhoneTalkReply);
-    },
     command(msg) {
       if (msg.type === "command" && opts.videoExecution && !videoRun()) return;
       if (owner && msg.type==="command" && msg.kind==="pick" &&

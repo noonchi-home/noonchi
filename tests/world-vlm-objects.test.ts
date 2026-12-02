@@ -1,4 +1,4 @@
-// World State 물건은 장면 VLM 답(objects)으로만 생기고·확정되고·사라진다. YOLO 물건 감지는 미니맵·폰 위치 맞추기·쓰러짐에만 쓴다.
+// World State 물건은 장면 VLM 답(objects)으로만 생기고·확정되고·사라진다. YOLO 물건 감지는 미니맵·폰 위치 맞추기에만 쓴다.
 // 가로 키 큰 컵 r4·r5, 머그 r7·r8: 폰이 걷는 동안 YOLO 감지 투영이 후면 발코니·자리 모름 유령 컵을 만들고, 한 컵이 2~3 id로 갈라져 계획 대상이 사라졌다.
 import { describe, expect, it } from "vitest";
 import type { Detection, EngineFrame, SceneObservation } from "../src/contract/observe.js";

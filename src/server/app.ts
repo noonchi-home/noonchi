@@ -14,7 +14,6 @@ import { MOKRYEON_FLOOR_PLAN_PATH } from "../shared/home-floor-plan.js";
 import { MOBILE_PHONE_EVENTS } from "../shared/mobile-phone.js";
 import type { WorldView } from "../contract/world.js";
 import type { CameraTrack, CameraTrackPhone, CameraTrackRecord, CameraTrackVideo } from "../contract/camera-track.js";
-import type { OffTrack } from "../contract/plan.js";
 import type { ControlMode } from "../contract/setup.js";
 import type { DeviceHub, RoomSpec } from "../contract/devices.js";
 import type { HistoryDb } from "../brain/index.js";
@@ -99,8 +98,8 @@ export interface AppOptions {
   thoughtLast?: () => ThoughtEvent | null;
   /** 마지막 물체 모양(BRAIN=1). /events 접속 때 그대로 replay:true를 붙여 보낸다. */
   seenLast?: () => SeenEvent | null;
-  /** 지금 대시보드 말풍선 말과 안전 알림 표시(src/act/say.ts). /events 접속 때 {type:"say"}. */
-  say?: () => { text: string | null; safety?: true };
+  /** 지금 대시보드 말풍선 말(src/act/say.ts). /events 접속 때 {type:"say"}. */
+  say?: () => { text: string | null };
   /** 지금 행동 모드(눈치·코치, src/act/mode.ts). /events 접속 때 {type:"mode"}. 없으면 보내지 않는다. */
   actMode?: () => "noonchi" | "coach";
   /** 마지막 미리 세운 목표(src/goal/watch.ts). /events 접속 때 {type:"goal"}. 없거나 null이면 보내지 않는다. */
@@ -121,8 +120,6 @@ export interface AppOptions {
   ready?: () => Promise<ReadyView>;
   /** 클로이드 계획 보관(src/act/hub.ts). 있으면 에이전트 행동을 넘기고 POST /api/plan*을 받는다. 접속 때 지금 계획을 보낸다. */
   plan?: Pick<PlanHub, "current" | "onAgent" | "put" | "setStep">;
-  /** 끄기 추적 요약(실행 추적 offTrack). GET /api/plan이 계획과 같은 답에 싣는다(영상 판정이 같은 순간 값으로 끝낼지 본다). 없으면 null. */
-  offTrack?: () => OffTrack | null;
   /** 기록 DB(src/brain/history/db.ts). 있으면 GET /api/history·/api/history/day/{날짜}·/api/decisions. */
   history?: HistoryDb;
   manual?: import("../brain/index.js").ManualLearning;

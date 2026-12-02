@@ -444,7 +444,7 @@ export class PlanDraft {
   }
 
   /** 손 조작 동작의 가전 종류: [가전]에 있으면 그 종류. [가전]에 없는 평면도 가전은 열기·닫기만 그 배치 종류의 가전 종류로 본다
-   *  (켜기·끄기는 켜기 전 질문·끄기 안내가 그 가전을 알아야 해서 [가전]에 있어야 한다). 없으면 undefined. */
+   *  (켜기·끄기는 켜기 전 질문이 그 가전을 알아야 해서 [가전]에 있어야 한다). 없으면 undefined. */
   private handKindOf(id: string | null, to: "on" | "off" | "open" | "close"): string | undefined {
     if (!id) return undefined;
     const kind = this.ctx.devices.find((x) => x.id === id)?.kind;

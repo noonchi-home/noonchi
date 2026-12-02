@@ -1,7 +1,6 @@
 // 실행 추적(src/act/track/)의 안쪽 공유 객체 TrackCore와 부분이 함께 쓰는 계획 실행 상태(Run)·도우미.
-// TrackCore는 상태(지금 계획·만드는 계획·멈춤·폰 눈·조용한 때)와 실행 기록(emit)·실제 폰 길(o.phone.toPhone)을 든다. 부분(start·steps·approval·safety·answers·coach)은
+// TrackCore는 상태(지금 계획·만드는 계획·멈춤·폰 눈·조용한 때)와 실행 기록(emit)·실제 폰 길(o.phone.toPhone)을 든다. 부분(start·steps·approval·answers·coach)은
 // 이 객체를 받는 작은 클래스(Part)이고, 서로를 이 객체의 칸으로 부른다. 부분끼리는 값 import가 없다(ExecutionTracker가 만들어 잇는다, tracker.ts).
-// 켠 위험 가전 추적 상태(hot·끄기 안내·회차·풀린 가전)는 여기 두지 않는다: SafetyTracker(safety.ts)의 # 비공개 칸이다.
 import type { DecisionRecord, ExecState } from "../../contract/events.js";
 import type { PlannedCommand } from "../../contract/phone.js";
 import { Navigation } from "../robot/navigation.js";
@@ -19,7 +18,6 @@ import type { Approvals, Asking } from "../robot/approval.js";
 import type { Coach } from "../robot/coach.js";
 import type { ContentsHold, Hold, IdlePeek } from "../robot/contents.js";
 import type { Find, Finder, FindSlot } from "../robot/find.js";
-import type { Cycle, CycleEnd, SafetyTracker } from "./safety.js";
 import { TaskManager, type UseWatch } from "../../manage/index.js";
 import type { GoalWatch } from "../../goal/index.js";
 import type { Dock, DockSlot } from "../robot/dock.js";
@@ -52,14 +50,7 @@ export interface Run {
   heldBeforePick?: true;
   /** First of two original interior images from the preceding inspection of this same cup episode. */
   inspectedFromMs?: number;
-  /** 켜라고 한 가전과 지금 켜기 회차(추적을 풀어도 지우지 않는다. 다시 걸면 새 회차로 바뀐다). 읽기 전용 복사본이고 회차 값은 SafetyTracker의 #cycles만 바꾼다. */
-  onAt: Map<string, Readonly<Cycle>>;
-  /** 이 계획이 켠 가전마다 지금 회차가 풀린 근거(회차 번호·근거 촬영 시각·판정 길·푼 시각). 가전 이력(최근 몇 줄만 남음)에 기대지 않고 끄기 do 단계가 읽는다.
-   *  회차가 바뀌거나 계획이 닫히면 지우고, 푼 뒤 rearmMs가 지나면 지운다(그 가전의 끄기 do 단계가 열려 있는 동안은 두고). */
-  ends: Map<string, { cycle: number; seenAt: number; how: CycleEnd["via"]; at: number }>;
-  /** 끄기 do 단계의 보이게 해 달라는 부탁을 보낸 단계 세대(단계마다 한 번). deferred: 끄기 안내 때문에 시작을 미룬다고 기록했다. */
-  offAsked: number; deferred: boolean;
-  /** 판본이 맞는 폰이 없어 시작을 미룬다고 기록했다. phone: 폰이 필요한 계획(needsPhone, 시작할 때 정한다). 폰 명령 줄을 쓰는 동안 끄기 안내는 기다린다. */
+  /** 판본이 맞는 폰이 없어 시작을 미룬다고 기록했다. phone: 폰이 필요한 계획(needsPhone, 시작할 때 정한다). */
   phoneWait: boolean; phone: boolean;
   /** 이 단계에서 받은 다른 행동 알림 수와 마지막으로 부른 시각, 폰이 가까이 간 다른 자리(그 자리마다 한 번). */
   strays: number; strayAt: number; strayNear: string | null;
@@ -109,8 +100,8 @@ export const clsOf = (w: WorldView, id: string) => w.objects.find((o) => o.id ==
 
 /** 시간 값(TRACK_DEFAULTS 칸마다 받은 값 또는 기본값). */
 export interface TrackConfig {
-  repeatMs: number; visionMs: number; recheckMs: number; askMs: number; planGapMs: number; stallMs: number; stallMax: number; offHoldMs: number; strayGapMs: number; strayMax: number;
-  tellHoldMs: number; rearmMs: number; showAskMs: number;
+  repeatMs: number; visionMs: number; recheckMs: number; askMs: number; planGapMs: number; stallMs: number; stallMax: number; strayGapMs: number; strayMax: number;
+  tellHoldMs: number;
 }
 
 /** 실행 추적의 안쪽 공유 객체: 상태와 기록·실제 폰 길, 부분(ExecutionTracker가 단다). */
@@ -169,7 +160,6 @@ export class TrackCore {
   start!: Starter;
   steps!: Steps;
   approval!: Approvals;
-  safety!: SafetyTracker;
   answers!: Answers;
   coach!: Coach;
   contents!: ContentsHold;
@@ -223,7 +213,7 @@ export class TrackCore {
     });
   }
 
-  /** 손으로 다루는 가전 이름(묻는 글·끄기 안내): 같은 이름 찾기(src/layout/names.ts)로 그 가전, 없으면 단계 대상 자리. 둘 다 없으면 「가전」. */
+  /** 손으로 다루는 가전 이름(묻는 글): 같은 이름 찾기(src/layout/names.ts)로 그 가전, 없으면 단계 대상 자리. 둘 다 없으면 「가전」. */
   handLabel(deviceId: string, target: string | null = null): string {
     return this.nameOf(deviceId) ?? (target ? this.nameOf(target) : null) ?? DEVICE_UNKNOWN;
   }

@@ -12,8 +12,8 @@ const judging = (rows: readonly TraceRow[]) => rows.every(row => isJudge(row) &&
 const isResult = (row: TraceRow) =>
   row.kind === "EXECUTION" && row.name === "활동 종료" && row.state !== "pending" && !row.refs.step_id;
 
-// refs가 빈 관찰 줄(장면 해석·사용자 상태 변화·안전 상태)은 기록이 한 지켜보기 활동에 모은다.
-const WATCH_NAMES = new Set(["VLM 장면 해석", "사용자 상태 변화", "안전 상태"]);
+// refs가 빈 관찰 줄(장면 해석·사용자 상태 변화)은 기록이 한 지켜보기 활동에 모은다.
+const WATCH_NAMES = new Set(["VLM 장면 해석", "사용자 상태 변화"]);
 const WATCH_TITLE = "지켜보기";
 const isWatch = (row: TraceRow) => WATCH_NAMES.has(row.name) && Object.values(row.refs).every(value => value == null);
 

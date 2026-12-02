@@ -13,7 +13,7 @@ import { STALE_DEFAULT_MS } from "../check.js";
 import { OBJECT_NAME, PLACE_UNKNOWN, STATE_TEXT, onSurface } from "../../world/labels.js";
 import { ConditionWatch, TOP_CONFIRM, type Condition, type ConditionContext } from "../../world/index.js";
 import { FRESH_MS, NEAR_M } from "../../world/vocab.js";
-import { HUMAN_KINDS, selfStopWait, type AgentStep, type ToolResult } from "../../agent/index.js";
+import { HUMAN_KINDS, type AgentStep, type ToolResult } from "../../agent/index.js";
 import { clearsAway, followedId, sureValue, taskOf, type Placed } from "../tasks.js";
 import { CONTENTS_HOLD } from "./contents.js";
 import { doneId } from "../done-step.js";
@@ -248,8 +248,8 @@ export class Steps extends Part {
       target: human ? this.target(r, step, world) : null, speak: !r.quietOn,
       ...(human ? { kind: step.kind as PhoneStepKind } : {}), ...(step.look === "top" ? { view: "above" as const } : {}),
     };
-    // 알림 글은 판본이 맞는 폰이 없거나 끄기 안내가 명령 줄에 떠 있으면 보내지 않는다(폰 없이 도는 가전 계획, 명령 줄에는 하나만)
-    if (step.kind === "say" && (!this.core.start.phoneOk() || this.core.safety.shownOff())) return;
+    // 알림 글은 판본이 맞는 폰이 없으면 보내지 않는다(폰 없이 도는 가전 계획)
+    if (step.kind === "say" && !this.core.start.phoneOk()) return;
     this.core.robot.commands.show(r.sent);
   }
 
@@ -332,11 +332,8 @@ export class Steps extends Part {
       this.advance(r);
       return true;
     }
-    // 끄기 do 단계는 그 가전 추적이 풀려도(확인된 꺼짐) 끝난다. 저절로 꺼지는 가전의 꺼짐 기다리기는 그것으로만 넘긴다(끝 조건을 보지 않는다)
-    const self = selfStopWait(step, this.o.appliances.handDevices?.() ?? []) !== null;
     const nav=this.walk(r,step,world);
-    const completed = (!self && (r.watch ? r.watch.check(this.conditionView(world), this.context(r, world, nav?.within)) : step.kind === "device" && r.device === "done"))
-      || this.core.safety.offReleased(r, step);
+    const completed = r.watch ? r.watch.check(this.conditionView(world), this.context(r, world, nav?.within)) : step.kind === "device" && r.device === "done";
     const reached = completed && (!nav || nav.arrived);
     if (reached) {
       this.advance(r);
@@ -722,10 +719,7 @@ export class Steps extends Part {
     if (close) this.o.plans.close(r.plan.view.id, close, this.clock.now());
     // 폰으로 시킨 계획을 끝까지 마쳤으면 다음 타이머에 실제 폰 명령 줄에 완료 문장을 띄운다(phone-line.ts noticeTick)
     this.core.notice = state === "done" && close === "done" && r.phone ? { id: doneId(r.plan.view.id), text: SAY_TEXT.done(r.plan.view.goal), since: this.clock.now(), sent: false } : this.core.notice;
-    // 손으로 켠 위험 가전이 작동 끝남 확인 전에 닫혔다: 가전마다 끄기 안내 줄로 옮기고 차례로 띄운다(확인된 꺼짐으로만 하나씩 지운다)
-    this.core.safety.handOver(r);
     if (!replacing) this.core.adaptive.finishRun(r, close ?? "cancelled");
-    r.ends.clear();
     // 계획이 끝나면(새 계획으로 바뀐 것이 아니면) 사용자 위치를 확인하고 충전 자리로 돌아간다(dock.ts)
     this.core.dock.planClosed(r, close);
   }

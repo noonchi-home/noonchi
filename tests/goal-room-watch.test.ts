@@ -55,7 +55,7 @@ describe("집 안 관찰",()=>{
     try{
       for(const n of nodes)await n.prepare();
       for(const n of nodes)n.start();
-      await act.publish("/act/work",{active:false,activeAction:null,docking:false,emergency:false,goal:null,handling:null,requested:false,
+      await act.publish("/act/work",{active:false,activeAction:null,docking:false,goal:null,handling:null,requested:false,
         at_ms:Date.now(),mode:"noonchi",tasks:[],plan:null});
       await settle(bus,nodes);
       const now=Date.now(), facts:TriggerFacts={trail:[],read:()=>evidence(true,now),mealSeated:evidence(false,now),observes:()=>false,seesNobody:()=>false};
@@ -88,7 +88,7 @@ describe("집 안 관찰",()=>{
     tick(5000,false,4500);tick(5100,false,4500);
     expect(sent.filter(s=>s.op==="offer").map(s=>s.target_id)).toEqual(["entry","meal"]);
   });
-  it.each(["busy","request"] as const)("주방 입구에 도착한 뒤 그만·비상(%s)으로 멈추면 뒤에 찍힌 빈 사진으로 식탁 관찰 자리로 가지 않는다",why=>{
+  it.each(["busy","request"] as const)("주방 입구에 도착한 뒤 그만·다른 일(%s)로 멈추면 뒤에 찍힌 빈 사진으로 식탁 관찰 자리로 가지 않는다",why=>{
     const sent:GoalIntent[]=[], w=new RoomWatch(i=>{sent.push(i);},portals);
     const tick=(at:number,door:boolean,nobodyAfter:number|null)=>w.tick({now:at,rev:at,map,checking:null,personSeen:false,cupSeen:false,cupCarried:false,
       facts:{trail:[],read:()=>evidence(door,at),mealSeated:evidence(false,at),observes:()=>false,seesNobody:(id,after)=>id==="entry" && nobodyAfter!==null && nobodyAfter>after}});

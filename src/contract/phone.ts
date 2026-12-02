@@ -12,9 +12,9 @@ export interface PhoneTarget { id: string; label: string; ar: [number, number, n
 /** 사람 단계 종류: 가기·집기·놓기·그 자리에서 하는 일(따르기). */
 export type PhoneStepKind = "go" | "pick" | "place" | "do";
 
-/** 소리 등급: safety 끄기 안내·다시 켜짐 경고, question 승인·물음. 서버 글 틀이라 짧아 실제 폰은 자르거나 건너뛰지 않고 끝까지 읽는다.
+/** 소리 등급: question 승인·물음. 서버 글 틀이라 짧아 실제 폰은 자르거나 건너뛰지 않고 끝까지 읽는다.
  *  칸이 없으면 명령(command)·에이전트 답(reply)이고, 듣기 멈춤 시간이 모자라면 실제 폰이 줄이거나 건너뛴다(reply 먼저). */
-export type TalkGrade = "safety" | "question";
+export type TalkGrade = "question";
 
 /**
  * 서버 → 실제 폰: 지금 할 명령. 바뀔 때마다 통째로 보낸다. 같은 id·step이면 같은 명령이고 비전 상태만 바뀐 것이다.
@@ -60,7 +60,7 @@ export interface PhoneCommand {
   near_m?: number;
   /** above: 대상을 위에서 내려다보는 do 명령(「컵 안이 보이게 위에서 비춰 주세요」). 영상 모드는 폰을 대상 위로 옮긴다. */
   view?: "above";
-  /** 소리 등급(실행 추적이 붙인다, src/act/talk-grade.ts). 보통 명령이면 없다. */
+  /** 소리 등급(실행 추적이 붙인다, src/act/robot/phone.ts). 보통 명령이면 없다. */
   grade?: TalkGrade;
 }
 
@@ -80,7 +80,7 @@ export interface PhoneAnswer { type: "answer"; id: string; step: string; choice:
 /** 승인 답: 승인(기억, 같은 일은 다음부터 묻지 않음), 거절(이번만, 하지 않고 기억하지 않음). 위험 목록은 둘 다 이번만. src/agent/approval.ts가 기억한다. */
 export type ApprovalAnswer = "approve" | "reject";
 
-/** 승인을 기다리는 가전 명령(위험 목록)이나 외부 연락(AS센터 전화·보호자 연락). 폰은 위에 「deviceLabel: reason」(deviceLabel이 빈 글이면 reason만),
+/** 승인을 기다리는 가전 명령(위험 목록)이나 외부 연락(AS센터 전화). 폰은 위에 「deviceLabel: reason」(deviceLabel이 빈 글이면 reason만),
  *  아래에 답(choices: 승인·거절)마다 단추 하나를 두고 confirm(choice)로 답한다. */
 export interface PhonePending { token: string; deviceLabel: string; reason: string; choices: PhoneChoice[] }
 
@@ -97,7 +97,7 @@ export interface PhoneHello { type: "hello"; protocol: number }
 
 /** 서버 → 실제 폰: 말·승인의 답. text가 빈 글이면 보이지도 읽지도 않는다(명령의 답을 말로 한 때: 다음 명령이 따로 온다).
  *  pending은 에이전트 답에만 싣는 지금 승인 대기 목록이다. 없으면(명령의 답·승인·취소·오류) 실제 폰은 목록을 그대로 둔다. */
-export interface PhoneTalkReply { type: "reply"; text: string; pending?: PhonePending[]; grade?: "safety" }
+export interface PhoneTalkReply { type: "reply"; text: string; pending?: PhonePending[] }
 
 /** 서버가 실제 폰에 보내는 명령 메시지. */
 export type PhoneCommandMessage = PhoneCommand | PhoneCommandClear;

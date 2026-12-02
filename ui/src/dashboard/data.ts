@@ -30,8 +30,6 @@ export interface DashData {
   mode: "noonchi" | "coach" | null;
   /** 메시지 상자에 넣은 말의 수(말 줄 id의 차례). */
   says: number;
-  /** 지금 유효한 안전 알림 말(say safety)과 그 줄 id. 안전 아닌 말이나 빈 말이 오면 null. 메시지 상자는 그동안 한 줄을 늘 이 알림에 준다. */
-  safety: { id: string; text: string } | null;
   /** 메시지 상자 줄: 새로 온 생각 메시지(반성 메시지 포함)와 바뀐 말풍선 카드 말을 받은 차례로(시계가 다른 기기여도 차례가 맞다). 최근 THOUGHT_KEPT개. */
   talk: { id: string; text: string }[];
   /** 마지막으로 받은 미리 세운 목표(goal 메시지, src/act/track/goal.ts). 트윈 목표 고리·미리 그린 길과 시간 줄 반응 간격(사람이 떠난 때)이 쓴다. 받기 전이면 null. */
@@ -60,7 +58,7 @@ const PLANS_KEPT = 4;
 
 export const EMPTY_DASH: DashData = {
   traceEpoch: null, trace: [],
-  plan: null, eye: null, decision: null, thoughts: [], reflection: null, say: null, mode: null, says: 0, safety: null, talk: [], goal: null, habit: null, people: [], robots: [], personFed: false, plans: [], day: null, learning: false,
+  plan: null, eye: null, decision: null, thoughts: [], reflection: null, say: null, mode: null, says: 0, talk: [], goal: null, habit: null, people: [], robots: [], personFed: false, plans: [], day: null, learning: false,
 };
 
 /** 서버 시각순으로 최근 전이를 보존한다. 같은 시각의 다른 전이는 첫 수신 순서를 유지한다. */
@@ -151,14 +149,11 @@ export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData
     case "habit":
       return s.habit?.version === m.habit.version ? s : { ...s, habit: m.habit };
     case "say": {
-      const safe = !!m.safety && !!m.text;
-      if (m.text === s.say && safe === !!s.safety) return s;
+      if (m.text === s.say) return s;
       // 줄 id는 받은 말의 차례(같은 메시지 묶음을 다시 넣어도 같은 id라 메시지 상자가 굴러갈 줄을 가른다)
       const id = `say#${s.says}`;
-      const changed = m.text !== s.say;
-      const talk = changed && m.text ? addTalk(s.talk, [{ id, text: m.text }]) : s.talk;
-      const safety = safe ? (changed ? { id, text: m.text! } : s.safety ?? { id, text: m.text! }) : null;
-      return { ...s, say: m.text, safety, talk, says: changed && m.text ? s.says + 1 : s.says };
+      const talk = m.text ? addTalk(s.talk, [{ id, text: m.text }]) : s.talk;
+      return { ...s, say: m.text, talk, says: m.text ? s.says + 1 : s.says };
     }
     case "robot": {
       const robots = addTransition(s.robots, m, ROBOTS_KEPT, r => r.since_ms, (a, b) =>
@@ -224,9 +219,7 @@ export interface Talk {
 
 /** 메시지 상자: 다듬은 생각 메시지(반성 메시지 포함)와 말풍선 카드 말을 받은 차례로 섞은 최근 TALK_SHOWN줄. 줄이 없으면 null. */
 export function talkOf(s: DashData): Talk | null {
-  // 안전 알림이 유효한 동안 최신 줄은 늘 그 알림이고, 지난 줄은 그 밖의 가장 새 줄이다
-  const safety = s.safety;
-  const lines = safety ? [...s.talk.filter((l) => l.id !== safety.id).slice(-(TALK_SHOWN - 1)), safety] : s.talk.slice(-TALK_SHOWN);
+  const lines = s.talk.slice(-TALK_SHOWN);
   return lines.length ? { lines } : null;
 }
 

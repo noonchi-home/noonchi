@@ -579,22 +579,6 @@ describe("폰 판본(hello)과 옛 탭", () => {
     expect(box).toEqual([expect.objectContaining({ type: "status" }), { ...CMD, target: null, speak: false }, { type: "reply", text: "", pending: PENDING }]);
   });
 
-  it("reply(text)는 판본이 맞는 붙은 폰 모두에 pending 없는 reply를 보내고 옛 탭에는 보내지 않는다", async () => {
-    const { phone, base } = await protoSetup();
-    const url = `${base.replace(/^http/, "ws")}/phone/events`;
-    const boxes: Msg[][] = [[], []];
-    const ws = await Promise.all(boxes.map((box) => openPhone(url, { options: { origin: base }, setup: (s) => s.on("message", (d, bin) => { if (!bin) box.push(JSON.parse(String(d)) as Msg); }) })));
-    for (const s of ws) cleanups.push(() => s.close());
-    const old = await tab(base);
-    for (const end = Date.now() + 2000; !phone.ready() && Date.now() < end; ) await wait(20);
-    phone.reply("인덕션이 다시 켜졌어요. 꺼 주세요");
-    const said = (box: Msg[]) => box.filter((m) => m.type === "reply" && m.text !== "");
-    for (const end = Date.now() + 2000; boxes.some((b) => !said(b).length) && Date.now() < end; ) await wait(20);
-    for (const box of boxes) expect(said(box)).toEqual([{ type: "reply", text: "인덕션이 다시 켜졌어요. 꺼 주세요" }]);
-    await wait(100);
-    expect(old.box.filter((m) => m.type === "reply")).toEqual([]);
-  });
-
   it("말(say)의 at을 onAnswer에 넘긴다. at 칸이 없거나 모양이 틀리면 at 없이 넘긴다(옛 탭과 같다)", async () => {
     const { got, base } = await protoSetup();
     const ws = await openPhone(`${base.replace(/^http/, "ws")}/phone/events`, { options: { origin: base } });
@@ -787,12 +771,11 @@ describe("폰 대화·승인·초점", () => {
     expect((await plain).target).not.toHaveProperty("look");
   });
 
-  it("소리 등급(grade): 실행 추적이 붙인 등급을 그대로 보내고, 없는 명령에는 칸을 만들지 않는다. reply(text, \"safety\")는 safety를 싣는다", async () => {
+  it("소리 등급(grade): 실행 추적이 붙인 등급을 그대로 보내고, 없는 명령에는 칸을 만들지 않는다", async () => {
     const { phone, phoneBase } = await talkSetup();
     const first = await connect(phoneBase, 2);
     const base: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
     const cases: PlannedCommand[] = [
-      { ...base, step: "plan:pam-1:12", text: "인덕션을 꺼 주세요", grade: "safety" },
       { ...base, step: "plan:pam-1:7:hand", text: "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" },
       base,
     ];
@@ -801,12 +784,6 @@ describe("폰 대화·승인·초점", () => {
       phone.command(cmd);
       expect(await got, cmd.step).toEqual(cmd);
     }
-    let said = next(first.ws, (m) => m.type === "reply");
-    phone.reply("인덕션이 다시 켜졌어요. 꺼 주세요", "safety");
-    expect(await said).toEqual({ type: "reply", text: "인덕션이 다시 켜졌어요. 꺼 주세요", grade: "safety" });
-    said = next(first.ws, (m) => m.type === "reply");
-    phone.reply("네 알겠어요");
-    expect(await said).toEqual({ type: "reply", text: "네 알겠어요" });
   });
 
   it("실제 폰 위에는 명령만 보낸다: 판단·관찰 말풍선 글(brain_line)을 보내지 않는다", async () => {

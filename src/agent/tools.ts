@@ -271,15 +271,14 @@ export const TOOLS: ToolDef[] = [
     { open: z.boolean().describe("true = 물 틀기, false = 잠그기") }, (a) => ({ type: "valve", open: Boolean(a.open) })),
   {
     name: CALL_SERVICE, title: "외부 연락", agentOnly: true,
-    description: "밖으로 연락합니다. as_center: 가전이 고장 나 AS센터에 전화(상담·방문 예약)할 때. 고장 난 가전 device_id, 고장 설명 problem, 에러 코드 error_code만 넣습니다(person 없음). "
-      + "guardian: 사람 상태가 걱정돼 보호자에게 연락할 때. 사람 상태 요약 person만 넣습니다. 받는 이는 서버에 등록한 연락처로 정해지고, 등록이 없으면 연락하지 않습니다. "
+    description: "밖으로 연락합니다. as_center: 가전이 고장 나 AS센터에 전화(상담·방문 예약)할 때. 고장 난 가전 device_id, 고장 설명 problem, 에러 코드 error_code만 넣습니다. "
+      + "받는 이는 서버에 등록한 연락처로 정해지고, 등록이 없으면 연락하지 않습니다. "
       + "보낼 글은 사용자 승인 질문에 그대로 보이고, 부르면 늘 사용자 승인을 먼저 묻고, 승인해야 연락합니다.",
     schema: z.object({
-      kind: z.enum(SERVICE_KIND_IDS).describe("as_center AS센터 전화, guardian 보호자 연락"),
+      kind: z.enum(SERVICE_KIND_IDS).describe("as_center AS센터 전화"),
       device_id: deviceId.optional(),
       problem: z.string().max(80).optional().describe("고장 증상 한 문장(가전 이름 없이)"),
       error_code: z.string().max(20).optional().describe("가전 화면의 에러 코드(예: UE, OE)"),
-      person: z.string().max(80).optional().describe("사람 상태 요약 한 문장"),
     }),
     async run(backend, args) {
       if (!backend.service) return { ok: false, error: "외부 연락은 서버 안 에이전트만 할 수 있습니다." };

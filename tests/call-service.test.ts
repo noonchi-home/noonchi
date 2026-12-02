@@ -1,7 +1,7 @@
-// 외부 연락(전화 에이전트 자리): 에이전트 도구 call_service(AS센터 전화·보호자 연락)는 늘 실제 폰으로 승인을 먼저 묻고(답은 이번만),
+// 외부 연락(전화 에이전트 자리): 에이전트 도구 call_service(AS센터 전화)는 늘 실제 폰으로 승인을 먼저 묻고(답은 이번만),
 // 승인되면 외부 API 통로(src/infer/call-service.ts)로 CALL_SERVICE_URL에 JSON을 보낸다. 주소가 없으면 부르지 않고 「전화 서비스가 아직 연결되지 않았어요.」.
 // 받는 이는 서버에 등록한 연락처(runtime/homes/<집>/contacts.json)뿐이다. 등록이 없으면 묻지도 보내지도 않는다. 모델은 받는 이를 정하지 못한다.
-// 보내는 칸은 승인 질문에 보이는 칸뿐이다(AS센터: 가전·고장 설명·에러 코드, 보호자: 사람 상태). 대시보드로 가는 사본은 KEEP_HEARD_TEXT가 꺼져 있으면 그 내용을 가린다.
+// 보내는 칸은 승인 질문에 보이는 칸뿐이다(가전·고장 설명·에러 코드). 대시보드로 가는 사본은 KEEP_HEARD_TEXT가 꺼져 있으면 그 내용을 가린다.
 // 접수했는지 모르는 실패(답 없음·연결 끊김)는 확인 불가이고, 접수가 확인될 때까지 같은 내용을 다시 승인하면 같은 id로 보낸다(집마다 파일에 남는다).
 // 결과(보냄·거절·연결 없음·실패·확인 불가)는 onService로 알린다(서버가 기록 DB·말풍선 카드에 남긴다, tests/call-service-home.test.ts).
 // 모델 자리는 가짜 OpenAI 호환 서버, 전화 서비스 자리는 가짜 HTTP 서버(tests/helpers/call-service.ts)다.
@@ -23,19 +23,19 @@ import { startFakeLlm, toolOutputs, type FakeLlm } from "./helpers/llm.js";
 
 const BOTH = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
 const AS = { name: "LG전자 서비스센터", phone: "1544-7777" };
-const DAUGHTER = { name: "딸", phone: "010-1234-5678" };
-const CONTACTS: ServiceContacts = { as_center: AS, guardian: DAUGHTER };
+const CONTACTS: ServiceContacts = { as_center: AS };
 const WASHER_CALL: ServiceCall = {
-  kind: "as_center", to: AS, device: { id: "washer_1", label: "세탁기", kind: "washer" }, problem: "탈수할 때 멈춤", errorCode: "UE", person: null,
+  kind: "as_center", to: AS, device: { id: "washer_1", label: "세탁기", kind: "washer" }, problem: "탈수할 때 멈춤", errorCode: "UE",
 };
+const DOOR_CALL: ServiceCall = { ...WASHER_CALL, problem: "문이 안 열림", errorCode: null };
 const META = { id: "c1", approvedAt: "2026-11-17T01:00:00.000Z" };
-/** 대시보드로 가는 사본에 나오면 안 되는 내용(받는 이·고장 설명·에러 코드·사람 상태). 번호는 통째로, 에러 코드는 낱말로만 본다
+/** 대시보드로 가는 사본에 나오면 안 되는 내용(받는 이·고장 설명·에러 코드). 번호는 통째로, 에러 코드는 낱말로만 본다
  *  (기록 시각 1794859871544·uuid의 「-4010-」 같은 숫자 칸에 맞지 않게). */
-const SECRET = /탈수|(?<![A-Za-z0-9])UE(?![A-Za-z0-9])|LG전자|1544-7777|딸|010-1234-5678|넘어진/;
+const SECRET = /탈수|문이 안 열림|(?<![A-Za-z0-9])UE(?![A-Za-z0-9])|LG전자|1544-7777/;
 
 describe("가림 확인 글(SECRET)", () => {
   it("가릴 내용에는 맞고, 기록 시각·uuid·숫자 칸에는 맞지 않는다", () => {
-    for (const leak of ["탈수할 때 멈춤", '"error_code":"UE"', "에러 UE.", "LG전자 서비스센터", "1544-7777", "딸에게", "010-1234-5678", "넘어진 뒤"]) expect(leak, leak).toMatch(SECRET);
+    for (const leak of ["탈수할 때 멈춤", "문이 안 열림", '"error_code":"UE"', "에러 UE.", "LG전자 서비스센터", "1544-7777"]) expect(leak, leak).toMatch(SECRET);
     for (const fine of ['{"at_ms":1794859871544}', '"id":"6f1c2a9e-3b7d-4010-9a52-0d8e4f7b21c3"', '"at":"2026-11-17T10:15:44.010Z"', "QUEUE", "true"]) expect(fine, fine).not.toMatch(SECRET);
   });
 });
@@ -57,7 +57,7 @@ describe("외부 연락 통로(src/infer/call-service.ts)", () => {
         method: "POST", path: "/calls", contentType: "application/json",
         body: {
           version: 1, id: "c1", kind: "as_center", to: { name: "LG전자 서비스센터", phone: "1544-7777" }, home: { id: "oneroom", name: "원룸" },
-          device: { id: "washer_1", label: "세탁기", kind: "washer" }, problem: "탈수할 때 멈춤", error_code: "UE", person: null, approved_at: "2026-11-17T01:00:00.000Z",
+          device: { id: "washer_1", label: "세탁기", kind: "washer" }, problem: "탈수할 때 멈춤", error_code: "UE", approved_at: "2026-11-17T01:00:00.000Z",
         },
       }]);
       fake.status = 503;
@@ -79,19 +79,17 @@ describe("외부 연락 통로(src/infer/call-service.ts)", () => {
     expect(gone).not.toHaveProperty("unknown");
   });
 
-  it("docs/reference.md 「외부 연락」 예시: 등록부와, 서버가 보내는 본문과 칸·값 모양이 같은 요청 둘(전화 서비스가 그대로 받아 구현한다)", () => {
+  it("docs/reference.md 「외부 연락」 예시: 등록부와, 서버가 보내는 본문과 칸·값 모양이 같은 요청(전화 서비스가 그대로 받아 구현한다)", () => {
     const md = readFileSync(new URL("../docs/reference.md", import.meta.url), "utf8");
     const section = md.slice(md.indexOf("### External contact service"));
-    const blocks = [...section.matchAll(/```json\r?\n([\s\S]*?)```/g)].slice(0, 3).map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
-    expect(blocks).toHaveLength(3);
+    const blocks = [...section.matchAll(/```json\r?\n([\s\S]*?)```/g)].slice(0, 2).map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
+    expect(blocks).toHaveLength(2);
     const shape = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === null ? "null" : typeof x === "object" ? Object.keys(x as object).sort() : typeof x]));
-    expect(Object.keys(blocks[0]!).sort()).toEqual(["as_center", "guardian"]);
+    expect(Object.keys(blocks[0]!).sort()).toEqual(["as_center"]);
     expect(loadContacts(writeTemp(JSON.stringify(blocks[0])))).toEqual({ contacts: blocks[0] });
     const asCenter = callServiceBody(WASHER_CALL, META, { id: "oneroom", name: "원룸" });
     expect(shape(blocks[1]!)).toEqual(shape(asCenter as unknown as Record<string, unknown>));
-    const guardian = callServiceBody({ kind: "guardian", to: DAUGHTER, device: null, problem: null, errorCode: null, person: "넘어진 뒤 일어나지 못함" }, META, { id: "oneroom", name: "원룸" });
-    expect(shape(blocks[2]!)).toEqual(shape(guardian as unknown as Record<string, unknown>));
-    expect([blocks[1]!.kind, blocks[2]!.kind]).toEqual(["as_center", "guardian"]);
+    expect(blocks[1]!.kind).toBe("as_center");
   });
 });
 
@@ -108,22 +106,22 @@ describe("받는 이 등록부(runtime/homes/<집>/contacts.json)", () => {
     expect(contactsPath("rt", "oneroom")).toBe(join("rt", "homes", "oneroom", "contacts.json"));
     expect(loadContacts(join(mkdtempSync(join(tmpdir(), "svc-none-")), "contacts.json"))).toEqual({ contacts: {} });
     expect(loadContacts(writeTemp(JSON.stringify(CONTACTS)))).toEqual({ contacts: CONTACTS });
-    expect(loadContacts(writeTemp(JSON.stringify({ guardian: { name: "딸" } })))).toEqual({ contacts: { guardian: { name: "딸", phone: null } } });
-    const broken = loadContacts(writeTemp("{ 딸"));
+    expect(loadContacts(writeTemp(JSON.stringify({ as_center: { name: "LG전자 서비스센터" } })))).toEqual({ contacts: { as_center: { name: "LG전자 서비스센터", phone: null } } });
+    const broken = loadContacts(writeTemp("{ LG"));
     expect(broken.contacts).toEqual({});
     expect(broken.warning).toMatch(/contacts\.json/);
-    const wrong = loadContacts(writeTemp(JSON.stringify({ as_center: { name: "" }, guardian: { name: "딸", phone: "전화해" } })));
+    const wrong = loadContacts(writeTemp(JSON.stringify({ as_center: { name: "LG전자 서비스센터", phone: "전화해" } })));
     expect(wrong.contacts).toEqual({});
-    expect(wrong.warning).toMatch(/as_center.*guardian/);
+    expect(wrong.warning).toMatch(/as_center/);
   });
 });
 
 describe("기록 DB service 줄(serviceRecord): 들은 말·개인정보 가림", () => {
-  const result: ServiceResult = { id: "c1", call: { ...WASHER_CALL, kind: "guardian", device: null, person: "거실에서 넘어짐", problem: null, errorCode: null, to: DAUGHTER }, outcome: "refused", atMs: 1 };
-  it("KEEP_HEARD_TEXT가 꺼져 있으면(기본) 받는 이·고장 설명·에러 코드·사람 상태를 남기지 않는다. 거절도 같다", () => {
+  const result: ServiceResult = { id: "c1", call: DOOR_CALL, outcome: "refused", atMs: 1 };
+  it("KEEP_HEARD_TEXT가 꺼져 있으면(기본) 받는 이·고장 설명·에러 코드를 남기지 않는다. 거절도 같다", () => {
     const r = serviceRecord(result, false);
-    expect(r).toEqual({ text: "보호자 연락 · 거절", data: { id: "c1", kind: "guardian", outcome: "refused", device: null, detail: HEARD_MARK } });
-    expect(JSON.stringify(r)).not.toMatch(/딸|010-1234-5678|넘어짐/);
+    expect(r).toEqual({ text: "세탁기 AS센터 전화 · 거절", subject: "washer_1", data: { id: "c1", kind: "as_center", outcome: "refused", device: WASHER_CALL.device, detail: HEARD_MARK } });
+    expect(JSON.stringify(r)).not.toMatch(SECRET);
     const washer = serviceRecord({ id: "c2", call: WASHER_CALL, outcome: "failed", atMs: 1, error: "전화 서비스 HTTP 500" }, false);
     expect(washer).toEqual({
       text: "세탁기 AS센터 전화 · 실패", subject: "washer_1",
@@ -132,12 +130,12 @@ describe("기록 DB service 줄(serviceRecord): 들은 말·개인정보 가림"
     expect(JSON.stringify(washer)).not.toMatch(SECRET);
   });
   it("KEEP_HEARD_TEXT=1이면 그대로 남긴다", () => {
-    expect(serviceRecord(result, true).data).toEqual({ id: "c1", kind: "guardian", outcome: "refused", device: null, to: DAUGHTER, problem: null, error_code: null, person: "거실에서 넘어짐" });
+    expect(serviceRecord(result, true).data).toEqual({ id: "c1", kind: "as_center", outcome: "refused", device: WASHER_CALL.device, to: AS, problem: "문이 안 열림", error_code: null });
   });
 });
 
 describe("다시 보내기 기억(runtime/homes/<집>/service-retry.json)", () => {
-  it("확인 불가인 연락은 접수가 확인될 때까지 같은 내용이면 같은 id. 내용(고장 설명·에러 코드·사람 상태·받는 이)이 다르면 다른 연락이다. 파일에 남아 다시 띄워도 같고, 내용 글은 파일에 쓰지 않는다. 30분이 지나면 잊는다", () => {
+  it("확인 불가인 연락은 접수가 확인될 때까지 같은 내용이면 같은 id. 내용(고장 설명·에러 코드·받는 이)이 다르면 다른 연락이다. 파일에 남아 다시 띄워도 같고, 내용 글은 파일에 쓰지 않는다. 30분이 지나면 잊는다", () => {
     let now = 1_000;
     const path = serviceRetryPath(mkdtempSync(join(tmpdir(), "svc-retry-")), "oneroom");
     expect(path).toMatch(/homes[\\/]oneroom[\\/]service-retry\.json$/);
@@ -147,29 +145,28 @@ describe("다시 보내기 기억(runtime/homes/<집>/service-retry.json)", () =
     expect(a.idFor(WASHER_CALL)).toBe("c1");
     expect(a.idFor({ ...WASHER_CALL, problem: "문이 안 열림" })).toBeNull();
     expect(a.idFor({ ...WASHER_CALL, errorCode: "OE" })).toBeNull();
-    const fall = { kind: "guardian", to: DAUGHTER, device: null, problem: null, errorCode: null, person: "거실에서 넘어짐" } as const;
-    a.unsure(fall, "g1");
-    expect(a.idFor({ ...fall, person: "약을 먹지 않음" })).toBeNull();
+    const door = DOOR_CALL;
+    a.unsure(door, "g1");
+    expect(a.idFor({ ...door, to: { name: "다른 서비스센터", phone: "1588-0000" } })).toBeNull();
     expect(readFileSync(path, "utf8")).not.toMatch(SECRET);
     const b = new ServiceRetryStore(path, () => now);
-    expect([b.idFor(WASHER_CALL), b.idFor(fall)]).toEqual(["c1", "g1"]);
+    expect([b.idFor(WASHER_CALL), b.idFor(door)]).toEqual(["c1", "g1"]);
     b.settled(WASHER_CALL);
     expect(new ServiceRetryStore(path, () => now).idFor(WASHER_CALL)).toBeNull();
     now += SERVICE_RETRY_MS + 1;
-    expect(new ServiceRetryStore(path, () => now).idFor(fall)).toBeNull();
+    expect(new ServiceRetryStore(path, () => now).idFor(door)).toBeNull();
   });
 
   it("같은 집 파일을 쓰는 저장소가 둘이어도(집을 A→B→A로 바꿈) 서로의 기억을 덮어쓰거나 지우지 않는다: 쓸 때마다 파일을 다시 읽는다", () => {
     const path = serviceRetryPath(mkdtempSync(join(tmpdir(), "svc-retry-two-")), "oneroom");
     const old = new ServiceRetryStore(path);
     const fresh = new ServiceRetryStore(path);
-    const fall = { kind: "guardian", to: DAUGHTER, device: null, problem: null, errorCode: null, person: "거실에서 넘어짐" } as const;
     old.unsure(WASHER_CALL, "c1");
-    fresh.unsure(fall, "g1");
-    expect([old.idFor(fall), fresh.idFor(WASHER_CALL)]).toEqual(["g1", "c1"]);
+    fresh.unsure(DOOR_CALL, "g1");
+    expect([old.idFor(DOOR_CALL), fresh.idFor(WASHER_CALL)]).toEqual(["g1", "c1"]);
     old.settled(WASHER_CALL);
-    expect(fresh.idFor(fall)).toBe("g1");
-    expect(new ServiceRetryStore(path).idFor(fall)).toBe("g1");
+    expect(fresh.idFor(DOOR_CALL)).toBe("g1");
+    expect(new ServiceRetryStore(path).idFor(DOOR_CALL)).toBe("g1");
     expect(new ServiceRetryStore(path).idFor(WASHER_CALL)).toBeNull();
   });
 
@@ -189,7 +186,7 @@ describe("다시 보내기 기억(runtime/homes/<집>/service-retry.json)", () =
 });
 
 describe("승인 정책: 외부 연락 대기", () => {
-  it("외부 연락은 늘 묻고 승인을 기억하지 않는다. 대기는 가전 승인과 같은 시간 제한(5분)이고 실제 폰에서 가린 동안(pause)은 멈춘다", () => {
+  it("외부 연락은 늘 묻고 승인을 기억하지 않는다. 대기는 가전 승인과 같은 시간 제한(5분)이다", () => {
     let now = 0;
     const path = join(mkdtempSync(join(tmpdir(), "svc-ap-")), "approvals.json");
     const approvals = new ApprovalStore(path, () => "t");
@@ -198,16 +195,14 @@ describe("승인 정책: 외부 연락 대기", () => {
     expect(a.reason).toBe("탈수할 때 멈춤 · 에러 UE. LG전자 서비스센터에 전화할까요?");
     expect(policy.services().map((p) => p.token)).toEqual([a.token]);
     expect(policy.pending()).toEqual([]);
-    policy.pause(true);
-    now += 10 * 60_000;
-    policy.pause(false);
+    now += 5 * 60_000 - 1;
     expect(policy.services()).toHaveLength(1);
-    now += 5 * 60_000;
+    now += 2;
     expect(policy.services()).toEqual([]);
     expect(policy.takeService(a.token)).toBeUndefined();
-    const b = policy.askService({ kind: "guardian", to: DAUGHTER, device: null, problem: null, errorCode: null, person: "넘어짐." });
-    expect(b.reason).toBe("넘어짐. 딸에게 연락할까요?");
-    expect(policy.takeService(b.token)?.call.kind).toBe("guardian");
+    const b = policy.askService(DOOR_CALL);
+    expect(b.reason).toBe("문이 안 열림. LG전자 서비스센터에 전화할까요?");
+    expect(policy.takeService(b.token)?.call.kind).toBe("as_center");
     expect(policy.takeService(b.token)).toBeUndefined();
     expect(approvals.memory()).toEqual({ always: {} });
   });
@@ -225,19 +220,12 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
         [["call_service", { kind: "as_center", device_id: "washer_1", problem: "문이 안 열림", reason: "세탁기 문 고장으로 AS센터 전화를 부탁해서" }]],
         "AS센터에 전화할지 폰에서 골라 주세요.",
       ],
-      "보호자에게 연락해 줘": [
-        [["call_service", { kind: "guardian", person: "거실에서 넘어진 뒤 일어나지 못함", reason: "보호자 연락을 부탁해서" }]],
-        "보호자에게 연락할지 폰에서 골라 주세요.",
-      ],
-      "옆집 아저씨한테 연락해 줘": [
-        [["call_service", { kind: "guardian", to: "옆집 아저씨 010-9999-9999", person: "도움이 필요함", reason: "연락을 부탁해서" }]],
-        "연락할지 폰에서 골라 주세요.",
+      "옆집 아저씨 번호로 AS 불러 줘": [
+        [["call_service", { kind: "as_center", to: "옆집 아저씨 010-9999-9999", device_id: "washer_1", problem: "문이 안 열림", person: "엄마가 어지러워함", reason: "AS센터 전화를 부탁해서" }]],
+        "AS센터에 전화할지 폰에서 골라 주세요.",
       ],
       "AS센터에 전화해 줘": [[["call_service", { kind: "as_center", reason: "AS센터 전화를 부탁해서" }]], "어느 가전이 고장 났나요?"],
-      "보호자 불러 줘": [[["call_service", { kind: "guardian", reason: "보호자 연락을 부탁해서" }]], "어떤 상황인지 알려 주세요."],
       "인덕션 AS 불러 줘": [[["call_service", { kind: "as_center", problem: "인덕션이 꺼져 있어요. 전원 버튼을 눌러 주세요", reason: "AS센터 전화를 부탁해서" }]], "확인했어요."],
-      "세탁기 AS에 엄마 상태도 알려 줘": [[["call_service", { kind: "as_center", device_id: "washer_1", problem: "탈수할 때 멈춤", person: "엄마가 어지러워함", reason: "AS센터 전화를 부탁해서" }]], "확인했어요."],
-      "보호자에게 세탁기 고장도 알려 줘": [[["call_service", { kind: "guardian", person: "도움이 필요함", device_id: "washer_1", problem: "탈수할 때 멈춤", error_code: "UE", reason: "보호자 연락을 부탁해서" }]], "확인했어요."],
       "전자레인지가 안 돼서 AS 불러 줘": [
         [["call_service", { kind: "as_center", device_id: "microwave_1", problem: "데워지지 않음", reason: "전자레인지 고장으로 AS센터 전화를 부탁해서" }]],
         "전자레인지 AS센터에 전화할지 골라 주세요.",
@@ -292,7 +280,7 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
       expect(c).toMatchObject({ ok: true, reply: "AS센터에 전화를 요청했어요.", action: { tool: "call_service", ok: true } });
       expect(fake.requests).toHaveLength(1);
       expect(fake.requests[0]!.body).toMatchObject({
-        kind: "as_center", to: AS, device: { id: "washer_1", label: "세탁기", kind: "washer" }, problem: "탈수할 때 멈춤", error_code: "UE", person: null, home: null,
+        kind: "as_center", to: AS, device: { id: "washer_1", label: "세탁기", kind: "washer" }, problem: "탈수할 때 멈춤", error_code: "UE", home: null,
       });
       expect(results).toEqual([expect.objectContaining({ outcome: "sent", id: fake.requests[0]!.body.id, call: expect.objectContaining({ kind: "as_center" }) })]);
       expect(agent.pending("phone")).toEqual([]);
@@ -310,8 +298,8 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
     const r = await hidden.agent.chat("phone", "세탁기 AS 불러 줘", { heard: true });
     expect(r.pendingConfirmations[0]!.reason).toBe("탈수할 때 멈춤 · 에러 UE. LG전자 서비스센터에 전화할까요?");
     await hidden.agent.confirm(r.pendingConfirmations[0]!.token, "approve");
-    const g = await hidden.agent.chat("s", "보호자에게 연락해 줘");
-    expect(g.pendingConfirmations[0]!.reason).toContain("딸에게");
+    const g = await hidden.agent.chat("s", "세탁기 문이 안 열려 AS 불러 줘");
+    expect(g.pendingConfirmations[0]!.reason).toContain("문이 안 열림");
     await hidden.agent.chat("s", "응");
     expect(hidden.events.map((e) => e.event)).toEqual(expect.arrayContaining(["action", "pending", "reply", "confirmed"]));
     expect(JSON.stringify(hidden.events)).not.toMatch(SECRET);
@@ -320,46 +308,35 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
     expect(JSON.stringify(shown.events)).toMatch(/탈수할 때 멈춤 · 에러 UE\. LG전자 서비스센터에 전화할까요\?/);
   });
 
-  it("받는 이는 모델이 정하지 못한다: 모델이 다른 받는 이를 넣어도 등록한 보호자에게만 묻고 보낸다", async () => {
+  it("받는 이와 보낼 칸은 모델이 늘리지 못한다: 모델이 받는 이(to)·사람 상태(person)를 넣어도 버리고 등록한 AS센터에 승인 질문에 보인 칸만 보낸다", async () => {
     const fake = await startFakeCallService();
     try {
       const { agent } = serviceAgent(client(fake.url));
-      const r = await agent.chat("phone", "옆집 아저씨한테 연락해 줘", { heard: true });
-      expect(r.pendingConfirmations).toEqual([expect.objectContaining({ deviceLabel: "", reason: "도움이 필요함. 딸에게 연락할까요?" })]);
+      const r = await agent.chat("phone", "옆집 아저씨 번호로 AS 불러 줘", { heard: true });
+      expect(r.pendingConfirmations).toEqual([expect.objectContaining({ deviceLabel: "세탁기", reason: "문이 안 열림. LG전자 서비스센터에 전화할까요?" })]);
       await agent.confirm(r.pendingConfirmations[0]!.token, "approve");
-      expect(fake.requests[0]!.body.to).toEqual(DAUGHTER);
-      expect(JSON.stringify(fake.requests[0]!.body)).not.toContain("옆집");
+      expect(fake.requests[0]!.body.to).toEqual(AS);
+      expect(fake.requests[0]!.body).not.toHaveProperty("person");
+      expect(JSON.stringify(fake.requests[0]!.body)).not.toMatch(/옆집|010-9999|어지러워/);
     } finally {
       await fake.close();
     }
   });
 
-  it("그 종류의 받는 이가 등록되지 않았으면 묻지도 보내지도 않고 실제 폰 답이 「보호자 연락처가 등록되지 않았어요.」다", async () => {
+  it("받는 이가 등록되지 않았으면 묻지도 보내지도 않고 실제 폰 답이 「AS센터 연락처가 등록되지 않았어요.」다", async () => {
     const fake = await startFakeCallService();
     try {
-      const { agent, results } = serviceAgent(client(fake.url), { contacts: { as_center: AS } });
+      const { agent, results } = serviceAgent(client(fake.url), { contacts: {} });
       const bodies = sentFrom();
-      const r = await agent.chat("phone", "보호자에게 연락해 줘", { heard: true });
+      const r = await agent.chat("phone", "세탁기 AS 불러 줘", { heard: true });
       expect(r.pendingConfirmations).toEqual([]);
-      expect(r.reply).toBe("보호자 연락처가 등록되지 않았어요.");
-      expect(toolOutputs(bodies()[1])[0]).toMatchObject({ ok: false, error: "보호자 연락처가 등록되지 않았어요." });
-      const none = serviceAgent(client(fake.url), { contacts: {} });
-      expect((await none.agent.chat("phone", "세탁기 AS 불러 줘", { heard: true })).reply).toBe("AS센터 연락처가 등록되지 않았어요.");
+      expect(r.reply).toBe("AS센터 연락처가 등록되지 않았어요.");
+      expect(toolOutputs(bodies()[1])[0]).toMatchObject({ ok: false, error: "AS센터 연락처가 등록되지 않았어요." });
       expect(fake.requests).toEqual([]);
       expect(results).toEqual([]);
     } finally {
       await fake.close();
     }
-  });
-
-  it("승인 질문에 보이지 않는 칸은 보내지 않는다: AS센터 전화에 사람 상태, 보호자 연락에 가전·고장 설명·에러 코드를 넣으면 묻지 않고 모델에게 까닭을 돌려준다", async () => {
-    const { agent, results } = serviceAgent(null);
-    for (const [said, why] of [["세탁기 AS에 엄마 상태도 알려 줘", /AS센터 전화에는 person/], ["보호자에게 세탁기 고장도 알려 줘", /보호자 연락에는 person만/]] as const) {
-      const r = await agent.chat("phone", said, { heard: true });
-      expect(r.pendingConfirmations, said).toEqual([]);
-      expect(r.actions[0], said).toMatchObject({ tool: "call_service", ok: false, error: expect.stringMatching(why) });
-    }
-    expect(results).toEqual([]);
   });
 
   it("거절·취소면 보내지 않는다: 「AS센터 전화는 하지 않을게요.」, 결과는 거절", async () => {
@@ -449,12 +426,12 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
       const path = serviceRetryPath(mkdtempSync(join(tmpdir(), "svc-restart-")), "oneroom");
       const first = serviceAgent(client(fake.url, 400), { retries: new ServiceRetryStore(path) });
       fake.answer = "hang";
-      const r1 = await first.agent.chat("phone", "보호자에게 연락해 줘", { heard: true });
-      expect((await first.agent.confirm(r1.pendingConfirmations[0]!.token, "approve")).reply).toBe("보호자 연락 요청이 접수됐는지 확인하지 못했어요.");
+      const r1 = await first.agent.chat("phone", "세탁기 문이 안 열려 AS 불러 줘", { heard: true });
+      expect((await first.agent.confirm(r1.pendingConfirmations[0]!.token, "approve")).reply).toBe("AS센터 전화 요청이 접수됐는지 확인하지 못했어요.");
       expect(existsSync(path)).toBe(true);
       fake.answer = "reply";
       const again = serviceAgent(client(fake.url), { retries: new ServiceRetryStore(path) });
-      const r2 = await again.agent.chat("phone", "보호자에게 연락해 줘", { heard: true });
+      const r2 = await again.agent.chat("phone", "세탁기 문이 안 열려 AS 불러 줘", { heard: true });
       expect((await again.agent.confirm(r2.pendingConfirmations[0]!.token, "approve")).ok).toBe(true);
       expect(fake.requests[1]!.body.id).toBe(fake.requests[0]!.body.id);
     } finally {
@@ -468,21 +445,20 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
     try {
       fake.answer = "hang";
       const first = serviceAgent(client(fake.url, 60_000), { retries: new ServiceRetryStore(path) });
-      const r1 = await first.agent.chat("phone", "보호자에게 연락해 줘", { heard: true });
+      const r1 = await first.agent.chat("phone", "세탁기 문이 안 열려 AS 불러 줘", { heard: true });
       const waiting = first.agent.confirm(r1.pendingConfirmations[0]!.token, "approve");
       for (const end = Date.now() + 5000; fake.requests.length === 0 && Date.now() < end; await new Promise((r) => setTimeout(r, 20)));
       expect(fake.requests).toHaveLength(1);
       // 답을 기다리는 동안(서버가 여기서 꺼지면 다시 띄운 서버가 읽을) 집 파일에 이미 그 id가 있다
       const id = fake.requests[0]!.body.id as string;
-      const fall = { kind: "guardian", to: DAUGHTER, device: null, problem: null, errorCode: null, person: "거실에서 넘어진 뒤 일어나지 못함" } as const;
-      expect(new ServiceRetryStore(path).idFor(fall)).toBe(id);
+      expect(new ServiceRetryStore(path).idFor(DOOR_CALL)).toBe(id);
       await fake.close();
       expect((await waiting).ok).toBe(false);
       // 다시 띄운 에이전트(새 저장소)는 같은 내용을 그 id로 보낸다
       const back = await startFakeCallService();
       try {
         const again = serviceAgent(client(back.url), { retries: new ServiceRetryStore(path) });
-        const r2 = await again.agent.chat("phone", "보호자에게 연락해 줘", { heard: true });
+        const r2 = await again.agent.chat("phone", "세탁기 문이 안 열려 AS 불러 줘", { heard: true });
         expect((await again.agent.confirm(r2.pendingConfirmations[0]!.token, "approve")).ok).toBe(true);
         expect(back.requests[0]!.body.id).toBe(id);
       } finally {
@@ -721,7 +697,7 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
       const { agent, results } = serviceAgent(client(fake.url, 60_000));
       const a = (await agent.chat("s1", "세탁기 AS 불러 줘")).pendingConfirmations[0]!.token;
       const b = (await agent.chat("s2", "세탁기 AS 불러 줘")).pendingConfirmations[0]!.token;
-      const c = (await agent.chat("s3", "보호자에게 연락해 줘")).pendingConfirmations[0]!.token;
+      const c = (await agent.chat("s3", "세탁기 문이 안 열려 AS 불러 줘")).pendingConfirmations[0]!.token;
       const sending = agent.confirm(a, "approve");
       const queued = agent.confirm(b, "approve");
       for (const end = Date.now() + 5000; fake.requests.length === 0 && Date.now() < end; await new Promise((r) => setTimeout(r, 20)));
@@ -733,7 +709,7 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
       await fake.close();
       expect((await sending).reply).toBe("AS센터 전화 요청이 접수됐는지 확인하지 못했어요.");
       await closing;
-      expect(await agent.confirm(c, "approve")).toMatchObject({ ok: false, reply: "보호자 연락을 취소했어요." });
+      expect(await agent.confirm(c, "approve")).toMatchObject({ ok: false, reply: "AS센터 전화를 취소했어요." });
       expect(fake.requests).toHaveLength(1);
       expect(results.map((r) => r.outcome).sort()).toEqual(["cancelled", "cancelled", "unknown"]);
     } finally {
@@ -741,23 +717,23 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
     }
   });
 
-  it("보호자 연락: 실제 폰에 사람 상태와 받는 이(「거실에서 넘어진 뒤 일어나지 못함. 딸에게 연락할까요?」). 들은 말 승인(answerToken)으로 보낸다", async () => {
+  it("에러 코드 없는 AS센터 전화: 실제 폰에 고장 설명과 받는 이(「문이 안 열림. LG전자 서비스센터에 전화할까요?」). 들은 말 승인(answerToken)으로 보낸다", async () => {
     const fake = await startFakeCallService();
     try {
       const { agent, results } = serviceAgent(client(fake.url));
-      const r = await agent.chat("phone", "보호자에게 연락해 줘", { heard: true });
-      expect(r.pendingConfirmations).toEqual([expect.objectContaining({ deviceId: "", deviceLabel: "", reason: "거실에서 넘어진 뒤 일어나지 못함. 딸에게 연락할까요?", service: "guardian", choices: BOTH })]);
-      expect(await agent.answerToken(r.pendingConfirmations[0]!.token, "approve")).toEqual({ ok: true, reply: "보호자에게 연락을 요청했어요." });
-      expect(fake.requests[0]!.body).toMatchObject({ kind: "guardian", to: DAUGHTER, device: null, problem: null, error_code: null, person: "거실에서 넘어진 뒤 일어나지 못함" });
+      const r = await agent.chat("phone", "세탁기 문이 안 열려 AS 불러 줘", { heard: true });
+      expect(r.pendingConfirmations).toEqual([expect.objectContaining({ deviceId: "", deviceLabel: "세탁기", reason: "문이 안 열림. LG전자 서비스센터에 전화할까요?", service: "as_center", choices: BOTH })]);
+      expect(await agent.answerToken(r.pendingConfirmations[0]!.token, "approve")).toEqual({ ok: true, reply: "AS센터에 전화를 요청했어요." });
+      expect(fake.requests[0]!.body).toMatchObject({ kind: "as_center", to: AS, device: WASHER_CALL.device, problem: "문이 안 열림", error_code: null });
       expect(results.map((x) => x.outcome)).toEqual(["sent"]);
     } finally {
       await fake.close();
     }
   });
 
-  it("가전도 고장 설명도 없는 AS센터 전화, 사람 상태가 없는 보호자 연락, 위험 가전 이름이 든 글은 묻지 않고 모델에게 까닭을 돌려준다", async () => {
+  it("가전도 고장 설명도 없는 AS센터 전화, 위험 가전 이름이 든 글은 묻지 않고 모델에게 까닭을 돌려준다", async () => {
     const { agent, results } = serviceAgent(null);
-    for (const [said, why] of [["AS센터에 전화해 줘", /device_id|problem/], ["보호자 불러 줘", /person/], ["인덕션 AS 불러 줘", /위험 가전 이름/]] as const) {
+    for (const [said, why] of [["AS센터에 전화해 줘", /device_id|problem/], ["인덕션 AS 불러 줘", /위험 가전 이름/]] as const) {
       const bodies = sentFrom();
       const r = await agent.chat("phone", said, { heard: true });
       expect(r.pendingConfirmations, said).toEqual([]);
@@ -776,7 +752,7 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
 
   it("call_service는 서버 안 에이전트에만 있다(MCP 목록에 없음). 받는 이 칸이 없다. PAM 행동 목록(src/act/tasks.ts)에는 넣지 않는다", () => {
     const tool = AGENT_TOOLS.find((t) => t.name === "call_service")!;
-    expect(Object.keys(tool.schema.shape).sort()).toEqual(["device_id", "error_code", "kind", "person", "problem"]);
+    expect(Object.keys(tool.schema.shape).sort()).toEqual(["device_id", "error_code", "kind", "problem"]);
     expect(MCP_TOOLS.map((t) => t.name)).not.toContain("call_service");
     expect(readFileSync(new URL("../src/act/tasks.ts", import.meta.url), "utf8")).not.toMatch(/call_service|AS센터|보호자/);
   });

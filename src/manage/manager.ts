@@ -3,7 +3,6 @@ import type { GoalIntent, HouseholdOffer, ManagerDirective, ManagerState } from 
 import { MachineLane, managerState } from "../machines/index.js";
 
 export interface WorkContext {
-  emergency: boolean;
   activeAction: string | null;
   /** 손에 든 일을 이어 가는 지금 계획·단계. 단계 경계를 넘으면 다른 값이다. */
   handling: string | null;
@@ -50,7 +49,7 @@ export class TaskManager<T extends Order> {
       const o=job.offer;
       const device=o.kind==="tv_on" || o.kind==="tv_off";
       const slot=device ? "device:"+o.target_id : o.kind;
-      const blocked=ctx.emergency || ctx.requested || this.hasPending() ||
+      const blocked=ctx.requested || this.hasPending() ||
         (!device && (!!ctx.activeAction || ctx.docking || (slot==="visit" && ctx.phoneBusy)));
       if (now>=o.until_ms || (blocked && job.granted)) directives.push(...this.removeDirective(id));
       else if (!blocked && !occupied.has(slot)) {
@@ -62,20 +61,20 @@ export class TaskManager<T extends Order> {
   }
 
   offer(order: T, spoken: boolean, ctx: WorkContext, resumed = false) {
-    if (order.source === "speech" && (ctx.emergency || (!resumed && ctx.handling && ctx.activeAction !== order.action))) {
+    if (order.source === "speech" && !resumed && ctx.handling && ctx.activeAction !== order.action) {
       this.waiting = { order, step: ctx.handling };
       return "defer";
     }
     if (order.source === "speech") this.cancel();
-    if (!spoken && !ctx.emergency && (this.waiting || ctx.requested) && ctx.activeAction !== order.action) return "request";
-    if (ctx.docking && !spoken && !ctx.emergency) return "dock";
-    if (ctx.handling && !spoken && !ctx.emergency && ctx.activeAction !== order.action) return "hands";
+    if (!spoken && (this.waiting || ctx.requested) && ctx.activeAction !== order.action) return "request";
+    if (ctx.docking && !spoken) return "dock";
+    if (ctx.handling && !spoken && ctx.activeAction !== order.action) return "hands";
     return "take";
   }
 
   take(ctx: WorkContext): T | null {
     const wait = this.waiting;
-    if (!wait || ctx.emergency || (wait.step !== null && ctx.handling === wait.step)) return null;
+    if (!wait || (wait.step !== null && ctx.handling === wait.step)) return null;
     this.waiting = null;
     return wait.order;
   }

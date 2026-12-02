@@ -1,7 +1,7 @@
 // 실행 추적의 미리 세운 목표(GoalWatch).
 // - 세우기: 쓰는 중 지킴(use.ts)이 사람이 쓰는 종류를 붙잡으면 사람 상태 FSM의 지금 상태(World State 하는 일로 정한 것이 먼저, 없으면 마지막 판단 상태)에서
 //   나가는 화살표를 읽어(src/brain/goal.ts goalAhead) 사람이 떠난 뒤 할 일을 목표로 세운다. 목표는 배운 화살표에서만 선다(배우기 전 떠날 때는 묻기라 목표가 없다).
-//   다른 계획이 열려 있거나 만드는 중이거나, 안전 알림이 있거나, 충전 자리로 돌아가는 중이면 세우지 않는다.
+//   다른 계획이 열려 있거나 만드는 중이거나, 충전 자리로 돌아가는 중이면 세우지 않는다.
 //   한 등장(World State 사람 since_ms)에 한 번만 세운다(버리거나 쓴 뒤 같은 등장에서 다시 세우지 않아 계획 모드를 되풀이해 부르지 않는다).
 //   처음 세울 때 메시지 상자에 「<규칙 조건> <행동 말>」 한 줄(클로이드 말, 사실로만: 「컵을 두고 자리를 뜨면 컵을 치울게요」)을 올린다.
 // - 미리 만들기(prep): 계획 모드가 비어 있을 때 같은 계획 모드(o.planner)를 목표 기록으로 한 번 부른다. 대상 물건이 면 위에 놓인 World State 물건이면 그 물건으로,
@@ -22,7 +22,6 @@ import type { AgentPlan, PlanResult } from "../agent/index.js";
 import { TEMP_STATE, cupRuleOf, decisionWorld, edgeLearned, goalAhead, seedTrigger, stateOfWorld, type GoalPick } from "../brain/index.js";
 import { ruleIf } from "../world/labels.js";
 import { GOAL_LOG, GOAL_TEXT } from "../act/labels.js";
-import { emergencyOf } from "../manage/index.js";
 import { carriesTarget, followedId, planObjectsOf, putAway, TASK_NAMES, TASK_SAY, targetOf, taskOf } from "../act/tasks.js";
 import type { ExecState } from "../contract/events.js";
 import type { PlanAhead } from "../agent/index.js";
@@ -39,7 +38,6 @@ export interface GoalPorts {
   openState(): ExecState | null;
   planning(): boolean;
   docking(): boolean;
-  notices(): readonly string[];
   placed(): Placed;
   holding(): { cls: string; id: string | null }[];
   planner(d: DecisionRecord, signal: AbortSignal, ahead?: PlanAhead): PlanResult | Promise<PlanResult>;
@@ -121,7 +119,6 @@ export class GoalWatch {
     const world = this.o.world();
     const p = world.person;
     if (!this.o.habit || !p.visible || p.since_ms === this.spent || this.o.openState() || this.o.planning() || this.o.docking()) return;
-    if (emergencyOf({ world, offNotices: this.o.notices() })) return;
     const held = this.o.holding();
     const habit = held.length ? this.o.habit() : null;
     if (!habit) return;
@@ -275,7 +272,7 @@ export class GoalWatch {
   }
 
   /** 목표가 아직 맞는지 보고, 사람이 떠났으면 fired로 바꾼다. 맞지 않으면 버리고 지금 길(PAM 판단 → 계획 모드)로 돌아간다:
-   *  안전 알림(safety) → 지금 행동 목록에 없음(mode, 코치 모드) → 충전 자리 복귀 중(dock) → 다른 계획이 실제로 시작함(replaced) → 세운 지 armMs(expired).
+   *  지금 행동 목록에 없음(mode, 코치 모드) → 충전 자리 복귀 중(dock) → 다른 계획이 실제로 시작함(replaced) → 세운 지 armMs(expired).
    *  대상이 사라져도 그 면에 같은 종류 물건이 있으면 그 물건으로 이어 간다(objectOf, 같은 컵을 VLM이 두 id로 잡았다).
    *  - 사람이 보이는 동안: 다른 등장이면 back, 대상이 이어진 물건 없이 사라지거나 치워지면 moved.
    *  - 사람이 떠남: 대상이 없으면 took(들고 나감). 손에 있음으로 남아 있으면 떠난 때부터 fireWaitMs 기다린 뒤 took. 그대로 있으면 떠난 때를 실어 fired로 바꾸고
@@ -286,7 +283,6 @@ export class GoalWatch {
     const now = this.o.now();
     const p = world.person;
     const v = g.view;
-    if (emergencyOf({ world, offNotices: this.o.notices() })) return this.drop("safety");
     if (!(this.o.tasks?.() ?? TASK_NAMES).includes(v.action)) return this.drop("mode");
     if (this.o.docking()) return this.drop("dock");
     // 다른 계획이 실제로 시작했을 때만(running·verifying) 버린다. 계획만 되어 기다리거나 막힌 계획·만드는 중인 계획은 목표가 그대로 맡는다(start.ts begin)
@@ -486,9 +482,7 @@ export class GoalWatch {
         else {
           const again = reuse(d, r.plan, rename(id));
           if (again.ok) {
-            // 목표를 뗀 뒤 기다리는 사이 안전 알림(쓰러짐 의심·끄기 안내)이 생겼으면 쓰지 않고 버린다: 실행 추적은 첫 명령 직전에 다시 보고 시작하지 않는다(start.ts tryStart, Codex 59447ec P1)
-            const unsafe = emergencyOf({ world: this.o.world(), offNotices: this.o.notices() });
-            this.end(g, unsafe ? "dropped" : "used", unsafe ? "safety" : null);
+            this.end(g, "used", null);
             return again;
           }
           why = again.error;

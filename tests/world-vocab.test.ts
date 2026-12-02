@@ -37,8 +37,6 @@ describe("World State 낱말 표", () => {
     for (const k of GRAPH_STATES) expect(Object.keys(STATES), k).toContain(k);
     for (const [k, v] of Object.entries(PLACES)) if ("state" in v) expect(STATES[v.state].facet, k).toBe("place");
     for (const k of Object.keys(RELATIONS)) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\b${k}\\b`));
-    // 관절만 정하는 값(pose: 쓰러짐 의심)은 VLM에 묻지 않는다
-    expect(schema).not.toContain("fall_suspected");
   });
 
   it("감지기는 사람·물건·가전 설비 종류만 내고 가구·나머지 COCO 종류는 거른다", () => {

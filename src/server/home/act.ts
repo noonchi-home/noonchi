@@ -505,8 +505,6 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       // 판본이 맞는 실제 폰이 붙어 있는가: 폰이 필요한 계획만 그때 시작한다(폰 서버를 켜지 않았으면 늘 붙어 있다고 본다)
       ready: () => !core.phoneOn || core.phoneReady,
       recordedPickPrecedes:(plan,pick,go,carryAt,reachAt)=>core.phone?.recordedPickPrecedes(plan,pick,go,carryAt,reachAt) ?? false,
-      // 다른 계획이 도는 동안 줄에서 기다리는 끄기 안내: 명령 줄을 바꾸지 않고 붙은 폰에 소리로만 알린다
-      sayAloud: (text) => { core.out.act?.push("/phone/say", { text, grade: "safety" }); },
       // 실제 폰의 승인 대기와 폰 대화 사용(실행 추적이 그동안 사람을 움직이게 하지 않는다)
       approvalsWaiting: () => core.phoneOwner?.kind === "approval",
       talking: () => core.phoneOwner?.kind === "dialog",

@@ -65,14 +65,13 @@ export class Approvals extends Part {
     this.o.appliances.run!.confirm(token, () => this.core.live(r, gen)).then((res) => this.core.steps.deviceResult(r, gen, res), () => this.core.steps.deviceResult(r, gen, { ok: false }));
   }
 
-  /** 켜기 전 질문의 답(기억하지 않는다): 승인이면 그때 켜라는 명령을 보내고(그 가전은 끄는 단계가 끝날 때까지 켠 것으로 본다), 거절이면 취소로 닫는다.
+  /** 켜기 전 질문의 답(기억하지 않는다): 승인이면 그때 켜라는 명령을 보내고, 거절이면 취소로 닫는다.
    *  기다린 시간은 단계 시간 한도·끝나는 조건 기준 시각에 넣지 않는다. */
   approvedHand(r: Run, answer: ApprovalAnswer): void {
     const step = this.core.stepOf(r);
     if (answer === "reject" || !step?.hand) return this.core.steps.finish(r, "failed", APPROVAL_TEXT.refused, "cancelled");
     const now = this.clock.now();
     Object.assign(r, { asking: null, stepAt: now, spokeAt: now, visionAt: now, deadline: now + step.timeoutMs, watch: step.until ? new ConditionWatch(step.until) : null });
-    this.core.safety.turnedOn(r, step.hand.deviceId, now);
     this.core.steps.show(r, step);
   }
 }

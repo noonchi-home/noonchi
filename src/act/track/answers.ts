@@ -1,5 +1,4 @@
 // 실행 추적의 실제 폰 명령 줄과 답(Answers): 지금 띄운 명령·질문(openCommand), 답 단추(onAnswer), 들은 말(onHeard).
-// 떠 있는 끄기 안내의 「완료」는 확인된 꺼짐일 때만 지우고(SafetyTracker.releaseIfOff), 아니면 보이게 해 달라는 부탁으로 바꾼다. 말 「완료」로는 풀지 않는다.
 import type { HeardAt } from "../../contract/phone.js";
 import type { ApprovalAnswer } from "../../agent/index.js";
 import { EXEC_TEXT } from "../labels.js";
@@ -15,9 +14,6 @@ export class Answers extends Part {
   /** 실제 폰에 띄운 지금 명령·질문(답을 기다리는 중). 승인·다시 묻기·질문 단계는 질문(ask), 그 밖은 부탁(command). 없으면 null. */
   openCommand(): { planId: string; stepId: string; kind: "command" | "ask"; text: string; choices: ActionChoice[] } | null {
     const core = this.core;
-    // 끄기 안내가 떠 있으면 명령 줄은 그 안내다(폰이 필요 없는 가전 계획이 함께 돌 수 있다)
-    const off = core.safety.shownOff();
-    if (off && !core.stopped) return { planId: off.sent.id, stepId: off.sent.step, kind: "command", text: off.sent.text, choices: off.note.ask ? [] : [STEP_DONE] };
     const r = core.shown();
     if (!r) {
       // 계획 전 찾기(src/act/robot/find.ts)·계획 밖 가까이 가서 보기(src/act/robot/contents.ts idle): 단추 없는 사람 단계 명령
@@ -33,14 +29,7 @@ export class Answers extends Part {
   /** 답 단추(「완료」·질문 답·승인 답·계속·그만). 지금 명령의 계획·단계·답이 아니면 무시한다. 받았으면 true. */
   onAnswer(planId: string, stepId: string, choice: string): boolean {
     const { core } = this;
-    const { safety, steps, approval } = core;
-    const off = safety.shownOff();
-    if (!core.stopped && off && off.sent.id === planId && off.sent.step === stepId) {
-      // 「완료」는 확인된 꺼짐일 때만 지운다. 아니면 보이게 해 달라는 부탁으로 바꾼다(부를 이름이 없으면 그대로)
-      if (choice !== STEP_DONE.id || off.note.ask) return false;
-      if (!safety.releaseIfOff(off.note.deviceId)) safety.askToShow(off.note.deviceId);
-      return true;
-    }
+    const { steps, approval } = core;
     // 충전 자리 명령의 「완료」: 닿은 것으로 받는다
     const dock = core.docking;
     if (!core.stopped && dock?.sent && dock.id === planId && dock.sent.step === stepId) {
@@ -95,7 +84,7 @@ export class Answers extends Part {
   /** 폰에서 들은 말. at: 말할 때 폰에 떠 있던 명령(새 폰은 늘 싣는다. 칸이 없으면 옛 탭).
    *  「그만」은 at과 상관없이(칸이 없어도) 계획을 그만두는 답으로 받는다(명령이 없는 기다리기·기기 단계·만드는 중인 계획도).
    *  지금 명령(질문·승인 질문 포함)의 답 말이면 at이 그 명령(계획 id·단계 id)일 때만 그 답으로 받고, at이 다른 명령·none이거나 칸이 없으면 버린다(stale).
-   *  떠 있는 끄기 안내의 「완료」·「다 했어」는 버린다(확인된 꺼짐으로만 푼다). 지금 명령이 없는데 at이 명령인 「완료」·「다 했어」도 버린다. 그 밖은 답이 아니다(null). */
+   *  지금 명령이 없는데 at이 명령인 「완료」·「다 했어」도 버린다. 그 밖은 답이 아니다(null). */
   onHeard(text: string, at?: HeardAt): HeardResult {
     const core = this.core;
     if (core.stopped) return null;
@@ -139,8 +128,7 @@ export class Answers extends Part {
       core.contents.stopIdle();
       return { kind: "answer", choice: STOP };
     }
-    const off = core.safety.shownOff();
-    const r = off ? null : core.shown();
+    const r = core.shown();
     if (r) {
       const picked = matchChoice(text, choicesOf(r, core.stepOf(r)));
       if (!picked) return null;
@@ -148,7 +136,7 @@ export class Answers extends Part {
       this.onAnswer(r.plan.view.id, r.sent.step, picked.id);
       return { kind: "answer", choice: picked };
     }
-    if (matchChoice(text, [STEP_DONE]) && (off || at?.kind === "command")) return { kind: "stale" };
+    if (matchChoice(text, [STEP_DONE]) && at?.kind === "command") return { kind: "stale" };
     return null;
   }
 

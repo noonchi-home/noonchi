@@ -1,6 +1,6 @@
 import type { PendingGoal } from "../contract/goal.js";
-import type { GoalState, ManagerState, RobotState, RobotStep, SafetyState, Timed } from "../contract/machines.js";
-import type { OffTrack, PlanStatus } from "../contract/plan.js";
+import type { GoalState, ManagerState, RobotState, RobotStep, Timed } from "../contract/machines.js";
+import type { PlanStatus } from "../contract/plan.js";
 
 /** 지금 보이는 단계와 보류·관찰·충전 자리 복귀 상태. */
 export interface RobotFacts {
@@ -8,13 +8,11 @@ export interface RobotFacts {
   dock: "look" | "go" | "room" | "standby" | null;
   inspection: "go" | "look" | null;
   blocked: boolean;
-  off: boolean;
   observing: boolean;
   asking: boolean;
 }
 
 export function robotState(f: RobotFacts): RobotState {
-  if (f.off) return { state: "run", step: null };
   if (f.blocked) return { state: "recover", step: f.step };
   if (f.inspection) return { state: f.inspection === "go" ? "move" : "observe", step: f.step };
   if (f.step || f.asking) return { state: "run", step: f.step };
@@ -39,13 +37,8 @@ export function goalState(g: GoalFacts | null, plan: { goal: string | null; stat
   return { ...fields, state: g.prep === "ready" || g.prep === "planning" ? g.prep : "armed" };
 }
 
-export function safetyState(fall: boolean, off: OffTrack): SafetyState {
-  return { state: fall || off.notices.length ? "emergency" : off.hot.length ? "suspect" : "normal",
-    fall, hot: [...off.hot].sort(), notices: [...off.notices].sort() };
-}
-
-export function managerState(f: { emergency: boolean; requested: boolean; goal: boolean; mode: ManagerState["mode"]; tasks: string[] }): ManagerState {
-  const owner = f.emergency ? "safety" : f.requested ? "request" : f.goal ? "goal" : "idle";
+export function managerState(f: { requested: boolean; goal: boolean; mode: ManagerState["mode"]; tasks: string[] }): ManagerState {
+  const owner = f.requested ? "request" : f.goal ? "goal" : "idle";
   return { owner, mode: f.mode, tasks: [...f.tasks] };
 }
 

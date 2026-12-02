@@ -1,6 +1,5 @@
 import type { BusNode, Outbox } from "../../bus/index.js";
 import type { PlannedCommand, PlannedCommandMessage } from "../../contract/phone.js";
-import { talkGrade } from "../talk-grade.js";
 
 /** 하나뿐인 명령 줄. 전송 중 들어온 명령도 먼저 받은 명령 뒤에 보낸다. */
 export class RobotPhone {
@@ -9,8 +8,7 @@ export class RobotPhone {
   private closed = false;
   private readonly intents: PlannedCommandMessage[] = [];
 
-  constructor(private readonly toPhone: (msg: PlannedCommandMessage) => void,
-    private readonly turnsOff: (command: PlannedCommand) => boolean) {}
+  constructor(private readonly toPhone: (msg: PlannedCommandMessage) => void) {}
 
   show(command: PlannedCommand): void { this.accept(command); }
   clear(id: string): void { this.accept({ type: "command_clear", id }); }
@@ -28,9 +26,9 @@ export class RobotPhone {
           this.current = null;
           this.toPhone(next);
         } else {
-          const grade = talkGrade(next, this.turnsOff(next));
           this.current = next.id;
-          this.toPhone(grade ? { ...next, grade } : next);
+          // 소리 등급(src/contract/phone.ts TalkGrade): 답 단추가 「완료」 말고 있는 명령(승인·시간 초과·물어보기)은 question
+          this.toPhone(next.choices.some((x) => x.id !== "done") ? { ...next, grade: "question" } : next);
         }
       }
     } finally {

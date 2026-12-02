@@ -16,7 +16,7 @@ import type { PlanAhead, PlanResult } from "../contract/plan-work.js";
 import type { WorldObject } from "../contract/world.js";
 import type { DeviceState } from "../contract/devices.js";
 import type { PersonMessage, SeenEvent } from "../contract/events.js";
-import type { GoalState, ManagerState, RobotState, SafetyState, Timed } from "../contract/machines.js";
+import type { GoalState, ManagerState, RobotState, Timed } from "../contract/machines.js";
 import type { BrainGoalMsg } from "../contract/goal.js";
 import type { PlanView } from "../contract/plan.js";
 import type { SceneInput, VlmMissing, WorldChange, WorldChangeKind, WorldChangesMsg, WorldCloserMsg, WorldInput, WorldStateMsg, WorldView, YoloMissing } from "../contract/world.js";
@@ -188,9 +188,9 @@ const phoneCommand = z.strictObject({ revision: rev.optional(), cmd: z.discrimin
     speech_id: z.strictObject({ boot: z.string().min(1), homeEpoch: z.string().min(1), publisher: z.string().min(1), revision: rev }).optional(),
     target: z.strictObject({ id, label: z.string(), position: z.tuple([at, at, at]), look: z.tuple([at, at, at]).optional() }).nullable(),
     guide: walkGuide.nullable().optional(), kind: z.enum(["go", "pick", "place", "do"]).optional(), near_m: z.number().positive().optional(),
-    view: z.literal("above").optional(), grade: z.enum(["question", "safety"]).optional() }),
+    view: z.literal("above").optional(), grade: z.literal("question").optional() }),
 ]) });
-const claimKind = z.enum(["safety", "approval", "dialog", "plan", "peek"]);
+const claimKind = z.enum(["approval", "dialog", "plan", "peek"]);
 const phoneClaim = z.strictObject({ claim_id: id, kind: claimKind.nullable(), since_ms: at });
 const phoneOwner = z.strictObject({ owner: z.strictObject({ claim_id: id, kind: claimKind }).nullable() });
 const phoneProgress = z.discriminatedUnion("kind", [
@@ -254,14 +254,14 @@ const actLog = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("feedback"), at_ms: at, subject: id, text: z.string(), data: z.strictObject({ choice: id, via: z.enum(["voice", "button"]), observed_ms: at.optional() }) }),
   z.strictObject({ type: z.literal("plan"), plan: wirePlan.nullable() }),
 ]);
-const actStatus = z.strictObject({ mode: z.enum(["noonchi", "coach"]), hold: z.boolean(), text: z.string().nullable(), safety: z.boolean(),
+const actStatus = z.strictObject({ mode: z.enum(["noonchi", "coach"]), hold: z.boolean(), text: z.string().nullable(),
   tasks: z.array(id), placed: z.array(z.tuple([id, z.strictObject({ target: id, part: z.literal("basin").optional(), atMs: at })])) });
 const pendingGoal = z.strictObject({
   id, action: z.string().min(1), state: z.string().min(1), trigger: z.string(), object: id.nullable(), cls: z.string().min(1),
   status: z.enum(["armed", "checking", "fired", "used", "dropped"]), prep: z.enum(["waiting", "planning", "ready", "failed"]),
   meal: z.strictObject({zone:z.string(), surface:z.string(), activity:z.string()}).optional(),
   checking_ms: at.optional(), check_until_ms: at.optional(), departure_rev: at.optional(), confirmed_ms: at.optional(),
-  reason: z.enum(["took", "back", "moved", "replaced", "safety", "mode", "dock", "expired", "pam", "stale", "stop", "learning", "resumed"]).nullable(),
+  reason: z.enum(["took", "back", "moved", "replaced", "mode", "dock", "expired", "pam", "stale", "stop", "learning", "resumed"]).nullable(),
   text: z.string().nullable(), armed_ms: at, ready_ms: at.nullable(), gone_ms: at.nullable(), fired_ms: at.nullable(), plan: planView.nullable(),
   error: z.string().min(1).optional(),
   use: z.string().min(1).optional(),
@@ -275,8 +275,7 @@ const robotState = z.strictObject({ state: z.enum(["idle", "observe", "move", "r
   step: z.strictObject({ plan_id: id, number: z.number().int().positive(), label: id }).nullable() });
 const goalState = z.strictObject({ state: z.enum(["idle", "armed", "checking", "planning", "ready", "started", "done", "dropped"]), since_ms: at,
   id: id.nullable(), action: id.nullable(), left_ms: at.nullable(), reason: pendingGoal.shape.reason, result: z.enum(["done", "failed", "cancelled"]).nullable() });
-const safetyState = z.strictObject({ state: z.enum(["normal", "suspect", "emergency"]), since_ms: at, fall: z.boolean(), hot: z.array(id), notices: z.array(id) });
-const managerState = z.strictObject({ owner: z.enum(["safety", "request", "goal", "idle"]), mode: z.enum(["noonchi", "coach"]), since_ms: at, tasks: z.array(id) });
+const managerState = z.strictObject({ owner: z.enum(["request", "goal", "idle"]), mode: z.enum(["noonchi", "coach"]), since_ms: at, tasks: z.array(id) });
 /** 목표 전환의 열쇠: 목표 id(세대). */
 const goalKey = (b: Record<string, unknown>) => String((b.goal as { id?: unknown } | undefined)?.id ?? "_");
 
@@ -326,7 +325,6 @@ export type TopicBodiesSame = [
   Assert<Same<z.infer<typeof personState>, PersonMessage>>,
   Assert<Same<z.infer<typeof robotState>, Timed<RobotState>>>,
   Assert<Same<z.infer<typeof goalState>, Timed<GoalState>>>,
-  Assert<Same<z.infer<typeof safetyState>, Timed<SafetyState>>>,
   Assert<Same<z.infer<typeof managerState>, Timed<ManagerState>>>,
 ];
 
@@ -381,7 +379,7 @@ export const TOPICS = {
   "/goal/update": { qos: { kind: "reliable" }, body: z.strictObject({ rev }), key: one, order: null, from: ["act"] },
   "/act/work": { qos: { kind: "reliable" }, body: z.strictObject({
     at_ms: at, goal: pendingGoal.pick({ id: true, action: true, status: true, prep: true, gone_ms: true, reason: true }).nullable(), plan: z.strictObject({ goal: id.nullable(), status: wirePlan.shape.status }).nullable(),
-    active: z.boolean(), requested: z.boolean(), emergency: z.boolean(), handling: id.nullable(), activeAction: maybeText, docking: z.boolean(),
+    active: z.boolean(), requested: z.boolean(), handling: id.nullable(), activeAction: maybeText, docking: z.boolean(),
     phoneBusy: z.boolean().optional(), mode: z.enum(["noonchi","coach"]), tasks: z.array(id),
   }), key: one, order: null, from: ["act"] },
   "/manager/request": { qos: { kind: "reliable" }, body: z.discriminatedUnion("kind", [
@@ -393,8 +391,6 @@ export const TOPICS = {
   "/goal/changes": { qos: { kind: "reliable" }, body: goalState, key: one, order: null, from: ["goal"] },
   "/robot/state": { qos: { kind: "state" }, body: robotState, key: one, order: "stamp", from: ["act"] },
   "/robot/changes": { qos: { kind: "reliable" }, body: robotState, key: one, order: null, from: ["act"] },
-  "/safety/state": { qos: { kind: "state" }, body: safetyState, key: one, order: "stamp", from: ["act"] },
-  "/safety/changes": { qos: { kind: "reliable" }, body: safetyState, key: one, order: null, from: ["act"] },
   "/manager/state": { qos: { kind: "state" }, body: managerState, key: one, order: "stamp", from: ["manager"] },
   "/manager/changes": { qos: { kind: "reliable" }, body: managerState, key: one, order: null, from: ["manager"] },
   "/perception/frame": { qos: { kind: "sensor", depth: 4 }, body: frame, key: one, order: "observed_ms", from: ["phone"], photo: "jpeg_b64" },
@@ -441,7 +437,6 @@ export const TOPICS = {
   "/phone/progress": { qos: { kind: "reliable" }, body: phoneProgress, key: by("req"), order: null, from: ["phone"] },
   "/act/progress_result": { qos: { kind: "reliable" }, body: progressResult, key: by("req"), order: null, from: ["act"] },
   "/phone/heard": { qos: { kind: "reliable" }, body: heard, key: one, order: "observed_ms", from: ["phone"] },
-  "/phone/say": { qos: { kind: "reliable" }, body: z.strictObject({ text: z.string(), grade: z.literal("safety").optional() }), key: one, order: null, from: ["act", "brain"] },
   "/phone/command_sent": { qos: { kind: "reliable" }, body: z.strictObject({ plan_id:id, step:id, at_ms:at, caption:z.string().nullable().optional() }), key: one, order: null, from: ["phone"] },
   "/phone/link": { qos: { kind: "state" }, body: z.strictObject({ ready: z.boolean() }), key: one, order: "stamp", from: ["phone"] },
   "/device/command": { qos: { kind: "reliable" }, body: z.looseObject({ command_id: z.string().min(1), deadline_ms: z.number().finite() }), key: by("command_id"), order: null, from: ["act", "phone"] },

@@ -1,13 +1,13 @@
 // 외부 연락(전화 에이전트) 계약: 에이전트 도구 call_service가 만드는 연락 하나와 그 결과. 순수 타입만 둔다.
 // 연락은 늘 실제 폰으로 승인을 먼저 묻고(src/agent/policy.ts askService), 승인되면 외부 API 통로(src/infer/call-service.ts)가 CALL_SERVICE_URL로 보낸다.
 
-/** 연락 종류: as_center 가전 고장으로 AS센터에 전화(상담·방문 예약), guardian 사람 상태로 보호자에게 연락. */
-export type ServiceKind = "as_center" | "guardian";
+/** 연락 종류: as_center 가전 고장으로 AS센터에 전화(상담·방문 예약). */
+export type ServiceKind = "as_center";
 
-/** 받는 이: 서버에 등록한 연락처(runtime/homes/<집>/contacts.json). 등록이 없으면 종류 이름(AS센터·보호자)에 번호 없음. 모델이 정하지 않는다. */
+/** 받는 이: 서버에 등록한 연락처(runtime/homes/<집>/contacts.json). 등록이 없으면 종류 이름(AS센터)에 번호 없음. 모델이 정하지 않는다. */
 export interface ServiceContact { name: string; phone: string | null }
 
-/** 연락 하나: 무엇 때문에(가전·고장 설명·에러 코드, 또는 사람 상태 요약), 누구에게. 없는 값은 null. */
+/** 연락 하나: 무엇 때문에(가전·고장 설명·에러 코드), 누구에게. 없는 값은 null. */
 export interface ServiceCall {
   kind: ServiceKind;
   /** 누구에게: 그 종류의 등록 연락처. */
@@ -18,8 +18,6 @@ export interface ServiceCall {
   problem: string | null;
   /** 가전 화면의 에러 코드(UE·OE 등). */
   errorCode: string | null;
-  /** 사람 상태 요약 한 문장. */
-  person: string | null;
 }
 
 /** 연락 결과: sent 보냄(전화 서비스가 2xx), refused 거절(승인 답 거절·취소), unconnected 연결 없음(CALL_SERVICE_URL 없음),

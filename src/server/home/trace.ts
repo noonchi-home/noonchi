@@ -5,7 +5,6 @@ import type { AssistanceAttempt, AssistanceExecution } from "../../contract/assi
 import type { DeviceState } from "../../contract/devices.js";
 import type { RemoteEvent } from "../../contract/ir.js";
 import type { PendingGoal } from "../../contract/goal.js";
-import type { SafetyState } from "../../contract/machines.js";
 import type { PlannedCommand } from "../../contract/phone.js";
 import type { PlanStep, PlanView } from "../../contract/plan.js";
 import type { TraceEvent, TraceOutput, TraceRefs, TraceState, TraceTarget } from "../../contract/trace.js";
@@ -36,19 +35,15 @@ export class HomeTrace extends TraceJournal {
   private readonly contexts = new Map<string, TraceRefs>();
   private readonly goalAnchors = new Map<string, string>();
   private readonly attempts = new Map<string, TraceRefs>();
-  private readonly stops = new Map<string, string>();
   private readonly evidence = new WeakMap<WorldChange, { id: string; ref: EvidenceRef }>();
   private readonly frameDepartures = new Map<number, { id: string; ref: EvidenceRef }>();
   /** 목표마다 사람이 떠난 때, 계획마다 첫 명령을 시작한 때: 활동 종료 줄의 첫 명령 시간. */
   private readonly goneAt = new Map<string, number>();
   private readonly firstCommands = new Map<string, number>();
-  private safetyMark = "";
-  private safetyCause: string | undefined;
   /** 열린 TV 규칙 「끄기 실행」(가전 id → 줄 id·요청 id)과 그동안 온 그 가전의 전원 변화: 실행 줄이 닫힌 뒤 같은 활동에 낸다. */
   private readonly runs = new Map<string, { row: string; request: string; held: (() => void)[] }>();
   objects?: () => WorldView["objects"];
   surfaces?: () => PlaneSurface[];
-  currentSafety?: () => SafetyState;
 
   goal(g: PendingGoal): void {
     const output = g.status === "armed" ? goalPrep[g.prep] : goalState[g.status];
@@ -58,7 +53,6 @@ export class HomeTrace extends TraceJournal {
     const mark = g.id + ":" + output;
     if (mark === this.goalMark) return;
     this.goalMark = mark;
-    if (g.reason === "safety" && this.currentSafety) this.safety(this.currentSafety());
     const departure = g.departure_rev === undefined ? undefined : this.frameDepartures.get(g.departure_rev);
     // 식사 목표가 다른 활동을 확인함(다음 활동 관찰 뒤 발동): 「사용자 활동 변화 · 식사 → TV 시청」, 그 밖의 발동은 사용자 자리 이탈
     const confirmed = g.status === "fired" && !!g.meal && !!g.next_state;
@@ -73,7 +67,7 @@ export class HomeTrace extends TraceJournal {
       const anchor = this.retain("goal", refs, output, target);
       if (anchor) this.goalAnchors.set(g.id, anchor.id);
     } else {
-      this.event("goal", refs, confirmed ? "goal_confirmed" : output, g.reason === "safety" ? this.safetyCause : observation?.id, target);
+      this.event("goal", refs, confirmed ? "goal_confirmed" : output, observation?.id, target);
     }
     if (g.status === "dropped") this.dropAnchor(g.id);
   }
@@ -177,23 +171,8 @@ export class HomeTrace extends TraceJournal {
     return this.event("remote_pressed", { object_id: e.device }, "remote_key_pressed", undefined, target);
   }
 
-  safety(state: SafetyState): void {
-    const mark = state.state !== "normal" ? JSON.stringify([state.state, state.fall, state.hot, state.notices]) : "";
-    if (mark === this.safetyMark) return;
-    this.safetyMark = mark;
-    const entry = this.event("safety", {}, state.fall ? "safety_fall" : state.state === "emergency" ? "safety_device"
-      : state.state === "suspect" ? "safety_monitor" : "safety_cleared");
-    this.safetyCause = state.state === "emergency" ? entry?.id : undefined;
-  }
-
   override event(event: TraceEvent, refs: TraceRefs, output: TraceOutput, causeId?: string, target?: TraceTarget) {
-    if (output === "guard_safety" && this.currentSafety) this.safety(this.currentSafety());
-    const row = super.event(event, { ...this.context(refs), ...refs }, output, causeId ?? (output === "guard_safety" ? this.safetyCause : undefined), target);
-    if (row && output === "guard_safety" && refs.plan_id) {
-      this.stops.set(refs.plan_id, row.id);
-      if (this.stops.size > 240) this.stops.delete(this.stops.keys().next().value!);
-    }
-    return row;
+    return super.event(event, { ...this.context(refs), ...refs }, output, causeId, target);
   }
 
   override link(from: TraceRefs, to: TraceRefs): void {
@@ -247,9 +226,8 @@ export class HomeTrace extends TraceJournal {
       const state = step.status === "skipped" ? "cancelled" : step.status;
       const output = state === "failed" ? "failed" : state === "cancelled" ? "stopped"
         : current.event === "place" ? "place_done" : current.event === "move" ? "move_done" : "step_done";
-      this.finish(current.id, state, output, step.ended_ms, state !== "done" ? this.stops.get(plan.id) : undefined);
+      this.finish(current.id, state, output, step.ended_ms);
     }
-    if (plan.status === "cancelled" || plan.status === "failed" || plan.status === "done") this.stops.delete(plan.id);
   }
 
   private context(refs: TraceRefs): TraceRefs | undefined {

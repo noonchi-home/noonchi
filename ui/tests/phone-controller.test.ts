@@ -352,7 +352,7 @@ describe("말의 at: 말할 때 떠 있던 명령과 승인 대기", () => {
 });
 
 describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다", () => {
-  const WARN = "인덕션이 다시 켜졌어요. 꺼 주세요";
+  const WARN = "컵이 바뀌었어요. 다시 찾아 볼게요";
   const ASK = "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?";
 
   it("같은 명령의 재전달·비전 갱신·재접속은 무음이고 새 재안내 번호와 새 단계만 읽는다", () => {
@@ -479,28 +479,6 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     expect(spoken.slice(5)).toEqual(["싱크대로 가 주세요", "현관문을 열었어요", "싱크대로 가 주세요"]);
   });
 
-  it("승인 대기(현관문) 중에 다른 계획의 끄기 안내(안전)가 오면 엄지 자리·소리·at이 끄기 안내다. 안내가 풀리면 승인 질문이 다시 보이고 다시 읽힌다", async () => {
-    const { c, ws, spoken, dones, sent, startAr } = make();
-    await startAr();
-    const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
-    const DOOR_ASK = "현관문: 현관문 잠금 해제";
-    const OFF_NOTE = command({ id: "plan:pam-0", step: "off:plan:pam-0:induction_1:1", text: "인덕션을 꺼 주세요", grade: "safety" });
-    ws.push({ type: "reply", text: "현관문 잠금 해제는 승인이 필요해요.", pending: [DOOR] });
-    dones[0]!();
-    dones[1]!();
-    expect(spoken).toEqual(["현관문 잠금 해제는 승인이 필요해요.", DOOR_ASK]);
-    ws.push(OFF_NOTE);
-    expect(handOf(c.view())).toMatchObject({ top: "인덕션을 꺼 주세요", thumb: { kind: "command" } });
-    expect(spoken.at(-1)).toBe("인덕션을 꺼 주세요");
-    c.actions.say("완료");
-    expect(sent().at(-1)).toEqual({ type: "say", text: "완료", at: { kind: "command", id: "plan:pam-0", step: "off:plan:pam-0:induction_1:1", pending: [] } });
-    dones[2]!();
-    ws.push({ type: "command_clear", id: "plan:pam-0" });
-    expect(handOf(c.view())).toMatchObject({ top: DOOR_ASK, thumb: { kind: "pending" } });
-    expect(spoken.at(-1)).toBe(DOOR_ASK);
-    expect(c.view().pending).toEqual([DOOR]);
-  });
-
   it("서버 reply가 승인 대기를 풀어도 reply를 먼저 읽고 숨었던 명령을 바로 이어 읽는다(한 번만)", () => {
     const { ws, spoken, dones } = make();
     const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
@@ -572,7 +550,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     expect(c.view().listening).toBe("on");
   });
 
-  it("끝 알림이 없는 긴 reply(500자) 뒤에 경고와 승인 질문이 오면 긴 말을 뒤 말 차례만큼 일찍 끊고, 경고·질문을 읽은 뒤 듣기 멈춤 20초(LISTEN_PAUSE_MAX_MS)에 다시 듣는다", async () => {
+  it("끝 알림이 없는 긴 reply(500자) 뒤에 승인 질문이 오면 긴 말을 질문 차례만큼 일찍 끊고, 질문을 읽은 뒤 듣기 멈춤 20초(LISTEN_PAUSE_MAX_MS)에 다시 듣는다", async () => {
     vi.useFakeTimers();
     let hushed = 0;
     const { c, ws, spoken, startAr } = make({ hush: () => { hushed += 1; } });
@@ -580,81 +558,36 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     const LONG = "가".repeat(500);
     ws.push({ type: "reply", text: LONG });
     vi.advanceTimersByTime(1_000);
-    ws.push({ type: "reply", text: WARN, grade: "safety" });
     ws.push(command({ text: ASK, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" }));
-    vi.advanceTimersByTime(3_000);
-    expect(spoken).toEqual([LONG, WARN]);
-    vi.advanceTimersByTime(7_000);
-    expect(spoken).toEqual([LONG, WARN, ASK]);
+    vi.advanceTimersByTime(9_799);
+    expect(spoken).toEqual([LONG]);
+    vi.advanceTimersByTime(1);
+    expect(spoken).toEqual([LONG, ASK]);
     expect(c.view().listening).toBe("paused");
-    vi.advanceTimersByTime(8_999);
+    vi.advanceTimersByTime(9_199);
     expect(c.view().listening).toBe("paused");
     vi.advanceTimersByTime(1);
     expect(c.view().listening).toBe("on");
-    expect(spoken).toHaveLength(3);
+    expect(spoken).toHaveLength(2);
     expect(hushed).toBe(1);
   });
 
-  it("끄기 경고(안전)와 승인 질문(질문) 뒤에 500자 reply가 와도 경고와 질문은 자르지 않고 끝까지 읽고, reply만 남은 시간까지 줄인다. 다시 읽는 질문은 시간이 없으면 건너뛰고 20초에 다시 듣는다", async () => {
+  it("승인 질문(질문) 뒤에 500자 reply가 와도 질문은 자르지 않고 끝까지 읽고, reply만 남은 시간까지 줄인다. 다시 읽는 질문은 시간이 없으면 건너뛰고 20초에 다시 듣는다", async () => {
     vi.useFakeTimers();
     let hushed = 0;
     const { c, ws, spoken, startAr } = make({ hush: () => { hushed += 1; } });
     await startAr();
     const LONG = "가".repeat(500);
-    ws.push({ type: "reply", text: WARN, grade: "safety" });
     ws.push(command({ text: ASK, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" }));
     ws.push({ type: "reply", text: LONG });
-    vi.advanceTimersByTime(7_699);
-    expect(spoken).toEqual([WARN]);
-    vi.advanceTimersByTime(1);
-    expect(spoken).toEqual([WARN, ASK]);
     vi.advanceTimersByTime(9_199);
-    expect(spoken).toEqual([WARN, ASK]);
+    expect(spoken).toEqual([ASK]);
     vi.advanceTimersByTime(1);
-    expect(spoken).toEqual([WARN, ASK, LONG]);
-    vi.advanceTimersByTime(3_099);
+    expect(spoken).toEqual([ASK, LONG]);
+    vi.advanceTimersByTime(10_799);
     expect(c.view().listening).toBe("paused");
     vi.advanceTimersByTime(1);
-    expect([c.view().listening, hushed, spoken.length]).toEqual(["on", 1, 3]);
-  });
-
-  it("안전·질문 말이 듣기 멈춤 20초보다 길게 쌓여도 모두 끝까지 읽고, 그 뒤 일반 reply는 건너뛴다", async () => {
-    vi.useFakeTimers();
-    const { c, ws, spoken, startAr } = make();
-    await startAr();
-    const OFF_NOTE = "전자레인지를 꺼 주세요";
-    ws.push({ type: "reply", text: WARN, grade: "safety" });
-    ws.push({ type: "reply", text: "전자레인지가 다시 켜졌어요. 꺼 주세요", grade: "safety" });
-    ws.push(command({ id: "plan:pam-0", step: "off:plan:pam-0:microwave_1:2", text: OFF_NOTE, grade: "safety" }));
-    ws.push({ type: "reply", text: "네 알겠어요" });
-    vi.advanceTimersByTime(7_700 + 8_600);
-    expect(spoken).toEqual([WARN, "전자레인지가 다시 켜졌어요. 꺼 주세요", OFF_NOTE]);
-    vi.advanceTimersByTime(2_000 + OFF_NOTE.length * 300);
-    expect(spoken).toHaveLength(3);
-    expect(c.view().listening).toBe("on");
-  });
-
-  it("안전 말이 듣기 멈춤 20초를 다 쓴 뒤에 온 계획 안 끄기 명령(라면 12번, 안전)과 그 자리 꺼짐 확인 부탁(안전)도 건너뛰지 않고 끝까지 읽는다", async () => {
-    vi.useFakeTimers();
-    const { c, ws, spoken, startAr } = make();
-    await startAr();
-    const RE = "전자레인지가 다시 켜졌어요. 꺼 주세요";
-    const OFF12 = "인덕션을 꺼 주세요";
-    const SHOW = "인덕션이 보이게 폰을 가까이 대 주세요";
-    const step12 = { step: "plan:pam-1:12", kind: "do", grade: "safety" };
-    for (const text of [WARN, RE, WARN]) ws.push({ type: "reply", text, grade: "safety" });
-    vi.advanceTimersByTime(1_000);
-    ws.push(command({ ...step12, text: OFF12 }));
-    vi.advanceTimersByTime(23_000);
-    ws.push(command({ ...step12, text: SHOW, choices: [] }));
-    vi.advanceTimersByTime(4_699);
-    expect(spoken).toEqual([WARN, RE, WARN, OFF12]);
-    vi.advanceTimersByTime(1);
-    expect(spoken).toEqual([WARN, RE, WARN, OFF12, SHOW]);
-    vi.advanceTimersByTime(8_299);
-    expect(c.view().listening).toBe("paused");
-    vi.advanceTimersByTime(1);
-    expect(c.view().listening).toBe("on");
+    expect([c.view().listening, hushed, spoken.length]).toEqual(["on", 1, 2]);
   });
 
   it("혼자 읽는 긴 말도 15초(TALK_MAX_MS)에서 끊고 다시 듣는다. 끝 알림이 제때 오면 끊지 않는다", async () => {

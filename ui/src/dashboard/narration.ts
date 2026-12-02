@@ -86,7 +86,6 @@ export function narrationOf(data: DashData, command: string | null, connected: b
   if (connected !== true) return {
     status: connected === false ? "연결이 끊겼어요." : "연결을 기다리고 있어요.", judgment: empty, execution: empty,
   };
-  if (data.safety && data.safety.text === data.say) return { status: data.safety.text, judgment: empty, execution: empty };
   const decision = data.decision?.status === "valid" && !data.decision.late ? data.decision : null;
   const plan = latestPlan(data);
   return { status: statusLine(data, decision), judgment: judgmentLine(data, decision, plan), execution: executionLine(plan, command) };

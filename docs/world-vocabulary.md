@@ -95,7 +95,6 @@ A fact belongs to a facet such as location, contents, posture or activity. Use t
 | `standing` | 서 있음 | Posture | Person | Pose and VLM, Pose cue: upright torso and nearly vertical thighs. | A seated person stood up. |
 | `sitting` | 앉아 있음 | Posture | Person | Pose and VLM, Pose cue: thighs angled more than 45° from vertical. | A person is sitting at the dining table. |
 | `lying` | 누워 있음 | Posture | Person | Pose and VLM, Pose cue: torso angled more than 60° from vertical. | A person is lying on the floor. |
-| `fall_suspected` | 쓰러짐 의심 | Posture | Person | Pose, A rapid change from standing to a horizontal torso and thighs within two seconds persists for three seconds. Furniture and scene evidence can identify a bed or sofa. | Someone fell and has not stood up. |
 | `holding_object` | 물건을 들고 있음 | Holding | Person | VLM, The scene observation describes a held object. | A person's hands are empty. |
 | `eating` | 먹는 중 | Activity | Person | VLM | A person is eating at the dining table. |
 | `drinking` | 마시는 중 | Activity | Person | VLM | A person drank and then put down the cup. |
@@ -122,7 +121,7 @@ A fact belongs to a facet such as location, contents, posture or activity. Use t
 | `walking` | 걷는 중 | Activity | Person | VLM | A person is walking. |
 | `entering_home` | 집에 들어옴 | Momentary action | Person | VLM, Someone comes in through the entrance during the observed sequence. | A person entered the home. |
 | `leaving_home` | 집을 나섬 | Momentary action | Person | VLM, Someone leaves through the entrance during the observed sequence. | A person left home while the air conditioner was on. |
-| `lying_on_floor` | 바닥에 누워 있음 | Activity | Person | VLM, Lying on a floor away from a bed or sofa is distinct from the fall alert. | A person has been lying motionless on the floor for 30 seconds. |
+| `lying_on_floor` | 바닥에 누워 있음 | Activity | Person | VLM, Lying on a floor away from a bed or sofa. | A person has been lying motionless on the floor for 30 seconds. |
 | `other` | 다른 일을 하는 중 | Activity | Person | VLM | A person is doing an activity outside the vocabulary. |
 | `unknown` | 하는 일 모름 | Activity | Person | VLM | The activity cannot be determined. |
 <!-- /vocab:states -->

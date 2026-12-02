@@ -9,9 +9,9 @@
 // 새 명령·그 명령의 command_clear가 오면 지난 명령 말과 대기열을 버린다. 읽기 바로 앞에는 화면 엄지 자리에 실제로 보이는 대상(handOf, 말의 at과 같은 길)과
 // 견줘 다르면 건너뛴다(승인 대기 뒤에 숨은 명령은 읽지 않는다). 그렇게 못 읽은 명령 말은 가림(맞추기·승인 대기)이 풀려 그 명령이 보이는 순간 바로 읽는다.
 // reply를 읽은 뒤 보이는 명령·승인 대기가 있고 줄에 그 말이 없으면 한 번 다시 읽는다(승인 대기는 위 줄 「기기: 까닭」). 듣기는 줄이 빌 때까지 멈춘다(읽는 동안 들으면 폰 스피커 소리를 인식이 듣고 그 글이 말로 서버에 간다).
-// 말에는 등급이 있다: 안전(끄기 안내·다시 켜짐 경고)·질문(승인·물음, 승인 대기)은 서버가 붙이고(grade), 그 밖은 명령·일반 reply다.
-// 안전·질문 말은 서버 글 틀이라 짧아 자르지 않고 끝까지 읽고, 처음 읽는 것은 시간이 모자라도 건너뛰지 않는다(듣기 멈춤이 그만큼 길어진다).
-// 명령·reply는 말 하나에 많아야 TALK_MAX_MS(15초), 듣기 멈춤은 멈춘 때부터 많아야 LISTEN_PAUSE_MAX_MS(20초)다: 먼저 받는 말(안전·질문 → 명령·다시 읽기 →
+// 말에는 등급이 있다: 질문(승인·물음, 승인 대기)은 서버가 붙이고(grade), 그 밖은 명령·일반 reply다.
+// 질문 말은 서버 글 틀이라 짧아 자르지 않고 끝까지 읽고, 처음 읽는 것은 시간이 모자라도 건너뛰지 않는다(듣기 멈춤이 그만큼 길어진다).
+// 명령·reply는 말 하나에 많아야 TALK_MAX_MS(15초), 듣기 멈춤은 멈춘 때부터 많아야 LISTEN_PAUSE_MAX_MS(20초)다: 먼저 받는 말(질문 → 명령·다시 읽기 →
 // reply, 같은 차례면 뒤에 온 말) 시간을 남기고 일찍 끊거나 건너뛴다. 다 쓰면 소리를 끊고 다시 듣는다. 끊은 말의 글은 답 줄·알림 줄에 남는다.
 // 카메라 화면을 못 보내면(core/ar.js 알림) 그 AR 동안 cameraOff로 두어 설정 모달에 「카메라 · 못 보냄」을 남긴다.
 // 위치 맞춤: 시작 위치가 있으면 AR을 켤 때 「여기서 시작」(시작 위치 맞추기)을 띄운다(state.ts onStatus). 단추나 말 「여기서 시작」이면
@@ -88,18 +88,18 @@ export interface PhoneController {
 type Msg = Record<string, any>;
 /** 소리 줄의 대상: 화면 엄지 자리에 보이는 명령(계획 id·단계 id)이나 승인 대기(token). */
 type TalkTarget = { kind: "command"; id: string; step: string } | { kind: "pending"; token: string };
-/** 소리 등급: 안전(끄기 안내·다시 켜짐 경고)·질문(승인·물음, 승인 대기)은 서버가 붙이고(src/contract/phone.ts TalkGrade), 그 밖은 명령·일반 reply. */
+/** 소리 등급: 질문(승인·물음, 승인 대기)은 서버가 붙이고(src/contract/phone.ts TalkGrade), 그 밖은 명령·일반 reply. */
 type Grade = TalkGrade | "command" | "reply";
 /** 소리 줄 하나: 읽을 글, 화면 대상의 말이면 그 대상(reply는 null), 등급, again: reply 뒤 다시 읽는 말. */
 type Talk = { text: string; target: TalkTarget | null; grade: Grade; again?: boolean };
 const sameTarget = (a: TalkTarget, b: TalkTarget | null) =>
   a.kind === "command" ? b?.kind === "command" && a.id === b.id && a.step === b.step : b?.kind === "pending" && a.token === b.token;
-/** 안전·질문 말: 자르지 않고 끝까지 읽는다. 처음 읽는 말이면 듣기 멈춤 시간과 상관없이 늘 읽고(sure), 다시 읽는 말이면 끝까지 읽을 시간이 있을 때만 읽는다. */
-const whole = (t: Talk) => t.grade === "safety" || t.grade === "question";
+/** 질문 말: 자르지 않고 끝까지 읽는다. 처음 읽는 말이면 듣기 멈춤 시간과 상관없이 늘 읽고(sure), 다시 읽는 말이면 끝까지 읽을 시간이 있을 때만 읽는다. */
+const whole = (t: Talk) => t.grade === "question";
 const sure = (t: Talk) => whole(t) && !t.again;
-/** 시간을 먼저 받는 차례: 처음 읽는 안전·질문 → 명령·다시 읽는 말 → 일반 reply. */
+/** 시간을 먼저 받는 차례: 처음 읽는 질문 → 명령·다시 읽는 말 → 일반 reply. */
 const rank = (t: Talk) => (sure(t) ? 2 : t.grade === "reply" ? 0 : 1);
-/** 말 하나에 잡는 시간: 안전·질문은 끝까지(speakMs), 그 밖은 TALK_MAX_MS까지. */
+/** 말 하나에 잡는 시간: 질문은 끝까지(speakMs), 그 밖은 TALK_MAX_MS까지. */
 const needMs = (t: Talk) => (whole(t) ? speakMs(t.text) : talkMs(t.text));
 
 export function createPhoneController(deps: ControllerDeps): PhoneController {
@@ -138,7 +138,6 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
   let owed: Talk | null = null;
   /** 화면에 보이던 대상(가림이 풀렸는지 본다). */
   let shownBefore: TalkTarget | null = null;
-  let shownWasSafety = false;
   /** 마지막으로 받은 명령의 소리 등급(보이는 명령을 다시 읽을 때 쓴다). */
   let lastGrade: { id: string; step: string; grade: Grade } | null = null;
   let aim = false;
@@ -166,16 +165,10 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     draw.aim(on);
   });
   // 가림(맞추기·승인 대기)이 풀려 보이는 대상이 아직 못 읽은 명령이 되면 reply를 기다리지 않고 바로 줄에 넣는다.
-  // 안전 명령(끄기 안내)이 풀려 가렸던 승인 대기가 다시 보이면 그 질문을 다시 읽는다
   store.subscribe(() => {
-    const now = shownTalk(store.get());
-    const shown = now?.target ?? null;
+    const shown = shownTalk(store.get())?.target ?? null;
     if (shown === shownBefore || (shown && sameTarget(shown, shownBefore))) return;
-    const wasSafety = shownWasSafety;
     shownBefore = shown;
-    shownWasSafety = now?.grade === "safety";
-    const queued = (target: TalkTarget) => (t: Talk | null) => !!t?.target && sameTarget(target, t.target);
-    if (wasSafety && now?.target?.kind === "pending" && !queued(now.target)(talking) && !talkQueue.some(queued(now.target))) return sayAloud(now.text, now.target, now.grade);
     const o = owed;
     const has = (t: Talk | null) => !!t?.target && !!o?.target && sameTarget(o.target, t.target);
     if (!o?.target || !sameTarget(o.target, shown) || has(talking) || talkQueue.some(has)) return;
@@ -302,7 +295,6 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
   function clearPortalActivity() {
     resetOnOpen = false;
     guidedId = heardAt = owed = shownBefore = lastGrade = null;
-    shownWasSafety = false;
     clearSpeech();
     announced.clear();
     speechScope = null;
@@ -365,7 +357,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
   /** t보다 먼저 시간을 받는 기다리는 말들(읽을 말, 차례가 t와 같거나 높은 말)의 시간. */
   const reserveMs = (t: Talk) => talkQueue.reduce((ms, w) => ms + (playable(w) && rank(w) >= rank(t) ? needMs(w) : 0), 0);
 
-  /** 지금 말을 끊을 때를 다시 잡는다. 안전·질문 말은 끊지 않는다(끝 알림이 없을 때만 제 끝 speakMs).
+  /** 지금 말을 끊을 때를 다시 잡는다. 질문 말은 끊지 않는다(끝 알림이 없을 때만 제 끝 speakMs).
    *  명령·reply는 제 끝과, 듣기 멈춤 끝에서 먼저 받는 말들 시간을 뺀 때 중 이른 때. */
   function armTalk() {
     if (!talking) return;
@@ -375,7 +367,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
   }
 
   /** 줄의 다음 말을 읽는다. 대상이 있는 말은 읽기 바로 앞에 화면에 보이는 대상(handOf)과 다시 견줘 다르면 건너뛴다.
-   *  처음 읽는 안전·질문 말은 늘 읽는다. 다시 읽는 안전·질문 말은 듣기 멈춤 끝까지 먼저 받는 말들 시간을 빼고 끝까지 읽을 시간이 있을 때만,
+   *  처음 읽는 질문 말은 늘 읽는다. 다시 읽는 질문 말은 듣기 멈춤 끝까지 먼저 받는 말들 시간을 빼고 끝까지 읽을 시간이 있을 때만,
    *  명령·reply는 남는 시간이 있을 때만 읽는다(같은 차례면 뒤에 온 말이 먼저). 줄이 비면(끊은 말이면 소리를 끊고) 듣기를 다시 켠다. */
   function playNext(cut = false) {
     clearTimeout(talkTimer);
@@ -423,7 +415,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
       // 글을 먼저 줄에 넣는다: 승인 대기가 풀려 숨었던 명령이 보이면 그 말은 reply 뒤에 읽는다
       if (text) {
         showNote(text, REPLY_NOTE_MS);
-        sayAloud(text, null, msg.grade === "safety" ? "safety" : "reply");
+        sayAloud(text, null, "reply");
       }
       set((v) => ({ ...v, reply: text || null, pending: pending ?? v.pending }));
     } else if (msg.type === "focus") {
@@ -445,7 +437,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
       if (owed?.target && !sameTarget(owed.target, target)) owed = null;
       lastGrade = { id: m.id, step: m.step, grade: m.grade ?? "command" };
       armTalk();
-      set((v) => ({ ...v, command: { id: m.id, step: m.step, text: m.text, vision: m.vision, choices: m.choices, target: m.target?.id ?? null, ...(m.grade === "safety" ? { safety: true as const } : {}) } }));
+      set((v) => ({ ...v, command: { id: m.id, step: m.step, text: m.text, vision: m.vision, choices: m.choices, target: m.target?.id ?? null } }));
       guidedId=m.guide===undefined?null:m.id;
       const point=m.guide?.remaining[0];
       const focus=m.target && m.guide!==null ? (point ? {...m.target,ar:point.ar,walking:true,guided:true,stand:point.kind==="stand"}

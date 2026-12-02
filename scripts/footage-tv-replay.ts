@@ -93,7 +93,7 @@ export async function replayFootageTv(store: ManualLearning, device: string, ref
     for (const n of nodes) await n.prepare();
     for (const n of nodes) n.start();
     const first = boundary("first", 0);
-    await act.publish("/act/work", { active: false, activeAction: null, docking: false, emergency: false, goal: null,
+    await act.publish("/act/work", { active: false, activeAction: null, docking: false, goal: null,
       handling: null, requested: false, at_ms: origin, mode: "noonchi", tasks: [], plan: null });
     await barrier();
     for (const [index, rows] of byFrame) {

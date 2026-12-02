@@ -66,7 +66,7 @@ export function canSendPlan(address: string | undefined, authorization: string |
 export function planRoutes({ route, opts, closed }: RouteKit): void {
   // ── 클로이드 계획 ──
 
-  route("GET", /^\/api\/plan$/, async () => ({ ok: true, plan: opts.plan?.current() ?? null, off: opts.offTrack?.() ?? null }));
+  route("GET", /^\/api\/plan$/, async () => ({ ok: true, plan: opts.plan?.current() ?? null }));
   const requirePlan = (req: IncomingMessage) => {
     if (!opts.plan) throw new HttpError(404, "계획을 받을 수 없습니다(집이 아직 없음).");
     if (!canSendPlan(req.socket.remoteAddress, req.headers.authorization, opts.planToken)) throw new HttpError(403, "계획은 서버와 같은 PC에서 보내거나 PLAN_TOKEN을 붙여 보내야 합니다.");

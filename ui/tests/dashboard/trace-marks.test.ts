@@ -83,13 +83,12 @@ describe("트레이스 줄 → 트윈 표시(traceMarks)", () => {
     expect(marks(t.rows(), world([held]))).toEqual([expect.objectContaining({ kind: "spot", at: ANCHORS.sink, text: "배치 안내 · 시연자 수행 대기" })]);
   });
 
-  it("VLM 장면 해석·PAM 판단·행동 선택·사용자 상태 변화·안전 상태 줄만 있으면 표시가 없다", () => {
+  it("VLM 장면 해석·PAM 판단·행동 선택·사용자 상태 변화 줄만 있으면 표시가 없다", () => {
     const t = journal();
     t.finish(t.start("vlm"), "scene_objects");
     t.finish(t.start("pam", { decision_id: "pam-1" }), "model_answer");
     t.event("action", { decision_id: "pam-1" }, "select_cup");
     t.event("person_changed", {}, "person_not_seen");
-    t.event("safety", {}, "safety_cleared");
     expect(marks(t.rows())).toEqual([]);
   });
 
@@ -151,8 +150,8 @@ describe("트레이스 줄 → 트윈 표시(traceMarks)", () => {
 
   it("실행 보류는 대상이 없으면 그 계획의 지금 단계 자리에 경고 표시다", () => {
     const t = journal();
-    t.event("guard", { plan_id: PLAN.id }, "guard_safety");
-    expect(marks(t.rows())).toEqual([expect.objectContaining({ kind: "guard", at: [4.4, 0.78, 0.3], text: "실행 보류 · 안전 조치 우선" })]);
+    t.event("guard", { plan_id: PLAN.id }, "guard_plan");
+    expect(marks(t.rows())).toEqual([expect.objectContaining({ kind: "guard", at: [4.4, 0.78, 0.3], text: "실행 보류 · 계획 조건을 충족하지 못함" })]);
   });
 
   it("목표 준비·사용자 자리 이탈은 목표 대상 물건 자리다", () => {

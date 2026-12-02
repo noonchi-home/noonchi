@@ -1,4 +1,4 @@
-// World State의 YOLO 감지(Detections): 엔진 프레임 YOLO 감지 가운데 사람(등장·사라짐·자리·방)과 가전 설비(카메라로 가전 맞추기, devices.ts), 관절 자세·쓰러짐(people.ts)만 넣는다.
+// World State의 YOLO 감지(Detections): 엔진 프레임 YOLO 감지 가운데 사람(등장·사라짐·자리·방)과 가전 설비(카메라로 가전 맞추기, devices.ts), 관절 자세(people.ts)만 넣는다.
 // 물건 감지는 World State에 들어가지 않는다(물건 등장·확정·사라짐·자리·사실은 장면 VLM 답으로만, sceneobjects.ts).
 // 이 파일과 people.ts는 World State 물건을 읽거나 쓰지 않는다(tests/world-yolo-objects.test.ts가 지킨다).
 import type { FixtureClass, WorldChange } from "../../contract/world.js";

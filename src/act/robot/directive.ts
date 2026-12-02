@@ -18,7 +18,7 @@ export function stationDirectives(core:TrackCore) {
     personSeen:()=>core.o.state.view().person.visible,
     blocked:job=>{
       const ctx=core.start.context();
-      return core.stopped || ctx.emergency || !!ctx.requested ||
+      return core.stopped || !!ctx.requested ||
         (job.kind==="choose_station" && (!!ctx.activeAction || ctx.docking || !!core.o.phone.talking?.())) ||
         (job.kind==="visit" && (!!ctx.activeAction || visitPhoneBusy(core)));
     },

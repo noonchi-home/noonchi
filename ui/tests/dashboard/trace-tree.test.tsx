@@ -5,7 +5,7 @@ import { TraceTable } from "../../src/dashboard/TraceTable";
 
 const cup = "boot:home#1:activity-7";
 const watch = "boot:home#1:activity-12";
-const safety = "boot:home#1:activity-16";
+const other = "boot:home#1:activity-16";
 const nextCup = "boot:home#1:activity-20";
 const id = (n: number) => `boot:home#1:${n}`;
 const attempt = { boot: "boot", homeEpoch: "home#1", attemptId: "pam-3", gen: 0 };
@@ -158,20 +158,18 @@ describe("공개 Trace의 자동 활동 트리", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("다른 활동의 안전 근거를 중단 사유에 표시하고 안전 줄은 지켜보기 활동에 남긴다", () => {
-    const emergency = trace(37, { activity_id: safety, kind: "GUARDRAIL", name: "안전 상태", input: "안전 검사", output: "쓰러짐 의심" });
+  it("다른 활동의 보류 근거를 중단 사유에 표시한다", () => {
+    const held = trace(37, { activity_id: other, kind: "GUARDRAIL", name: "실행 보류", input: "실행 전 검사", output: "대상 사용 중" });
     const block = trace(39, {
-      kind: "GUARDRAIL", name: "실행 보류", input: "실행 전 검사", output: "안전 조치 우선", cause_id: emergency.id,
+      kind: "GUARDRAIL", name: "실행 보류", input: "실행 전 검사", output: "근거가 달라져 실행 보류", cause_id: held.id,
     });
     const stop: TraceRow = { ...pick, state: "cancelled", rev: 2, cause_id: block.id, output: "중단", ended_ms: 600 };
     const cancelled: TraceRow = { ...finished, state: "cancelled", output: "활동 취소", cause_id: stop.id };
-    const { rerender } = render(<TraceTable rows={[goal, waiting, emergency, pick]} />);
-    rerender(<TraceTable rows={[goal, waiting, emergency, block, stop, cancelled]} />);
-    expect(step(/실행 보류.*안전 조치 우선.*관련 안전 개입 · 쓰러짐 의심/)).toBeVisible();
-    expect(group(/지켜보기.*안전 상태 · 쓰러짐 의심/)).toBeVisible();
+    const { rerender } = render(<TraceTable rows={[goal, waiting, held, pick]} />);
+    rerender(<TraceTable rows={[goal, waiting, held, block, stop, cancelled]} />);
+    expect(step(/실행 보류.*근거가 달라져 실행 보류.*관련 개입 · 대상 사용 중/)).toBeVisible();
     act(() => vi.advanceTimersByTime(2000));
-    expect(group(/컵 치우기.*안전 조치 우선.*쓰러짐 의심.*활동 취소/)).toHaveAttribute("aria-expanded", "false");
-    expect(group(/지켜보기.*안전 상태 · 쓰러짐 의심/)).toBeVisible();
+    expect(group(/컵 치우기.*근거가 달라져 실행 보류.*대상 사용 중.*활동 취소/)).toHaveAttribute("aria-expanded", "false");
     expect(group(/대기 판단.*지켜보기/)).toBeVisible();
   });
 
@@ -242,15 +240,14 @@ describe("공개 Trace의 자동 활동 트리", () => {
     expect(inFirst.map(row => row.getAttribute("data-row"))).toEqual([1, 2, 3, 4, 5, 6].map(id));
   });
 
-  it("refs가 빈 장면 해석·사용자 상태 변화·안전 상태 줄은 접힌 「지켜보기」 활동 하나로 보인다", () => {
+  it("refs가 빈 장면 해석·사용자 상태 변화 줄은 접힌 「지켜보기」 활동 하나로 보인다", () => {
     const scene = trace(70, { activity_id: watch, kind: "LLM", name: "VLM 장면 해석", input: "카메라 프레임", output: "사람 관찰", started_ms: 10, ended_ms: 40 });
-    const person = trace(71, { activity_id: watch, kind: "OBSERVATION", name: "사용자 상태 변화", input: "사용자 관찰", output: "사용자 관찰" });
-    const clear = trace(72, { activity_id: watch, kind: "GUARDRAIL", name: "안전 상태", input: "안전 검사", output: "안전 알림 해제" });
-    render(<TraceTable rows={[scene, person, clear]} />);
+    const person = trace(71, { activity_id: watch, kind: "OBSERVATION", name: "사용자 상태 변화", input: "사용자 관찰", output: "시야에서 사용자 미확인" });
+    render(<TraceTable rows={[scene, person]} />);
     expect(order()).toEqual([watch]);
-    expect(group(/지켜보기.*안전 상태 · 안전 알림 해제/)).toHaveAttribute("aria-expanded", "false");
+    expect(group(/지켜보기.*사용자 상태 변화 · 시야에서 사용자 미확인/)).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(group(/지켜보기/));
-    expect(steps().map(row => row.getAttribute("data-row"))).toEqual([scene.id, person.id, clear.id]);
+    expect(steps().map(row => row.getAttribute("data-row"))).toEqual([scene.id, person.id]);
   });
 
   it("요청 번호가 같아도 원인이 다른 모델과 다른 활동의 모델을 도구 아래에 넣지 않는다", () => {

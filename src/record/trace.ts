@@ -26,7 +26,6 @@ const LABELS = {
   person_changed: ["OBSERVATION", "사용자 상태 변화", "사용자 관찰"],
   object_changed: ["OBSERVATION", "물건 상태 변화", "대상 관찰"],
   device: ["OBSERVATION", "가전 상태 변화", "가전 확인"],
-  safety: ["GUARDRAIL", "안전 상태", "안전 검사"],
   guard: ["GUARDRAIL", "실행 보류", "실행 전 검사"],
   remote_sent: ["TOOL", "리모컨 신호", "리모컨 단추"],
   remote_pressed: ["OBSERVATION", "리모컨 누름", "리모컨 수신"],
@@ -47,9 +46,8 @@ export const OUTPUT = {
   late: "이전 판단 답 보류", replanned: "새 계획으로 이어감", failed: "실패", stopped: "중단",
   found: "대상 확인", unconfirmed: "확인하지 못함", cup_empty: "빈 컵 확인", cup_contents: "컵 내용물 확인", check_passed: "통과",
   step_done: "수행 확인", place_done: "배치 확인", move_done: "도착 확인",
-  activity_done: "활동 완료", activity_cancelled: "활동 취소", activity_failed: "활동 실패", safety_fall: "쓰러짐 의심",
-  safety_monitor: "가전 꺼짐 확인 중", safety_device: "가전 안전 조치 필요", safety_cleared: "안전 알림 해제",
-  guard_busy: "대상 사용 중", guard_safety: "안전 조치 우선", guard_changed: "근거가 달라져 실행 보류",
+  activity_done: "활동 완료", activity_cancelled: "활동 취소", activity_failed: "활동 실패",
+  guard_busy: "대상 사용 중", guard_changed: "근거가 달라져 실행 보류",
   guard_target: "대상 미확인", guard_placed: "대상을 이미 치운 것으로 확인", guard_plan: "계획 조건을 충족하지 못함",
   device_ack: "가전 응답 확인", command_received: "명령 수신", approval_needed: "확인 대기",
   person_seen: "사용자 관찰", person_not_seen: "시야에서 사용자 미확인", person_room_changed: "사용자 방 변화 확인", changed: "상태 변화 확인",
@@ -59,7 +57,7 @@ export const OUTPUT = {
 } satisfies Record<TraceOutput, string>;
 
 /** refs가 빈 관찰 줄. 부를 때마다 새 활동이 되지 않게 한 지켜보기 활동에 모은다. */
-const WATCH: ReadonlySet<TraceEvent> = new Set<TraceEvent>(["vlm", "person_changed", "safety"]);
+const WATCH: ReadonlySet<TraceEvent> = new Set<TraceEvent>(["vlm", "person_changed"]);
 const WATCH_KEY = "watch";
 
 const id = (value: string | undefined) => value && /^[a-zA-Z0-9#._:-]{1,180}$/.test(value) ? value : undefined;

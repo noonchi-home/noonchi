@@ -23,7 +23,7 @@ describe("home trace journal", () => {
     const trace = new TraceJournal("boot/home#2", () => 700, send);
     const first = trace.event("goal", { goal_id: "g1", object_id: "cup1" }, "goal_armed")!;
     const other = trace.event("goal", { goal_id: "g2", object_id: "cup2" }, "goal_armed")!;
-    const guard = trace.event("safety", {}, "safety_fall")!;
+    const guard = trace.event("person_changed", {}, "person_seen")!;
     expect(new Set([first.activity_id, other.activity_id, guard.activity_id]).size).toBe(3);
     const row = trace.start("closer", { goal_id: "g1", request_id: "look-1" });
     trace.close();
@@ -31,20 +31,19 @@ describe("home trace journal", () => {
     expect(trace.snapshot().rows.find(r => r.id === row)?.state).toBe("cancelled");
   });
 
-  it("refs가 빈 장면 해석·사용자 상태 변화·안전 상태 줄은 한 지켜보기 활동에 모이고 서로를 원인으로 잇지 않는다", () => {
+  it("refs가 빈 장면 해석·사용자 상태 변화 줄은 한 지켜보기 활동에 모이고 서로를 원인으로 잇지 않는다", () => {
     const trace = new TraceJournal("h4", () => 5, () => {});
     const goal = trace.event("goal", { goal_id: "g1" }, "goal_armed")!;
     const scene = trace.start("vlm");
     trace.finish(scene, "done", "scene_people");
     const person = trace.event("person_changed", {}, "person_seen")!;
-    const safety = trace.event("safety", {}, "safety_cleared")!;
     const later = trace.start("vlm");
     const closer = trace.start("closer_vlm", { request_id: "look-1" });
     const rows = new Map(trace.snapshot().rows.map(row => [row.id, row]));
     const watch = rows.get(scene)!.activity_id;
-    expect([person.activity_id, safety.activity_id, rows.get(later)!.activity_id]).toEqual([watch, watch, watch]);
+    expect([person.activity_id, rows.get(later)!.activity_id]).toEqual([watch, watch]);
     expect(new Set([goal.activity_id, watch, rows.get(closer)!.activity_id]).size).toBe(3);
-    expect([person, safety, rows.get(later)!].map(row => row.cause_id)).toEqual([undefined, undefined, undefined]);
+    expect([person, rows.get(later)!].map(row => row.cause_id)).toEqual([undefined, undefined]);
   });
 
   it("replays an in-flight execution through 300 unrelated model calls and keeps its final revision", () => {
@@ -57,9 +56,9 @@ describe("home trace journal", () => {
     }
     expect(trace.snapshot().rows).toHaveLength(240);
     expect(trace.snapshot().rows.find(row => row.id === waiting)).toMatchObject({ state: "pending", rev: 1 });
-    const safety = trace.event("safety", {}, "safety_fall")!;
-    trace.finish(waiting, "cancelled", "stopped", ++now, safety.id);
+    const guard = trace.event("guard", { plan_id: "p1" }, "guard_busy")!;
+    trace.finish(waiting, "cancelled", "stopped", ++now, guard.id);
     trace.finish(waiting, "done", "move_done", ++now);
-    expect(trace.snapshot().rows.at(-1)).toMatchObject({ id: waiting, cause_id: safety.id, state: "cancelled", started_ms: 1, ended_ms: 302, rev: 2 });
+    expect(trace.snapshot().rows.at(-1)).toMatchObject({ id: waiting, cause_id: guard.id, state: "cancelled", started_ms: 1, ended_ms: 302, rev: 2 });
   });
 });

@@ -1,9 +1,9 @@
 // 외부 연락(call_service) 종류 표·받는 이 등록부·다시 보내기 기억과 서버 글: 실제 폰 승인 질문·답, 대시보드 말풍선 카드, 기록 DB service 줄.
 // 연락은 밖으로 나가는 일이라 위험 목록처럼 늘 묻고 답 둘 다 이번만이다(src/agent/policy.ts askService).
 // 받는 이는 서버에 등록한 연락처(runtime/homes/<집>/contacts.json)뿐이다. 그 종류가 등록되지 않았으면 묻지도 보내지도 않는다. 모델은 받는 이를 정하지 못한다(도구에 그 칸이 없다).
-// 보내는 칸은 승인 질문에 보이는 칸뿐이다: AS센터 전화는 가전·고장 설명·에러 코드, 보호자 연락은 사람 상태. 다른 칸을 넣으면 묻지 않고 모델에게 돌려준다.
+// 보내는 칸은 승인 질문에 보이는 칸뿐이다: AS센터 전화는 가전·고장 설명·에러 코드.
 // 모델이 쓴 보낼 글에 위험 가전 이름이 있어도 돌려준다(tools.ts).
-// 기록·대시보드 사본은 KEEP_HEARD_TEXT가 꺼져 있으면(기본) 받는 이·고장 설명·에러 코드·사람 상태를 남기지 않는다(들은 말·개인정보 가림).
+// 기록·대시보드 사본은 KEEP_HEARD_TEXT가 꺼져 있으면(기본) 받는 이·고장 설명·에러 코드를 남기지 않는다(들은 말·개인정보 가림).
 // 다시 보내기 기억(ServiceRetryStore): 보내기 전에 연락 id를 내용 해시로 runtime/homes/<집>/service-retry.json에 남기고, 접수가 확인될 때까지 같은 내용은 같은 id로 보낸다.
 // 그 파일을 읽을 수 없으면(깨짐·권한) 연락을 막는다.
 import { createHash } from "node:crypto";
@@ -22,11 +22,6 @@ export const SERVICE_KINDS: Record<ServiceKind, { ask: (name: string) => string;
     ask: (n) => `${n}에 전화할까요?`, what: "AS센터 전화",
     sent: "AS센터에 전화를 요청했어요.", failed: "AS센터에 전화하지 못했어요.", unknown: "AS센터 전화 요청이 접수됐는지 확인하지 못했어요.",
     missing: "AS센터 연락처가 등록되지 않았어요.",
-  },
-  guardian: {
-    ask: (n) => `${n}에게 연락할까요?`, what: "보호자 연락",
-    sent: "보호자에게 연락을 요청했어요.", failed: "보호자에게 연락하지 못했어요.", unknown: "보호자 연락 요청이 접수됐는지 확인하지 못했어요.",
-    missing: "보호자 연락처가 등록되지 않았어요.",
   },
 };
 export const SERVICE_KIND_IDS = Object.keys(SERVICE_KINDS) as [ServiceKind, ...ServiceKind[]];
@@ -91,9 +86,7 @@ const bare = (t: string) => t.replace(/[\s.。!?]+$/u, "");
 /** 실제 폰 승인 질문: 보낼 내용과 받는 이(「탈수할 때 멈춤 · 에러 UE. LG전자 서비스센터에 전화할까요?」). 가전 이름은 승인 칸의 기기 자리에 따로 보인다.
  *  보내는 칸(serviceCall이 종류마다 받는 칸)이 모두 여기에 보인다. */
 export function serviceAsk(call: ServiceCall): string {
-  const what = call.kind === "as_center"
-    ? [call.problem ? bare(call.problem) : null, call.errorCode ? `에러 ${call.errorCode}` : null].filter((x): x is string => !!x).join(" · ")
-    : call.person ? bare(call.person) : "";
+  const what = [call.problem ? bare(call.problem) : null, call.errorCode ? `에러 ${call.errorCode}` : null].filter((x): x is string => !!x).join(" · ");
   const ask = SERVICE_KINDS[call.kind].ask(call.to.name);
   return what ? `${what}. ${ask}` : ask;
 }
@@ -108,11 +101,11 @@ export function serviceReply(kind: ServiceKind, outcome: Exclude<ServiceOutcome,
 export const serviceCancelled = (kind: ServiceKind) => `${josa(SERVICE_KINDS[kind].what, "을/를")} 취소했어요.`;
 
 /** 기록 DB service 줄: 글은 「세탁기 AS센터 전화 · 보냄」(가전 이름은 등록부 이름, 없으면 일 이름만).
- *  keep(KEEP_HEARD_TEXT=1)이 아니면 받는 이·고장 설명·에러 코드·사람 상태를 빼고 detail에 들은 말 표시만 둔다(거절도 같다). */
+ *  keep(KEEP_HEARD_TEXT=1)이 아니면 받는 이·고장 설명·에러 코드를 빼고 detail에 들은 말 표시만 둔다(거절도 같다). */
 export function serviceRecord(r: ServiceResult, keep: boolean): { text: string; subject?: string; data: Record<string, unknown> } {
   const what = SERVICE_KINDS[r.call.kind].what;
   const base = { id: r.id, kind: r.call.kind, outcome: r.outcome, device: r.call.device };
-  const detail = keep ? { to: r.call.to, problem: r.call.problem, error_code: r.call.errorCode, person: r.call.person } : { detail: HEARD_MARK };
+  const detail = keep ? { to: r.call.to, problem: r.call.problem, error_code: r.call.errorCode } : { detail: HEARD_MARK };
   return {
     text: `${r.call.device ? `${r.call.device.label} ${what}` : what} · ${OUTCOME_TEXT[r.outcome]}`,
     ...(r.call.device ? { subject: r.call.device.id } : {}),
@@ -126,33 +119,30 @@ export function serviceSay(r: ServiceResult): string | null {
 }
 
 /** 보낼 글(승인 질문에 그대로 보인다)에 위험 가전 이름이 있을 때 모델에게 돌려주는 까닭(src/agent/tools.ts가 riskyNames로 본다). */
-export const SERVICE_RISKY_PROBLEM = "고장 설명·사람 상태에 인덕션·전자레인지 같은 위험 가전 이름은 쓰지 않습니다. 가전은 device_id로 정하고 설명에는 증상만 씁니다.";
+export const SERVICE_RISKY_PROBLEM = "고장 설명에 인덕션·전자레인지 같은 위험 가전 이름은 쓰지 않습니다. 가전은 device_id로 정하고 설명에는 증상만 씁니다.";
 
-/** 모델이 쓴 보낼 글(고장 설명·에러 코드·사람 상태). */
-export const serviceText = (call: ServiceCall) => [call.problem, call.errorCode, call.person].filter(Boolean).join(" ");
+/** 모델이 쓴 보낼 글(고장 설명·에러 코드). */
+export const serviceText = (call: ServiceCall) => [call.problem, call.errorCode].filter(Boolean).join(" ");
 
 /** 도구 인자 + 등록 받는 이 → 연락. 모자라거나 승인 질문에 보이지 않을 칸이 있으면 까닭 글:
- *  AS센터 전화는 가전(device_id)이나 고장 설명(problem)이 있어야 하고 사람 상태(person)는 받지 않는다. 보호자 연락은 사람 상태(person)만 받는다. */
+ *  AS센터 전화는 가전(device_id)이나 고장 설명(problem)이 있어야 한다. */
 export function serviceCall(
-  args: { kind: ServiceKind; problem?: string; error_code?: string; person?: string },
+  args: { kind: ServiceKind; problem?: string; error_code?: string },
   device: ServiceCall["device"], to: ServiceContact,
 ): ServiceCall | string {
   const text = (v: string | undefined) => (v?.trim() ? v.trim() : null);
-  const call: ServiceCall = { kind: args.kind, to, device, problem: text(args.problem), errorCode: text(args.error_code), person: text(args.person) };
-  if (call.kind === "as_center" && call.person) return "AS센터 전화에는 person을 넣지 않습니다. 가전(device_id)·고장 설명(problem)·에러 코드(error_code)만 보냅니다.";
-  if (call.kind === "guardian" && (call.device || call.problem || call.errorCode)) return "보호자 연락에는 person만 넣습니다. 가전·고장 설명·에러 코드는 보내지 않습니다.";
-  if (call.kind === "as_center" && !call.device && !call.problem) return "AS센터 전화에는 고장 난 가전(device_id)이나 고장 설명(problem)이 필요합니다. 사용자에게 무엇이 고장 났는지 물으세요.";
-  if (call.kind === "guardian" && !call.person) return "보호자 연락에는 사람 상태 요약(person)이 필요합니다. 어떤 상황인지 한 문장으로 넣으세요.";
+  const call: ServiceCall = { kind: args.kind, to, device, problem: text(args.problem), errorCode: text(args.error_code) };
+  if (!call.device && !call.problem) return "AS센터 전화에는 고장 난 가전(device_id)이나 고장 설명(problem)이 필요합니다. 사용자에게 무엇이 고장 났는지 물으세요.";
   return call;
 }
 
-/** 대시보드 사본에서 가릴 글: 받는 이 이름·번호, 고장 설명·에러 코드·사람 상태, 그것이 든 승인 질문. */
+/** 대시보드 사본에서 가릴 글: 받는 이 이름·번호, 고장 설명·에러 코드, 그것이 든 승인 질문. */
 export const serviceSecrets = (call: ServiceCall): string[] =>
-  [serviceAsk(call), call.problem, call.errorCode, call.person, call.to.name, call.to.phone].filter((x): x is string => !!x);
+  [serviceAsk(call), call.problem, call.errorCode, call.to.name, call.to.phone].filter((x): x is string => !!x);
 
 /** 기록·행동 인자로 남기는 연락 모양(도구 인자와 같은 이름). */
 export function serviceArgs(call: ServiceCall): Record<string, unknown> {
-  return { kind: call.kind, to: call.to.name, device_id: call.device?.id ?? null, problem: call.problem, error_code: call.errorCode, person: call.person };
+  return { kind: call.kind, to: call.to.name, device_id: call.device?.id ?? null, problem: call.problem, error_code: call.errorCode };
 }
 
 // ── 다시 보내기 기억 ───────────────────────────────────────
@@ -163,9 +153,9 @@ export const SERVICE_RETRY_MS = 30 * 60 * 1000;
 /** 기억 파일 자리(승인 기억 approvals.json 옆). */
 export const serviceRetryPath = (runtimeDir: string, homeId: string) => join(runtimeDir, "homes", homeId, "service-retry.json");
 
-/** 같은 연락인지 가르는 열쇠: 종류·받는 이·가전·고장 설명·에러 코드·사람 상태의 해시(내용 글은 파일에 쓰지 않는다). */
+/** 같은 연락인지 가르는 열쇠: 종류·받는 이·가전·고장 설명·에러 코드의 해시(내용 글은 파일에 쓰지 않는다). */
 export const serviceRetryKey = (call: ServiceCall) =>
-  createHash("sha256").update(JSON.stringify([call.kind, call.to.name, call.to.phone, call.device?.id ?? null, call.problem, call.errorCode, call.person])).digest("hex");
+  createHash("sha256").update(JSON.stringify([call.kind, call.to.name, call.to.phone, call.device?.id ?? null, call.problem, call.errorCode])).digest("hex");
 
 /** 다시 보내기 기억: 확인 불가(또는 보내는 중)인 연락의 id. 접수(2xx)가 확인되거나 확실히 닿지 못한 새 연락이어야 잊는다.
  *  파일을 읽을 수 없으면(깨짐·권한·폴더) problem이 그 까닭이고 나머지는 던진다: 에이전트는 그동안 연락을 막는다. */

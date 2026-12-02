@@ -16,7 +16,7 @@ import { ScriptedDetector } from "./helpers/detectors.js";
 import { startFakePamLlm, pamLlmEnv, type FakePamLlm } from "./helpers/pam.js";
 
 const TOTAL = 2000;
-const TOPICS = ["/act/log", "/robot/changes", "/safety/changes", "/brain/person_changes", "/manager/changes"] as const;
+const TOPICS = ["/act/log", "/robot/changes", "/goal/changes", "/brain/person_changes", "/manager/changes"] as const;
 /** 판정: 메인 스레드 사용률 < 0.6, 메인 연결에서 일어난 커밋 0번.
  *  메인 스레드에서 메시지마다 FULL 커밋하던 코드(main 365f0353)는 이 PC에서 3번 p99 21.3~23.3ms, 사용률 1.0, 4.0~4.5초, 메인 커밋 2,000번이었다.
  *  기록 작업 스레드로 옮긴 뒤는 p99 6.5~10.3ms(전체 시험 안에서는 16ms대), 사용률 0.06~0.31, 1.4~2.1초, 커밋 400번(모두 작업 스레드). */
@@ -53,14 +53,14 @@ describe("기록 DB 쓰기 부하", () => {
     await srv.settle(5000);
     // 첫 집의 세대는 <집 id>#1이다(src/server/start.ts epochOf)
     const epoch = { boot, home: `${srv.twin.home.id}#1` };
-    const node = (name: "act" | "brain" | "manager") => new BusNode({ name, bus, epoch, log: () => {} });
-    const act = node("act"), brain = node("brain"), manager = node("manager");
+    const node = (name: "act" | "brain" | "manager" | "goal") => new BusNode({ name, bus, epoch, log: () => {} });
+    const act = node("act"), brain = node("brain"), manager = node("manager"), goal = node("goal");
     const send = (i: number): Promise<void> => {
       const at = BASE_MS + i;
       switch (TOPICS[i % TOPICS.length]) {
         case "/act/log": return act.publish("/act/log", { type: "execution", at_ms: at, plan_id: `load-${i}`, state: "running", text: `부하 ${i}` });
         case "/robot/changes": return act.publish("/robot/changes", { state: "idle", since_ms: at, step: null });
-        case "/safety/changes": return act.publish("/safety/changes", { state: "normal", since_ms: at, fall: false, hot: [], notices: [] });
+        case "/goal/changes": return goal.publish("/goal/changes", { state: "idle", since_ms: at, id: null, action: null, left_ms: null, reason: null, result: null });
         case "/brain/person_changes": return brain.publish("/brain/person_changes", { type: "person", state: "load", name: "부하", source: "world", decision_id: null, since_ms: at });
         default: return manager.publish("/manager/changes", { owner: "idle", mode: "noonchi", since_ms: at, tasks: [] });
       }
