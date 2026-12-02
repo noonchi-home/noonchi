@@ -1,0 +1,437 @@
+[
+ {
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "prompt": "A",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"mouth_on\", \"object\": \"straw\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"}, {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"standing_at\", \"object\": \"none\"}, {\"subject\": \"cup\", \"relation\": \"pouring_into\", \"object\": \"none\"}, {\"subject\": \"laptop\", \"relation\": \"sitting_on\", \"object\": \"none\"}, {\"subject\": \"cup\", \"relation\": \"touching\", \"object\": \"table\"}]}",
+  "sec": 2.8,
+  "usage": {
+   "prompt_tokens": 886,
+   "completion_tokens": 161,
+   "total_tokens": 1047,
+   "cost": 0.00034225,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00034225,
+    "upstream_inference_prompt_cost": 0.0002215,
+    "upstream_inference_completions_cost": 0.00012075
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "prompt": "B",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"}, {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"touching\", \"object\": \"cup\"}, {\"subject\": \"cup\", \"relation\": \"pouring_into\", \"object\": \"none\"}, {\"subject\": \"laptop\", \"relation\": \"sitting_on\", \"object\": \"table\"}]}",
+  "sec": 3.6,
+  "usage": {
+   "prompt_tokens": 890,
+   "completion_tokens": 142,
+   "total_tokens": 1032,
+   "cost": 0.000329,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.000329,
+    "upstream_inference_prompt_cost": 0.0002225,
+    "upstream_inference_completions_cost": 0.0001065
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "prompt": "C",
+  "answer": "The person is drinking a beverage through a straw while sitting by a window.",
+  "sec": 1.0,
+  "usage": {
+   "prompt_tokens": 794,
+   "completion_tokens": 16,
+   "total_tokens": 810,
+   "cost": 0.0002105,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0002105,
+    "upstream_inference_prompt_cost": 0.0001985,
+    "upstream_inference_completions_cost": 1.2e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "prompt": "A",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"mouth_on\", \"object\": \"straw\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"}, {\"subject\": \"person\", \"relation\": \"touching\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"cup\", \"relation\": \"pouring_into\", \"object\": \"straw\"}, {\"subject\": \"cup\", \"relation\": \"sitting_on\", \"object\": \"table\"}, {\"subject\": \"laptop\", \"relation\": \"sitting_on\", \"object\": \"table\"}]}",
+  "sec": 5.1,
+  "usage": {
+   "prompt_tokens": 886,
+   "completion_tokens": 163,
+   "total_tokens": 1049,
+   "cost": 0.0002307,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0002307,
+    "upstream_inference_prompt_cost": 0.0001329,
+    "upstream_inference_completions_cost": 9.78e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "prompt": "B",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"straw\"}, {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"}, {\"subject\": \"cup\", \"relation\": \"touching\", \"object\": \"straw\"}, {\"subject\": \"laptop\", \"relation\": \"sitting_on\", \"object\": \"table\"}]}",
+  "sec": 4.0,
+  "usage": {
+   "prompt_tokens": 890,
+   "completion_tokens": 144,
+   "total_tokens": 1034,
+   "cost": 0.0002199,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0002199,
+    "upstream_inference_prompt_cost": 0.0001335,
+    "upstream_inference_completions_cost": 8.64e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "prompt": "C",
+  "answer": "The person is drinking a beverage through a straw.",
+  "sec": 1.0,
+  "usage": {
+   "prompt_tokens": 794,
+   "completion_tokens": 11,
+   "total_tokens": 805,
+   "cost": 0.0001257,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0001257,
+    "upstream_inference_prompt_cost": 0.0001191,
+    "upstream_inference_completions_cost": 6.6e-06
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "prompt": "A",
+  "answer": "{\n  \"relations\": [\n    {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"},\n    {\"subject\": \"person\", \"relation\": \"mouth_on\", \"object\": \"straw\"},\n    {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"},\n    {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"},\n    {\"subject\": \"person\", \"relation\": \"touching\", \"object\": \"laptop\"}\n  ]\n}",
+  "sec": 7.8,
+  "usage": {
+   "prompt_tokens": 886,
+   "completion_tokens": 112,
+   "total_tokens": 998,
+   "cost": 0.00027576,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00027576,
+    "upstream_inference_prompt_cost": 0.0001772,
+    "upstream_inference_completions_cost": 9.856e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "prompt": "B",
+  "answer": "{\n  \"relations\": [\n    {\n      \"subject\": \"person\",\n      \"relation\": \"holding\",\n      \"object\": \"cup\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"drinking_from\",\n      \"object\": \"cup\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"looking_at\",\n      \"object\": \"window\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"sitting_on\",\n      \"object\": \"chair\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"using\",\n      \"object\": \"laptop\"\n    }\n  ]\n}",
+  "sec": 9.6,
+  "usage": {
+   "prompt_tokens": 890,
+   "completion_tokens": 141,
+   "total_tokens": 1031,
+   "cost": 0.00030064,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 16,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00030064,
+    "upstream_inference_prompt_cost": 0.00017656,
+    "upstream_inference_completions_cost": 0.00012408
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "prompt": "C",
+  "answer": "The person is drinking from a cup with a straw.",
+  "sec": 2.7,
+  "usage": {
+   "prompt_tokens": 794,
+   "completion_tokens": 12,
+   "total_tokens": 806,
+   "cost": 0.00018954,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00018954,
+    "upstream_inference_prompt_cost": 0.00016674,
+    "upstream_inference_completions_cost": 2.28e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "openai/gpt-5.4-mini",
+  "prompt": "A",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"mouth_on\",\"object\":\"straw\"},{\"subject\":\"person\",\"relation\":\"touching\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"standing_at\",\"object\":\"window\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"window\"}]}",
+  "sec": 2.2,
+  "usage": {
+   "prompt_tokens": 1036,
+   "completion_tokens": 87,
+   "total_tokens": 1123,
+   "cost": 0.0011685,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0011685,
+    "upstream_inference_prompt_cost": 0.000777,
+    "upstream_inference_completions_cost": 0.0003915
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "openai/gpt-5.4-mini",
+  "prompt": "B",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"drinking_from\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"touching\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"using\",\"object\":\"laptop\"}]}",
+  "sec": 1.7,
+  "usage": {
+   "prompt_tokens": 1040,
+   "completion_tokens": 61,
+   "total_tokens": 1101,
+   "cost": 0.0010545,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0010545,
+    "upstream_inference_prompt_cost": 0.00078,
+    "upstream_inference_completions_cost": 0.0002745
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "openai/gpt-5.4-mini",
+  "prompt": "C",
+  "answer": "He is drinking a beverage through a straw.",
+  "sec": 1.1,
+  "usage": {
+   "prompt_tokens": 944,
+   "completion_tokens": 13,
+   "total_tokens": 957,
+   "cost": 0.0007665,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.0007665,
+    "upstream_inference_prompt_cost": 0.000708,
+    "upstream_inference_completions_cost": 5.85e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "openai/gpt-5.5",
+  "prompt": "A",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"mouth_on\",\"object\":\"straw\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"window\"},{\"subject\":\"person\",\"relation\":\"sitting_on\",\"object\":\"chair\"}]}",
+  "sec": 2.1,
+  "usage": {
+   "prompt_tokens": 1036,
+   "completion_tokens": 62,
+   "total_tokens": 1098,
+   "cost": 0.00704,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00704,
+    "upstream_inference_prompt_cost": 0.00518,
+    "upstream_inference_completions_cost": 0.00186
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "openai/gpt-5.5",
+  "prompt": "B",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"drinking_from\",\"object\":\"straw\"},{\"subject\":\"person\",\"relation\":\"touching\",\"object\":\"straw\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"laptop\"}]}",
+  "sec": 2.2,
+  "usage": {
+   "prompt_tokens": 1040,
+   "completion_tokens": 64,
+   "total_tokens": 1104,
+   "cost": 0.00712,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00712,
+    "upstream_inference_prompt_cost": 0.0052,
+    "upstream_inference_completions_cost": 0.00192
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ },
+ {
+  "model": "openai/gpt-5.5",
+  "prompt": "C",
+  "answer": "The person is drinking from a cup with a straw.",
+  "sec": 1.8,
+  "usage": {
+   "prompt_tokens": 944,
+   "completion_tokens": 15,
+   "total_tokens": 959,
+   "cost": 0.00517,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 0.00517,
+    "upstream_inference_prompt_cost": 0.00472,
+    "upstream_inference_completions_cost": 0.00045
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  }
+ }
+]
