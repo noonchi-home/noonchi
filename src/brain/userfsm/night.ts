@@ -1,5 +1,6 @@
 // 5단계: 밤에 그날 낮 기록으로 LLM이 사용자 FSM을 만든다(첫날은 빈 FSM에서, 둘째 날부터는 전날 FSM을 고친다).
-// 규칙은 fsm.ts 한 곳(rulesPrompt로 지시문, checkFsm으로 확인). 어기면 어긴 곳을 알려 주고 한 번 더 묻고, 그래도 어기면 전날 FSM을 그대로 쓴다.
+// 규칙은 fsm.ts 한 곳(rulesPrompt로 지시문, checkFsm으로 확인). 밤 LLM은 온도 0으로 한 번 부르고 나온 판본을 그대로 쓴다(결정 4-4, 사용자 12-03).
+// 어긴 곳은 errors에 남긴다. 답이 FSM 모양이 아니거나 LLM이 실패하면 전날 FSM을 그대로 쓴다.
 // 지시문에는 행동 이름만 넣는다(행동 설명의 「언제 하는지」는 정답 힌트라 넣지 않는다). LLM은 정오 쪽 PamLlm을 빌려 쓴다(생각하기 켬, PAM 논문 반성과 같음).
 import type { PamLlm } from "../pam/llm.js";
 import type { Generation, PamMessage } from "../pam/prompt.js";
@@ -18,15 +19,14 @@ export interface NightInput {
 }
 export interface Built {
   fsm: UserFsm;
-  /** 마지막 답에서 어긴 곳(통과면 빈 배열). */
+  /** 답에서 어긴 곳(통과면 빈 배열). */
   errors: string[];
   tries: number;
-  /** 두 번 다 어겨서 전날 FSM을 그대로 쓰면 true. */
+  /** 답이 FSM 모양이 아니거나 LLM이 실패해 전날 FSM을 그대로 쓰면 true. */
   kept: boolean;
 }
 
-const GENERATION: Generation = { temperature: 0.3, enable_thinking: true };
-const MAX_TRIES = 2;
+const GENERATION: Generation = { temperature: 0, enable_thinking: true };
 
 const clockOf = (offsetMinutes: number) => (t: number) => new Date(t + offsetMinutes * 60_000).toISOString().slice(11, 19);
 
@@ -311,23 +311,16 @@ export function parseFsm(raw: string): UserFsm | string[] {
   return errors.length ? errors : { states };
 }
 
-/** 밤에 FSM을 만든다. 어기면 한 번 더 묻고, 그래도 어기면 전날 FSM을 그대로 쓴다. */
+/** 밤에 FSM을 만든다: 한 번 묻고 나온 FSM을 그대로 쓴다(어긴 곳은 errors). FSM 모양이 아니거나 LLM이 실패하면 전날 FSM을 그대로 쓴다. */
 export async function buildFsm(llm: Pick<PamLlm, "complete">, i: NightInput, o: { offsetMinutes?: number; timeoutMs?: number; lang?: Lang } = {}): Promise<Built> {
   const messages = nightMessages(i, o.offsetMinutes ?? 540, o.lang ?? "ko");
-  let errors: string[] = [];
-  for (let tries = 1; tries <= MAX_TRIES; tries++) {
-    let raw: string;
-    try {
-      raw = await llm.complete(messages, GENERATION, "reflector", o.timeoutMs ?? 300_000);
-    } catch (e) {
-      errors = [`LLM 실패: ${(e as Error).message}`];
-      continue;
-    }
-    const parsed = parseFsm(raw);
-    errors = Array.isArray(parsed) ? parsed : checkFsm(parsed, i.lists);
-    if (!errors.length && !Array.isArray(parsed)) return { fsm: parsed, errors, tries, kept: false };
-    const again = o.lang === "en" ? ["[Previous answer]", raw, "", "[Broken rules] Fix them and answer the whole FSM again."] : ["[앞 답]", raw, "", "[어긴 곳] 고쳐서 FSM 전체를 다시 답한다."];
-    messages.push({ role: "user", content: [{ type: "text", text: [...again, ...errors].join("\n") }] });
+  let raw: string;
+  try {
+    raw = await llm.complete(messages, GENERATION, "reflector", o.timeoutMs ?? 300_000);
+  } catch (e) {
+    return { fsm: i.previous, errors: [`LLM 실패: ${(e as Error).message}`], tries: 1, kept: true };
   }
-  return { fsm: i.previous, errors, tries: MAX_TRIES, kept: true };
+  const parsed = parseFsm(raw);
+  if (Array.isArray(parsed)) return { fsm: i.previous, errors: parsed, tries: 1, kept: true };
+  return { fsm: parsed, errors: checkFsm(parsed, i.lists), tries: 1, kept: false };
 }

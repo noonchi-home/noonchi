@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { Generation, PamMessage } from "../src/brain/pam/prompt.js";
 import type { Lists, UserFsm } from "../src/brain/userfsm/fsm.js";
 import { buildFsm, dayLines, happenedLines, nightMessages, parseFsm } from "../src/brain/userfsm/night.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
@@ -21,10 +21,12 @@ const s = (sec: number) => Date.parse("2026-12-01T21:00:00+09:00") + sec * 1000;
 
 const fakeLlm = (answers: (string | Error)[]) => {
   const seen: PamMessage[][] = [];
+  const generations: Generation[] = [];
   return {
-    seen,
-    complete: async (messages: PamMessage[]) => {
+    seen, generations,
+    complete: async (messages: PamMessage[], generation: Generation) => {
       seen.push(messages.map((m) => ({ ...m })) as PamMessage[]);
+      generations.push(generation);
       const a = answers.shift();
       if (a === undefined) throw new Error("답이 더 없다");
       if (a instanceof Error) throw a;
@@ -106,23 +108,31 @@ describe("밤에 FSM 만들기", () => {
     expect(update).not.toContain("# How to build");
   });
 
-  it("규칙을 지킨 답은 한 번에 받는다", async () => {
+  // 결정 4-4(사용자 12-03): 밤 LLM을 온도 0으로 한 번 돌린 판본을 그대로 쓴다
+  it("밤 LLM은 온도 0으로 한 번 부르고, 규칙을 지킨 답을 받는다", async () => {
     const llm = fakeLlm([JSON.stringify(good)]);
     expect(await buildFsm(llm, firstDay())).toEqual({ fsm: good, errors: [], tries: 1, kept: false });
+    expect(llm.generations).toEqual([expect.objectContaining({ temperature: 0 })]);
   });
 
-  it("어기면 어긴 곳을 알려 주고 한 번 더 묻는다", async () => {
+  it("규칙을 어긴 답도 다시 묻지 않고 나온 판본 그대로 쓴다(어긴 곳은 적어 둔다)", async () => {
     const bad = { states: [{ id: "drinking ongoing", next: [] }] };
     const llm = fakeLlm(["```json\n" + JSON.stringify(bad) + "\n```", JSON.stringify(good)]);
     const built = await buildFsm(llm, firstDay());
-    expect(built).toEqual({ fsm: good, errors: [], tries: 2, kept: false });
-    expect(texts(llm.seen[1]!)).toContain("상태 drinking ongoing: 짝인 drinking done이 없다");
+    expect(built).toMatchObject({ fsm: bad, tries: 1, kept: false });
+    expect(built.errors).toContain("상태 drinking ongoing: 짝인 drinking done이 없다");
+    expect(llm.seen).toHaveLength(1);
   });
 
-  it("두 번 다 어기거나 LLM이 실패하면 전날 FSM을 그대로 쓴다", async () => {
+  it("FSM 모양이 아닌 답이나 LLM 실패면 다시 묻지 않고 전날 FSM을 그대로 쓴다", async () => {
     const input = { ...firstDay(), previous: good };
-    const built = await buildFsm(fakeLlm(["모르겠다", new Error("시간 초과")]), input);
-    expect(built).toEqual({ fsm: good, errors: ["LLM 실패: 시간 초과"], tries: 2, kept: true });
+    for (const answer of ["모르겠다", new Error("시간 초과")]) {
+      const llm = fakeLlm([answer, JSON.stringify(good)]);
+      const built = await buildFsm(llm, input);
+      expect(built).toMatchObject({ fsm: good, tries: 1, kept: true });
+      expect(built.errors).toHaveLength(1);
+      expect(llm.seen).toHaveLength(1);
+    }
   });
 
   it("모양이 틀린 답은 어디가 틀렸는지 알려 준다", () => {
