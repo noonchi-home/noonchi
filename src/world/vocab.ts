@@ -189,58 +189,86 @@ export const INSIDE_VISIBLE = "interior_visible" as const;
 /** VLM 스키마 enum: 사실 값 전부 + VLM만 내는 값. */
 export const SCENE_STATES = [...(Object.keys(STATES) as StateKey[]), ...VLM_ONLY, INSIDE_VISIBLE] as const;
 
-// ── 장면 그래프(VLM 답) ──
-// VLM은 사진마다 (주어, 관계, 대상, 장소) 묶음만 답한다(사용자 결정 2026-12-02). 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 물건·사람은 「종류_번호」,
-// 폰을 든 사람은 GRAPH_ACTOR다. 관계·장소·한 자리 사실 낱말은 아래 표에서만 나온다. 읽기 층(src/world/state/scene-graph.ts)이 이 답을 World State 사실로 바꾼다.
+// ── 장면 그래프 온톨로지(VLM 답) ──
+// 기획서 3.2·4절 온톨로지(PPT #14·#16, 사용자 결정 2026-12-02 「지금맞추고」). 클래스 셋(사람·물건·가구가전), 속성 셋(장소·내용물·비전 상태),
+// 관계 일곱과 그 주어 → 대상 조합만 둔다. VLM은 사진마다 (주어, 관계, 대상, 장소) 묶음만 답하고 장소는 방이다. 속성은 대상 none 묶음으로 답한다.
+// 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 것은 「종류_번호」, 폰을 든 사람은 GRAPH_ACTOR, 감지에 없는 가구·가전은 FURNITURE 낱말이다.
+// 목록 밖 묶음은 형식 검사(ontologyAllows)가 버린다. 읽기 층(src/world/state/scene-graph.ts)이 이 답을 World State 사실로 바꾼다.
+
+/** 온톨로지 클래스: 사람(사용자), 물건, 가구·가전. */
+export type GraphGroup = "person" | "object" | "furniture";
 
 export interface RelationEntry {
-  /** 화면·Agent Trace 글(「주어 관계 대상」의 관계). */
+  /** 화면·Agent Trace 글(기획서 낱말 그대로). */
   label: string;
+  from: GraphGroup;
+  to: GraphGroup;
   /** VLM 프롬프트에 붙이는 영어 설명. */
   hint: string;
 }
 
-/** 두 자리 관계: 주어 → 대상(물건·사람·장소 낱말). */
+/** 관계 일곱: 주어 → 대상 조합까지 고정한다. */
 export const RELATIONS = {
-  sitting_on: { label: "앉아 있음", hint: "the person sits on the object (chair, couch, bed)" },
-  standing_at: { label: "서 있음", hint: "the person stands at or beside the object" },
-  walking_toward: { label: "다가감", hint: "the person walks toward the object across the photos" },
-  walking_away_from: { label: "멀어짐", hint: "the person walks away from the object across the photos" },
-  holding: { label: "들고 있음", hint: "a hand of the subject grips the object in CURRENT" },
-  mouth_on: { label: "입에 댐", hint: "the rim of that cup or bottle touches the subject's lips in CURRENT" },
-  pouring_into: { label: "따름", hint: "a visible liquid stream goes from the subject (a held vessel, or the person holding it) into that cup in CURRENT" },
-  looking_at: { label: "봄", hint: "the person's face is turned toward the object" },
-  pointing_remote_at: { label: "리모컨을 향함", hint: "the person holds a remote control pointed at that TV" },
-  placed_on: { label: "놓여 있음", hint: "the object rests on that furnishing" },
-  inside: { label: "안에 있음", hint: "the object is inside that place, such as a cup lying in the sink basin" },
-  lowering_into: { label: "내려 넣는 중", hint: "a hand still grips the object inside or right over the open rim of that place, about to let go" },
-  fully_visible: { label: "다 보임", hint: "the whole top of that furnishing, and anyone on it, is in CURRENT without cover; object none" },
+  holding: { label: "들고 있다", from: "person", to: "object", hint: "a hand of the person grips the object in CURRENT" },
+  mouth_on: { label: "입에 대고 있다", from: "person", to: "object", hint: "the rim of that cup or bottle touches the person's lips in CURRENT" },
+  placed_on: { label: "위에 있다", from: "object", to: "furniture", hint: "the object rests on top of that furniture" },
+  inside: { label: "안에 있다", from: "object", to: "furniture", hint: "the object is inside that furniture, such as a cup in the sink basin" },
+  sitting_on: { label: "앉아 있다", from: "person", to: "furniture", hint: "the person sits on that furniture" },
+  lying_on: { label: "누워 있다", from: "person", to: "furniture", hint: "the person lies on that furniture" },
+  standing_at: { label: "서 있다", from: "person", to: "furniture", hint: "the person stands at or beside that furniture" },
 } as const satisfies Record<string, RelationEntry>;
 export type RelationKey = keyof typeof RELATIONS;
 
-/** 읽기 층이 관계 흐름으로 정하는 하는 일(VLM에 묻지 않는다): 마시는 중(앉음 + 컵 듦·입에 댐), TV 보는 중(TV를 봄), 걷는 중(다가감·멀어짐). */
-export const GRAPH_RULED = ["drinking", "watching_tv", "walking", "other", "unknown"] as const satisfies readonly StateKey[];
-/** 한 자리 사실(대상 none): 낱말 표 STATES의 키를 그대로 쓴다. 그릇 안·옆면, 화면, 문·뚜껑, 쓰는 중·물 흐름, 누움, 그리고 사람이 하는 일(읽기 층 규칙이 정하는 것은 뺀다). */
-export const GRAPH_STATES = ["empty", "has_contents", "contents_unknown", "see_through", "opaque", "screen_on", "screen_off", "open", "closed",
-  "in_use", "not_in_use", "water_running", "lying",
-  ...(Object.keys(STATES) as StateKey[]).filter(k => STATES[k].facet === "activity" && !(GRAPH_RULED as readonly string[]).includes(k))] as readonly StateKey[];
+/** 속성 셋: 대상 하나만 보고 카메라로 확인되는 값. 가전 신호 상태(켜짐·꺼짐·모름)는 가전 API에서만 오고 여기 없다. */
+export const ATTRIBUTES = {
+  place: { label: "장소", for: ["person", "object", "furniture"] },
+  contents: { label: "내용물", for: ["object"] },
+  vision: { label: "비전 상태", for: ["furniture"] },
+} as const satisfies Record<string, { label: string; for: readonly GraphGroup[] }>;
+export type AttributeKey = keyof typeof ATTRIBUTES;
 
-export interface PlaceEntry {
+/** 장소 칸 낱말(방). 모르면 unknown. */
+export const ROOMS = {
+  living_room: { label: "거실" },
+  kitchen: { label: "주방" },
+  bedroom: { label: "침실" },
+  bathroom: { label: "욕실" },
+  entrance: { label: "현관" },
+  unknown: { label: "모름" },
+} as const satisfies Record<string, { label: string }>;
+export type RoomKey = keyof typeof ROOMS;
+
+/** 속성 값(대상 none 묶음의 관계 칸). 장소 값은 방과 안 보임이다. state: 그 값이 되는 World State 사실(내용물). */
+export const ATTRIBUTE_VALUES = {
+  living_room: { attribute: "place", label: "거실" },
+  kitchen: { attribute: "place", label: "주방" },
+  bedroom: { attribute: "place", label: "침실" },
+  bathroom: { attribute: "place", label: "욕실" },
+  entrance: { attribute: "place", label: "현관" },
+  not_visible: { attribute: "place", label: "안 보임", hint: "a person from the earlier photos who is not in CURRENT" },
+  empty: { attribute: "contents", label: "비어 있음", hint: "the inside bottom is visible and nothing is in it" },
+  has_contents: { attribute: "contents", label: "있음", hint: "a drink or food is visible inside" },
+  contents_unknown: { attribute: "contents", label: "안 보임", hint: "the inside is not visible" },
+  turned_on: { attribute: "vision", label: "켜짐", hint: "a screen lit, water flowing from a tap, or an appliance visibly running" },
+  turned_off: { attribute: "vision", label: "꺼짐", hint: "a dark screen, no water flowing, or an appliance visibly off" },
+  vision_unknown: { attribute: "vision", label: "안 보임", hint: "on or off cannot be seen" },
+} as const satisfies Record<string, { attribute: AttributeKey; label: string; hint?: string }>;
+export type AttributeValue = keyof typeof ATTRIBUTE_VALUES;
+
+export interface FurnitureEntry {
   label: string;
-  /** 물건이 이곳에 놓이거나 들어 있을 때의 자리 사실. 방 이름은 없다. */
-  state?: StateOf<"place">;
-  /** 사람이 이곳에 앉거나 누웠을 때의 자리 사실. */
+  /** 물건이 이 위·안에 있을 때의 자리 사실. */
+  state: StateOf<"place">;
+  /** 사람이 이 위에 앉거나 누웠을 때의 자리 사실. */
   person?: StateOf<"place">;
   /** 식탁(컵 남김·돌아옴 규칙의 식탁). */
   dining?: true;
-  /** TV 보는 자리(소파). 다 보임이면 자리가 보인다. */
+  /** TV 보는 자리(소파). */
   seat?: true;
-  /** 방 이름. */
-  room?: true;
 }
 
-/** 장소: 관계의 place(주어가 있는 곳)와 대상 자리에 쓰는 가구·방 낱말. */
-export const PLACES = {
+/** 감지에 없는 가구·가전 낱말(관계의 대상, 속성의 주어). */
+export const FURNITURE = {
   dining_table: { label: "식탁", state: "on_table", dining: true },
   coffee_table: { label: "탁자", state: "on_table" },
   counter: { label: "조리대", state: "on_counter" },
@@ -254,29 +282,65 @@ export const PLACES = {
   floor: { label: "바닥", state: "on_floor", person: "on_floor" },
   dish_rack: { label: "식기 건조대", state: "in_dish_rack" },
   refrigerator: { label: "냉장고", state: "in_fridge" },
-  hand: { label: "손", state: "in_hand" },
-  living_room: { label: "거실", room: true },
-  kitchen: { label: "주방", room: true },
-  bedroom: { label: "침실", room: true },
-  bathroom: { label: "욕실", room: true },
-  entrance: { label: "현관", room: true },
-  unknown: { label: "모름" },
-} as const satisfies Record<string, PlaceEntry>;
-export type PlaceKey = keyof typeof PLACES;
+} as const satisfies Record<string, FurnitureEntry>;
+export type FurnitureKey = keyof typeof FURNITURE;
+
+/** 가구·가전 비전 상태 → World State 설비 사실(TV는 화면, 싱크대는 물, 그 밖은 쓰는 중). 안 보임은 사실을 두지 않는다. */
+export const VISION_FACT: Record<"tv" | "sink" | "other", Record<"turned_on" | "turned_off", StateKey>> = {
+  tv: { turned_on: "screen_on", turned_off: "screen_off" },
+  sink: { turned_on: "water_running", turned_off: "not_in_use" },
+  other: { turned_on: "in_use", turned_off: "not_in_use" },
+};
 
 /** 먹을 것: 식탁 위에 놓였으면 식사 자리다(src/goal/triggers.ts 식사 준비). */
 export const FOOD = ["banana", "apple", "orange", "broccoli", "carrot", "sandwich", "hot_dog", "pizza", "donut", "cake", "ramen"] as const satisfies readonly ClassKey[];
-/** 폰을 든 사람(시연자). 손이 사진 아래에서 들어온다. */
+/** 폰을 든 사람(시연자). 손이 사진 아래에서 들어온다. 클래스는 사람이다. */
 export const GRAPH_ACTOR = { id: "camera_holder", label: "폰을 든 사람" } as const;
-/** 대상이 없는 한 자리 사실의 대상 낱말. */
+/** 속성 묶음의 대상 낱말. */
 export const GRAPH_NONE = { id: "none", label: "" } as const;
-/** 장면 그래프 낱말 하나의 한국어 이름(화면·Agent Trace): 종류·폰을 든 사람·장소·관계·한 자리 사실. none은 빈 글이다. */
+
+/** 종류·낱말의 온톨로지 클래스: 사람·폰을 든 사람 → 사람, 물건 종류 → 물건, 가전 설비·가구 종류와 가구 낱말 → 가구·가전. 모르면 undefined. */
+export function graphGroupOf(word: string): GraphGroup | undefined {
+  if (word === GRAPH_ACTOR.id) return "person";
+  if (Object.hasOwn(CLASSES, word)) {
+    const role = CLASSES[word as ClassKey].role;
+    return role === "person" ? "person" : role === "object" ? "object" : "furniture";
+  }
+  return Object.hasOwn(FURNITURE, word) ? "furniture" : undefined;
+}
+
+/** 형식 검사: (주어 클래스, 관계·속성 값, 대상 클래스 또는 none)이 온톨로지 목록 안인가. */
+export function ontologyAllows(subject: GraphGroup | undefined, word: string, object: GraphGroup | "none" | undefined): boolean {
+  if (!subject || !object) return false;
+  if (Object.hasOwn(RELATIONS, word)) { const r = RELATIONS[word as RelationKey]; return r.from === subject && r.to === object; }
+  if (!Object.hasOwn(ATTRIBUTE_VALUES, word) || object !== "none") return false;
+  return (ATTRIBUTES[ATTRIBUTE_VALUES[word as AttributeValue].attribute].for as readonly GraphGroup[]).includes(subject);
+}
+
+/** 장면 그래프 낱말의 종류: 감지 번호는 그 감지 종류, 폰을 든 사람·가구 낱말은 그 낱말, 「종류_번호」는 그 종류. */
+export function graphClassOf(word: string, dets: ReadonlyMap<string, string>): string | undefined {
+  return dets.get(word) ?? (word === GRAPH_ACTOR.id || Object.hasOwn(FURNITURE, word) ? word : /^([a-z_]+)_\d+$/.exec(word)?.[1]);
+}
+
+/** 형식 검사로 온톨로지 밖 묶음을 버린다. dets: 그 사진 감지 번호 → 종류. */
+export function keepOntology<T extends { subject: string; relation: string; object: string }>(relations: readonly T[], dets: ReadonlyMap<string, string>): T[] {
+  const group = (w: string) => { const c = graphClassOf(w, dets); return c === undefined ? undefined : graphGroupOf(c); };
+  return relations.filter(r => ontologyAllows(group(r.subject), r.relation, r.object === GRAPH_NONE.id ? "none" : group(r.object)));
+}
+
+/** 장면 그래프 낱말 하나의 한국어 이름(화면·Agent Trace): 종류·폰을 든 사람·가구·방·관계·속성 값. none은 빈 글이다. */
 export function graphWord(word: string): string {
   if (word === GRAPH_NONE.id) return GRAPH_NONE.label;
   if (word === GRAPH_ACTOR.id) return GRAPH_ACTOR.label;
-  for (const table of [CLASSES, PLACES, RELATIONS, STATES] as readonly Record<string, { label: string }>[])
+  for (const table of [CLASSES, FURNITURE, ROOMS, RELATIONS, ATTRIBUTE_VALUES] as readonly Record<string, { label: string }>[])
     if (Object.hasOwn(table, word)) return table[word]!.label;
   return word;
+}
+/** 관계 칸 글(화면·Agent Trace): 관계는 그 이름, 속성 값은 「속성: 값」(비전 상태: 켜짐). */
+export function graphRelationWord(word: string): string {
+  if (!Object.hasOwn(ATTRIBUTE_VALUES, word)) return graphWord(word);
+  const v = ATTRIBUTE_VALUES[word as AttributeValue];
+  return `${ATTRIBUTES[v.attribute].label}: ${v.label}`;
 }
 /** 감지에 없는 물건·사람·TV·책·리모컨 이름에 붙는 종류(종류_1, 종류_2)와 그 수. 책·리모컨도 이름이 있어야 컵으로 부르지 않는다. */
 export const GRAPH_UNLISTED = { classes: ["person", "tv", "book", "remote", ...VLM_FIND] as readonly ClassKey[], count: 2 } as const;

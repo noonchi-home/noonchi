@@ -149,7 +149,7 @@ describe("낡은 메시지", () => {
 
 describe("인식·집 상태 토픽 모양(묶음 2)", () => {
   const ok = (t: TopicName, b: unknown) => TOPICS[t].body.safeParse(b).success;
-  const scene = { observations: [{ object_id: "d1", state: SCENE_STATES[0] }], relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }] };
+  const scene = { observations: [{ object_id: "d1", state: SCENE_STATES[0] }], relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }] };
   const mask = { at: [1, 2, 3, 4], cols: 2, rows: 1, bits: "wA==" };
 
   const view = { origin: [0, 1.5, 0], orientation: [0, 0, 0, 1], theta: 0, projection: Array(16).fill(0) };

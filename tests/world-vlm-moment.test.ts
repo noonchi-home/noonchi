@@ -125,6 +125,39 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
       } finally {manual.close();}
     });
 
+  it.each(["in_sink later","in_hand still","performer"] as const)(
+    "보이는 주민이 싱크대에 놓고 그 뒤 사진까지 싱크대 안(추정)이면 영상 끝 전에도 싱크대에 넣음을 싣는다(실제 03: 48.5초 놓음, 50.5초 끝) %s", mode => {
+      const manual = new ManualLearning(":memory:","scope","home");
+      const photo = 9000, release = 12_000, later = 14_000;
+      let now = photo;
+      const core = {manual,epoch:{boot:"boot"}, nowMs:() => now, goalFacts:{meal:{zone:null,surfaces:[],dining:[]}},
+        phone:{cameraInput:(_ref:string, at:number) => ({source:"video",evidence:{medium:"video",offsetMs:at,ref:"clip"}}),
+          videoRun:() => "current"}};
+      const feed = new ManualCupFeed(core as unknown as HomeCore);
+      feed.reset("clip",8000);
+      const view = filled().view(photo);
+      const cup = view.objects[0]!;
+      cup.last_seen_ms = photo;
+      cup.facts.place = {value:"in_hand",at_ms:photo,since_ms:photo,certainty:"inferred"};
+      view.person.visible = true;
+      view.person.count = 1;
+      view.person.holding = [cup.id];
+      view.person.facts.activity = {value:"drinking",at_ms:photo,since_ms:photo-1000,certainty:"confirmed"};
+      view.household_photo = {id:"frame",at_ms:photo,serial:1,proof:{camera:LOOK_VIEW,seats:"unknown",person_count:1,dining_food:"unknown",person:null}};
+      try {
+        feed.see(view);
+        now = later;
+        cup.last_seen_ms = later;
+        view.person.holding = [];
+        cup.handling = {action:"place_in_sink",actor:mode === "performer" ? "performer" : "resident",at_ms:release};
+        cup.facts.place = mode === "in_hand still" ? {value:"in_hand",at_ms:photo,since_ms:photo,certainty:"confirmed"}
+          : {value:"in_sink",at_ms:later,since_ms:later,certainty:"inferred"};
+        feed.see(view);
+        const placements = manual.snapshot().entries.flatMap(e => e.observation?.signal === "cup_in_sink" ? [e.observation] : []);
+        expect(placements.map(o => [o.target,o.actor,o.evidence.offsetMs])).toEqual(mode === "in_sink later" ? [[cup.id,"resident",release]] : []);
+      } finally {manual.close();}
+    });
+
   it.each(["resident","performer","no sink","other cup"] as const)(
     "직접 내려놓은 손은 같은 컵의 운반과 현재 싱크 확인이 함께 있을 때만 운반 촬영을 참조한다 %s", mode => {
       const w = filled();
@@ -217,15 +250,15 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
     expect(again(answer(w, 10000, [["v9", "drank"]]))).toEqual([]);
   });
 
-  it("마심·따름 순간 값은 VLM에 묻지 않고 읽기 층이 입에 댄 컵·따름을 받는 컵에 단다", () => {
+  it("마심 순간 값은 VLM에 묻지 않고 읽기 층이 입에 댄 컵에 단다. 따름 관계는 온톨로지에 없어 따름 값은 없다", () => {
     expect(SCENE_PROMPT).not.toMatch(/drank|poured/);
     const read = new SceneGraphReader().read({ frameId: "f1", at: 1000, width: 480, height: 360,
       dets: [{ id: "d1", class: "person", box: [100, 50, 120, 300] }, { id: "d2", class: "cup", box: [200, 150, 30, 30] }, { id: "d3", class: "cup", box: [300, 200, 30, 30] }],
-      graph: { relations: [{ subject: "d1", relation: "holding", object: "d2", place: "hand" }, { subject: "d1", relation: "mouth_on", object: "d2", place: "dining_table" },
-        { subject: "bottle_1", relation: "pouring_into", object: "d3", place: "dining_table" }] } });
+      graph: { relations: [{ subject: "d1", relation: "holding", object: "d2", place: "living_room" }, { subject: "d1", relation: "mouth_on", object: "d2", place: "living_room" },
+        { subject: "d1", relation: "holding", object: "bottle_1", place: "living_room" }, { subject: "d3", relation: "placed_on", object: "dining_table", place: "living_room" }] } });
     const said = (id: string) => read.observations.filter((o) => o.object_id === id).map((o) => o.state);
     expect(said("d2")).toContain("drank");
-    expect(said("d3")).toContain("poured");
+    expect(said("d3")).not.toContain("poured");
     expect(said("d1")).not.toContain("drank");
   });
 

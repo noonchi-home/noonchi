@@ -10,7 +10,7 @@ import { graphSchema, SCENE_PROMPT } from "../src/observe/scene.js";
 import { CONDITION_KINDS } from "../src/world/conditions.js";
 import { OBJECT_NAME, STATE_TEXT } from "../src/world/labels.js";
 import { WorldState } from "../src/world/state/world.js";
-import { CLASSES, GRAPH_STATES, PLACES, POSE_POSTURE, RELATIONS, SCENE_STATES, STATES, type ClassKey } from "../src/world/vocab.js";
+import { ATTRIBUTE_VALUES, CLASSES, FURNITURE, POSE_POSTURE, RELATIONS, ROOMS, SCENE_STATES, STATES, VISION_FACT, type ClassKey } from "../src/world/vocab.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ws = () => new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
@@ -31,11 +31,12 @@ describe("World State 낱말 표", () => {
     expect(STATE_TEXT).toEqual(Object.fromEntries(stateKeys.map((k) => [k, STATES[k as keyof typeof STATES].label])));
   });
 
-  it("VLM 장면 그래프 enum은 낱말 표의 관계·한 자리 사실·장소이고, 한 자리 사실과 장소의 자리 값은 낱말 표의 사실 값이다", () => {
+  it("VLM 장면 그래프 enum은 온톨로지의 관계·속성 값·방·가구이고, 가구 자리 값·비전 상태 사실은 낱말 표의 사실 값이다", () => {
     const schema = JSON.stringify(graphSchema([]));
-    for (const k of [...Object.keys(RELATIONS), ...GRAPH_STATES, ...Object.keys(PLACES)]) expect(schema, k).toContain(`"${k}"`);
-    for (const k of GRAPH_STATES) expect(Object.keys(STATES), k).toContain(k);
-    for (const [k, v] of Object.entries(PLACES)) if ("state" in v) expect(STATES[v.state].facet, k).toBe("place");
+    for (const k of [...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES), ...Object.keys(ROOMS), ...Object.keys(FURNITURE)]) expect(schema, k).toContain(`"${k}"`);
+    for (const k of Object.keys(ATTRIBUTE_VALUES).filter(k => ATTRIBUTE_VALUES[k as keyof typeof ATTRIBUTE_VALUES].attribute === "contents")) expect(STATES[k as keyof typeof STATES].facet, k).toBe("contents");
+    for (const [k, v] of Object.entries(FURNITURE)) expect(STATES[v.state].facet, k).toBe("place");
+    for (const v of Object.values(VISION_FACT)) for (const s of Object.values(v)) expect(Object.keys(STATES)).toContain(s);
     for (const k of Object.keys(RELATIONS)) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\b${k}\\b`));
   });
 
@@ -90,12 +91,12 @@ describe("World State 낱말 표", () => {
     expect(found, "목록은 src/world/vocab.ts에만 둔다").toEqual([]);
   });
 
-  it("컵·병·그릇에는 몸통 면(속이 비침·불투명)이 있고 VLM 값 목록에 그 설명이 들어간다", () => {
+  it("몸통 면(속이 비침·불투명)은 온톨로지 속성이 아니라 VLM에 묻지 않는다(기획서 3.2)", () => {
     for (const cls of ["cup", "bottle", "bowl"] as const) expect(CLASSES[cls].facets).toContain("body");
     expect(CLASSES.book.facets).not.toContain("body");
     expect(STATES.see_through).toMatchObject({ facet: "body", label: "속이 비침", for: ["object"] });
     expect(STATES.opaque).toMatchObject({ facet: "body", label: "불투명", for: ["object"] });
-    expect(SCENE_STATES).toEqual(expect.arrayContaining(["see_through", "opaque"]));
-    expect(SCENE_PROMPT).toMatch(/see_through \(.+\), opaque \(.+\)/);
+    expect(SCENE_PROMPT).not.toMatch(/see_through|opaque/);
+    expect(JSON.stringify(graphSchema([]))).not.toMatch(/see_through|opaque/);
   });
 });

@@ -94,12 +94,12 @@ describe("World State", () => {
   });
   it("VLM 관계는 앞 답에 없던 관계가 있을 때만 vlm 변화를 낸다(옛 사진의 답은 내지 않는다)", () => {
     const w = ws();
-    const on = [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }];
+    const on = [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }];
     const kinds = (at: number, relations: typeof on) => w.applyScene("e" + at, at, { observations: [], relations }, new Map()).map((c) => c.kind);
     expect(kinds(1000, on)).toEqual(["vlm"]);
     expect(kinds(1500, on)).toEqual([]);
-    expect(kinds(2000, [{ subject: "person", relation: "holding", object: "cup", place: "hand" }])).toEqual(["vlm"]);
-    expect(kinds(500, [{ subject: "cup", relation: "inside", object: "sink", place: "sink" }])).toEqual([]);
+    expect(kinds(2000, [{ subject: "person", relation: "holding", object: "cup", place: "living_room" }])).toEqual(["vlm"]);
+    expect(kinds(500, [{ subject: "cup", relation: "inside", object: "sink", place: "kitchen" }])).toEqual([]);
   });
   it("감지 실패·대기열 초과 프레임은 등장·사라짐 셈에 넣지 않고 분석 없음으로 센다", () => {
     const w = ws();

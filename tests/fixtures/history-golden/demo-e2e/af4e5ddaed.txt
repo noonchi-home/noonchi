@@ -1,5 +1,5 @@
 # 3 같은 장면에서 말이 없으면 에어컨을 켜지 않는다(대조)
-[집 상태] world VLM: 사람 → 소파: 앉아 있음 · 사람 → TV: 봄
+[집 상태] world VLM: 사람 → 소파: 앉아 있다 · TV 비전 상태: 켜짐
 [집 상태] detection 사람 보임
 [있음] decision 대기 valid
 [있음] execution 대기

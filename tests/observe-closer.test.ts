@@ -340,7 +340,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[]; signal?: AbortSignal }) => new Promise((ok) => {
-        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] };
         if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         signals.push(req.signal!);
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
@@ -374,7 +374,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] };
         if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
@@ -429,7 +429,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] };
         if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
@@ -474,7 +474,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] };
         if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
@@ -510,7 +510,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const answer = () => ok({ value: { relations: req.texts.includes(CLOSER_NOTE) ? [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] : [] }, costUsd: 0, model: "held", attempts: 1 });
+        const answer = () => ok({ value: { relations: req.texts.includes(CLOSER_NOTE) ? [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] : [] }, costUsd: 0, model: "held", attempts: 1 });
         (req.texts.includes(CLOSER_NOTE) ? closer : normal).push(answer);
       }),
     } as unknown as VlmClient;
@@ -637,7 +637,7 @@ describe("찾기의 비추기 끝(spotReady): 가까이 보기와 같은 프레�
 describe("가까이 보기 found를 VLM 답으로", () => {
   it("잘라 본 장의 YOLO 감지가 없어도 VLM이 컵을 싱크대 안이라 답하면 그 잘라 본 자리의 컵을 World State에 넣고 found에 싣는다(via vlm)", async () => {
     fake = await startFakeOpenAI({ reply: (body) => (JSON.stringify(body).includes(CLOSER_NOTE)
-      ? JSON.stringify({ relations: [{ subject: "cup_1", relation: "inside", object: "sink", place: "sink" }] }) : null) });
+      ? JSON.stringify({ relations: [{ subject: "cup_1", relation: "inside", object: "sink", place: "kitchen" }] }) : null) });
     const s = setup({ vlm: fakeVlm(fake), detector: (engine) => cropAware(engine, { crop: [] }) });
     for (let i = 1; i <= 3; i++) s.frame(i * 2000);
     await s.p.idle();

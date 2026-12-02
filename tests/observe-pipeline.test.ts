@@ -21,7 +21,7 @@ const until = async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i
 function gatedVlm() {
   const gates: (() => void)[] = [];
   const vlm = { model: "gated", json: () => new Promise((ok) => {
-    gates.push(() => ok({ value: { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] }, costUsd: 0, model: "gated", attempts: 1 }));
+    gates.push(() => ok({ value: { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] }, costUsd: 0, model: "gated", attempts: 1 }));
   }) } as unknown as VlmClient;
   return { vlm, gates };
 }
@@ -48,7 +48,7 @@ describe("관찰 흐름", () => {
   });
   it("같은 사진의 위치 답을 기다린 뒤에 그 사진을 기록한다. 위치를 모르면 AR 자세로 보고, AR 자세와 다르면 빈 구역 근거로 쓰지 않는다",async()=>{
     const world=new WorldState({surfaces:()=>[],floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
-    const vlm={model:"test",json:async()=>({value:{relations:[{subject:"couch",relation:"fully_visible",object:"none",place:"couch"}]},costUsd:0,model:"test"})} as unknown as VlmClient;
+    const vlm={model:"test",json:async()=>({value:{relations:[{subject:"couch",relation:"living_room",object:"none",place:"living_room"}]},costUsd:0,model:"test"})} as unknown as VlmClient;
     let answer!:(p:import("../src/contract/observe.js").PhotoFix)=>void;
     const pipeline=pipelineOn({config:{engineMs:1000,vlmMaxInflight:1,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
       needsHouseholdPhoto:()=>true,localize:()=>new Promise(r=>{answer=r;}),vlm,detector:new ScriptedDetector(()=>[]),world,emit:()=>{}});
@@ -73,7 +73,7 @@ describe("관찰 흐름", () => {
   });
   it("맞춘 새 원본만 부재와 사람 발자국의 근거로 쓴다. held·추정 눈·반복 원본은 제외한다", async () => {
     const world = new WorldState({ surfaces:()=>[], floorAt:()=>0, roomAt:()=>({id:"living",label:"거실"}), devices:()=>[] });
-    const vlm = { model:"test", json: async () => ({value:{relations:[{subject:"couch",relation:"fully_visible",object:"none",place:"couch"}]},costUsd:0,model:"test"}) } as unknown as VlmClient;
+    const vlm = { model:"test", json: async () => ({value:{relations:[{subject:"couch",relation:"living_room",object:"none",place:"living_room"}]},costUsd:0,model:"test"}) } as unknown as VlmClient;
     const p = pipelineOn({config:{engineMs:1000,vlmMaxInflight:1,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
       detector:new ScriptedDetector(()=>[mkDet("person",.99,[40,35,20,32],0)]),world,vlm,emit:()=>{}});
     const camera={origin:[0,1,0] as [number,number,number],orientation:[0,0,0,1] as [number,number,number,number],theta:0,projection:[1,0,0,0,0,1,0,0,0,0,-1.0002,-1,0,0,-.020002,0]};
@@ -356,7 +356,7 @@ describe("관찰 흐름", () => {
   it("감지가 실패한 프레임은 물체를 사라짐으로 세지 않고 YOLO 분석 없음으로 남기며, VLM은 그 프레임도 분석한다", async () => {
     // VLM은 YOLO와 상관없이 그 사진의 컵을 답한다
     fake = await startFakeOpenAI({ reply: (b) => (b?.response_format?.json_schema?.name === "scene_graph"
-      ? JSON.stringify({ relations: [{ subject: requestDets(b).some((d) => d.id === "d1") ? "d1" : "cup_1", relation: "placed_on", object: "desk", place: "desk" }] }) : null) });
+      ? JSON.stringify({ relations: [{ subject: requestDets(b).some((d) => d.id === "d1") ? "d1" : "cup_1", relation: "placed_on", object: "desk", place: "living_room" }] }) : null) });
     const logs: BrainLog[] = [];
     let fail = false;
     const det = { detect: async () => { if (fail) throw new Error("onnx"); return { detections: [mkDet("cup", 0.9, [220, 160, 40, 20], 41)], ms: 1 }; }, close: async () => {} } as unknown as Detector;

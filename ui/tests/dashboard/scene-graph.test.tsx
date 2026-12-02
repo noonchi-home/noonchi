@@ -13,21 +13,21 @@ import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 import { SceneGraphCard } from "../../src/dashboard/SceneGraphCard";
 import { ManualSessionPane, type SessionController } from "../../src/dashboard/ManualSessionPane";
 
-// 04 남은 컵 정리의 gpt-5.5 B 실제 답(work/vlm-ab-1202/results/04-B-none.jsonl, 근거 사진 시각 offsetMs).
+// 04 남은 컵 정리 장면 답 꼴(기획서 온톨로지: 관계 일곱·속성, 장소 칸은 방, 근거 사진 시각 offsetMs).
 const rel = (line: string): SceneRelation => {
   const [subject, relation, object, place] = line.split(" ") as [string, string, string, string];
   return { subject, relation, object, place };
 };
 const answers04: Record<number, SceneRelation[]> = {
-  28003: ["person_1 sitting_on chair dining_table", "person_1 holding bottle_1 hand", "person_1 looking_at bottle_1 dining_table",
-    "cup_1 placed_on dining_table dining_table", "bottle_1 placed_on dining_table dining_table"].map(rel),
-  29538: ["person_1 sitting_on chair dining_table", "person_1 holding cup_1 hand", "person_1 looking_at cup_1 dining_table",
-    "cup_1 placed_on none hand", "bottle_1 placed_on none dining_table"].map(rel),
-  29972: ["person_1 sitting_on chair dining_table", "person_1 holding cup_1 dining_table", "person_1 mouth_on cup_1 dining_table",
-    "cup_1 placed_on none hand", "bottle_1 placed_on none dining_table"].map(rel),
-  30005: ["person_1 sitting_on chair dining_table", "person_1 holding cup_1 hand", "person_1 mouth_on cup_1 dining_table",
-    "bottle_1 placed_on dining_table dining_table"].map(rel),
-  40773: ["cup_1 placed_on dining_table dining_table", "bottle_1 placed_on dining_table dining_table"].map(rel),
+  28003: ["person_1 sitting_on chair living_room", "person_1 holding bottle_1 living_room",
+    "cup_1 placed_on dining_table living_room", "bottle_1 placed_on dining_table living_room"].map(rel),
+  29538: ["person_1 sitting_on chair living_room", "person_1 holding cup_1 living_room",
+    "cup_1 has_contents none living_room", "bottle_1 placed_on dining_table living_room"].map(rel),
+  29972: ["person_1 sitting_on chair living_room", "person_1 holding cup_1 living_room", "person_1 mouth_on cup_1 living_room",
+    "bottle_1 placed_on dining_table living_room"].map(rel),
+  30005: ["person_1 sitting_on chair living_room", "person_1 holding cup_1 living_room", "person_1 mouth_on cup_1 living_room",
+    "bottle_1 placed_on dining_table living_room", "cup_1 contents_unknown none living_room"].map(rel),
+  40773: ["cup_1 placed_on dining_table living_room", "bottle_1 placed_on dining_table living_room"].map(rel),
 };
 const film = "44".repeat(32);
 const url = "/api/manual-learning/video/" + film + ".mp4";
@@ -49,42 +49,40 @@ it("장면 그래프 줄은 받은 가장 최근 장면 답의 관계이고 답�
   // 같은 답이 두 곳에 전달돼도 한 답이다: 앞 답은 사진이 다른 답이다
   const through = [first, answer(28003, undefined, "recorder"), other(2), second, answer(29538, undefined, "recorder")];
   expect(cells(sceneGraphRows(through, 9))).toEqual([
-    ["사람", "앉아 있음", "의자", "식탁", false],
-    ["사람", "들고 있음", "컵", "손", true],
-    ["사람", "봄", "컵", "식탁", true],
-    ["컵", "놓여 있음", "—", "손", true],
-    ["병", "놓여 있음", "—", "식탁", true],
+    ["사람", "앉아 있다", "의자", "거실", false],
+    ["사람", "들고 있다", "컵", "거실", true],
+    ["컵", "내용물: 있음", "—", "거실", true],
+    ["병", "위에 있다", "식탁", "거실", false],
   ]);
   // 다음 답(약 2초 뒤)이 오면 그 답의 관계로 바뀌고, 그 앞 답에 없던 관계에만 「바뀜」이 붙는다
   expect(cells(sceneGraphRows([...through, other(3), third], 9))).toEqual([
-    ["사람", "앉아 있음", "의자", "식탁", false],
-    ["사람", "들고 있음", "컵", "식탁", true],
-    ["사람", "입에 댐", "컵", "식탁", true],
-    ["컵", "놓여 있음", "—", "손", false],
-    ["병", "놓여 있음", "—", "식탁", false],
+    ["사람", "앉아 있다", "의자", "거실", false],
+    ["사람", "들고 있다", "컵", "거실", false],
+    ["사람", "입에 대고 있다", "컵", "거실", true],
+    ["병", "위에 있다", "식탁", "거실", false],
   ]);
   // 앞 답이 없으면 모든 관계가 새로 본 관계다
   expect(sceneGraphRows([first], 9)?.every(r => r.changed)).toBe(true);
 });
 
 it("넘치면 바뀐 관계 → 사람 관계 → 물건 관계 차례로 남기고, 남긴 줄은 답의 차례대로 둔다", () => {
-  const before = answer(0, ["cup_1 placed_on dining_table dining_table", "person_1 sitting_on chair dining_table"].map(rel));
-  const now = answer(1, ["bottle_1 placed_on dining_table dining_table", "cup_1 placed_on dining_table dining_table",
-    "person_1 sitting_on chair dining_table", "tv_1 screen_on none living_room", "person_1 looking_at tv_1 living_room",
-    "camera_holder holding cup_2 hand"].map(rel));
-  // 바뀜: 병·TV·봄·폰을 든 사람(넷), 그다음 사람 관계(앉아 있음), 마지막 물건 관계(컵 놓임)
+  const before = answer(0, ["cup_1 placed_on dining_table living_room", "person_1 sitting_on chair living_room"].map(rel));
+  const now = answer(1, ["bottle_1 placed_on dining_table living_room", "cup_1 placed_on dining_table living_room",
+    "person_1 sitting_on chair living_room", "tv_1 turned_on none living_room", "person_1 holding remote_1 living_room",
+    "camera_holder holding cup_2 kitchen"].map(rel));
+  // 바뀜: 병·TV·리모컨 듦·폰을 든 사람(넷), 그다음 사람 관계(앉아 있다), 마지막 물건 관계(컵 위에 있다)
   expect(cells(sceneGraphRows([before, now], 4))).toEqual([
-    ["병", "놓여 있음", "식탁", "식탁", true],
-    ["TV", "화면 켜짐", "—", "거실", true],
-    ["사람", "봄", "TV", "거실", true],
-    ["폰을 든 사람", "들고 있음", "컵", "손", true],
+    ["병", "위에 있다", "식탁", "거실", true],
+    ["TV", "비전 상태: 켜짐", "—", "거실", true],
+    ["사람", "들고 있다", "리모컨", "거실", true],
+    ["폰을 든 사람", "들고 있다", "컵", "주방", true],
   ]);
   expect(cells(sceneGraphRows([before, now], 5))).toEqual([
-    ["병", "놓여 있음", "식탁", "식탁", true],
-    ["사람", "앉아 있음", "의자", "식탁", false],
-    ["TV", "화면 켜짐", "—", "거실", true],
-    ["사람", "봄", "TV", "거실", true],
-    ["폰을 든 사람", "들고 있음", "컵", "손", true],
+    ["병", "위에 있다", "식탁", "거실", true],
+    ["사람", "앉아 있다", "의자", "거실", false],
+    ["TV", "비전 상태: 켜짐", "—", "거실", true],
+    ["사람", "들고 있다", "리모컨", "거실", true],
+    ["폰을 든 사람", "들고 있다", "컵", "주방", true],
   ]);
   expect(sceneGraphRows([before, now], 6)?.map(r => r.subject)).toEqual(["병", "컵", "사람", "TV", "사람", "폰을 든 사람"]);
 });
@@ -111,12 +109,13 @@ it("표 칸은 주어·관계·대상·장소이고 바뀐 관계에 「바뀜�
   expect(within(card).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["주어", "관계", "대상", "장소"]);
   const rows = within(card).getAllByRole("row").slice(1).filter(r => r.hasAttribute("data-scene-row"));
   expect(rows.map(r => within(r).getAllByRole("cell").map(c => c.textContent))).toEqual([
-    ["사람", "앉아 있음", "의자", "식탁"],
-    ["사람", "들고 있음", "컵", "손바뀜"],
-    ["사람", "입에 댐", "컵", "식탁"],
-    ["병", "놓여 있음", "식탁", "식탁바뀜"],
+    ["사람", "앉아 있다", "의자", "거실"],
+    ["사람", "들고 있다", "컵", "거실"],
+    ["사람", "입에 대고 있다", "컵", "거실"],
+    ["병", "위에 있다", "식탁", "거실"],
+    ["컵", "내용물: 안 보임", "—", "거실바뀜"],
   ]);
-  expect(rows.map(r => r.hasAttribute("data-changed"))).toEqual([false, true, false, true]);
+  expect(rows.map(r => r.hasAttribute("data-changed"))).toEqual([false, false, false, false, true]);
 });
 
 it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리를 두고, 넘치면 바뀐 → 사람 → 물건 차례로 남긴다(트리거 줄은 늘 보인다)", () => {
@@ -132,10 +131,10 @@ it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리�
   const slots = () => screen.getByRole("region", { name: "장면 그래프" }).querySelectorAll("tbody tr").length;
   const subjects = () => [...document.querySelectorAll("[data-scene-row]")].map(r => r.querySelector("td")!.textContent);
   try {
-    const before = answer(0, ["cup_1 placed_on dining_table dining_table", "person_1 sitting_on chair dining_table"].map(rel));
-    const now = answer(1, ["bottle_1 placed_on dining_table dining_table", "cup_1 placed_on dining_table dining_table",
-      "person_1 sitting_on chair dining_table", "tv_1 screen_on none living_room", "person_1 looking_at tv_1 living_room",
-      "camera_holder holding cup_2 hand"].map(rel));
+    const before = answer(0, ["cup_1 placed_on dining_table living_room", "person_1 sitting_on chair living_room"].map(rel));
+    const now = answer(1, ["bottle_1 placed_on dining_table living_room", "cup_1 placed_on dining_table living_room",
+      "person_1 sitting_on chair living_room", "tv_1 turned_on none living_room", "person_1 holding remote_1 living_room",
+      "camera_holder holding cup_2 kitchen"].map(rel));
     const view = render(<SceneGraphCard rows={sceneGraphRows([before, now])} change={{ signal: "drinking", from: null, to: "drinking" }} />);
     expect(slots()).toBe(5);
     // 여섯 관계 중 앞 답에도 있던 물건 관계(컵 놓임)를 뺀다
@@ -207,10 +206,10 @@ it("오른쪽 열 차례는 상태 → 장면 그래프 → Agent Trace → Node
   expect(trigger().querySelector("[data-trigger-signal]")).toHaveTextContent("마시기 시작");
   expect(trigger().querySelector("[data-trigger-from]")).toHaveTextContent("대기");
   expect(trigger().querySelector("[data-trigger-to]")).toHaveTextContent("음수 중");
-  expect(within(screen.getByRole("region", { name: "장면 그래프" })).getByText("입에 댐")).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "장면 그래프" })).getByText("입에 대고 있다")).toBeInTheDocument();
   view.rerender(<ManualSessionPane session={controller(41, [answer(30005), answer(40773)])} />);
   expect(trigger()).toHaveTextContent("컵 두고 떠남 → 사용자 FSM 음수 중 → 음수 끝");
-  expect(within(screen.getByRole("region", { name: "장면 그래프" })).queryByText("입에 댐")).toBeNull();
+  expect(within(screen.getByRole("region", { name: "장면 그래프" })).queryByText("입에 대고 있다")).toBeNull();
   // 바뀜이 없던 앞(8초)은 빈 트리거 줄이다
   view.rerender(<ManualSessionPane session={controller(8, [])} />);
   expect(trigger()).toHaveTextContent(/^$/);

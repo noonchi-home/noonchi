@@ -40,9 +40,9 @@ function setup(config: ObserveConfig, o: { hold?: boolean; fail?: () => boolean;
   const vlm = { model: "w", json: async (req: { images: Buffer[]; captions: string[] }) => {
     calls.push({ images: req.images.map((b) => b[2]!), captions: req.captions });
     // 장면 VLM이 컵(감지 d1과 같은 물건)을 답한다: World State 물건은 VLM 물건으로만 생긴다
-    // 들고 가는 사진: 사람 d2가 컵 d1을 들고 싱크대 쪽으로 걷는다
+    // 들고 가는 사진: 사람 d2가 주방에서 컵 d1을 들고 있다
     const carry = o.cup?.carry === req.images.at(-1)![2];
-    const relations = carry ? [{ subject: "d2", relation: "holding", object: "d1", place: "hand" }, { subject: "d2", relation: "walking_toward", object: "sink", place: "kitchen" }]
+    const relations = carry ? [{ subject: "d2", relation: "holding", object: "d1", place: "kitchen" }]
       : [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }];
     return { value: { relations }, costUsd: 0, model: "w", attempts: 1 };
   } } as unknown as VlmClient;
@@ -64,7 +64,7 @@ describe("빠른 프레임과 VLM 프레임", () => {
     expect(s.detected).toHaveLength(40);
     expect(s.calls.map((c) => c.images)).toEqual([[0], [0, 20]]);
     // 기록: VLM 프레임 2장의 YOLO 줄 2개 + VLM 답 2개
-    expect(s.observed().map((l) => [l.frame_id, l.yolo, l.vlm])).toEqual([["e1", "컵 0.90", null], ["e1", null, "컵: 안이 안 보임"], ["e21", "컵 0.90", null], ["e21", null, "컵: 안이 안 보임"]]);
+    expect(s.observed().map((l) => [l.frame_id, l.yolo, l.vlm])).toEqual([["e1", "컵 0.90", null], ["e1", null, "컵 내용물: 안 보임"], ["e21", "컵 0.90", null], ["e21", null, "컵 내용물: 안 보임"]]);
     for (const l of s.observed()) {
       expect(l).not.toHaveProperty("boxes");
       expect(l).not.toHaveProperty("frame");
