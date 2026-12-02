@@ -2,7 +2,7 @@
 // 답은 /perception/scene 노드 전달의 relations로 온다(받은 시각을 따른다: Agent Trace·현재 판단·Node Bus와 같다). 주어·대상은 종류 낱말이고 「종류_번호」 꼴도 읽는다. 낱말은 src/world/vocab.ts graphWord만 쓴다.
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { SceneRelation } from "../../../src/contract/observe";
-import { CLASSES, GRAPH_ACTOR, graphWord } from "../../../src/world/vocab";
+import { CLASSES, GRAPH_ACTOR, graphRelationWord, graphWord } from "../../../src/world/vocab";
 
 /** 카드가 먼저 잡아 보는 줄 자리 수. 카드는 열의 남는 높이를 받고(크기 고정), 들어가지 않는 줄 자리는 뺀다(SceneGraphCard). */
 export const SCENE_MAX = 8;
@@ -50,7 +50,7 @@ export function sceneGraphRows(through: readonly StoredNodeDelivery[], limit = I
     const key = keyOf(r);
     if (rows.some(row => row.key === key)) continue;
     const changed = !before.has(key);
-    rows.push({ key, subject: label(r.subject), relation: label(r.relation), object: label(r.object), place: label(r.place), changed,
+    rows.push({ key, subject: label(r.subject), relation: graphRelationWord(r.relation), object: label(r.object), place: label(r.place), changed,
       rank: (changed ? 0 : 2) + (isPerson(r.subject) || isPerson(r.object) ? 0 : 1) });
   }
   return keepRows(rows, limit);

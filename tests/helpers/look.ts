@@ -8,7 +8,7 @@ const textOf = (content: unknown): string => typeof content === "string" ? conte
   : Array.isArray(content) ? content.map((p: { type?: string; text?: string }) => (p.type === "text" ? p.text ?? "" : "")).join("\n") : "";
 
 /** 가까이 본 사진의 장면 글: 컵이 싱크대 안에 있다는 관계를 낱말장 이름으로(src/observe/pipeline.ts sceneText). */
-export const CLOSER_SUMMARY = "컵 → 싱크대: 안에 있음";
+export const CLOSER_SUMMARY = "컵 → 싱크대: 안에 있다";
 
 /** 가짜 OpenAI reply: CLOSER_NOTE가 든 장면 요청이면 감지마다 state를 관계로 답하고, 아니면 null(기본 답). */
 export function closerVlmReply(state = "in_sink"): (body: any) => string | null {

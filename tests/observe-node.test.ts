@@ -27,7 +27,7 @@ const cupIn = mkDet("cup", 0.8, [230, 170, 20, 10], 41);
 const person = mkDet("person", 0.9, [150, 20, 120, 330], 0);
 const pass = (frameId: string, atMs: number, dets: Detection[]): CloserPass => ({ frameId, capturedAtMs: atMs, view: LOOK_VIEW, ...LOOK_SIZE, dets: dets.map((d) => ({ ...d, edge: false })) });
 const ws = () => new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
-const vlm = { model: "v", json: async () => ({ value: { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] }, costUsd: 0, model: "v", attempts: 1 }) } as unknown as VlmClient;
+const vlm = { model: "v", json: async () => ({ value: { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] }, costUsd: 0, model: "v", attempts: 1 }) } as unknown as VlmClient;
 
 /** 정한 토픽의 다음 발행 한 번을 실패시키는 통로. */
 class FlakyBus extends MemoryBus {
@@ -65,8 +65,8 @@ describe("인식 노드", () => {
       has:name=>name===clip,phoneFrames:()=>JSON.stringify({clip,frames}),
       match:(name,offsetMs,hash)=>name===clip && frames.some(f=>f.offsetMs===offsetMs) && hash===sha256(pixels) ? {
         offsetMs,firstOffsetMs:0,model:"fixture",detection:{width:480,height:360,ms:1,detections:[person,cupIn]},
-        graph:{relations:[{subject:"d1",relation:"sitting_on",object:"chair",place:"dining_table"},
-          {subject:"d1",relation:"holding",object:"d2",place:"hand"},{subject:"d1",relation:"mouth_on",object:"d2",place:"dining_table"}]},
+        graph:{relations:[{subject:"d1",relation:"sitting_on",object:"chair",place:"living_room"},
+          {subject:"d1",relation:"holding",object:"d2",place:"living_room"},{subject:"d1",relation:"mouth_on",object:"d2",place:"living_room"}]},
       } : undefined,
     };
     const p=new ObservationPipeline({config:{engineMs:500,vlmMaxInflight:4,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
@@ -88,7 +88,7 @@ describe("인식 노드", () => {
       const outcomes=inputs.filter(e=>e.kind==="scene");
       // The saved graph goes through the same reader as a live answer.
       expect(outcomes.map(e=>e.scene.household?.cup_drinking)).toEqual([{cup:"d2",by:"d1"},{cup:"d2",by:"d1"}]);
-      expect(outcomes[1].scene.relations).toContainEqual({subject:"person",relation:"mouth_on",object:"cup",place:"dining_table"});
+      expect(outcomes[1].scene.relations).toContainEqual({subject:"person",relation:"mouth_on",object:"cup",place:"living_room"});
       expect(outcomes[1]).toMatchObject({observed_ms:start+1550,from_ms:start});
       expect(outcomes.every(e=>!e.look)).toBe(true);
       const world=r.perception.port.view();
@@ -120,7 +120,7 @@ describe("인식 노드", () => {
     expect(scene[1]).toMatchObject({ frame: { id: "e1", capturedAtMs: 1000, eye }, dets: [{ label: "cup" }] });
     expect(scene[1].frame.eye).toEqual(eye);
     expect(scene[2]).toMatchObject({ kind: "scene", frame_id: "e1", observed_ms: 1000, scene: { observations: [{ object_id: "d1", state: "in_sink" }],
-      relations: [{ subject: "cup", relation: "inside", object: "sink", place: "sink" }] } });
+      relations: [{ subject: "cup", relation: "inside", object: "sink", place: "kitchen" }] } });
     expect(JSON.stringify(r.got)).not.toMatch(/jpeg|sha256/);
     expect(r.got.filter((g) => g.topic === "/perception/detections").map((g) => g.body.frame_id)).toEqual(["e1"]);
     expect(views).toBe(0);
@@ -185,7 +185,7 @@ describe("인식 노드", () => {
     const r = await rig({ world: true });
     const asked: string[][] = [];
     const photos: number[] = [];
-    const sink = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+    const sink = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "kitchen" }] };
     const scripted = { model: "v", json: async (q: { texts?: string[]; images: Buffer[] }) => {
       asked.push(q.texts ?? []);
       photos.push(q.images.length);

@@ -1,12 +1,15 @@
-// 시험 대본의 「감지마다 낱말 표 상태」를 실제 장면 그래프 답 꼴(관계 묶음)로 쓴다. 가짜 모델이 이 답을 내면 실시간과 같은 읽기 층을 지난다.
-// 장소 낱말은 낱말 표 PLACES에서 그 자리 사실을 가진 첫 장소다. 마시는 중은 앉음 + 세 장에 한 번 컵 듦·입에 댐, TV 보는 중은 소파에 앉아 TV를 봄이다.
+// 시험 대본의 「감지마다 낱말 표 상태」를 실제 장면 그래프 답 꼴(기획서 온톨로지의 관계·속성 묶음)로 쓴다. 가짜 모델이 이 답을 내면 실시간과 같은 읽기 층을 지난다.
+// 물건 자리는 낱말 표 FURNITURE에서 그 자리 사실을 가진 첫 가구다. 마시는 중은 의자에 앉음 + 세 장에 한 번 컵 듦·입에 댐, 먹는 중은 앉음 + 세 장에 한 번 그릇을 입에 댐, TV 보는 중은 소파에 앉음과 TV 켜짐이다.
+// 온톨로지에 없는 대본 상태(열림·몸통·하는 일 낱말)는 답에 싣지 않는다.
 import type { SceneRelation } from "../../src/contract/observe.js";
-import { GRAPH_ACTOR, GRAPH_STATES, PLACES, type PlaceKey } from "../../src/world/vocab.js";
+import { ATTRIBUTE_VALUES, FURNITURE, GRAPH_ACTOR, VISION_FACT, type FurnitureKey } from "../../src/world/vocab.js";
 
 type Det = { id: string; class: string };
-const placeFor = (state: string): PlaceKey | undefined =>
-  (Object.keys(PLACES) as PlaceKey[]).find(k => (PLACES[k] as { state?: string }).state === state && k !== "hand");
+const furnitureFor = (state: string): FurnitureKey | undefined =>
+  (Object.keys(FURNITURE) as FurnitureKey[]).find(k => FURNITURE[k].state === state);
 const rel = (subject: string, relation: string, object = "none", place = "unknown"): SceneRelation => ({ subject, relation, object, place });
+/** 설비 사실 → 비전 상태 값(TV 화면·싱크대 물·그 밖 쓰는 중). */
+const visionFor = (state: string) => Object.values(VISION_FACT).flatMap(v => Object.entries(v)).find(([, s]) => s === state)?.[0];
 /** 마시는 사람 답의 차례: 식탁 위 컵 → 컵을 들어 입에 댐 → 식탁 위 컵을 되풀이한다(실제 B 답처럼). 마시는 중 규칙은 최근 3장을 본다. */
 let sips = 0;
 
@@ -15,26 +18,32 @@ export function graphRelations(dets: readonly Det[], stateOf: (d: Det) => string
   const person = dets.find(d => d.class === "person")?.id;
   const cup = dets.find(d => d.class === "cup")?.id ?? "cup_1";
   const tv = dets.find(d => d.class === "tv")?.id ?? "tv_1";
+  const food = dets.find(d => d.class === "bowl")?.id ?? "bowl_1";
   const out: SceneRelation[] = [];
   for (const d of dets) {
     const raw = stateOf(d);
     for (const s of raw == null ? [] : typeof raw === "string" ? [raw] : raw) {
       if (d.class === "person") {
         if (s === "drinking") {
-          out.push(rel(d.id, "sitting_on", "chair", "dining_table"));
-          if (sips++ % 3 === 1) out.push(rel(d.id, "holding", cup, "hand"), rel(d.id, "mouth_on", cup, "dining_table"));
+          out.push(rel(d.id, "sitting_on", "chair"));
+          if (sips++ % 3 === 1) out.push(rel(d.id, "holding", cup), rel(d.id, "mouth_on", cup));
+        }
+        else if (s === "eating") {
+          out.push(rel(d.id, "sitting_on", "chair"));
+          if (sips++ % 3 === 1) out.push(rel(d.id, "mouth_on", food));
         }
         else if (s === "sitting") out.push(rel(d.id, "sitting_on", "chair"));
-        else if (s === "standing") out.push(rel(d.id, "standing_at", "floor"));
-        else if (s === "walking") out.push(rel(d.id, "walking_toward", "unknown"));
-        else if (s === "holding_object") out.push(rel(d.id, "holding", dets.find(x => x.class !== "person")?.id ?? "pot_1", "hand"));
-        else if (s === "watching_tv") out.push(rel(d.id, "sitting_on", "couch", "couch"), rel(d.id, "looking_at", tv, "couch"));
-        else if ((GRAPH_STATES as readonly string[]).includes(s)) out.push(rel(d.id, s));
+        else if (s === "standing" || s === "walking") out.push(rel(d.id, "standing_at", "floor"));
+        else if (s === "lying") out.push(rel(d.id, "lying_on", "floor"));
+        else if (s === "holding_object") out.push(rel(d.id, "holding", dets.find(x => x.class !== "person")?.id ?? "pot_1"));
+        else if (s === "watching_tv") out.push(rel(d.id, "sitting_on", "couch"), rel(tv, "turned_on"));
+        else if (s === "not_visible") out.push(rel(d.id, "not_visible"));
         continue;
       }
-      if (s === "in_hand") out.push(rel(person ?? GRAPH_ACTOR.id, "holding", d.id, "hand"));
-      else if (placeFor(s)) out.push(rel(d.id, s === "in_sink" ? "inside" : "placed_on", placeFor(s)!, placeFor(s)!));
-      else if ((GRAPH_STATES as readonly string[]).includes(s)) out.push(rel(d.id, s));
+      if (s === "in_hand") out.push(rel(person ?? GRAPH_ACTOR.id, "holding", d.id));
+      else if (furnitureFor(s)) out.push(rel(d.id, s === "in_sink" ? "inside" : "placed_on", furnitureFor(s)!));
+      else if (Object.hasOwn(ATTRIBUTE_VALUES, s)) out.push(rel(d.id, s));
+      else if (visionFor(s)) out.push(rel(d.id, visionFor(s)!));
     }
   }
   return out;

@@ -5,8 +5,8 @@ import type { SceneObservation } from "../src/contract/observe.js";
 import { sessionBus } from "../src/server/home/node-deliveries.js";
 
 const epoch = { home: "house#1", boot: "one" };
-const relations = [{ subject: "person", relation: "mouth_on", object: "cup", place: "dining_table" },
-  { subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }];
+const relations = [{ subject: "person", relation: "mouth_on", object: "cup", place: "living_room" },
+  { subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }];
 const scene = { observations: [], relations } as unknown as SceneObservation;
 
 function deliver(body: unknown): NodeDelivery[] {

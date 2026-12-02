@@ -26,7 +26,8 @@ export const TEMP_ALLOW: readonly { file: string; text: string; why: string }[] 
 export const TABLE_ALLOW: readonly { file: string; name: string; why: string }[] = [
   { file: "src/world/vocab.ts", name: "CLASSES", why: "감지 종류(COCO) 낱말 표: 사람·물건·가구·가전 설비 종류가 함께 있다" },
   { file: "src/world/vocab-doc.ts", name: "CLASS_DOC", why: "감지 종류(COCO) 낱말 표의 문서 글(계기 예)" },
-  { file: "src/world/vocab.ts", name: "PLACES", why: "장면 그래프 장소 낱말 표(가구·설비·방): 장소 이름 sink·refrigerator가 종류 이름과 겹친다" },
+  { file: "src/world/vocab.ts", name: "FURNITURE", why: "장면 그래프 가구·가전 낱말 표: 가구 이름 sink·refrigerator·couch가 종류 이름과 겹친다" },
+  { file: "src/world/vocab.ts", name: "VISION_FACT", why: "가구·가전 비전 상태 → 설비 사실 표(tv·sink 종류별 사실 낱말)" },
   { file: "src/world/state/scene-graph.ts", name: "grip", why: "싱크대 쥠 답 모양(계약 held_cup_over_basin의 cup·sink 칸)" },
   { file: "src/bus/household-observation.ts", name: "held_cup_over_basin", why: "싱크대 쥠 계약 모양: cup·sink 칸은 그 컵과 싱크대 id다" },
   { file: "scripts/demo-start.ts", name: "DEMO_STARTS", why: "시연 장면 이름 → 시작 위치 표(장면 이름 tv·microwave가 종류 이름과 겹친다)" },

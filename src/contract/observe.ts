@@ -74,8 +74,8 @@ export interface EngineFrame {
   vlm?: boolean;
 }
 
-/** 장면 그래프 관계 하나(VLM 답). 낱말은 src/world/vocab.ts의 RELATIONS·GRAPH_STATES·PLACES뿐이다. 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 물건은
- *  「종류_번호」, 폰을 든 사람은 camera_holder, 가구·방은 장소 낱말, 대상이 없으면 none이다. World State 입력(SceneObservation.relations)에서는 번호 대신 종류 낱말이다. */
+/** 장면 그래프 관계 하나(VLM 답). 낱말은 src/world/vocab.ts 온톨로지(RELATIONS·ATTRIBUTE_VALUES·ROOMS)뿐이다. 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 물건은
+ *  「종류_번호」, 폰을 든 사람은 camera_holder, 감지에 없는 가구는 가구 낱말, 속성 묶음은 대상 none이다. 장소 칸은 방이다. World State 입력(SceneObservation.relations)에서는 번호 대신 종류 낱말이다. */
 export interface SceneRelation { subject: string; relation: string; object: string; place: string }
 /** VLM 장면 답 한 번: 지금 사진(CURRENT)의 관계 묶음. 자유 글은 없다. */
 export interface SceneGraph { relations: SceneRelation[] }

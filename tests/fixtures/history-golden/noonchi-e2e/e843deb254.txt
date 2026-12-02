@@ -10,29 +10,35 @@
 [판단·실행·답] decision 컵 치우기 valid
 [판단·실행·답] execution 판단
 [판단·실행·답] execution 대상 물건이 이미 싱크대 안이라 실행하지 않아요
-[집 상태] world VLM: 컵 → 식탁: 놓여 있음
+[집 상태] world VLM: 컵 → 식탁: 위에 있다
 [집 상태] detection 사람 보임
 [집 상태] world 사람 주방·식당에 있음
 [집 상태] detection 컵 cup_1 보임 · 식탁 위
-[집 상태] world VLM: 사람 → 의자: 앉아 있음
+[집 상태] world VLM: 사람 → 의자: 앉아 있다
 [집 상태] world 사람 앉아 있음
 [집 상태] world 사람 의자 위
-[집 상태] world VLM: 사람 → 컵: 들고 있음 · 사람 → 컵: 입에 댐
+[집 상태] world VLM: 사람 → 컵: 들고 있다 · 사람 → 컵: 입에 대고 있다
 [집 상태] world 사람 물건을 들고 있음
 [집 상태] world 사람 마시는 중
 [집 상태] detection 사람 안 보임
-[집 상태] world VLM: 폰을 든 사람 → 컵: 들고 있음
+[집 상태] world VLM: 폰을 든 사람 → 컵: 들고 있다
 [집 상태] world 컵 cup_1 손에 있음
-[집 상태] world VLM: 컵 → 싱크대: 안에 있음
+[집 상태] world VLM: 컵 → 싱크대: 안에 있다
 [집 상태] world 컵 cup_1 싱크대 안
 [집 상태] detection 사람 보임
-[집 상태] world VLM: 사람: 먹는 중
+[집 상태] world VLM: 사람 → 의자: 앉아 있다
+[집 상태] world 사람 앉아 있음
+[집 상태] world 사람 의자 위
+[집 상태] world VLM: 사람 → 그릇: 입에 대고 있다
 [집 상태] world 사람 먹는 중
 [집 상태] detection 사람 안 보임
-[집 상태] world VLM: 컵 → 식탁: 놓여 있음
+[집 상태] world VLM: 컵 → 식탁: 위에 있다
 [집 상태] world 컵 cup_1 조리대 위
 [집 상태] detection 사람 보임
-[집 상태] world VLM: 사람: 먹는 중
+[집 상태] world VLM: 사람 → 의자: 앉아 있다
+[집 상태] world 사람 앉아 있음
+[집 상태] world 사람 의자 위
+[집 상태] world VLM: 사람 → 그릇: 입에 대고 있다
 [집 상태] world 사람 먹는 중
 [집 상태] detection 사람 안 보임
 [있음] decision 대기 valid

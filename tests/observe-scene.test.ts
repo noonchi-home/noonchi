@@ -3,7 +3,7 @@ import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { VlmClient } from "../src/infer/vlm.js";
 import { createInference } from "../src/infer/inference.js";
 import { askSceneGraph, CLOSER_NOTE, graphSchema, parseGraph, SCENE_PROMPT } from "../src/observe/scene.js";
-import { GRAPH_ACTOR, GRAPH_STATES, PLACES, RELATIONS, VLM_SKIP } from "../src/world/vocab.js";
+import { ATTRIBUTE_VALUES, GRAPH_ACTOR, RELATIONS, ROOMS, VLM_SKIP } from "../src/world/vocab.js";
 import { sha256 } from "../src/observe/ring.js";
 import type { EngineFrame } from "../src/contract/observe.js";
 
@@ -22,25 +22,25 @@ describe("VLM 장면 그래프 질문", () => {
     const item = schema.properties.relations.items.properties;
     expect(Object.keys(schema.properties)).toEqual(["relations"]);
     expect(Object.keys(item)).toEqual(["subject", "relation", "object", "place"]);
-    expect(item.relation!.enum).toEqual([...Object.keys(RELATIONS), ...GRAPH_STATES]);
-    expect(item.place!.enum).toEqual([...Object.keys(PLACES), "none"]);
+    expect(item.relation!.enum).toEqual([...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)]);
+    expect(item.place!.enum).toEqual(Object.keys(ROOMS));
     expect(item.subject!.enum).toEqual(expect.arrayContaining(["d1", "d2", "cup_1", "person_1", GRAPH_ACTOR.id, "dining_table"]));
     expect(item.object!.enum).toEqual(expect.arrayContaining(["d1", "d2", "cup_2", GRAPH_ACTOR.id, "sink", "none"]));
     expect(JSON.stringify(schema)).not.toMatch(/summary|"scene"|"type":"string"(?!,"enum")/);
   });
 
   it("낱말장 밖 관계·장소와 그 사진에 없는 감지 번호는 거절한다", () => {
-    const ok = { subject: "d1", relation: "holding", object: "d2", place: "hand" };
+    const ok = { subject: "d1", relation: "holding", object: "d2", place: "living_room" };
     expect(parseGraph(JSON.stringify({ relations: [ok, ok] }), dets)).toEqual({ relations: [ok] });
     for (const bad of [{ ...ok, relation: "drinks_from" }, { ...ok, place: "table" }, { ...ok, object: "d9" }, { ...ok, subject: "a person" }])
       expect(() => parseGraph(JSON.stringify({ relations: [bad] }), dets), JSON.stringify(bad)).toThrow();
     expect(() => parseGraph(JSON.stringify({ relations: [], summary: "x" }), dets)).toThrow();
     // 감지에 없는 책·리모컨도 이름으로 부를 수 있다(컵으로 부르지 않게)
-    expect(parseGraph(JSON.stringify({ relations: [{ subject: "d1", relation: "holding", object: "book_1", place: "hand" }, { subject: "remote_1", relation: "placed_on", object: "couch", place: "couch" }] }), dets).relations).toHaveLength(2);
+    expect(parseGraph(JSON.stringify({ relations: [{ subject: "d1", relation: "holding", object: "book_1", place: "living_room" }, { subject: "remote_1", relation: "placed_on", object: "couch", place: "living_room" }] }), dets).relations).toHaveLength(2);
   });
 
   it("질문 글은 낱말 설명을 낱말장에서 싣고 자유 문장을 요구하지 않는다", () => {
-    for (const [k, v] of Object.entries(RELATIONS)) expect(SCENE_PROMPT).toContain(`${k}: ${v.hint}`);
+    for (const [k, v] of Object.entries(RELATIONS)) { expect(SCENE_PROMPT).toContain(`${k} (`); expect(SCENE_PROMPT).toContain(`: ${v.hint}`); }
     expect(SCENE_PROMPT).toContain(VLM_SKIP);
     expect(SCENE_PROMPT).not.toMatch(/summary|one or two short sentences/i);
     // 시연자 팔·손만 감지된 사람 감지는 camera_holder로 부른다(04 싱크대 장면에서 팔이 person으로 잡혔다)
@@ -48,11 +48,11 @@ describe("VLM 장면 그래프 질문", () => {
   });
 
   it("최근 사진을 오래된 것부터 촬영 시각과 함께 보내고, 감지 목록과 치운 컵 기억 줄을 붙여 관계만 받는다", async () => {
-    fake = await startFakeOpenAI({ reply: () => JSON.stringify({ relations: [{ subject: "d1", relation: "holding", object: "d2", place: "hand" }] }) });
+    fake = await startFakeOpenAI({ reply: () => JSON.stringify({ relations: [{ subject: "d1", relation: "holding", object: "d2", place: "living_room" }] }) });
     const vlm = new VlmClient({ baseUrl: `${fake.url}/v1`, model: "m", apiKey: "", extraBody: {} });
     const frames = [0, 1, 2].map((i) => frameAt(`e${i + 1}`, 10_000 + i * 2000, Buffer.from([0xff, 0xd8, i])));
     const r = await askSceneGraph(vlm, frames, dets, undefined, undefined, "A cup was put in the kitchen sink.");
-    expect(r.graph).toEqual({ relations: [{ subject: "d1", relation: "holding", object: "d2", place: "hand" }] });
+    expect(r.graph).toEqual({ relations: [{ subject: "d1", relation: "holding", object: "d2", place: "living_room" }] });
     const body = fake.requests.at(-1)!.body;
     expect(body.response_format.json_schema.name).toBe("scene_graph");
     const content = (body.messages as { content: Part[] }[])[0]!.content;

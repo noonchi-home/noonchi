@@ -281,9 +281,9 @@ describe("PAM 관찰 텍스트", () => {
       changes.push(...r.changes);
       ids = r.ids;
       if (i === 3) changes.push(...w.applyScene("e3", T(21, 4, 6), { observations: [{ object_id: "d1", state: "sitting" }, { object_id: "d1", state: "on_sofa" }, { object_id: "d1", state: "watching_tv" }],
-        relations: [{ subject: "person", relation: "sitting_on", object: "couch", place: "couch" }, { subject: "person", relation: "looking_at", object: "tv", place: "couch" }] }, ids));
+        relations: [{ subject: "person", relation: "sitting_on", object: "couch", place: "living_room" }, { subject: "tv", relation: "turned_on", object: "none", place: "living_room" }] }, ids));
       if (i === 6) changes.push(...w.applyScene("e6", T(21, 4, 12), { observations: [{ object_id: "d1", state: "sitting" }, { object_id: "d1", state: "taking_medicine" }],
-        relations: [{ subject: "person", relation: "sitting_on", object: "couch", place: "couch" }, { subject: "person", relation: "taking_medicine", object: "none", place: "couch" }] }, ids));
+        relations: [{ subject: "person", relation: "sitting_on", object: "couch", place: "living_room" }] }, ids));
     }
     changes.push(...w.applyDevice({ id: "washer_d559f0ae", online: true, twin: { running: false }, matter: {}, updatedAt: "" }, T(21, 4, 14)));
     const text = textFromWorld(w.view(T(21, 4, 20)), changes, { nowMs: T(21, 4, 20), offsetMinutes: 540 });
@@ -291,11 +291,10 @@ describe("PAM 관찰 텍스트", () => {
     expect(readFileSync(new URL("../docs/world-vocabulary.md", import.meta.url), "utf8").replace(/\r\n/g, "\n")).toContain(`\`\`\`\n${text}\n\`\`\``);
     expect(text.split("\n")).toEqual([
       "21:04:04 사람 보임",
-      "21:04:06 VLM: 사람 → 소파: 앉아 있음 · 사람 → TV: 봄",
+      "21:04:06 VLM: 사람 → 소파: 앉아 있다 · TV 비전 상태: 켜짐",
       "21:04:06 사람 앉아 있음",
       "21:04:06 사람 소파 위",
       "21:04:06 사람 TV 보는 중",
-      "21:04:12 VLM: 사람: 약 먹는 중",
       "21:04:12 사람 약 먹는 중",
       "21:04:14 후면 발코니 세탁기 세탁 멈춤",
       "[지속] 사람 보임: 21:04:04부터 16초째",
@@ -373,9 +372,9 @@ function exampleScenario(): string {
     changes.push(...r.changes);
     ids = r.ids;
     if (i === 3) changes.push(...w.applyScene("e3", T(21, 0, 2), { observations: [{ object_id: "d1", state: "standing" }, { object_id: "d2", state: "on_table" }],
-      relations: [{ subject: "person", relation: "standing_at", object: "dining_table", place: "dining_table" }, { subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }] }, ids));
+      relations: [{ subject: "person", relation: "standing_at", object: "dining_table", place: "living_room" }, { subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }] }, ids));
     if (i === 5) changes.push(...w.applyScene("e5", T(21, 0, 4), { observations: [{ object_id: "d1", state: "on_table" }, { object_id: "d1", state: "empty" }],
-      relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }, { subject: "cup", relation: "empty", object: "none", place: "dining_table" }] }, ids));
+      relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }, { subject: "cup", relation: "empty", object: "none", place: "living_room" }] }, ids));
   }
   return textFromWorld(w.view(T(21, 0, 8)), changes, { nowMs: T(21, 0, 8), offsetMinutes: 540 });
 }

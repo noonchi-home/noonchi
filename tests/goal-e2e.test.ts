@@ -68,11 +68,10 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
         const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
         const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
         const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-        // 식탁에 음식(라면 봉지)이 있고 TV 자리가 다 보인다. TV를 보는 동안은 TV를 본다.
+        // 식탁에 음식(라면 봉지)이 있고 TV 자리(소파)가 보인다.
         return JSON.stringify({ relations: [...graphRelations(dets, (d) => scene.facts[d.class]),
-          { subject: "couch", relation: "fully_visible", object: "none", place: "couch" },
-          { subject: "ramen_1", relation: "placed_on", object: "dining_table", place: "dining_table" },
-          ...(watching ? [] : dets.filter((d) => d.class === "person").map((d) => ({ subject: d.id, relation: "looking_at", object: "dining_table", place: "dining_table" })))] });
+          { subject: "couch", relation: "living_room", object: "none", place: "living_room" },
+          { subject: "ramen_1", relation: "placed_on", object: "dining_table", place: "living_room" }] });
       },
       respond: plannerRespond({ ...CUP_SCRIPTS }),
     });
