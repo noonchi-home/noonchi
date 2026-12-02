@@ -61,7 +61,7 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 | `ANDROID_TWA_SHA256_FINGERPRINTS` | Public signing certificate SHA-256 fingerprints for the Android camera TWA. |
 | `BRAIN` | Use `1` to enable perception and decisions. |
 | `PLAN_TOKEN` | Bearer token for external plan submissions. Generate a long random value, for example with `openssl rand -hex 32`. |
-| `VLM_LIVE_MODEL` | Defaults to `Qwen/Qwen3-VL-4B-Instruct`, served as `vlm`. |
+| `VLM_LIVE_MODEL` | Defaults to `Qwen/Qwen3-VL-8B-Instruct-FP8`, served as `vlm`. |
 | `PAM_LIVE_MODEL` | Defaults to `Qwen/Qwen3.5-27B-GPTQ-Int4`, served as `pam`. |
 | `PAM_MAX_MODEL_LEN` | Context limit shared with the PAM input budget. Default 32768. |
 | `PAM_LLM_BASE_URL`, `PAM_LLM_MODEL` | Override the PAM endpoint and model selected by the inference mode. |
