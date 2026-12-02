@@ -635,7 +635,7 @@ describe("폰 집 등록", () => {
     await user.type(box, "산본로432번길 250");
     expect(screen.getByText("등록할 수 있는 집을 찾지 못했어요")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /한양목련/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "공식 도로명주소 검색" })).toHaveAttribute("href", "https://www.juso.go.kr/");
+    expect(screen.queryByRole("link", { name: "공식 도로명주소 검색" })).not.toBeInTheDocument();
     await user.clear(box);
     await pick(user, "한양목련");
     expect(screen.getByText("군포시 산본로432번길 25")).toBeInTheDocument();
