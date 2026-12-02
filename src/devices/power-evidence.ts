@@ -30,16 +30,21 @@ export function observedPower({ state, note }: Body<"/device/changes">) {
   const observed = observedAt(state, camera);
   if (observed === undefined || !Number.isFinite(observed)) return null;
   const status = source === "twin" ? "simulated" : source === "video" ? "observed" : "confirmed";
-  return { power, source, status, observed, commandId:camera || source === "video" ? null : stamp?.command_id ?? null } as const;
+  const recording = camera ? undefined : state.readback?.recording;
+  return { power, source, status, observed, commandId:camera || source === "video" ? null : stamp?.command_id ?? null,
+    ...(recording ? { recording: { ...recording } } : {}) } as const;
 }
 
-/** The source published with the power transition must match the original camera frame. */
+/** The source published with the power transition must match the original camera frame.
+ *  A device reading replayed from a recording (readback.recording) is evidence at that recording position, as a recorded camera frame is;
+ *  recordedAt binds it to the playback run and refuses a position that is not being played. A live reading has no recording position. */
 export function powerEvidence(fact: NonNullable<ReturnType<typeof observedPower>>, liveRef: string,
-  cameraAt: CameraAt): ManualEvidence | null {
+  cameraAt: CameraAt, recordedAt?: (at: { ref: string; offsetMs: number }) => ManualEvidence | null): ManualEvidence | null {
   if (cameraSource(fact.source)) {
     const input = cameraAt(fact.observed);
     return input?.source === fact.source ? input.evidence : null;
   }
+  if ("recording" in fact && fact.recording) return recordedAt?.(fact.recording) ?? null;
   return {ref:liveRef, offsetMs:fact.observed, medium:fact.source === "twin" ? "simulated" : "device"};
 }
 

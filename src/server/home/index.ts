@@ -120,6 +120,8 @@ export interface HomeRuntime {
   setLink(link: ThinqLink | null): void;
   /** TV 중계 연결을 바꾼다(실제 모드, TV_RELAY_*). 이전 연결은 멈추고, 새 연결은 붙인 뒤 읽기를 시작한다. null이면 뗀다. */
   setRelay(link: RelayLink | null): void;
+  /** 폰이 지금 재생 중인 녹화 원본과 위치(녹화 읽기 연결이 읽는다, src/devices/relay/recorded.ts). 재생 중이 아니면 null. */
+  recordingNow(): { ref: string; offsetMs: number } | null;
   /** 반성 사건(src/server/start.ts가 넘긴다): 말풍선 카드가 20초 동안 배운 습관을 말한다. */
   onReflection(event: Extract<BrainLog, { type: "reflection" }>): void;
   /** 관찰 학습이 바뀌었다(src/server/start.ts가 넘긴다): 대시보드와 연결된 폰에 알린다. */
@@ -285,6 +287,7 @@ function runtime(core: HomeCore): HomeRuntime {
     setLink(next) {
       setLink(core, next);
     },
+    recordingNow: () => core.phone?.recordingNow() ?? null,
     setRelay(next) {
       setRelay(core, next);
     },

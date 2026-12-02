@@ -37,7 +37,7 @@ import { PAIRABLE_KINDS, fitsKind, listSerialPorts, openIrPort, type IrPort, typ
 import { IrSetup } from "./ir-setup.js";
 import { ThinqClient, ThinqError, thinqConfig } from "../devices/index.js";
 import { DEFAULT_POLL_MS, DEFAULT_READBACK_MS, ThinqLink } from "../devices/index.js";
-import { DEFAULT_RELAY_POLL_MS, RelayClient, RelayLink, relayConfig } from "../devices/index.js";
+import { DEFAULT_RELAY_POLL_MS, RecordedRelay, RelayClient, RelayLink, recordedSignals, relayConfig } from "../devices/index.js";
 import { HttpError, originChecker, type TwinHomeApp } from "./app.js";
 import type { HubKind, MatterTransport, StartHubOptions } from "./hubFactory.js";
 import { startHome, type HomeContext, type HomeRuntime } from "./home/index.js";
@@ -97,6 +97,9 @@ export interface StartServerOptions {
   matter?: Record<string, unknown>;
   /** 테스트용: 관찰 흐름의 감지기·VLM·시계. */
   brain?: PipelineInject;
+  /** 영상 실행(NOONCHI_VIDEO_EXECUTION=1)에서 재생할 영상 옆 녹화 가전 신호 파일 내용(<원본>.signals.json). 그 TV를 녹화 읽기 연결
+   *  (TV 중계 연결과 같은 RelayLink, src/devices/relay/recorded.ts)로 잇는다. 영상 실행이 아니면 시작을 막는다. */
+  recordedSignals?: unknown;
   /** 시험용: 처음 하는 일 묻기를 켜 본다. 없으면 src/agent/approval.ts ASK_FIRST_TIME(끔). */
   askFirst?: boolean;
   /** 폰 포트로 이어진 https 주소 찾기(main.ts는 tailscale serve 설정을 읽는다). 없으면 찾지 않는다. */
@@ -169,6 +172,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   if (!relay.ok && !relay.off) throw new Error(`TV 중계 설정이 틀렸어요: ${relay.error}`);
   const relayClient = relay.ok ? new RelayClient(relay.config) : null;
   const relayPollMs = msOf(env.TV_RELAY_POLL_MS, DEFAULT_RELAY_POLL_MS);
+  if (opts.recordedSignals !== undefined && !videoExecution) throw new Error("녹화 가전 신호는 영상 실행에서만 쓸 수 있어요.");
+  /** 녹화 읽기 연결: 폰이 지금 재생하는 녹화 위치에 맞춰 녹화 가전 신호를 중계 상태로 돌려준다. */
+  const recordedRelay = opts.recordedSignals === undefined ? null
+    : new RecordedRelay(recordedSignals(opts.recordedSignals), () => current?.recordingNow() ?? null);
   /** TV 중계 TV(TV_RELAY_DEVICE)가 이 기기 목록에 TV로 있는가. */
   const relayTvIn = (devices: readonly { id: string; kind: string }[]) =>
     relay.ok && devices.some((d) => d.id === relay.config.deviceId && d.kind === HOUSEHOLD_KINDS.viewerPower);
@@ -361,15 +368,20 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
     const pairs = store.pairs(homeId, ids, { quiet });
     const relayed = relayPairs(h, quiet);
     const relayNow = mode === "live" ? relayed : {};
+    // 녹화 가전 신호가 있는 이 집의 TV는 녹화 읽기 연결로 잇는다(영상 실행만, 실제 TV 중계는 영상 실행에서 꺼져 있다)
+    const recordedNow: Record<string, string> = Object.keys(relayNow).length || !recordedRelay ? {} : Object.fromEntries(recordedRelay.devices()
+      .filter((id) => h.twin.devices.some((d) => d.id === id && d.kind === HOUSEHOLD_KINDS.viewerPower)).map((id) => [id, id]));
     h.signals.setSources({ ...effectiveSources(store.sources(homeId, ids, { quiet: true }), pairs, mode),
-      ...Object.fromEntries(Object.entries(relayNow).map(([id, target]) => [id, { kind: "relay" as const, deviceId: target }])) });
+      ...Object.fromEntries(Object.entries({ ...relayNow, ...recordedNow }).map(([id, target]) => [id, { kind: "relay" as const, deviceId: target }])) });
     applyRemotes(h);
     h.setLink(mode === "live" && thinqConfig(env).ok && Object.keys(pairs).length > 0
       ? new ThinqLink({ client: thinqClient(), world: h.hub, pairs, log, pollMs, readbackMs })
       : null);
     h.setRelay(relayClient && Object.keys(relayNow).length > 0
       ? new RelayLink({ client: relayClient, world: h.hub, pairs: relayNow, log, pollMs: relayPollMs })
-      : null);
+      : recordedRelay && Object.keys(recordedNow).length > 0
+        ? new RelayLink({ client: recordedRelay, world: h.hub, pairs: recordedNow, log, pollMs: relayPollMs })
+        : null);
   };
   const openHome = async (id: string | undefined): Promise<HomeRuntime> => {
     const h = await startHome(id, ctx);

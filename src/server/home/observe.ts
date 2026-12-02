@@ -135,7 +135,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
           if (event.note.kind !== HOUSEHOLD_KINDS.viewerPower) return;
           const fact = observedPower(event);
           if (!fact) return;
-          const evidence = powerEvidence(fact, liveRef, cameraAt);
+          const evidence = powerEvidence(fact, liveRef, cameraAt, at => core.phone?.recordedInput(at) ?? null);
           if (evidence) core.manualTv!.power(event.id, fact.power, event.note.initial ? "device" : event.note.power_actor ?? "unknown",
             evidence, fact.observed, sawRemoteOff(event.state, evidence, cameraAt));
         });

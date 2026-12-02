@@ -9,6 +9,8 @@ type Capture = {kind:"video"; file?:VideoFile; clip?:string; offsetMs:number; ru
 export class VideoEvidence {
   private readonly files = new Map<string, VideoFile>();
   private readonly frames = new Map<number,Capture>();
+  /** 마지막으로 받은 녹화 프레임의 촬영 시각(그 뒤 카메라 프레임이 오면 없음). */
+  private last: number | null = null;
   constructor(private readonly dir: string) {}
   private originalRef(name: string): string | null {
     if (!/^[0-9a-f]{64}\.mp4$/.test(name)) return null;
@@ -51,12 +53,15 @@ export class VideoEvidence {
     this.frames.set(at,old && !same ? {kind:"ambiguous"} : capture);
     if (this.frames.size > 2048) this.frames.delete(this.frames.keys().next().value!);
   }
-  markCamera(at:number): void { this.remember(at,{kind:"camera"}); }
+  markCamera(at:number): void { this.remember(at,{kind:"camera"}); this.last = null; }
   mark(at: number, media?: { clip: string; offsetMs: number }, run?: string): void {
     let file = media && this.files.get(media.clip);
     if (media && !file) { void this.open(media.clip); file = this.files.get(media.clip); }
     this.remember(at,{kind:"video",file,clip:media?.clip,offsetMs:media?.offsetMs??0,run});
+    if (this.last === null || at >= this.last) this.last = at;
   }
+  /** 마지막으로 받은 녹화 프레임의 촬영 시각. */
+  lastRecorded(): number | null { return this.last; }
   runAt(at: number): string | undefined {
     const frame = this.frames.get(at);
     return frame?.kind === "video" && frame.file?.ref ? frame.run : undefined;
