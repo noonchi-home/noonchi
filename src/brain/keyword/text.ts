@@ -60,6 +60,10 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
   const out = new Map<string, number>();
   const held: Held = o.held ?? new Map();
   const add = (text: string, since: number) => out.set(text, Math.min(out.get(text) ?? since, since));
+  // 앉아 있음은 그 자리가 이 사진 답에 나왔는데 사람이 없거나, 일어나 떠나는 것(다른 자세 값)을 볼 때만 끝난다: 시연자 카메라가 움직여 자리가
+  // 화면 밖이 된 사진(답에 그 자리가 없음)은 놓친 것으로 세지 않는다(2026-12-03 control 결정, 09 50~87초). 답이 자리를 싣지 않으면(seats_seen 없음) 옛 규칙이다
+  const seats = world.household_photo?.seats_seen;
+  const away = (v: string) => sitting(v) && seats !== undefined && !seats.includes(v.slice(v.indexOf(".") + 1));
   /** 그 칸의 값: 이번에 확정이면 그 값, 아니면 들고 있던 확정 값(2번 이어 안 나오면 버림). */
   const value = (key: string, target: Target, facet: Facet, f: WorldFact | undefined): { value: string; since: number } | undefined => {
     const was = held.get(key);
@@ -75,6 +79,7 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
       return v;
     }
     if (!was) return undefined;
+    if (facet === "posture_rel" && away(was.value)) return was;
     if (++was.miss >= MISS_LIMIT) { held.delete(key); return undefined; }
     return was;
   };
@@ -85,9 +90,16 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
     const pr = rel && postureRelation(rel.value);
     if (pr) add(line(PERSON, pr[0], pr[1]), rel.since);
   } else {
-    // 사람이 안 보이면 사람 칸과 관계 칸을 비운다: 돌아오면 다시 확정해야 쓴다. 시각은 사람이 없는 첫 사진(못 본 구간의 시작)이다
-    for (const k of [...held.keys()]) if (k.startsWith("person|") || k.includes("|contact")) held.delete(k);
+    // 사람이 안 보이면 사람 칸과 관계 칸을 비운다: 돌아오면 다시 확정해야 쓴다. 시각은 사람이 없는 첫 사진(못 본 구간의 시작)이다.
+    // 앉은 자리가 이 사진 답에 없으면(카메라가 자리를 벗어남, 위 away) 앉아 있음은 들고 있다. 이 사진 답이 앉아 있음을 말하면(사람 보임이 YOLO 프레임을
+    // 기다리는 중, 실제 09 89초) 자리에 사람이 없는 것이 아니다
+    const sat = held.get("person|posture_rel");
+    const said = p.facts.posture_rel;
+    const keep = !!sat && (away(sat.value) || (sitting(sat.value) && !!said && sitting(said.value) && fresh("person", "posture_rel", said, o.nowMs)));
+    for (const k of [...held.keys()]) if ((k.startsWith("person|") && !(keep && k === "person|posture_rel")) || k.includes("|contact")) held.delete(k);
     add(`${node(PERSON)}${node(NOT_VISIBLE)}`, Math.min(p.vacant?.since_ms ?? Infinity, p.since_ms ?? o.nowMs));
+    const pr = keep && postureRelation(sat.value);
+    if (pr) add(line(PERSON, pr[0], pr[1]), sat.since);
   }
   for (const ob of world.objects) {
     if (ob.status === "gone") continue;
@@ -145,7 +157,8 @@ export class KeywordGraph {
     const lines = graphLines(world, { nowMs, held: this.held });
     for (const [text, since] of lines) if (!this.prev.has(text)) this.events.push({ at: since, text: `start ${text}` });
     for (const [text, was] of this.prev) if (!lines.has(text)) this.events.push({ at: was.at, text: `end ${text}` });
-    this.prev = new Map([...lines].map(([text, since]) => [text, { since, at: world.at_ms }]));
+    // 끝 줄 시각: 그 줄이 있던 마지막 글의 사진 촬영 시각(nowMs, 다른 값이 처음 보인 사진 또는 처음 안 나온 사진). 집 상태를 낸 시각(VLM 답 뒤)이 아니다
+    this.prev = new Map([...lines].map(([text, since]) => [text, { since, at: nowMs }]));
     const from = nowMs - (this.o.windowMs ?? 10_000);
     this.events = this.events.filter((e) => e.at >= from);
     const heard = recent.filter((c) => c.kind === "heard" && c.at_ms >= from && c.at_ms <= nowMs).map((c) => ({ at: c.at_ms, text: c.text }));
