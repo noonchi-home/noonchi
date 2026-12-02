@@ -162,10 +162,12 @@ export class ApplianceTriggers {
 }
 
 /** 판단 노드를 준비한다(구독까지, 시작은 띄우는 곳이 모든 노드를 준비한 뒤). */
-export async function startUserFsmNode(o: Omit<JudgeOptions, "publish"> & { bus: Bus; epoch: { boot: string; home: string }; clock?: Clock; log: (s: string) => void }):
+export async function startUserFsmNode(o: Omit<JudgeOptions, "publish"> & { bus: Bus; epoch: { boot: string; home: string }; clock?: Clock; log: (s: string) => void;
+  /** 판단마다 같은 몸을 받는다(서버 Agent Trace 줄, src/server/home/trace.ts HomeTrace.userFsm). */
+  judged?: (b: Body<"/userfsm/happened">) => void }):
   Promise<{ mirror: WorldMirror; judge: UserFsmJudge; drain: (ms: number) => Promise<boolean> }> {
   let out: Outbox | undefined;
-  const judge = new UserFsmJudge({ ...o, publish: (b) => { out?.push("/userfsm/happened", b); } });
+  const judge = new UserFsmJudge({ ...o, publish: (b) => { out?.push("/userfsm/happened", b); o.judged?.(b); } });
   const appliances = new ApplianceTriggers();
   const mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "userfsm", clock: o.clock, log: o.log,

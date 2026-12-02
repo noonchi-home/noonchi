@@ -16,6 +16,9 @@ import { TRACE_OUTPUT, TraceJournal } from "../../record/index.js";
 import { ACTIVITY_SHORT, FSM_STATE_TEXT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
 import { cupRuleOf } from "../../brain/index.js";
 import { becameKey, deviceText, type PlaneSurface } from "../../world/index.js";
+import type { UserFsmJudgment } from "../../contract/userfsm.js";
+import { ACTION_TASKS, APPLIANCE_TRIGGERS } from "../../brain/keyword/lists.js";
+import { evidenceLine, evidenceText, triggerText, userStateText, USER_FSM_TRACE_TEXT } from "../../brain/userfsm/labels.js";
 
 const goalPrep = { waiting: "goal_armed", planning: "goal_planning", ready: "goal_ready", failed: "failed" } satisfies Record<PendingGoal["prep"], TraceOutput>;
 const goalState = { checking: "goal_checking", fired: "goal_fired", used: "goal_used", dropped: "goal_dropped" } as const;
@@ -88,6 +91,35 @@ export class HomeTrace extends TraceJournal {
     this.terminal("activity_result", { ...context, attempt: key }, execution, activityResult[execution], startedMs, endedMs, cause,
       { action, ...(firstCommandMs !== undefined ? { firstCommandMs } : {}) });
     if (context.goal_id) this.dropAnchor(context.goal_id);
+  }
+
+  /** 사용자 FSM 판단 한 번(/userfsm/happened): FSM에 들어간 Trigger마다 「Trigger 인식」 줄(근거 → Trigger), 그 Trigger로 한 상태 이동·타이머·행동마다
+   *  「FSM 이동」 줄(그때 상태 → 다음 상태·타이머·행동). 같은 Trigger의 이동과 행동은 한 줄이다. 무시·넘김·모르는 상태는 FSM 이동이 아니다. */
+  userFsm(j: UserFsmJudgment): void {
+    const ALIGN = "align";
+    let lastTrigger: string | null = null;
+    j.happened.forEach((h, i) => {
+      // 그 사건 때 상태: 뒤 사건의 첫 출발 상태(그때까지 바뀌지 않았다), 없으면 판단 뒤 상태
+      const at = h.from ?? j.happened.slice(i + 1).find((x) => x.from !== undefined)?.from ?? j.state;
+      const key = h.trigger + "@" + h.t;
+      if (h.trigger !== ALIGN && key !== lastTrigger) {
+        lastTrigger = key;
+        this.event("trigger", {}, "changed", undefined, { trigger: h.trigger, ...(h.trigger === j.trigger && j.evidence ? { triggerEvidence: j.evidence } : {}) });
+      }
+      const next = j.happened[i + 1];
+      if (h.kind === "move" || h.kind === "align") {
+        // 같은 Trigger로 이어진 행동은 이 줄에 붙인다
+        const action = next?.kind === "action" && next.trigger === h.trigger && next.t === h.t ? next.action : undefined;
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "move", personFrom: h.from ?? at, ...(h.to ? { personState: h.to } : {}), ...(action ? { action } : {}) });
+      } else if (h.kind === "action" && !(i > 0 && j.happened[i - 1]!.kind === "move" && j.happened[i - 1]!.trigger === h.trigger && j.happened[i - 1]!.t === h.t)) {
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "action", personFrom: at, ...(h.action ? { action: h.action } : {}) });
+      } else if (h.kind === "timer_start") {
+        const sec = j.timer_end_ms !== undefined ? Math.round((j.timer_end_ms - h.t) / 1000) : undefined;
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_start", personFrom: at, ...(sec !== undefined ? { timerSec: sec } : {}) });
+      } else if (h.kind === "timer_stop") {
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_stop", personFrom: at });
+      }
+    });
   }
 
   private dropAnchor(goal: string): void {
@@ -241,6 +273,22 @@ export class HomeTrace extends TraceJournal {
   }
 
   protected override describe(event: TraceEvent, refs: TraceRefs, target?: TraceTarget, said?: string): { input?: string; output?: string } {
+    // 사용자 FSM: Trigger 인식(근거 → Trigger 이름), FSM 이동(그때 상태 → 다음 상태·타이머·행동)
+    if (event === "trigger" && target?.trigger) {
+      const evidence = evidenceText(target.triggerEvidence);
+      const t = target.trigger;
+      const input = evidence ? evidenceLine(evidence) : (APPLIANCE_TRIGGERS as readonly string[]).includes(t) ? USER_FSM_TRACE_TEXT.appliance
+        : t === "Timeout" ? USER_FSM_TRACE_TEXT.timer : undefined;
+      return { ...(input ? { input } : {}), output: triggerText(t) };
+    }
+    if (event === "fsm_move" && target?.fsm) {
+      const task = target.action && Object.hasOwn(ACTION_TASKS, target.action) ? ACTION_TASKS[target.action as keyof typeof ACTION_TASKS] : target.action;
+      const output = target.fsm === "timer_start" ? (target.timerSec !== undefined ? USER_FSM_TRACE_TEXT.timerStart(target.timerSec) : USER_FSM_TRACE_TEXT.timer)
+        : target.fsm === "timer_stop" ? USER_FSM_TRACE_TEXT.timerStop
+        : target.fsm === "action" ? task
+        : [target.personState ? userStateText(target.personState) : undefined, task].filter(Boolean).join(" · ") || undefined;
+      return { ...(target.personFrom ? { input: userStateText(target.personFrom) } : {}), ...(output ? { output } : {}) };
+    }
     // FSM 판단: 화살표 출발 상태 → 지금 상태(상태 id의 고정 글만, 모르는 상태는 고정 글 그대로)
     if (event === "pam") {
       const now = target?.personState ? FSM_STATE_TEXT[target.personState] : undefined;

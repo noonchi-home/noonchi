@@ -122,7 +122,8 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
 
   it("엔진 프레임마다 YOLO·VLM 기록이 대시보드로 가고 World State가 바뀌면 보내고, 프레임이 오는 동안 PAM을 5초마다 부른다. 표시 프레임은 관찰 흐름에 들어가지 않는다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    // 사용자 FSM 판단은 말 Trigger를 고른다(정의가 없는 말 Trigger는 근거 없이 받는다)
+    pam = await startFakePamLlm({ pick: () => ({ observation: "-", reasoning: "-", state: "unknown", trigger: "called the robot", evidence: null }) });
     srv = await startServer({
       env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
@@ -158,6 +159,8 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       expect([...kinds]).toEqual(expect.arrayContaining(["vlm", "detection", "pam_text", "decision"]));
       expect(srv.history.list({ kinds: ["vlm"] })[0]).toMatchObject({ text: "컵 내용물: 안 보임" });
       expect(srv.history.list({ kinds: ["pam_text"] }).map((r) => r.text)).toContain(decision.event.text_sent);
+      // 사용자 FSM 판단마다 Agent Trace에 「Trigger 인식」 줄이 생긴다
+      await until(dashBox, (m) => m.type === "trace" && m.rows.some((r: Msg) => r.name === "Trigger 인식" && r.output === "로봇을 부름"), 8000);
       const status = (await (await fetchRetry(`${srv.url}/api/brain`)).json()) as Msg;
       expect(status).toMatchObject({ ok: true, frames: 3, detected: 3, time_source: "phone", closer: { looks: 0, failed: 0, costUsd: 0 } });
       // 관찰 모드(보기 담당): 카메라를 맞추기 전 사진이라 판단 전 보기(B)를 부르지 않았다
