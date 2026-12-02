@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PhoneSession, estimateViewpoint } from "../src/phone/session.js";
 import type { Rigid } from "../src/phone/sync/rigid.js";
 import { BOX_START, BOX_WALLS, alignMessages } from "./helpers/align.js";
+import { look } from "./helpers/sync-sim.js";
 
 const sync = { landmarks: [], walls: BOX_WALLS, start: BOX_START };
 const session = (opts: { now?: () => Date; fallback?: { position: [number, number]; yawDeg: number; heightM: number } } = {}) => new PhoneSession({ ...opts, sync });
@@ -82,6 +83,39 @@ describe("AR 원점(epoch)", () => {
     expect(s.eyeAt([2, 1.4, 2], [0, 0, 0, 1], "ok", "e1")).toBeNull();
     expect(s.eyeAt([2, 1.4, 2], [0, 0, 0, 1], "ok", "e2")).not.toBeNull();
     expect(s.eyeAt([2, 1.4, 2], [0, 0, 0, 1], "ok", undefined)).not.toBeNull();
+  });
+});
+
+describe("보정 화면 구간 시작(startAt)", () => {
+  const facing = look(Math.PI / 2, -0.2);
+  it("1초 안에 온 마지막 폰 자세를 받은 자리·방향으로 맞추고 그 자세의 눈을 바로 준다", () => {
+    let now = Date.parse("2026-12-03T10:00:00Z");
+    const s = session({ now: () => new Date(now) });
+    expect(s.startAt({ position: [5, 6], yawDeg: 30 })).toBeNull();
+    s.handle({ type: "pose", position: [1, 1.4, 2], orientation: facing, epoch: "e1" });
+    now += 1001;
+    expect(s.startAt({ position: [5, 6], yawDeg: 30 })).toBeNull();
+    s.handle({ type: "pose", position: [1, 1.4, 2], orientation: facing, epoch: "e1" });
+    const out = s.startAt({ position: [5, 6], yawDeg: 30 })!;
+    expect(out.eye.position).toEqual([5, 6]);
+    expect(out.eye.yaw_deg).toBeCloseTo(30, 1);
+    expect(out.eye).not.toHaveProperty("estimated");
+    expect(out.changed).toBe(true);
+    expect(s.status().sync).toMatchObject({ state: "aligned", source: "start", started: true });
+    // 보는 쪽(AR +z)으로 1m → 평면 30° 쪽으로 1m
+    const eye = s.handle({ type: "pose", position: [1, 1.4, 3], orientation: facing, epoch: "e1" }).eye!;
+    expect(eye.position[0]).toBeCloseTo(5 + Math.cos(Math.PI / 6), 2);
+    expect(eye.position[1]).toBeCloseTo(6 + Math.sin(Math.PI / 6), 2);
+    expect(eye.yaw_deg).toBeCloseTo(30, 1);
+  });
+
+  it("AR 원점이 바뀌면 이전 원점의 자세로는 맞추지 않는다", () => {
+    const s = session();
+    s.handle({ type: "pose", position: [1, 1.4, 2], orientation: facing, epoch: "e1" });
+    s.handle({ type: "reset", epoch: "e2" });
+    expect(s.startAt({ position: [5, 6], yawDeg: 30 })).toBeNull();
+    s.handle({ type: "pose", position: [7, 1.4, -3], orientation: facing, epoch: "e2" });
+    expect(s.startAt({ position: [5, 6], yawDeg: 30 })!.eye.position).toEqual([5, 6]);
   });
 });
 

@@ -36,3 +36,18 @@ export interface CameraTrackRecord {
   points: number;
   reason?: "no_eye" | "stale_eye" | "not_started";
 }
+
+/** 구간 시작 자리: 막대 시각 이하의 마지막 기록 점(ms는 그 점의 영상 시각). 영상 처음(0)이거나 그런 점이 없으면 그 영상의 시작 자리(ms null). */
+export interface CameraTrackSegment {
+  ms: number | null;
+  position: [number, number];
+  yaw_deg: number;
+}
+
+/** 구간 시작(POST /api/phone/camera-track/<sha>/start {ms}) 결과. started: 지금 폰 자세를 그 구간 시작 자리로 맞췄다(「여기서 시작」과 같은 변환).
+ *  reason: no_start 시작 자리 없음, no_eye 1초 안에 온 폰 자세 없음. */
+export interface CameraTrackStart {
+  started: boolean;
+  start: CameraTrackSegment | null;
+  reason?: "no_start" | "no_eye";
+}

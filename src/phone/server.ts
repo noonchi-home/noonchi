@@ -152,6 +152,9 @@ export interface PhoneServer {
   sendFocus(targets: FocusTarget[], ttlMs: number): void;
   /** 이 집의 시작 위치를 바꾸고(설정 저장·지우기) 연결된 폰에 새 상태를 보낸다. */
   setStart(start: StartPose | null): void;
+  /** 보정 화면 구간 시작: 1초 안에 온 마지막 폰 자세를 그 자리·방향으로 맞추고(「여기서 시작」과 같은 변환) 그 눈을 onEye로 바로 보낸다.
+   *  자세가 없거나 늦었으면 false. */
+  startAt(pose: { position: Plan2; yawDeg: number }): boolean;
   /** 관찰 학습 켬/끔을 연결된 폰 상태에 싣는다. */
   setLearning(on: boolean): void;
   /** 트윈 물건 기준점을 바꾼다(배치 보정). */
@@ -588,6 +591,17 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       session.setStart(start);
       invalidate();
       broadcastStatus();
+    },
+    startAt(pose) {
+      const wasAligned = session.aligned;
+      const out = session.startAt(pose);
+      if (!out) return false;
+      session.navigationShifted();
+      invalidate();
+      if (out.changed) broadcastStatus();
+      opts.onEye(out.eye);
+      resendIf(wasAligned, true);
+      return true;
     },
     setLearning(on) {
       learningOn = on;
