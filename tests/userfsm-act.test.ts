@@ -142,6 +142,19 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(r.submitted[0]!.manualCup?.episode).toBe(ahead.manualCup?.episode);
   });
 
+  it("판단 사이에 컵이 면에 놓여도 집 상태 변화(onWorld) 때 만든다(실제 04-4: 판단 간격 4초 동안 놓인 컵의 계획이 컵 치우기 판단과 같은 때 시작했다)", () => {
+    const r = rig("drinking done", { now: [cup({ surface: null, facts: place("in_hand") } as Partial<WorldObject>)] });
+    r.judge(34_700, HOLD);
+    r.act.onWorld();
+    expect(r.prepared).toHaveLength(0);
+    r.objects.now = [cup()];
+    r.act.onWorld();
+    expect(r.prepared).toHaveLength(1);
+    r.act.onWorld();
+    r.judge(40_700, "none");
+    expect(r.prepared).toHaveLength(1);
+  });
+
   it("처음 본 판단이 이미 음수 중이면 그때 한 번 미리 만든다", () => {
     const r = rig("drinking ongoing");
     r.judge(10_000, "none");

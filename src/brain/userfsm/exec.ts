@@ -84,6 +84,11 @@ export class UserFsmAct {
     if (this.done.size > 512) this.done.clear();
   }
 
+  /** 집 상태가 바뀜(서버 거울, src/server/home/observe.ts): 판단 사이에 컵이 면에 놓여도 그 회차의 미리 계획을 만든다(판단은 몇 초에 한 번이다). */
+  onWorld(): void {
+    this.prepareLate();
+  }
+
   /** 상태에 들어감: 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 새로 미리 만든다(앞 준비는 ManualPlan.prepare가 버린다). */
   private enter(state: string, t: number): void {
     if (this.at === state) return;
