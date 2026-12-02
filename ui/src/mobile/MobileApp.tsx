@@ -412,9 +412,6 @@ export function MobileApp({ store = phoneScanStore, capturePhoto = preparePhoto 
               ? <p role="status">선택한 주소의 도면이 없어요.</p>
               : (hub === "unavailable" || (hub === "available" && query.trim().length >= 2 && !candidate))
                 && <p role="status">등록할 수 있는 집을 찾지 못했어요</p>}
-            <Button variant="link" asChild className="w-fit justify-self-start">
-              <a href="https://www.juso.go.kr/" target="_blank" rel="noreferrer">공식 도로명주소 검색</a>
-            </Button>
             {hub === "available" && <Button asChild variant="outline" size="setup-sm"><a href="/mobile/settings/#home">허브의 집 고르기</a></Button>}
           </>}
           {stage === "floor" && <FloorReview canApprove={hub === "available"} onApprove={approve} onBack={backToSearch} />}
