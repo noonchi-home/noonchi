@@ -40,10 +40,14 @@ const placement = (v: string): [string, string] | undefined => {
   return m && v !== "in_hand" ? [m[1] === "in" ? "inside" : "placed_on", m[2]!] : undefined;
 };
 
-/** 확인된 값이고, 지금만 맞는 면이면 FACT_FRESH_MS 안에 본 값인가(src/world/text.ts current와 같은 규칙에 확인됨을 더함). */
+/** 지금만 맞는 면이면 FACT_FRESH_MS 안에 본 값인가(src/world/text.ts current와 같은 규칙). */
+const fresh = (target: Target, facet: Facet, f: WorldFact, nowMs: number) => !NOW_FACETS[target].includes(facet) || nowMs - f.at_ms <= FACT_FRESH_MS;
+/** 확인된 값이고 fresh인가. */
 function sure(target: Target, facet: Facet, f: WorldFact | undefined, nowMs: number): f is WorldFact {
-  return !!f && f.certainty === "confirmed" && (!NOW_FACETS[target].includes(facet) || nowMs - f.at_ms <= FACT_FRESH_MS);
+  return !!f && f.certainty === "confirmed" && fresh(target, facet, f, nowMs);
 }
+/** 앉아 있음 관계 값(sitting_on.sofa)인가. */
+const sitting = (v: string) => v.startsWith("sitting_on.");
 
 /** 확정된 값을 들고 있는 칸(「대상|면」 → 값·시작 시각·확정 안 된 연속 횟수). 정한 규칙: 사진 2장 연속이면 확정, 2장 연속 안 나와야 없어짐.
  *  그래서 확정된 값은 새 값이 확정되거나 2번 이어 확정 값이 안 나올 때까지 그대로 둔다(한 장만 다르게 본 값으로 줄이 끝나지 않게). */
@@ -59,6 +63,12 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
   /** 그 칸의 값: 이번에 확정이면 그 값, 아니면 들고 있던 확정 값(2번 이어 안 나오면 버림). */
   const value = (key: string, target: Target, facet: Facet, f: WorldFact | undefined): { value: string; since: number } | undefined => {
     const was = held.get(key);
+    // 앉아 있음이 사진 사이에 끊기지 않고 이어지는 동안은 VLM이 자리 이름을 바꿔 불러도 같은 자리다: 처음 이름을 지킨다( control 결정,
+    // 01은 소파를 사진마다 couch · chair로 번갈아 불렀다). 끊김은 다른 자세 값이 확정되거나, 앉음 값이 2번 이어 안 나오거나, 사람이 안 보일 때다
+    if (facet === "posture_rel" && was && f && sitting(was.value) && sitting(f.value) && fresh(target, facet, f, o.nowMs)) {
+      was.miss = 0;
+      return was;
+    }
     if (sure(target, facet, f, o.nowMs)) {
       const v = { value: f.value, since: was?.value === f.value ? was.since : f.since_ms, miss: 0 };
       held.set(key, v);

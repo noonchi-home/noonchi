@@ -14,8 +14,9 @@ export type RecordedText = { at: number; text: string; lines: Map<string, number
 /** World State에 패킷 백여 개를 넣는다(07은 몇 초 걸린다). */
 export const SLOW = 30_000;
 
-/** 캐시 패킷(0.5초마다 YOLO, VLM 답이 있는 패킷은 장면 그래프)을 차례로 넣고 2초마다 판단 글을 만든다. 시각은 영상 위치(ms)다. */
-export function replayRecorded(name: string): RecordedText[] {
+/** 캐시 패킷(0.5초마다 YOLO, VLM 답이 있는 패킷은 장면 그래프)을 차례로 넣고 2초마다 판단 글을 만든다. 시각은 영상 위치(ms)다.
+ *  perAnswer: 서버의 사용자 FSM 노드처럼 VLM 답마다 판단 글을 만든다(src/brain/userfsm/node.ts photo). */
+export function replayRecorded(name: string, o: { perAnswer?: boolean } = {}): RecordedText[] {
   const { packets } = JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), "utf8")) as { packets: Packet[] };
   const w = new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "living", label: "거실" }), devices: () => [] });
   const reader = new SceneGraphReader();
@@ -30,7 +31,7 @@ export function replayRecorded(name: string): RecordedText[] {
       const scene = linkDets(reader.read({ frameId: `e${p.frame}`, at, width: p.width, height: p.height, dets, graph: p.graph }), dets, p.width, p.height);
       w.applyScene(`e${p.frame}`, at, scene, ids, { view: LOOK_VIEW, width: p.width, height: p.height, eye: [0, 0] });
     }
-    if (at < next) continue;
+    if (o.perAnswer ? !p.graph : at < next) continue;
     next = at + 2000;
     const view = w.view(at);
     out.push({ at, lines: graphLines(view, { nowMs: at }), text: g.text(view, [], at) });
