@@ -273,6 +273,8 @@ export class SceneGraphReader {
   /** 마신 사람이 사라짐: 보이는 사람이 없거나(안 보임), 하나뿐인 사람이 앉았던 방과 다른 방에 있다. */
   private gone(r: Read, sip: Read): boolean {
     if (r.people.length === 0) return true;
+    // 식탁 곁(의자에 앉음·식탁이나 의자에 섬)이면 아직 그 자리다(PPT #16 떠남 = 사람 → 의자 관계가 사라짐). VLM이 같은 자리의 방 이름을 다르게 답해도 그렇다
+    if (r.people.length === 1 && atTable(r, r.people[0]!)) return false;
     const sat = sip.room.get(sip.sip!.by), now = r.room.get(r.people[0]!);
     return r.people.length === 1 && !!sat && !!now && sat !== "unknown" && now !== "unknown" && now !== sat;
   }
