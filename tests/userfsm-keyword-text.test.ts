@@ -29,7 +29,7 @@ const llm = (answers: string[]) => {
 };
 
 describe("판단 글(keyword) → 낮 판단(userfsm)", () => {
-  it("소파에 누움·자리 떠남: KeywordGraph가 쓴 줄이 있으면 받는다", async () => {
+  it("소파에 앉음·누움·사람 사라짐: KeywordGraph가 쓴 줄이 있으면 받는다", async () => {
     const g = new KeywordGraph({ offsetMinutes: 540 });
     const sit = g.text(view(T(2), { facts: { posture_rel: fact("sitting_on.sofa", T(1), T(2)) } }), [], T(2));
     const lie = g.text(view(T(4), { facts: { posture_rel: fact("lying_on.sofa", T(3), T(4)) } }), [], T(4));
@@ -38,17 +38,17 @@ describe("판단 글(keyword) → 낮 판단(userfsm)", () => {
     expect(lie).toContain("start {person}{lying_on}{sofa}");
     expect(away).toContain("21:00:07 start {person}{not_visible}");
     expect(away).toContain("end {person}{living}");
-    const p = new TriggerPicker(llm([answer("sat down", posture("sitting_on", "sofa")), answer("lay down on sofa", posture("lying_on", "sofa")), answer("left seat", { class: "person", attribute: "place", from: "living", to: "not_visible" })]), lists);
-    expect((await p.pick(sit, T(2), "idle")).result.trigger).toBe("sat down");
+    const p = new TriggerPicker(llm([answer("sat down(sofa)", posture("sitting_on", "sofa")), answer("lay down on sofa", posture("lying_on", "sofa")), answer("person disappeared", { class: "person", attribute: "place", from: "living", to: "not_visible" })]), lists);
+    expect((await p.pick(sit, T(2), "idle")).result.trigger).toBe("sat down(sofa)");
     expect(await p.pick(lie, T(4), "idle")).toMatchObject({ result: { trigger: "lay down on sofa" }, rejected: [] });
-    expect(await p.pick(away, T(8), "idle")).toMatchObject({ result: { trigger: "left seat" }, rejected: [] });
+    expect(await p.pick(away, T(8), "idle")).toMatchObject({ result: { trigger: "person disappeared" }, rejected: [] });
   });
 
-  it("앉아 있는 글에서 고른 «소파에 누움»은 버린다", async () => {
+  it("앉아 있는 글에서 고른 «소파에 누움»은 버리고, 코드가 그 글의 앉음(소파)을 낸다", async () => {
     const g = new KeywordGraph({ offsetMinutes: 540 });
     const sit = g.text(view(T(2), { facts: { posture_rel: fact("sitting_on.sofa", T(1), T(2)) } }), [], T(2));
     const p = new TriggerPicker(llm([answer("lay down on sofa", posture("lying_on", "sofa"))]), lists);
-    expect(await p.pick(sit, T(2), "idle")).toMatchObject({ result: { trigger: "none" }, rejected: ["판단 글에 «start {person}{lying_on}{sofa}» 줄이 없는데 고른 «lay down on sofa»"] });
+    expect(await p.pick(sit, T(2), "idle")).toMatchObject({ result: { trigger: "sat down(sofa)" }, rejected: ["판단 글에 «start {person}{lying_on}{sofa}» 줄이 없는데 고른 «lay down on sofa»"] });
   });
 
   it("마심: 관계 줄이 그대로 관찰에 들어가고, 새 줄에만 (새로)가 붙는다", async () => {
