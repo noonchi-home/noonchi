@@ -1,6 +1,7 @@
 import type { EvidenceRef } from "../contract/assistance.js";
 import type { TraceEvent, TraceKind, TraceMessage, TraceOutput, TracePort, TraceRefs, TraceRow, TraceState, TraceTarget } from "../contract/trace.js";
 import { TRACE_KEPT } from "../shared/trace.js";
+import { USER_FSM_TRACE_ROWS } from "../brain/userfsm/labels.js";
 
 const LABELS = {
   goal: ["AGENT", "목표 준비", "확인된 습관 · 대상"],
@@ -36,6 +37,8 @@ const LABELS = {
   watch_end: ["OBSERVATION", "시청 종료", "TV 시청 구역"],
   person_moved: ["OBSERVATION", "사용자 이동", "사용자 관찰"],
   activity_changed: ["OBSERVATION", "사용자 활동 변화", "사용자 관찰"],
+  trigger: ["AGENT", USER_FSM_TRACE_ROWS.trigger, "판단 글"],
+  fsm_move: ["AGENT", USER_FSM_TRACE_ROWS.move, "사용자 FSM"],
 } satisfies Record<TraceEvent, readonly [TraceKind, string, string]>;
 
 export const OUTPUT = {
@@ -57,7 +60,7 @@ export const OUTPUT = {
 } satisfies Record<TraceOutput, string>;
 
 /** refs가 빈 관찰 줄. 부를 때마다 새 활동이 되지 않게 한 지켜보기 활동에 모은다. */
-const WATCH: ReadonlySet<TraceEvent> = new Set<TraceEvent>(["vlm", "person_changed"]);
+const WATCH: ReadonlySet<TraceEvent> = new Set<TraceEvent>(["vlm", "person_changed", "trigger", "fsm_move"]);
 const WATCH_KEY = "watch";
 
 const id = (value: string | undefined) => value && /^[a-zA-Z0-9#._:-]{1,180}$/.test(value) ? value : undefined;
