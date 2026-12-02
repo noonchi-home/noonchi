@@ -40,9 +40,9 @@ function setup(config: ObserveConfig, o: { hold?: boolean; fail?: () => boolean;
   const vlm = { model: "w", json: async (req: { images: Buffer[]; captions: string[] }) => {
     calls.push({ images: req.images.map((b) => b[2]!), captions: req.captions });
     // 장면 VLM이 컵(감지 d1과 같은 물건)을 답한다: World State 물건은 VLM 물건으로만 생긴다
-    // 들고 가는 사진: 사람 d2가 주방에서 컵 d1을 들고 있다
+    // 들고 가는 사진: 사람 d2가 주방 조리대에 서서 컵 d1을 들고 있다(들고 감은 식탁 곁이 아닌 곳에 선 사람이 든 컵)
     const carry = o.cup?.carry === req.images.at(-1)![2];
-    const relations = carry ? [{ subject: "d2", relation: "holding", object: "d1", place: "kitchen" }]
+    const relations = carry ? [{ subject: "d2", relation: "holding", object: "d1", place: "kitchen" }, { subject: "d2", relation: "standing_at", object: "counter", place: "kitchen" }]
       : [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }];
     return { value: { relations }, costUsd: 0, model: "w", attempts: 1 };
   } } as unknown as VlmClient;
