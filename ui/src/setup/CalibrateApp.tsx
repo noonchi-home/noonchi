@@ -4,7 +4,7 @@
 // 구간: 좁은 방에서는 영상을 5초 구간(SEG_MS)으로 나눠 구간마다 다시 선다. 영상 아래 5초 칸마다 그 구간의 시작 자리(앞 구간 기록의 끝 점,
 // 첫 칸은 영상 시작 자리)와 점 수를 보이고, 앞 구간 기록이 없으면 「앞 구간 먼저」다. 칸을 고르고 「여기서 시작」하면 3·2·1을 센 뒤
 // 서버(POST …/<sha>/start)가 지금 폰 자세를 그 구간 시작 자리(src/shared/track-segment.ts)에 맞추고, 그 5초만 재생·기록한 뒤 멈추고 다음 칸을 고른다.
-// 영상 아래에는 대시보드와 같은 트윈에 지금 폰 눈을 그려(CalibrateTwin) 구간 시작 자리에서 제대로 움직이는지 본다.
+// 영상 옆에는 대시보드와 같은 트윈에 지금 폰 눈을 그려(CalibrateTwin) 구간 시작 자리에서 제대로 움직이는지 본다.
 // 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -293,17 +293,20 @@ export function CalibrateApp() {
 
   return <main className="grid min-h-screen grid-cols-[minmax(0,1fr)_376px] items-start gap-6 p-6">
     <div className="flex min-w-0 flex-col gap-4">
-      <video ref={video} src={sha ? `/api/manual-learning/video/${sha}.mp4` : undefined} className="aspect-video w-full" playsInline preload="metadata"
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-        onTimeUpdate={(e) => { if (!playing) { setTime(e.currentTarget.currentTime); setSegAt(segOf(Math.round(e.currentTarget.currentTime * 1000))); } }}
-        onEnded={() => { if (playing) stop(); }}/>
+      <div className="grid grid-cols-2 items-start gap-4">
+        <video ref={video} src={sha ? `/api/manual-learning/video/${sha}.mp4` : undefined} className="aspect-video w-full" playsInline preload="metadata"
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+          onTimeUpdate={(e) => { if (!playing) { setTime(e.currentTarget.currentTime); setSegAt(segOf(Math.round(e.currentTarget.currentTime * 1000))); } }}
+          onEnded={() => { if (playing) stop(); }}/>
+        {home && <CalibrateTwin home={home}/>}
+      </div>
       <div className="flex items-center gap-4">
         {playing ? <Button onClick={stop}>멈춤</Button> : <Button onClick={play} disabled={!sha || count !== null}>시작</Button>}
         <Button variant="outline" onClick={startHere} disabled={!seg || playing || count !== null}>{count ?? "여기서 시작"}</Button>
         <span>{clock(time)} / {clock(duration)}</span>
         <Slider className="flex-1" min={0} max={Math.max(1, Math.round(duration * 1000))} step={100} value={Math.round(time * 1000)} onValueChange={seek} aria-label="영상 시각"/>
       </div>
-      <section aria-label="5초 구간" className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+      <section aria-label="5초 구간" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
         {cells.map((c) => <Item key={c.at} asChild size="sm" variant={c.at === segAt ? "muted" : "default"}>
           <button type="button" aria-pressed={c.at === segAt} onClick={() => pick(c.at)}>
             <ItemContent>
@@ -314,7 +317,6 @@ export function CalibrateApp() {
           </button>
         </Item>)}
       </section>
-      {home && <CalibrateTwin home={home}/>}
     </div>
     <div className="flex flex-col gap-4">
       <section aria-label="영상 목록">
