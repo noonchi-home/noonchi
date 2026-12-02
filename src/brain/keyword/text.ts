@@ -1,7 +1,7 @@
 // World State → 트리거 판단용 키워드 글(판단 글). 줄 하나가 B 장면그래프 온톨로지(src/world/vocab.ts) 요소 하나다(슬라이드 v7):
 //   사람 줄 {person}{장소}: 사람 장소 속성. 방, 또는 안 보이면 not_visible(자리 떠남 = 사람.장소 → 안 보임). 예 {person}{kitchen}, {person}{not_visible}
 //   물건·가전 줄 {물건}{값}{방}: 내용물 속성(has_contents·empty·contents_unknown)이나 비전 상태 속성(turned_on·turned_off)과 그것이 있는 방. 값이 없으면 {물건}{방}
-//   관계 줄 {주어}{관계}{대상}: 관계 일곱 가운데 판단 글에 오는 것. 사람 → 물건 holding·mouth_on, 사람 → 가구 sitting_on·lying_on·standing_at,
+//   관계 줄 {주어}{관계}{대상}: 관계 일곱 가운데 판단 글에 오는 것. 사람 → 물건 holding·mouth_on(시연자가 들고 가는 컵은 {camera_holder}{holding}), 사람 → 가구 sitting_on·lying_on·standing_at,
 //     물건 → 가구 placed_on·inside. 예 {person}{sitting_on}{chair}, {person}{mouth_on}{cup_2}, {cup_2}{inside}{sink}. 관계가 없으면 줄이 없다
 // 가구 낱말은 World State 자리 사실의 가구 부분이다(on_table → table, in_sink → sink, src/brain/keyword/triggers.ts FURNITURE_WORDS).
 // 장소는 사람·물건 모두 방(거실·주방)이고 트윈이 채운다.
@@ -9,7 +9,7 @@
 // 2장 확인: World State가 같은 값이 두 답 이어 나오면 확인됨(confirmed)으로 올린다. 확인된 값만 쓰고, 확정 값은 2번 이어 안 나올 때까지 들고 있는다(Held).
 // 들은 말 줄(「사람이 말함: 「…」」)은 말 트리거 판단에 쓰려고 그대로 둔다.
 import type { WorldChange, WorldFact, WorldView } from "../../contract/world.js";
-import { FACT_FRESH_MS, NOW_FACETS, POSTURE_RELATIONS, RELATIONS, VISION_FACT, type Facet, type Target } from "../../world/vocab.js";
+import { FACT_FRESH_MS, GRAPH_ACTOR, NOW_FACETS, POSTURE_RELATIONS, RELATIONS, VISION_FACT, type Facet, type Target } from "../../world/vocab.js";
 
 /** ms → 그 시간대(분)의 시:분:초. */
 const clock = (ms: number, offsetMinutes: number) => new Date(ms + offsetMinutes * 60_000).toISOString().slice(11, 19);
@@ -100,8 +100,14 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
     if (!stated) add(`${node(ob.id)}${node(room)}`, placeSince);
     const put = !inHand && placeFact ? placement(placeFact.value) : undefined;
     if (put) add(line(ob.id, put[0], put[1]), placeFact!.since);
+    const heldSince = placeFact?.value === "in_hand" ? placeFact.since : ob.last_seen_ms;
+    // 시연자(폰을 든 사람, 로봇 실행을 대신한다)가 들고 가는 컵은 사람이 든 것이 아니다: 실행 중 취소((사람, 들고 있다, 그 컵) 시작)를 부르지 않는다
+    if (inHand && ob.status === "present" && ob.handling?.actor === "performer" && ob.handling.action === "carry") {
+      add(line(GRAPH_ACTOR.id, "holding", ob.id), heldSince);
+      continue;
+    }
     if (!p.visible || ob.status !== "present") continue;
-    if (inHand) add(line(PERSON, "holding", ob.id), placeFact?.value === "in_hand" ? placeFact.since : ob.last_seen_ms);
+    if (inHand) add(line(PERSON, "holding", ob.id), heldSince);
     const contact = value(`${ob.id}|contact`, "object", "contact", ob.facts.contact);
     if (contact && Object.hasOwn(RELATIONS, contact.value)) add(line(PERSON, contact.value, ob.id), contact.since);
   }
