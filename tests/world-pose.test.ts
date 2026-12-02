@@ -22,6 +22,13 @@ describe("describePose: 관절 → 자세", () => {
     expect(describePose(pose({ ...SHOULDERS, ...HIPS, 13: [190, 215, 0.9], 14: [210, 215, 0.9] })).posture).toBe("sitting");
   });
 
+  it("허벅지가 몸통 길이의 절반보다 짧게 보이면(앞에서 찍은 앉은 사람) 기울기와 상관없이 다리 가림(upright)", () => {
+    // 몸통 100px, 허벅지 30px로 거의 수직: 예전 규칙으로는 서 있음이었다
+    expect(describePose(pose({ ...SHOULDERS, ...HIPS, 13: [115, 230, 0.9], 14: [145, 230, 0.9] })).posture).toBe("upright");
+    // 허벅지 60px(절반 넘음)이면 그대로 기울기로 가른다
+    expect(describePose(pose({ ...SHOULDERS, ...HIPS, 13: [115, 260, 0.9], 14: [145, 260, 0.9] })).posture).toBe("standing");
+  });
+
   it("몸통이 수직에서 60° 넘게 기울면 누워 있음", () => {
     expect(describePose(pose({ 5: [100, 100, 0.9], 6: [100, 120, 0.9], 11: [200, 115, 0.9], 12: [200, 135, 0.9] })).posture).toBe("lying");
   });

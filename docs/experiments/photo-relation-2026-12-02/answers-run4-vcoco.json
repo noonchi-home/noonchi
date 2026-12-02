@@ -1,0 +1,4651 @@
+[
+ {
+  "n": "01",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "01",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "01",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "01",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "01",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "02",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "02",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "02",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "02",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "02",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "03",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "03",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "03",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "03",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "03",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "04",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "04",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "04",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "04",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "04",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "05",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "05",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "05",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "05",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "05",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "06",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "06",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "06",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "06",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "06",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "07",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "07",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "07",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "07",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "07",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "08",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "08",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "08",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "08",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "08",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "09",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "09",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "09",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "09",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "09",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "10",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "10",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "10",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "10",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "10",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "11",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "11",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "11",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "11",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "11",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "12",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "12",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "12",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "12",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "12",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "13",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "13",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "13",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "13",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "13",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "14",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "14",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "14",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "14",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "14",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "15",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "15",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "15",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "15",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "15",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "16",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "16",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "16",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "16",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "16",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "17",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "17",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "17",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "17",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "17",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "18",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "18",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "18",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "18",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "18",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "19",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "19",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "19",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "19",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "19",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "20",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "20",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "20",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "20",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "20",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "21",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "21",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "21",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "21",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "21",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "22",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "22",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "22",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "22",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "22",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "23",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "23",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "23",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "23",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "23",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "24",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "24",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "24",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "24",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "24",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "25",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "25",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "25",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "25",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "25",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "26",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "26",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "26",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "other",
+  "answer": "{\"activity\": \"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "26",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "26",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "27",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "27",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "27",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "27",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "27",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "29",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "29",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "29",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "29",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "29",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "30",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "30",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "30",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "30",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "30",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "31",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "31",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "31",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "31",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "31",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "32",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "32",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "32",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "32",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "32",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "34",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 2
+ },
+ {
+  "n": "34",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "34",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "34",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "34",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "35",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "35",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "35",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "35",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "35",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "36",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "36",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "36",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "36",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "36",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "37",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "37",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "37",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "37",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "37",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "38",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "38",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "38",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "38",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "38",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "39",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "39",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "39",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "39",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "39",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "40",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "40",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "40",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "40",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "40",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "41",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "41",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "41",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "41",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "41",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "42",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "42",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "42",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "42",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "42",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "43",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "43",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "43",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "43",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "43",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "44",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "44",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "44",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "44",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "44",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "45",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "45",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "45",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "45",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "45",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "46",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "46",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "46",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "46",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "46",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "47",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "47",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "47",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "47",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "47",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "49",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "49",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "49",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "49",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "49",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "50",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "50",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "50",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "50",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "50",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "51",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "51",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "51",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "51",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "51",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "52",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "52",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "52",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "52",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "52",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "53",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "53",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "53",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "53",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "53",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "54",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "54",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "54",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "54",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "54",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "55",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "55",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "55",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "55",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "55",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "56",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "56",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "56",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "56",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "56",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "57",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "57",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "57",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "other",
+  "answer": "{\"activity\": \"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "57",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "57",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "58",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "58",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "58",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "58",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "58",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "59",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "59",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "59",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "59",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "59",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "60",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "60",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "60",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "60",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "60",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "61",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "61",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "61",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "61",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "61",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "62",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 2
+ },
+ {
+  "n": "62",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "62",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "62",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "62",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "63",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "63",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "63",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "63",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "63",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "64",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "64",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "64",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "64",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "64",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "65",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "65",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "65",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "65",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "65",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "66",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 2
+ },
+ {
+  "n": "66",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "66",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "66",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "66",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "67",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "67",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "67",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "67",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "67",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "68",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "68",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "68",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "68",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "68",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "69",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "69",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "69",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "69",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "69",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "71",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "71",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "71",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "71",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "71",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "72",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "72",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "72",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "72",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "72",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "73",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "73",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "73",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "73",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "73",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "74",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 2
+ },
+ {
+  "n": "74",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "74",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "74",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "74",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "75",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "75",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "75",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "75",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "75",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "76",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "76",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "76",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "76",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "76",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "77",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "77",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "77",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "77",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "77",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "78",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "78",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "78",
+  "label": "drinking",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "78",
+  "label": "drinking",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "78",
+  "label": "drinking",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "79",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "79",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "79",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "79",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "79",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "80",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "80",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "80",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "80",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "80",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "81",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "81",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "81",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "81",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "81",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "82",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "82",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "82",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "82",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "82",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "83",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "83",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "83",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "83",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "83",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "84",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "84",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "84",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "84",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "84",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "85",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "drinking",
+  "answer": "{\"activity\": \"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "85",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "85",
+  "label": "holding_cup",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "holding_cup",
+  "answer": "{\"activity\": \"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "85",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "85",
+  "label": "holding_cup",
+  "model": "openai/gpt-5.5",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "86",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "86",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "86",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "86",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "86",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "87",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "87",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "87",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "87",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "87",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "88",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "88",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "88",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "88",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "drinking",
+  "answer": "{\"activity\":\"drinking\"}",
+  "tries": 1
+ },
+ {
+  "n": "88",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "89",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "89",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "89",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "89",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "89",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "90",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "90",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "90",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "90",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "90",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "91",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 2
+ },
+ {
+  "n": "91",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "91",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "91",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "91",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "92",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "92",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "92",
+  "label": "eating",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "92",
+  "label": "eating",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "eating",
+  "answer": "{\"activity\":\"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "92",
+  "label": "eating",
+  "model": "openai/gpt-5.5",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "93",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "93",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "93",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "93",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "93",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "94",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "94",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "94",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "94",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "94",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "95",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "95",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "95",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "95",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "95",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "96",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "96",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "96",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "96",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "96",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "97",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "97",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "97",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "97",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "97",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "98",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "98",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "98",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "98",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "98",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "99",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "99",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "99",
+  "label": "using_laptop",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "99",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "99",
+  "label": "using_laptop",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "100",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 2
+ },
+ {
+  "n": "100",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "100",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "100",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "100",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "101",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "101",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "101",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "101",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "101",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "102",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 2
+ },
+ {
+  "n": "102",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "102",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "102",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "102",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "103",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "103",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "103",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "103",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "103",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "104",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "104",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "104",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "104",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "104",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "105",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 2,
+  "retried_later": 1
+ },
+ {
+  "n": "105",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "105",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "105",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "105",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "106",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 2
+ },
+ {
+  "n": "106",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "106",
+  "label": "talking_on_phone",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "106",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\":\"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "106",
+  "label": "talking_on_phone",
+  "model": "openai/gpt-5.5",
+  "activity": "talking_on_phone",
+  "answer": "{\"activity\": \"talking_on_phone\"}",
+  "tries": 1
+ },
+ {
+  "n": "107",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "107",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "107",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "107",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "107",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "108",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 2
+ },
+ {
+  "n": "108",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "108",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "108",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "108",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "other",
+  "answer": "{\"activity\":\"other\"}",
+  "tries": 1
+ },
+ {
+  "n": "109",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "109",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "109",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "109",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "109",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "110",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 2
+ },
+ {
+  "n": "110",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "110",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "110",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "holding_cup",
+  "answer": "{\"activity\":\"holding_cup\"}",
+  "tries": 1
+ },
+ {
+  "n": "110",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "111",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "111",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "111",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "111",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "111",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "112",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "112",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "112",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "112",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "112",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "113",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "113",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "113",
+  "label": "reading",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "113",
+  "label": "reading",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "reading",
+  "answer": "{\"activity\":\"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "113",
+  "label": "reading",
+  "model": "openai/gpt-5.5",
+  "activity": "reading",
+  "answer": "{\"activity\": \"reading\"}",
+  "tries": 1
+ },
+ {
+  "n": "114",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "114",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "eating",
+  "answer": "{\"activity\": \"eating\"}",
+  "tries": 1
+ },
+ {
+  "n": "114",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "114",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "114",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "115",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "115",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "115",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "115",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "115",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "116",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "116",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "116",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "116",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "116",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "117",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "117",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "117",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "117",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "117",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "118",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "118",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "118",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "using_laptop",
+  "answer": "{\"activity\": \"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "118",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "118",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "using_laptop",
+  "answer": "{\"activity\":\"using_laptop\"}",
+  "tries": 1
+ },
+ {
+  "n": "119",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "119",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "119",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "119",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "119",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "120",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 2
+ },
+ {
+  "n": "120",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "120",
+  "label": "just_sitting",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "120",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.4-mini",
+  "activity": "just_sitting",
+  "answer": "{\"activity\":\"just_sitting\"}",
+  "tries": 1
+ },
+ {
+  "n": "120",
+  "label": "just_sitting",
+  "model": "openai/gpt-5.5",
+  "activity": "just_sitting",
+  "answer": "{\"activity\": \"just_sitting\"}",
+  "tries": 1
+ }
+]
