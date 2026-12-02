@@ -10,6 +10,7 @@ import type { Generation, PamMessage } from "../pam/prompt.js";
 import type { Lang, UserFsm } from "./fsm.js";
 import { IDLE, NOTHING, SEAT_UNSEEN, type CameraResult } from "./run.js";
 import { SEAT_OUT_OF_VIEW, SEAT_VACANT } from "../keyword/text.js";
+import { evidenceProblem, TRIGGER_DEFS, type Evidence } from "../keyword/triggers.js";
 
 /** FSM을 지시문에 넣을 글로: 상태마다 한 줄, 화살표는 「트리거 또는 … / 행동 → 갈 상태」. */
 export const fsmText = (fsm: UserFsm, lang: Lang = "ko"): string => {
@@ -25,13 +26,9 @@ export interface Picked { result: CameraResult; raw: string | null; rejected: st
 export const UNKNOWN_STATE = "unknown";
 /** 판단 글의 사람 자리 줄은 판단 글을 만드는 쪽(src/brain/keyword/text.ts)에서 가져온다: 두 쪽이 다른 줄을 쓰지 않게. */
 export { SEAT_OUT_OF_VIEW, SEAT_VACANT };
-/** 이 줄이 판단 글에 없으면 받지 않는 트리거(코드 검사): 지난 실험에서 줄 없이 고른 일이 있었다(「소파에 누움」·「자리 안 보임」). */
-const NEEDS: Readonly<Record<string, string>> = {
-  [SEAT_UNSEEN]: SEAT_OUT_OF_VIEW,
-  "lay down on sofa": "{person}{lying_on}{sofa}",
-  "lay down on bed": "{person}{lying_on}{bed}",
-  "fall suspected": "{person}{fallen_on}{floor}",
-};
+/** 카메라 Trigger 정의(온톨로지 변화). 고른 Trigger에 정의가 있으면 근거가 정의와 맞고 판단 글에 그 변화 줄이 있어야 받는다(형식 검사, 결정 4-8).
+ *  정의가 없는 말 Trigger는 근거 없이 받는다. */
+const DEFS = new Map(TRIGGER_DEFS.map((d) => [d.name, d]));
 const GENERATION: Generation = { temperature: 0, enable_thinking: false };
 
 // 낮 지시문은 PAM 논문 판단 지시문(src/brain/pam/prompts/paper/predictor_fsm.txt)을 뼈대로 쓰고(역할·환경·입력·할 일·기억은 참고·
@@ -72,11 +69,19 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     `- If the person is not visible, or is visible but the observation cannot tell the activity, answer "${UNKNOWN_STATE}".`,
     "",
     "# Task 2: pick the trigger",
-    `- One trigger from this list, or "${NOTHING}", or "${SEAT_UNSEEN}". The text in brackets is how to recognise it in the observation. A trigger without brackets (an activity's "started"/"stopped" and others) is judged from the changes in the scene graph lines.`,
+    `- One trigger from this list, or "${NOTHING}", or "${SEAT_UNSEEN}". The text in brackets is how to recognise it in the observation.`,
+    "- A camera trigger is one change in the scene graph: a relation line starting or ending, or an attribute value changing (the person's room, an object's contents). In the brackets, cup_N is a cup, bottle or can id such as cup_2, food_N a food or bowl id, <furniture> a furniture word and <room> a room name.",
     ...rules,
     `- If a ${SEAT_OUT_OF_VIEW} line is present, the trigger is "${SEAT_UNSEEN}". Without that line, never pick "${SEAT_UNSEEN}".`,
     "- Otherwise pick a trigger only from a change in a line marked \"(new)\". Do not pick from lines already judged (without \"(new)\"), so the same change is not counted twice.",
     `- If several "(new)" lines match triggers, pick one. Prefer changes that move the state: the person leaving or coming back, putting an object somewhere, an activity starting or stopping. If nothing matches, "${NOTHING}".`,
+    "",
+    "# Task 3: write the evidence",
+    "- For a camera trigger, write the change you picked it from, with the words exactly as in that line:",
+    '  · a relation starting or ending: {"subject": "person", "relation": "holding", "object": "cup_2", "change": "start"}',
+    '  · an attribute value changing: {"class": "person", "attribute": "place", "from": "living", "to": "not_visible"} (from is the value before; attributes are place, contents, vision)',
+    `- For ${NOTHING}, ${SEAT_UNSEEN} or a trigger from spoken words, the evidence is null.`,
+    "- The robot's code checks the evidence against the trigger and the observation lines. A trigger whose evidence does not match is dropped.",
     "",
     "# Memory is a reference",
     "- [User FSM] is only a reference. If a trigger in the FSM matches the observation, use that name. A trigger that is not in the FSM may still be picked when it matches the observation; that record is what the FSM is revised from at night.",
@@ -86,7 +91,7 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "- observation: the current scene in one sentence (the person, the objects they handle, what changed).",
     "- reasoning: one sentence on why you picked this state and trigger (which lines).",
     "- Answer with one JSON object only (no explanation, no markdown):",
-    `{"observation": "<one sentence>", "reasoning": "<one sentence>", "state": "<state or ${UNKNOWN_STATE}>", "trigger": "<trigger, ${NOTHING} or ${SEAT_UNSEEN}>"}`,
+    `{"observation": "<one sentence>", "reasoning": "<one sentence>", "state": "<state or ${UNKNOWN_STATE}>", "trigger": "<trigger, ${NOTHING} or ${SEAT_UNSEEN}>", "evidence": <evidence or null>}`,
   ].join("\n");
   return [
     "너는 집 안 생활을 돕는 가사 로봇의 «상황 판단» 부분이다. 2초마다 사람의 지금 상태 하나와, 방금 새로 일어난 변화(트리거) 하나를 고른다.",
@@ -121,11 +126,19 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     `- 사람이 안 보이거나, 사람은 보이는데 무슨 활동인지 관찰로 가릴 수 없으면 «${UNKNOWN_STATE}»다.`,
     "",
     "# 할 일 2: 트리거 고르기",
-    `- 트리거 목록에서 하나, 또는 «${NOTHING}», «${SEAT_UNSEEN}». 괄호는 관찰 글로 알아내는 기준이다. 괄호가 없는 트리거(하는 일의 started·stopped 등)는 장면그래프 줄의 변화를 보고 그 일이 시작되거나 멈췄는지 판단한다.`,
+    `- 트리거 목록에서 하나, 또는 «${NOTHING}», «${SEAT_UNSEEN}». 괄호는 관찰 글로 알아내는 기준이다.`,
+    "- 카메라 트리거는 장면그래프의 변화 하나다: 관계 줄이 생기거나 없어짐, 또는 속성 값이 바뀜(사람이 있는 방, 물건 내용물). 괄호에서 cup_N은 컵·병·캔 번호(예: cup_2), food_N은 음식·그릇 번호, <furniture>는 가구 낱말, <room>은 방 이름이다.",
     ...rules,
     `- ${SEAT_OUT_OF_VIEW} 줄이 있으면 트리거는 «${SEAT_UNSEEN}»이다. 그 줄이 없으면 «${SEAT_UNSEEN}»을 고르지 않는다.`,
     "- 그 밖에는 «(새로)»가 붙은 줄에 나온 변화만 트리거로 고른다. 앞에서 이미 판단한 줄(«(새로)» 없음)로는 고르지 않는다. 같은 일을 두 번 세지 않기 위해서다.",
     `- «(새로)» 줄 가운데 트리거에 맞는 것이 여러 개면 하나만 고른다. 사람이 자리를 떠나거나 돌아오는 것, 물건을 넣는 것, 활동이 시작되거나 멈추는 것처럼 상태를 바꾸는 변화를 먼저 고른다. 맞는 것이 없으면 «${NOTHING}».`,
+    "",
+    "# 할 일 3: 근거 적기",
+    "- 카메라 트리거를 고르면 그 트리거를 고른 변화를 줄에 적힌 낱말 그대로 근거로 적는다.",
+    '  · 관계가 생기거나 없어짐: {"subject": "person", "relation": "holding", "object": "cup_2", "change": "start"}',
+    '  · 속성 값이 바뀜: {"class": "person", "attribute": "place", "from": "living", "to": "not_visible"} (from은 바뀌기 전 값, 속성은 place·contents·vision)',
+    `- «${NOTHING}», «${SEAT_UNSEEN}», 들은 말 트리거면 근거는 null이다.`,
+    "- 로봇 코드가 근거를 트리거 정의·관찰 줄과 견준다. 맞지 않으면 그 트리거는 버린다.",
     "",
     "# 기억은 참고",
     "- [사용자 FSM]은 참고용이다. FSM에 나온 트리거가 관찰에 맞으면 그 이름을 쓴다. 하지만 FSM에 없는 트리거라도 관찰에 맞으면 고른다. 그 기록이 밤에 FSM을 고치는 재료가 된다.",
@@ -135,7 +148,7 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "- observation: 지금 장면을 한 문장으로(사람, 사람이 다루는 물건, 바뀐 것 중심).",
     "- reasoning: 상태와 트리거를 고른 까닭을 한 문장으로(어느 줄 때문인지).",
     "- JSON 하나로만 답한다(설명·마크다운 없이):",
-    `{"observation": "<한 문장>", "reasoning": "<한 문장>", "state": "<상태 또는 ${UNKNOWN_STATE}>", "trigger": "<트리거, ${NOTHING} 또는 ${SEAT_UNSEEN}>"}`,
+    `{"observation": "<한 문장>", "reasoning": "<한 문장>", "state": "<상태 또는 ${UNKNOWN_STATE}>", "trigger": "<트리거, ${NOTHING} 또는 ${SEAT_UNSEEN}>", "evidence": <근거 또는 null>}`,
   ].join("\n");
 }
 
@@ -175,10 +188,11 @@ export class TriggerPicker {
     let raw: string | null = null;
     let state = UNKNOWN_STATE;
     let trigger = NOTHING;
+    let evidence: Evidence | undefined;
     try {
       raw = await this.llm.complete(this.messages(text, currentState, fsm), GENERATION, "predictor", this.o.timeoutMs ?? 10_000);
       const body = raw.match(/\{[\s\S]*\}/)?.[0];
-      let answer: { state?: unknown; trigger?: unknown } | null = null;
+      let answer: { state?: unknown; trigger?: unknown; evidence?: unknown } | null = null;
       try { answer = body ? JSON.parse(body) : null; } catch { answer = null; }
       if (!answer) rejected.push("답이 JSON이 아니다");
       else {
@@ -186,14 +200,19 @@ export class TriggerPicker {
         if (answer.state === UNKNOWN_STATE || (typeof answer.state === "string" && this.lists.states.includes(answer.state))) state = answer.state;
         else rejected.push(`목록에 없는 상태: ${String(answer.state)}`);
         const names = [NOTHING, SEAT_UNSEEN, ...this.lists.triggers.map((x) => x.name)];
-        const need = typeof answer.trigger === "string" ? NEEDS[answer.trigger] : undefined;
+        const def = typeof answer.trigger === "string" ? DEFS.get(answer.trigger) : undefined;
+        const problem = def ? evidenceProblem(def, answer.evidence, text)
+          : answer.trigger === SEAT_UNSEEN && !text.includes(SEAT_OUT_OF_VIEW) ? `«${SEAT_OUT_OF_VIEW}» 줄이 없는데 고른 «${SEAT_UNSEEN}»` : null;
         if (typeof answer.trigger !== "string" || !names.includes(answer.trigger)) rejected.push(`목록에 없는 트리거: ${String(answer.trigger)}`);
-        else if (need && !text.includes(need)) rejected.push(`«${need}» 줄이 없는데 고른 «${answer.trigger}»`);
-        else trigger = answer.trigger;
+        else if (problem) rejected.push(problem);
+        else {
+          trigger = answer.trigger;
+          if (def) evidence = answer.evidence as Evidence;
+        }
       }
     } catch (e) {
       rejected.push(`LLM 실패: ${(e as Error).message}`);
     }
-    return { result: { t, trigger, ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
+    return { result: { t, trigger, ...(evidence ? { evidence } : {}), ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
   }
 }
