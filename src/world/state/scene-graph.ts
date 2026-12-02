@@ -243,7 +243,11 @@ export class SceneGraphReader {
     // 떠남이 끝남: 5분이 지남, 컵을 들고 감, 컵이 싱크대에 감, 사람 없는 식탁에 컵이 없음
     if (this.departure && (r.at - this.departure.at > HISTORY_MS || !!r.carry || r.lowering.size > 0 ||
         [...r.rest].some(([e, at]) => r.cls(e) === "cup" && at === "sink") || (r.people.length === 0 && tableSeen(r) && !r.tableCup))) this.departure = null;
-    const plain = (from: number) => [...history.filter(x => x.at >= from), r].every(x => x.people.length <= 1 && x.cups.length <= 1);
+    // 마신 뒤 사진마다 사람 하나 이하이고, 손 밖의 컵은 식탁에 남은 그 컵 하나뿐이다. 손에 든 다른 컵은 주장이 가리키는 사진(마심·곁에 둠·다가옴·지금)에서만 막는다
+    // (08 e105: 돌아오는 사람 손의 리모컨을 상자 없는 컵으로 한 장 답했고, 떠난 컵은 식탁에 그대로였다)
+    const plain = (from: number) => [...history.filter(x => x.at >= from), r].every(x => x.people.length <= 1 &&
+      (x.cups.length <= 1 || (!!x.tableCup && x.cups.every(c => c === x.tableCup || x.holder.has(c)))));
+    const one = (x: Read) => x.cups.length <= 1;
     if (!this.departure) {
       const sip = history.filter(x => x.sip).at(-1);
       if (!sip || !r.tableCup || !this.gone(r, sip)) return null;
@@ -251,16 +255,16 @@ export class SceneGraphReader {
       const after = history.filter(x => x.at > sip.at && x.tableCup && x.people.length === 1 && !x.sip && !holdsCup(x, x.people[0]!));
       const moving = after.at(-1);
       const beside = moving && after.filter(x => x.at < moving.at).at(-1);
-      if (!moving || !beside || !plain(sip.at)) return null;
+      if (!moving || !beside || !plain(sip.at) || ![sip, beside, moving, r].every(one)) return null;
       this.departure = { at: r.at, sip };
       return { action: "leave", cup: r.tableCup, drinking_ms: sip.at, left_ms: null, before_ms: beside.at, motion_ms: moving.at, pour_ms: null,
         identity: "same_person_and_cup", alternatives: "none_visible", motion: "person_moves_away_without_cup" };
     }
     const { sip } = this.departure;
     const since = history.filter(x => x.at >= this.departure!.at);
-    const approach = since.find(x => x.people.length === 1 && atTable(x, x.people[0]!) && since.some(y => y.at < x.at && y.people.length === 0 && y.tableCup));
+    const approach = since.find(x => one(x) && x.people.length === 1 && atTable(x, x.people[0]!) && since.some(y => y.at < x.at && y.people.length === 0 && y.tableCup));
     const left = approach && since.filter(x => x.at < approach.at && x.people.length === 0 && x.tableCup).at(-1);
-    if (!approach || !left || r.people.length !== 1 || !plain(sip.at)) return null;
+    if (!approach || !left || r.people.length !== 1 || !plain(sip.at) || ![sip, left, r].every(one)) return null;
     const base = { drinking_ms: sip.at, left_ms: left.at, before_ms: left.at, motion_ms: approach.at, pour_ms: null,
       identity: "same_person_and_cup" as const, alternatives: "none_visible" as const, motion: "person_approaches_and_reaches_for_cup" as const };
     if (r.sip) { this.departure = null; return { action: "return_and_drink", cup: r.sip.cup, ...base }; }

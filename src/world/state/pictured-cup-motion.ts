@@ -11,6 +11,8 @@ export interface PicturedCupFrame {
   pourInto?: string | null;
   /** The cup the one visible person holds in this original image. */
   held?: string | null;
+  /** The one tracked cup outside a hand when this image shows more cups, all others in a hand. */
+  unheld?: string | null;
   /** picturedSince: position-less cup, first of the continuous original images on this table. placedSince: measured cup, when its confirmed table place began. */
   supported: { cup: string; table: string; picturedSince?: number; placedSince?: number } | null;
 }
@@ -44,10 +46,12 @@ export class PicturedCupMotion {
     const {cup} = claim;
     const sip = this.photos.get(claim.drinking_ms), before = this.photos.get(claim.before_ms), moving = this.photos.get(claim.motion_ms);
     if (!sip || !before || !moving || !(sip.at < before.at && before.at < moving.at && moving.at < photo.at)) return null;
-    if (sip.people !== 1 || sip.drinking !== cup || sip.cups !== 1 || moving.people !== 1 || moving.cups !== 1 || moving.singleCup!==cup ||
+    if (sip.people !== 1 || sip.drinking !== cup || sip.cups !== 1 || before.cups !== 1 || moving.people !== 1 || moving.cups !== 1 || moving.singleCup!==cup ||
       photo.cups !== 1) return null;
+    // Every photo since the sip: one person at most, and no cup but this one outside a hand. A held extra cup is refused only in the photos the claim cites
+    // (08 e105: a returning resident's remote answered as a held cup while the left cup stayed on the table).
     for (const sample of this.photos.values()) {
-      if (sample.at >= sip.at && (sample.people > 1 || sample.cups > 1 || (sample.singleCup && sample.singleCup!==cup))) return null;
+      if (sample.at >= sip.at && (sample.people > 1 || (sample.cups > 1 ? sample.unheld !== cup : !!sample.singleCup && sample.singleCup!==cup))) return null;
     }
     // A later answer confirming the established departure of this cup and sip: the cup is on that table now; a return may cite this photo.
     if (claim.action === "leave" && this.left) {
@@ -75,7 +79,7 @@ export class PicturedCupMotion {
     // left_ms names the departure or a later photo of the same cup left alone on that table (the scene prompt's meaning).
     const cited = claim.left_ms === null ? undefined : this.photos.get(claim.left_ms);
     const departed = claim.left_ms !== null && (this.departures.has(claim.left_ms) || (!!left && !!cited && cited.at >= left.at &&
-      cited.people === 0 && cited.supported?.cup === cup && cited.supported.table === left.table));
+      cited.people === 0 && cited.cups === 1 && cited.supported?.cup === cup && cited.supported.table === left.table));
     if (!left || left.cup !== cup || left.table !== table || left.drinking_ms !== sip.at || !departed ||
       before.at < left.at || photo.people !== 1) return null;
     if (claim.action==="return_and_pour") {

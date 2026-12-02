@@ -58,6 +58,30 @@ describe("읽기 층 흐름 규칙", () => {
       drinking_ms: 2000, left_ms: 10_000, motion_ms: 56_000, pour_ms: null, motion: "person_approaches_and_reaches_for_cup" });
   });
 
+  // 08 식탁 복귀까지 대기(take-8-tr6fL2, 44.4초 e105 답 그대로): 돌아오는 사람 손의 리모컨을 상자 없는 cup_1로 한 장 답했고, 떠난 컵(d2)은 식탁에 그대로였다
+  const e105 = (t: number) => at(t, [{ id: "d1", class: "person", box: [144, 24, 42, 183] as const }, { id: "d2", class: "cup", box: [141, 204, 27, 33] as const },
+    { id: "d3", class: "bottle", box: [90, 150, 33, 81] as const }], [R("d1", "holding", "cup_1"), R("d1", "standing_at", "chair"), R("d1", "living_room"),
+    R("d2", "placed_on", "dining_table", "kitchen"), R("d2", "contents_unknown", "none", "kitchen"), R("d2", "kitchen", "none", "kitchen"),
+    R("d3", "placed_on", "dining_table", "kitchen"), R("d3", "contents_unknown", "none", "kitchen"), R("d3", "kitchen", "none", "kitchen"),
+    R("cup_1", "contents_unknown"), R("chair", "living_room"), R("dining_table", "kitchen", "none", "kitchen")]);
+  it("마신 뒤 사진에서 손 밖의 컵이 식탁에 남은 그 컵뿐이면, 손에 든 다른 컵은 주장이 가리키는 사진에서만 막는다", () => {
+    expect(claims([...drinkAndLeave, e105(56_000), ...sipAgain(58_000)])).toEqual([[10_000, "leave"], [60_000, "return_and_drink"]]);
+    // 다가옴은 컵 하나인 사진 중 첫 장이다(e105는 다가옴이 아니다)
+    const r = new SceneGraphReader();
+    expect([...drinkAndLeave, e105(56_000), ...sipAgain(58_000)].map(p => r.read(p)).at(-1)!.household?.cup_motion).toMatchObject({ motion_ms: 58_000 });
+    // 가리키는 사진(다시 씀)에 손 컵과 식탁 컵이 함께 있으면 아니다
+    const both = at(60_000, [P, C], [sit, R("d1", "holding", "cup_1"), R("d1", "mouth_on", "cup_1"), onTable]);
+    expect(claims([...drinkAndLeave, sipAgain(58_000)[0]!, both])).toEqual([[10_000, "leave"]]);
+  });
+
+  it("마신 뒤 식탁 위 다른 컵이나 사람 둘이 보인 사진이 있으면 다시 씀이 아니다", () => {
+    const C2 = { id: "d4", class: "cup", box: [320, 150, 30, 30] as const };
+    const otherOnTable = at(56_000, [P, C, C2], [R("d1", "standing_at", "chair"), onTable, R("d4", "placed_on", "dining_table")]);
+    const P2 = { id: "d5", class: "person", box: [20, 60, 100, 200] as const };
+    const two = at(56_000, [P, P2, C], [R("d1", "standing_at", "chair"), R("d5", "standing_at", "dining_table"), onTable]);
+    for (const photo of [otherOnTable, two]) expect(claims([...drinkAndLeave, photo, ...sipAgain(58_000)])).toEqual([[10_000, "leave"]]);
+  });
+
   it("마신 컵은 컵 종류만이다: 병에 입을 대면 컵을 함께 들어도 컵 마심이 아니다", () => {
     const bottle = { id: "d3", class: "bottle", box: [300, 120, 20, 60] as const };
     const read = new SceneGraphReader().read(at(1000, [P, C, bottle], [sit, R("d1", "holding", "d2"), R("d1", "holding", "d3"), R("d1", "mouth_on", "d3")]));

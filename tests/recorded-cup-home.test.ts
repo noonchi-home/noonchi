@@ -50,7 +50,7 @@ it.each(["still held","no earlier grip","second cup","release before reaching","
     expect(w.household_photo?.held_cup_over_basin).toEqual(mode==="still held"?{cup:"cup_1",surface:basin.id,carry_ms:5000}:undefined);
   });
 
-it.each(["pour","sip","duplicate box","bottle held","empty frame only","different resident","other cup","other phone run","unverified frame",
+it.each(["pour","sip","duplicate box","bottle held","empty frame only","different resident","other cup","held extra cup","other phone run","unverified frame",
   "first table image","interrupted table images","missing table image","late missing table image","late unknown table"] as const)(
   "original without a camera pose traverses World, HomeCup and the resident journal: %s", mode=>{
     const learning=new ManualLearning(":memory:","case","home");
@@ -72,25 +72,30 @@ it.each(["pour","sip","duplicate box","bottle held","empty frame only","differen
         now=step*1000;
         const id="e"+step;
         const person=step!==8 && step!==9;
-        const sip=step<=3 || (step===12 && mode==="sip");
+        const sip=step<=3 || (step===12 && (mode==="sip" || mode==="held extra cup"));
         const other=mode==="other cup" && step===10;
         // The scene model listed the same cup twice with almost the same box (07 original 58.4 s and 68.4 s).
         const twice=mode==="duplicate box" && step===10;
+        // 08 original 44.4 s (e105): the returning resident's remote answered as a held box-less cup while the left cup stayed on the table.
+        // The return cites the next one-cup photo as its approach.
+        const extra=mode==="held extra cup" && step===10;
         const source=mode!=="unverified frame" || step!==7;
         const earlyTable = ["first table image","interrupted table images","missing table image","late missing table image","late unknown table"].includes(mode);
         const action=step===8 && mode!=="empty frame only" ? {...leave,before_ms:earlyTable ? 4000 : leave.before_ms} : step===12 && !earlyTable
           ? mode==="sip" ? {...reuse,action:"return_and_drink" as const,pour_ms:null,motion:"person_approaches_and_reaches_for_cup" as const}
+            : mode==="held extra cup" ? {...reuse,action:"return_and_drink" as const,pour_ms:null,motion_ms:11000,motion:"person_approaches_and_reaches_for_cup" as const}
             : {...reuse,identity:mode==="different resident" ? "uncertain" as const : reuse.identity} : null;
         const h:NonNullable<SceneObservation["household"]>={
           people:person?[{id:"d1",attention:"unknown"}]:[],seats:"unknown",dining_food:"unknown",
           cup_drinking:sip ? {cup:cup.id,by:"d1"} : null,cup_on_dining_table:sip || (mode==="interrupted table images" && step===5) ? null : cup.id,
-          cup_pouring:step===11 && mode!=="bottle held" ? {cup:cup.id,by:"d1"} : null,cup_motion:action,
+          cup_pouring:step===11 && mode!=="bottle held" && mode!=="held extra cup" ? {cup:cup.id,by:"d1"} : null,cup_motion:action,
         };
         const frame={id,capturedAtMs:now,latestAtMs:now,eye:null,view:null,width:480,height:360,
           ...(source ? {verified_source_image:"fixture-run-1"} : {})};
         input.frame(frame,person?[det("person",.98,[50,30,80,240])]:[]);
-        const scene:SceneObservation={household:h,objects:[cup,...(other?[{...cup,id:"v2",box:{...cup.box,x:.7}}]:[]),...(twice?[{...cup,id:"v2",box:{...cup.box,x:cup.box.x+.01}}]:[])],
-          observations:[{object_id:cup.id,state:sip?"in_hand":"on_table"}]};
+        const scene:SceneObservation={household:h,objects:[cup,...(other?[{...cup,id:"v2",box:{...cup.box,x:.7}}]:[]),...(twice?[{...cup,id:"v2",box:{...cup.box,x:cup.box.x+.01}}]:[]),
+          ...(extra?[{id:"cup_1",cls:"cup",box:{x:.1,y:.08,w:.17,h:.67},det:null}]:[])],
+          observations:[{object_id:cup.id,state:sip?"in_hand":"on_table"},...(extra?[{object_id:"cup_1",state:"in_hand" as const}]:[])]};
         const body=TOPICS["/perception/scene"].body.parse({kind:"scene",frame_id:id,observed_ms:now,scene});
         if (mode==="missing table image" && step===5) input.scene({kind:"missing",frame_id:id,observed_ms:now,missing:"timeout"});
         else input.scene(body);
@@ -108,7 +113,7 @@ it.each(["pour","sip","duplicate box","bottle held","empty frame only","differen
       const events=learning.snapshot().entries.flatMap(e=>e.observation?[e.observation]:[]);
       const rows=events.filter(e=>["cup_left","cup_reused"].includes(e.signal)).map(e=>[e.signal,e.target,e.actor,e.evidence.offsetMs]);
       const departed=!["empty frame only","unverified frame","other phone run","interrupted table images","missing table image","late missing table image","late unknown table"].includes(mode);
-      const completed=mode==="pour" || mode==="sip" || mode==="duplicate box";
+      const completed=mode==="pour" || mode==="sip" || mode==="duplicate box" || mode==="held extra cup";
       expect(rows).toEqual([...(departed?[["cup_left","cup_1","resident",8000]]:[]),
         ...(completed?[["cup_reused","cup_1","resident",12000]]:[])]);
       expect(sent.includes("reused")).toBe(completed);
