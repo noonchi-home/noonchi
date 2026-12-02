@@ -47,7 +47,7 @@ export async function daysChain(days: Run[][], start: FsmMemory): Promise<Chain>
           db.add(h.kind, s.atMs, h.text, { ...(h.subject ? { subject: h.subject } : {}), data: s.data });
         }
         // 집 상태 변화 줄: 서버는 World State 변화를 world 줄로 쓰지만(src/server/home/observe.ts) 합성 재생은 World State를 짓지 않는다.
-        // 그날 기록과 그 시간 폭(채택 검사의 하루 처음 · 끝)을 사람 상태가 바뀐 때와 재생 끝 줄로 대신 쓴다
+        // 그날 기록과 그 시간 폭(발생 판정의 하루 처음 · 끝)을 사람 상태가 바뀐 때와 재생 끝 줄로 대신 쓴다
         for (const p of v.personStates) db.add("world", REPLAY_START_MS + p.at + by, `사람 상태 ${p.state}`, {});
         db.add("world", v.history.at(-1)!.at_ms + by, "재생 끝", {});
         got.push(v);

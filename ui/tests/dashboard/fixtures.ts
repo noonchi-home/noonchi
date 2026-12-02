@@ -12,7 +12,6 @@ import type { Talk } from "../../src/dashboard/data";
 import type { TimelineData } from "../../src/dashboard/timeline";
 import { CUP_FSM_MEMORY } from "../../../src/brain/decision.ts";
 import { habitView } from "../../../src/brain/habit.ts";
-import { taskOf } from "../../../src/act/tasks.ts";
 import { BOX_NAME } from "../../src/dashboard/words";
 import type { SeenEvent } from "../../../src/contract/events.ts";
 import { LEARNED_FSM_MEMORY } from "../../../scripts/learned-memory.ts";
@@ -138,28 +137,9 @@ export const BRANCHES = {
   water: { action: "컵에 물 채워 주기", state: "drinking", from: "drinking", index: 1, to: "drinking", on: "사용자가 마시던 것을 다 마시고 계속 먹는다.", when: "식탁에 앉아 있다.", reasoning: "식사 중인데 컵이 비어 있어요." },
   cola: { action: "컵에 콜라 따라 주기", state: "watching_tv", from: "watching_tv", index: 0, to: "watching_tv", on: "사용자가 TV를 보며 마시던 것을 다 마신다.", when: "같이 마시는 중이었다.", reasoning: "TV를 보는 중인데 컵이 비어 있어요." },
 } as const satisfies Record<string, Branch>;
-/** 코치 판단 고정 자료(라면 끓이기 알려 주기, FSM 상태 cooking)와 13단계 계획(사람 단계·알림·기다리기). */
-export const COACH: Branch = {
-  action: "라면 끓이기 알려 주기", state: "cooking", from: "cooking", index: 0, to: "cooking", on: "사용자가 라면 끓이는 법을 알려 달라고 말했거나, 라면을 끓이다 무엇을 해야 할지 모르겠다고 말한다.",
-  reasoning: "라면 끓이는 법을 물어봤어요.",
-};
-const COACH_STEPS: [PlanStep["kind"], string][] = [
-  ["move", "수납장으로 가기"], ["act", "냄비 꺼내기"], ["move", "싱크대로 가기"], ["act", "물 받기"], ["move", "인덕션으로 가기"], ["act", "냄비 올리기"], ["act", "인덕션 켜기"],
-  ["ask", "물 끓기 알림"], ["wait", "물 끓기 기다리기"], ["act", "면과 스프 넣기"], ["wait", "익기 기다리기"], ["act", "인덕션 끄기"], ["ask", "끝 알림"],
-];
-/** 코치 13단계 계획: n번째 단계가 지금. */
-export function coachPlanAt(n: number): PlanView {
-  return {
-    ...planAt(1), id: "coach", revision: n, goal: COACH.action, judgment: COACH.reasoning, dryRun: true,
-    steps: COACH_STEPS.map(([kind, label], i) => ({ id: `coach:${i + 1}`, kind, label, status: i + 1 < n ? "done" : i + 1 === n ? "active" : "pending" })),
-  };
-}
-/** 코치 계획의 말풍선 카드 말(src/act/labels.ts SAY_TEXT): 다시 알린 뒤, 조용한 단계. */
-export const COACH_SAY = { retold: "다시 알려 줬어요.", quiet: "냄비 꺼내기를 지켜보고 있어요." };
-
 /** 「그대로 두기」를 고른 뒤 말풍선 카드 말(src/act/labels.ts SAY_TEXT.left). */
 export const LEFT_SAY = "컵을 그대로 둘게요.";
-const BRANCH_TASKS = ["컵 치우기", "사용자에게 물어보기", "세탁물 건조기로 옮기기", "에어컨 켜기", "컵에 물 채워 주기", "컵에 콜라 따라 주기", "라면 끓이기 알려 주기"];
+const BRANCH_TASKS = ["컵 치우기", "사용자에게 물어보기", "세탁물 건조기로 옮기기", "에어컨 켜기", "컵에 물 채워 주기", "컵에 콜라 따라 주기"];
 
 /** 판단 방송 한 줄. b가 null이면 대기(-1). */
 export function branchDecision(b: Branch | null, seq: number): ServerMessage {
@@ -171,7 +151,7 @@ export function branchDecision(b: Branch | null, seq: number): ServerMessage {
       action: b?.action ?? null,
       fsm: b ? { state: b.state, from: b.from, next_index: b.index, to: b.to, on: b.on, when: b.when ?? null, action: b.action, learned: b.learned ?? false }
         : { state: "drinking", from: null, next_index: -1, to: null, on: null, when: null, action: null, learned: false },
-      assist: b ? (taskOf(b.action)?.coach ? "coach" : "noonchi") : null, memory_version: 1,
+      memory_version: 1,
       world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
     },
   };

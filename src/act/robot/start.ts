@@ -6,7 +6,6 @@ import type { CheckFail, CheckResult } from "../check.js";
 import type { DecisionRecord } from "../../contract/events.js";
 import { needsPhone, objectNames, type AgentStep, type PlanResult } from "../../agent/index.js";
 import { APPROVAL_TEXT, CHECK_TEXT, EXEC_TEXT } from "../labels.js";
-import { quietLabels } from "../lessons.js";
 import { REMOTE_ACTION, TASK_NAMES, carriesTarget, followedId, planIdOf, planObjectsOf, putAway, taskOf, clearsAway, touchTarget } from "../tasks.js";
 import { CHANGE_TEXT, saidIn } from "../../world/labels.js";
 import { decisionWorld } from "../../world/index.js";
@@ -426,8 +425,7 @@ export class Starter extends Part {
       plan: r.plan, decision: d, attempt: job.attempt, state: "decided", since: now, at: -1, stepAt: now, spokeAt: now, visionAt: now, sent: null,
       asking: null, askAt: now, watch: null, others, alias: new Map([...ids].map((id) => [id, id])), carried: new Set(), placeAt: (id) => (id ? this.o.layout.floor().objects.get(id)?.position ?? null : null), deadline: now, again: false, device: "idle", gen: 0,
       looks: 0, lookAt: Number.NEGATIVE_INFINITY, stepEnd: null, gapAt: job.at, phoneWait: false, phone: false,
-      strays: 0, strayAt: Number.NEGATIVE_INFINITY, strayNear: null, told: null, helped: false,
-      quiet: taskOf(r.plan.task)?.coach ? quietLabels(this.o.lessons?.get(r.plan.task) ?? null) : new Set(), quietOn: false, outcomes: [], hold: null, top: null, window: null, heldIds: new Set(), busyAt: null, usedAt: null,
+      hold: null, top: null, window: null, heldIds: new Set(), busyAt: null, usedAt: null,
       // 미리 만든 계획은 쓰는 중이라 미룬 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다(사람 요청이 먼저)
       useHeld: !!job.prepared, goal: job.prepared?.goal ?? null, seenSince: job.prepared?.seenSince ?? null, leftAt: job.prepared?.leftAt ?? null, verify: null, meal: job.prepared?.meal,
       // 계획 전 찾기에서 찾은 뒤 만든 계획이면 찾기로 붙잡았던 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다

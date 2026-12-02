@@ -1,54 +1,24 @@
-// 반성 후보의 채택 검사(석준 님 ai 저장소 pam/trigger_check.py의 셈, origin/main 48d56a1). 모델을 부르지 않는다.
-//   채택(c → a) ⇔ k/n ≥ 0.75 이고 n ≥ 2(한 번 본 것은 습관으로 치지 않는다)
-// 하루마다: 후보 c가 그 출발 상태에서 일어난 때, 행동 a를 한 때, 사람이 안 보인 구간(로봇이 그 행동을 한 구간도 더한다). 시각은 자정부터 초.
-// 후보 뒤 검사 창(기본 5분, 같은 후보가 다시 나오면 거기까지) 안에 행동이 오면 따라온 것이고 행동 앞 마지막 후보만 공로를 받는다. 창이 안 보인 구간에 걸리고
-// 행동이 없으면 못 봄이다. 그 행동을 물은 질문의 답(answered, 이 저장소가 더한 칸)이 창 안에 있으면 안 보였어도 본 것이다(행동이 없으면 따라오지 않은 것).
-// 로봇 FSM 만들기(adoptedFsm)는 석준 님 predictor_fsm을 사람 상태 FSM 화살표로 옮긴 것이다: 통과 후보마다 화살표 하나(PAM 답이 화살표 번호로 가리킨다).
+// 반성 후보로 로봇 FSM 만들기. 모델을 부르지 않는다. 채택 검사는 없다: 코드 검사 → 배우지 않는 행동 빼기 → 뜻 검사 → 습관 거르기 →
+// 로봇 FSM 모양 검사를 지난 후보는 그대로 판본에 들어간다.
+// 로봇 FSM 만들기(adoptedFsm)는 석준 님 predictor_fsm을 사람 상태 FSM 화살표로 옮긴 것이다: 후보마다 화살표 하나(PAM 답이 화살표 번호로 가리킨다).
+// 후보 발생마다의 판정(src/brain/pam/adopt-moments.ts, 반성 화면 「날마다 셈」)은 CheckDay와 검사 창 FOLLOW_SECONDS를 쓴다.
 import type { Candidate, CandidateFsm } from "../../contract/pam.js";
 import { ASK_ACTION, LEARNED_ACTIONS } from "../../act/tasks.js";
 import { edgeLearned, validateMemory, type FsmEdge, type FsmMemory, type FsmState } from "../decision.js";
 
-/** 기본 검사 창(초). */
+/** 후보 뒤 검사 창(초). */
 export const FOLLOW_SECONDS = 300;
-/** 따라온 비율 하한(석준 님 전에는 0.8). */
-export const RATE_MIN = 0.75;
-/** 본 횟수(n) 하한: 한 번 우연이 습관이 되지 않게 한다. */
-export const SEEN_MIN = 2;
 
-/** 하루치 검사 입력(자정부터 초). unseen에는 사람이 안 보인 구간과 로봇이 그 행동을 한 구간이 함께 든다. answered는 그 행동을 물은 질문에 답한 때(이 계획이 더한 칸). */
+/** 하루치 발생 입력(자정부터 초). unseen에는 사람이 안 보인 구간과 로봇이 그 행동을 한 구간이 함께 든다. answered는 그 행동을 물은 질문에 답한 때. */
 export interface CheckDay { start: number; end: number; candidate: number[]; action: number[]; unseen: [number, number][]; answered?: number[] }
-export interface CheckResult { n: number; k: number; unknown: number; rate: number; passed: boolean }
 
-/** 지난 날을 모두 모아 n·k를 세고 비율·횟수 두 기준을 본다. window는 검사 창(초). */
-export function checkCandidate(days: CheckDay[], window = FOLLOW_SECONDS): CheckResult {
-  if (!Number.isInteger(window) || window < 1) throw new Error("The check window must be a positive whole number of seconds.");
-  let n = 0, k = 0, unknown = 0;
-  for (const d of days) {
-    const ordered = [...d.candidate].sort((a, b) => a - b);
-    ordered.forEach((moment, i) => {
-      // 반열린 창 [low, high): 후보 뒤 창, 같은 후보가 다시 나오면 거기까지. 행동 앞 마지막 후보만 공로를 받는다
-      const low = moment + 1;
-      let high = moment + window + 1;
-      const repeat = ordered.slice(i + 1).find((later) => later > moment);
-      if (repeat !== undefined && repeat < high) high = repeat;
-      if (d.action.some((a) => low <= a && a < high)) { n++; k++; }
-      // 「그대로 둬요」 답: 사람이 떠나 안 보였어도 본 것이고 따라오지 않은 것(Codex b115d69 P2: 빠뜨리면 거절이 쌓여도 채택이 유지됐다)
-      else if ((d.answered ?? []).some((a) => low <= a && a < high)) n++;
-      else if (d.unseen.some(([s, e]) => s < high && e > low)) unknown++;
-      else n++;
-    });
-  }
-  const rate = n ? k / n : 0;
-  return { n, k, unknown, rate, passed: n >= SEEN_MIN && rate >= RATE_MIN };
-}
-
-/** 검사 결과가 묶이는 열쇠: (출발 상태, 행동, 사건, 조건). 상태 id·후보 글은 반성이 바꾸지 않는다. */
+/** 후보 열쇠: (출발 상태, 행동, 사건, 조건). 상태 id·후보 글은 반성이 바꾸지 않는다. */
 export const adoptKey = (state: string, action: string, c: Candidate) => JSON.stringify([state, action, c.on, c.when ?? null]);
 const trig = (on: string, when?: string | null) => JSON.stringify([on, when ?? null]);
 
-/** 로봇 FSM: seed 상태는 seed 화살표 차례 그대로(사용자가 정한 습관은 늘), 통과한 배우는 행동 후보가 같은 트리거의 묻기(또는 행동 없는) 화살표를
+/** 로봇 FSM: seed 상태는 seed 화살표 차례 그대로(사용자가 정한 습관은 늘), 배우는 행동 후보(습관 거르기가 뺀 skip 열쇠 말고)가 같은 트리거의 묻기(또는 행동 없는) 화살표를
  *  그 자리에서 바꾸고, 새 트리거면 끝에 더한다. 사용자가 정한 습관 자리와 트리거가 같은 후보·배우는 행동이 아닌 후보는 넣지 않는다. 후보 FSM은 바꾸지 않는다. */
-export function adoptedFsm(c: CandidateFsm, passed: ReadonlySet<string>, seed: FsmMemory): FsmMemory {
+export function adoptedFsm(c: CandidateFsm, seed: FsmMemory, skip: ReadonlySet<string> = new Set()): FsmMemory {
   const states: FsmState[] = c.states.map((s) => {
     const own = seed.states.find((x) => x.id === s.id);
     const next: FsmEdge[] = own ? own.next.map((e) => ({ ...e })) : [];
@@ -56,7 +26,7 @@ export function adoptedFsm(c: CandidateFsm, passed: ReadonlySet<string>, seed: F
     for (const r of s.rules) {
       if (!LEARNED_ACTIONS.includes(r.action)) continue;
       for (const cand of r.candidates) {
-        if (!passed.has(adoptKey(s.id, r.action, cand))) continue;
+        if (skip.has(adoptKey(s.id, r.action, cand))) continue;
         const edge: FsmEdge = { to: r.to, on: cand.on, ...(cand.when ? { when: cand.when } : {}), action: r.action };
         const at = next.findIndex((x) => trig(x.on, x.when) === trig(cand.on, cand.when));
         if (at === -1) next.push(edge);

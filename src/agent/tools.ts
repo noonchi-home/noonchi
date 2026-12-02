@@ -316,7 +316,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: REQUEST_TASK, title: "할 일 부탁", agentOnly: true,
-    description: "사람이 로봇 할 일 목록의 일을 부탁하면(예: 컵 치워 줘, 라면 끓이는 법 알려 줘) 그 일 이름 하나로 부릅니다. 가전 하나를 켜고 끄는 말은 가전 도구를 씁니다. 등록한 리모컨 단추를 누르라는 말(TV 소리 키워 줘, 채널 올려 줘)은 리모컨 단추 누르기로 부릅니다.",
+    description: "사람이 로봇 할 일 목록의 일을 부탁하면(예: 컵 치워 줘, 물 한 잔 가져다줘) 그 일 이름 하나로 부릅니다. 가전 하나를 켜고 끄는 말은 가전 도구를 씁니다. 등록한 리모컨 단추를 누르라는 말(TV 소리 키워 줘, 채널 올려 줘)은 리모컨 단추 누르기로 부릅니다.",
     schema: z.object({ task: z.enum(REQUEST_NAMES as [string, ...string[]]).describe("할 일 이름(목록 글자 그대로)") }),
     async run(backend, args) {
       if (!backend.request) return { ok: false, error: "할 일 부탁은 서버 안 에이전트만 받습니다." };

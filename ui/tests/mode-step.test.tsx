@@ -132,7 +132,7 @@ describe("설정: 운영 모드", () => {
     expect(await screen.findByRole("combobox", { name: "거실 에어컨 ThinQ 기기" })).toBeInTheDocument();
   });
 
-  it("돕는 방식 고르기는 없다: 운영 모드 두 칸만 있고 「돕는 방식」·「자동」·「코치 모드」 칸이 없다(모드는 서버가 정한다)", async () => {
+  it("돕는 방식 고르기는 없다: 운영 모드 두 칸만 있고 「돕는 방식」·「자동」·「코치 모드」 칸이 없다", async () => {
     open(setupView());
     expect(within(await screen.findByRole("radiogroup", { name: "가전을 어떻게 다룰까요?" })).getAllByRole("radio")).toHaveLength(2);
     expect(screen.getAllByRole("radiogroup")).toHaveLength(1);

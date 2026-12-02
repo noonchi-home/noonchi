@@ -1,7 +1,7 @@
 // 집 실행 묶음(src/server/home/)의 안쪽 공유 객체 HomeCore: 도메인별 잇기(devices·agent·phone·act·observe·say)가 함께 쓰는 상태와 집 맥락.
 // startHome 한 함수가 나눠 쓰던 클로저 변수를 칸으로 둔 것이다. 조립(index.ts)이 만들어 도메인별 잇기를 옛 차례대로 부르고, 닫을 때도 이 칸을 본다.
 // 칸은 그 잇기가 채우기 전에는 읽지 않는다. 말풍선 카드 speak는 say.ts가 채우기 전까지 아무것도 하지 않는다.
-import { ProgressReplies, modeNow, type ExecutionTracker, type LessonStore, type Looker, type Mode, type PlanHub, type loadActConfig } from "../../act/index.js";
+import { ProgressReplies, type ExecutionTracker, type Looker, type PlanHub, type loadActConfig } from "../../act/index.js";
 import type { Agent, ApprovalStore, Observer, PlaceInfo, Planner, Policy } from "../../agent/index.js";
 import type { BrainPlans, MakePlan, Decider, HelpRoutine, PersonLane, ThoughtFeed } from "../../brain/index.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
@@ -88,7 +88,6 @@ export class HomeCore {
   places!: () => PlaceInfo[];
   plans!: PlanHub;
   act!: ReturnType<typeof loadActConfig>;
-  lessons!: LessonStore;
   thoughts: ThoughtFeed | null = null;
   decider: Decider | null = null;
   beer?: import("./beer.js").HomeBeer;
@@ -140,7 +139,6 @@ export class HomeCore {
   /** 선호 기록이 필요한 답은 기록 DB 커밋 뒤에 풀리는 Promise다. */
   resumeProactive?: (text: string, originId: string) => string | null | Promise<string>;
   captureProactiveRequest?: () => ((action: string) => void) | undefined;
-  pamHeard = false;
   devicesNode: BusNode | null = null;
   /** 노드가 내는 입력의 차례대로 보내기 줄(실패하면 같은 봉투로 다시, 닫기 전 비운다): 실행 추적(거울 노드)·폰·가전. */
   out: { act?: Outbox; brain?: Outbox; goal?: Outbox; manager?: Outbox; phone?: Outbox; devices?: Outbox } = {};
@@ -156,8 +154,6 @@ export class HomeCore {
   statusSent: string | null = null;
   actStatus: Body<"/act/status"> | null = null;
   said: string | null = null;
-  /** 대시보드에 마지막으로 보낸 행동 모드. */
-  modeSent: Mode | null = null;
   /** 마지막 미리 세운 목표(src/goal/watch.ts, 접속한 대시보드에 다시 보낸다). */
   goal: PendingGoal | null = null;
   /** 마지막으로 보낸 습관 FSM 그림 자료(src/brain/habit.ts, 접속한 대시보드에 다시 보낸다). 판단 전이면 null. */
@@ -187,12 +183,5 @@ export class HomeCore {
   /** 집 상태 보기: 거울이 받은 가장 새 /world/state(관찰 흐름이 없거나 아직 못 받았으면 null). */
   view(): WorldView | null {
     return this.mirror?.view() ?? null;
-  }
-
-  /** 지금 행동 모드(눈치·코치)를 정하는 한 곳(src/act/mode.ts): 코치 계획이 열려 있거나 만드는 중이면 코치.
-   *  action: 판단 기록에 붙일 때 이번 판단이 고른 행동. 집 상태는 거울 보기다. */
-  mode(action: string | null = null): Mode {
-    const tracker = this.tracker;
-    return modeNow({ coaching: tracker?.coaching() ?? false, plan: this.plans.current(), action });
   }
 }

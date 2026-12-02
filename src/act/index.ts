@@ -3,13 +3,11 @@
 export { checkDecision, checkPlan, loadActConfig, passedChecks } from "./check.js";
 export { deviceRunner } from "./devices.js";
 export { PlanHub } from "./hub.js";
-export { LessonStore, lessonsPath } from "./lessons.js";
 export { Looker } from "./look.js";
-export { type Mode, modeNow, pamTasks } from "./mode.js";
 export { SAY_DONE_MS, sayLine } from "./say.js";
 export { ExecutionTracker, type DeviceRunner } from "./track/tracker.js";
 export { assistanceOutcome, publishAssistanceOutcome } from "./help-record.js";
-export { followedId, planIdOf } from "./tasks.js";
+export { TASK_NAMES, followedId, planIdOf } from "./tasks.js";
 
 export { emitRobotCommand } from "./robot/phone.js";
 

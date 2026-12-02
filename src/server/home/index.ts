@@ -238,7 +238,6 @@ function startApp(core: HomeCore): void {
     plan: plans, history: history.db, reflect: history.reflect, day: history.day, finishDay: history.finishDay, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
     bakedScene: () => core.scene && withFootprints(core.scene, (type) => layout?.catalog.get(type)?.footprint),
     brainLast: () => [...todayReflection(history.db), ...(core.lastDecision ? [core.lastDecision] : [])], thoughtLast: () => core.thoughts?.last() ?? null, seenLast: () => core.lastSeen, say: () => ({ text: core.said }),
-    actMode: () => core.mode(),
     goalLast: () => core.goal,
     habitLast: () => core.habit,
     personLast: () => core.person?.last() ?? null,

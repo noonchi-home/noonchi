@@ -1,9 +1,10 @@
-// 컵 습관(시나리오 1): 코드가 쓴 컵 사건(src/goal/cup.ts)을 채택 검사(adopt.ts checkCandidate, 바꾸지 않음)로 세어
-// 「일어나면 바로 정리」(cup_leave_clear)와 「사용이 끝난 뒤 정리」(cup_after_next)를 고르고 고정 글 화살표로 쓴다. 모델 글이 없다.
+// 컵 습관(시나리오 1): 코드가 쓴 컵 사건(src/goal/cup.ts)의 발생마다 판정(adopt-moments.ts)으로 「일어나면 바로 정리」(cup_leave_clear)와
+// 「사용이 끝난 뒤 정리」(cup_after_next)를 고르고 고정 글 화살표로 쓴다. 모델 글이 없다. 채택 검사(비율·횟수)는 없다:
+// 사용자가 컵을 직접 치운 발생이 하나라도 있으면 습관이고, 반례(돌아와 다시 마심 · 치운 뒤 돌아옴)가 있으면 사용이 끝난 뒤 정리, 없으면 바로 정리.
 import type { CupEvent } from "../../contract/cup.js";
 import type { CheckMoment } from "../../contract/reflection.js";
 import { ANY_STATE, ASK_ON_DRINKING, validateMemory, type FsmMemory } from "../decision.js";
-import { checkCandidate, FOLLOW_SECONDS, type CheckDay, type CheckResult } from "../pam/adopt.js";
+import { FOLLOW_SECONDS, type CheckDay } from "../pam/adopt.js";
 import { candidateMoments, type CandidateMoment } from "../pam/adopt-moments.js";
 
 export const CUP_LEAVE_ON = "사용자가 컵을 식탁에 내려놓고 자리에서 일어난다.";
@@ -24,7 +25,7 @@ export const secOfDay = (atMs: number, offsetMinutes: number) =>
 
 export interface CupDay { day: string; start: number; end: number; events: (CupEvent & { sec: number })[]; robot: [number, number][] }
 type Outcome = NonNullable<CheckMoment["outcome"]>;
-export interface CupCheck extends CheckResult { rule: CupRule; state: "drinking" | "away"; moments: (CandidateMoment & { day: string; outcome: Outcome | null })[] }
+export interface CupCheck { rule: CupRule; state: "drinking" | "away"; moments: (CandidateMoment & { day: string; outcome: Outcome | null })[] }
 
 /** cup_left 하나에 그 뒤 첫 결과(300초 안, 다음 cup_left 전). assistance 뒤 missed가 오면 missed. */
 function episodes(d: CupDay) {
@@ -44,23 +45,23 @@ function check(days: readonly CupDay[], rule: CupRule): CupCheck {
     const all = episodes(d);
     const eps = all.filter((e) => rule === "cup_leave_clear" || (e.outcome !== "reused" && e.outcome !== "missed"));
     const blind = eps.filter((e) => e.outcome === null || e.outcome === "assistance").map((e) => [e.at, e.at + FOLLOW_SECONDS] as [number, number]);
-    // ③(치운 뒤 돌아옴)의 로봇 구간은 못 봄으로 넣지 않는다: 따라오지 않음으로 센다(D2)
+    // ③(치운 뒤 돌아옴)의 로봇 구간은 못 봄으로 넣지 않는다: 따라오지 않음으로 판정한다(D2)
     const missedWindows = all.filter((e) => e.outcome === "missed").map((e) => [e.at, e.at + FOLLOW_SECONDS] as const);
     const robot = d.robot.filter(([s, t]) => !missedWindows.some(([a, b]) => s < b && t > a));
     const c: CheckDay = { start: d.start, end: d.end, candidate: eps.map((e) => e.at), action: eps.flatMap((e) => (e.actionAt === null ? [] : [e.actionAt])), unseen: [...blind, ...robot] };
     return { d, eps, c };
   });
-  const r = checkCandidate(per.map((x) => x.c));
   const moments = per.flatMap(({ d, eps, c }) => candidateMoments(c).map((m) => ({ ...m, day: d.day, outcome: eps.find((e) => e.at === m.at)?.outcome ?? null })));
-  return { ...r, rule, state: rule === "cup_leave_clear" ? "drinking" : "away", moments };
+  return { rule, state: rule === "cup_leave_clear" ? "drinking" : "away", moments };
 }
 
-/** 두 검사와 고른 규칙. counter: 반례(돌아와 다시 마심 · 치운 뒤 돌아옴) 수. 바로 정리가 통과하면 그것, 아니면 반례가 있고 사용 뒤 정리가 통과하면 그것, 그 밖은 null(seed 묻기). */
+/** 두 판정과 고른 규칙. counter: 반례(돌아와 다시 마심 · 치운 뒤 돌아옴) 수. 사용자가 직접 치운 발생이 없으면 null(seed 묻기), 반례가 있으면 사용 뒤 정리, 없으면 바로 정리. */
 export function cupChecks(days: readonly CupDay[]): { leave: CupCheck; after: CupCheck; counter: number; rule: CupRule | null } {
   const leave = check(days, "cup_leave_clear");
   const after = check(days, "cup_after_next");
   const counter = leave.moments.filter((m) => m.outcome === "reused" || m.outcome === "missed").length;
-  return { leave, after, counter, rule: leave.passed ? "cup_leave_clear" : after.passed && counter >= 1 ? "cup_after_next" : null };
+  const done = leave.moments.some((m) => m.verdict === "followed");
+  return { leave, after, counter, rule: !done ? null : counter >= 1 ? "cup_after_next" : "cup_leave_clear" };
 }
 
 export function withCupRule(memory: FsmMemory, rule: CupRule | null): FsmMemory {

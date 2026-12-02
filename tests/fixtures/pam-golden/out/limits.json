@@ -4,7 +4,7 @@
     "limits": {
       "max_model_len": 32768,
       "predict_input_bytes": 86004,
-      "reflect_input_bytes": 39357
+      "reflect_input_bytes": 39645
     }
   },
   {
@@ -14,7 +14,7 @@
     "limits": {
       "max_model_len": 32768,
       "predict_input_bytes": 86004,
-      "reflect_input_bytes": 39357
+      "reflect_input_bytes": 39645
     }
   },
   {
@@ -25,7 +25,7 @@
     "limits": {
       "max_model_len": 20000,
       "predict_input_bytes": 47700,
-      "reflect_input_bytes": 1053
+      "reflect_input_bytes": 1341
     }
   },
   {
@@ -36,7 +36,7 @@
     "limits": {
       "max_model_len": 24576,
       "predict_input_bytes": 61428,
-      "reflect_input_bytes": 14781
+      "reflect_input_bytes": 15069
     }
   }
 ]

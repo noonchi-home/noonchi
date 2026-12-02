@@ -1,5 +1,5 @@
 // 실행 추적(src/act/track/)의 안쪽 공유 객체 TrackCore와 부분이 함께 쓰는 계획 실행 상태(Run)·도우미.
-// TrackCore는 상태(지금 계획·만드는 계획·멈춤·폰 눈·조용한 때)와 실행 기록(emit)·실제 폰 길(o.phone.toPhone)을 든다. 부분(start·steps·approval·answers·coach)은
+// TrackCore는 상태(지금 계획·만드는 계획·멈춤·폰 눈·조용한 때)와 실행 기록(emit)·실제 폰 길(o.phone.toPhone)을 든다. 부분(start·steps·approval·answers)은
 // 이 객체를 받는 작은 클래스(Part)이고, 서로를 이 객체의 칸으로 부른다. 부분끼리는 값 import가 없다(ExecutionTracker가 만들어 잇는다, tracker.ts).
 import type { DecisionRecord, ExecState } from "../../contract/events.js";
 import type { PlannedCommand } from "../../contract/phone.js";
@@ -10,12 +10,10 @@ import { moveStop, placeName } from "../../layout/index.js";
 import type { ConditionWatch } from "../../world/index.js";
 import { HUMAN_KINDS, type AgentPlan, type AgentStep } from "../../agent/index.js";
 import { DEVICE_UNKNOWN, EXEC_TEXT } from "../labels.js";
-import type { StepOutcome } from "../lessons.js";
 import { AGAIN, APPROVE, LEFTOVER, STEP_DONE, type ActionChoice } from "../prompts.js";
 import type { RobotMachine } from "../robot/machine.js";
 import type { Answers } from "./answers.js";
 import type { Approvals, Asking } from "../robot/approval.js";
-import type { Coach } from "../robot/coach.js";
 import type { ContentsHold, Hold, IdlePeek } from "../robot/contents.js";
 import type { Find, Finder, FindSlot } from "../robot/find.js";
 import { TaskManager, type UseWatch } from "../../manage/index.js";
@@ -52,16 +50,6 @@ export interface Run {
   inspectedFromMs?: number;
   /** 판본이 맞는 폰이 없어 시작을 미룬다고 기록했다. phone: 폰이 필요한 계획(needsPhone, 시작할 때 정한다). */
   phoneWait: boolean; phone: boolean;
-  /** 이 단계에서 받은 다른 행동 알림 수와 마지막으로 부른 시각, 폰이 가까이 간 다른 자리(그 자리마다 한 번). */
-  strays: number; strayAt: number; strayNear: string | null;
-  /** tell로 바꿔 띄운 글: 되돌릴 원래 명령 글과 되돌릴 시각. */
-  told: { text: string; until: number } | null;
-  /** 이 단계에서 도움을 받았다(다시 읽기·다시 알리기·가까이 비춰 달라는 부탁·조용한 단계 힌트·시간 초과 질문): 혼자 해낸 단계로 세지 않는다. */
-  helped: boolean;
-  /** 조용히 띄울 단계 이름(지난 수업에서 이어서 혼자 해낸 단계). quietOn: 지금 단계를 조용히 띄웠고 아직 힌트를 읽지 않았다. */
-  quiet: Set<string>; quietOn: boolean;
-  /** 끝낸 사람 단계의 결과(수업 기록에 남길 것). */
-  outcomes: StepOutcome[];
   /** 내용물 보류(실행 전 검사가 컵 안을 몰라 막음, src/act/robot/contents.ts). 없으면 null. */
   hold: Hold | null;
   /** 지금 단계가 컵 안 보기면 그 위에서 보기(src/act/robot/steps.ts topStep). 아니면 null. */
@@ -100,8 +88,7 @@ export const clsOf = (w: WorldView, id: string) => w.objects.find((o) => o.id ==
 
 /** 시간 값(TRACK_DEFAULTS 칸마다 받은 값 또는 기본값). */
 export interface TrackConfig {
-  repeatMs: number; visionMs: number; recheckMs: number; askMs: number; planGapMs: number; stallMs: number; stallMax: number; strayGapMs: number; strayMax: number;
-  tellHoldMs: number;
+  repeatMs: number; visionMs: number; recheckMs: number; askMs: number; planGapMs: number; stallMs: number; stallMax: number;
 }
 
 /** 실행 추적의 안쪽 공유 객체: 상태와 기록·실제 폰 길, 부분(ExecutionTracker가 단다). */
@@ -161,7 +148,6 @@ export class TrackCore {
   steps!: Steps;
   approval!: Approvals;
   answers!: Answers;
-  coach!: Coach;
   contents!: ContentsHold;
   finder!: Finder;
   use!: UseWatch;

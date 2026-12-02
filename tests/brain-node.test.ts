@@ -49,7 +49,7 @@ it("녹화한 판단과 계획 결과만으로 같은 요청을 마친다", asyn
   const bag = Bag.open(":memory:");
   const epoch = { boot: "b", home: "one" };
   const header = { ...epoch, node: "brain" as const, inst: "recorded", stamp: 100, seq: 1 };
-  bag.write({ header, key: "_", topic: "/brain/decision", body: { rev: 1, check: { ok: true }, decision, assist: "noonchi", at_ms: 100 } }, 100);
+  bag.write({ header, key: "_", topic: "/brain/decision", body: { rev: 1, check: { ok: true }, decision, at_ms: 100 } }, 100);
   bag.write({ header: { ...header, stamp: 110 }, key: "pam-1:1", topic: "/brain/plan",
     body: { req: "pam-1:1", decision_id: decision.id, result: { ok: false, error: "녹화한 결과" } } }, 110);
   let done: Promise<unknown> | undefined;

@@ -86,7 +86,7 @@ export function routeWorldChanges(core: Pick<HomeCore, "nowMs" | "keepHeard" | "
   const seen = changes.filter((c) => c.kind !== "heard");
   for (const c of seen) if (!PER_FRAME.has(c.kind)) emit({ type: "world_change", at_ms: core.nowMs(), kind: c.kind, text: c.text });
   for (const c of changes) if (c.kind === "heard") emit({ type: "world_change", at_ms: core.nowMs(), kind: "heard", text: core.keepHeard ? c.text : HEARD_MARK });
-  if (seen.length) core.tracker?.onWorld(seen);
+  if (seen.length) core.tracker?.onWorld();
   const world = seen.some((c) => c.kind.startsWith("person")) ? core.view?.() : null;
   if (world) core.person?.onWorld(world, core.nowMs());
   core.decider?.onChanges(changes);

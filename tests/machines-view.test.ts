@@ -28,9 +28,9 @@ describe("기계 상태 기록", () => {
   });
 
   it("관리자는 말 부탁·목표 순서로 맡는다", () => {
-    expect(managerState({ requested: true, goal: true, mode: "noonchi", tasks: [] }).owner).toBe("request");
-    expect(managerState({ requested: false, goal: true, mode: "noonchi", tasks: [] }).owner).toBe("goal");
-    expect(managerState({ requested: false, goal: false, mode: "noonchi", tasks: [] }).owner).toBe("idle");
+    expect(managerState({ requested: true, goal: true, tasks: [] }).owner).toBe("request");
+    expect(managerState({ requested: false, goal: true, tasks: [] }).owner).toBe("goal");
+    expect(managerState({ requested: false, goal: false, tasks: [] }).owner).toBe("idle");
   });
 
   it("목표 계획과 다른 계획의 끝을 구별한다", () => {

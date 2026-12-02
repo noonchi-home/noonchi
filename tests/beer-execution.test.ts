@@ -22,14 +22,14 @@ const canId = "beer_can_1";
 const bring = "맥주 가져다주기";
 const clear = "맥주 캔 치우기";
 const wrong = "desk_small_ce7e768b";
-type Exclusion = "delivery" | "cleanup" | "afternoon" | "sunday" | "other_can" | "obscured" | "self_cleared";
+type Exclusion = "delivery" | "cleanup" | "other_can" | "obscured" | "self_cleared";
 async function play(invalid?: Exclusion) {
   const studio = residentStudio(home);
   const learned = await recordBeerHistory(join(studio.runtimeDir, "noonchi.db"), { home, user: "resident", device: tv });
-  expect(learned.rules).toMatchObject([{ action: bring, weekday: 6, hour: 18 }, { action: clear, weekday: 6, hour: 18 }]);
+  // 채택 검사가 없어 요일·시간을 좁히지 않는다
+  expect(learned.rules).toMatchObject([{ action: bring, weekday: null, hour: null }, { action: clear, weekday: null, hour: null }]);
   let phase: string = bring;
-  const day = invalid === "sunday" ? "2026-11-22" : "2026-11-21";
-  const tvOn = localTime(day, invalid === "afternoon" ? "14:00:00" : "19:00:00");
+  const tvOn = localTime("2026-11-21", "19:00:00");
   const target = invalid === "delivery" ? wrong : table;
   const go = (id: string) => ({ kind: "go", act: "가기", target: id, until: { phone_near: id }, timeout_s: 120 });
   const cleanup = cupSteps({ table, sink: invalid === "cleanup" ? wrong : sink, cup: canId, basin: invalid !== "cleanup" });
@@ -155,12 +155,6 @@ async function play(invalid?: Exclusion) {
     await replay.advance(tvOn);
     await replay.server.hub.command(tv, { type: "on" });
     await pause();
-    if (invalid === "afternoon" || invalid === "sunday") {
-      for (let i = 0; i < 8; i++) await pause();
-      expect(submissions()).toBe(0);
-      expect(commands()).toEqual([]);
-      return;
-    }
     if (invalid === "delivery") {
       for (let i = 0; i < 8; i++) await pause();
       expect(submissions()).toBeGreaterThan(0);
@@ -239,5 +233,4 @@ async function play(invalid?: Exclusion) {
 it("executes delivery and cleanup after reading the same four-week database through the production server", () => play(), 45000);
 it("rejects a planner's wrong-room delivery before any pickup", () => play("delivery"), 45000);
 it("rejects a planner's cleanup destination without a basin before any pickup", () => play("cleanup"), 45000);
-it.each(["afternoon", "sunday"] as const)("keeps delivery off outside the learned context: %s", play, 45000);
 it.each(["other_can", "obscured", "self_cleared"] as const)("issues no cleanup pick without the original can left on the table: %s", play, 45000);

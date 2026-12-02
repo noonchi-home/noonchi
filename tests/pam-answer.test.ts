@@ -102,9 +102,11 @@ describe("사람 상태 FSM 판단 답", () => {
     expect(parsePrediction(ok({ state: "away", from: "drinking", next_index: 0 }), tasks, fsm(LEARNED_FSM_MEMORY, "drinking")).selected_action).toBe("컵 치우기");
     expect(parsePrediction(ok({ state: "away", from: "watching_tv", next_index: tvLeave }), tasks, fsm(LEARNED_FSM_MEMORY, "watching_tv")).selected_action).toBe("사용자에게 물어보기");
   });
-  it("화살표 행동이 지금 행동 목록에 없으면(코치 행동을 눈치 모드에서) 화살표는 남기고 행동은 대기다", () => {
-    const p = parsePrediction(ok({ state: "cooking", from: "cooking", next_index: 0 }), tasks, fsm(CUP_FSM_MEMORY, "cooking"));
-    expect(p).toMatchObject({ status: "valid", selected_action: null, prediction: { task_index: -1, from: "cooking", next_index: 0 } });
+  it("화살표 행동이 받은 행동 목록에 없으면(에어컨 켜기) 화살표는 남기고 행동은 대기다", () => {
+    const hot = CUP_FSM_MEMORY.states.find((s) => s.id === "watching_tv")!.next.findIndex((e) => e.action === "에어컨 켜기");
+    expect(hot).toBeGreaterThanOrEqual(0);
+    const p = parsePrediction(ok({ state: "watching_tv", from: "watching_tv", next_index: hot }), tasks, fsm(CUP_FSM_MEMORY, "watching_tv"));
+    expect(p).toMatchObject({ status: "valid", selected_action: null, prediction: { task_index: -1, from: "watching_tv", next_index: hot } });
   });
   it("기억에 없는 활동은 임시 상태(~하는 일 값)로 내고, \"*\" 화살표는 그 임시 상태로 떠나도 켜진다", () => {
     expect(parsePrediction(ok({ state: "~using_laptop", from: "drinking", next_index: 0 }), tasks, fsm(LEARNED_FSM_MEMORY, "drinking"))).toMatchObject({ status: "valid", selected_action: "컵 치우기", prediction: { state: "~using_laptop" } });

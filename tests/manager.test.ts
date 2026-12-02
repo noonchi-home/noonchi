@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { TaskManager, modeNow, pamTasks, type WorkContext } from "../src/manage/index.js";
+import { TaskManager, type WorkContext } from "../src/manage/index.js";
 
 const freely: WorkContext = { activeAction: "컵 치우기", handling: null, docking: false };
-const request = { action: "라면 끓이기 알려 주기", seq: 0, source: "speech" as const, id: "say-1" };
+const request = { action: "에어컨 켜기", seq: 0, source: "speech" as const, id: "say-1" };
 const goal = { action: "물 채우기", seq: 8, id: "pam-8" };
 
 describe("일의 우선순위", () => {
@@ -38,13 +38,6 @@ describe("일의 우선순위", () => {
     expect(manager.offer(request, true, { ...freely, handling: "plan:1/pick" })).toBe("defer");
     manager.cancel();
     expect(manager.take(freely)).toBeNull();
-  });
-  it("코치 계획은 끝날 때까지 코치 모드로 두고, 평소에는 들은 말이 있을 때만 코치 행동을 더한다", () => {
-    const facts = { coaching: false };
-    expect(modeNow({ ...facts, plan: { status: "running", goal: request.action } })).toBe("coach");
-    expect(modeNow({ ...facts, plan: { status: "done", goal: request.action } })).toBe("noonchi");
-    expect(pamTasks("noonchi", false)).not.toContain(request.action);
-    expect(pamTasks("noonchi", true)).toContain(request.action);
   });
   it("말 부탁이 진행되는 동안 다른 자동 판단이 덮지 못한다", () => {
     const manager = new TaskManager<typeof goal>();

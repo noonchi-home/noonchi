@@ -100,8 +100,6 @@ export interface AppOptions {
   seenLast?: () => SeenEvent | null;
   /** 지금 대시보드 말풍선 말(src/act/say.ts). /events 접속 때 {type:"say"}. */
   say?: () => { text: string | null };
-  /** 지금 행동 모드(눈치·코치, src/act/mode.ts). /events 접속 때 {type:"mode"}. 없으면 보내지 않는다. */
-  actMode?: () => "noonchi" | "coach";
   /** 마지막 미리 세운 목표(src/goal/watch.ts). /events 접속 때 {type:"goal"}. 없거나 null이면 보내지 않는다. */
   goalLast?: () => PendingGoal | null;
   /** 마지막 습관 FSM 그림 자료(src/brain/habit.ts). /events 접속 때 {type:"habit"}. 없거나 null이면 보내지 않는다. */
@@ -380,7 +378,6 @@ export function createApp(opts: AppOptions): TwinHomeApp {
     const seen = opts.seenLast?.();
     if (seen) send(ws, { ...seen, replay: true });
     send(ws, { type: "say", ...(opts.say?.() ?? { text: null }) });
-    if (opts.actMode) send(ws, { type: "mode", mode: opts.actMode() });
     if (opts.learning) send(ws, { type: "learning", on: opts.learning() });
     const goal = opts.goalLast?.();
     if (goal) send(ws, { type: "goal", goal });

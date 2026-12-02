@@ -141,9 +141,6 @@ export type BrainLog =
     late?: true;
     /** 화살표 없는 PAM 답을 미리 세운 목표의 트리거로 보고 그 목표 행동을 action에 넣었다(src/goal/watch.ts triggerOf). fsm은 PAM 답 그대로다. */
     goal?: true;
-    /** 고른 행동이 어느 모드로 하는 행동인가(TaskSpec.coach, src/act/tasks.ts): 코치 행동이면 coach, 아니면 noonchi. 대기·실패는 null.
-     *  대시보드 메시지 상자 머리(「코치 모드」·「눈치 모드」, 대기면 없음)가 이 값만 쓴다. 예전 기록에는 없다. */
-    assist?: "noonchi" | "coach" | null;
     /** 말 부탁(말 요청 에이전트 request_task·묻기 답)으로 만든 판단: PAM을 부르지 않았다. via answer는 묻기 답에서 온 부탁. 예전 기록·PAM 판단에는 없다. */
     source?: "speech"; via?: "answer";
     error?: string; memory_version: number; world: DecisionWorld;
@@ -156,15 +153,15 @@ export type BrainLog =
     type: "reflection"; at_ms: number; day: string; ok: boolean; version: number | null; applies_day: string | null; text: string;
     /** 이번 반성의 PAM LLM 사용량(답을 받았을 때만). 예전 기록에는 없다. */
     usage?: PamUsage;
-    /** 이번 반성이 새로 더한 화살표, 새 로봇 판본에서 seed에 없는 화살표(둘 다 코치 행동 빼고), 반성 뒤 검사가 뺀 후보(src/brain/history/habits.ts). 성공한 fsm 반성에만 있다.
+    /** 이번 반성이 새로 더한 화살표, 새 로봇 판본에서 seed에 없는 화살표, 반성 뒤 검사가 뺀 후보(src/brain/history/habits.ts). 성공한 fsm 반성에만 있다.
      *  모델이 쓴 글(on·when·conditions·rejected)은 서버 안(기록 DB)에만 있고, 대시보드로 보낸 사건에는 없다(src/brain/history/reflection-wire.ts). */
     learned?: { from: string; to: string; on?: string; when?: string | null; action: string }[];
     active?: { from: string; to: string; on?: string; when?: string | null; action: string }[];
-    dropped?: { from: string; to: string; on?: string; action: string; kept: boolean; reason: "habit" | "too_few" | "coach" | "unchanged" | "settings"; seen?: number; fired?: number; conditions?: string[] }[];
+    dropped?: { from: string; to: string; on?: string; action: string; kept: boolean; reason: "habit" | "too_few" | "unchanged" | "settings"; seen?: number; fired?: number; conditions?: string[] }[];
     /** 반성이 낸 기억을 쓰지 않은 까닭(코드 검사·뜻 검사를 두 번 다 지나지 못함). fsm 반성에서 통과했으면 null. 예전 기록에는 없다. */
     rejected?: string | null;
-    /** 채택 검사 결과(후보마다 n·k·못 봄·비율·통과, src/brain/pam/adopt.ts). 검사한 후보가 있을 때만. */
-    checks?: { state: string; action: string; on?: string; when?: string | null; n: number; k: number; unknown: number; rate: number; passed: boolean;
+    /** 반성 후보마다 발생 판정(채택 검사 없음, src/brain/history/night.ts). 후보가 있을 때만. */
+    checks?: { state: string; action: string; on?: string; when?: string | null;
       /** 후보 화살표의 도착("*"는 어느 상태로든)과 후보 발생마다 판정(src/brain/pam/adopt-moments.ts). 예전 기록에는 없다. */
       to?: string; moments?: import("./reflection.js").CheckMoment[] }[];
     /** 덩어리(시각·상태·방, 모델 글 없음)와 그날 사람이 한 일(배우는 행동, 시각, 사람이 함·묻기 답). 성공한 fsm 반성에만 있다. 예전 기록에는 없다. */
@@ -180,12 +177,10 @@ export type BrainLog =
 
 // 관찰 모드(src/agent/observer.ts)
 
-/** 관찰 모드가 고르는 도구: look_closer 마지막 사진을 잘라 다시 보기, ask_person 사람에게 가까이 비춰 달라고 부탁, wait 기다리기,
- *  tell_person 지금 할 일을 한 줄로 다시 알리기(코치 계획), pass_on 들은 말을 말 요청 에이전트로 넘기기(코치 계획 중 들은 말). */
-export type LookTool = "look_closer" | "ask_person" | "wait" | "tell_person" | "pass_on";
-/** 관찰 모드를 부른 까닭: stalled 집기·놓기 단계가 안 끝남(A), unknown_fact 판단 전 볼 면을 모름(B),
- *  off_track 코치 계획 중 다른 행동을 봄, heard 코치 계획 중 명령의 답이 아닌 말을 들음. */
-export type LookTrigger = "stalled" | "unknown_fact" | "off_track" | "heard";
+/** 관찰 모드가 고르는 도구: look_closer 마지막 사진을 잘라 다시 보기, ask_person 사람에게 가까이 비춰 달라고 부탁, wait 기다리기. */
+export type LookTool = "look_closer" | "ask_person" | "wait";
+/** 관찰 모드를 부른 까닭: stalled 집기·놓기 단계가 안 끝남(A), unknown_fact 판단 전 볼 면을 모름(B). */
+export type LookTrigger = "stalled" | "unknown_fact";
 
 // 가까이 보기(src/observe/pipeline.ts closer)
 
@@ -346,8 +341,6 @@ export type ServerMessage =
   | LayoutMessage
   /** 대시보드 말풍선 말 한 문장(src/act/say.ts). 바뀔 때마다, 그리고 접속 때 한 번. null이면 글 없음. */
   | { type: "say"; text: string | null }
-  /** 지금 행동 모드(눈치·코치, src/act/mode.ts modeNow): 대시보드 마스코트 머리 위 모드 말풍선. 바뀔 때마다, 그리고 접속 때 한 번. */
-  | { type: "mode"; mode: "noonchi" | "coach" }
   /** 관찰 학습 켬/끔(src/server/learning.ts). 접속 때와 바뀔 때. */
   | { type: "learning"; on: boolean }
   /** 미리 세운 목표(src/goal/watch.ts): 바뀔 때마다, 그리고 접속 때 마지막 것. 대시보드는 세움·떠남인 동안 메시지 상자 알약으로 보인다. */

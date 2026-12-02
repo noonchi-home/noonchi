@@ -2,12 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { goalAhead } from "../src/brain/goal.js";
 import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
-import { TASKS, tasksFor } from "../src/act/tasks.js";
+import { TASKS, TASK_NAMES } from "../src/act/tasks.js";
 import { AFTER_NEXT_FSM_MEMORY, LEARNED_FSM_MEMORY, learnedFsm } from "../scripts/learned-memory.js";
 
 describe("goalAhead (사람 상태 FSM)", () => {
   it("바로 정리 FSM은 그 상태 화살표(check 거짓), 다음 활동 관찰 FSM은 자리에 없음의 컵 치우기 화살표(check 참, use 마시는 중)", () => {
-    const tasks = tasksFor("noonchi");
+    const tasks = [...TASK_NAMES];
     expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" })).toMatchObject({ state: "drinking", index: 0, check: false, use: null });
     const away = AFTER_NEXT_FSM_MEMORY.states.find((s) => s.id === "away")!;
     expect(goalAhead({ memory: AFTER_NEXT_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" }))
@@ -32,7 +32,7 @@ describe("goalAhead (사람 상태 FSM)", () => {
     expect(picked).toMatchObject({ action, index: 1, on: "second" });
     expect(memory.states[0]?.next.map(edge => edge.on)).toEqual(["first", "second"]);
   });
-  const tasks = tasksFor("noonchi");
+  const tasks = [...TASK_NAMES];
   it("배운 뒤 기억에서 마시는 중이면 그 상태에서 나가는 배운 화살표의 손대는 다 쓴 뒤 행동(컵 치우기)을 고른다", () => {
     expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" })).toEqual({
       state: "drinking", index: 0, to: "*", on: "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.", when: null, action: "컵 치우기", use: null, check: false,
@@ -51,11 +51,11 @@ describe("goalAhead (사람 상태 FSM)", () => {
     expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "cooking", tasks, cls: "cup" })).toBeNull();
     expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "bowl" })).toBeNull();
   });
-  it("afterUse 행동만 고른다: 컵에 손대는 채우기·따르기는 사람이 있는 동안 하는 일이라 빠지고, 지금 행동 목록에 없으면(코치 모드) 세우지 않는다", () => {
+  it("afterUse 행동만 고른다: 컵에 손대는 채우기·따르기는 사람이 있는 동안 하는 일이라 빠지고, 지금 행동 목록에 없으면 세우지 않는다", () => {
     expect(TASKS["컵 치우기"]!.afterUse).toBe(true);
     expect(TASKS["컵에 콜라 따라 주기"]!.afterUse).toBeUndefined();
     expect(TASKS["컵에 물 채워 주기"]!.afterUse).toBeUndefined();
-    expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks: tasksFor("coach"), cls: "cup" })).toBeNull();
+    expect(goalAhead({ memory: LEARNED_FSM_MEMORY, kind: "fsm", state: "drinking", tasks: ["사용자에게 물어보기"], cls: "cup" })).toBeNull();
     expect(goalAhead({ memory: { rules: [{ trigger: "t", action: "컵 치우기" }] }, kind: "list", state: "drinking", tasks, cls: "cup" })).toBeNull();
   });
 });

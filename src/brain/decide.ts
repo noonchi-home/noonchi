@@ -8,7 +8,7 @@ import type { WorldChange, WorldView } from "../contract/world.js";
 import type { EvidenceRef } from "../contract/assistance.js";
 import type { PendingGoal } from "../contract/goal.js";
 import type { TracePort } from "../contract/trace.js";
-import { modeOf, planIdOf } from "../act/tasks.js";
+import { planIdOf } from "../act/tasks.js";
 import { checkInput, edgeLearned, fsmStep, isoWithOffset, type PamMemory } from "./decision.js";
 import { cupRuleOf } from "./history/cup-rules.js";
 import { PamLinkError, type PamClient } from "./pam/index.js";
@@ -56,10 +56,8 @@ export interface DeciderOptions {
   /** 집 상태 보기(거울). */
   world: { view(now: number): WorldView; rev?(): number | null };
   trigger: Trigger;
-  /** PAM에 보내는 행동 목록. heard: 이번 관찰 텍스트에 사람이 한 말이 있다(지금 모드와 함께 목록을 정한다, src/act/mode.ts pamTasks). */
-  tasks: (heard: boolean) => string[];
-  /** 판단 기록 assist: 이 판단(고른 행동, 대기면 null) 뒤의 지금 모드(src/act/mode.ts modeNow). 없으면 고른 행동의 종류(modeOf). */
-  mode?: (action: string | null) => "noonchi" | "coach";
+  /** PAM에 보내는 행동 목록(순서가 task_index). */
+  tasks: () => string[];
   memory: () => { memory: PamMemory; kind: "list" | "fsm"; version: number };
   emit: (log: BrainLog) => void;
   onDecision?: (d: DecisionRecord) => void;
@@ -67,7 +65,7 @@ export interface DeciderOptions {
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 판단·상태·화살표는 남기고 행동(목표 트리거 포함)은 비운다. */
   learning?: () => boolean;
   /** 화살표 없는 유효한 답(행동 없음)이 미리 세운 목표의 트리거면 그 목표 행동(실행 추적 goal.ts triggerOf), 아니면 null.
-   *  있으면 판단 기록·onDecision에 그 행동(goal 표시)으로 낸다: 기록과 실행이 같은 행동을 본다(밤 채택 검사 robotSpans, Codex b5da6c36 P2). */
+   *  있으면 판단 기록·onDecision에 그 행동(goal 표시)으로 낸다: 기록과 실행이 같은 행동을 본다(밤 반성 발생 판정 robotSpans, Codex b5da6c36 P2). */
   goalTrigger?: (d: DecisionRecord) => string | null;
   /** 지금 미리 세운 목표의 화살표(출발 상태·사건·행동·배운 것인지). 목표가 고른 판단(goal)의 행동 선택 줄이 그 화살표의 까닭 글(컵 습관 규칙)을 싣는다. 없으면 null. */
   goalEdge?: () => { from: string; on: string; action: string; learned: boolean } | null;
@@ -237,7 +235,7 @@ export class Decider {
       }),
     });
     const finalTime = isoWithOffset(now, this.o.offsetMinutes);
-    const tasks = this.o.tasks(saidIn(textSent).length > 0);
+    const tasks = this.o.tasks();
     const mem = this.o.memory();
     this.lastMem = mem;
     const requestRev = this.o.world.rev?.();
@@ -339,7 +337,7 @@ export class Decider {
   private emitDecision(r: DecisionRecord): void {
     if (this.stopped) return;
     if (this.o.trace) traceDecision(this.o.trace, r, this.o.goalEdge);
-    this.o.emit(decisionLog(r, this.clock.now(), this.o.mode?.(r.action) ?? modeOf(r.action), !!this.o.keepHeard?.()));
+    this.o.emit(decisionLog(r, this.clock.now(), !!this.o.keepHeard?.()));
   }
 
   /** 나가 있는 판단이 끝날 때까지 기다린다(시험용). */
@@ -355,11 +353,9 @@ export class Decider {
 }
 
 /** 실시간 방송과 기록 노드가 같은 판단 줄을 만든다. */
-export function decisionLog(r: DecisionRecord, atMs: number, mode: "coach" | "noonchi" | null, keep: boolean): Extract<BrainLog, { type: "decision" }> {
+export function decisionLog(r: DecisionRecord, atMs: number, keep: boolean): Extract<BrainLog, { type: "decision" }> {
   return {
     type: "decision", at_ms: atMs, id: r.id, seq: r.seq, text_sent: keep ? r.textSent : redactHeard(r.textSent), status: r.status, prediction: r.prediction, action: r.action, fsm: r.fsm ?? null,
-    // 이 판단 뒤의 지금 모드(서버가 정하는 한 곳, src/act/mode.ts)
-    assist: mode,
     ...(r.error ? { error: r.error } : {}), ...(r.usage ? { usage: r.usage } : {}), memory_version: r.memoryVersion, world: r.world,
     ...(r.source ? { source: r.source } : {}), ...(r.via ? { via: r.via } : {}), ...(r.late ? { late: r.late } : {}), ...(r.goal ? { goal: r.goal } : {}),
   };

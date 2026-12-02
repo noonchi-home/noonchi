@@ -76,10 +76,10 @@ describe("FSM 판단·행동 선택 줄", () => {
 });
 
 describe("목표를 버린 까닭", () => {
-  it("까닭 12가지가 저마다 짧은 글이다", () => {
+  it("까닭 11가지가 저마다 짧은 글이다", () => {
     const want: Record<GoalDrop, string> = {
       took: "컵을 들고 감", back: "사람이 돌아옴", moved: "컵이 옮겨짐", replaced: "다른 판단이 맡음",
-      mode: "지금 행동 목록에 없음", dock: "충전 자리로 가는 중", expired: "준비 시간 지남", pam: "떠난 뒤 판단이 고르지 않음",
+      dock: "충전 자리로 가는 중", expired: "준비 시간 지남", pam: "떠난 뒤 판단이 고르지 않음",
       stale: "준비한 계획을 쓸 수 없음", stop: "그만하라고 함", learning: "관찰 학습 중", resumed: "컵 사용 계속",
     };
     const trace = homeTrace();

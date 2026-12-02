@@ -234,7 +234,7 @@ const precheck = z.discriminatedUnion("ok", [
   z.strictObject({ ok: z.literal(false), reason: z.enum(Object.keys(CHECK_TEXT) as [keyof typeof CHECK_TEXT, ...(keyof typeof CHECK_TEXT)[]]),
     text: id, object: id.optional(), carried: z.literal(true).optional() }),
 ]);
-const checkedDecision = z.strictObject({ decision: decisionRecord, rev, check: precheck, assist: z.enum(["noonchi", "coach"]), at_ms: at });
+const checkedDecision = z.strictObject({ decision: decisionRecord, rev, check: precheck, at_ms: at });
 const planAhead = z.strictObject({ trigger: z.string(), on: maybeText, object: id, goal_id: id.optional(),
   stand: z.custom<WorldObject>((v) => isObj(v) && typeof v.id === "string" && typeof v.cls === "string" && isObj(v.facts)).optional() });
 const agentStep = z.strictObject({
@@ -254,14 +254,14 @@ const actLog = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("feedback"), at_ms: at, subject: id, text: z.string(), data: z.strictObject({ choice: id, via: z.enum(["voice", "button"]), observed_ms: at.optional() }) }),
   z.strictObject({ type: z.literal("plan"), plan: wirePlan.nullable() }),
 ]);
-const actStatus = z.strictObject({ mode: z.enum(["noonchi", "coach"]), hold: z.boolean(), text: z.string().nullable(),
+const actStatus = z.strictObject({ hold: z.boolean(), text: z.string().nullable(),
   tasks: z.array(id), placed: z.array(z.tuple([id, z.strictObject({ target: id, part: z.literal("basin").optional(), atMs: at })])) });
 const pendingGoal = z.strictObject({
   id, action: z.string().min(1), state: z.string().min(1), trigger: z.string(), object: id.nullable(), cls: z.string().min(1),
   status: z.enum(["armed", "checking", "fired", "used", "dropped"]), prep: z.enum(["waiting", "planning", "ready", "failed"]),
   meal: z.strictObject({zone:z.string(), surface:z.string(), activity:z.string()}).optional(),
   checking_ms: at.optional(), check_until_ms: at.optional(), departure_rev: at.optional(), confirmed_ms: at.optional(),
-  reason: z.enum(["took", "back", "moved", "replaced", "mode", "dock", "expired", "pam", "stale", "stop", "learning", "resumed"]).nullable(),
+  reason: z.enum(["took", "back", "moved", "replaced", "dock", "expired", "pam", "stale", "stop", "learning", "resumed"]).nullable(),
   text: z.string().nullable(), armed_ms: at, ready_ms: at.nullable(), gone_ms: at.nullable(), fired_ms: at.nullable(), plan: planView.nullable(),
   error: z.string().min(1).optional(),
   use: z.string().min(1).optional(),
@@ -275,7 +275,7 @@ const robotState = z.strictObject({ state: z.enum(["idle", "observe", "move", "r
   step: z.strictObject({ plan_id: id, number: z.number().int().positive(), label: id }).nullable() });
 const goalState = z.strictObject({ state: z.enum(["idle", "armed", "checking", "planning", "ready", "started", "done", "dropped"]), since_ms: at,
   id: id.nullable(), action: id.nullable(), left_ms: at.nullable(), reason: pendingGoal.shape.reason, result: z.enum(["done", "failed", "cancelled"]).nullable() });
-const managerState = z.strictObject({ owner: z.enum(["request", "goal", "idle"]), mode: z.enum(["noonchi", "coach"]), since_ms: at, tasks: z.array(id) });
+const managerState = z.strictObject({ owner: z.enum(["request", "goal", "idle"]), since_ms: at, tasks: z.array(id) });
 /** 목표 전환의 열쇠: 목표 id(세대). */
 const goalKey = (b: Record<string, unknown>) => String((b.goal as { id?: unknown } | undefined)?.id ?? "_");
 
@@ -380,7 +380,7 @@ export const TOPICS = {
   "/act/work": { qos: { kind: "reliable" }, body: z.strictObject({
     at_ms: at, goal: pendingGoal.pick({ id: true, action: true, status: true, prep: true, gone_ms: true, reason: true }).nullable(), plan: z.strictObject({ goal: id.nullable(), status: wirePlan.shape.status }).nullable(),
     active: z.boolean(), requested: z.boolean(), handling: id.nullable(), activeAction: maybeText, docking: z.boolean(),
-    phoneBusy: z.boolean().optional(), mode: z.enum(["noonchi","coach"]), tasks: z.array(id),
+    phoneBusy: z.boolean().optional(), tasks: z.array(id),
   }), key: one, order: null, from: ["act"] },
   "/manager/request": { qos: { kind: "reliable" }, body: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("speech"), input: checkedDecision }), z.strictObject({ kind: z.literal("cancel") }),

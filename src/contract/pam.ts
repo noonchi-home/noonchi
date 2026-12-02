@@ -19,7 +19,7 @@ export interface PamReflectRequest {
   contract: PamReflectContract;
   /** 반성하는 날(YYYY-MM-DD). */
   day: string;
-  /** fsm_candidates: 지금까지의 후보 FSM을 보내고 후보 FSM을 받는다(로봇 FSM은 채택 검사를 지난 후보로 서버가 만든다). */
+  /** fsm_candidates: 지금까지의 후보 FSM을 보내고 후보 FSM을 받는다(로봇 FSM은 반성 뒤 검사를 지난 후보로 서버가 만든다). */
   memory_kind: "list" | "fsm_candidates";
   memory: unknown;
   /** 하루 관찰 텍스트. */
@@ -43,5 +43,5 @@ export interface Candidate { on: string; when?: string }
 export interface CandidateRule { to: string; action: string; candidates: Candidate[] }
 /** 후보 FSM 상태: 행동 없는 화살표(next)와 배우는 행동의 후보 규칙(rules). */
 export interface CandidateState { id: string; description: string; activity: string[]; next: { to: string; on: string }[]; rules: CandidateRule[] }
-/** 후보 FSM(반성이 냄, 기록 DB 기억 종류 fsm_candidates). 로봇이 쓰는 FSM은 채택 검사를 지난 후보로 서버가 만든다(src/brain/pam/adopt.ts adoptedFsm). */
+/** 후보 FSM(반성이 냄, 기록 DB 기억 종류 fsm_candidates). 로봇이 쓰는 FSM은 반성 뒤 검사를 지난 후보로 서버가 만든다(src/brain/pam/adopt.ts adoptedFsm). */
 export interface CandidateFsm { initial_state: string; states: CandidateState[] }

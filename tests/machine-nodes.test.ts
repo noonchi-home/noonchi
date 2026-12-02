@@ -19,7 +19,7 @@ it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 �
   const epoch = { boot: "b", home: "h" };
   const bag = Bag.open(":memory:");
   const work = { at_ms: 1, goal: null, plan: null, active: false, requested: false,
-    handling: null, activeAction: null, docking: false, mode: "noonchi" as const, tasks: ["컵 치우기"] };
+    handling: null, activeAction: null, docking: false, tasks: ["컵 치우기"] };
   const g = { id: "g", action: "컵 치우기", status: "armed" as const,
     prep: "waiting" as const, reason: null, gone_ms: null };
   const bus = new MemoryBus(), clock = new VirtualClock(1);

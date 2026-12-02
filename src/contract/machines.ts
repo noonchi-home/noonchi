@@ -38,7 +38,6 @@ export interface GoalState {
 }
 export interface ManagerState {
   owner: "request" | "goal" | "idle";
-  mode: "noonchi" | "coach";
   tasks: string[];
 }
 export type Timed<T> = T & { since_ms: number };

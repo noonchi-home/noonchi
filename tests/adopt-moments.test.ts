@@ -1,6 +1,6 @@
-// 후보 발생마다 판정(src/brain/pam/adopt-moments.ts): 채택 셈(checkCandidate)과 같은 창 규칙. 판정을 세면 n·k·못 봄과 같다.
+// 후보 발생마다 판정(src/brain/pam/adopt-moments.ts, 반성 화면 「날마다 셈」). 채택 검사는 없다: 판정은 보이기만 하고 판본을 정하지 않는다.
 import { describe, expect, it } from "vitest";
-import { checkCandidate, type CheckDay } from "../src/brain/pam/adopt.js";
+import type { CheckDay } from "../src/brain/pam/adopt.js";
 import { candidateMoments } from "../src/brain/pam/adopt-moments.js";
 
 const DAYS: (CheckDay & { asked?: number[] })[] = [
@@ -20,11 +20,9 @@ describe("후보 발생마다 판정", () => {
     expect(candidateMoments(DAYS[2]!).map((m) => m.verdict)).toEqual(["not_followed"]);
   });
 
-  it("판정을 세면 채택 셈의 n·k·못 봄과 같다", () => {
-    const all = DAYS.flatMap((d) => candidateMoments(d));
-    const r = checkCandidate(DAYS);
-    expect(all.filter((m) => m.verdict === "followed").length).toBe(r.k);
-    expect(all.filter((m) => m.verdict !== "unseen").length).toBe(r.n);
-    expect(all.filter((m) => m.verdict === "unseen").length).toBe(r.unknown);
+  it("창은 후보 뒤 5분(300초)까지다: 300초 뒤 행동은 따라옴, 301초 뒤·후보 앞 행동은 따라오지 않음. 창을 1분으로 주면 1분만 본다", () => {
+    const one = (action: number, window?: number) => candidateMoments({ start: 0, end: 86_400, candidate: [1000], action: [action], unseen: [] }, window)[0]!.verdict;
+    expect([one(1300), one(1301), one(999)]).toEqual(["followed", "not_followed", "not_followed"]);
+    expect([one(1060, 60), one(1061, 60)]).toEqual(["followed", "not_followed"]);
   });
 });

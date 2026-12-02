@@ -1,6 +1,6 @@
 // 밤 반성 화면 차례(순수 함수): 반성 자료(GET /api/reflection/:day) → 단계 순간 목록. 화면은 순간마다 holdMs 머문 뒤 다음으로 간다.
-// 트윈: 1단계는 덩어리 방에 맞추고 그 방만 밝힌다. 2~6단계는 식탁 + 싱크대(고른 검사가 컵 치우기일 때). 0·7단계는 집 전체.
-// 「FSM 바뀜」 칸: 지금 FSM(실선) 위에 후보(점선) → 날마다 뒤따름 수 → 채택 검사 숫자 → 바뀐 FSM(새 판본 그림 after_graph). 모델이 쓴 글은 쓰지 않는다.
+// 트윈: 1단계는 덩어리 방에 맞추고 그 방만 밝힌다. 2~6단계는 식탁 + 싱크대(고른 후보가 컵 치우기일 때). 0·7단계는 집 전체.
+// 「FSM 바뀜」 칸: 지금 FSM(실선) 위에 후보(점선) → 날마다 뒤따름 수 → 바뀐 FSM(새 판본 그림 after_graph). 채택 검사 단계는 없다. 모델이 쓴 글은 쓰지 않는다.
 import type { HabitFsm } from "../../../src/contract/habit.ts";
 import type { CheckMoment, FsmGraphData, ReflectionCheck, ReflectionDetail } from "../../../src/contract/reflection.ts";
 import { headWithin } from "../../../src/shared/cut.ts";
@@ -10,27 +10,27 @@ import type { Vec3 } from "./plan-marks";
 import { RW } from "./reflection-words";
 import type { MarkTone, TraceMark } from "./trace-marks";
 
-/** 8 = 같은 순간 · 다른 결과(날마다 셈 다음). */
-export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+/** 8 = 같은 순간 · 다른 결과(날마다 셈 다음). 5(채택 검사)는 없다. */
+export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 6 | 7 | 8;
 /** 같은 트리거 아래 두 결과(컵 습관의 정리함 · 다시 씀). */
 export interface OutcomeView { trigger: string; left: { title: string; items: string[] }; right: { title: string; items: string[] } }
 /** 트윈 표시 하나: 트레이스 표시 꼴에 그림 위 자리(px)와 정한 색. */
 /** path: 이동 구간(leg)의 화면 점들. done 이동 구간은 이름표 없이 지나온 길 선으로만 그린다(MapOverlay). */
 export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone; path?: Px[] };
 export type PaneLine = "solid" | "dashed";
-/** current 지금 FSM 화살표, candidate 후보, adopted 채택돼 FSM에 들어감, rejected 채택되지 않음(뺀 후보 포함). */
+/** current 지금 FSM 화살표, candidate 후보, adopted 새 판본에 들어감, rejected 새 판본에 들지 않음(뺀 후보 포함). */
 export type PaneTone = "current" | "candidate" | "adopted" | "rejected";
 export interface PaneEdge { key: string; from: string; to: string; line: PaneLine; tone: PaneTone; chips: string[] }
 export interface FsmPaneState { step: string; states: string[]; edges: PaneEdge[]; outcomes?: OutcomeView }
 export interface ReflectionMoment { step: ReflectionStep; focus: Bounds | null; rooms: string[]; marks: ReflectionMark[]; pane: FsmPaneState; holdMs: number; outcomes?: OutcomeView }
 
-/** 그날 발생이 있는 검사인가(today). 칸이 없는 옛 자료는 그날 것으로 본다. */
+/** 그날 발생이 있는 후보인가(today). 칸이 없는 옛 자료는 그날 것으로 본다. */
 const todayOf = (c: ReflectionCheck) => c.today ?? true;
 /** 트윈 자리: 방 모양, 식탁·싱크대(트윈 좌표와 그림 위 자리). 모르면 null. */
 export interface ReflectionPlace { shapes: RoomShape[]; table: { at: Vec3; px: Px } | null; sink: { at: Vec3; px: Px } | null; tv: { at: Vec3; px: Px } | null }
 
 /** 단계마다 머무는 시간(ms). */
-export const HOLD = { chunk: 1500, did: 2500, candidate: 2500, day: 1800, adopt: 3000, fsm: 3000, end: 2000, failed: 3000 };
+export const HOLD = { chunk: 1500, did: 2500, candidate: 2500, day: 1800, same: 3000, fsm: 3000, end: 2000, failed: 3000 };
 /** 하루 묶기는 마지막 이만큼 덩어리, 날마다 셈은 마지막 이만큼 날. */
 export const MAX_CHUNKS = 6;
 export const MAX_DAYS = 8;
@@ -111,12 +111,15 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     shown.map((c) => ({ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: tone(c), chips: chips(c) }));
   const pane = (step: string, edges: PaneEdge[]): FsmPaneState => ({ step, states: [...states], edges: edges.map((e) => ({ ...e, chips: [...e.chips] })) });
 
-  // 트윈: 고른 검사(그날 발생이 있는 것 가운데 통과한 것, 없으면 첫 것)가 컵 치우기일 때만 식탁·싱크대에 맞추고 표시한다
+  // 새 판본(after_graph)에 그 후보 화살표(출발·도착·행동)가 있는가
+  const inAfter = (c: { state: string; to: string | null; action: string }) =>
+    !!d.after_graph?.edges.some((e) => e.from === c.state && e.to === (c.to ?? ANY) && e.action === c.action);
+  // 트윈: 고른 후보(그날 발생이 있는 것 가운데 새 판본에 든 것, 없으면 첫 것)가 컵 치우기일 때만 식탁·싱크대에 맞추고 표시한다
   const today = d.checks.filter(todayOf);
-  const pick = today.find((c) => c.passed) ?? today[0] ?? null;
-  // 컵 습관 「일어나면 바로 정리」 검사(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
+  const pick = today.find(inAfter) ?? today[0] ?? null;
+  // 컵 습관 「일어나면 바로 정리」(그날 것): 사람이 한 일 칩과 같은 순간 · 다른 결과 칸
   const cupLeave = today.find((c) => c.rule === "cup_leave_clear") ?? null;
-  // TV 습관 검사(그날 것): 따라온 순간이 있으면 TV 자리 점과 이름표 「시청 종료」 · 「사용자가 리모컨으로 끔」(spot: 트윈 이름표로 그린다. TV 자리를 모르면 칸 글만)
+  // TV 습관(그날 것): 따라온 순간이 있으면 TV 자리 점과 이름표 「시청 종료」 · 「사용자가 리모컨으로 끔」(spot: 트윈 이름표로 그린다. TV 자리를 모르면 칸 글만)
   const tvHabit = today.find((c) => c.rule === "tv_off_after_watch") ?? null;
   const tvMarks: ReflectionMark[] = tvHabit && place.tv && tvHabit.moments.some((m) => m.verdict === "followed")
     ? [{ rowId: "reflect:tv:end", kind: "spot", at: place.tv.at, px: place.tv.px, text: RW.tv.end, state: "done", tone: "default" },
@@ -151,7 +154,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     });
   }
 
-  // 2) 그날 사람이 한 일: 고른 검사 행동의 마지막 것(싱크대)
+  // 2) 그날 사람이 한 일: 고른 후보 행동의 마지막 것(싱크대)
   const did = pick ? d.did.filter((x) => x.action === pick.action).at(-1) : undefined;
   // 그날 컵 사건으로 따라온(사용자가 직접 싱크대에 둔) 순간이 있으면 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」.
   // 이때 싱크대 이름표는 이것 하나다(그날 행동 표시를 내지 않는다)
@@ -201,22 +204,12 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
         left: { title: RW.cup.ended, items: cupLeave.moments.filter((m) => m.outcome === "put_away").map(when) },
         right: { title: RW.cup.again, items: counter.map((m) => `${when(m)} · ${m.outcome === "reused" ? RW.cup.again : RW.cup.missed}`) },
       };
-      out.push({ ...lastCount, step: 8, marks: [], holdMs: HOLD.adopt, outcomes, pane: { ...lastCount.pane, step: RW.cup.same, outcomes } });
+      out.push({ ...lastCount, step: 8, marks: [], holdMs: HOLD.same, outcomes, pane: { ...lastCount.pane, step: RW.cup.same, outcomes } });
     }
-
-    // 5) 채택 검사: 숫자와 기준, 못 지난 후보는 회색
-    out.push({
-      step: 5, holdMs: HOLD.adopt, focus: tableFocus, rooms: [],
-      marks: pick ? mark("goal", place.table, RW.tagAdopted(pick.passed, pick.action), pick.passed ? "success" : "default") : [],
-      pane: pane(RW.step.adopt, [...plain(base), ...cands((c) => {
-        const x = checkOf(c);
-        return [RW.maybe(c.action), ...(x ? [...countChips({ n: x.n, k: x.k, u: x.unknown }), RW.checkLine(x.rate, d.rate_min, x.n, d.seen_min, x.passed)] : [])];
-      }, (c) => (checkOf(c)?.passed ? "candidate" : "rejected")), ...drops]),
-    });
   }
 
   if (d.checks.length || d.after_graph) {
-    // 6) FSM 바뀜: 배운 화살표는 실선, 반성이 저장한 새 판본(after_graph)에 없는 지금 화살표는 지운다, 못 지난 후보는 숫자 까닭만
+    // 6) FSM 바뀜: 배운 화살표는 실선, 반성이 저장한 새 판본(after_graph)에 없는 지금 화살표는 지운다, 새 판본에 들지 않은 후보는 회색 점선
     const learnedOf = (c: { state: string; to: string | null; action: string }) => d.learned.find((l) => l.from === c.state && l.to === (c.to ?? ANY) && l.action === c.action);
     let after: Base[];
     if (d.after_graph) {
@@ -232,14 +225,16 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     const sixth: PaneEdge[] = shown.flatMap((c): PaneEdge[] => {
       const x = checkOf(c);
       if (learnedOf(c) && d.after) return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [c.action, RW.from(md(d.after.applies_day))] }];
-      // TV 습관은 행동 없는 시청 종료 화살표로 FSM에 들어간다(「TV 끄기」는 FSM 행동이 아니다): 그 화살표에 관찰한 습관 칩
-      if (x?.passed && x.rule === "tv_off_after_watch" && d.after) {
+      // TV 습관은 사용자가 리모컨으로 끈 적이 있으면 행동 없는 시청 종료 화살표로 FSM에 들어간다(src/brain/history/tv-rules.ts, 「TV 끄기」는 FSM 행동이 아니다):
+      // 그 화살표에 관찰한 습관 칩
+      const tvHabit = x?.rule === "tv_off_after_watch" && x.moments.some((m) => m.verdict === "followed");
+      if (tvHabit && d.after) {
         after = dropAction(after, c.state, c.to ?? ANY, null);
         return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "solid", tone: "adopted", chips: [RW.tv.habit, RW.from(md(d.after.applies_day))] }];
       }
-      if (x?.passed) return [];
-      return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: "rejected",
-        chips: [c.action, ...(x ? [RW.followCount(x.k, x.n)] : [])] }];
+      // 새 판본에 든 것(TV 습관, 전에 배운 화살표)은 새 판본 실선이 그 자리다
+      if (tvHabit || inAfter(c)) return [];
+      return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: "rejected", chips: [c.action] }];
     });
     const fsm = pane(RW.step.fsm, [...plain(after), ...sixth, ...loose, ...drops]);
     out.push({

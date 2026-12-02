@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
-import { holdsTarget, lookTargets, opaqueBody, planTargetId, putAway, sureValue, targetOf, TASK_NAMES, TASKS, taskOf, tasksFor, modeOf, touchTarget, usingNow, wantOf } from "../src/act/tasks.js";
+import { holdsTarget, lookTargets, opaqueBody, planTargetId, putAway, sureValue, targetOf, TASK_NAMES, TASKS, taskOf, touchTarget, usingNow, wantOf } from "../src/act/tasks.js";
 import type { WorldFact } from "../src/contract/world.js";
 import { VLM_FIND } from "../src/world/vocab.js";
 import { smallFloor } from "./helpers/floor.js";
@@ -24,12 +24,13 @@ describe("행동 목록", () => {
       const t = TASKS[name]!;
       expect(t.name).toBe(name);
       expect(t.description.length).toBeGreaterThan(5);
-      const more = [...(t.completion ? ["completion"] : []), ...(t.coach ? ["coach"] : []), ...(t.maxSteps ? ["maxSteps"] : []), ...(t.target ? ["target"] : []), ...(t.look ? ["look"] : []), ...(t.want ? ["want"] : []), ...(t.learn ? ["learn"] : []), ...(t.carry ? ["carry"] : []), ...(t.carryAlso ? ["carryAlso"] : []), ...(t.carryUnseen ? ["carryUnseen"] : []), ...(t.touch ? ["touch"] : []), ...(t.topLook ? ["topLook"] : []), ...(t.afterUse ? ["afterUse"] : []), ...(t.uses ? ["uses"] : [])];
+      const more = [...(t.completion ? ["completion"] : []), ...(t.maxSteps ? ["maxSteps"] : []), ...(t.target ? ["target"] : []), ...(t.look ? ["look"] : []), ...(t.want ? ["want"] : []), ...(t.learn ? ["learn"] : []), ...(t.carry ? ["carry"] : []), ...(t.carryAlso ? ["carryAlso"] : []), ...(t.carryUnseen ? ["carryUnseen"] : []), ...(t.touch ? ["touch"] : []), ...(t.topLook ? ["topLook"] : []), ...(t.afterUse ? ["afterUse"] : [])];
       expect(Object.keys(t).sort()).toEqual(["allow", "description", "name", ...more].sort());
       expect(t.allow.kinds.length).toBeGreaterThan(0);
     }
     // 컵 안 보기를 뺐다: 컵 치우기는 위에서 보기 단계가 없다
     expect(TASKS["컵 치우기"]!.topLook).toBeUndefined();
+    expect(TASKS["컵 치우기"]!.maxSteps).toBeUndefined();
     expect(TASKS["컵 치우기"]!.allow.kinds).toEqual(["go", "pick", "place"]);
     expect(TASKS["사용자에게 물어보기"]!.allow).toEqual({ kinds: ["ask", "say"], need: ["ask"] });
     expect(TASKS["컵 치우기"]!.allow.need).toEqual(["go", "pick", "place"]);
@@ -39,42 +40,11 @@ describe("행동 목록", () => {
   });
 
   // VLM 물건 목록은 행동이 쓰는 종류 전부다: 새 행동이 새 종류를 쓰면 낱말 표에 VLM 종류 기준(vlm)을 더해야 이 시험이 통과한다
-  it("행동이 쓰는 물건 종류(대상·집는 것·코치 물건)는 모두 VLM이 상자로 찾는 종류(VLM_FIND)다. 라면은 냄비·라면·그릇, 전자레인지는 그릇", () => {
+  it("행동이 쓰는 물건 종류(대상·집는 것)는 모두 VLM이 상자로 찾는 종류(VLM_FIND)다", () => {
     for (const name of TASK_NAMES) {
       const t = TASKS[name]!;
-      for (const cls of [t.target, t.carry, ...(t.uses ?? [])]) if (cls) expect(VLM_FIND, `${name} ${cls}`).toContain(cls);
+      for (const cls of [t.target, t.carry]) if (cls) expect(VLM_FIND, `${name} ${cls}`).toContain(cls);
     }
-    expect(TASKS["라면 끓이기 알려 주기"]!.uses).toEqual(["pot", "ramen", "bowl"]);
-    expect(TASKS["전자레인지로 데우기 알려 주기"]!.uses).toEqual(["bowl"]);
-  });
-
-  it("눈치 모드 행동 목록에 시나리오 2 행동을 순서대로 더하고 코치 행동은 뺀다", () => {
-    expect(tasksFor("noonchi")).toEqual(["컵 치우기", "사용자에게 물어보기", "세탁물 건조기로 옮기기", "에어컨 켜기", "컵에 물 채워 주기", "컵에 콜라 따라 주기", "부름에 응하기", "물 한 잔 가져다주기", "맥주 가져다주기", "맥주 캔 치우기"]);
-    expect(TASK_NAMES).toEqual([...tasksFor("noonchi").slice(0, 6), "라면 끓이기 알려 주기", "전자레인지로 데우기 알려 주기", "부름에 응하기", "물 한 잔 가져다주기", "맥주 가져다주기", "맥주 캔 치우기"]);
-    expect(TASK_NAMES).toHaveLength(12);
-    expect(tasksFor("noonchi")).not.toContain("전자레인지로 데우기 알려 주기");
-  });
-
-  it("코치 모드에서는 PAM에 코치 행동과 「사용자에게 물어보기」만 보낸다", () => {
-    expect(tasksFor("coach")).toEqual(["사용자에게 물어보기", "라면 끓이기 알려 주기", "전자레인지로 데우기 알려 주기"]);
-    expect(TASK_NAMES.filter((n) => TASKS[n]!.coach)).toEqual(["라면 끓이기 알려 주기", "전자레인지로 데우기 알려 주기"]);
-  });
-
-  it("코치 행동은 가전을 조작하지 않는다: device 단계를 쓸 수 없고 do가 꼭 있어야 하며 14단계까지다", () => {
-    for (const name of TASK_NAMES.filter((n) => TASKS[n]!.coach)) {
-      const t = TASKS[name]!;
-      expect(t.allow.kinds, name).not.toContain("device");
-      expect(t.allow.devices, name).toBeUndefined();
-      expect(t.allow.need, name).toContain("do");
-    }
-    const ramen = TASKS["라면 끓이기 알려 주기"]!;
-    expect(ramen.allow).toEqual({ kinds: ["go", "pick", "place", "do", "wait", "say"], need: ["do"] });
-    expect([ramen.maxSteps, ramen.target]).toEqual([14, undefined]);
-    // 전자레인지: 문 열기부터 꺼내기까지, 저절로 꺼지는 가전이라 끄기 do 대신 꺼짐을 기다리는 wait가 꼭 있다
-    const mw = TASKS["전자레인지로 데우기 알려 주기"]!;
-    expect(mw.allow).toEqual({ kinds: ["go", "pick", "place", "do", "wait", "say"], need: ["do", "wait"] });
-    expect([mw.coach, mw.maxSteps, mw.target]).toEqual([true, 12, undefined]);
-    expect(TASKS["컵 치우기"]!.maxSteps).toBeUndefined();
   });
 
   it("행동 목록에는 안 하기 행동이 없다(안 하기는 화살표 없음)", () => {
@@ -200,9 +170,6 @@ describe("사람이 그 물건을 쓰는 중인가(usingNow, 쓰는 중 지킴�
     expect(usingNow(person([], { facts: { holding: seen("holding_object", 4_500) } }), "cup")).toBeNull();
     expect(usingNow(person([cupAt({ facts: { place: seen("in_hand", 4_000) } })]), "cup")).toBeNull();
     expect(usingNow(person([cupAt()], { visible: false, facts: { activity: seen("drinking") } }), "cup")).toBeNull();
-  });
-  it("행동의 모드(modeOf, 메시지 상자 머리의 기준): 코치 행동은 coach, 그 밖의 목록 행동은 noonchi, 대기·목록 밖은 null", () => {
-    expect(["컵 치우기", "에어컨 켜기", "라면 끓이기 알려 주기", "전자레인지로 데우기 알려 주기", null, "춤추기"].map(modeOf)).toEqual(["noonchi", "noonchi", "coach", "coach", null, null]);
   });
   it("손대는 행동(touch)만 대상 종류가 있다(에어컨 켜기는 없다)", () => {
     expect(["컵 치우기", "컵에 물 채워 주기", "컵에 콜라 따라 주기"].map(touchTarget)).toEqual(["cup", "cup", "cup"]);

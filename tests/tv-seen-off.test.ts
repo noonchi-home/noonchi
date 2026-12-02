@@ -74,7 +74,7 @@ describe("카메라로 본 TV 전원 변화의 바꾼 쪽", () => {
     expect([off.text, off.data]).toEqual(["거실 TV 꺼짐 · 눈치가 끔", expect.objectContaining({ by: "noonchi", command_id: "tv:1" })]);
   });
 
-  it("TV 습관 셈은 누름 없이 카메라로 본 사용자 끄기를 따라온 행동으로 센다", () => {
+  it("TV 습관 판정은 누름 없이 카메라로 본 사용자 끄기를 따라온 행동으로 본다", () => {
     const r = rig();
     r.see("on");
     r.see("off", true);
@@ -85,6 +85,8 @@ describe("카메라로 본 TV 전원 변화의 바꾼 쪽", () => {
     });
     expect(offs.map((o) => o.by)).toEqual(["resident"]);
     const end = offs[0]!.sec - 30;
-    expect(tvCheck([{ day: "D", start: 0, end: offs[0]!.sec + 100, ends: [end], offs }])).toMatchObject({ n: 1, k: 1 });
+    const tv = tvCheck([{ day: "D", start: 0, end: offs[0]!.sec + 100, ends: [end], offs }]);
+    expect(tv).toMatchObject({ followed: true });
+    expect(tv!.moments.map((m) => m.verdict)).toEqual(["followed"]);
   });
 });

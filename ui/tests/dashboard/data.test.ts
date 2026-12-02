@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../../src/contract/events.ts";
 import type { PendingGoal } from "../../../src/contract/goal.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
-import { EMPTY_DASH, modeNow, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
+import { EMPTY_DASH, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
 import { currentStatusRowsOf } from "../../src/dashboard/timeline";
 import type { FsmStep } from "../../../src/contract/pam.ts";
 import { STATE_TEXT } from "../../../src/world/labels.ts";
-import { BRANCHES, COACH, LEFT_SAY, MESSAGES, PLAN, REASON, branchDecision, type Branch } from "./fixtures";
+import { BRANCHES, LEFT_SAY, MESSAGES, PLAN, REASON, branchDecision, type Branch } from "./fixtures";
 import { planAt as testPlanAt } from "./fixtures";
 
 const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
@@ -125,18 +125,10 @@ describe("대시보드 자료", () => {
     expect(talkOf(feed([branchDecision(BRANCHES.clear, 1)]))).toBeNull();
     expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), one])))).not.toContain("배운 습관");
   });
-  it("지금 행동의 모드(modeNow)는 서버가 정한 mode 메시지 그대로다(src/act/mode.ts): 판단·계획의 행동 종류로 화면이 따로 정하지 않는다. 받기 전이면 없다", () => {
-    const one = said("pam-1", 10, "컵을 살피고 있어요");
-    const mode = (m: "noonchi" | "coach"): ServerMessage => ({ type: "mode", mode: m });
-    expect(modeNow(feed([one]))).toBeNull();
-    expect(modeNow(feed([mode("noonchi"), branchDecision(COACH, 1), one]))).toBe("noonchi");
-    expect(modeNow(feed([mode("coach"), branchDecision(BRANCHES.clear, 1), { type: "plan", plan: PLAN }]))).toBe("coach");
-    expect(modeNow(feed([mode("coach"), one, mode("noonchi")]))).toBe("noonchi");
-  });
   // 동시에 나간 판단의 옛 응답이 화면을 덮었다
   it("seq가 더 작은 늦은 판단은 화면에 쓰지 않는다", () => {
     const one = said("pam-1", 10, "컵을 살피고 있어요");
-    const late = feed([branchDecision(BRANCHES.clear, 2), { type: "plan", plan: PLAN }, branchDecision(COACH, 1), one]);
+    const late = feed([branchDecision(BRANCHES.clear, 2), { type: "plan", plan: PLAN }, branchDecision(BRANCHES.water, 1), one]);
     expect(late.decision!.seq).toBe(2);
     expect(late.decision!.action).toBe("컵 치우기");
   });
@@ -160,7 +152,7 @@ describe("대시보드 자료", () => {
     const seen = (socketInputs(1)).find((m) => m.type === "seen")!;
     expect(seen).toMatchObject({ type: "seen", frame: { width: 640, height: 360 }, shapes: [{ label: "cup" }] });
     expect(reduceDash(s, seen, 5)).toBe(s);
-    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "mode", "people", "personFed", "plan", "plans", "reflection", "robots", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
+    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "people", "personFed", "plan", "plans", "reflection", "robots", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
   });
   describe("반성 뒤 메시지 상자", () => {
     const NIGHT = { from: "drinking", to: "*", on: "밤에 사용자가 식탁을 떠난다.", when: null as string | null, action: "컵 치우기" };

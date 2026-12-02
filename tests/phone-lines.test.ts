@@ -1,21 +1,13 @@
 // 위험 가전(인덕션·전자레인지)에 대한 폰 글은 기본 거부다(src/agent/policy.ts): 모델이 쓴 글에 위험 가전 이름이 나오거나 그 단계 대상이 위험 가전이면
 // 그 글은 폰으로 보내지 않는다. 켜는 말인지 끄는 말인지 낱말로 가르지 않는다. 사람 단계 글은 모델이 고른 동작·대상·물건으로 서버가 만든다(src/act/labels.ts STEP_TEXT).
 // 글이 생기는 자리마다 자리 목록(PHONE_LINE_SITES)과 함께 「모델이 쓴 위험 가전 글은 어느 자리에서도 폰으로 안 나간다」를 본다.
-import { testTracker } from "./helpers/tracker-ports.js";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type ExecutionTracker } from "../src/act/track/tracker.js";
 import { Agent, type LlmProvider, type StepOptions, type StepResult } from "../src/agent/agent.js";
-import { ApprovalStore } from "../src/agent/approval.js";
 import { Observer, type ObserveSituation } from "../src/agent/observer.js";
 import { PlanDraft, type AgentStep } from "../src/agent/planTools.js";
 import { PHONE_LINE_SITES, RISKY_REPLY, riskyNames } from "../src/agent/policy.js";
-import type { PlannedCommandMessage } from "../src/contract/phone.js";
 import type { WorldView } from "../src/contract/world.js";
-import { PlanHub } from "../src/act/hub.js";
-import { CAUTION_LINE, type TellMode } from "../src/act/labels.js";
+import { CAUTION_LINE } from "../src/act/labels.js";
 import { floorPlanFrom } from "../src/layout/route.js";
 import type { DecisionRecord } from "../src/contract/events.js";
 import { SMALL_SCENE } from "./helpers/floor.js";
@@ -38,15 +30,18 @@ const SCENE = { ...structuredClone(SMALL_SCENE), objects: [...structuredClone(SM
 const floor = () => floorPlanFrom(structuredClone(SCENE));
 const PERSON: WorldView["person"] = { visible: false, since_ms: 0, last_seen_ms: null, count: 0, room: null, room_label: null, position: null, near: [], holding: [], position_ms: null, answered_ms: null, facts: {} };
 const WORLD: WorldView = { at_ms: 0, objects: [], person: PERSON, fixtures: [], devices: [], eye: null, frame_ms: null, vlm_missing: 0, yolo_missing: 0 };
-const RAMEN = "라면 끓이기 알려 주기";
+/** do 단계를 쓸 수 있는 행동. */
+const DO_TASK = "물 한 잔 가져다주기";
+/** 알림(say)·기다리기(wait) 단계를 쓸 수 있는 행동. */
+const NOTICE_TASK = "세탁물 건조기로 옮기기";
 const ASK_TASK = "사용자에게 물어보기";
 const decision: DecisionRecord = {
-  id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: RAMEN, memoryVersion: 1,
+  id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: DO_TASK, memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 };
-const ctx = (action = RAMEN) => planContext({ decision: { ...decision, action }, world: WORLD, floor: floor(), hub: makeHome().hub });
+const ctx = (action = DO_TASK) => planContext({ decision: { ...decision, action }, world: WORLD, floor: floor(), hub: makeHome().hub });
 /** 계획 단계 하나를 검사하고 통과한 단계(실행 추적이 폰에 쓰는 글)를 돌려준다. 버리면 null. */
-const planStep = (step: Record<string, unknown>, action = RAMEN): Omit<AgentStep, "id"> | null => {
+const planStep = (step: Record<string, unknown>, action = DO_TASK): Omit<AgentStep, "id"> | null => {
   const d = new PlanDraft(ctx(action));
   const r = d.add({ step: 1, ...step });
   return r.ok ? (d as unknown as { added: { step: Omit<AgentStep, "id"> }[] }).added[0]!.step : null;
@@ -54,32 +49,6 @@ const planStep = (step: Record<string, unknown>, action = RAMEN): Omit<AgentStep
 const ask = (over: Record<string, unknown> = {}) => ({
   kind: "ask", question: "물을 받았나요?", choices: "yes_no", timeout_s: 120, ...over,
 });
-
-/** 실행 추적: 물 받기(sink_1)·냄비 올리기(induction_1) 두 사람 단계 계획. at: 몇 번째 단계에서 볼지. */
-function tracker(at = 1) {
-  const phone: PlannedCommandMessage[] = [];
-  const plans = new PlanHub(floor(), () => {}, () => "t");
-  const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "lines-")), "approvals.json"), () => "t");
-  approvals.answer(`task:${RAMEN}`, "approve");
-  const t = testTracker({
-    plans, world: () => WORLD, check: () => ({ ok: true }), floor: () => plans.floor(), approvals, toPhone: (m) => phone.push(m), emit: () => {},
-    handDevices: () => [{ id: "induction_1", kind: "cooktop", label: "인덕션" }],
-    planner: () => new PlanDraft(ctx()).submit({ steps: [
-      { kind: "do", act: "물 받기", item: "냄비", target: "sink_1", timeout_s: 120 },
-      { kind: "place", act: "올리기", item: "냄비", target: "induction_1", timeout_s: 120 },
-    ] }),
-  });
-  t.onDecision(decision);
-  if (at === 2) t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-  return { t, phone, step: `plan:pam-1:${at}` };
-}
-/** 실행 추적 자리: 보냈으면 실제 폰에 뜬 글, 아니면 null. */
-const tracked = (send: (t: ExecutionTracker, step: string, text: string) => string | null, at: number) => (text: string) => {
-  const { t, phone, step } = tracker(at);
-  if (send(t, step, text) === null) return null;
-  const last = phone.at(-1);
-  return last?.type === "command" ? last.text : null;
-};
 
 /** 말 요청 에이전트: 모델이 정한 글(과 도구 호출)을 낸다. */
 class LineProvider implements LlmProvider {
@@ -104,12 +73,12 @@ let call: [string, Record<string, unknown>] = ["wait", { reason: "기다리려�
 beforeAll(async () => { obs = await startFakeObserver(() => [call]); });
 afterAll(async () => { await obs.close(); });
 const situation = (tools: ObserveSituation["tools"]): ObserveSituation => ({
-  trigger: tools.includes("ask_person") ? "stalled" : "off_track", goal: "물 받기 단계", stuckMs: 9_000,
+  trigger: "stalled", goal: "물 받기 단계", stuckMs: 9_000,
   spots: [{ id: "sink_1", label: "싱크대", inView: false }], world: WORLD, earlier: [], tools, nowMs: 10_000,
 });
 const observe = async (c: [string, Record<string, unknown>]) => {
   call = c;
-  return new Observer({ provider: obs.provider() }).decide(situation(c[0] === "ask_person" ? ["look_closer", "ask_person", "wait"] : ["tell_person", "wait"]));
+  return new Observer({ provider: obs.provider() }).decide(situation(["look_closer", "ask_person", "wait"]));
 };
 
 /** 모델이 쓴 위험 가전 글(이름 있음)과 이름 없이 대상만 위험 가전인 글. 서버 글 틀에는 「전원」·「버튼」이 없다. */
@@ -182,12 +151,12 @@ describe("서버 글 틀", () => {
   });
 
   it("알림·기다리기 이름·질문 답은 서버 글이다: 모델이 함께 보낸 이름·알림 글·답 단추·답 말은 쓰지 않는다", () => {
-    const say = planStep({ kind: "say", notice: "물 끓기", label: NAMED.slice(0, 30), text: NAMED, timeout_s: 10 });
-    expect([say?.label, say?.text]).toEqual(["물 끓기 알림", "물이 끓을 때까지 기다려요."]);
-    const end = planStep({ kind: "say", notice: "끝", item: "라면", timeout_s: 10 });
-    expect(end?.text).toBe("라면이 다 됐어요.");
-    const wait = planStep({ kind: "wait", notice: "익기", label: NAMED.slice(0, 30), until: { elapsed_s: 5 }, timeout_s: 60 });
-    expect(wait?.label).toBe("익기 기다리기");
+    const say = planStep({ kind: "say", notice: "세탁", label: NAMED.slice(0, 30), text: NAMED, timeout_s: 10 }, NOTICE_TASK);
+    expect([say?.label, say?.text]).toEqual(["세탁 알림", "세탁이 끝났어요."]);
+    const end = planStep({ kind: "say", notice: "끝", item: "세탁물", timeout_s: 10 }, NOTICE_TASK);
+    expect(end?.text).toBe("세탁물이 다 됐어요.");
+    const wait = planStep({ kind: "wait", notice: "세탁", label: NAMED.slice(0, 30), until: { elapsed_s: 5 }, timeout_s: 60 }, NOTICE_TASK);
+    expect(wait?.label).toBe("세탁 멈춤");
     const q = planStep({ ...ask(), label: NAMED.slice(0, 30), choices: "clear_keep" }, ASK_TASK);
     expect(q?.label).toBe("폰으로 물어보기");
     expect(q?.prompt?.choices.map((c) => [c.label, c.reply])).toEqual([["치워 주세요", "알겠어요. 치울게요"], ["그대로 둬요", "알겠어요. 그대로 둘게요"]]);
@@ -197,18 +166,8 @@ describe("서버 글 틀", () => {
     expect(planStep(ask({ question: "냄비를 올려 주세요?" }), ASK_TASK)).toBeNull();
   });
 
-  it("관찰 모드의 다시 알리기는 모델 글을 받지 않는다: 방식만 고르고 실행 추적이 서버 글로 보낸다(위험 가전이 대상인 단계도)", async () => {
-    // 관찰 모드: 모델이 함께 낸 글(이름 있음)은 버리고 방식·곳만 돌려준다. 글만 내면 받지 않는다
-    expect(await observe(["tell_person", { mode: "earlier", text: NAMED, reason: "알리려고" }])).toEqual({ tool: "tell_person", mode: "earlier", reason: "알리려고" });
+  it("관찰 모드의 묻기는 모델 글을 받지 않는다: 곳만 고르고 서버 글로 보낸다", async () => {
     expect(await observe(["ask_person", { target: "sink_1", text: BARE, reason: "보려고" }])).toEqual({ tool: "ask_person", target: "sink_1", reason: "보려고" });
-    expect(await observe(["tell_person", { text: NAMED, reason: "알리려고" }])).toMatchObject({ tool: "wait", invalid: expect.stringContaining("mode") });
-    // 실행 추적: 물 받기(싱크대)와 냄비 올리기(인덕션이 대상) 모두 그 단계 서버 명령으로만 나간다
-    expect(tracked((t, step) => t.tell("plan:pam-1", step, "repeat"), 1)("")).toBe("냄비에 물을 받아 주세요");
-    expect(tracked((t, step) => t.tell("plan:pam-1", step, "earlier"), 2)("")).toBe("먼저 냄비를 인덕션에 올려 주세요");
-    // 모델 글은 그 자리에 넣을 수 없다
-    for (const at of [1, 2]) {
-      expect(tracked((t, step, x) => t.tell("plan:pam-1", step, x as TellMode), at)(NAMED), String(at)).toBeNull();
-    }
   });
 
   it("손 조작 동작은 대상 가전과 hand_device가 같은 가전, 같은 동작이어야 한다(질문이 다른 가전을 가리키지 않게)", () => {

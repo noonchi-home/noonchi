@@ -28,45 +28,31 @@ function fourWeeks(provenance: "resident" | "assistance" = "resident", includeAf
   return events;
 }
 
-describe("TV and beer context over four observed weeks", () => {
-  it("adopts separate delivery and cleanup rules only for Saturday evening", () => {
-    const result = habits.learnBeerRules?.(fourWeeks(), 540);
+// 맥주 규칙(src/brain/history/beer-rules.ts): 채택 검사가 없다. 사용자가 TV를 켠 뒤 맥주를 꺼낸(끈 뒤 캔을 치운) 적이 있으면
+// 그 일이 규칙이 되고, 비율로 요일·시간을 좁히지 않는다(weekday·hour는 null).
+describe("TV and beer habits over four observed weeks", () => {
+  it("learns delivery and cleanup rules from what the resident did, without a rate check or weekday/hour narrowing", () => {
+    const result = habits.learnBeerRules?.(fourWeeks());
     expect(result).toMatchObject({ tvOn: 32, beer: 4, cleanup: 4, rules: [
-      { action: "맥주 가져다주기", trigger: "tv_on", weekday: 6, hour: 18, seen: 4, matched: 4 },
-      { action: "맥주 캔 치우기", trigger: "tv_off", weekday: 6, hour: 18, seen: 4, matched: 4 },
+      { action: "맥주 가져다주기", trigger: "tv_on", weekday: null, hour: null, seen: 32, matched: 4 },
+      { action: "맥주 캔 치우기", trigger: "tv_off", weekday: null, hour: null, seen: 32, matched: 4 },
     ] });
     expect(Object.keys(result!.rules[0]!).sort()).toEqual(["action", "device", "home", "hour", "matched", "seen", "trigger", "user", "weekday"]);
-    expect(habits.matchesBeerRule(result!.rules[0]!, localTime("2026-11-21", "14:00:00"), 540)).toBe(false);
-    expect(habits.matchesBeerRule(result!.rules[0]!, localTime("2026-11-22", "19:00:00"), 540)).toBe(false);
-    expect(habits.matchesBeerRule(result!.rules[0]!, localTime("2026-11-21", "19:00:00"), 540)).toBe(true);
+    for (const at of [localTime("2026-11-21", "14:00:00"), localTime("2026-11-22", "19:00:00"), localTime("2026-11-21", "19:00:00")])
+      expect(habits.matchesBeerRule(result!.rules[0]!, at, 540)).toBe(true);
   });
 
   it("excludes robot-assisted behavior and counts each original observation once", () => {
-    const assisted = habits.learnBeerRules?.(fourWeeks("assistance"), 540);
+    const assisted = habits.learnBeerRules?.(fourWeeks("assistance"));
     expect(assisted).toMatchObject({ tvOn: 32, beer: 0, cleanup: 0, rules: [] });
     const events = fourWeeks();
-    expect(habits.learnBeerRules?.([...events, ...events], 540)).toMatchObject({ tvOn: 32, beer: 4, cleanup: 4 });
+    expect(habits.learnBeerRules?.([...events, ...events])).toMatchObject({ tvOn: 32, beer: 4, cleanup: 4 });
   });
 
-  it("derives the weekday from the same 32 exposures", () => {
-    const sunday = fourWeeks().map(event => ({ ...event, atMs: event.atMs + 86_400_000 }));
-    const result = habits.learnBeerRules(sunday, 540);
-    expect(result).toMatchObject({ tvOn: 32, beer: 4, cleanup: 4 });
-    expect(result.rules.map(rule => rule.weekday)).toEqual([0, 0]);
-  });
-
-  it("can adopt Saturday by itself when Saturday afternoons were never observed", () => {
-    const result = habits.learnBeerRules?.(fourWeeks("resident", false), 540);
-    expect(result?.rules).toHaveLength(2);
-    expect(result?.rules.every(r => r.weekday === 6 && r.hour === null)).toBe(true);
-  });
-
-  it("uses the same adoption rule as the nightly check: a context seen twice with both followed is a rule, once is not", () => {
-    const once = habits.learnBeerRules(fourWeeks("resident", true, 7), 540);
-    expect(once).toMatchObject({ beer: 1, cleanup: 1, rules: [] });
-    const twice = habits.learnBeerRules(fourWeeks("resident", true, 14), 540);
-    expect(twice.rules.map(r => [r.action, r.weekday, r.hour, r.seen, r.matched])).toEqual([
-      ["맥주 가져다주기", 6, 18, 2, 2], ["맥주 캔 치우기", 6, 18, 2, 2],
+  it("one observed beer is a rule: no count or rate condition", () => {
+    const once = habits.learnBeerRules(fourWeeks("resident", true, 7));
+    expect(once.rules.map(r => [r.action, r.weekday, r.hour, r.seen, r.matched])).toEqual([
+      ["맥주 가져다주기", null, null, 8, 1], ["맥주 캔 치우기", null, null, 8, 1],
     ]);
   });
 });

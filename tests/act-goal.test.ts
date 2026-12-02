@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TrackCore } from "../src/act/track/core.js";
 import { PlanHub } from "../src/act/hub.js";
 import { checkPlan } from "../src/act/check.js";
-import { tasksFor } from "../src/act/tasks.js";
+import { TASK_NAMES } from "../src/act/tasks.js";
 import { APPROVAL_TEXT, CHECK_TEXT, EXEC_TEXT, FIND_TEXT, USE_THOUGHT } from "../src/act/labels.js";
 import { Decider } from "../src/brain/decide.js";
 import { Trigger } from "../src/world/trigger.js";
@@ -35,7 +35,7 @@ let llm: FakePlanner;
 beforeAll(async () => { llm = await startFakePlanner(); });
 afterAll(async () => { await llm.close(); });
 
-const NOONCHI = tasksFor("noonchi");
+const NOONCHI = [...TASK_NAMES];
 const PLACES: Record<string, { label: string; position: [number, number, number] }> = {
   table_1: { label: "식탁", position: [7, 0.75, 3] }, sink_1: { label: "싱크대", position: [5, 0.9, 1] }, fridge_1: { label: "냉장고", position: [7.5, 0.9, 0.5] },
 };
@@ -127,7 +127,7 @@ function goalSetup(o: { over?: Partial<TrackerFixture>; state?: string | null; m
   const gone = (capturedAt?: number) => {
     person(null);
     if (capturedAt !== undefined) goneAt = capturedAt;
-    t.onWorld([{ kind: "person_gone", at_ms: clock.t, subject: "person", text: "사람 안 보임", meaningful: true }]);
+    t.onWorld();
   };
   const setObjects = (f: (xs: WorldObject[]) => WorldObject[]) => { objects = f(objects); };
   const setSightings = (xs: WorldSighting[]) => { sightings = xs; };
@@ -381,8 +381,8 @@ describe("미리 세운 목표: 세우기와 미리 만들기", () => {
     expect(s.t.goal()).toMatchObject({ object: "cup_2", prep: "failed", plan: null });
   });
 
-  it("세우지 않는 때: 습관 기억이 없음, 코치 모드 행동 목록, 다른 계획이 열려 있음", async () => {
-    for (const over of [{ habit: () => null }, { tasks: () => tasksFor("coach") }] as Partial<TrackerFixture>[]) {
+  it("세우지 않는 때: 습관 기억이 없음, 행동 목록에 그 행동이 없음, 다른 계획이 열려 있음", async () => {
+    for (const over of [{ habit: () => null }, { tasks: () => ["사용자에게 물어보기"] }] as Partial<TrackerFixture>[]) {
       const s = goalSetup({ over });
       s.person({ act: "drinking" });
       s.tick();
@@ -702,12 +702,7 @@ describe("미리 세운 목표: 맞지 않게 되면 버리고 지금 길로", (
     expect(s.commands().at(-1)).toMatchObject({ id: "plan:pam-5" });
   });
 
-  it("모드·시간: 행동 목록이 코치 모드로 바뀌면 mode, 세운 지 goalArmMs가 지나면 expired, 사람이 떠난 뒤 15초 안에 PAM이 고르지 않으면 pam", async () => {
-    let coach = false;
-    const m = await ready({ over: { tasks: () => (coach ? tasksFor("coach") : NOONCHI) } });
-    coach = true;
-    m.tick();
-    expect(last(m)).toMatchObject({ status: "dropped", reason: "mode" });
+  it("시간: 세운 지 goalArmMs가 지나면 expired, 사람이 떠난 뒤 15초 안에 PAM이 고르지 않으면 pam", async () => {
     const e = await ready({ over: { goalArmMs: 1000 } });
     for (let i = 0; i < 5; i++) e.tick();
     expect(last(e)).toMatchObject({ status: "dropped", reason: "expired" });
@@ -973,7 +968,7 @@ describe("미리 세운 목표의 영상 g1 재현", () => {
     expect(other.t.goalTrigger({ ...pam("pam-3", 3, other.clock.t, "사용자에게 물어보기"), fsm: step })).toBeNull();
   });
 
-  // 목표 행동을 실행 추적 복사본에만 넣어 판단 기록에는 「대기」가 남았다(밤 채택 검사 robotSpans가 로봇이 한 행동을 못 찾음)
+  // 목표 행동을 실행 추적 복사본에만 넣어 판단 기록에는 「대기」가 남았다(밤 반성 발생 판정 robotSpans가 로봇이 한 행동을 못 찾음)
   it("판단(Decider)이 목표 트리거를 물어 판단 기록·실행 추적에 목표 행동으로 낸다: 기록 action 「컵 치우기」(goal 표시, PAM 답 화살표는 그대로 없음)와 첫 명령", async () => {
     const pamLlm = await startFakePamLlm({ predict: (v) => (/사람 안 보임/.test(v.observation_text)
       ? { observation: "o", reasoning: "r", state: "away", from: null, next_index: -1 }

@@ -56,7 +56,7 @@ describe("집 안 관찰",()=>{
       for(const n of nodes)await n.prepare();
       for(const n of nodes)n.start();
       await act.publish("/act/work",{active:false,activeAction:null,docking:false,goal:null,handling:null,requested:false,
-        at_ms:Date.now(),mode:"noonchi",tasks:[],plan:null});
+        at_ms:Date.now(),tasks:[],plan:null});
       await settle(bus,nodes);
       const now=Date.now(), facts:TriggerFacts={trail:[],read:()=>evidence(true,now),mealSeated:evidence(false,now),observes:()=>false,seesNobody:()=>false};
       const input={now,rev:7,map,facts,checking:null,personSeen:false,cupSeen:false,cupCarried:false};

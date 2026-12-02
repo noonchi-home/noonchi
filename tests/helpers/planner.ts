@@ -152,69 +152,6 @@ export const SCENARIO2_SCRIPTS: Record<string, PlanScript> = {
   "물 한 잔 가져다주기": (input) => [planCalls(waterSteps(waterIdsFrom(input)))],
 };
 
-/** 라면 끓이기 알려 주기 시험 대본 13단계(라면 단계 글은 여기에만 있다. src에는 없다):
- *  수납장으로 가기 · 냄비 꺼내기 · 싱크대로 가기 · 물 받기 · 인덕션으로 가기 · 냄비 올리기 · 인덕션 켜기(손으로, 안전 문구) · 알림 · 기다리기 ·
- *  면과 스프 넣기 · 기다리기 · 인덕션 끄기(손으로) · 알림. 비전으로 볼 수 있는 것(폰 위치·무언가 들고 있음)만 until이고 나머지는 「완료」·말로 넘긴다.
- *  waitS: 기다리는 초(기본 240, 흐름 시험은 줄인다). */
-export function ramenSteps(ids: { cabinet: string; sink: string; cooktop: string; cooktopDevice: string; waitS?: number }): Record<string, unknown>[] {
-  const { cabinet, sink, cooktop, cooktopDevice, waitS = 240 } = ids;
-  const go = (target: string) => ({ kind: "go", act: "가기", target, until: { phone_near: target }, timeout_s: 120 });
-  const wait = (notice: string) => ({ kind: "wait", notice, until: { elapsed_s: waitS }, timeout_s: Math.max(10, waitS + 60) });
-  return [
-    go(cabinet),
-    { kind: "pick", act: "꺼내기", item: "냄비", target: cabinet, until: { person_fact: "holding", value: "holding_object" }, timeout_s: 120 },
-    go(sink),
-    { kind: "do", act: "물 받기", item: "냄비", target: sink, timeout_s: 180 },
-    go(cooktop),
-    { kind: "place", act: "올리기", item: "냄비", target: cooktop, timeout_s: 120 },
-    { kind: "do", act: "켜기", target: cooktopDevice, hand_device: { id: cooktopDevice, to: "on" }, timeout_s: 120 },
-    { kind: "say", notice: "물 끓기", timeout_s: 10 },
-    wait("물 끓기"),
-    { kind: "do", act: "넣기", item: "면과 스프", target: cooktop, timeout_s: 180 },
-    wait("익기"),
-    { kind: "do", act: "끄기", target: cooktopDevice, hand_device: { id: cooktopDevice, to: "off" }, timeout_s: 120 },
-    { kind: "say", notice: "끝", item: "라면", timeout_s: 10 },
-  ];
-}
-
-/** 입력 글에서 수납장·싱크대·인덕션(평면도 종류)과 인덕션 가전([가전] 줄의 cooktop) id. */
-export function ramenIdsFrom(input: string): { cabinet: string; sink: string; cooktop: string; cooktopDevice: string } {
-  const line = (type: string) => new RegExp(`^- (\\S+) .*\\[${type}\\]`, "m").exec(input)?.[1] ?? "";
-  return { cabinet: line("kitchen_cabinet"), sink: line("sink_counter"), cooktop: line("induction_counter"), cooktopDevice: /^- (\S+) .*\[cooktop /m.exec(input)?.[1] ?? "" };
-}
-
-/** 라면 끓이기 알려 주기 대본. waitS: 기다리는 초(기본 240). */
-export const ramenScripts = (waitS?: number): Record<string, PlanScript> => ({
-  "라면 끓이기 알려 주기": (input) => [planCalls(ramenSteps({ ...ramenIdsFrom(input), ...(waitS === undefined ? {} : { waitS }) }))],
-});
-
-/** 전자레인지로 데우기 알려 주기 시험 대본 9단계: 전자레인지로 가기 · 문 열기 · 그릇 넣기 · 문 닫기 · 켜기(손으로, 안전 문구) · 다 되기 알림 ·
- *  다 되기 기다리기(저절로 꺼지는 가전의 꺼짐 기다리기, until {device, state: "off"}) · 문 열기 · 그릇 꺼내기. 글과 손 조작 끝 조건은 서버가 만든다.
- *  waitS: 7번 기다리기 시간 한도(초, 기본 300). */
-export function microwaveSteps(ids: { microwave: string; waitS?: number }): Record<string, unknown>[] {
-  const { microwave: mw, waitS = 300 } = ids;
-  const door = (act: "열기" | "닫기", to: "open" | "close") => ({ kind: "do", act, target: mw, hand_device: { id: mw, to }, timeout_s: 120 });
-  return [
-    { kind: "go", act: "가기", target: mw, until: { phone_near: mw }, timeout_s: 120 },
-    door("열기", "open"),
-    { kind: "place", act: "넣기", target: mw, item: "그릇", timeout_s: 120 },
-    door("닫기", "close"),
-    { kind: "do", act: "켜기", target: mw, hand_device: { id: mw, to: "on" }, timeout_s: 120 },
-    { kind: "say", notice: "다 되기", timeout_s: 10 },
-    { kind: "wait", notice: "다 되기", until: { device: mw, state: "off" }, timeout_s: waitS, on_timeout: "ask" },
-    door("열기", "open"),
-    { kind: "pick", act: "꺼내기", target: mw, item: "그릇", timeout_s: 120 },
-  ];
-}
-
-/** 입력 글에서 전자레인지(평면도 종류 microwave) id. */
-export const microwaveIdsFrom = (input: string): { microwave: string } => ({ microwave: /^- (\S+) .*\[microwave\]/m.exec(input)?.[1] ?? "" });
-
-/** 전자레인지로 데우기 알려 주기 대본. waitS: 7번 기다리기 시간 한도. */
-export const microwaveScripts = (waitS?: number): Record<string, PlanScript> => ({
-  "전자레인지로 데우기 알려 주기": (input) => [planCalls(microwaveSteps({ ...microwaveIdsFrom(input), ...(waitS === undefined ? {} : { waitS }) }))],
-});
-
 /** 컵 치우기·물어보기 대본(지금 서버와 같은 계획). */
 export const CUP_SCRIPTS: Record<string, PlanScript> = {
   "컵 치우기": (input) => [planCalls(cupSteps(idsFrom(input)))],

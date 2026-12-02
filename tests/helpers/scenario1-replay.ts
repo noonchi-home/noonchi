@@ -10,7 +10,7 @@ import { publishTvHabit, watchEndPlace } from "../../src/goal/tv-habit.js";
 import { managerRoutes } from "../../src/manage/node.js";
 import { PlanHub } from "../../src/act/hub.js";
 import { checkPlan } from "../../src/act/check.js";
-import { tasksFor } from "../../src/act/tasks.js";
+import { TASK_NAMES } from "../../src/act/tasks.js";
 import { deviceRunner } from "../../src/act/devices.js";
 import { PlanDraft, resubmit } from "../../src/agent/planTools.js";
 import { memoryApprovals } from "../../src/agent/approval.js";
@@ -69,7 +69,7 @@ const table = map.surface_fronts.find((f) => f.surface_id.startsWith("dining_tab
 const cupId = "cup_1",
   tvId = "tv_62442cb3",
   fridgeId = "fridge_bbc363a3";
-const tasks = tasksFor("noonchi"),
+const tasks = [...TASK_NAMES],
   epoch = { boot: "composed", home: "mokryeon_180b#1" };
 const tvSpec: DeviceSpec = {
   id: tvId,
@@ -359,7 +359,7 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         // 판단에 보낸 관찰의 사람 보임: 그 줄 시각의 집 상태(떠난 뒤 판단은 안 보임)
         world: { objects: [], person_visible: world.person.visible, yolo_missing: 0, vlm_missing: 0 },
       };
-      put("/brain/decision", "brain", { decision: d, at_ms: at, rev, assist: "noonchi", check: { ok: true } }, at);
+      put("/brain/decision", "brain", { decision: d, at_ms: at, rev, check: { ok: true } }, at);
       continue;
     }
     if (r.kind === "fridge_open") {
@@ -911,7 +911,6 @@ export async function replayScenario(
               : null,
             plan: null,
             phoneBusy: tracker.visitPhoneBusy(),
-            mode: "noonchi",
             tasks,
           });
         };
@@ -961,15 +960,7 @@ export async function replayScenario(
           if (view.objects[0]?.surface_part === "basin" && !trace.some((e) => e.kind === "in_sink"))
             add("in_sink", view.objects[0].id);
           if (was && !view.person.visible)
-            tracker.onWorld([
-              {
-                kind: "person_gone",
-                at_ms: clock.now(),
-                subject: "person",
-                text: "사람 안 보임",
-                meaningful: true,
-              },
-            ]);
+            tracker.onWorld();
           if (!fresh) return;
           tick();
           await tracker.idle();

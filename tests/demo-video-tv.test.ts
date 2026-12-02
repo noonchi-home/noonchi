@@ -97,7 +97,8 @@ describe("시나리오 2 ① 관찰 학습 · 사용자가 리모컨으로 끔",
       expect(watching.next.at(-1)).toEqual({ to: "away", on: "사용자가 TV 보기를 끝내고 자리를 뜬다." });
       expect(JSON.stringify(db.memoryVersion(r.version)!.memory)).not.toContain("TV 끄기");
       const d = reflectionDetail(db, day);
-      expect(d.checks.find((c) => c.rule === "tv_off_after_watch")).toMatchObject({ state: "watching_tv", to: "away", action: "TV 끄기", n: 2, k: 2, passed: true, today: true });
+      expect(d.checks.find((c) => c.rule === "tv_off_after_watch")).toMatchObject({ state: "watching_tv", to: "away", action: "TV 끄기", today: true });
+      expect(d.checks.find((c) => c.rule === "tv_off_after_watch")!.moments.map((m) => m.verdict)).toEqual(["followed", "followed"]);
       expect(d.candidates).toContainEqual({ state: "watching_tv", to: "away", action: "TV 끄기" });
       expect(d.did.filter((x) => x.action === "TV 끄기").map((x) => x.via)).toEqual(["person", "person"]);
     } finally {

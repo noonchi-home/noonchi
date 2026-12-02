@@ -193,7 +193,7 @@ export class ManualCupFeed {
     if (!check.ok) return;
     const out = core.out.brain;
     const accepted = core.manual!.claimDispatch(id, record.atMs, "manual-" + digest.toString("hex"), () =>
-      out.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(record.action), at_ms: record.atMs }));
+      out.push("/brain/decision", { decision: record, rev: core.brainMirror?.rev() ?? 0, check, at_ms: record.atMs }));
     if (accepted) this.submitted = id;
   }
 }

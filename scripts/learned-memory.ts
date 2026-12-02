@@ -1,4 +1,4 @@
-// 배운 뒤 기억: 채택 검사를 지난 뒤(합성 3일째부터)의 로봇 FSM. 치우기를 보는 시험·영상·시연이 쓴다(seed 기억이면 떠날 때 묻는다).
+// 배운 뒤 기억: 합성 반성이 컵 치우기 후보를 낸 뒤(합성 3일째부터)의 로봇 FSM. 치우기를 보는 시험·영상·시연이 쓴다(seed 기억이면 떠날 때 묻는다).
 // 서버를 끈 채 그 runtime 기록 DB에 오늘 판본으로 넣는다(scripts/demo-setup.ts learned, tests/helpers/memory.ts useLearnedMemory).
 import { ANY_STATE, CUP_FSM_MEMORY, validateMemory, type FsmMemory } from "../src/brain/decision.js";
 import type { HistoryDb } from "../src/brain/history/db.js";

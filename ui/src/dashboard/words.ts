@@ -55,8 +55,6 @@ export const WORDS = {
   /** 트윈 위 사람 이름표 「사람 · …」: 하는 일·자세를 모를 때, 안 보일 때. */
   personSeen: "보임",
   personGone: "안 보임",
-  /** 마스코트 머리 위 모드 말풍선. */
-  mode: { noonchi: "눈치 모드", coach: "코치 모드" },
   newHabit: "새로 배운 습관이에요",
   oldHabit: "전에 배운 습관이에요",
   /** 관찰 학습 중 Vision 위 줄(명령이 없을 때). */

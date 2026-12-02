@@ -1,4 +1,4 @@
-// TV 습관(시나리오 2): 코드가 쓴 시청 종료와 사용자가 리모컨으로 끈 기록을 채택 검사로 세어, 통과하면 TV 보는 중 → 자리에 없음 화살표(행동 없음)를 더한다.
+// TV 습관(시나리오 2): 코드가 쓴 시청 종료 뒤 사용자가 리모컨으로 끈 적이 있으면 TV 보는 중 → 자리에 없음 화살표(행동 없음)를 더한다(채택 검사 없음).
 // 「TV 끄기」는 FSM 행동이 아니다: 검사 줄(rule tv_off_after_watch)과 반성 화면에만 보인다. TV 명령은 늘 빈 자리 TV 규칙이 낸다.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,14 +11,21 @@ import { CANDIDATES_ASK_THEN_CLEAR, markLeaveAt, oneChunkPerLine, tmp } from "./
 
 const d = (day: string, ends: number[], offs: TvDay["offs"]): TvDay => ({ day, start: 0, end: 86_400, ends, offs });
 
-describe("TV 습관 셈", () => {
-  it("TV ①×2(떠난 뒤 300초 안에 사용자가 리모컨으로 끔) → 통과", () => {
-    expect(tvCheck([d("E", [3600, 7200], [{ sec: 3660, by: "resident" }, { sec: 7250, by: "resident" }])])).toMatchObject({ rule: "tv_off_after_watch", n: 2, k: 2, passed: true });
+describe("TV 습관(채택 검사 없음)", () => {
+  it("TV ①×2(떠난 뒤 300초 안에 사용자가 리모컨으로 끔) → 습관. 검사 결과에 숫자 칸(n·k·비율·통과)이 없다", () => {
+    const r = tvCheck([d("E", [3600, 7200], [{ sec: 3660, by: "resident" }, { sec: 7250, by: "resident" }])]);
+    expect(r).toMatchObject({ rule: "tv_off_after_watch", followed: true });
+    for (const key of ["n", "k", "unknown", "rate", "passed"]) expect(r).not.toHaveProperty(key);
   });
-  it("눈치가 끈 때는 못 봄, 한 번만 따라오면 통과하지 않음", () => {
-    expect(tvCheck([d("E", [3600], [{ sec: 3660, by: "resident" }]), d("F", [3600], [{ sec: 3603, by: "noonchi" }])])).toMatchObject({ n: 1, k: 1, unknown: 1, passed: false });
+  it("한 번만 따라와도 습관(횟수 조건 없음), 눈치가 끈 때는 못 봄", () => {
+    const r = tvCheck([d("E", [3600], [{ sec: 3660, by: "resident" }]), d("F", [3600], [{ sec: 3603, by: "noonchi" }])]);
+    expect(r.followed).toBe(true);
+    expect(r.moments.map((m) => m.verdict)).toEqual(["followed", "unseen"]);
   });
-  it("통과하면 TV 보는 중에 행동 없는 화살표 하나(자리에 없음으로)를 끝에 더하고, 그 기억은 판단 입력 검사를 지난다", () => {
+  it("사용자가 끈 적이 없으면 습관이 아니다", () => {
+    expect(tvCheck([d("F", [3600], [{ sec: 3603, by: "noonchi" }])]).followed).toBe(false);
+  });
+  it("습관이면 TV 보는 중에 행동 없는 화살표 하나(자리에 없음으로)를 끝에 더하고, 그 기억은 판단 입력 검사를 지난다", () => {
     const m = withTvRule(CUP_FSM_MEMORY, true);
     expect(m.states.find((s) => s.id === "watching_tv")!.next.at(-1)).toEqual({ to: "away", on: TV_END_ON });
     expect(() => validateMemory(m, "fsm")).not.toThrow();
@@ -53,7 +60,8 @@ describe("밤 반성의 TV 습관", () => {
       const r = await runNight(db, pamClientFor(pam), "2026-11-12", { dir: tmp() });
       if (!r.ok) throw new Error(r.error);
       const tv = r.checks.find((c) => c.rule === "tv_off_after_watch")!;
-      expect(tv).toMatchObject({ state: "watching_tv", to: "away", action: TV_OFF_HABIT, on: TV_END_ON, n: 2, k: 2, passed: true });
+      expect(tv).toMatchObject({ state: "watching_tv", to: "away", action: TV_OFF_HABIT, on: TV_END_ON });
+      for (const key of ["n", "k", "unknown", "rate", "passed"]) expect(tv).not.toHaveProperty(key);
       expect(tv.moments.map((m) => [m.day, m.at, m.verdict])).toEqual([["2026-11-12", "20:00:00", "followed"], ["2026-11-12", "21:00:00", "followed"]]);
       const watching = (db.memoryVersion(r.version)!.memory as FsmMemory).states.find((s) => s.id === "watching_tv")!;
       expect(watching.next.at(-1)).toEqual({ to: "away", on: TV_END_ON });
@@ -64,14 +72,14 @@ describe("밤 반성의 TV 습관", () => {
       await pam.close();
     }
   });
-  it("눈치가 끈 밤은 통과하지 않고 화살표를 쓰지 않는다", async () => {
+  it("눈치가 끈 밤은 습관이 아니라 화살표를 쓰지 않는다", async () => {
     const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => CANDIDATES_ASK_THEN_CLEAR, check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
     try {
       const db = HistoryDb.open(join(tmp(), "noonchi.db"));
       tvDay(db, "2026-11-12", [["20:00:00", "20:00:03", "noonchi"], ["21:00:00", "21:00:03", "noonchi"]]);
       const r = await runNight(db, pamClientFor(pam), "2026-11-12", { dir: tmp() });
       if (!r.ok) throw new Error(r.error);
-      expect(r.checks.find((c) => c.rule === "tv_off_after_watch")).toMatchObject({ passed: false, unknown: 2 });
+      expect(r.checks.find((c) => c.rule === "tv_off_after_watch")!.moments.map((m) => m.verdict)).toEqual(["unseen", "unseen"]);
       const watching = (db.memoryVersion(r.version)!.memory as FsmMemory).states.find((s) => s.id === "watching_tv")!;
       expect(watching.next.some((e) => e.on === TV_END_ON)).toBe(false);
       db.close();

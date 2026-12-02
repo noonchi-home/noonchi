@@ -62,7 +62,7 @@ describe("기록 DB 쓰기 부하", () => {
         case "/robot/changes": return act.publish("/robot/changes", { state: "idle", since_ms: at, step: null });
         case "/goal/changes": return goal.publish("/goal/changes", { state: "idle", since_ms: at, id: null, action: null, left_ms: null, reason: null, result: null });
         case "/brain/person_changes": return brain.publish("/brain/person_changes", { type: "person", state: "load", name: "부하", source: "world", decision_id: null, since_ms: at });
-        default: return manager.publish("/manager/changes", { owner: "idle", mode: "noonchi", since_ms: at, tasks: [] });
+        default: return manager.publish("/manager/changes", { owner: "idle", since_ms: at, tasks: [] });
       }
     };
 

@@ -197,11 +197,6 @@ export async function startPhone(core: HomeCore): Promise<void> {
     onSay: async (text) => {
       // 관찰 학습 중에는 말 요청 에이전트(가전 도구)를 부르지 않는다: 들은 말은 폰 서버가 관찰 줄로 이미 남겼다
       if (core.ctx.learning()) return { reply: "", pending: [] };
-      // 코치 계획의 사람 단계 중 들은 말(명령의 답이 아님): 관찰 모드가 지금 할 일을 다시 알리거나(told) 답하지 않으면(waited) 말 요청 에이전트를 부르지 않는다.
-      // 이 일과 상관없는 말(passed)이거나 관찰 모드가 바쁘면 지금처럼 말 요청 에이전트로 넘긴다
-      const at = core.tracker?.coachStep() ?? null;
-      const looker = core.looker;
-      if (at && looker && (await looker.heard(at.planId, at.stepId, text, at)) !== "passed") return { reply: "", pending: [] };
       // 대화를 쓰는 동안(끝난 뒤 TALK_QUIET_MS까지) 실행 추적이 끼어들지 않는다(talking)
       core.talk.inflight++;
       syncPhoneClaims(core);

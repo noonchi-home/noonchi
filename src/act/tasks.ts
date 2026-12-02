@@ -23,12 +23,8 @@ export interface TaskSpec {
   carry?: ObjClass;
   /** carry 말고도 집고 내려놓는 종류(물 한 잔 가져다주기: 냉장고 물병을 꺼내 따른 뒤 그 컵을 들고 가 책상에 놓는다). */
   carryAlso?: readonly ObjClass[];
-  /** 코치 행동이 다루는 물건 종류(VLM이 상자로 찾아 World State에 넣는다, src/world/vocab.ts VLM_FIND). */
-  uses?: readonly ObjClass[];
   /** true면 집는 물건이 안 보여도(냉장고 안) 평면도 자리에서 집는 단계를 받는다. */
   carryUnseen?: true;
-  /** 코치 모드에서만 PAM에 보내는 행동(사람이 하는 일을 단계마다 알려 준다. 가전을 조작하지 않는다). */
-  coach?: true;
   /** 이 행동 계획의 단계 수 상한(없으면 8, src/agent/planTools.ts PLAN_LIMITS). */
   maxSteps?: number;
   /** 대상 물건에 손을 대는 행동(치우기·채우기·따르기): 대상이 안 보이면 마지막으로 본 자리로 찾으러 간다(src/act/robot/find.ts).
@@ -42,7 +38,7 @@ export interface TaskSpec {
    *  계획 검사가 그 종류 첫 집기 앞에 컵 안 보기 단계를 넣고(src/agent/planTools.ts), 실행 추적이 위에서 본 내용물로 가른다
    *  (비었음 → 집기, 남음 → 버려도 될지 묻기, 모름 → 그만둠, src/act/robot/steps.ts topStep). 컵 내용물은 습관 FSM에 넣지 않는다(실행 쪽 규칙). */
   topLook?: true;
-  /** 반성·채택 검사로 새 화살표를 배울 수 있는 행동. seed 행동 화살표(묻기 빼고)는 이 칸과 상관없이 사용자가 정한 습관이라 늘 둔다. */
+  /** 밤 반성으로 새 화살표를 배울 수 있는 행동. seed 행동 화살표(묻기 빼고)는 이 칸과 상관없이 사용자가 정한 습관이라 늘 둔다. */
   learn?: true;
 }
 
@@ -75,18 +71,6 @@ export const TASKS: Record<string, TaskSpec> = {
   "컵에 콜라 따라 주기": {
     name: "컵에 콜라 따라 주기", description: "사람이 TV를 보는 중인데 컵이 비어 있으면 사람이 냉장고에서 콜라를 꺼내 와 컵에 따르게 한다.", target: "cup", touch: true, look: ["contents"], want: { contents: "empty" },
     carry: "bottle", carryUnseen: true, allow: FILL,
-  },
-  // 코치 행동: 단계 목록은 에이전트 계획 모드가 만든다. 여기에는 설명과 쓸 수 있는 단계만 둔다(device 없음)
-  "라면 끓이기 알려 주기": {
-    name: "라면 끓이기 알려 주기", coach: true, maxSteps: 14, uses: ["pot", "ramen", "bowl"],
-    description: "사람이 라면을 끓이려 하거나 방법을 물으면 냄비 꺼내기부터 불 끄기까지 사람이 할 일을 단계마다 알려 준다. 클로이드는 가전을 조작하지 않는다.",
-    allow: { kinds: ["go", "pick", "place", "do", "wait", "say"], need: ["do"] },
-  },
-  // 저절로 꺼지는 가전(등록부 selfStop): 켠 뒤 끄기 do 대신 그 가전의 꺼짐을 기다리는 wait를 둔다(src/agent/planTools.ts finish)
-  "전자레인지로 데우기 알려 주기": {
-    name: "전자레인지로 데우기 알려 주기", coach: true, maxSteps: 12, uses: ["bowl"],
-    description: "사람이 전자레인지 앞에서 쓰는 법을 묻거나 막히면 문 열기부터 꺼내기까지 사람이 할 일을 단계마다 천천히 알려 준다. 클로이드는 가전을 조작하지 않는다.",
-    allow: { kinds: ["go", "pick", "place", "do", "wait", "say"], need: ["do", "wait"] },
   },
   // 시나리오 2(침실 1 책상): 끝에 더해 앞 행동의 task_index를 지킨다. 부름은 말 부탁(에이전트 request_task)으로만 시작한다
   "부름에 응하기": {
@@ -133,7 +117,7 @@ export const SPEECH_TASKS: Record<string, TaskSpec> = {
 /** 말 부탁으로 받는 할 일 이름(request_task): 행동 목록 다음에 말로만 받는 할 일. */
 export const REQUEST_NAMES: readonly string[] = [...TASK_NAMES, ...Object.keys(SPEECH_TASKS)];
 
-/** 배우는 행동(TaskSpec.learn): 반성 후보는 이 행동만 받고, 채택 검사를 지난 후보만 로봇 FSM 화살표가 된다. */
+/** 배우는 행동(TaskSpec.learn): 반성 후보는 이 행동만 받고, 반성 뒤 검사를 지난 후보가 로봇 FSM 화살표가 된다(채택 검사 없음). */
 export const LEARNED_ACTIONS: readonly string[] = TASK_NAMES.filter((n) => TASKS[n]!.learn === true);
 /** 배우기 전 떠날 때 하는 행동(seed 묻기 화살표). */
 export const ASK_ACTION = "사용자에게 물어보기";
@@ -144,13 +128,6 @@ export const WATER_ACTION = "물 한 잔 가져다주기";
 /** 공부하는 중으로 묶는 사람 하는 일(책상에서 노트북·책, World State activity 값). */
 export const STUDY_ACTIVITIES: readonly string[] = ["using_laptop", "reading"];
 
-/** 그 행동이 어느 모드로 하는 행동인가: 코치 행동(TaskSpec.coach)이면 coach, 그 밖의 목록 행동이면 noonchi, 대기(null)·목록 밖이면 null.
- *  판단 기록 assist와 대시보드 메시지 상자 머리(「코치 모드」·「눈치 모드」)의 기준은 이 하나다. */
-export function modeOf(action: string | null): "noonchi" | "coach" | null {
-  const t = taskOf(action);
-  return t ? (t.coach ? "coach" : "noonchi") : null;
-}
-
 /** 메시지 상자 문장: 행동마다 허락형(src/brain/thought.ts 「<조건> <허락> 된다고 하셨어요」)과 클로이드가 직접 하는 말(src/act/labels.ts SAY_TEXT.decided
  *  「컵을 치울게요.」). 표에 없는 행동은 「<행동>을 해도」·「<행동>을 할게요」. 행동 목록에 없는 일은 문장에 나오지 않는다. */
 export const TASK_SAY: Readonly<Record<string, { may: string; will: string }>> = {
@@ -160,8 +137,6 @@ export const TASK_SAY: Readonly<Record<string, { may: string; will: string }>> =
   "에어컨 켜기": { may: "에어컨을 켜도", will: "에어컨을 켤게요" },
   "컵에 물 채워 주기": { may: "물을 채워 드려도", will: "컵에 물을 채울게요" },
   "컵에 콜라 따라 주기": { may: "콜라를 따라 드려도", will: "컵에 콜라를 따를게요" },
-  "라면 끓이기 알려 주기": { may: "알려 드려도", will: "라면 끓이는 법을 알려 드릴게요" },
-  "전자레인지로 데우기 알려 주기": { may: "알려 드려도", will: "전자레인지 쓰는 법을 알려 드릴게요" },
   "부름에 응하기": { may: "가 봐도", will: "네, 갈게요" },
   "물 한 잔 가져다주기": { may: "물을 가져다드려도", will: "물 한 잔 가져다드릴게요" },
   "맥주 가져다주기": { may: "맥주를 가져다드려도", will: "맥주를 가져다드릴게요" },
@@ -173,15 +148,6 @@ export const TASK_SAY: Readonly<Record<string, { may: string; will: string }>> =
 export function touchTarget(action: string | null): ObjClass | null {
   const t = taskOf(action);
   return t?.touch ? t.target ?? null : null;
-}
-
-/** 코치 모드에서도 PAM에 보내는 눈치 행동. */
-const COACH_ALSO: readonly string[] = ["사용자에게 물어보기"];
-
-/** 모드의 행동 목록(순서가 task_index, 행동 목록 순서 그대로). noonchi: 코치가 아닌 행동, coach: 코치 행동과 「사용자에게 물어보기」.
- *  PAM에 보내는 목록은 지금 모드와 들은 말로 정한다(src/act/mode.ts pamTasks). */
-export function tasksFor(mode: "noonchi" | "coach"): string[] {
-  return TASK_NAMES.filter((n) => (mode === "coach" ? TASKS[n]!.coach || COACH_ALSO.includes(n) : !TASKS[n]!.coach));
 }
 
 /** 행동 이름 → 행동(행동 목록과 말로만 받는 할 일). 둘 다 밖이면 null. */

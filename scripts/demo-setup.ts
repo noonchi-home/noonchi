@@ -12,7 +12,6 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, writ
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import dotenv from "dotenv";
-import { LessonStore, lessonsPath } from "../src/act/lessons.js";
 import { ApprovalStore, approvalsPath } from "../src/agent/approval.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { learnedEdges, type EdgeLine } from "../src/brain/history/habits.js";
@@ -23,7 +22,6 @@ import { DEFAULT_TWIN_DIR, resolveTwinStudioDir } from "../src/layout/twin-files
 import { ServerLockError, acquireServerLock, restoreNeeded, restoreNeededPath, serverLockPath, type HeldServerLock } from "../src/server/lock.js";
 import { resolveHome } from "../src/layout/homes.js";
 import { loadScene } from "../src/layout/scene.js";
-import { TASKS } from "../src/act/tasks.js";
 import { describeStart, parseStartPose, startPosePath, type DescribeObject } from "../src/phone/sync/start.js";
 import { DEMO_STARTS, startFor, type DemoScene } from "./demo-start.js";
 import { saveLearned } from "./learned-memory.js";
@@ -31,15 +29,8 @@ import { SKIPPED_FOLDER, seedWaterHabit } from "./water-habit.js";
 import { seedHistory } from "./seed-history.js";
 
 export const DEMO_HOME = "mokryeon_180b";
-const RAMEN = "라면 끓이기 알려 주기";
 /** 시연 폴더에 미리 넣는 첫 승인(처음 하는 일 질문을 건너뛴다). */
-export const DEMO_APPROVALS = ["컵 치우기", "컵에 물 채워 주기", "에어컨 켜기", RAMEN, "전자레인지로 데우기 알려 주기"];
-/** 라면 수업 기록 한 판: 사람 단계(서버 글 이름)마다 혼자 해냈는가. 이동과 냄비 꺼내기는 혼자 해냈다. */
-const RAMEN_RUN = [
-  { label: "수납장으로 가기", alone: true }, { label: "냄비 꺼내기", alone: true }, { label: "싱크대로 가기", alone: true }, { label: "물 받기", alone: false },
-  { label: "인덕션으로 가기", alone: true }, { label: "냄비 올리기", alone: false }, { label: "인덕션 켜기", alone: false }, { label: "면과 스프 넣기", alone: false },
-  { label: "인덕션 끄기", alone: false },
-];
+export const DEMO_APPROVALS = ["컵 치우기", "컵에 물 채워 주기", "에어컨 켜기"];
 /** 말없이 에어컨을 켜는 화살표인가: 자리에 없음 → TV 보는 중 진입 화살표의 에어컨 켜기(배운 것). 덥다·부채질 화살표(정한 습관)는 아니다. */
 export const silentAircon = (r: EdgeLine) => r.action === "에어컨 켜기" && r.from === "away" && r.to === "watching_tv";
 
@@ -221,8 +212,6 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
       const at = () => new Date(now()).toISOString();
       const approvals = new ApprovalStore(approvalsPath(dir, DEMO_HOME), at);
       for (const name of DEMO_APPROVALS) approvals.answer(`task:${name}`, "approve");
-      const lessons = new LessonStore(lessonsPath(dir, DEMO_HOME));
-      for (let i = 0; i < 2; i++) lessons.record(RAMEN, RAMEN_RUN, at());
       writeStart(dir, twinDir, cmd === "day1" ? "cup" : "tv");
       const db = HistoryDb.open(dbPath, tz);
       try {
@@ -284,9 +273,8 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
         scratch.close();
       }
       const before = (db.memoryFor(today)?.memory as FsmMemory | undefined) ?? CUP_FSM_MEMORY;
-      const keep = (rs: EdgeLine[]) => rs.filter((x) => !TASKS[x.action]?.coach);
-      const learned = keep(learnedEdges(before, memory));
-      const active = keep(learnedEdges(CUP_FSM_MEMORY, memory));
+      const learned = learnedEdges(before, memory);
+      const active = learnedEdges(CUP_FSM_MEMORY, memory);
       const version = db.saveMemory({ kind: "fsm", memory, day: yesterday, appliesDay: today, source: "synthetic" });
       db.add("reflection", now(), REFLECT_TEXT.done(version, today), { data: { day: yesterday, ok: true, version, applies_day: today, synthetic: true, learned, active, dropped: [] } });
       log(`합성 판본 ${version}판을 ${today}부터 쓰게 넣었어요. 영상 자막: 합성 기록으로 만든 습관`);
@@ -313,9 +301,8 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
         const version = saveLearned(db, today);
         db.cupAnswers.seedDemo(DEMO_HOME);
         const memory = db.memoryVersion(version)!.memory as FsmMemory;
-        const keep = (rs: EdgeLine[]) => rs.filter((x) => !TASKS[x.action]?.coach);
         db.add("reflection", now(), REFLECT_TEXT.done(version, today), {
-          data: { day: addDays(today, -1), ok: true, version, applies_day: today, synthetic: true, learned: keep(learnedEdges(before, memory)), active: keep(learnedEdges(CUP_FSM_MEMORY, memory)), dropped: [] },
+          data: { day: addDays(today, -1), ok: true, version, applies_day: today, synthetic: true, learned: learnedEdges(before, memory), active: learnedEdges(CUP_FSM_MEMORY, memory), dropped: [] },
         });
         log(`배운 뒤 기억 ${version}판을 ${today}부터 쓰게 넣었어요`);
       } finally {
