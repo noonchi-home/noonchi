@@ -14,13 +14,27 @@ export const WORDS = {
     /** 사용자 FSM(src/brain/userfsm) 화면 이름: 상태는 「활동 + 중·끝」(drinking ongoing → 음수 중), 근거 관계의 생김·없어짐.
      *  카메라 Trigger 이름은 Trigger 정의 표(src/brain/keyword/triggers.ts label)에, 그 밖의 Trigger(말·가전·타이머) 이름은 여기에 둔다. */
     userFsm: {
-      activity: { drinking: "음수", eating: "식사", cooking: "요리", washing_dishes: "설거지", watching_tv: "TV 시청", using_phone: "휴대폰 사용",
-        using_laptop: "노트북 사용", reading: "독서", grooming: "몸단장", resting: "휴식" } as Record<string, string>,
-      doing: "중", done: "끝",
+      /** 사용자 FSM 상태 이름(src/brain/keyword/lists.ts STATES) → 화면 이름. 처음 상태 idle은 「대기」(idle). */
+      states: {
+        "drinking ongoing": "음수 중", "drinking done": "음수 끝", "eating ongoing": "식사 중", "eating done": "식사 끝",
+        "cooking ongoing": "요리 중", "cooking done": "요리 끝", "washing_dishes ongoing": "설거지 중", "washing_dishes done": "설거지 끝",
+        "watching_tv ongoing": "TV 시청 중", "watching_tv done": "TV 시청 끝", "using_phone ongoing": "휴대폰 사용 중", "using_phone done": "휴대폰 사용 끝",
+        "using_laptop ongoing": "노트북 사용 중", "using_laptop done": "노트북 사용 끝", "reading ongoing": "독서 중", "reading done": "독서 끝",
+        "grooming ongoing": "몸단장 중", "grooming done": "몸단장 끝", "resting ongoing": "휴식 중", "resting done": "휴식 끝",
+      } as Record<string, string>,
       triggers: { Timeout: "타이머 끝남", "said it is hot": "덥다고 말함", "asked for water": "물을 부탁함", "asked for beer": "맥주를 부탁함",
         "called the robot": "로봇을 부름", "other request": "다른 부탁", "tv on": "TV 켜짐", "tv off": "TV 꺼짐", "fridge opened": "냉장고 열림",
         "fridge closed": "냉장고 닫힘", "light on": "조명 켜짐", "light off": "조명 꺼짐", "aircon on": "에어컨 켜짐", "aircon off": "에어컨 꺼짐" } as Record<string, string>,
       change: { start: "시작", end: "끝" },
+      timer: (sec: number) => `타이머 ${sec}초`,
+      /** 현재 판단 카드: 행동 전 기다림, 타이머 동안 기다림, 행동마다 할 말·하는 중·마친 말(실행 모듈이 멈추면 그 까닭 글). */
+      wait: "다음 변화를 기다릴게요.",
+      waitTimer: (sec: number) => `${sec}초 기다릴게요.`,
+      say: {
+        "clear cup": { intent: "컵을 치울게요.", doing: "컵을 치우고 있어요.", done: "컵을 다 치웠어요." },
+        "turn off tv": { intent: "TV를 끌게요.", doing: "TV를 끄고 있어요.", done: "TV를 껐어요." },
+      } as Record<string, { intent: string; doing: string; done: string }>,
+      tvOffSeen: "TV가 꺼진 걸 확인했어요.",
     },
     sameStamp: "기록상 0초",
     speaker: "눈치",

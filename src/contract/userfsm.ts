@@ -28,6 +28,8 @@ export interface UserFsmJudgment {
   happened: UserFsmEvent[];
   /** 판단 뒤 사용자 FSM 상태. */
   state: string;
+  /** 판단 뒤 세는 중인 타이머가 끝날 시각(ms). 타이머가 없으면 뺀다. */
+  timer_end_ms?: number;
 }
 
 /** 녹화 한 자리에서 받은 판단 LLM 답. key는 녹화 자리와 지시문으로 만든다(src/brain/userfsm/recorded.ts judgmentKey). */

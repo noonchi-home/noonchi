@@ -172,9 +172,11 @@ function captured(id:number, seq:number, observedMs:number, receivedMs:number, o
 it("keeps seat occupancy in the observations and shows only the person's activity in the state card", async () => {
   const entries = [observed(1, 1000, 1000, "viewing_area_empty"), observed(2, 2000, 2000, "tv_off")];
   const returned = observed(3, 3000, 3000, "viewer_present");
-  // 사용자 상태 카드는 사용자 FSM 판단 노드의 판단(/userfsm/happened)을 따른다
+  // 사용자 상태 카드와 현재 판단 카드는 사용자 FSM 판단 노드의 판단(/userfsm/happened)을 따른다(02: 자리 떠남 → TV 끄기)
   const judged: StoredNodeDelivery = { id:5, event:"node_delivery", session:"resident", seq:1, from:"userfsm", to:"recorder", topic:"/userfsm/happened",
-    issued_ms:2100, received_ms:2101, message:"none", observed_ms:2000, userfsm:{ trigger:"none", happened:[], state:"watching_tv done" } };
+    issued_ms:2100, received_ms:2101, message:"left seat", observed_ms:2000, userfsm:{ trigger:"left seat", happened:[
+      { t:2000, kind:"move", trigger:"left seat", from:"watching_tv ongoing", to:"watching_tv done" }, { t:2000, kind:"action", trigger:"left seat", action:"turn off tv" }],
+      state:"watching_tv done" } };
   vi.stubGlobal("fetch", vi.fn(async (url: string) =>
     new Response(JSON.stringify(url.includes("/bus?") ? { events: [judged] } :
       { ...current, runtime:{...current.runtime,current:"watch_ended"}, seq: entries.at(-1)!.seq, entries }))));

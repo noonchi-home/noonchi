@@ -139,9 +139,10 @@ export class UserFsmJudge {
     try { picked = await this.picker.pick(job.text, job.at, this.runner.state, fsm); } finally { this.photoMs = null; }
     const happened = this.runner.camera(picked.result);
     const evidence = picked.result.trigger !== "none" ? evidenceOf(picked.result) : undefined;
+    const timerEnd = this.runner.timerEnd();
     this.o.publish({
       observed_ms: job.at, trigger: picked.result.trigger, ...(evidence ? { evidence } : {}), ...(picked.result.state ? { said: picked.result.state } : {}),
-      rejected: picked.rejected, happened, state: this.runner.state,
+      rejected: picked.rejected, happened, state: this.runner.state, ...(timerEnd !== null ? { timer_end_ms: timerEnd } : {}),
     });
   }
 }
