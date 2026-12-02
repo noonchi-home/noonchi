@@ -1,8 +1,6 @@
 // 하루 마치기·밤 반성 화면 글. 사용자 할 일과 지금 상태만 쓴다. 「PAM」을 쓰지 않는다(우리 부품 이름은 FSM 판단 · 밤 반성 · 채택 검사).
 import { FSM_STATE_SHORT } from "../../../src/world/labels.ts";
 
-/** 우연일 확률 글: 유효숫자 둘, 0.0001 아래는 「0.0001 미만」. */
-export const pText = (p: number): string => (p < 0.0001 ? "0.0001 미만" : String(Number(p.toPrecision(2))));
 const pct = (x: number) => Math.round(x * 100);
 
 export const RW = {
@@ -33,11 +31,10 @@ export const RW = {
   followCount: (k: number, n: number) => `뒤따름 ${k} / ${n}`,
   unseenCount: (n: number) => `못 봄 ${n}`,
   // 사용자가 정한 글 그대로(화면 글 검사 예외 표 scripts/lint-ui-copy.ts COPY_EXCEPTIONS에 있다)
-  checkLine: (rate: number, rateMin: number, p: number, alpha: number, passed: boolean) =>
-    `${pct(rate)}% (${pct(rateMin)}% 이상) · 우연일 확률 ${pText(p)} (${alpha} 미만) · ${passed ? "통과" : "통과 못 함"}`,
-  chance: (p: number) => `우연일 확률 ${pText(p)}`,
+  checkLine: (rate: number, rateMin: number, n: number, seenMin: number, passed: boolean) =>
+    `${pct(rate)}% (${pct(rateMin)}% 이상) · 관찰 ${n}번 (${seenMin}번 이상) · ${passed ? "통과" : "통과 못 함"}`,
   from: (md: string) => `${md}부터`,
-  dropReason: { habit: "습관 거르기", chance: "우연", too_few: "횟수 적음", coach: "코치 행동", unchanged: "바뀐 것 없음", settings: "사용자가 정한 습관" },
+  dropReason: { habit: "습관 거르기", too_few: "횟수 적음", coach: "코치 행동", unchanged: "바뀐 것 없음", settings: "사용자가 정한 습관" },
   // 트윈 이름표
   tagChunk: (from: string, to: string, state: string) => `${from}~${to} · ${state}`,
   tagChunkTime: (from: string, to: string) => `${from}~${to}`,

@@ -1,16 +1,16 @@
 // 반성 하나 읽기(GET /api/reflection/:day): 밤 반성 화면이 단계마다 쓰는 자료. 읽기만 한다.
-// 채택 검사 숫자(n·k·비율·p_value)와 기준(RATE_MIN·ALPHA)은 싣는다. p0·base_rate, 모델이 쓴 글(덩어리 text, 후보 사건 on·when, 거절 까닭, 기록 줄 글, 새 상태 설명)은 싣지 않는다.
+// 채택 검사 숫자(n·k·비율·통과)와 기준(RATE_MIN·SEEN_MIN)은 싣는다. 예전 기록의 검정 칸(p0·base_rate·p_value), 모델이 쓴 글(덩어리 text, 후보 사건 on·when, 거절 까닭, 기록 줄 글, 새 상태 설명)은 싣지 않는다.
 import type { CheckMoment, DropReason, FsmGraphData, HabitRuleId, ReflectionCheck, ReflectionDetail } from "../../contract/reflection.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../decision.js";
-import { ALPHA, FOLLOW_SECONDS, RATE_MIN } from "../pam/adopt.js";
+import { FOLLOW_SECONDS, RATE_MIN, SEEN_MIN } from "../pam/adopt.js";
 import type { HistoryDb } from "./db.js";
 
-type SavedCheck = { state: string; to?: string; action: string; n: number; k: number; unknown: number; rate: number; p_value: number; passed: boolean; moments?: CheckMoment[]; rule?: HabitRuleId };
+type SavedCheck = { state: string; to?: string; action: string; n: number; k: number; unknown: number; rate: number; passed: boolean; moments?: CheckMoment[]; rule?: HabitRuleId };
 type Saved = {
   ok?: boolean; applies_day?: string | null; rejected?: string | null;
   chunks?: ReflectionDetail["chunks"]; did?: ReflectionDetail["did"];
   learned?: { from: string; to: string; on: string; when: string | null; action: string }[];
-  dropped?: { from: string; to: string; action: string; reason: DropReason; seen?: number; fired?: number; p?: number }[];
+  dropped?: { from: string; to: string; action: string; reason: DropReason; seen?: number; fired?: number }[];
   checks?: SavedCheck[];
 };
 
@@ -42,7 +42,7 @@ export function reflectionDetail(db: HistoryDb, day: string): ReflectionDetail {
   const old = (e: { from: string; on: string; when: string | null }) =>
     memory.states.find((s) => s.id === e.from)?.next.find((x) => x.on === e.on && (x.when ?? null) === e.when) ?? null;
   const checks: ReflectionCheck[] = grouped(data.checks ?? []).map((c) => ({
-    state: c.state, to: c.to ?? null, action: c.action, n: c.n, k: c.k, unknown: c.unknown, rate: c.rate, p_value: c.p_value, passed: c.passed, moments: c.moments ?? [],
+    state: c.state, to: c.to ?? null, action: c.action, n: c.n, k: c.k, unknown: c.unknown, rate: c.rate, passed: c.passed, moments: c.moments ?? [],
     ...(c.rule ? { rule: c.rule } : {}), today: (c.moments ?? []).some((m) => m.day === day),
   }));
   const dropped = [...new Map((data.dropped ?? []).map((x) => [JSON.stringify([x.from, x.to, x.action, x.reason]), x])).values()];
@@ -58,10 +58,10 @@ export function reflectionDetail(db: HistoryDb, day: string): ReflectionDetail {
     chunks: (data.chunks ?? []).map(({ start, end, state, room }) => ({ start, end, state, room })),
     did: (data.did ?? []).map(({ action, at, via }) => ({ action, at, via })),
     candidates: checks.map(({ state, to, action }) => ({ state, to, action })),
-    dropped: dropped.map(({ from, to, action, reason, seen, fired, p }) => ({ from, to, action, reason, seen: seen ?? null, fired: fired ?? null, p: p ?? null })),
+    dropped: dropped.map(({ from, to, action, reason, seen, fired }) => ({ from, to, action, reason, seen: seen ?? null, fired: fired ?? null })),
     checks,
     learned: (data.learned ?? []).map((e) => { const was = old(e); return { from: e.from, to: e.to, action: e.action, was: was?.action ?? null, was_to: was?.to ?? null }; }),
     skipped_to: db.skips().find((s) => s.from === day)?.to ?? null,
-    window_s: FOLLOW_SECONDS, rate_min: RATE_MIN, alpha: ALPHA,
+    window_s: FOLLOW_SECONDS, rate_min: RATE_MIN, seen_min: SEEN_MIN,
   };
 }

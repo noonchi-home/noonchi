@@ -1,9 +1,9 @@
 // 반성 후보의 채택 검사(src/brain/pam/adopt.ts): 석준 님 ai 저장소 pam/trigger_check.py(origin/main 48d56a1)와 tests/test_trigger_check.py의 경우를 그대로 옮겨 같은 답인지 본다.
-// 시각은 자정부터 초. 채택(c → a) ⇔ k/n ≥ 0.75 이고 단측 이항검정 P(X ≥ k; n, p0) < 0.001, p0 = max(다른 때 비율, 0.01).
+// 시각은 자정부터 초. 채택(c → a) ⇔ k/n ≥ 0.75 이고 본 횟수 n ≥ 2(한 번 우연은 습관이 아니다).
 // 로봇 FSM 만들기는 석준 님 predictor_fsm을 사람 상태 FSM 화살표로 옮긴 것이다(통과 후보마다 화살표 하나, 같은 트리거의 묻기 자리를 바꿈).
 import { describe, expect, it } from "vitest";
 import { CUP_FSM_MEMORY, validateMemory, type FsmMemory } from "../src/brain/decision.js";
-import { adoptKey, adoptedFsm, binomialTail, candidateFsmOf, checkCandidate, type CheckDay } from "../src/brain/pam/adopt.js";
+import { adoptKey, adoptedFsm, candidateFsmOf, checkCandidate, RATE_MIN, SEEN_MIN, type CheckDay } from "../src/brain/pam/adopt.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 
 const t = (s: string) => { const [h, m, x] = s.split(":").map(Number); return h! * 3600 + m! * 60 + x!; };
@@ -14,16 +14,12 @@ const MISSED = day(["07:10:00"], []);
 const close = (a: number, b: number, rel = 1e-6) => expect(Math.abs(a - b) <= rel * Math.max(Math.abs(a), Math.abs(b))).toBe(true);
 
 describe("채택 검사(석준 님 trigger_check 그대로)", () => {
-  it("이항 꼬리 확률", () => {
-    for (const [[k, n, p], want] of [[[2, 2, 0.01], 1e-4], [[6, 7, 0.01], 6.94e-12], [[4, 5, 0.2], 0.00672], [[9, 10, 0.8], 0.3758096384], [[0, 3, 0.5], 1.0]] as const) close(binomialTail(k, n, p), want);
+  it("기준은 따라온 비율 75% 이상과 본 횟수 2번 이상 둘뿐이다", () => {
+    expect([RATE_MIN, SEEN_MIN]).toEqual([0.75, 2]);
   });
-  it("따라온 이틀은 바닥값으로 통과, 하루는 모자람", () => {
-    const two = checkCandidate([FOLLOWED, FOLLOWED]);
-    expect([two.n, two.k, two.unknown, two.base_rate, two.p0, two.passed]).toEqual([2, 2, 0, 0, 0.01, true]);
-    close(two.p_value, 1e-4, 1e-9);
-    const one = checkCandidate([FOLLOWED]);
-    expect([one.rate, one.passed]).toEqual([1, false]);
-    close(one.p_value, 0.01, 1e-9);
+  it("따라온 이틀은 통과, 하루는 비율이 100%여도 모자람. 결과는 n·k·못 봄·비율·통과뿐이다", () => {
+    expect(checkCandidate([FOLLOWED, FOLLOWED])).toEqual({ n: 2, k: 2, unknown: 0, rate: 1, passed: true });
+    expect(checkCandidate([FOLLOWED])).toEqual({ n: 1, k: 1, unknown: 0, rate: 1, passed: false });
   });
   it("5분은 세고 2초 뒤는 안 센다, 후보 앞 행동은 안 센다", () => {
     expect(checkCandidate([day(["07:10:00"], ["07:15:00"])]).k).toBe(1);
@@ -35,23 +31,18 @@ describe("채택 검사(석준 님 trigger_check 그대로)", () => {
     const seen = day(["12:30:00"], ["12:32:00"], [["12:32:06", "17:00:00"]], "12:00:00", "17:00:00");
     expect(checkCandidate([gone, seen])).toMatchObject({ n: 1, k: 1, unknown: 1 });
   });
-  it("다른 때 비율은 다른 칸에서, 안 보인 칸은 뺀다", () => {
-    const r = checkCandidate([day(["07:00:00"], ["07:03:00", "07:21:00", "07:41:00"])]);
-    expect([r.n, r.k, r.passed]).toEqual([1, 1, false]);
-    close(r.base_rate, 0.2); close(r.p0, 0.2); close(r.p_value, 0.2);
-    close(checkCandidate([day(["07:00:00"], ["07:03:00", "07:12:00"], [["07:30:00", "08:00:00"]])]).base_rate, 0.25);
-  });
   it("75%는 통과, 2/3는 아님", () => {
     const four = checkCandidate([FOLLOWED, FOLLOWED, FOLLOWED, MISSED]);
     expect([four.rate, four.passed]).toEqual([0.75, true]);
     const three = checkCandidate([FOLLOWED, FOLLOWED, MISSED]);
     close(three.rate, 2 / 3); expect(three.passed).toBe(false);
   });
-  it("잦은 행동은 일곱째 밤에야 통과", () => {
-    const week = [1, 2, 3, 4, 5, 6, 7].map((n) => day(["07:00:00"], [...(n === 3 ? [] : ["07:03:00"]), "07:21:00", "07:41:00"]));
-    const n6 = checkCandidate(week.slice(0, 6)), n7 = checkCandidate(week);
-    close(n6.p_value, 0.0016); expect(n6.passed).toBe(false);
-    close(n7.p_value, 0.0003712); expect(n7.passed).toBe(true);
+  it("다른 때에도 잦은 행동도 따라온 비율과 본 횟수로만 정한다: 둘째 밤 통과, 놓친 셋째 밤에 탈락, 넷째 밤 다시 통과", () => {
+    const week = [1, 2, 3, 4].map((n) => day(["07:00:00"], [...(n === 3 ? [] : ["07:03:00"]), "07:21:00", "07:41:00"]));
+    expect(checkCandidate(week.slice(0, 1))).toMatchObject({ n: 1, k: 1, passed: false });
+    expect(checkCandidate(week.slice(0, 2))).toMatchObject({ n: 2, k: 2, passed: true });
+    expect(checkCandidate(week.slice(0, 3))).toMatchObject({ n: 3, k: 2, passed: false });
+    expect(checkCandidate(week)).toMatchObject({ n: 4, k: 3, rate: 0.75, passed: true });
   });
   it("행동 앞 마지막 후보만 공로, 저마다 행동이 따라오면 모두 셈, 본 되풀이는 앞 것을 안 따라온 것으로 끝낸다", () => {
     expect(checkCandidate([day(["07:10:00", "07:11:00", "07:12:00"], ["07:14:00"])])).toMatchObject({ n: 3, k: 1, passed: false });
@@ -70,7 +61,6 @@ describe("채택 검사(석준 님 trigger_check 그대로)", () => {
     expect(checkCandidate([late]).k).toBe(1);
     expect(checkCandidate([late], 60).k).toBe(0);
     expect(checkCandidate([day(["07:10:00"], ["07:10:59"])], 60).k).toBe(1);
-    close(checkCandidate([day(["07:00:00"], ["07:00:30", "07:05:10"], [], "07:00:00", "07:10:00")], 60).base_rate, 1 / 8);
     expect(checkCandidate([day([], ["07:13:00"])])).toMatchObject({ n: 0, passed: false });
     expect(() => checkCandidate([FOLLOWED], 0)).toThrow(/positive whole number/);
   });

@@ -16,8 +16,10 @@ export function publicReflection(e: Reflection): Reflection {
     ...(e.usage ? { usage: e.usage } : {}),
     ...(e.learned ? { learned: e.learned.map(edge) } : {}),
     ...(e.active ? { active: e.active.map(edge) } : {}),
-    ...(e.dropped ? { dropped: e.dropped.map(({ from, to, action, kept, reason, seen, fired, p }) => ({ from, to, action, kept, reason,
-      ...(seen !== undefined ? { seen } : {}), ...(fired !== undefined ? { fired } : {}), ...(p !== undefined ? { p } : {}) })) } : {}),
-    ...(e.checks ? { checks: e.checks.map(({ on: _on, when: _when, ...c }) => c) } : {}),
+    ...(e.dropped ? { dropped: e.dropped.map(({ from, to, action, kept, reason, seen, fired }) => ({ from, to, action, kept, reason,
+      ...(seen !== undefined ? { seen } : {}), ...(fired !== undefined ? { fired } : {}) })) } : {}),
+    // 칸을 골라 싣는다: 모델 글(on·when)과 예전 기록에 남은 검정 칸은 나가지 않는다
+    ...(e.checks ? { checks: e.checks.map(({ state, action, n, k, unknown, rate, passed, to, moments }) =>
+      ({ state, action, n, k, unknown, rate, passed, ...(to !== undefined ? { to } : {}), ...(moments ? { moments } : {}) })) } : {}),
   };
 }

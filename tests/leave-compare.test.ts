@@ -28,7 +28,7 @@ function seed(db: HistoryDb) {
   cup(db, "2026-11-30", "10:00:00", "cup_left");
   decide(db, "2026-11-30", "10:00:02", "대기", { fsm: { from: "drinking", to: "away", on: CUP_LEAVE_ON, action: null, next_index: 0, learned: true }, action: null, memory_version: v2 });
   cup(db, "2026-11-30", "10:02:00", "reused");
-  db.add("reflection", at("2026-11-29", "23:00:00"), "반성", { data: { day: "2026-11-29", ok: true, checks: [{ state: "drinking", to: "*", action: "컵 치우기", rule: "cup_leave_clear", n: 4, k: 2, unknown: 1, rate: 0.5, p_value: 0.0006, passed: false,
+  db.add("reflection", at("2026-11-29", "23:00:00"), "반성", { data: { day: "2026-11-29", ok: true, checks: [{ state: "drinking", to: "*", action: "컵 치우기", rule: "cup_leave_clear", n: 4, k: 2, unknown: 1, rate: 0.5, passed: false,
     moments: [{ day: "2026-11-28", at: "09:00:00", verdict: "followed", action_at: "09:00:40", via: "person", outcome: "put_away" },
       { day: "2026-11-29", at: "10:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "missed" }, { day: "2026-11-29", at: "11:00:00", verdict: "not_followed", action_at: null, via: null, outcome: "reused" }] }] } });
   return { v1, v2 };

@@ -216,14 +216,16 @@ describe("하루 마치기 차례", () => {
 describe("대시보드로 나가는 반성 사건", () => {
   it("화살표 사건·조건, 뺀 후보 조건, 거절 까닭, 실패 까닭이 든 글을 뺀다. 숫자와 상태·행동 id는 남긴다", () => {
     const edge = { from: "drinking", to: "away", on: "모델 사건", when: "모델 조건", action: "컵 치우기" };
+    // 예전 기록에 남은 검정 칸은 대시보드로 보내지 않는다
+    const oldCheckFields = { base_rate: 0, p0: 0.01, p_value: 0.0001 };
     const done = publicReflection({
       type: "reflection", at_ms: 1, day: "2026-11-27", ok: true, version: 3, applies_day: "2026-11-28", text: REFLECT_TEXT.done(3, "2026-11-28"),
       learned: [edge], active: [edge], rejected: null,
       dropped: [{ from: "cooking", to: "cooking", on: "모델 사건", action: "라면 끓이기 알려 주기", kept: false, reason: "coach", conditions: ["모델 조건"] }],
-      checks: [{ state: "drinking", action: "컵 치우기", on: "모델 사건", when: "모델 조건", n: 2, k: 2, unknown: 0, rate: 1, base_rate: 0, p0: 0.01, p_value: 0.0001, passed: true }],
+      checks: [{ ...oldCheckFields, state: "drinking", action: "컵 치우기", on: "모델 사건", when: "모델 조건", n: 2, k: 2, unknown: 0, rate: 1, passed: true }],
     });
-    expect(JSON.stringify(done)).not.toMatch(/모델/);
-    expect(done).toMatchObject({ ok: true, version: 3, text: REFLECT_TEXT.done(3, "2026-11-28"), learned: [{ from: "drinking", to: "away", action: "컵 치우기" }], checks: [{ n: 2, k: 2, p_value: 0.0001, passed: true }] });
+    expect(JSON.stringify(done)).not.toMatch(/모델|p_value|base_rate|p0/);
+    expect(done).toMatchObject({ ok: true, version: 3, text: REFLECT_TEXT.done(3, "2026-11-28"), learned: [{ from: "drinking", to: "away", action: "컵 치우기" }], checks: [{ n: 2, k: 2, passed: true }] });
     const rejected = publicReflection({ type: "reflection", at_ms: 1, day: "2026-11-27", ok: false, version: null, applies_day: null, text: REFLECT_TEXT.rejected("모델 까닭"), rejected: "모델 까닭" });
     expect(rejected.text).toBe(REFLECT_TEXT.notUsed);
     expect(JSON.stringify(rejected)).not.toMatch(/모델/);

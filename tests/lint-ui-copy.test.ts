@@ -106,11 +106,11 @@ describe("web/·ui/src·폰 입구 전체", () => {
   });
 
   it("예외 표의 글은 그 파일에서만 지나고, 기한이 지나면 문제다", () => {
-    expect(lintUiCopy([uiDir]).filter((p) => p.text.includes("우연일 확률"))).toEqual([]);
+    expect(lintUiCopy([uiDir]).filter((p) => p.text.includes("번 이상"))).toEqual([]);
     expect(lintUiCopy([uiDir], "2027-03-01").some((p) => p.rule === "예외 기한 지남")).toBe(true);
     const dir = mkdtempSync(join(tmpdir(), "copy-ex-"));
     try {
-      writeFileSync(join(dir, "other.ts"), "export const x = (a: number) => `${a}% (${a}% 이상) · 우연일 확률 ${a} (${a} 미만) · ${a}`;\n");
+      writeFileSync(join(dir, "other.ts"), "export const x = (a: number) => `${a}% (${a}% 이상) · 관찰 ${a}번 (${a}번 이상) · ${a}`;\n");
       expect(lintUiCopy([dir]).some((p) => p.rule === "괄호 설명")).toBe(true);
     } finally { rmSync(dir, { recursive: true }); }
   });

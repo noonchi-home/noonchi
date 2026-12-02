@@ -18,7 +18,7 @@ it("rejects a plan that takes beer to a surface outside the verified viewer room
   try {
     // This unit test starts with a previously learned rule for the exact home.
     db.saveNight({ day: "2026-11-20", appliesDay: "2026-11-21", robot: {}, candidates: {},
-      beerRules: [{ action, trigger: "tv_on", home: "home", user: "resident", device: "tv", weekday: 6, hour: 18, seen: 4, matched: 4, baseline: 0.125, p: 0.000244140625 }],
+      beerRules: [{ action, trigger: "tv_on", home: "home", user: "resident", device: "tv", weekday: 6, hour: 18, seen: 4, matched: 4 }],
       reflection: version => ({ atMs: start - 30000, text: "night", data: { version } }) });
     const core = { nowMs: () => now, epoch: { boot: "b", home: "home#1" }, twin: { home: { id: "home" } },
       out: {}, ctx: { history: { db } }, signals: { list: () => [{ id: "tv", kind: "tv", room: "living" }], get: () => tv },
