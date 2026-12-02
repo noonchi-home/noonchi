@@ -24,3 +24,18 @@ it("/perception/scene 전달 기록에 그 장면 답의 관계(종류 낱말)�
     .toMatchObject({ scene_kind: "closer_scene", relations });
   expect(deliver({ kind: "missing", frame_id: "f3", observed_ms: 47, missing: "timeout" })[0]).not.toHaveProperty("relations");
 });
+
+it("/userfsm/happened 전달 기록: 받은 판단에 고른 Trigger·근거·FSM이 한 일·판단 뒤 상태와 사진의 녹화 자리를 싣는다", () => {
+  const judgment = { observed_ms: 40, trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, rejected: [],
+    happened: [{ t: 40, kind: "timer_start", trigger: "left seat" }], state: "drinking ongoing" };
+  const written: NodeDelivery[] = [];
+  const raw = { publish: () => {}, subscribe: () => () => {}, close: async () => {} } as unknown as Bus;
+  const bus = sessionBus(raw, epoch, { session: "s", cursor: 1 }, () => 100, e => written.push(e), (at) => ({ ref: "sha256:clip", offsetMs: at - 10 }));
+  const header = { home: epoch.home, boot: epoch.boot, node: "userfsm", inst: "i", seq: 1, stamp: 50 };
+  for (const to of ["recorder", "act"] as const) bus.didReceive!({ topic: "/userfsm/happened", key: "", header, body: judgment } as unknown as Envelope<"/userfsm/happened">, to);
+  // 받는 노드마다 같은 판단이다(Node Bus는 받은 노드를 보이고, 화면 카드는 마지막 판단만 읽는다)
+  expect(written.map((w) => w.to)).toEqual(["recorder", "act"]);
+  for (const w of written) expect(w).toMatchObject({ from: "userfsm", topic: "/userfsm/happened", observed_ms: 40, message: "left seat",
+    recording: { ref: "sha256:clip", offsetMs: 30 },
+    userfsm: { trigger: "left seat", evidence: judgment.evidence, happened: judgment.happened, state: "drinking ongoing" } });
+});

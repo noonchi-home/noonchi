@@ -10,7 +10,8 @@ import { decisionDialogue } from "./decision-dialogue";
 import { MonitorMascot } from "./MonitorMascot";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
-import { filmClock, lastWhere, observedPersonState, personChange } from "./manual-timeline";
+import { filmClock, lastWhere } from "./manual-timeline";
+import { userFsmState, userFsmTrigger } from "./user-fsm";
 import { sceneGraphRows } from "./scene-graph";
 import { SceneGraphCard } from "./SceneGraphCard";
 import { clipObservation, runningDecision } from "./monitor-view";
@@ -106,19 +107,14 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
   },[session.through,snapshot]);
   const verification=tvResult &&
     `TV ${W.power[tvResult.power]} 비전 확인 · 요청 후 ${(tvResult.elapsedMs/1000).toLocaleString("ko-KR",{maximumFractionDigits:2})}초`;
-  // 녹화 재생의 사용자 상태는 근거 사진 시각(evidence.offsetMs)을 따른다
-  const clip = session.live ? null : filmClock(session);
-  const seen = clip && session.latest && session.clipRange ? observedPersonState(session.latest.entries, clip, session.clipRange) : undefined;
-  const person = seen === undefined ? snapshot?.runtime.current : seen;
-  // 트리거 줄은 사용자 상태 카드와 같은 근거를 쓴다: 녹화 재생은 근거 사진 시각, 실시간(또는 이 영상 관찰이 없으면)은 기록 차례
-  const change = clip && session.latest && session.clipRange && seen !== undefined
-    ? personChange(session.latest.entries, clip, session.clipRange) : personChange(entries);
-  const activity = person ? W.states[person] : null;
+  // 사용자 상태 카드와 Trigger 줄은 사용자 FSM 판단 노드의 판단(/userfsm/happened)을 받은 차례로 읽는다(장면 그래프 표와 같은 근거)
+  const activity = userFsmState(session.through);
+  const trigger = userFsmTrigger(session.through);
   const robotState = robot ? WORDS.system.robot[robot] : null;
   return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
-    <SceneGraphCard rows={sceneGraphRows(session.through)} change={change} />
+    <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
     <SessionAgentTrace rows={session.live ? liveTrace : session.traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} />
     <NodeBus events={session.through} verification={verification} />
     <DecisionCard action={decision && W.actions[decision.action]} lines={decisionDialogue(decision, observation, tvResult, !!running)}

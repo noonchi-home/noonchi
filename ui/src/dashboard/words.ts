@@ -8,9 +8,20 @@ export const WORDS = {
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus",
     traceTitle: "Agent Trace",
-    /** 장면 그래프 카드: 제목, 표 칸, 앞 답에 없던 관계 표시, 답 없음, 트리거 줄의 FSM 이름과 상태가 없을 때. */
+    /** 장면 그래프 카드: 제목, 표 칸, 앞 답에 없던 관계 표시, 답 없음. idle은 사용자 FSM 처음 상태의 이름. */
     sceneGraph: "장면 그래프", sceneColumns: ["주어", "관계", "대상", "장소"], changed: "바뀜", noScene: "장면 답 없음",
-    personFsm: "사용자 FSM", idle: "대기",
+    idle: "대기",
+    /** 사용자 FSM(src/brain/userfsm) 화면 이름: 상태는 「활동 + 중·끝」(drinking ongoing → 음수 중), 근거 관계의 생김·없어짐.
+     *  카메라 Trigger 이름은 Trigger 정의 표(src/brain/keyword/triggers.ts label)에, 그 밖의 Trigger(말·가전·타이머) 이름은 여기에 둔다. */
+    userFsm: {
+      activity: { drinking: "음수", eating: "식사", cooking: "요리", washing_dishes: "설거지", watching_tv: "TV 시청", using_phone: "휴대폰 사용",
+        using_laptop: "노트북 사용", reading: "독서", grooming: "몸단장", resting: "휴식" } as Record<string, string>,
+      doing: "중", done: "끝",
+      triggers: { Timeout: "타이머 끝남", "said it is hot": "덥다고 말함", "asked for water": "물을 부탁함", "asked for beer": "맥주를 부탁함",
+        "called the robot": "로봇을 부름", "other request": "다른 부탁", "tv on": "TV 켜짐", "tv off": "TV 꺼짐", "fridge opened": "냉장고 열림",
+        "fridge closed": "냉장고 닫힘", "light on": "조명 켜짐", "light off": "조명 꺼짐", "aircon on": "에어컨 켜짐", "aircon off": "에어컨 꺼짐" } as Record<string, string>,
+      change: { start: "시작", end: "끝" },
+    },
     sameStamp: "기록상 0초",
     speaker: "눈치",
     noTrace: "기록된 Agent Trace 없음",
