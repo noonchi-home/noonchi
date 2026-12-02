@@ -132,6 +132,13 @@ describe("신호를 일곱 관계와 속성으로 정한다", () => {
     // 앉아 있는 동안은 떠남이 아니다
     const seated = [...drinkAndLeave.slice(0, 3), at(6000, [P, C], [sit, onTable]), at(8000, [P, C], [sit, onTable])];
     expect(run(seated).some(s => s.household?.cup_motion)).toBe(false);
+    // 식탁 곁(의자에 앉음·식탁에 섬)에 있는 동안은 VLM이 방 이름을 다르게 답해도 떠남이 아니다(실제 05: 마신 사진 kitchen, 26.4초 같은 자리 living_room)
+    const relabeled = [...drinkAndLeave.slice(0, 3).map(p => ({ ...p, graph: { relations: p.graph.relations.map(r => ({ ...r, place: "kitchen" })) } })),
+      at(6000, [P, C], [R("d1", "sitting_on", "chair"), R("d1", "standing_at", "dining_table"), onTable]),
+      at(8000, [P, C], [R("d1", "standing_at", "chair"), onTable])];
+    expect(run(relabeled).some(s => s.household?.cup_motion)).toBe(false);
+    // 그 뒤 식탁 곁을 떠나 안 보이면 그때 떠남이다
+    expect(run([...relabeled, at(10_000, [C], [onTable])]).at(-1)!.household?.cup_motion?.action).toBe("leave");
   });
 
   it("같은 컵 다시 씀: 떠난 사람이 돌아와 식탁에 남은 컵을 들고 있다·입에 대고 있다", () => {
