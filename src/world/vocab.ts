@@ -6,7 +6,7 @@
 /** object: World State가 id·자리·사실을 쌓는 물건. fixture: 자리가 정해진 가전·설비, 보이는 상태만 방마다 하나. scene: 트윈 배치에 이미 있는 가구라 거른다. */
 export type Role = "person" | "object" | "fixture" | "scene";
 /** 사실의 면. 면마다 값 하나. */
-export type Facet = "place" | "contents" | "body" | "open" | "use" | "screen" | "posture" | "holding" | "activity" | "moment";
+export type Facet = "place" | "contents" | "body" | "open" | "use" | "screen" | "posture" | "holding" | "activity" | "moment" | "contact" | "gaze" | "posture_rel";
 /** 사실이 붙는 곳. */
 export type Target = "person" | "object" | "fixture";
 
@@ -32,7 +32,7 @@ const VESSEL = ["place", "contents", "body", "use", "moment"] as const;
 
 /** 감지 종류. 순서가 감지 결과 순서다(사람 먼저). */
 export const CLASSES = {
-  person: { label: "사람", role: "person", coco: { 0: "person" }, minScore: 0.5, facets: ["posture", "place", "holding", "activity", "moment"] },
+  person: { label: "사람", role: "person", coco: { 0: "person" }, minScore: 0.5, facets: ["posture", "place", "holding", "activity", "moment", "posture_rel"] },
   cup: { label: "컵", role: "object", coco: { 41: "cup", 40: "wine glass" }, minScore: 0.4, facets: VESSEL, vlm: "any drinking vessel you drink from directly: drinking glass (clear or colored), cup, mug, tumbler, wine glass" },
   bottle: { label: "병", role: "object", coco: { 39: "bottle" }, minScore: 0.4, facets: VESSEL, vlm: "only a container with a narrow neck or a cap for pouring, such as a water, wine or soda bottle" },
   beer_can: { label: "맥주 캔", role: "object", coco: {}, minScore: 0.4, facets: VESSEL, vlm: "a can clearly identifiable as beer by its visible packaging; exclude unlabeled cans and other beverages" },
@@ -103,68 +103,97 @@ export interface StateEntry {
   hint?: string;
   /** 관절만 정하는 값: VLM 스키마·프롬프트에 넣지 않는다(쓰러짐 의심, src/world/fall.ts). */
   pose?: true;
+  /** 키워드 실험 모드(VLM_FACTS_ONLY=1)에서만 VLM에 묻는 값. 기본 스키마·프롬프트에는 넣지 않는다(src/observe/scene.ts). */
+  keyword?: true;
 }
 
 /** VLM·관절이 고르는 사실 값. 키가 VLM 스키마 enum이고, 글이 관찰 텍스트다. */
 export const STATES = {
   on_table: { facet: "place", label: "식탁 위", for: ["object"], hint: "dining or coffee table" },
   on_counter: { facet: "place", label: "조리대 위", for: ["object"], hint: "kitchen counter top beside the sink, not inside the sink basin" },
-  on_desk: { facet: "place", label: "책상 위", for: ["object"] },
+  on_desk: { facet: "place", label: "책상 위", for: ["object"], hint: "on a work desk or study table, not the dining table" },
   on_shelf: { facet: "place", label: "선반 위", for: ["object"], hint: "shelf, cabinet, stand or dresser top" },
-  on_sofa: { facet: "place", label: "소파 위", for: ["object", "person"] },
-  on_bed: { facet: "place", label: "침대 위", for: ["object", "person"] },
-  on_chair: { facet: "place", label: "의자 위", for: ["object", "person"] },
+  on_sofa: { facet: "place", label: "소파 위", for: ["object", "person"], hint: "on the sofa seat, back or armrest" },
+  on_bed: { facet: "place", label: "침대 위", for: ["object", "person"], hint: "on the bed mattress or blanket" },
+  on_chair: { facet: "place", label: "의자 위", for: ["object", "person"], hint: "on a chair seat, including a dining chair" },
   on_floor: { facet: "place", label: "바닥", for: ["object", "person"], hint: "the room floor, never the bottom of a sink basin" },
   in_sink: { facet: "place", label: "싱크대 안", for: ["object"], hint: "inside the sink basin, including a cup standing or lying on the sink bottom near the drain" },
   in_dish_rack: { facet: "place", label: "식기 건조대 안", for: ["object"], hint: "dish drying rack" },
   in_fridge: { facet: "place", label: "냉장고 안", for: ["object"], hint: "inside an open fridge" },
   in_hand: { facet: "place", label: "손에 있음", for: ["object"] },
-  empty: { facet: "contents", label: "비어 있음", for: ["object"] },
-  has_contents: { facet: "contents", label: "내용물 있음", for: ["object"] },
+  empty: { facet: "contents", label: "비어 있음", for: ["object"], hint: "the inside base is visible with no liquid or food in it" },
+  has_contents: { facet: "contents", label: "내용물 있음", for: ["object"], hint: "liquid with a visible surface, or food, is visible inside" },
   contents_unknown: { facet: "contents", label: "안이 안 보임", for: ["object"], hint: "inside not visible" },
   see_through: { facet: "body", label: "속이 비침", for: ["object"], hint: "clear or translucent sides that show the drink level, like a glass or clear plastic cup" },
   opaque: { facet: "body", label: "불투명", for: ["object"], hint: "sides you cannot see through, like a ceramic mug, can or paper cup" },
-  open: { facet: "open", label: "열림", for: ["object", "fixture"] },
-  closed: { facet: "open", label: "닫힘", for: ["object", "fixture"] },
+  open: { facet: "open", label: "열림", for: ["object", "fixture"], hint: "a lid, door or cover stands open" },
+  closed: { facet: "open", label: "닫힘", for: ["object", "fixture"], hint: "a lid, door or cover is shut" },
   in_use: { facet: "use", label: "쓰는 중", for: ["object", "fixture"], hint: "used right now, or an appliance running" },
   not_in_use: { facet: "use", label: "꺼져 있음", for: ["fixture"], hint: "appliance clearly switched off: no light, display, flame or heat visible" },
   water_running: { facet: "use", label: "물이 흐름", for: ["fixture"], hint: "water flowing from a sink tap" },
-  screen_on: { facet: "screen", label: "화면 켜짐", for: ["object", "fixture"] },
-  screen_off: { facet: "screen", label: "화면 꺼짐", for: ["object", "fixture"] },
-  standing: { facet: "posture", label: "서 있음", for: ["person"] },
-  sitting: { facet: "posture", label: "앉아 있음", for: ["person"] },
-  lying: { facet: "posture", label: "누워 있음", for: ["person"] },
+  screen_on: { facet: "screen", label: "화면 켜짐", for: ["object", "fixture"], hint: "the screen shows light, a picture or a menu" },
+  screen_off: { facet: "screen", label: "화면 꺼짐", for: ["object", "fixture"], hint: "the screen is dark or black with only reflections" },
+  standing: { facet: "posture", label: "서 있음", for: ["person"], hint: "upright on the feet, standing still or walking" },
+  sitting: { facet: "posture", label: "앉아 있음", for: ["person"], hint: "the body rests on the buttocks on a seat, sofa, bed or the floor" },
+  lying: { facet: "posture", label: "누워 있음", for: ["person"], hint: "the body is horizontal on a bed, sofa or the floor" },
   fall_suspected: { facet: "posture", label: "쓰러짐 의심", for: ["person"], pose: true },
-  holding_object: { facet: "holding", label: "물건을 들고 있음", for: ["person"] },
-  eating: { facet: "activity", label: "먹는 중", for: ["person"] },
-  drinking: { facet: "activity", label: "마시는 중", for: ["person"] },
-  cooking: { facet: "activity", label: "요리하는 중", for: ["person"] },
-  washing_dishes: { facet: "activity", label: "설거지하는 중", for: ["person"] },
-  cleaning: { facet: "activity", label: "청소하는 중", for: ["person"] },
-  doing_laundry: { facet: "activity", label: "빨래하는 중", for: ["person"] },
+  holding_object: { facet: "holding", label: "물건을 들고 있음", for: ["person"], hint: "any object is held in the person's hand in the latest photo" },
+  eating: { facet: "activity", label: "먹는 중", for: ["person"], hint: "food is going into the mouth or being chewed, or utensils are used on food in front of the person" },
+  drinking: { facet: "activity", label: "마시는 중", for: ["person"], hint: "a cup, glass, bottle or can is raised to the mouth in at least one photo; pouring into a cup is not drinking" },
+  cooking: { facet: "activity", label: "요리하는 중", for: ["person"], hint: "handling food or cookware at a stove, counter or microwave to prepare a meal" },
+  washing_dishes: { facet: "activity", label: "설거지하는 중", for: ["person"], hint: "washing or rinsing dishes, cups or cookware at the sink, usually with running water" },
+  cleaning: { facet: "activity", label: "청소하는 중", for: ["person"], hint: "wiping, sweeping, vacuuming or mopping a surface or the floor" },
+  doing_laundry: { facet: "activity", label: "빨래하는 중", for: ["person"], hint: "loading, unloading, folding or hanging clothes, or operating a washer or dryer" },
   putting_away: { facet: "activity", label: "정리하는 중", for: ["person"], hint: "tidying or storing things" },
-  picking_up: { facet: "moment", label: "물건을 집어 듦", for: ["person"] },
-  putting_down: { facet: "moment", label: "물건을 내려놓음", for: ["person"] },
-  throwing_away: { facet: "moment", label: "버리는 중", for: ["person"] },
+  picking_up: { facet: "moment", label: "물건을 집어 듦", for: ["person"], hint: "lifted an object from a surface into the hand between the photos" },
+  putting_down: { facet: "moment", label: "물건을 내려놓음", for: ["person"], hint: "set an object from the hand onto a surface between the photos" },
+  throwing_away: { facet: "moment", label: "버리는 중", for: ["person"], hint: "dropped an item into a trash can or bin" },
   // 그릇의 순간 값: 확인된 내용물을 다시 연다(src/world/state/facts.ts moment). 사람의 「마시는 중」(하는 일)과 따로 답한다
   drank: { facet: "moment", label: "마심", for: ["object"], hint: "a person drank from it between the photos" },
   poured: { facet: "moment", label: "따름", for: ["object"], hint: "a drink was poured into it between the photos" },
-  watching_tv: { facet: "activity", label: "TV 보는 중", for: ["person"] },
-  using_phone: { facet: "activity", label: "휴대폰 쓰는 중", for: ["person"] },
-  using_laptop: { facet: "activity", label: "노트북 쓰는 중", for: ["person"] },
-  reading: { facet: "activity", label: "읽는 중", for: ["person"] },
+  watching_tv: { facet: "activity", label: "TV 보는 중", for: ["person"], hint: "the TV screen is visibly on and the person is facing it, usually still; not while walking past it or after the screen turns off" },
+  using_phone: { facet: "activity", label: "휴대폰 쓰는 중", for: ["person"], hint: "a phone is in hand and the person looks at or touches its screen, or holds it to the ear" },
+  using_laptop: { facet: "activity", label: "노트북 쓰는 중", for: ["person"], hint: "an open laptop is in front of the person and they type on it or look at its screen" },
+  reading: { facet: "activity", label: "읽는 중", for: ["person"], hint: "looking at text in a book, paper or magazine held or laid in front of the person; not for picking up other objects" },
   talking: { facet: "activity", label: "이야기하는 중", for: ["person"], hint: "with someone or on a call" },
-  taking_medicine: { facet: "activity", label: "약 먹는 중", for: ["person"] },
-  exercising: { facet: "activity", label: "운동하는 중", for: ["person"] },
+  taking_medicine: { facet: "activity", label: "약 먹는 중", for: ["person"], hint: "a pill or medicine is put into the mouth or taken out of a pill container" },
+  exercising: { facet: "activity", label: "운동하는 중", for: ["person"], hint: "deliberate exercise movement such as stretching, squats, push-ups or using exercise equipment" },
   grooming: { facet: "activity", label: "씻거나 단장하는 중", for: ["person"], hint: "washing face or hands, brushing teeth, hair or makeup" },
   dressing: { facet: "activity", label: "옷을 입거나 벗는 중", for: ["person"], hint: "putting clothes on or off" },
   resting: { facet: "activity", label: "쉬거나 자는 중", for: ["person"], hint: "lying or sitting still, relaxing or asleep" },
-  walking: { facet: "activity", label: "걷는 중", for: ["person"] },
-  entering_home: { facet: "moment", label: "집에 들어옴", for: ["person"], hint: "coming in through the front door" },
-  leaving_home: { facet: "moment", label: "집을 나섬", for: ["person"], hint: "going out through the front door" },
+  walking: { facet: "activity", label: "걷는 중", for: ["person"], hint: "moving from place to place on foot across the photos" },
+  entering_home: { facet: "moment", label: "집에 들어옴", for: ["person"], hint: "only when the front door or entrance is visible and the person comes in through it from outside; walking into a room or back into view is not entering home" },
+  leaving_home: { facet: "moment", label: "집을 나섬", for: ["person"], hint: "only when the front door or entrance is visible and the person goes out through it; walking out of a room or out of view is not leaving home" },
   lying_on_floor: { facet: "activity", label: "바닥에 누워 있음", for: ["person"], hint: "lying on the floor, not on a bed or sofa" },
   other: { facet: "activity", label: "다른 일을 하는 중", for: ["person"] },
   unknown: { facet: "activity", label: "하는 일 모름", for: ["person"] },
+  // ── 키워드 실험 모드(VLM_FACTS_ONLY=1)에서만 묻는 값(2026-12-02 사용자 결정: 사진 AI가 사진 한 장의 장면그래프를 바로 답한다) ──
+  // 사람이 서 있는 곳: 앉거나 누운 곳(on_*)과 같은 면(사람 자리). 실제로는 트윈 구역이 정하고, 영상 시험에서는 이 답을 쓴다
+  // 키워드 실험 모드: 사람의 자세 관계 {person}{sitting_on|lying_on|standing_at}{대상}. 사진 AI가 「관계.대상」 목록 낱말 하나로 바로 답한다(2026-12-02 사용자 「1번」「목록낱말에서 골라야지」).
+  "sitting_on.chair": { facet: "posture_rel", label: "의자에 앉음", for: ["person"], keyword: true },
+  "sitting_on.sofa": { facet: "posture_rel", label: "소파에 앉음", for: ["person"], keyword: true },
+  "sitting_on.bed": { facet: "posture_rel", label: "침대에 앉음", for: ["person"], keyword: true },
+  "sitting_on.floor": { facet: "posture_rel", label: "바닥에 앉음", for: ["person"], keyword: true },
+  "lying_on.sofa": { facet: "posture_rel", label: "소파에 누움", for: ["person"], keyword: true },
+  "lying_on.bed": { facet: "posture_rel", label: "침대에 누움", for: ["person"], keyword: true },
+  "lying_on.floor": { facet: "posture_rel", label: "바닥에 누움", for: ["person"], keyword: true },
+  "standing_at.table": { facet: "posture_rel", label: "식탁 앞에 섬", for: ["person"], keyword: true },
+  "standing_at.sink": { facet: "posture_rel", label: "싱크대 앞에 섬", for: ["person"], keyword: true },
+  "standing_at.counter": { facet: "posture_rel", label: "조리대 앞에 섬", for: ["person"], keyword: true },
+  "standing_at.fridge": { facet: "posture_rel", label: "냉장고 앞에 섬", for: ["person"], keyword: true },
+  "standing_at.tv": { facet: "posture_rel", label: "TV 앞에 섬", for: ["person"], keyword: true },
+  // 키워드 실험 모드: 사람 → 물건 관계. 그 물건·가전 사실로 쌓고 {person}{관계}{물건}으로 쓴다. 붙을 물건을 정하지 않고 짧은 설명만 둔다(사용자 「간단한 디스크립션만」, 예시 물건은 넣지 않음).
+  drinking_from: { facet: "contact", label: "마심", for: ["object"], hint: "the person is drinking from it", keyword: true },
+  mouth_on: { facet: "contact", label: "입에 댐", for: ["object"], hint: "it touches the person's lips, other than drinking", keyword: true },
+  pouring_into: { facet: "contact", label: "따름", for: ["object"], hint: "liquid from a container the person holds flows into it", keyword: true },
+  rinsing: { facet: "contact", label: "헹굼", for: ["object"], hint: "the person holds it under running water", keyword: true },
+  wiping: { facet: "contact", label: "닦음", for: ["object"], hint: "the person rubs it with a cloth or sponge", keyword: true },
+  stirring: { facet: "contact", label: "휘젓기·뜨기", for: ["object"], hint: "a utensil the person holds is inside it", keyword: true },
+  cutting: { facet: "contact", label: "자름", for: ["object"], hint: "a knife the person holds is cutting it", keyword: true },
+  touching: { facet: "contact", label: "만짐", for: ["object", "fixture"], hint: "the person's hand rests on it without lifting it", keyword: true },
+  pressing: { facet: "contact", label: "누름", for: ["object", "fixture"], hint: "the person's finger is on its screen, keys or buttons", keyword: true },
+  reaching_into: { facet: "contact", label: "손을 넣음", for: ["object", "fixture"], hint: "the person's hand is inside it", keyword: true },
+  looking_at: { facet: "gaze", label: "봄", for: ["object", "fixture"], hint: "the person's face points at it", keyword: true },
 } as const satisfies Record<string, StateEntry>;
 
 export type StateKey = keyof typeof STATES;
@@ -191,13 +220,20 @@ export const INSIDE_VISIBLE = "interior_visible" as const;
 type PoseOnly = { [K in StateKey]: (typeof STATES)[K] extends { pose: true } ? K : never }[StateKey];
 /** VLM 스키마 enum: 관절만 정하는 값을 뺀 사실 값 전부 + VLM만 내는 값. */
 export const SCENE_STATES = [...(Object.keys(STATES) as StateKey[]).filter((k): k is Exclude<StateKey, PoseOnly> => !("pose" in STATES[k])), ...VLM_ONLY, INSIDE_VISIBLE] as const;
+/** 키워드 실험 모드(VLM_FACTS_ONLY=1)에서만 묻는 값: 사람이 서 있는 곳과 사람 → 물건 관계. 기본 VLM 스키마·프롬프트에는 없다. */
+export const KEYWORD_STATES = (Object.keys(STATES) as StateKey[]).filter((k) => "keyword" in STATES[k]);
+/** 키워드 실험의 관계 면: 물건·가전 종류의 면(facets)과 상관없이 어느 물건·가전에나 붙는다(붙을 물건을 정하지 않음). */
+export const RELATION_FACETS: readonly Facet[] = ["contact", "gaze"];
+/** 자세 관계 값의 관계 부분: 「sitting_on.chair」 → 관계 sitting_on, 대상 chair. */
+export const POSTURE_RELATIONS = ["sitting_on", "lying_on", "standing_at"] as const;
 
 /** 지금만 맞는 면: 그 대상을 본 프레임의 VLM 답에 없으면 지운다. 사람의 자리(소파 위·침대 위·의자 위·바닥)도 일어나면 바뀌므로 지운다.
  *  하는 일(activity)은 이어지는 일, 순간 동작(moment)은 그 답의 사진들 사이에 일어난 일이다. */
 export const NOW_FACETS: Readonly<Record<Target, readonly Facet[]>> = {
-  person: ["holding", "activity", "moment", "place"],
-  object: ["use"],
-  fixture: ["use"],
+  person: ["holding", "activity", "moment", "place", "posture_rel"],
+  // 사람 → 물건 관계(contact·gaze, 키워드 실험 모드)도 지금만 맞는다: 다음 답에 없으면 관계가 끝난 것이다
+  object: ["use", "contact", "gaze"],
+  fixture: ["use", "contact", "gaze"],
 };
 
 /** 관절 자세 → 사람 자세 값(src/world/pose.ts Posture). 다리 가림·모름은 사실을 바꾸지 않는다. */

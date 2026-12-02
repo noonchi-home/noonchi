@@ -1,0 +1,465 @@
+[
+ {
+  "photo": "12",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [],
+  "missed": []
+ },
+ {
+  "photo": "12",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "answer": "{\n  \"relations\": [\n    {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"},\n    {\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"},\n    {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"laptop\"}\n  ]\n}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "laptop"
+   ]
+  ],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "12",
+  "model": "openai/gpt-5.4-mini",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"drinking_from\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"cup\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "cup"
+   ]
+  ],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "12",
+  "model": "openai/gpt-5.5",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"drinking_from\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"laptop\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "laptop"
+   ]
+  ],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "13",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"typing_on\", \"object\": \"laptop\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"laptop\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ],
+   [
+    "typing_on",
+    "laptop"
+   ]
+  ],
+  "wrong": [],
+  "missed": []
+ },
+ {
+  "photo": "13",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"typing_on\", \"object\": \"laptop\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"laptop\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ],
+   [
+    "typing_on",
+    "laptop"
+   ]
+  ],
+  "wrong": [],
+  "missed": []
+ },
+ {
+  "photo": "13",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "answer": "{\n  \"relations\": [\n    {\n      \"subject\": \"person\",\n      \"relation\": \"typing_on\",\n      \"object\": \"laptop\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"looking_at\",\n      \"object\": \"laptop\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"sitting_on\",\n      \"object\": \"chair\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"holding\",\n      \"object\": \"phone\"\n    }\n  ]\n}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ],
+   [
+    "typing_on",
+    "laptop"
+   ]
+  ],
+  "wrong": [
+   [
+    "holding",
+    "phone"
+   ]
+  ],
+  "missed": []
+ },
+ {
+  "photo": "13",
+  "model": "openai/gpt-5.4-mini",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"sitting_on\",\"object\":\"chair\"},{\"subject\":\"person\",\"relation\":\"typing_on\",\"object\":\"laptop\"}]}",
+  "right": [
+   [
+    "sitting_on",
+    "chair"
+   ],
+   [
+    "typing_on",
+    "laptop"
+   ]
+  ],
+  "wrong": [],
+  "missed": [
+   [
+    "looking_at",
+    "laptop"
+   ]
+  ]
+ },
+ {
+  "photo": "13",
+  "model": "openai/gpt-5.5",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"typing_on\",\"object\":\"laptop\"},{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"laptop\"},{\"subject\":\"person\",\"relation\":\"sitting_on\",\"object\":\"chair\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ],
+   [
+    "typing_on",
+    "laptop"
+   ]
+  ],
+  "wrong": [],
+  "missed": []
+ },
+ {
+  "photo": "15",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "window"
+   ]
+  ],
+  "missed": []
+ },
+ {
+  "photo": "15",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"laptop\"}, {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "laptop"
+   ]
+  ],
+  "missed": []
+ },
+ {
+  "photo": "15",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "answer": "{\n  \"relations\": [\n    {\n      \"subject\": \"person\",\n      \"relation\": \"holding\",\n      \"object\": \"cup\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"drinking_from\",\n      \"object\": \"cup\"\n    },\n    {\n      \"subject\": \"person\",\n      \"relation\": \"looking_at\",\n      \"object\": \"laptop\"\n    }\n  ]\n}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "laptop"
+   ]
+  ],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "15",
+  "model": "openai/gpt-5.4-mini",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"drinking_from\",\"object\":\"cup\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ]
+  ],
+  "wrong": [],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "15",
+  "model": "openai/gpt-5.5",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"holding\",\"object\":\"cup\"},{\"subject\":\"person\",\"relation\":\"drinking_from\",\"object\":\"cup\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ]
+  ],
+  "wrong": [],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "16",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"laptop\"}, {\"subject\": \"person\", \"relation\": \"typing_on\", \"object\": \"laptop\"}, {\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "typing_on",
+    "laptop"
+   ]
+  ],
+  "missed": []
+ },
+ {
+  "photo": "16",
+  "model": "qwen/qwen3-vl-30b-a3b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"laptop\"}, {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"phone\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [
+   [
+    "holding",
+    "phone"
+   ]
+  ],
+  "missed": []
+ },
+ {
+  "photo": "16",
+  "model": "qwen/qwen3-vl-235b-a22b-instruct",
+  "answer": "{\n  \"relations\": [\n    {\n      \"subject\": \"person\",\n      \"relation\": \"looking_at\",\n      \"object\": \"laptop\"\n    }\n  ]\n}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ]
+  ],
+  "wrong": [],
+  "missed": [
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ]
+ },
+ {
+  "photo": "16",
+  "model": "openai/gpt-5.4-mini",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"laptop\"},{\"subject\":\"person\",\"relation\":\"sitting_on\",\"object\":\"chair\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [],
+  "missed": []
+ },
+ {
+  "photo": "16",
+  "model": "openai/gpt-5.5",
+  "answer": "{\"relations\":[{\"subject\":\"person\",\"relation\":\"looking_at\",\"object\":\"laptop\"},{\"subject\":\"person\",\"relation\":\"sitting_on\",\"object\":\"chair\"}]}",
+  "right": [
+   [
+    "looking_at",
+    "laptop"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [],
+  "missed": []
+ },
+ {
+  "photo": "12",
+  "model": "qwen/qwen3-vl-8b-instruct",
+  "answer": "{\"relations\": [{\"subject\": \"person\", \"relation\": \"drinking_from\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"holding\", \"object\": \"cup\"}, {\"subject\": \"person\", \"relation\": \"sitting_on\", \"object\": \"chair\"}, {\"subject\": \"person\", \"relation\": \"looking_at\", \"object\": \"window\"}]}",
+  "right": [
+   [
+    "drinking_from",
+    "cup"
+   ],
+   [
+    "holding",
+    "cup"
+   ],
+   [
+    "sitting_on",
+    "chair"
+   ]
+  ],
+  "wrong": [
+   [
+    "looking_at",
+    "window"
+   ]
+  ],
+  "missed": [],
+  "retried": true
+ }
+]
