@@ -138,7 +138,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       // 물체 모양은 seen으로 가고 observe에는 상자가 없다. 기록 DB에는 넣지 않는다
       expect(await until(dashBox, (m) => m.type === "seen")).toMatchObject({ frame: { width: 4, height: 3 }, shapes: [{ label: "cup", score: 0.9, mask: { at: [1, 1, 2, 1], cols: 1, rows: 1 } }] });
       expect(dashBox.some((m) => m.type === "brain" && m.event.type === "observe" && "boxes" in m.event)).toBe(false);
-      await until(dashBox, (m) => m.type === "brain" && m.event.type === "observe" && m.event.vlm === "컵: 안이 안 보임");
+      await until(dashBox, (m) => m.type === "brain" && m.event.type === "observe" && m.event.vlm === "컵 내용물: 안 보임");
       const world = await until(dashBox, (m) => m.type === "world" && m.world.objects.length === 1);
       expect(world.world.objects[0]).toMatchObject({ id: "cup_1", cls: "cup", status: "present" });
       await until(dashBox, (m) => m.type === "brain" && m.event.type === "world_change" && m.event.kind === "appeared");
@@ -150,7 +150,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       // 기록 DB 한 시간축: VLM 답, 등장, PAM에 보낸 텍스트, 판단. YOLO 결과 줄은 적지 않는다
       const kinds = new Set(srv.history.list({}).map((r) => r.kind));
       expect([...kinds]).toEqual(expect.arrayContaining(["vlm", "detection", "pam_text", "decision"]));
-      expect(srv.history.list({ kinds: ["vlm"] })[0]).toMatchObject({ text: "컵: 안이 안 보임" });
+      expect(srv.history.list({ kinds: ["vlm"] })[0]).toMatchObject({ text: "컵 내용물: 안 보임" });
       expect(srv.history.list({ kinds: ["pam_text"] }).map((r) => r.text)).toContain(decision.event.text_sent);
       const status = (await (await fetchRetry(`${srv.url}/api/brain`)).json()) as Msg;
       expect(status).toMatchObject({ ok: true, frames: 3, detected: 3, time_source: "phone", closer: { looks: 0, failed: 0, costUsd: 0 } });
