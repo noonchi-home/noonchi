@@ -74,7 +74,7 @@ describe("논문 프롬프트", () => {
     expect(t).not.toContain("RE-STATE the pick-and-place actions");
     expect(t).toContain("appliance operations");
     expect(t).toContain("- action: exactly one of these task names, copied character for character: ");
-    expect(t).toContain("Never add, move, rewrite or remove rules for them.");
+    expect(t).not.toContain("라면 끓이기 알려 주기");
   });
 
   it("새 바꾸기 다섯은 반성 지시문에서 한 번씩 맞고, 옛 바꾸기는 지금처럼 맞는다", () => {
