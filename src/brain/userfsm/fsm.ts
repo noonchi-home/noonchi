@@ -2,6 +2,8 @@
 // 규칙은 여기 한 곳에만 둔다: 규칙마다 LLM에게 줄 지시문 문장(prompt)과 LLM이 만든 FSM을 확인하는 코드(check)를 짝으로 둔다.
 // 정오 쪽 FSM(src/brain/decision.ts)과는 따로다.
 
+import { headWithin } from "../../shared/cut.js";
+
 export const START_TIMER = "Start_Timer";
 export const STOP_TIMER = "Stop_Timer";
 export const TIMEOUT = "Timeout";
@@ -29,7 +31,7 @@ export interface Rule {
 
 export const isDoing = (id: string) => id.endsWith(DOING) && id.length > DOING.length;
 const isDone = (id: string) => id.endsWith(DONE) && id.length > DONE.length;
-const activityOf = (id: string) => id.slice(0, -DOING.length);
+const activityOf = (id: string) => headWithin(id, id.length - DOING.length);
 const edges = (fsm: UserFsm) => fsm.states.flatMap((s) => s.next.map((e, i) => ({ s, e, where: `${s.id}[${i}]` })));
 /** 말마다 다른 문장. */
 const say = (lang: Lang, ko: string, en: string) => (lang === "en" ? en : ko);

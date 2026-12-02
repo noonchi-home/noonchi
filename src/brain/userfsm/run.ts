@@ -4,6 +4,7 @@
 // LLM은 2초마다 「지금 상태 + 트리거」를 말한다(둘 다 쓴다).
 // 먼저 트리거로 지금 상태의 화살표를 탄다(없으면 무시하고 기록). 그다음 LLM이 두 번 연속 같은 상태를 말했는데 지금 상태와 다르면 그 상태로 맞춘다:
 // 「지금 → 그 상태」 화살표가 있으면 그 행동도 하고, 없으면 행동 없이 옮기고 기록한다(밤 자기반성 재료). FSM에 없는 상태면 무시하고 기록한다.
+import { headWithin } from "../../shared/cut.js";
 import { START_TIMER, STOP_TIMER, TIMEOUT, type Edge, type State, type UserFsm } from "./fsm.js";
 
 /** 처음 상태. 맨 처음에만 있고 다시 돌아오지 않는다. 이름·답 낱말은 목록과 같은 영어다. */
@@ -33,7 +34,7 @@ const DEVICE_WORDS = ["on", "off", "opened", "closed"];
 /** 가전 트리거의 가전 이름(「tv on」 → 「tv」). 가전 트리거가 아니면 null. */
 const deviceOf = (trigger: string): string | null => {
   const i = trigger.lastIndexOf(" ");
-  return i > 0 && DEVICE_WORDS.includes(trigger.slice(i + 1)) ? trigger.slice(0, i) : null;
+  return i > 0 && DEVICE_WORDS.includes(trigger.slice(i + 1)) ? headWithin(trigger, i) : null;
 };
 /** 그 가전의 마지막 트리거가 이것이면 이미 된 행동(공통 규칙 2). */
 const ALREADY: Record<string, string> = { "turn on tv": "tv on", "turn off tv": "tv off" };
