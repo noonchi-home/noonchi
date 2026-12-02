@@ -3806,3 +3806,95 @@ describe("수동 컵: 자리 떠남 때 미리 만든 컵 치우기 계획", () 
     s.t.stop();
   });
 });
+
+// 사용자 FSM 행동 → 실행: 컵 치우기는 컵 안 확인 없이 이동 → 집기 → 이동 → 놓기.
+// 타이머가 켜질 때 미리 만든 계획을 Timeout 판단이 그대로 쓰고, 실행 중 다시 앉으면 남은 단계를 취소하고 대기 자리로, 그 컵을 들면 멈춘다.
+describe("사용자 FSM 컵 치우기: 미리 계획 · 실행 · 취소", () => {
+  const fsmCup = (id: string, seq: number): DecisionRecord => ({ ...decision, id, seq, prediction: null,
+    manualCup: { episode: "drinking ongoing@20000", policyVersion: 3, target: "cup_1", selection: "carry_cup", userFsm: true } });
+  const FOUR = ["식탁으로 가기", STEP_LABEL.pickCup, STEP_LABEL.goSink, STEP_LABEL.placeCup];
+  const onTable = () => world([cup("present", "on_table")]);
+  function fsmSetup(w: () => WorldView, over: Parameters<typeof setup>[0] = {}) {
+    const planner = testPlanner(llm);
+    const calls: string[] = [];
+    // 서버 계획 맥락(src/server/home/act.ts planCtx): 사용자 FSM 판단은 컵 치우기 행동 그대로다(컵 안 보기 없음)
+    const ctx = (d: DecisionRecord) => ({ ...planContext({ decision: d, world: w(), floor: smallFloor() }), topLook: true as const });
+    const s = setup({ w, ...over,
+      planner: async (d, signal) => { calls.push(d.id); return planner.plan(ctx(d), signal); },
+      reuse: (d, plan, rename) => resubmit(plan, ctx(d), rename) });
+    return { ...s, calls, labels: () => s.plans.current()?.steps.map((x) => x.label) };
+  }
+
+  it("음수 중이 시작될 때 미리 만든 계획을 Timeout 판단이 다시 부르지 않고 쓴다: 컵 안 보기 없이 네 단계, 첫 명령은 식탁으로 이동", async () => {
+    const s = fsmSetup(onTable);
+    s.t.prepareManualCup(fsmCup("userfsm-prep", 0), "t");
+    await s.t.idle();
+    expect(s.commands()).toEqual([]);
+    await s.decide(fsmCup("userfsm-act", 31_000));
+    expect(s.calls).toEqual(["userfsm-prep"]);
+    expect(s.labels()).toEqual(FOUR);
+    expect(s.last()).toMatchObject({ kind: "go", text: "식탁으로 이동해 주세요" });
+    s.t.stop();
+  });
+
+  it("Timeout 뒤 첫 단계(이동) 중 사용자가 다시 앉으면 남은 단계를 취소하고 대기 자리로 간다", async () => {
+    // 낮(09시)·저전력 아님: 사용자가 보이는 방의 대기 자리로 간다(dock.ts)
+    const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
+    const clock = { t: 10_000 };
+    const base = onTable();
+    const w = () => ({ ...base, person: { ...base.person, count: 1, visible: true, position: [5, 6], position_ms: clock.t, room: "living", room_label: "거실" },
+      person_trail: [{ position: [5, 6] as [number, number], room: "living", at_ms: clock.t }] }) as WorldView;
+    const s = fsmSetup(w, { offsetMinutes: 540, batteryLow: () => false,
+      stations: { map: () => ({ version: 1, stations: [station], zones: [], surface_fronts: [], kitchen_entry: null, meal_watch: null }), rev: () => 3,
+        target: (id) => ({ id, label: station.name, position: [5, 0, 6], look: { label: "소파", position: [4, 0.6, 5] } }), result: () => {} } });
+    const tick = (ms: number) => { s.clock.t += ms; clock.t = s.clock.t; s.t.onEye([7, 3]); s.t.tick(); };
+    await s.decide(fsmCup("userfsm-act", 31_000));
+    expect(s.last()).toMatchObject({ kind: "go", text: "식탁으로 이동해 주세요" });
+    s.t.cancelFsmCup("sat_down");
+    expect(s.plans.current()).toMatchObject({ id: "plan:userfsm-act", status: "cancelled" });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:userfsm-act", text: EXEC_TEXT.fsmSatDown });
+    tick(DOCK.lookMs);
+    tick(500);
+    expect(s.last()).toMatchObject({ type: "command", kind: "go", target: { id: station.id } });
+    expect(s.t.machineFacts().dock).toBe("room");
+    s.t.stop();
+  });
+
+  it("집기 전 (사람, 들고 있다, 그 컵)이 생기면 남은 단계를 취소하고 「사람이 그 물건을 쓰는 중이라 멈췄어요.」 뒤 대기 자리로 간다", async () => {
+    const s = fsmSetup(onTable, { dock: () => [11, 0, 11], batteryLow: () => true });
+    await s.decide(fsmCup("userfsm-act", 31_000));
+    s.t.cancelFsmCup("picked_up");
+    expect(s.plans.current()).toMatchObject({ id: "plan:userfsm-act", status: "cancelled" });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:userfsm-act", text: EXEC_TEXT.inHandStop });
+    s.clock.t += DOCK.lookMs + 500;
+    s.t.onEye([7, 3]);
+    s.t.tick();
+    expect(s.t.machineFacts().dock).toBe("go");
+    s.t.stop();
+  });
+
+  it("식탁에 도착해 집기 차례에 사람이 그 컵을 들고 있으면(확인됨) 멈추고 대기 자리로 간다", async () => {
+    const held = { ...cup("present", "in_hand"), handling: { actor: "resident" as const, action: "carry" as const, at_ms: 9_000 } };
+    let w = onTable();
+    const s = fsmSetup(() => w, { dock: () => [11, 0, 11], batteryLow: () => true, assistance: { boot: "b", homeEpoch: "h#1", home: "h" } });
+    await s.decide(fsmCup("userfsm-act", 31_000));
+    w = { ...world([held]), household_photo: { id: "photo-held", at_ms: held.last_seen_ms } } as WorldView;
+    s.t.onWorld();
+    await s.answer("plan:userfsm-act", "done");
+    expect(s.plans.current()).toMatchObject({ id: "plan:userfsm-act", status: "cancelled" });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:userfsm-act", text: EXEC_TEXT.inHandStop });
+    s.clock.t += DOCK.lookMs + 500;
+    s.t.onEye([7, 3]);
+    s.t.tick();
+    expect(s.t.machineFacts().dock).toBe("go");
+    s.t.stop();
+  });
+
+  it("사용자 FSM에서 오지 않은 계획(옛 수동 컵·PAM 판단)은 이 취소로 멈추지 않는다", async () => {
+    const s = fsmSetup(onTable);
+    await s.decide({ ...decision, id: "pam-9", seq: 9 });
+    s.t.cancelFsmCup("sat_down");
+    expect(s.plans.current()).toMatchObject({ id: "plan:pam-9", status: "running" });
+    s.t.stop();
+  });
+});

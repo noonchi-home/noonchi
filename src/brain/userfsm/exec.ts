@@ -1,0 +1,135 @@
+// 사용자 FSM 행동 → 실행(슬라이드 「FSM-Gated Proactive Decision Agent」 Execution Module).
+// 판단 한 번(/userfsm/happened 몸, node.ts)의 행동은 그 행동의 로봇 일 판단 기록이 되어 기존 계획 모드·실행 추적으로 간다.
+// 컵 치우기는 식탁에 남은 그 컵을 대상으로 하고, 컵 안 확인 없이 이동 → 집기 → 이동 → 놓기다(결정 4-5).
+// 미리 계획: 컵 치우기 화살표가 있는 상태(음수 중)에 들어갈 때 그 컵의 계획을 만든다.
+// 대상은 그 컵, 자리는 그 컵이 놓였던 식탁이다. 그 상태의 컵 치우기 행동은 같은 회차라 그 계획을 쓰고, 행동 없이 상태를 나가면 버린다.
+// 실행 중 취소(같은 문서 5·6절): sat down(chair) 또는 picked up cup((사람, 들고 있다, 그 컵) 시작)이면 남은 단계를 취소하고 대기 자리로 간다.
+// 시연자가 든 컵은 (camera_holder, 들고 있다, 컵)이라 picked up cup이 아니다(src/brain/keyword/triggers.ts).
+import { createHash } from "node:crypto";
+import type { DecisionRecord } from "../../contract/events.js";
+import type { WorldObject, WorldView } from "../../contract/world.js";
+import { decisionWorld } from "../../world/index.js";
+import { ACTION_TASKS } from "../keyword/lists.js";
+import type { UserFsm } from "./fsm.js";
+import type { Happened } from "./run.js";
+
+const CLEAR_CUP = "컵 치우기";
+const TV_OFF = "turn off tv";
+
+/** 판단 한 번(/userfsm/happened 몸에서 쓰는 칸, node.ts). said: LLM이 말한 지금 상태, state: 판단 뒤 사용자 FSM 상태. */
+export interface FsmJudgment { observed_ms: number; trigger: string; said?: string; happened: readonly Happened[]; state: string }
+/** 실행 중 취소: sat_down 앉음(의자), picked_up (사람, 들고 있다, 그 컵) 시작. */
+export type FsmCancel = { kind: "sat_down" } | { kind: "picked_up" };
+/** 실행 중 취소 Trigger(이름은 src/brain/keyword/triggers.ts TRIGGER_DEFS). */
+export const CANCEL_TRIGGERS: Readonly<Record<string, FsmCancel["kind"]>> = { "sat down(chair)": "sat_down", "picked up cup": "picked_up" };
+
+export interface UserFsmActPorts {
+  view(): WorldView;
+  now(): number;
+  /** 지금 쓰는 사용자 FSM과 그 판본 번호. */
+  fsm(): UserFsm;
+  version(): number;
+  /** 판단 기록을 실행 쪽(계획 전 검사 → 계획 모드 → 실행 추적)으로 낸다. */
+  submit(d: DecisionRecord): void;
+  /** 컵 치우기 계획을 미리 만든다(surface: 그 컵이 놓였던 식탁). */
+  prepare(d: DecisionRecord, surface: string): void;
+  /** 미리 만든 계획을 버린다. */
+  drop(): void;
+  /** 사용자 FSM이 낸 실행의 남은 단계를 멈춘다. */
+  cancel(c: FsmCancel): void;
+  /** 「turn off tv」: 기존 TV 끄기 길(/brain/tv_intent)로 보낸다. id: 이 행동의 판단 번호. */
+  tvOff(id: string): void;
+}
+
+const touched = (o: WorldObject) => (o.handling?.actor === "resident" ? o.handling.at_ms : Number.NEGATIVE_INFINITY);
+/** 여럿이면 사람이 가장 최근에 다룬 컵, 그다음 가장 최근에 본 컵. */
+const first = (cups: WorldObject[]) => [...cups].sort((a, b) => touched(b) - touched(a) || b.last_seen_ms - a.last_seen_ms)[0] ?? null;
+/** 치울 컵: 식탁 등 면 위에 놓인 컵. */
+const cupOnSurface = (world: WorldView) =>
+  first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && !!o.surface && o.facts.place?.value === "on_table"));
+/** 미리 계획의 컵: 놓였던 면이 있는 컵(마시는 중이면 사람 손에 있다). 싱크대 안은 뺀다. */
+const cupOfSurface = (world: WorldView) =>
+  first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && !!o.surface && o.facts.place?.value !== "in_sink"));
+
+export class UserFsmAct {
+  /** 미리 만든 계획의 회차(그 상태·들어간 때). */
+  private armed: { state: string; episode: string } | null = null;
+  /** 낸 실행이 있으면 그 회차(취소 Trigger를 받는다). */
+  private dispatched: string | null = null;
+  private readonly done = new Set<string>();
+
+  constructor(private readonly p: UserFsmActPorts) {}
+
+  judgment(j: FsmJudgment): void {
+    const cancel = this.dispatched && Object.hasOwn(CANCEL_TRIGGERS, j.trigger) ? CANCEL_TRIGGERS[j.trigger]! : null;
+    if (cancel) {
+      this.p.cancel({ kind: cancel });
+      this.dispatched = null;
+    }
+    j.happened.forEach((h, i) => {
+      const key = JSON.stringify([h.t, h.kind, h.trigger, h.action ?? null, h.from ?? null, h.to ?? null]);
+      if (this.done.has(key)) return;
+      this.done.add(key);
+      // 그 사건 때 상태: 뒤 사건의 첫 from(그때까지 상태가 바뀌지 않았다), 없으면 판단 뒤 상태
+      const state = j.happened.slice(i + 1).find((x) => x.from !== undefined)?.from ?? j.state;
+      if (h.kind === "action" && h.action) this.act(h, state, j);
+      else if ((h.kind === "move" || h.kind === "align") && h.to) this.enter(h.to, h.t);
+    });
+    // 들어간 때를 못 본 상태(처음 본 판단)도 지금 들어간 것으로 본다
+    this.enter(j.state, j.observed_ms);
+    if (this.done.size > 512) this.done.clear();
+  }
+
+  /** 상태에 들어감: 앞 미리 계획은 버리고, 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 미리 만든다. */
+  private enter(state: string, t: number): void {
+    if (this.armed?.state === state) return;
+    if (this.armed) {
+      this.armed = null;
+      this.p.drop();
+    }
+    const clears = this.p.fsm().states.find((s) => s.id === state)?.next.some((e) => !!e.action && this.taskOf(e.action) === CLEAR_CUP);
+    if (!clears) return;
+    const episode = `${state}@${t}`;
+    this.armed = { state, episode };
+    const world = this.p.view();
+    const cup = cupOfSurface(world);
+    if (!cup?.surface) return;
+    this.p.prepare(this.record(CLEAR_CUP, cup.id, episode, ["prepare", episode], world, `${state} → ${CLEAR_CUP}`, t), cup.surface);
+  }
+
+  private act(h: Happened, state: string, j: FsmJudgment): void {
+    const task = this.taskOf(h.action!);
+    if (!task) return;
+    const text = `${state} · ${h.trigger} → ${h.action}`;
+    if (h.action === TV_OFF) return this.p.tvOff(this.idOf(["act", state, h.t, h.action]));
+    // 컵 치우기 밖의 행동: 그 로봇 일 이름의 판단 기록(기존 계획 모드)
+    if (task !== CLEAR_CUP) return this.p.submit(this.record(task, null, "", ["act", state, h.t, h.action], this.p.view(), text, j.observed_ms));
+    const episode = this.armed?.state === state ? this.armed.episode : `${state}@${h.t}`;
+    if (this.armed?.state === state) this.armed = null;
+    const world = this.p.view();
+    const cup = cupOnSurface(world);
+    if (!cup) return;
+    this.p.submit(this.record(task, cup.id, episode, ["act", episode, h.t], world, text, j.observed_ms));
+    this.dispatched = episode;
+  }
+
+  private taskOf(action: string): string | null {
+    return Object.hasOwn(ACTION_TASKS, action) ? ACTION_TASKS[action as keyof typeof ACTION_TASKS] : null;
+  }
+
+  /** 폰은 계획 id를 「plan:」을 넣어 64자까지 받는다. */
+  private idOf(key: unknown[]): string {
+    return "userfsm-" + createHash("sha256").update(JSON.stringify(key)).digest("base64url");
+  }
+
+  /** target: 치울 컵(컵 치우기만), episode: 미리 계획과 같은 회차. */
+  private record(task: string, target: string | null, episode: string, key: unknown[], world: WorldView, text: string, seq: number): DecisionRecord {
+    const atMs = this.p.now();
+    const version = this.p.version();
+    return {
+      id: this.idOf(key), seq: Math.max(0, Math.round(seq)), atMs, textSent: text, finalTime: new Date(atMs).toISOString(), status: "valid", prediction: null,
+      action: task, tasks: [task], world: decisionWorld(world), memoryVersion: version,
+      ...(target ? { manualCup: { target, episode, policyVersion: version, selection: "carry_cup" as const, userFsm: true as const } } : {}),
+    };
+  }
+}

@@ -260,6 +260,8 @@ export const EXEC_TEXT = {
   inUseLong: "사람이 쓰는 중이라 실행하지 않아요",
   /** 실행 중 손대기 전(src/act/track/adaptive.ts): 사람이 대상 물건을 든 것이 지금 사진으로 확인돼 계획을 닫음. */
   inHandStop: "사람이 그 물건을 쓰는 중이라 멈췄어요.",
+  /** 사용자 FSM 컵 치우기 중 사용자가 돌아와 다시 앉음(src/act/track/tracker.ts cancelFsmCup). */
+  fsmSatDown: "사용자가 돌아와 앉아서 멈췄어요.",
   /** 손대는 단계(집기·내려놓기·들고 가기) 중 받은 다른 행동 판단: 계획을 바꾸지 않는다(src/act/robot/start.ts). */
   handling: "물건을 다루는 중이라 새 판단을 미룸",
   requestWait: "먼저 부탁하신 일을 하고 있어요.",
