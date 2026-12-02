@@ -3,13 +3,16 @@
 // 관계 줄 {주어}{관계}{대상}(holding·mouth_on·sitting_on·lying_on·standing_at·placed_on·inside). 장소는 사람·물건 모두 방이다. 낱말은 영어.
 // 답은 run.ts(UserFsmRunner.camera)에 넘긴다. LLM은 정오 쪽 PamLlm을 고치지 않고 빌려 쓴다(생각하기 끔).
 // 지시문에는 행동 이름·사용자 습관을 넣지 않는다(정답 누설 방지). 지시문은 한국어판·영어판 두 가지다(lang).
-// 한 장만 보고 믿지 않기는 판단 글이 한다(두 번 이어지면 확정, 두 번 이어 안 나와야 없어짐). 같은 변화를 두 번 세지 않도록, 코드가 「직전에 성공한 판단의 글에 없던
+// 한 장만 보고 믿지 않기는 판단 글이 한다(두 번 이어지면 확정, 두 번 이어 안 나와야 없어짐). 같은 변화를 두 번 세지 않도록, 코드가 「직전 판단의 글에 없던
 // start·end 줄」에 「(새로)」를 붙이고 그 줄에서만 트리거를 고르게 한다. 시각으로 가르지 않는다: 변화는 몇 초 늦게 알려질 수 있다.
+// Trigger 안전망: 「(새로)」 줄이 Trigger 정의와 딱 맞으면 코드가 그 Trigger를 낸다(cameraChanges).
+// LLM은 근거를 쓰고, 맞는 변화가 둘 이상일 때만 고른다(LLM이 못 고르면 이른 줄부터). 고르지 않은 변화는 「(새로)」로 남겨 다음 판단에서 낸다.
+// 정의와 다르거나 이미 낸 변화로 고른 LLM Trigger는 버린다.
 import type { PamLlm } from "../pam/llm.js";
 import type { Generation, PamMessage } from "../pam/prompt.js";
 import type { Lang, UserFsm } from "./fsm.js";
 import { IDLE, NOTHING, type CameraResult } from "./run.js";
-import { evidenceProblem, TRIGGER_DEFS, type Evidence } from "../keyword/triggers.js";
+import { cameraChanges, evidenceProblem, sameChange, TRIGGER_DEFS, type CameraChange, type Evidence } from "../keyword/triggers.js";
 
 /** FSM을 지시문에 넣을 글로: 상태마다 한 줄, 화살표는 「트리거 또는 … / 행동 → 갈 상태」. */
 export const fsmText = (fsm: UserFsm, lang: Lang = "ko"): string => {
@@ -23,7 +26,7 @@ export interface PickLists { states: readonly string[]; triggers: readonly Camer
 export interface Picked { result: CameraResult; raw: string | null; rejected: string[] }
 
 export const UNKNOWN_STATE = "unknown";
-/** 카메라 Trigger 정의(온톨로지 변화). 고른 Trigger에 정의가 있으면 근거가 정의와 맞고 판단 글에 그 변화 줄이 있어야 받는다(형식 검사, 결정 4-8).
+/** 카메라 Trigger 정의(온톨로지 변화). 고른 Trigger에 정의가 있으면 근거가 정의와 맞고 판단 글의 「(새로)」 줄에 그 변화가 있어야 받는다(형식 검사, 결정 4-8).
  *  정의가 없는 말 Trigger는 근거 없이 받는다. */
 const DEFS = new Map(TRIGGER_DEFS.map((d) => [d.name, d]));
 const GENERATION: Generation = { temperature: 0, enable_thinking: false };
@@ -146,7 +149,7 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
 }
 
 export class TriggerPicker {
-  /** 직전에 성공한 판단의 글에 있던, 「(새로)」를 가릴 줄들. */
+  /** 직전 판단에서 다룬, 「(새로)」를 가릴 줄들. */
   private seen = new Set<string>();
 
   constructor(
@@ -175,36 +178,44 @@ export class TriggerPicker {
     return [{ role: "system", content: systemPrompt(lang, this.lists) }, { role: "user", content: [{ type: "text", text: user.join("\n") }] }];
   }
 
-  /** t 시각의 판단 글을 받아 LLM에게 묻고, run.ts에 넘길 카메라 결과를 돌려준다. 실패하면 상태는 unknown, 트리거는 none. */
+  /** t 시각의 판단 글을 받아 LLM에게 묻고, run.ts에 넘길 카메라 결과를 돌려준다. LLM이 실패하면 상태는 unknown이고, 트리거는 코드가 찾은 변화 또는 none. */
   async pick(text: string, t: number, currentState: string, fsm?: UserFsm): Promise<Picked> {
     const rejected: string[] = [];
     let raw: string | null = null;
     let state = UNKNOWN_STATE;
-    let trigger = NOTHING;
-    let evidence: Evidence | undefined;
+    const watched = text.trim().split(/\r?\n/).filter(TriggerPicker.watched);
+    // 코드가 내는 Trigger도 이 판단의 목록 안에서만이다
+    const listed = new Set(this.lists.triggers.map((x) => x.name));
+    const found = cameraChanges(watched.filter((l) => !this.seen.has(l)), text).filter((c) => listed.has(c.def.name));
+    const messages = this.messages(text, currentState, fsm);
+    let answer: { state?: unknown; trigger?: unknown; evidence?: unknown } | null = null;
     try {
-      raw = await this.llm.complete(this.messages(text, currentState, fsm), GENERATION, "predictor", this.o.timeoutMs ?? 10_000);
+      raw = await this.llm.complete(messages, GENERATION, "predictor", this.o.timeoutMs ?? 10_000);
       const body = raw.match(/\{[\s\S]*\}/)?.[0];
-      let answer: { state?: unknown; trigger?: unknown; evidence?: unknown } | null = null;
       try { answer = body ? JSON.parse(body) : null; } catch { answer = null; }
       if (!answer) rejected.push("답이 JSON이 아니다");
-      else {
-        this.seen = new Set(text.trim().split(/\r?\n/).filter(TriggerPicker.watched));
-        if (answer.state === UNKNOWN_STATE || (typeof answer.state === "string" && this.lists.states.includes(answer.state))) state = answer.state;
-        else rejected.push(`목록에 없는 상태: ${String(answer.state)}`);
-        const names = [NOTHING, ...this.lists.triggers.map((x) => x.name)];
-        const def = typeof answer.trigger === "string" ? DEFS.get(answer.trigger) : undefined;
-        const problem = def ? evidenceProblem(def, answer.evidence, text) : null;
-        if (typeof answer.trigger !== "string" || !names.includes(answer.trigger)) rejected.push(`목록에 없는 트리거: ${String(answer.trigger)}`);
-        else if (problem) rejected.push(problem);
-        else {
-          trigger = answer.trigger;
-          if (def) evidence = answer.evidence as Evidence;
-        }
-      }
     } catch (e) {
       rejected.push(`LLM 실패: ${(e as Error).message}`);
     }
+    // LLM이 고른 것: 코드가 찾은 변화 하나, 또는 정의가 없는 말·가전 Trigger
+    let said: CameraChange | string | null = null;
+    if (answer) {
+      if (answer.state === UNKNOWN_STATE || (typeof answer.state === "string" && this.lists.states.includes(answer.state))) state = answer.state;
+      else rejected.push(`목록에 없는 상태: ${String(answer.state)}`);
+      const names = [NOTHING, ...this.lists.triggers.map((x) => x.name)];
+      const def = typeof answer.trigger === "string" ? DEFS.get(answer.trigger) : undefined;
+      const problem = def ? evidenceProblem(def, answer.evidence, text) : null;
+      if (typeof answer.trigger !== "string" || !names.includes(answer.trigger)) rejected.push(`목록에 없는 트리거: ${String(answer.trigger)}`);
+      else if (problem) rejected.push(problem);
+      else if (def) said = found.find((c) => c.def === def && sameChange(c.evidence, answer!.evidence)) ?? (rejected.push(`새 줄에 없는 변화로 고른 «${def.name}»`), null);
+      else if (answer.trigger !== NOTHING) said = answer.trigger;
+    }
+    const chosen = said ?? found[0] ?? null;
+    // 고르지 않은 변화의 줄은 다음 판단에서도 「(새로)」다. LLM이 답하지 못한 판단의 들은 말 줄도 그렇다.
+    const left = new Set(found.filter((c) => c !== chosen).flatMap((c) => c.lines));
+    if (answer || chosen) this.seen = new Set(watched.filter((l) => !left.has(l) && (answer || /^\d{2}:\d{2}:\d{2} (start|end) /.test(l) || this.seen.has(l))));
+    const trigger = chosen === null ? NOTHING : typeof chosen === "string" ? chosen : chosen.def.name;
+    const evidence = chosen !== null && typeof chosen !== "string" ? chosen.evidence : undefined;
     return { result: { t, trigger, ...(evidence ? { evidence } : {}), ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
   }
 }

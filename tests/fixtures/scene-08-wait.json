@@ -1,0 +1,8393 @@
+{
+"source": "08 식탁 복귀까지 대기(sha256:6e2a0d36…), production-graph 캐시 패킷 16~64초: YOLO 감지와 gpt-5.5 장면 그래프 답",
+"packets": [
+{
+"frame": 483,
+"offsetMs": 16102,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.925,
+"box": [
+150,
+66,
+177,
+165
+]
+},
+{
+"label": "cup",
+"score": 0.87,
+"box": [
+147,
+186,
+27,
+33
+]
+}
+]
+},
+{
+"frame": 490,
+"offsetMs": 16335,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.922,
+"box": [
+162,
+66,
+168,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.869,
+"box": [
+144,
+186,
+30,
+33
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "bottle_1",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "has_contents",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "bottle_1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 505,
+"offsetMs": 16835,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.918,
+"box": [
+201,
+66,
+114,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.868,
+"box": [
+144,
+186,
+27,
+33
+]
+}
+]
+},
+{
+"frame": 520,
+"offsetMs": 17337,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.919,
+"box": [
+195,
+66,
+120,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.84,
+"box": [
+141,
+186,
+27,
+36
+]
+}
+]
+},
+{
+"frame": 535,
+"offsetMs": 17837,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.916,
+"box": [
+192,
+66,
+120,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.847,
+"box": [
+138,
+186,
+30,
+36
+]
+}
+]
+},
+{
+"frame": 550,
+"offsetMs": 18337,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.922,
+"box": [
+126,
+66,
+195,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.875,
+"box": [
+138,
+186,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.271,
+"box": [
+102,
+129,
+42,
+72
+]
+},
+{
+"label": "microwave",
+"score": 0.482,
+"box": [
+447,
+90,
+33,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "bottle_1",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 565,
+"offsetMs": 18837,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.92,
+"box": [
+117,
+69,
+201,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.869,
+"box": [
+135,
+189,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.854,
+"box": [
+87,
+138,
+33,
+87
+]
+},
+{
+"label": "microwave",
+"score": 0.279,
+"box": [
+444,
+93,
+36,
+48
+]
+}
+]
+},
+{
+"frame": 576,
+"offsetMs": 19203,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.921,
+"box": [
+147,
+72,
+168,
+156
+]
+},
+{
+"label": "cup",
+"score": 0.869,
+"box": [
+135,
+189,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.886,
+"box": [
+84,
+138,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.303,
+"box": [
+444,
+90,
+36,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 591,
+"offsetMs": 19703,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.926,
+"box": [
+183,
+69,
+132,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.765,
+"box": [
+159,
+168,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.865,
+"box": [
+84,
+141,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.487,
+"box": [
+441,
+93,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 606,
+"offsetMs": 20203,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.93,
+"box": [
+180,
+72,
+135,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.766,
+"box": [
+189,
+120,
+33,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.881,
+"box": [
+81,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.513,
+"box": [
+441,
+93,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 611,
+"offsetMs": 20370,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.931,
+"box": [
+177,
+72,
+138,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.723,
+"box": [
+189,
+114,
+36,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.812,
+"box": [
+81,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.512,
+"box": [
+441,
+93,
+39,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 626,
+"offsetMs": 20870,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.928,
+"box": [
+174,
+72,
+138,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.297,
+"box": [
+189,
+105,
+39,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.874,
+"box": [
+81,
+144,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.656,
+"box": [
+438,
+96,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 641,
+"offsetMs": 21370,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.927,
+"box": [
+171,
+72,
+141,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.476,
+"box": [
+189,
+99,
+39,
+27
+]
+},
+{
+"label": "bottle",
+"score": 0.896,
+"box": [
+78,
+144,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.666,
+"box": [
+438,
+96,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 648,
+"offsetMs": 21603,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.922,
+"box": [
+171,
+72,
+138,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.277,
+"box": [
+189,
+96,
+39,
+30
+]
+},
+{
+"label": "bottle",
+"score": 0.882,
+"box": [
+78,
+144,
+36,
+84
+]
+},
+{
+"label": "refrigerator",
+"score": 0.258,
+"box": [
+282,
+0,
+165,
+267
+]
+},
+{
+"label": "microwave",
+"score": 0.745,
+"box": [
+438,
+96,
+42,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "cup_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 663,
+"offsetMs": 22103,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.916,
+"box": [
+171,
+72,
+138,
+162
+]
+},
+{
+"label": "bottle",
+"score": 0.888,
+"box": [
+78,
+147,
+33,
+81
+]
+},
+{
+"label": "refrigerator",
+"score": 0.344,
+"box": [
+279,
+0,
+168,
+261
+]
+},
+{
+"label": "microwave",
+"score": 0.807,
+"box": [
+435,
+96,
+45,
+51
+]
+}
+]
+},
+{
+"frame": 678,
+"offsetMs": 22603,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.917,
+"box": [
+171,
+69,
+138,
+165
+]
+},
+{
+"label": "bottle",
+"score": 0.882,
+"box": [
+75,
+144,
+36,
+84
+]
+},
+{
+"label": "bottle",
+"score": 0.256,
+"box": [
+198,
+90,
+51,
+39
+]
+},
+{
+"label": "hair_drier",
+"score": 0.385,
+"box": [
+198,
+90,
+51,
+39
+]
+},
+{
+"label": "microwave",
+"score": 0.81,
+"box": [
+435,
+96,
+45,
+51
+]
+}
+]
+},
+{
+"frame": 683,
+"offsetMs": 22770,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.926,
+"box": [
+171,
+69,
+138,
+165
+]
+},
+{
+"label": "bottle",
+"score": 0.909,
+"box": [
+75,
+144,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.778,
+"box": [
+435,
+96,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "cup_1",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "cup_1",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "cup_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 684,
+"offsetMs": 22803,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.924,
+"box": [
+174,
+69,
+135,
+165
+]
+},
+{
+"label": "cup",
+"score": 0.28,
+"box": [
+189,
+96,
+36,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.907,
+"box": [
+75,
+144,
+36,
+84
+]
+},
+{
+"label": "refrigerator",
+"score": 0.259,
+"box": [
+285,
+0,
+75,
+261
+]
+},
+{
+"label": "microwave",
+"score": 0.814,
+"box": [
+435,
+96,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "cup_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 688,
+"offsetMs": 22937,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.93,
+"box": [
+174,
+72,
+135,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.465,
+"box": [
+183,
+105,
+39,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.913,
+"box": [
+75,
+144,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.82,
+"box": [
+435,
+96,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d4",
+"relation": "vision_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 703,
+"offsetMs": 23437,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.924,
+"box": [
+174,
+72,
+135,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.559,
+"box": [
+147,
+159,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.897,
+"box": [
+78,
+144,
+33,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.83,
+"box": [
+435,
+96,
+45,
+51
+]
+}
+]
+},
+{
+"frame": 718,
+"offsetMs": 23937,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.922,
+"box": [
+156,
+75,
+153,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.864,
+"box": [
+132,
+189,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.903,
+"box": [
+75,
+144,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.735,
+"box": [
+435,
+93,
+45,
+54
+]
+}
+]
+},
+{
+"frame": 719,
+"offsetMs": 23970,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.921,
+"box": [
+156,
+75,
+153,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.875,
+"box": [
+132,
+189,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.906,
+"box": [
+75,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.793,
+"box": [
+435,
+93,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 720,
+"offsetMs": 24003,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.922,
+"box": [
+159,
+75,
+150,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.872,
+"box": [
+129,
+189,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.912,
+"box": [
+75,
+144,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.693,
+"box": [
+435,
+93,
+45,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 735,
+"offsetMs": 24503,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.925,
+"box": [
+153,
+75,
+156,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.859,
+"box": [
+129,
+192,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.91,
+"box": [
+75,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.776,
+"box": [
+435,
+93,
+45,
+51
+]
+}
+]
+},
+{
+"frame": 750,
+"offsetMs": 25003,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.924,
+"box": [
+153,
+75,
+162,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.853,
+"box": [
+129,
+192,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.859,
+"box": [
+75,
+141,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.644,
+"box": [
+435,
+90,
+45,
+54
+]
+}
+]
+},
+{
+"frame": 755,
+"offsetMs": 25170,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.911,
+"box": [
+177,
+81,
+138,
+153
+]
+},
+{
+"label": "cup",
+"score": 0.86,
+"box": [
+129,
+192,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.871,
+"box": [
+78,
+141,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.658,
+"box": [
+435,
+90,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d4",
+"relation": "turned_off",
+"object": "none",
+"place": "unknown"
+}
+]
+}
+},
+{
+"frame": 756,
+"offsetMs": 25203,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.918,
+"box": [
+183,
+81,
+129,
+153
+]
+},
+{
+"label": "cup",
+"score": 0.863,
+"box": [
+129,
+192,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.862,
+"box": [
+78,
+141,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.749,
+"box": [
+435,
+90,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d4",
+"relation": "turned_off",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 771,
+"offsetMs": 25703,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.903,
+"box": [
+129,
+90,
+147,
+138
+]
+},
+{
+"label": "cup",
+"score": 0.883,
+"box": [
+132,
+189,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.873,
+"box": [
+78,
+138,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.448,
+"box": [
+438,
+93,
+42,
+48
+]
+}
+]
+},
+{
+"frame": 786,
+"offsetMs": 26203,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.899,
+"box": [
+96,
+51,
+204,
+183
+]
+},
+{
+"label": "cup",
+"score": 0.879,
+"box": [
+132,
+189,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.816,
+"box": [
+78,
+138,
+36,
+87
+]
+},
+{
+"label": "microwave",
+"score": 0.711,
+"box": [
+438,
+90,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 801,
+"offsetMs": 26703,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.916,
+"box": [
+93,
+15,
+174,
+192
+]
+},
+{
+"label": "cup",
+"score": 0.858,
+"box": [
+132,
+192,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.878,
+"box": [
+81,
+141,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.326,
+"box": [
+441,
+93,
+39,
+48
+]
+}
+]
+},
+{
+"frame": 816,
+"offsetMs": 27203,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.942,
+"box": [
+102,
+0,
+135,
+204
+]
+},
+{
+"label": "cup",
+"score": 0.863,
+"box": [
+132,
+192,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.763,
+"box": [
+81,
+141,
+36,
+87
+]
+},
+{
+"label": "microwave",
+"score": 0.38,
+"box": [
+441,
+93,
+39,
+48
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 822,
+"offsetMs": 27403,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.934,
+"box": [
+117,
+6,
+153,
+198
+]
+},
+{
+"label": "cup",
+"score": 0.849,
+"box": [
+135,
+192,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.89,
+"box": [
+81,
+141,
+36,
+84
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 827,
+"offsetMs": 27570,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.935,
+"box": [
+141,
+18,
+153,
+186
+]
+},
+{
+"label": "cup",
+"score": 0.828,
+"box": [
+135,
+192,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.882,
+"box": [
+81,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.39,
+"box": [
+441,
+93,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 842,
+"offsetMs": 28070,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.931,
+"box": [
+147,
+36,
+141,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.844,
+"box": [
+135,
+192,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.843,
+"box": [
+81,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.269,
+"box": [
+441,
+93,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 857,
+"offsetMs": 28572,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.928,
+"box": [
+144,
+30,
+114,
+174
+]
+},
+{
+"label": "cup",
+"score": 0.862,
+"box": [
+135,
+195,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.843,
+"box": [
+81,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.371,
+"box": [
+441,
+96,
+39,
+48
+]
+}
+]
+},
+{
+"frame": 872,
+"offsetMs": 29072,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.936,
+"box": [
+138,
+21,
+111,
+186
+]
+},
+{
+"label": "cup",
+"score": 0.849,
+"box": [
+135,
+195,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.862,
+"box": [
+81,
+144,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.623,
+"box": [
+441,
+96,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 887,
+"offsetMs": 29572,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.908,
+"box": [
+135,
+0,
+81,
+207
+]
+},
+{
+"label": "cup",
+"score": 0.894,
+"box": [
+135,
+195,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.873,
+"box": [
+84,
+147,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.468,
+"box": [
+441,
+96,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 899,
+"offsetMs": 29972,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.909,
+"box": [
+126,
+3,
+78,
+207
+]
+},
+{
+"label": "cup",
+"score": 0.89,
+"box": [
+135,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.845,
+"box": [
+84,
+147,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.527,
+"box": [
+441,
+99,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 900,
+"offsetMs": 30005,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.913,
+"box": [
+123,
+3,
+78,
+207
+]
+},
+{
+"label": "cup",
+"score": 0.886,
+"box": [
+135,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.838,
+"box": [
+84,
+147,
+33,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.558,
+"box": [
+441,
+99,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 915,
+"offsetMs": 30505,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.92,
+"box": [
+90,
+12,
+87,
+195
+]
+},
+{
+"label": "cup",
+"score": 0.871,
+"box": [
+138,
+201,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.853,
+"box": [
+84,
+150,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.352,
+"box": [
+444,
+102,
+36,
+51
+]
+}
+]
+},
+{
+"frame": 930,
+"offsetMs": 31005,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.914,
+"box": [
+117,
+21,
+63,
+189
+]
+},
+{
+"label": "cup",
+"score": 0.822,
+"box": [
+138,
+204,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.826,
+"box": [
+84,
+153,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.531,
+"box": [
+444,
+105,
+36,
+51
+]
+}
+]
+},
+{
+"frame": 945,
+"offsetMs": 31505,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.864,
+"box": [
+144,
+27,
+36,
+180
+]
+},
+{
+"label": "cup",
+"score": 0.845,
+"box": [
+135,
+204,
+33,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.846,
+"box": [
+84,
+153,
+33,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.527,
+"box": [
+444,
+105,
+36,
+54
+]
+}
+]
+},
+{
+"frame": 960,
+"offsetMs": 32005,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.85,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.873,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.569,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "person_1",
+"relation": "not_visible",
+"object": "none",
+"place": "unknown"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 971,
+"offsetMs": 32372,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.841,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.883,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.546,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "person_1",
+"relation": "not_visible",
+"object": "none",
+"place": "unknown"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "floor",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 972,
+"offsetMs": 32405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.857,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.888,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.609,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "turned_off",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "person_1",
+"relation": "not_visible",
+"object": "none",
+"place": "unknown"
+}
+]
+}
+},
+{
+"frame": 987,
+"offsetMs": 32905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.861,
+"box": [
+135,
+207,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.872,
+"box": [
+81,
+156,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.535,
+"box": [
+441,
+108,
+39,
+54
+]
+}
+]
+},
+{
+"frame": 1002,
+"offsetMs": 33405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.863,
+"box": [
+132,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.854,
+"box": [
+81,
+156,
+33,
+81
+]
+}
+]
+},
+{
+"frame": 1017,
+"offsetMs": 33905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.859,
+"box": [
+132,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.874,
+"box": [
+81,
+156,
+33,
+81
+]
+}
+]
+},
+{
+"frame": 1032,
+"offsetMs": 34405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.87,
+"box": [
+132,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.875,
+"box": [
+81,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.525,
+"box": [
+441,
+108,
+39,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "person_1",
+"relation": "not_visible",
+"object": "none",
+"place": "unknown"
+}
+]
+}
+},
+{
+"frame": 1047,
+"offsetMs": 34905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.847,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.884,
+"box": [
+81,
+156,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.69,
+"box": [
+441,
+111,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 1062,
+"offsetMs": 35405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.845,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.878,
+"box": [
+81,
+153,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.519,
+"box": [
+441,
+111,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 1077,
+"offsetMs": 35905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.833,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.877,
+"box": [
+81,
+153,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.556,
+"box": [
+441,
+108,
+39,
+54
+]
+}
+]
+},
+{
+"frame": 1092,
+"offsetMs": 36405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.826,
+"box": [
+135,
+204,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.871,
+"box": [
+81,
+153,
+36,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.556,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1107,
+"offsetMs": 36905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.845,
+"box": [
+132,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.884,
+"box": [
+81,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.397,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 1122,
+"offsetMs": 37405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.867,
+"box": [
+132,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.89,
+"box": [
+81,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.459,
+"box": [
+441,
+111,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 1137,
+"offsetMs": 37905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.855,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.884,
+"box": [
+81,
+156,
+36,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.503,
+"box": [
+441,
+111,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 1152,
+"offsetMs": 38405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.862,
+"box": [
+135,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.881,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.618,
+"box": [
+441,
+111,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "turned_off",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "couch",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1167,
+"offsetMs": 38905,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.873,
+"box": [
+135,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.854,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.378,
+"box": [
+444,
+111,
+36,
+51
+]
+}
+]
+},
+{
+"frame": 1182,
+"offsetMs": 39405,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.881,
+"box": [
+135,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.846,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.329,
+"box": [
+444,
+111,
+36,
+51
+]
+}
+]
+},
+{
+"frame": 1197,
+"offsetMs": 39907,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.876,
+"box": [
+135,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.867,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.476,
+"box": [
+444,
+111,
+36,
+51
+]
+}
+]
+},
+{
+"frame": 1212,
+"offsetMs": 40407,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.872,
+"box": [
+135,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.857,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.37,
+"box": [
+444,
+114,
+36,
+48
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "floor",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1227,
+"offsetMs": 40907,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.863,
+"box": [
+135,
+207,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.886,
+"box": [
+84,
+156,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.371,
+"box": [
+444,
+114,
+36,
+48
+]
+}
+]
+},
+{
+"frame": 1242,
+"offsetMs": 41407,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.851,
+"box": [
+138,
+207,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.869,
+"box": [
+84,
+153,
+33,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.34,
+"box": [
+444,
+114,
+36,
+48
+]
+}
+]
+},
+{
+"frame": 1257,
+"offsetMs": 41907,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.852,
+"box": [
+138,
+207,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.878,
+"box": [
+87,
+153,
+30,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.343,
+"box": [
+444,
+117,
+36,
+45
+]
+}
+]
+},
+{
+"frame": 1272,
+"offsetMs": 42407,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.845,
+"box": [
+138,
+204,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.881,
+"box": [
+87,
+153,
+30,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.353,
+"box": [
+444,
+114,
+36,
+48
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "couch",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "tv_1",
+"relation": "turned_off",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1287,
+"offsetMs": 42907,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.831,
+"box": [
+138,
+204,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.873,
+"box": [
+87,
+153,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.342,
+"box": [
+447,
+111,
+33,
+51
+]
+}
+]
+},
+{
+"frame": 1302,
+"offsetMs": 43407,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.821,
+"box": [
+138,
+204,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.873,
+"box": [
+87,
+153,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.54,
+"box": [
+447,
+114,
+33,
+48
+]
+}
+]
+},
+{
+"frame": 1317,
+"offsetMs": 43907,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "cup",
+"score": 0.828,
+"box": [
+138,
+204,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.871,
+"box": [
+90,
+150,
+30,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.487,
+"box": [
+447,
+111,
+33,
+51
+]
+}
+]
+},
+{
+"frame": 1332,
+"offsetMs": 44407,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.869,
+"box": [
+144,
+24,
+42,
+183
+]
+},
+{
+"label": "cup",
+"score": 0.854,
+"box": [
+141,
+204,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.898,
+"box": [
+90,
+150,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.52,
+"box": [
+447,
+111,
+33,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "cup_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1347,
+"offsetMs": 44907,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.911,
+"box": [
+120,
+21,
+63,
+186
+]
+},
+{
+"label": "cup",
+"score": 0.864,
+"box": [
+141,
+201,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.913,
+"box": [
+90,
+150,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.71,
+"box": [
+450,
+111,
+30,
+51
+]
+}
+]
+},
+{
+"frame": 1362,
+"offsetMs": 45407,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.917,
+"box": [
+105,
+18,
+75,
+189
+]
+},
+{
+"label": "cup",
+"score": 0.875,
+"box": [
+141,
+201,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.909,
+"box": [
+90,
+147,
+33,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.326,
+"box": [
+450,
+111,
+30,
+51
+]
+}
+]
+},
+{
+"frame": 1368,
+"offsetMs": 45607,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.923,
+"box": [
+105,
+15,
+78,
+192
+]
+},
+{
+"label": "cup",
+"score": 0.871,
+"box": [
+141,
+201,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.913,
+"box": [
+90,
+147,
+33,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.414,
+"box": [
+450,
+108,
+30,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1383,
+"offsetMs": 46107,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.929,
+"box": [
+96,
+9,
+87,
+198
+]
+},
+{
+"label": "cup",
+"score": 0.88,
+"box": [
+138,
+201,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.913,
+"box": [
+90,
+147,
+30,
+84
+]
+},
+{
+"label": "microwave",
+"score": 0.536,
+"box": [
+447,
+108,
+33,
+54
+]
+}
+]
+},
+{
+"frame": 1398,
+"offsetMs": 46607,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.93,
+"box": [
+111,
+3,
+99,
+207
+]
+},
+{
+"label": "cup",
+"score": 0.9,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.911,
+"box": [
+90,
+147,
+30,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.572,
+"box": [
+447,
+108,
+33,
+54
+]
+}
+]
+},
+{
+"frame": 1403,
+"offsetMs": 46773,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.932,
+"box": [
+117,
+3,
+99,
+207
+]
+},
+{
+"label": "cup",
+"score": 0.903,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.895,
+"box": [
+87,
+147,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.492,
+"box": [
+447,
+108,
+33,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "remote_1",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "floor",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1418,
+"offsetMs": 47273,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.932,
+"box": [
+111,
+0,
+108,
+213
+]
+},
+{
+"label": "cup",
+"score": 0.883,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.892,
+"box": [
+87,
+147,
+33,
+81
+]
+},
+{
+"label": "microwave",
+"score": 0.595,
+"box": [
+447,
+108,
+33,
+51
+]
+}
+]
+},
+{
+"frame": 1433,
+"offsetMs": 47773,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.9,
+"box": [
+135,
+15,
+99,
+222
+]
+},
+{
+"label": "cup",
+"score": 0.885,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.913,
+"box": [
+87,
+147,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.593,
+"box": [
+192,
+216,
+30,
+30
+]
+},
+{
+"label": "microwave",
+"score": 0.497,
+"box": [
+447,
+108,
+33,
+51
+]
+}
+]
+},
+{
+"frame": 1448,
+"offsetMs": 48273,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.917,
+"box": [
+144,
+21,
+99,
+216
+]
+},
+{
+"label": "cup",
+"score": 0.861,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.883,
+"box": [
+87,
+147,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.577,
+"box": [
+192,
+225,
+36,
+27
+]
+},
+{
+"label": "microwave",
+"score": 0.286,
+"box": [
+447,
+108,
+33,
+51
+]
+}
+]
+},
+{
+"frame": 1463,
+"offsetMs": 48773,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.934,
+"box": [
+135,
+18,
+120,
+195
+]
+},
+{
+"label": "cup",
+"score": 0.863,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.863,
+"box": [
+87,
+147,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.691,
+"box": [
+189,
+228,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.51,
+"box": [
+447,
+108,
+33,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "couch",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1478,
+"offsetMs": 49273,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.935,
+"box": [
+129,
+15,
+147,
+195
+]
+},
+{
+"label": "cup",
+"score": 0.857,
+"box": [
+138,
+198,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.895,
+"box": [
+87,
+147,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.661,
+"box": [
+189,
+228,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.651,
+"box": [
+447,
+108,
+33,
+51
+]
+}
+]
+},
+{
+"frame": 1493,
+"offsetMs": 49773,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.935,
+"box": [
+132,
+12,
+147,
+201
+]
+},
+{
+"label": "cup",
+"score": 0.879,
+"box": [
+138,
+198,
+27,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.894,
+"box": [
+84,
+147,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.841,
+"box": [
+189,
+228,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.694,
+"box": [
+444,
+105,
+36,
+54
+]
+}
+]
+},
+{
+"frame": 1508,
+"offsetMs": 50273,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.895,
+"box": [
+105,
+69,
+177,
+174
+]
+},
+{
+"label": "cup",
+"score": 0.893,
+"box": [
+135,
+201,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.851,
+"box": [
+84,
+147,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.85,
+"box": [
+189,
+228,
+42,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.501,
+"box": [
+444,
+105,
+36,
+54
+]
+}
+]
+},
+{
+"frame": 1523,
+"offsetMs": 50773,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.902,
+"box": [
+78,
+129,
+210,
+117
+]
+},
+{
+"label": "cup",
+"score": 0.884,
+"box": [
+132,
+201,
+30,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.735,
+"box": [
+186,
+228,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.361,
+"box": [
+441,
+105,
+39,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "bottle_1",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1538,
+"offsetMs": 51275,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.899,
+"box": [
+126,
+111,
+153,
+126
+]
+},
+{
+"label": "cup",
+"score": 0.88,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.882,
+"box": [
+81,
+150,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.859,
+"box": [
+186,
+228,
+45,
+27
+]
+},
+{
+"label": "microwave",
+"score": 0.611,
+"box": [
+441,
+105,
+39,
+54
+]
+}
+]
+},
+{
+"frame": 1553,
+"offsetMs": 51775,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.934,
+"box": [
+159,
+81,
+153,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.871,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.898,
+"box": [
+81,
+150,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.825,
+"box": [
+186,
+228,
+42,
+27
+]
+},
+{
+"label": "microwave",
+"score": 0.255,
+"box": [
+438,
+108,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 1568,
+"offsetMs": 52275,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.924,
+"box": [
+105,
+78,
+210,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.874,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.893,
+"box": [
+78,
+147,
+36,
+93
+]
+},
+{
+"label": "cell_phone",
+"score": 0.876,
+"box": [
+186,
+231,
+42,
+24
+]
+}
+]
+},
+{
+"frame": 1583,
+"offsetMs": 52775,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.921,
+"box": [
+156,
+78,
+144,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.875,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.718,
+"box": [
+147,
+132,
+33,
+66
+]
+},
+{
+"label": "cell_phone",
+"score": 0.813,
+"box": [
+186,
+231,
+42,
+24
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d3",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1584,
+"offsetMs": 52808,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.922,
+"box": [
+153,
+78,
+147,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.871,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.559,
+"box": [
+153,
+135,
+33,
+63
+]
+},
+{
+"label": "cell_phone",
+"score": 0.809,
+"box": [
+183,
+231,
+45,
+24
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d3",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d4",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1599,
+"offsetMs": 53308,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.924,
+"box": [
+177,
+78,
+117,
+165
+]
+},
+{
+"label": "cup",
+"score": 0.864,
+"box": [
+129,
+201,
+30,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.843,
+"box": [
+183,
+231,
+45,
+24
+]
+}
+]
+},
+{
+"frame": 1614,
+"offsetMs": 53808,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.932,
+"box": [
+147,
+81,
+162,
+171
+]
+},
+{
+"label": "cup",
+"score": 0.861,
+"box": [
+129,
+201,
+30,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.806,
+"box": [
+183,
+231,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.478,
+"box": [
+438,
+108,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 1629,
+"offsetMs": 54308,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.93,
+"box": [
+123,
+84,
+183,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.777,
+"box": [
+132,
+204,
+30,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.847,
+"box": [
+183,
+231,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.441,
+"box": [
+438,
+108,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 1644,
+"offsetMs": 54808,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.934,
+"box": [
+117,
+84,
+189,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.469,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.807,
+"box": [
+186,
+231,
+42,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.381,
+"box": [
+438,
+108,
+42,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "bottle_1",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1655,
+"offsetMs": 55175,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.935,
+"box": [
+120,
+84,
+189,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.522,
+"box": [
+132,
+201,
+30,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.668,
+"box": [
+186,
+231,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.443,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "bottle_1",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "standing_at",
+"object": "dining_table",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "has_contents",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1656,
+"offsetMs": 55208,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.934,
+"box": [
+120,
+84,
+189,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.538,
+"box": [
+132,
+204,
+30,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.694,
+"box": [
+186,
+231,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.331,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "bottle_1",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "has_contents",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "bottle_1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1671,
+"offsetMs": 55708,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.932,
+"box": [
+126,
+84,
+186,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.773,
+"box": [
+132,
+204,
+30,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.717,
+"box": [
+186,
+231,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.503,
+"box": [
+441,
+108,
+39,
+51
+]
+}
+]
+},
+{
+"frame": 1686,
+"offsetMs": 56208,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.921,
+"box": [
+159,
+81,
+138,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.864,
+"box": [
+132,
+204,
+30,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.817,
+"box": [
+186,
+231,
+45,
+27
+]
+},
+{
+"label": "microwave",
+"score": 0.364,
+"box": [
+438,
+108,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 1691,
+"offsetMs": 56375,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.916,
+"box": [
+165,
+81,
+129,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.87,
+"box": [
+132,
+204,
+30,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.841,
+"box": [
+186,
+231,
+42,
+27
+]
+},
+{
+"label": "microwave",
+"score": 0.405,
+"box": [
+438,
+108,
+42,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d3",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1706,
+"offsetMs": 56875,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.918,
+"box": [
+177,
+84,
+117,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.855,
+"box": [
+132,
+204,
+27,
+36
+]
+},
+{
+"label": "cell_phone",
+"score": 0.835,
+"box": [
+186,
+234,
+42,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.578,
+"box": [
+438,
+108,
+42,
+54
+]
+}
+]
+},
+{
+"frame": 1721,
+"offsetMs": 57375,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.92,
+"box": [
+177,
+84,
+117,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.868,
+"box": [
+132,
+207,
+27,
+33
+]
+},
+{
+"label": "cup",
+"score": 0.279,
+"box": [
+186,
+171,
+24,
+48
+]
+},
+{
+"label": "cell_phone",
+"score": 0.824,
+"box": [
+183,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.431,
+"box": [
+438,
+111,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 1727,
+"offsetMs": 57575,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.924,
+"box": [
+177,
+84,
+117,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.853,
+"box": [
+132,
+207,
+27,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.807,
+"box": [
+183,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.616,
+"box": [
+438,
+111,
+42,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "bottle_1",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "bottle_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "bottle_1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "floor",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1728,
+"offsetMs": 57608,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.925,
+"box": [
+177,
+84,
+117,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.857,
+"box": [
+132,
+207,
+27,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.798,
+"box": [
+183,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.5,
+"box": [
+438,
+111,
+42,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d3",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1740,
+"offsetMs": 58008,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.921,
+"box": [
+156,
+84,
+147,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.86,
+"box": [
+132,
+207,
+27,
+33
+]
+},
+{
+"label": "cell_phone",
+"score": 0.814,
+"box": [
+183,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.713,
+"box": [
+438,
+111,
+42,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1755,
+"offsetMs": 58508,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.923,
+"box": [
+111,
+87,
+198,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.889,
+"box": [
+129,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.872,
+"box": [
+78,
+150,
+39,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.907,
+"box": [
+183,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.759,
+"box": [
+438,
+111,
+42,
+51
+]
+}
+]
+},
+{
+"frame": 1764,
+"offsetMs": 58808,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.918,
+"box": [
+111,
+87,
+195,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.894,
+"box": [
+129,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.901,
+"box": [
+81,
+156,
+33,
+90
+]
+},
+{
+"label": "cell_phone",
+"score": 0.862,
+"box": [
+183,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.73,
+"box": [
+438,
+111,
+42,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1779,
+"offsetMs": 59308,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.926,
+"box": [
+144,
+87,
+162,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.867,
+"box": [
+129,
+210,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.791,
+"box": [
+78,
+156,
+36,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.828,
+"box": [
+183,
+237,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.604,
+"box": [
+435,
+111,
+45,
+51
+]
+}
+]
+},
+{
+"frame": 1794,
+"offsetMs": 59808,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.926,
+"box": [
+153,
+90,
+150,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.878,
+"box": [
+129,
+207,
+30,
+36
+]
+},
+{
+"label": "bottle",
+"score": 0.812,
+"box": [
+78,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.852,
+"box": [
+183,
+237,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.579,
+"box": [
+435,
+114,
+45,
+48
+]
+}
+]
+},
+{
+"frame": 1798,
+"offsetMs": 59942,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.928,
+"box": [
+162,
+90,
+141,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.757,
+"box": [
+135,
+201,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.817,
+"box": [
+78,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.86,
+"box": [
+183,
+237,
+45,
+24
+]
+},
+{
+"label": "tv",
+"score": 0.36,
+"box": [
+435,
+114,
+45,
+51
+]
+},
+{
+"label": "microwave",
+"score": 0.353,
+"box": [
+435,
+114,
+45,
+48
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1800,
+"offsetMs": 60008,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.923,
+"box": [
+168,
+93,
+135,
+156
+]
+},
+{
+"label": "cup",
+"score": 0.696,
+"box": [
+141,
+195,
+27,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.839,
+"box": [
+78,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.86,
+"box": [
+183,
+237,
+45,
+24
+]
+},
+{
+"label": "tv",
+"score": 0.322,
+"box": [
+435,
+114,
+45,
+51
+]
+},
+{
+"label": "microwave",
+"score": 0.386,
+"box": [
+435,
+114,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1810,
+"offsetMs": 60342,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.901,
+"box": [
+177,
+96,
+123,
+156
+]
+},
+{
+"label": "cup",
+"score": 0.58,
+"box": [
+165,
+162,
+33,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.874,
+"box": [
+78,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.833,
+"box": [
+183,
+237,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.595,
+"box": [
+435,
+114,
+45,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "d2",
+"place": "unknown"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1825,
+"offsetMs": 60842,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.933,
+"box": [
+165,
+96,
+135,
+162
+]
+},
+{
+"label": "bottle",
+"score": 0.837,
+"box": [
+78,
+156,
+33,
+87
+]
+},
+{
+"label": "cell_phone",
+"score": 0.883,
+"box": [
+183,
+237,
+42,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.572,
+"box": [
+435,
+111,
+45,
+54
+]
+}
+]
+},
+{
+"frame": 1835,
+"offsetMs": 61175,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.931,
+"box": [
+162,
+93,
+138,
+165
+]
+},
+{
+"label": "cup",
+"score": 0.38,
+"box": [
+174,
+126,
+33,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.815,
+"box": [
+78,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.874,
+"box": [
+180,
+237,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.743,
+"box": [
+435,
+111,
+45,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "cup_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1836,
+"offsetMs": 61208,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.932,
+"box": [
+162,
+93,
+138,
+162
+]
+},
+{
+"label": "cup",
+"score": 0.424,
+"box": [
+174,
+126,
+33,
+30
+]
+},
+{
+"label": "bottle",
+"score": 0.826,
+"box": [
+78,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.862,
+"box": [
+180,
+237,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.718,
+"box": [
+435,
+111,
+45,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "d2",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "kitchen"
+},
+{
+"subject": "d1",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "kitchen"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "chair",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+},
+{
+"subject": "dining_table",
+"relation": "kitchen",
+"object": "none",
+"place": "kitchen"
+}
+]
+}
+},
+{
+"frame": 1851,
+"offsetMs": 61708,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.933,
+"box": [
+162,
+87,
+138,
+168
+]
+},
+{
+"label": "cup",
+"score": 0.36,
+"box": [
+180,
+114,
+33,
+30
+]
+},
+{
+"label": "bottle",
+"score": 0.81,
+"box": [
+75,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.809,
+"box": [
+180,
+237,
+45,
+24
+]
+},
+{
+"label": "hair_drier",
+"score": 0.298,
+"box": [
+180,
+114,
+33,
+30
+]
+},
+{
+"label": "microwave",
+"score": 0.743,
+"box": [
+432,
+111,
+48,
+51
+]
+}
+]
+},
+{
+"frame": 1866,
+"offsetMs": 62208,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.932,
+"box": [
+165,
+84,
+135,
+171
+]
+},
+{
+"label": "bottle",
+"score": 0.807,
+"box": [
+75,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.846,
+"box": [
+180,
+237,
+45,
+24
+]
+},
+{
+"label": "hair_drier",
+"score": 0.455,
+"box": [
+183,
+108,
+33,
+27
+]
+},
+{
+"label": "microwave",
+"score": 0.73,
+"box": [
+432,
+111,
+48,
+51
+]
+}
+]
+},
+{
+"frame": 1881,
+"offsetMs": 62710,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.931,
+"box": [
+165,
+84,
+135,
+168
+]
+},
+{
+"label": "bottle",
+"score": 0.855,
+"box": [
+75,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.842,
+"box": [
+180,
+237,
+45,
+24
+]
+},
+{
+"label": "hair_drier",
+"score": 0.441,
+"box": [
+183,
+105,
+33,
+30
+]
+},
+{
+"label": "microwave",
+"score": 0.766,
+"box": [
+432,
+111,
+48,
+51
+]
+}
+]
+},
+{
+"frame": 1890,
+"offsetMs": 63010,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.936,
+"box": [
+165,
+84,
+135,
+165
+]
+},
+{
+"label": "bottle",
+"score": 0.864,
+"box": [
+75,
+156,
+33,
+84
+]
+},
+{
+"label": "cell_phone",
+"score": 0.884,
+"box": [
+180,
+234,
+45,
+27
+]
+},
+{
+"label": "remote",
+"score": 0.278,
+"box": [
+174,
+117,
+36,
+33
+]
+},
+{
+"label": "microwave",
+"score": 0.774,
+"box": [
+432,
+111,
+48,
+51
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "holding",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "mouth_on",
+"object": "cup_1",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "cup_1",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d4",
+"relation": "turned_off",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+},
+{
+"frame": 1905,
+"offsetMs": 63510,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.926,
+"box": [
+174,
+87,
+126,
+159
+]
+},
+{
+"label": "bottle",
+"score": 0.894,
+"box": [
+75,
+156,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.803,
+"box": [
+180,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.797,
+"box": [
+432,
+108,
+48,
+54
+]
+}
+]
+},
+{
+"frame": 1907,
+"offsetMs": 63577,
+"width": 480,
+"height": 270,
+"dets": [
+{
+"label": "person",
+"score": 0.929,
+"box": [
+171,
+87,
+129,
+159
+]
+},
+{
+"label": "cup",
+"score": 0.685,
+"box": [
+144,
+183,
+30,
+33
+]
+},
+{
+"label": "bottle",
+"score": 0.901,
+"box": [
+75,
+156,
+33,
+81
+]
+},
+{
+"label": "cell_phone",
+"score": 0.802,
+"box": [
+180,
+234,
+45,
+24
+]
+},
+{
+"label": "microwave",
+"score": 0.821,
+"box": [
+432,
+108,
+48,
+54
+]
+}
+],
+"graph": {
+"relations": [
+{
+"subject": "d1",
+"relation": "sitting_on",
+"object": "chair",
+"place": "living_room"
+},
+{
+"subject": "d1",
+"relation": "holding",
+"object": "d2",
+"place": "living_room"
+},
+{
+"subject": "d2",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "placed_on",
+"object": "dining_table",
+"place": "living_room"
+},
+{
+"subject": "d3",
+"relation": "contents_unknown",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "chair",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "dining_table",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+},
+{
+"subject": "couch",
+"relation": "living_room",
+"object": "none",
+"place": "living_room"
+}
+]
+}
+}
+]
+}
