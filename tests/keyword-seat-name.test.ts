@@ -31,12 +31,17 @@ describe("자리 이름은 앉아 있는 동안 처음 이름을 지킨다(녹�
     expect(seats.filter(([n]) => n === "sat down(chair)")).toEqual([]);
   }, SLOW);
 
-  it("09: 소파에 옮겨 앉은 뒤 48.4초 한 장의 chair로 자리가 끝나지 않는다: 앉음(의자)(실행 중 취소 Trigger)이 없고, 자리 떠남(소파)은 사람이 안 보이는 50초에 난다", () => {
-    const seats = seatTriggers("scene-09-leave");
+  // 앉아 있다(사람, 소파) 끝은 그 자리가 화면에 보이는데 사람이 없거나 일어나 떠나는 것이 보일 때만이다.
+  // 09는 50초부터 시연자 카메라가 부엌으로 가 소파 · 사람이 화면 밖이고(답에 소파 없음), 87초부터 돌아와 99.2 · 99.6초에 소파 곁에 선 사람을 본다(정답 표 101초)
+  it("09: 소파에 옮겨 앉은 뒤 48.4초 한 장의 chair로 자리가 끝나지 않고(앉음(의자) 없음), 카메라가 소파를 벗어난 50초도 끝이 아니며, 자리 떠남(소파)은 소파 곁에 일어선 99초 무렵 하나다", () => {
+    const seats = seatTriggers("scene-09-return");
     const sofa = seats.find(([n]) => n === "sat down(sofa)")!;
     expect(Math.abs(sofa[1] - 37)).toBeLessThanOrEqual(2);
     const after = seats.filter(([, s]) => s > sofa[1]);
     expect(after.filter(([n]) => n === "sat down(chair)")).toEqual([]);
-    expect(after.filter(([n]) => n.startsWith("left seat"))).toEqual([["left seat(sofa)", 50]]);
+    const left = after.filter(([n]) => n.startsWith("left seat"));
+    expect(left.map(([n]) => n)).toEqual(["left seat(sofa)"]);
+    expect(Math.abs(left[0]![1] - 101)).toBeLessThanOrEqual(2);
+    expect(after.filter(([n]) => n === "sat down(sofa)")).toEqual([]);
   }, SLOW);
 });

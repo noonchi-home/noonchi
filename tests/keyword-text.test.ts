@@ -87,6 +87,15 @@ describe("판단 글 (바뀐 줄만 시각과 함께)", () => {
     expect(twice).not.toContain("[ongoing] {person}{mouth_on}");
   });
 
+  it("끝 줄 시각은 그 줄이 있던 마지막 글의 사진 촬영 시각이다: 집 상태를 늦게 낸 시각(VLM 답 뒤)이 아니다(실제 04-6: 끝 줄이 38초였다)", () => {
+    const g = new KeywordGraph({ offsetMinutes: 540 });
+    g.text(view(sitting, [], [], T(21, 0, 7)), [], T(21, 0, 6));
+    g.text(view(sitting, [], [], T(21, 0, 9)), [], T(21, 0, 8));
+    g.text(view({}, [], [], T(21, 0, 11)), [], T(21, 0, 10));
+    const gone = g.text(view({}, [], [], T(21, 0, 13)), [], T(21, 0, 12));
+    expect(gone).toContain("21:00:10 end {person}{sitting_on}{chair}");
+  });
+
   it("사진 한 장만 다르게 본 값(확정 아님)으로는 확정된 자세 관계가 바뀌지 않는다", () => {
     const g = new KeywordGraph({ offsetMinutes: 540 });
     g.text(view(sitting, [], [], T(21, 0, 6)), [], T(21, 0, 6));

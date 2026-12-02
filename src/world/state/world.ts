@@ -44,6 +44,8 @@ import { cameraKindOf } from "../../devices/kinds.js";
 import { FRESH_MS, FURNITURE, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, STATES, sameDrinkware } from "../vocab.js";
 /** 시청 자리(소파 등 앉는 자리)에 있는 사람의 자리 사실. */
 const SEAT_PLACES = Object.values(FURNITURE).flatMap(f => "seat" in f && "person" in f ? [f.person] : []);
+/** 사람이 놓이는 가구 낱말 → 자세 관계 대상 낱말(couch → sofa, chair → chair). */
+const SEAT_WORDS = new Map<string, string>(Object.entries(FURNITURE).flatMap(([k, f]) => "person" in f ? [[k, f.person.replace(/^on_/, "")] as const] : []));
 import { canRelink } from "../accept.js";
 import { PERSON, WorldCore, type Plan2, type V3 } from "./core.js";
 import { Detections } from "./objects.js";
@@ -485,6 +487,8 @@ export class WorldState {
     if (!h && !old) return;
     this.priorPhotoAt = old?.at_ms ?? null;
     const photo: NonNullable<WorldView["household_photo"]> = {id, at_ms:at, serial:(old?.serial ?? 0)+1, proof:null, ...answered};
+    // 이 답에 나온 앉는 자리(장면 그래프 답만 관계를 싣는다): 판단 글이 카메라가 자리를 벗어난 것과 자리를 비운 것을 가른다
+    if (scene?.relations) photo.seats_seen = [...new Set(scene.relations.flatMap(r => [r.subject, r.object]).flatMap(w => SEAT_WORDS.has(w) ? [SEAT_WORDS.get(w)!] : []))];
     // Carry the previous capture across one capacity skip, even if a STATE subscriber misses that update.
     if (capped && old?.proof && old.id !== id) photo.cap_from_ms = old.at_ms;
     this.householdPhoto = photo;
