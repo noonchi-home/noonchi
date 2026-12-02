@@ -1108,385 +1108,385 @@
       "path": "data/homes/mokryeon_180b/catalog/armchair.json",
       "bytes": 520,
       "sha256": "f27600b2f4ccd648a9dfd23cbcccac4820c991025e2b0aaa6a63d7d01887fd09",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/bed_queen.json",
       "bytes": 857,
       "sha256": "ceecef7426a4241baa88568994f19025c3adbf3ed7fb7d3e4505f833d1b7c3bb",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/bed_single.json",
       "bytes": 765,
       "sha256": "4aa6b33c39380c77e6585759d09ce8cc16f5f9c5173ac861bcaec5f7210ac408",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/bed_single_2.json",
       "bytes": 769,
       "sha256": "ee21ba6e957adeb98e92358c43deb7b84dbed1bc73fc2c5b98dc6f555d7c640d",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/bookcase.json",
       "bytes": 806,
       "sha256": "a4952c1bd54612a6d47e773e110c2f6f1d4203b2e9a1e6714b03011bc5bab8b2",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/coffee_table.json",
       "bytes": 456,
       "sha256": "537da5b05e0dada16273fdf2636c20e811dc69c5d4e5a4d1623ac18d1881781a",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/desk_small.json",
       "bytes": 639,
       "sha256": "a6b851aa09186c163a721b9e5007455057e1b838040cda9b996f5e9034f12c43",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/dining_chair.json",
       "bytes": 371,
       "sha256": "91c610c590b591f5c587cf45d157675f03dcef70991ef6fb6d85347b8851c1ee",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/dining_table.json",
       "bytes": 448,
       "sha256": "e63e439ee3c5b9e67538b52b39fedca1609d4beffaf9c9e824fbec06628b75b0",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/dish_cabinet.json",
       "bytes": 451,
       "sha256": "216add2ffd8cddba7472960416976cea8a3d4b465caa84881549b4d3884d0565",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/dresser.json",
       "bytes": 634,
       "sha256": "6a4d8846bc65b18eea2a382678adf237cd722a2bb3990d388aad601230d415c1",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/dryer.json",
       "bytes": 1889,
       "sha256": "f7b90c08e303a6beeb910122fd13208fb97cce3663c85140d633ca72282ae578",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/freezer.json",
       "bytes": 360,
       "sha256": "010f14db592f281b688e78d1251e7f23c1bcb2599292caed4b85c48d7f87c25b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/fridge.json",
       "bytes": 1776,
       "sha256": "1fcbf6b96eff8a0d128a0afcb77ba9be9cdc73bef1b019b3bbf3578d49a35ab6",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/induction_counter.json",
       "bytes": 1472,
       "sha256": "9df257b86adf91fe6fc8c8e32071ca49375aec4106da9474fc79507be9b4014c",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/kimchi_fridge.json",
       "bytes": 388,
       "sha256": "213125180179968af3108deef222858b0d1124258beb3963759a5802fc990cf6",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/kitchen_cabinet.json",
       "bytes": 459,
       "sha256": "e76cb213e568e6e8d11e04a898f3e45401b9d2b5c95bda7619e5ccac05081007",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_alpha_l.json",
       "bytes": 1319,
       "sha256": "cbd5219cf14befc179e6aa36edab7412a5756127203eaedf343ecf65451d2d67",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_balcony_living.json",
       "bytes": 1523,
       "sha256": "2d11af0a5c369e85bda2472d7260d5fd121ea783f883001b9fcaf5c266d53faf",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_balcony_north_l.json",
       "bytes": 1346,
       "sha256": "776dd5cb3771e2d3466ba70bb97a2a617025e340035dea0846c17b485c0953c2",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_balcony_se.json",
       "bytes": 1503,
       "sha256": "37760b015e0b1129ec4aa3b2b3a5fe78a9acc63c58b1d6d9d608b46e32c71c84",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_balcony_sw.json",
       "bytes": 1505,
       "sha256": "3e9904ccdb592a9d70b69df095e860005fe31ebb9eeee862d64037c9793d5454",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_balcony_west.json",
       "bytes": 1503,
       "sha256": "763f0c6082e3b656b796d7b20c2623ae9889ced121004500a0fa6b3f3a5c8482",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_bath_center_r.json",
       "bytes": 1341,
       "sha256": "4ece272f2d7470c1c5aa591025bf292eb1434ee35bcf98cc97aabf1ed5a1f139",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_bath_east_r.json",
       "bytes": 1335,
       "sha256": "406b31ad47bba81ffa4674ff180ca52cded6faa6b30cec99d4ce687fd4497b0e",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_bath_west_l.json",
       "bytes": 1332,
       "sha256": "9bb592bb08bfcabe88329062f51667dfbd60a6d01fdee134e1fc531871f46ab8",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_bed_ne_r.json",
       "bytes": 1325,
       "sha256": "b8e9fe35feff67dea66efef8fa1d8da7ffae5adcf4c44192cd56ceddd8ba6573",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_bed_se_l.json",
       "bytes": 1322,
       "sha256": "8b0e15d312119232b8e60492119bfbcc94a5241f07a99d0d9f9f6d72498cc26d",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_bed_sw_r.json",
       "bytes": 1325,
       "sha256": "2cc8ba0ead76d59d386e6ffa1f54cbe828a8e2c0b527e119a2e5a92e70f5fbca",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_closet.json",
       "bytes": 1500,
       "sha256": "ea21772a7f06df8b143fc7355a2a10e1ae195c5d842bd49afe692a5226eea37f",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_entry_l.json",
       "bytes": 1319,
       "sha256": "57f0b6a4b2310b4e68bfe0be3242f681ba413818c185adc7a91caf3dcb6e1e2d",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_door_main_r.json",
       "bytes": 3331,
       "sha256": "30371af4ceb7f8a89fcd57ac4c70a75ca79803895264c43b53ce57b692f6ce2d",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_balcony_front_e.json",
       "bytes": 798,
       "sha256": "63d005f0fbf12fe8194fcc22d47398ce788e1c3ccb7c36c332b738e0ee22d794",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_balcony_front_w.json",
       "bytes": 799,
       "sha256": "8e49819ce03331538f7be109a2f694860c3259d2f1cfc6f5a1ca69ea127fa7fd",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_balcony_north.json",
       "bytes": 792,
       "sha256": "ee915162a3fc97343dd8e63c6312f137b3e4381dacb84f19edcc52083f02a536",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_balcony_west.json",
       "bytes": 789,
       "sha256": "2c16883cb20e66592c40f1cde023f8280b6743e5763860c47de36ee901597e68",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_bed_ne.json",
       "bytes": 784,
       "sha256": "6667daca7a3efa6cf747e9c76fb5be5d5c3421decad2d7ff5907ece35a0b1832",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_curve_1.json",
       "bytes": 788,
       "sha256": "37d9795ce39a946c63202e4d98f11dd18fafd1f1492990b13629df63ce8ff910",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_curve_2.json",
       "bytes": 787,
       "sha256": "b93f07f8506cb1041ee672af7acdd57f0aea86731093e9f8562a39cf02b3623a",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_curve_3.json",
       "bytes": 788,
       "sha256": "450d292a3fed72527c64fd1ef8bde0410f92c322faca8f52d943208e1d86b346",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_kitchen.json",
       "bytes": 784,
       "sha256": "f2b92986267b8e478452e65398d34e033027bde2cb991f24a5431ceaf7d4c0e6",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/mk_win_vestibule.json",
       "bytes": 782,
       "sha256": "48e9f340835d6a71a046307071f2fdd469973c0cffe18c22892798391f61c599",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/shoe_cabinet.json",
       "bytes": 597,
       "sha256": "ddb5f76bff2f012411bbfe15cbd7584da44425524cc80bc8b4f80aaedfa174b4",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/sofa.json",
       "bytes": 353,
       "sha256": "5c13142136b07bcfc44f9e861228363edbc838e38344eb9de17ea1a449595167",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/stand_ac.json",
       "bytes": 1835,
       "sha256": "2003bbc398e386062c7524bb83298f3776de84089527ef08c28b48acd322a45b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/storage_cabinet.json",
       "bytes": 681,
       "sha256": "5a7626b45805d45a1762e9154b7836c9a6d83df999f9971508a09dabe58aa329",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/storage_cabinet_2.json",
       "bytes": 685,
       "sha256": "4b05005955e19ea88815ebfa65e4374caf2a742a3b45b2efa938de3b16dbff56",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
-    },
-    {
-      "path": "data/homes/mokryeon_180b/catalog/storage_cabinet_3.json",
-      "bytes": 685,
-      "sha256": "760dfda9efefd20cc933148aee8dd58c3c22f1d8abecbc113380aa7397ee0048",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
-    },
-    {
-      "path": "data/homes/mokryeon_180b/catalog/storage_cabinet_4.json",
-      "bytes": 685,
-      "sha256": "3ef528c16414b63534f1ba4837b284097dc4141a1f329e1ee3336c9736e75f0d",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
-    },
-    {
-      "path": "data/homes/mokryeon_180b/catalog/storage_cabinet_5.json",
-      "bytes": 685,
-      "sha256": "1e08fa94a47e9feac55a8cb67bbbf5dc55945c4a275ff04379a86a64ce2a85ee",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/tv.json",
       "bytes": 1446,
       "sha256": "b8266c4bc6a13925552623a666e4b756bb2a2d419edd35b71b3db65b29f031c9",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/tv_stand.json",
       "bytes": 636,
       "sha256": "4b77c25b82b3468378c0f1e2789ee6b928005d68f4a76fe0eb4a80cd7edddc88",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/tv_stand_2.json",
       "bytes": 640,
       "sha256": "9d376f5601e847efed2107792dd11e27625565a0ca7251537a036debc50284cb",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/tv_stand_3.json",
       "bytes": 640,
       "sha256": "5b73b18ec6855985b37146d8f26e621cb4f37e283966fa5738c101c7bc1eda31",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/wall_ac.json",
       "bytes": 2138,
       "sha256": "93f43ab026640a1224414def7849301e59289f3d3bac5a9cc1763c5c82254e0b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/wardrobe.json",
       "bytes": 662,
       "sha256": "57021958621f3ecd628d87e8328e7485a10da12506de17af6e81def500453e52",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/wardrobe_2.json",
       "bytes": 668,
       "sha256": "1b4e50c3ec5f2b20561e47f569f1df55ee13b941059ca9f43529dca0301c0c9f",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/wardrobe_3.json",
       "bytes": 668,
       "sha256": "0df8a326038d9d0fb701b903a58883b2e36f569e0f4d106bce1e7886a3fd045b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/wardrobe_4.json",
       "bytes": 668,
       "sha256": "59736a8390ef950b7290c56e899e5f380a577646a7d57c8a34645d7e69b4d1bd",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/wardrobe_5.json",
       "bytes": 668,
       "sha256": "f8b55561addf5de7f6bafb6326853ea14bae4b57c9abe33b394c119394238881",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+    },
+    {
+      "path": "data/homes/mokryeon_180b/catalog/wardrobe_6.json",
+      "bytes": 668,
+      "sha256": "a523008bc1144717e350eb4f9f20751822ab4fcd4f9d4cb19fa3f6000f8a186b",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+    },
+    {
+      "path": "data/homes/mokryeon_180b/catalog/wardrobe_7.json",
+      "bytes": 668,
+      "sha256": "41bac97ad6ef878c34a4a47cb1a4d1dde005f48717657062233cdec2c3fc3b26",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+    },
+    {
+      "path": "data/homes/mokryeon_180b/catalog/wardrobe_8.json",
+      "bytes": 668,
+      "sha256": "2e11a3b6a33468c86851e576307892c2eb80a75c390a37167a3c7f54306b11f0",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/catalog/washer.json",
       "bytes": 3174,
       "sha256": "0c8b98353d3e435fe3e5ccbc6e2e92528b65fd222570e0bc28f2b4e273d7e6e1",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/drawn_fixtures.json",
       "bytes": 2082,
       "sha256": "a9d22118740440de9b90482eff329c669ba7fa7c4ea4627e5eecbc7a7d23d2d9",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/floorplan.json",
       "bytes": 25139,
       "sha256": "efe2b55b9b529e7bbd2a8fcb3faf5be6f18c8df07c5ce3fdc3b93ee48b6ed0ca",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/mokryeon_180b/placement.json",
-      "bytes": 7852,
-      "sha256": "4c085843da5dd806c7e02db0dff794c6af4d4ecb743e2edef16f18b18a168c31",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 7803,
+      "sha256": "f594cfcfe18d39b4f0190ccc3aec4261a055121545c4d86c111c260c1da3fddc",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "data/homes/oneroom/floorplan.json",
@@ -1506,428 +1506,428 @@
     {
       "path": "homes/mokryeon_180b/assets/appliances/dryer.glb",
       "bytes": 430664,
-      "sha256": "8f110248aa21b6476a7ea38adf6928cb42146a3c87fab28fdae237b7ab71a263",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "7ff350b4525cb2b74f09580893753c6474ee01b7559430364ad2af58f86f356c",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/freezer.glb",
       "bytes": 110792,
-      "sha256": "1fd0d23f4ff49faa8dda82e0708408c1a085d352867a7cbc73a8570c4728d1eb",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "4b9d809a4de82003f12eefcce6b7d14b45232df62978a0f85b0da9ab9acc071b",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/fridge.glb",
       "bytes": 400444,
-      "sha256": "c3be5c63b571f362f3851a26d330963ca22066fca4661505370154229f774967",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "415965340661d61e42fd48bfe5dd6af0a802c41918dbd6ff752220677bf0d51a",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/induction_counter.glb",
       "bytes": 168996,
       "sha256": "7847d75c15eb237ae2f4d180b698d5965c07ea4111ff594138409041c35a1d99",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/kimchi_fridge.glb",
       "bytes": 110084,
-      "sha256": "0441f71c1567d9b8d3a3d4f15debbab1fc618dbc67005deebba2037be13d7736",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "655e9773345141caefecce2cbd64ea025118d9585b89f1eb23ec227b69e8aba5",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/stand_ac.glb",
       "bytes": 275864,
       "sha256": "a5e6343e2334289c9b15a9a66d5746f95f1b57655633d0d3aff3535383491e6b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/tv.glb",
       "bytes": 113476,
       "sha256": "9cfd7f8b83075fa33a7f9b63bf15c6eeb1c3662ff52218419d4e7dee724aa47d",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/wall_ac.glb",
       "bytes": 140468,
-      "sha256": "91a8360ee45881adc44e38a0636820e3b5f068154a26eb6652d02ddc6728a375",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "2c1794cfbbf37690b4bc98081dda5b0533b38fabb7dccb7354ab5c53bdaf8b12",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/appliances/washer.glb",
       "bytes": 426976,
-      "sha256": "4f9a532bd55fdb2c4eaf11c0a95f39e6abe47371c283c28c4138402f6fde3ce4",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "4ee9eff1a96dd89a8acc7de729af03fe20d6ed738c291c0ea1bd57f83309630d",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_alpha_l.glb",
-      "bytes": 396516,
-      "sha256": "5b1aa915951eb197e4aa604b6f52bfb7812fcae34c3497a5a9ad14f39b739917",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 396196,
+      "sha256": "2f9f4af18b9eca321f495247d048f9a6cfef9d35b8938ed2205de1f4e9efe966",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_balcony_living.glb",
       "bytes": 279908,
-      "sha256": "36d73479b0f47589ce0d17eb0be683e2191cd7b41ce15cda666f908245ed2136",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "306aeaf960196902da9bf5a90204405de7d81ed125d17cff149d2f4d55deca15",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_balcony_north_l.glb",
       "bytes": 256464,
-      "sha256": "e216858fec0c5607ad9f464f43b3e2e5cc238d35ff9c530c8e5998353e155a21",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "b20082542a766e31ab118f0b79ae0be4c0f49e80daf4fed0de4247fc350b6a20",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_balcony_se.glb",
-      "bytes": 277396,
-      "sha256": "54e2411b36da25376fd41ee0f97e85a869935befcc90f2cc1c5e231aecdfff79",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 277428,
+      "sha256": "269206a4e58d365ba0077ddda8cdc263c6d321a2910583999b01d60adaad0670",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_balcony_sw.glb",
       "bytes": 282424,
-      "sha256": "b819f954809fa01b5e21f872ba455442b9d42918efc0670f5ffb16b2cf60e028",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "8b4d4a38cf333e0464a8c17097b0ed39a09048e5141c585cf0d77ec5f6ec1bbb",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_balcony_west.glb",
       "bytes": 278820,
-      "sha256": "614aea815d5526e48936715948947d0c2f79a82367b339ef21ee9d764cb3ed7c",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "fe20d9dc0ba9d5c1080c473b7e3df201bceec42bdac8c5a171a152afcebf64a9",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_bath_center_r.glb",
-      "bytes": 316720,
-      "sha256": "b9e796e2abb7c88a1e2c681f3c97dc1caf4e855d76c8015c9ad45b2acf7d46e7",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 316784,
+      "sha256": "f0277617e241c7443d0ba5bfe65b534e1ec97bd463b7e3455c149de3ca03d6a2",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_bath_east_r.glb",
-      "bytes": 316716,
-      "sha256": "14568383e7aa7aad6ec7f93c1cea2065e12c8f211ccb6f193ffc4a15b85fe124",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 316876,
+      "sha256": "c9e85cb7d9f2221593b27e0f3379aa30da2fe314e8d125cccd6191b956aa50ea",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_bath_west_l.glb",
       "bytes": 319392,
-      "sha256": "a2319b7452c381f06ca93369ec9722e4b1cefcebcfa41516117e4353617c11fd",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "ce696fe08cb8f98580d339ea1586303f0228390864e25c74fc365c6613980337",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_bed_ne_r.glb",
-      "bytes": 395988,
-      "sha256": "fbc0d4c16f97f1be3805c09443f951e30684bb7a4fd287e197db2ada8d229d36",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 396212,
+      "sha256": "8db1f59f047e6bdcf4b15a938512904c999d542f716cd5e63561c32c15be9dbe",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_bed_se_l.glb",
-      "bytes": 396052,
-      "sha256": "fb01aa8e0aabe7142e2b180596d33287ed876a553486b4df56e97fad6efa490b",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 396148,
+      "sha256": "fd177ea2cb5b1163bf5034fb2555b2e622dbc48ec4f6353e6f5f46879518dc74",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_bed_sw_r.glb",
-      "bytes": 396340,
-      "sha256": "4bee44f1ab1f749dcf3d6611ca90403ead7498977a08ac78bac2c1fdfd8e518e",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 396468,
+      "sha256": "e78a2516438f933ba9460a1f2d7575301adde47206f26f4d6d8ff25a5e51c777",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_closet.glb",
       "bytes": 276388,
-      "sha256": "446b08bf399b5373e209c67331e458324d7fa4b696a3eceb3213f1a7d91c36be",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "f7e462b1e599d03866b2e3defc9d8beb2819dbe43149c243b015fad725f06064",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_entry_l.glb",
-      "bytes": 396200,
-      "sha256": "e769fac53c74128b9096f56b07cfa8e545cde4d26f4e5b3e8e7d72122147eaa3",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 396264,
+      "sha256": "ae02c44ca4d72a4fe42e55b3b3480895453ecba995b59f82c6534adb654bdcc8",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_door_main_r.glb",
       "bytes": 564908,
-      "sha256": "668d0bdb15c453394c0cea895638b26fe7b1efbc05870d46b42162549f28a364",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "71ae29029bba5740fccaed8e9fb9e694210f8ccab88e580cf83db852e2b0c27c",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_balcony_front_e.glb",
-      "bytes": 304076,
-      "sha256": "82c2e4b68f77d3226fa448d0aa4313d1788e9ff1cbb582bca92f54fce0a4984c",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 304044,
+      "sha256": "f261f1ba5a32971d06478d20e110e721fee6749d108198eb23f700753d9b3938",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_balcony_front_w.glb",
       "bytes": 298176,
-      "sha256": "67cd70fc30867242acbf2fa0b96c82503f97d8b06b824386fe15f8ac136b1b26",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "88fae55970be24f64081c85ed1de2bde68297a50d599abf3f3d44c17c2c5b85e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_balcony_north.glb",
       "bytes": 304036,
-      "sha256": "263e3fcd3c6e6481f28a99d888f89373aebde58c87daffe2cb13a25c392a69d7",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "a3429371f81566c9d720e7dd095099c0682614c1d4c7faa211627af237f0b310",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_balcony_west.glb",
-      "bytes": 297844,
-      "sha256": "94c7a1ad8b81d73fabd5e28fc99be3b9f6975e5b896d0d03c4043d81f34001e9",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 297908,
+      "sha256": "060085cea35f2c142409379b926eed7fdf166706064025d13e7d692d6b642dfc",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_bed_ne.glb",
-      "bytes": 303036,
-      "sha256": "fda07ab71176d7980398fed80bd79ae5b6c0ef2d7061e98d2cca81644f861e04",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 303004,
+      "sha256": "dbf37db44a18b595f55f6ca04d0c9b480e1d5f7899278501d0dce1d3d27818e9",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_curve_1.glb",
-      "bytes": 302232,
-      "sha256": "1a70e324bec4b23974399cd2e657082417eb7a11297bed307605353601fa89c0",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 302360,
+      "sha256": "b49d0893669d4046e948e9f5012c3ed20dd2de7bedc333d26efe957a87e20fb0",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_curve_2.glb",
-      "bytes": 301500,
-      "sha256": "0a59554681468ea9d77793ee86f5934d6f98230da3dd9b3d243b44e5a2e40c6b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 301564,
+      "sha256": "3a1cda4f7c952ab8c356730215bca05b01d89762baa1f4e2525fd2773291baee",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_curve_3.glb",
       "bytes": 302232,
-      "sha256": "2ed047383a7071a78606706e50e13f30838b1bf5e0b508442db4472a70aa631b",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "c240ce019072ba84636f345409533afe750d76332d7e49412c6df5bfebcec26e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_kitchen.glb",
-      "bytes": 299640,
-      "sha256": "3358a935183d7d9305e07108bb6886ff207f9069ac891ce70e7e0f902d9a87f3",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 299576,
+      "sha256": "25bbba236ce46843f1812fab67079826016e61a1c334e093c4bbd0fcca3193f1",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/fixtures/mk_win_vestibule.glb",
       "bytes": 295820,
-      "sha256": "49bda41dd5c9c2b611dd71498e4aaac0f8b5b0eef7ef4c083a816d76d48d9f0f",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "e2474980ca2c58d3d777dc923ea5adabf827580ac4ab99bf7abeb7d7d089c877",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/armchair.glb",
       "bytes": 265680,
       "sha256": "be6a1e3fda98ce1aeb24e0d503d24daa82a5cc9a701ef8978797297a8b348c9f",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/bed_queen.glb",
       "bytes": 393948,
-      "sha256": "3b57fdcfc041a5a7bd9cead3c219079b8f6bc23d6684cceda08a0ff7b0e0d362",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "d95768f836eee5d449430f6bf59b0b058c78cc8303d59650521ef779b71c925f",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/bed_single.glb",
       "bytes": 359316,
-      "sha256": "f2b2c89f1fa17e51a173dc9553eea6b3925c7f6794986e2740d1bf7765023407",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "9152c0a9de9b3f74e675173c910b045de071d821d92a8f512984d99374b001cf",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/bed_single_2.glb",
       "bytes": 375112,
-      "sha256": "ac24d3ddfa0f9b6374763165b5ace0c3ab054faa892a64b9dc08f9491be9cfbf",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "ace25d461683106bba086199bbd45b33dc76711ecb88b950e31755db2c637e6c",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/bookcase.glb",
       "bytes": 97524,
       "sha256": "690a62b0b417d5f29e5bbb88e2f5509ae5fa80ca7f8a5bb43536cf728c95efe9",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/coffee_table.glb",
       "bytes": 39308,
       "sha256": "9e8bc651f695651d3f1dbeb9e68889fc533079062b0e05ce02f434778d42c050",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/desk_small.glb",
       "bytes": 116692,
       "sha256": "0cc35acdbd356f51f6fbc04ff3168ebcb9165f5fcc435805795bd4b89cf5276c",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/dining_chair.glb",
       "bytes": 116016,
-      "sha256": "cc8eac419082729f2d7dd11b1178e07602d6b214726747e6c4617aeeac451fc4",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "sha256": "edb3fc2f9c9b5062226caf80a9f351da8a950c3be3a7bb878842ad0de3d8219b",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/dining_table.glb",
       "bytes": 59944,
       "sha256": "641b209ef82defbd19d6a668ae1fde0b0f02dec02206ab7d187285cda8005161",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/dish_cabinet.glb",
       "bytes": 75376,
       "sha256": "cc4d7d180195062a2cbf2deed515c913bcbdffa48f4f800b3d287623841663cb",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/dresser.glb",
       "bytes": 116168,
       "sha256": "8fd64f363cb9fa2bc2452eb3dbc7b3fba72bf6b7e561df1c0733587523239baf",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/kitchen_cabinet.glb",
       "bytes": 74408,
       "sha256": "34ade0c1ae2aa5098c7f5433c3011c1fd6e17709f0538f3ff527d26438fe5b45",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/shoe_cabinet.glb",
       "bytes": 136792,
       "sha256": "5ae405a9ca50a2ad45a12d0435c52fb07cd69ce9919661349f9479833901b3a5",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/sofa.glb",
       "bytes": 250880,
       "sha256": "b938b42b2b7612afc00695be5a574144ae9cf8aa79ba82d8513c9ca71d677ef8",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/storage_cabinet.glb",
-      "bytes": 179508,
-      "sha256": "c836eb585bed4b536e34ce6525544caf3daba1e191141e3b74a2db67ccdb9bad",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 281188,
+      "sha256": "6f5006d787a5c3493c87f6cb369d45c8e68bede30264390bc3faeb33a97ff1bf",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/storage_cabinet_2.glb",
-      "bytes": 179764,
-      "sha256": "b43018e7e00fdd0128894931e17d8daadefc97f1ec2b0dcfc364a733c6fa2a66",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
-    },
-    {
-      "path": "homes/mokryeon_180b/assets/furniture/storage_cabinet_3.glb",
-      "bytes": 138440,
-      "sha256": "f558ed242f653c9f4b23f68da0d7eb5fe020b1bb6c79ba6d08773870343cefbb",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
-    },
-    {
-      "path": "homes/mokryeon_180b/assets/furniture/storage_cabinet_4.glb",
-      "bytes": 94716,
-      "sha256": "d0a7ad302c6a76abe87dd15be5ba4851b183549ea694383fa73af3e3703af27a",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
-    },
-    {
-      "path": "homes/mokryeon_180b/assets/furniture/storage_cabinet_5.glb",
-      "bytes": 222568,
-      "sha256": "2d147333b611af9b4af5b589a8e78a3035b894e9315cf2a9f3030e4c344e1edf",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 281568,
+      "sha256": "8b334f333a16057af323edb6b656ffb8faa773204d26c76fa3cc4132eb5f4435",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/tv_stand.glb",
       "bytes": 181796,
       "sha256": "66084360fea1a64200dfc8c2170127f35139ec0445083a0fcc7e68a9c4895774",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/tv_stand_2.glb",
       "bytes": 182204,
       "sha256": "12c79b29aaf9132e677101b328df1119e87814aea211102ce8405e0b0aa95263",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/tv_stand_3.glb",
       "bytes": 181792,
       "sha256": "d84bd4b2f244aed0a1b9cb587a2baae6ea21e31f1bf6b1897ee7311298710989",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/wardrobe.glb",
       "bytes": 485220,
-      "sha256": "3d95387e84c349496f565c4dd85f9991599cc15554ab1d4d02b2ca8902462c0c",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "b1d4c33944303c1311dff7f0d11e40c57d58ba6c0bf084f14a1f9533073ce71f",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/wardrobe_2.glb",
       "bytes": 212952,
-      "sha256": "b60ce820df8d79ef6e948944c43933ef6d47952e2d50aeb9d189e94f1a9d15de",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "d8d8f6b50a6ae4a0e4bc5f1b862ff4de4d47597b93ca58bce7ad0bd5fca3b214",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/wardrobe_3.glb",
       "bytes": 212888,
-      "sha256": "c3a84bee6f884116bcb2c4d1066a172c3157807679e704e0dffbbf57d0a1c9b8",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "ebc5ab55541d5631818760aafdc91a2b34c716895aeacc0a8e3f040977716de4",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/wardrobe_4.glb",
       "bytes": 420608,
-      "sha256": "e94f8daabf5029c8fbe5cd3ce36eea548e12d4a5f4ee701bba8c7a1714c5fdfc",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "5b9bdee162c6488c3f9bf23ab91e592a0cf72ccd7341bcc40445e6ae776da919",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/furniture/wardrobe_5.glb",
       "bytes": 417104,
-      "sha256": "15f660881b3b0d5ee5b0f0224ff6486bf73fbb095d995cd5b337f800f10a8bf0",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "sha256": "9ef4aad44d6c6a7930a93a5a4f25c3783118345c3198b9f99c9d3075e7ff4bbc",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+    },
+    {
+      "path": "homes/mokryeon_180b/assets/furniture/wardrobe_6.glb",
+      "bytes": 213364,
+      "sha256": "2a5c138987bfc6337d7c7496dac3195a7b206aa5aa326f3f2ef304daaeefd33e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+    },
+    {
+      "path": "homes/mokryeon_180b/assets/furniture/wardrobe_7.glb",
+      "bytes": 143976,
+      "sha256": "0a1f2b1b907f4a7e23fef792b5ea5e772a666c57811bc48dbcbf36123953839a",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+    },
+    {
+      "path": "homes/mokryeon_180b/assets/furniture/wardrobe_8.glb",
+      "bytes": 351580,
+      "sha256": "5a3f569f940b89a1febc79a564f3e351404a3cc40c8fa4a666bef4cf8d7ed8e4",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/structure/floors.glb",
       "bytes": 365632,
       "sha256": "b3f17c8488a7bc2bb3146a5e3a407f97eb5c7452583af020c17c431494fdf719",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/assets/structure/walls.glb",
       "bytes": 433732,
       "sha256": "0b167ffff41f16a59c4fd02443c5796a73929d8f2ecb34cd76e9dce0fb36a59e",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/ground.png",
-      "bytes": 29676,
-      "sha256": "e6b27490c561d5587ee6b11f21e520c763cba6484fd24cf9df6b546ef2e5e1b2",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 29665,
+      "sha256": "ef0b8dbc66d4960e1738f4f02d1e9f1ee49483ddbfd5ae74d509d26bf9ae8293",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm0.webp",
-      "bytes": 616892,
-      "sha256": "d968883275cc42a2047a532074da2167acc5b9e81896b6e73a807cd0d12134f1",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 602314,
+      "sha256": "435b5577fcefe810473a52c3b1af2e47c67280c29803a528b0fda713d187d39f",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm1.webp",
-      "bytes": 684670,
-      "sha256": "8267148869a4968f7239358bd769b92e81b9bdfd1176c195ce76d98b3499c5b3",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 678140,
+      "sha256": "54d56a82168d0b5a2f45942a02b732b63e92384af0f2511a5db95a86b6920173",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm2.webp",
-      "bytes": 665658,
-      "sha256": "9bf2c9deeba42abf0c2e22dac8bdb7e01fcfbaae9be735e55bc2af656d78eb4f",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 665746,
+      "sha256": "486e364186f9b9f88f98dbdcb079010cc53209c3ab669daeb9803f485351f908",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm3.webp",
-      "bytes": 528676,
-      "sha256": "4fd85950624e4c512e9f547b869978fda3ba473d51f670c52d375e27a41c2b35",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 553868,
+      "sha256": "38ad7a00ffd31f1f866a63ae548dc971dc0d95c07c24e308b916a095ddfbd70e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/manifest.json",
-      "bytes": 30174,
-      "sha256": "85066ab8ff4bec126470473f78e10a00f904d36eb00bd658fd9ec2eadb0d4b65",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 29896,
+      "sha256": "fa176339bafb0f9a38fd1375bda9f65360a783d33513832725835296ff8fa304",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/bake/mokryeon_180b_baked.glb",
-      "bytes": 25025352,
-      "sha256": "e3d1405b46f34c7a72173e97affbff13de208ccdd5542298aa2dd1a0bacf0387",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
+      "bytes": 25024216,
+      "sha256": "44199cc2b8049ade39ff177bd9685943126e066f402bb56be1855ceb1f3063af",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/mokryeon_180b/scene.json",
-      "bytes": 112416,
-      "sha256": "af3824cbd13a13aeab47c292225aecaa4e98352ecc76ec725b578d401d28ad91",
-      "commit": "953fa003734c3edd2dbbca57ff915ac204566943"
+      "bytes": 112337,
+      "sha256": "d540a89abe24f11eab2b4a6763e3bd7b4e5944819a3c6a3a9ab467311420afb5",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
     },
     {
       "path": "homes/oneroom/assets/appliances/air_purifier.glb",

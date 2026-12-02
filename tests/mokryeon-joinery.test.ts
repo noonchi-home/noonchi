@@ -16,10 +16,10 @@ function coordinates(accessor: number, axis: number, doc = gltf, blob = bytes): 
   return Array.from({ length: acc.count }, (_, i) => blob.readFloatLE(start + i * (view.byteStride ?? 12) + axis * 4));
 }
 
-it("독립 트윈이 scene.json으로 여는 옷장 다섯 개도 4mm 안쪽 앞판을 쓴다", () => {
+it("독립 트윈이 scene.json으로 여는 옷장 여덟 개도 4mm 안쪽 앞판을 쓴다", () => {
   const scene = JSON.parse(readFileSync(new URL("../scene.json", bake), "utf8"));
   const wardrobes = scene.objects.filter((obj: { type: string }) => /^wardrobe(?:_\d+)?$/.test(obj.type));
-  expect(wardrobes).toHaveLength(5);
+  expect(wardrobes).toHaveLength(8);
   for (const obj of wardrobes) {
     const asset = readFileSync(new URL("../" + obj.asset, bake));
     const doc = JSON.parse(asset.toString("utf8", 20, 20 + asset.readUInt32LE(12)));
@@ -43,16 +43,16 @@ it("목련의 기존 경첩·미닫이 노드, 변환, 재질과 재질 배정�
     // Compare the other properties, including every transform, to the original house.
     delete node.extras.bake_open;
   }
-  expect(digest(nodes)).toBe("a350b65e8ebad21bd29779e9db130298c0a00fe56755b963098a0906ce7f075c");
+  expect(digest(nodes)).toBe("33bd7125b78de88560baf671f62bf9a3ae62cc97cbd185f16a5f0669534af635");
   expect(digest(gltf.materials)).toBe("aa62c548eb49432fdc369d97c1cb82912f138e7433d44b07bfecd7beb38865d9");
   expect(digest(gltf.meshes.map((m: { primitives: { material: number }[] }) => m.primitives.map(p => p.material))))
-    .toBe("d1fc2b0bfdb1bc60f852d5b56550c4060e37b511767f3bc47149e2a6ebd361f3");
+    .toBe("a392c206fa1105b1bf21cb69333f0aca597688b9fc104d40ace95f7d5edfcd78");
   expect(bytes.length).toBe(manifest.glb_bytes);
 });
 
-it("소비되는 옷장 문짝 20개에는 테두리 안쪽으로 4mm 물러난 앞판이 있다", () => {
+it("소비되는 옷장 문짝 27개에는 테두리 안쪽으로 4mm 물러난 앞판이 있다", () => {
   const doors = gltf.nodes.filter((n: { name: string }) => /^wardrobe_[0-9a-f]+_door_(?:\d+|l|r)$/.test(n.name));
-  expect(doors.length).toBe(20);
+  expect(doors.length).toBe(27);
   for (const door of doors) {
     const prim = gltf.meshes[door.mesh].primitives[0];
     const acc = gltf.accessors[prim.attributes.POSITION];
