@@ -30,6 +30,13 @@ export const UNKNOWN_STATE = "unknown";
  *  정의가 없는 말 Trigger는 근거 없이 받는다. */
 const DEFS = new Map(TRIGGER_DEFS.map((d) => [d.name, d]));
 const GENERATION: Generation = { temperature: 0, enable_thinking: false };
+const DAY_S = 86_400;
+/** 판단 글 줄 시각(그날의 초, 판단 글 시간대) → 그 초가 시작한 촬영 시각(ms). 판단한 사진 시각 t보다 늦을 수 없다. */
+function lineMs(sec: number, t: number, offsetMinutes: number): number {
+  const local = t + offsetMinutes * 60_000;
+  const back = ((Math.floor(local / 1000) - sec) % DAY_S + DAY_S) % DAY_S;
+  return t - (local % 1000) - back * 1000;
+}
 
 // 낮 지시문은 PAM 논문 판단 지시문(src/brain/pam/prompts/paper/predictor_fsm.txt)을 뼈대로 쓰고(역할·환경·입력·할 일·기억은 참고·
 // 관찰 한 문장과 까닭 한 문장을 먼저 쓰고 답), 우리 일(할 일 대신 「지금 상태 + 트리거」를 목록에서 고름, 「(새로)」 줄)을 끼웠다. 영어판은 논문 원문 말투에 가깝게 썼다.
@@ -215,7 +222,11 @@ export class TriggerPicker {
     const left = new Set(found.filter((c) => c !== chosen).flatMap((c) => c.lines));
     if (answer || chosen) this.seen = new Set(watched.filter((l) => !left.has(l) && (answer || /^\d{2}:\d{2}:\d{2} (start|end) /.test(l) || this.seen.has(l))));
     const trigger = chosen === null ? NOTHING : typeof chosen === "string" ? chosen : chosen.def.name;
-    const evidence = chosen !== null && typeof chosen !== "string" ? chosen.evidence : undefined;
-    return { result: { t, trigger, ...(evidence ? { evidence } : {}), ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
+    const change = chosen !== null && typeof chosen !== "string" ? chosen : null;
+    const evidence = change?.evidence;
+    // 카메라 Trigger의 시각은 그 변화가 난 시각(판단 글 줄 시각)이다: 판단은 한 번에 하나라 변화가 적힌 사진보다 늦은 사진에서 고를 수 있고,
+    // FSM 시각(타이머 시작 · Timeout · Stop_Timer 차례)은 변화가 난 시각으로 센다. 판단 글 시간대를 모르면 사진 시각이다
+    const at = change && this.o.offsetMinutes !== undefined ? lineMs(change.sec, t, this.o.offsetMinutes) : t;
+    return { result: { t: at, trigger, ...(evidence ? { evidence } : {}), ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
   }
 }

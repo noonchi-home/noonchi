@@ -183,3 +183,30 @@ describe("트리거 고르기", () => {
     ]);
   });
 });
+
+describe("카메라 Trigger의 시각은 그 변화가 난 시각이다(판단 글 줄 시각)", () => {
+  // 판단은 한 번에 하나라 변화가 적힌 사진보다 늦은 사진에서 고를 수 있다. FSM 시각(타이머 시작 · Timeout · Stop_Timer 차례)은 변화가 난 시각으로 센다
+  const leftChair = "21:04:00 end {person}{sitting_on}{chair}";
+  const LEFT_CHAIR: Evidence = { subject: "person", relation: "sitting_on", object: "chair", change: "end" };
+  const chairLists: PickLists = { states: ["drinking ongoing", "drinking done"], triggers: [{ name: "left seat(chair)", rule: "{person}{sitting_on}{chair} ends" }] };
+  const timerFsm: UserFsm = { states: [
+    { id: "drinking ongoing", timerSec: 16, next: [{ on: ["left seat(chair)"], action: "Start_Timer", to: "drinking ongoing" }, { on: ["Timeout"], action: "clear cup", to: "drinking done" }] },
+    { id: "drinking done", next: [] },
+  ] };
+
+  it("판단 글 시간대를 알면, 2.4초 뒤 사진에서 고른 자리 떠남의 시각은 줄 시각(21:04:00)이고 타이머도 그때부터 센다", async () => {
+    const p = new TriggerPicker(fakeLlm([say("drinking ongoing", "left seat(chair)", LEFT_CHAIR)]), chairLists, { offsetMinutes: 540 });
+    const { result } = await p.pick(leftChair, s(2.4), "drinking ongoing", timerFsm);
+    expect(result).toMatchObject({ t: s(0), trigger: "left seat(chair)" });
+    const r = new UserFsmRunner(timerFsm);
+    r.state = "drinking ongoing";
+    expect(r.camera(result)).toEqual([{ t: s(0), kind: "timer_start", trigger: "left seat(chair)" }]);
+    expect(r.timerEnd()).toBe(s(16));
+  });
+
+  it("LLM이 없음이라 해도 코드가 낸 변화의 시각은 줄 시각이고, 변화가 없으면 사진 시각이다", async () => {
+    const p = new TriggerPicker(fakeLlm([say("drinking ongoing", "none"), say("drinking ongoing", "none")]), chairLists, { offsetMinutes: 540 });
+    expect((await p.pick(leftChair, s(3.1), "drinking ongoing")).result).toMatchObject({ t: s(0), trigger: "left seat(chair)" });
+    expect((await p.pick(leftChair, s(5), "drinking ongoing")).result).toEqual({ t: s(5), trigger: "none", state: "drinking ongoing" });
+  });
+});
