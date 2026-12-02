@@ -29,17 +29,19 @@ const llm = (answers: string[]) => {
 };
 
 describe("판단 글(keyword) → 낮 판단(userfsm)", () => {
-  it("소파에 누움·자리 안 보임: KeywordGraph가 쓴 줄이 있으면 받는다", async () => {
+  it("소파에 누움·자리 떠남: KeywordGraph가 쓴 줄이 있으면 받는다", async () => {
     const g = new KeywordGraph({ offsetMinutes: 540 });
     const sit = g.text(view(T(2), { facts: { posture_rel: fact("sitting_on.sofa", T(1), T(2)) } }), [], T(2));
     const lie = g.text(view(T(4), { facts: { posture_rel: fact("lying_on.sofa", T(3), T(4)) } }), [], T(4));
-    const away = g.text(view(T(8), { visible: false, out_of_view: true }), [], T(8));
+    const away = g.text(view(T(8), { visible: false, since_ms: T(7) }), [], T(8));
     expect(sit).toContain("start {person}{sitting_on}{sofa}");
     expect(lie).toContain("start {person}{lying_on}{sofa}");
-    const p = new TriggerPicker(llm([answer("sat down", posture("sitting_on", "sofa")), answer("lay down on sofa", posture("lying_on", "sofa")), answer("seat out of view")]), lists);
+    expect(away).toContain("21:00:07 start {person}{not_visible}");
+    expect(away).toContain("end {person}{living}");
+    const p = new TriggerPicker(llm([answer("sat down", posture("sitting_on", "sofa")), answer("lay down on sofa", posture("lying_on", "sofa")), answer("left seat", { class: "person", attribute: "place", from: "living", to: "not_visible" })]), lists);
     expect((await p.pick(sit, T(2), "idle")).result.trigger).toBe("sat down");
     expect(await p.pick(lie, T(4), "idle")).toMatchObject({ result: { trigger: "lay down on sofa" }, rejected: [] });
-    expect(await p.pick(away, T(8), "idle")).toMatchObject({ result: { trigger: "seat out of view" }, rejected: [] });
+    expect(await p.pick(away, T(8), "idle")).toMatchObject({ result: { trigger: "left seat" }, rejected: [] });
   });
 
   it("앉아 있는 글에서 고른 «소파에 누움»은 버린다", async () => {
@@ -52,13 +54,13 @@ describe("판단 글(keyword) → 낮 판단(userfsm)", () => {
   it("마심: 관계 줄이 그대로 관찰에 들어가고, 새 줄에만 (새로)가 붙는다", async () => {
     const g = new KeywordGraph({ offsetMinutes: 540 });
     const hold = g.text(view(T(2), { holding: ["cup_2"] }, [cup(T(2), { place: fact("in_hand", T(1), T(2)), contents: fact("has_contents", T(1), T(2)) })]), [], T(2));
-    const drink = g.text(view(T(4), { holding: ["cup_2"] }, [cup(T(4), { place: fact("in_hand", T(1), T(4)), contents: fact("has_contents", T(1), T(4)), contact: fact("drinking_from", T(3), T(4)) })]), [], T(4));
+    const drink = g.text(view(T(4), { holding: ["cup_2"] }, [cup(T(4), { place: fact("in_hand", T(1), T(4)), contents: fact("has_contents", T(1), T(4)), contact: fact("mouth_on", T(3), T(4)) })]), [], T(4));
     const m = llm([answer("none"), answer("none")]);
     const p = new TriggerPicker(m, lists);
     await p.pick(hold, T(2), "idle");
     await p.pick(drink, T(4), "idle");
     const observed = (m.seen[1]![1] as { content: { text: string }[] }).content[0]!.text;
-    expect(observed).toContain("(새로) 21:00:03 start {person}{drinking_from}{cup_2}");
+    expect(observed).toContain("(새로) 21:00:03 start {person}{mouth_on}{cup_2}");
     expect(observed).not.toContain("(새로) 21:00:01 start {person}{holding}{cup_2}");
     expect(observed).toContain("{cup_2}{has_contents}{living}");
   });

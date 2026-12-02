@@ -4,7 +4,7 @@
 import type { HouseholdObservation, SceneGraph, SceneObject, SceneObservation, SceneRelation } from "../../contract/observe.js";
 import type { CupMotionClaim } from "../../contract/pictured-cup.js";
 import {
-  ATTRIBUTE_VALUES, FOOD, FURNITURE, GRAPH_ACTOR, GRAPH_NONE, INSIDE_VISIBLE, VISION_FACT, VLM_FIND, graphClassOf, graphRelationWord, graphWord,
+  ATTRIBUTE_VALUES, FOOD, FURNITURE, GRAPH_ACTOR, GRAPH_NONE, INSIDE_VISIBLE, STATES, VISION_FACT, VLM_FIND, graphClassOf, graphRelationWord, graphWord,
   type AttributeValue, type FurnitureEntry, type FurnitureKey, type RoomKey, type SCENE_STATES,
 } from "../vocab.js";
 
@@ -290,9 +290,14 @@ export class SceneGraphReader {
     const tvOn = [...new Set(r.relations.flatMap(y => [y.subject, y.object]))].some(e => r.cls(e) === "tv" && vision(r, e).includes("turned_on"));
     for (const person of r.people) {
       const where = (k: FurnitureKey | undefined) => (k ? (furniture(k).person as SceneState | undefined) : undefined);
-      if (r.sitting.has(person)) { add(person, "sitting"); const w = where(r.sitting.get(person)); if (w) add(person, w); }
-      else if (r.lying.has(person)) { add(person, "lying"); const w = where(r.lying.get(person)); if (w) add(person, w); }
-      else if (r.standing.has(person)) add(person, "standing");
+      // 자세 관계 사실(판단 글 관계 줄 {person}{sitting_on}{chair}): 가구 낱말은 그 가구의 물건 자리 사실의 가구 부분이다(couch → on_sofa → sofa)
+      const posture = (rel: "sitting_on" | "lying_on" | "standing_at", k: FurnitureKey | undefined) => {
+        const v = k && `${rel}.${furniture(k).state.replace(/^(on|in)_/, "")}`;
+        if (v && Object.hasOwn(STATES, v)) add(person, v as SceneState);
+      };
+      if (r.sitting.has(person)) { add(person, "sitting"); const w = where(r.sitting.get(person)); if (w) add(person, w); posture("sitting_on", r.sitting.get(person)); }
+      else if (r.lying.has(person)) { add(person, "lying"); const w = where(r.lying.get(person)); if (w) add(person, w); posture("lying_on", r.lying.get(person)); }
+      else if (r.standing.has(person)) { add(person, "standing"); posture("standing_at", r.standing.get(person)); }
       if ([...r.holder.values()].includes(person)) add(person, "holding_object");
       const sofa = r.sitting.get(person);
       // 하는 일은 관계에서 정한다: 의자에 앉아 컵을 입에 댐 → 마시는 중, 음식·그릇을 입에 댐 → 먹는 중, 소파에 앉아 있고 TV가 켜짐 → TV 보는 중
@@ -314,7 +319,8 @@ export class SceneGraphReader {
         add(thing, VISION_FACT[kind][v] as SceneState);
       }
     }
-    for (const [, cup] of r.mouth) add(cup, "drank");
+    // 입에 댄 물건: 사람 → 물건 관계 사실(판단 글 {person}{mouth_on}{cup_2})과 그 그릇의 마심 순간 값
+    for (const [, cup] of r.mouth) { add(cup, "mouth_on"); add(cup, "drank"); }
     return out;
   }
 }
