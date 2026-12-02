@@ -3,6 +3,9 @@ import { liveManualMedium, MANUAL_STATES, MANUAL_ACTIONS, MANUAL_SIGNALS } from 
 import type { ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualReceipt, ManualReflection, ManualRuntime, ManualSnapshot, ManualVersions } from "../../contract/manual-learning.js";
 import { propose } from "./reflection.js";
 import { advance, basePolicy, emptyFsm, idle, recordingRef, sourceKey } from "./runtime.js";
+import type { Built } from "../userfsm/night.js";
+import type { UserFsm } from "../userfsm/fsm.js";
+import type { FsmJudgment } from "../userfsm/exec.js";
 
 export class StaleManualCursor extends Error {}
 const zero = (): ManualVersions => ({ fsm: 0, policy: 0 });
@@ -224,6 +227,51 @@ export class ManualLearning {
       const runtime = this.atRevision(old.runtime, this.version("fsm", versions.fsm));
       return this.save(key, { seq: old.seq+1, atMs: now, versions, runtime, restore: versions });
     });
+  }
+  close(): void { this.db.close(); }
+}
+
+/** 밤 자기반성이 만든 사용자 FSM 판본 하나. 판본 0은 첫날의 빈 FSM이다. */
+export interface UserFsmVersion { version: number; day: number; fsm: UserFsm; tries: number; kept: boolean; errors: string[]; atMs: number }
+const EMPTY_VERSION: UserFsmVersion = { version: 0, day: 0, fsm: { states: [] }, tries: 0, kept: false, errors: [], atMs: 0 };
+
+/** 집마다 사용자 FSM 판본과 그날 판단 기록. 날은 밤마다 넘어간다: 지금 날 = 마지막 판본의 날 + 1(처음은 1일, 빈 FSM). */
+export class UserFsmVersions {
+  private readonly db: DatabaseSync;
+  constructor(path: string, readonly home: string) {
+    this.db = new DatabaseSync(path);
+    this.db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS userfsm_records (
+        home TEXT NOT NULL, day INTEGER NOT NULL, seq INTEGER NOT NULL, event_key TEXT NOT NULL, judgment TEXT NOT NULL,
+        PRIMARY KEY(home,seq), UNIQUE(home,event_key));
+      CREATE TABLE IF NOT EXISTS userfsm_versions (
+        home TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(home,version));`);
+  }
+  /** 지금 날(1부터). */
+  day(): number { return this.latest().day + 1; }
+  /** 지금 쓰는 판본(아직 밤이 없으면 판본 0의 빈 FSM). */
+  latest(): UserFsmVersion {
+    const row = this.db.prepare("SELECT body FROM userfsm_versions WHERE home=? ORDER BY version DESC LIMIT 1").get(this.home);
+    return row ? JSON.parse(String(row.body)) : structuredClone(EMPTY_VERSION);
+  }
+  versions(): UserFsmVersion[] {
+    return this.db.prepare("SELECT body FROM userfsm_versions WHERE home=? ORDER BY version").all(this.home).map((r) => JSON.parse(String(r.body)));
+  }
+  /** 낮 판단 하나를 지금 날 기록에 더한다. 같은 판단이 다시 오면 한 번만 둔다. */
+  record(j: FsmJudgment): void {
+    const key = JSON.stringify([j.observed_ms, j.trigger, j.happened]);
+    const seq = Number(this.db.prepare("SELECT COALESCE(MAX(seq),0)+1 AS n FROM userfsm_records WHERE home=?").get(this.home)!.n);
+    this.db.prepare("INSERT OR IGNORE INTO userfsm_records VALUES(?,?,?,?,?)").run(this.home, this.day(), seq, key, JSON.stringify(j));
+  }
+  records(day: number): FsmJudgment[] {
+    return this.db.prepare("SELECT judgment FROM userfsm_records WHERE home=? AND day=? ORDER BY seq").all(this.home, day).map((r) => JSON.parse(String(r.judgment)));
+  }
+  /** 지금 날 밤에 만든 FSM을 그날 판본으로 저장한다(나온 판본 그대로). 다음 날로 넘어간다. */
+  save(built: Built, atMs: number): UserFsmVersion {
+    const last = this.latest();
+    const v: UserFsmVersion = { version: last.version + 1, day: last.day + 1, fsm: built.fsm, tries: built.tries, kept: built.kept, errors: built.errors, atMs };
+    this.db.prepare("INSERT INTO userfsm_versions VALUES(?,?,?)").run(this.home, v.version, JSON.stringify(v));
+    return v;
   }
   close(): void { this.db.close(); }
 }

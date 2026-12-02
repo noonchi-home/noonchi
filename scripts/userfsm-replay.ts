@@ -43,6 +43,6 @@ let fsm: UserFsm = { states: [] };
 for (const [i, path] of args.entries()) {
   const r = await replayDay(llm, lists, fsm, readDay(path), { lang });
   writeFileSync(join(out, `day${i + 1}.json`), JSON.stringify({ input: path, lang, ...r }, null, 2));
-  console.log(`${i + 1}일차: 판단 ${r.picked.length}번, 로봇 기록 ${r.happened.length}줄, 밤 FSM 상태 ${r.night.fsm.states.length}개${r.night.kept ? " (규칙을 어겨 전날 FSM 유지)" : ""}`);
+  console.log(`${i + 1}일차: 판단 ${r.picked.length}번, 로봇 기록 ${r.happened.length}줄, 밤 FSM 상태 ${r.night.fsm.states.length}개${r.night.kept ? " (FSM 답이 아니어서 전날 FSM 유지)" : ""}`);
   fsm = r.night.fsm;
 }
