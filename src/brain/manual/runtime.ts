@@ -80,13 +80,13 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
       cup.onTable = false; cup.performerHeld = true;
     } else if (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried") {
       cup.onTable = false; cup.left = false; cup.pending = false;
-      delete cup.leftEvidence;
+      delete cup.leftEvidence; delete cup.prepare;
       if (r.timer?.target === cup.id) r.timer = null;
     }
     if (o.signal === "cup_in_sink") { cup.onTable = false; cup.pending = false; cup.sent = true; }
     if (o.signal === "cup_reused" || (o.signal === "drinking" && cup.left)) {
       const newUse = cup.left || cup.sent;
-      cup.left = false; delete cup.leftEvidence; cup.pending = false; cup.sent = false; cup.nextKnown = false; cup.contents = "unknown";
+      cup.left = false; delete cup.leftEvidence; delete cup.prepare; cup.pending = false; cup.sent = false; cup.nextKnown = false; cup.contents = "unknown";
       delete cup.inspecting; delete cup.performerHeld;
       if (newUse) cup.episode = evidenceId;
       if (r.timer?.target === o.target) r.timer = null;
@@ -103,6 +103,8 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
   const edge = validTarget ? fsm.edges.find(e => e.from === r.current && e.signals.includes(confirmedWatch ? "watching" : o.signal)) : undefined;
   if (edge) {
     changeState(edge.to);
+    // 자리 떠남 화살표를 탄 처음 떠남: 화살표 행동과 상관없이 그 컵의 컵 치우기 계획을 미리 만든다
+    if (o.signal === "cup_left" && cup?.left && cup.leftEvidence === evidenceId) cup.prepare = evidenceId;
     if (edge.action === "start_timer" && !r.timer && !repeatedDeparture) r.timer = { target: o.target, id: evidenceId, state: edge.to, dueMs: o.atMs + edge.delayMs! };
     if (edge.action === "stop_timer" || o.signal === "timeout") r.timer = null;
     if (edge.action === "consider_cup_cleanup" && cup?.left) cup.pending = true;

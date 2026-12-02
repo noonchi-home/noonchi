@@ -46,8 +46,9 @@ export interface ManualRuntime {
   current: ManualState | null;
   timer: { id: string; target: string; dueMs: number; state: ManualState } | null;
   cup: { id: string; episode: string; scene?: string; onTable: boolean; contents: "unknown" | "empty" | "drink"; left: boolean; leftEvidence?: string; nextKnown: boolean; pending: boolean; sent: boolean;
-    /** 이 사용 회차에서 컵 안 확인을 골랐다. performerHeld: 확인 중에 시연자가 그 컵을 들었다(떠난 컵으로 남는다). */
-    inspecting?: true; performerHeld?: true } | null;
+    /** 이 사용 회차에서 컵 안 확인을 골랐다. performerHeld: 확인 중에 시연자가 그 컵을 들었다(떠난 컵으로 남는다).
+     *  prepare: 자리 떠남 화살표를 탄 떠남 관찰(leftEvidence와 같은 키). 그때 컵 치우기 계획을 미리 만들고, cup.left가 풀리면 지운다. */
+    inspecting?: true; performerHeld?: true; prepare?: string } | null;
   tv: { id: string; power: "unknown" | "on" | "off"; viewers: "unknown" | "present" | "empty"; left: boolean; sent: boolean; pendingWatchFrame?: string } | null;
   decision: ManualDecision | null;
 }

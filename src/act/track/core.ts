@@ -19,6 +19,7 @@ import type { Find, Finder, FindSlot } from "../robot/find.js";
 import { TaskManager, type UseWatch } from "../../manage/index.js";
 import type { GoalWatch } from "../../goal/index.js";
 import type { Dock, DockSlot } from "../robot/dock.js";
+import type { ManualPlan } from "../robot/manual-plan.js";
 import type { Starter } from "../robot/start.js";
 import type { Steps } from "../robot/steps.js";
 import type { TrackerOptions } from "./tracker.js";
@@ -153,6 +154,8 @@ export class TrackCore {
   use!: UseWatch;
   goal!: GoalWatch;
   dock!: Dock;
+  /** 자리 떠남 때 미리 만든 컵 치우기 계획(src/act/robot/manual-plan.ts). */
+  manualPlan!: ManualPlan;
 
   constructor(readonly o: TrackerOptions, readonly clock: { now(): number }, readonly cfg: TrackConfig) {
     this.attempts = new AttemptBook(o.assistance?.boot ?? randomUUID(), o.assistance?.homeEpoch ?? "local");

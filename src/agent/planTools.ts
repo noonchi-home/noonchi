@@ -423,6 +423,13 @@ export class PlanDraft {
       steps.splice(0, steps.length, go, steps[look]!);
       steps.forEach((s, i) => { s.id = `${id}:${i+1}`; });
     }
+    // 미리 만든 컵 치우기 계획을 그 확인을 한 식탁에서 이어 쓴다: 앞부분(가기 → 위에서 보기)은 확인 계획이 했다
+    if (decision.manualCup?.afterInspect) {
+      const look = steps.findIndex(s => s.look === "top");
+      if (look < 0) return { ok: false, error: "원래 컵 안을 본 다음 단계를 찾을 수 없어요." };
+      steps.splice(0, look + 1);
+      steps.forEach((s, i) => { s.id = `${id}:${i+1}`; });
+    }
     const draft: DraftStep[] = steps.map((s, i) => ({ kind: VIEW_KIND[s.kind], label: s.label, ...this.viewTarget(s, steps[i + 1]) }));
     const head: PlanHead = { id, goal: decision.manualCup?.inspectOnly ? "컵 안 확인" : task.name, judgment: decision.prediction?.reasoning ?? "", source: "brain", dryRun: !steps.some((s) => s.kind === "device"), nowIso };
     this.done = { view: assemblePlan(walkable(floor), head, draft, this.ctx.way), steps, task: task.name };

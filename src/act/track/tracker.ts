@@ -60,6 +60,7 @@ import type { ContentsLook } from "../robot/contents.js";
 import { OPEN, TrackCore, type TrackConfig } from "./core.js";
 import { AdaptiveExecution } from "./adaptive.js";
 import { Starter } from "../robot/start.js";
+import { ManualPlan } from "../robot/manual-plan.js";
 import { UseWatch } from "../../manage/index.js";
 import { GoalWatch, type GoalPorts } from "../../goal/index.js";
 import { noticeTick } from "../robot/phone-line.js";
@@ -262,6 +263,7 @@ export class ExecutionTracker {
     const core = new TrackCore(o, clock, cfg);
     core.adaptive = new AdaptiveExecution(core);
     core.start = new Starter(core);
+    core.manualPlan = new ManualPlan(core);
     core.answers = new Answers(core);
     core.use = new UseWatch({
       world: o.state.view, tasks: o.brain.tasks, touching: () => core.touching(),
@@ -323,8 +325,20 @@ export class ExecutionTracker {
   onDecision(d: DecisionRecord, prechecked?: CheckResult): void {
     this.core.start.onDecision(d, false, prechecked);
   }
+  /** 사용자 FSM이 자리 떠남 화살표를 탄 때(서버 수동 컵 쪽): 그 컵의 컵 치우기 계획을 미리 만든다. surface: 그때 컵이 놓인 면(대상 관계). */
+  prepareManualCup(d: DecisionRecord, surface: string): void {
+    this.core.manualPlan.prepare(d, surface);
+  }
+
+  /** 미리 만든 컵 치우기 계획을 버린다(사용자가 그 컵을 다시 써 런타임 표시가 풀림). */
+  dropManualCup(): void {
+    this.core.manualPlan.drop();
+  }
+
   cancelManualCup(cause: {kind:"reuse"; target:string} | {kind:"replay"}): void {
     const core = this.core;
+    // #20 취소면 미리 만든 계획도 버린다(기획서 3.4)
+    core.manualPlan.drop();
     const reason = cause.kind === "reuse" ? "같은 컵을 다시 사용하고 있어요." : "입력이 영상 재생으로 바뀌었어요.";
     const matches = (decision: DecisionRecord) => decision.manualCup && (cause.kind === "replay" || decision.manualCup.target === cause.target);
     if (core.planning && matches(core.planning.decision)) core.start.dropPlanning(reason);
@@ -473,6 +487,6 @@ export class ExecutionTracker {
 
   /** 만들던 계획이 끝날 때까지 기다린다(시험용). */
   async idle(): Promise<void> {
-    await Promise.all([this.core.start.idle(), this.core.goal.idle()]);
+    await Promise.all([this.core.start.idle(), this.core.goal.idle(), this.core.manualPlan.idle()]);
   }
 }
