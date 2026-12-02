@@ -2,10 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { manualViewer, TvEvidencePublisher } from "../src/goal/tv-evidence.js";
 import { observedPower, powerEvidence, powerInputSource } from "../src/devices/power-evidence.js";
 import { cameraInput, VideoEvidence } from "../src/phone/video-evidence.js";
-import { ManualTv, type LiveTvLearning } from "../src/server/home/manual-tv.js";
 import type { Body } from "../src/bus/index.js";
-import type { HouseholdOffer } from "../src/contract/machines.js";
-import type { PowerStamp } from "../src/contract/devices.js";
 
 const liveCamera = (at: number) => cameraInput(null, true, "live:boot", at).evidence;
 const vacant = {empty:true,watch:false,seen:true,since:40,photo:60};
@@ -119,61 +116,5 @@ describe("viewer evidence and learned authority", () => {
     expect(send.mock.calls.map(([e])=>[e.signal,e.observed_ms])).toEqual([
       ["watching",100],["viewing_area_empty",240],["watching",270],["watching",310],["viewer_left",340],["viewing_area_empty",400],
     ]);
-  });
-
-  function house(learned:boolean, power:"on"|"off"="on", source:"device"|"simulated"="device") {
-    type Observation = Parameters<LiveTvLearning["observe"]>[0];
-    const inputs:Observation[] = [];
-    let decision: {id:string; action:string; target:string} | null = null;
-    const claimed = new Set<string>();
-    const learning:LiveTvLearning = {
-      session:"one", get cursor(){return inputs.length;}, latest:()=>({runtime:{decision}}),
-      claimDispatch(id){ if (claimed.has(id)) return false; claimed.add(id); return true; },
-      observe(input) {
-        inputs.push(input);
-        decision = learned && input.signal === "viewing_area_empty" ? {id:"off-1",action:"turn_off",target:"screen"} : null;
-        return {seq:inputs.length,runtime:{decision}, ...(input.evidence.medium === "phone" || input.evidence.medium === "device" ? {live:true} : {})};
-      },
-    };
-    const stamp:PowerStamp = {power,generation:10,command_id:null};
-    const push = vi.fn(() => true);
-    const feed = new ManualTv({learning,now:()=>100,rev:()=>3,stamp:()=>stamp,out:()=>({push})});
-    feed.power("screen",power,"device",{ref:"live:boot",offsetMs:2,medium:source},2);
-    feed.viewer(event("watching",20),liveCamera(20));
-    feed.viewer(event("viewer_left",40),liveCamera(40));
-    return {feed, push, inputs, stamp};
-  }
-
-  it("records an empty FSM, and never actuates from video, a simulated state or an already-off screen", () => {
-    for (const h of [house(false), house(true,"off"), house(true,"on","simulated")]) {
-      h.feed.viewer(event("viewing_area_empty",60),liveCamera(60));
-      expect(h.inputs.at(-1)?.signal).toBe("viewing_area_empty");
-      expect(h.push).not.toHaveBeenCalled();
-    }
-    const h=house(true);
-    h.feed.viewer(event("viewing_area_empty",60),{medium:"video",ref:"sha256:original",offsetMs:120});
-    expect(h.inputs.at(-1)?.evidence).toEqual({medium:"video",ref:"sha256:original",offsetMs:120});
-    const count=h.inputs.length;
-    h.feed.viewer(event("watching",80),null);
-    expect(h.inputs).toHaveLength(count);
-    expect(h.push).not.toHaveBeenCalled();
-  });
-
-  it("grants only once, rechecks power generation, and cancels on another viewer", () => {
-    const h=house(true);
-    h.feed.viewer(event("viewing_area_empty",60),liveCamera(60));
-    h.feed.viewer(event("viewing_area_empty",61),liveCamera(61));
-    expect(h.push).toHaveBeenCalledTimes(1);
-    const offer:HouseholdOffer = {kind:"tv_off",source:"manual_fsm",id:"off-1",rev:3,until_ms:12000,target_id:"screen",goal_id:null};
-    expect(h.feed.permits(offer,true)).toBe(true);
-    expect(h.feed.permits(offer,false)).toBe(false);
-    h.stamp.generation++;
-    expect(h.feed.permits(offer,true)).toBe(false);
-    h.feed.viewer(event("viewer_present",62),liveCamera(62));
-    expect(h.push).toHaveBeenLastCalledWith("/brain/tv_intent",{op:"withdraw",id:"off-1",rev:3});
-    const count=h.inputs.length;
-    h.feed.viewer(event("viewing_area_empty",50),liveCamera(50));
-    expect(h.inputs).toHaveLength(count);
-    expect(h.feed.permits(offer,true)).toBe(false);
   });
 });

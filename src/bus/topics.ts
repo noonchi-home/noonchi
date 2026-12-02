@@ -22,7 +22,7 @@ import type { PlanView } from "../contract/plan.js";
 import type { SceneInput, VlmMissing, WorldChange, WorldChangeKind, WorldChangesMsg, WorldCloserMsg, WorldInput, WorldStateMsg, WorldView, YoloMissing } from "../contract/world.js";
 import { CLASSES, SCENE_STATES, STATES, type DetLabel, type StateKey } from "../world/vocab.js";
 
-export const NODES = ["phone", "perception", "world", "brain", "act", "goal", "manager", "devices", "recorder", "localize"] as const;
+export const NODES = ["phone", "perception", "world", "brain", "act", "goal", "manager", "devices", "recorder", "localize", "userfsm"] as const;
 export type NodeName = (typeof NODES)[number];
 export type Qos = { kind: "sensor"; depth: number; record?: boolean } | { kind: "state" } | { kind: "reliable" };
 /** 낡음을 보는 기준: 근거 시각(observed_ms 칸), 상태 판본(rev 칸), 발행 시각(머리 stamp), 없음. */
@@ -302,7 +302,13 @@ const directiveResult = z.discriminatedUnion("outcome",[
   z.strictObject({...resultFields,outcome:z.enum(["arrived","selected","cancelled","failed","unknown","already_set"])}),
   z.strictObject({...resultFields,outcome:z.literal("applied"),command_id:id,expected_power:z.enum(["on","off"])}),
 ]);
+/** 사용자 FSM 판단 한 번(src/contract/userfsm.ts UserFsmJudgment). */
+const userFsmEvent = z.strictObject({ t: at, kind: z.enum(["move", "align", "unknown_state", "ignore", "action", "skip", "timer_start", "timer_stop"]), trigger: z.string(),
+  from: z.string().optional(), to: z.string().optional(), action: z.string().optional() });
+const userFsmJudgment = z.strictObject({ observed_ms: at, trigger: z.string(), evidence: z.record(z.string(), z.string()).optional(), said: z.string().optional(),
+  rejected: z.array(z.string()), happened: z.array(userFsmEvent), state: z.string() });
 export type TopicBodiesSame = [
+  Assert<Same<z.infer<typeof userFsmJudgment>, import("../contract/userfsm.js").UserFsmJudgment>>,
   Assert<Same<z.infer<typeof goalIntent>, import("../contract/machines.js").GoalIntent>>,
   Assert<Same<z.infer<typeof managerDirective>, import("../contract/machines.js").ManagerDirective>>,
   Assert<Same<z.infer<typeof directiveResult>, import("../contract/machines.js").DirectiveResult>>,
@@ -444,6 +450,7 @@ export const TOPICS = {
   "/device/state": { qos: { kind: "state" }, body: obj, key: by("id"), order: "stamp", from: ["devices"] },
   "/device/power_intent": { qos: { kind: "reliable" }, body: z.strictObject({ id, device_id:id, value:z.enum(["on","off"]), origin:z.enum(["automation","user","unknown"]), command_id:id.nullable(), at_ms:at }), key:by("device_id"), order:"stamp", from:["devices"] },
   "/device/changes": { qos: { kind: "reliable" }, body: deviceChange, key: by("id"), order: "stamp", from: ["devices"] },
+  "/userfsm/happened": { qos: { kind: "reliable" }, body: userFsmJudgment, key: one, order: null, from: ["userfsm"] },
   "/bus/dead": { qos: { kind: "reliable" }, body: obj, key: by("topic"), order: null, from: NODES },
 } as const satisfies Record<string, TopicSpec<Record<string, unknown>>>;
 
