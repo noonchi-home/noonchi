@@ -7,7 +7,7 @@ import { copyRules } from "../shared/copy.js";
 import type { AgentPlan, AgentStep, AgentStepKind, PlanAhead, PlanResult } from "../contract/plan-work.js";
 export type { AgentPlan, AgentStep, AgentStepKind, PlanAhead, PlanResult } from "../contract/plan-work.js";
 import { ASK_CHOICES } from "../act/prompts.js";
-import type { Lesson, PlanTarget, StepKind, XZ } from "../contract/plan.js";
+import type { PlanTarget, StepKind, XZ } from "../contract/plan.js";
 import { followedId, planIdOf, type Placed, type TaskSpec } from "../act/tasks.js";
 import type { DeviceView, DecisionRecord } from "../contract/events.js";
 import type { DraftStep, PlanHead } from "./planShape.js";
@@ -101,8 +101,6 @@ export interface PlanContext {
   devices: DeviceView[];
   nowIso: string;
   placed?: Placed;
-  /** 지난 수업(코치 행동의 수업 기록, src/act/lessons.ts). 있으면 입력에 [지난 수업]으로 넣는다(단계 이름·순서를 그대로 쓰게). */
-  lesson?: Lesson | null;
   /** 부르는 이름 자료(카탈로그 종류 이름·배치 이름, src/layout/names.ts). [가전] 종류는 devices에서 본다. */
   names?: PlaceNames;
   /** 미리 세운 목표의 계획이면 그 목표(입력에 [미리 세운 목표] 줄, 계획 검사는 목표 물건만 받는다). */
@@ -361,7 +359,7 @@ export class PlanDraft {
         return { ok: false, error: `${i + 1}번 집기 until은 집는 물건(${s.object})만 봅니다` };
       }
       // 안 보이는 물건 집기(object 없음): 조건이 보는 물건·든 물건은 이 할 일이 집는 종류여야 한다(병 집기를 컵의 손에 있음으로 끝내지 않게).
-      // 집는 종류가 없는 할 일(코치·세탁물)은 보지 않는다
+      // 집는 종류가 없는 할 일(세탁물 등)은 보지 않는다
       const carry = task.carry ?? task.target;
       const carries = carry ? [carry, ...(task.carryAlso ?? [])] : [];
       if (s.kind === "pick" && !s.object && s.until && carry && [...objectNames(s.until), ...heldNames(s.until)].some((n) => !carries.includes(this.clsOf(n) as never))) {

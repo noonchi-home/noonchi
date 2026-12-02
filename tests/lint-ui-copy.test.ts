@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { COPY_TARGETS, blurbSlots, copyFiles, copyRules, fileCopy, htmlCopy, jsCopy, lintUiCopy, tsxCopy } from "../scripts/lint-ui-copy.js";
+import { COPY_EXCEPTIONS, COPY_TARGETS, blurbSlots, copyFiles, copyRules, fileCopy, htmlCopy, jsCopy, lintUiCopy, tsxCopy } from "../scripts/lint-ui-copy.js";
 
 const webDir = fileURLToPath(new URL("../web/", import.meta.url));
 const uiDir = fileURLToPath(new URL("../ui/src/", import.meta.url));
@@ -105,9 +105,8 @@ describe("web/·ui/src·폰 입구 전체", () => {
     expect(files.some((f) => /\.d\.ts$|[\\/]tests[\\/]/.test(f))).toBe(false);
   });
 
-  it("예외 표의 글은 그 파일에서만 지나고, 기한이 지나면 문제다", () => {
-    expect(lintUiCopy([uiDir]).filter((p) => p.text.includes("번 이상"))).toEqual([]);
-    expect(lintUiCopy([uiDir], "2027-03-01").some((p) => p.rule === "예외 기한 지남")).toBe(true);
+  it("예외 표는 비어 있고(밤 반성 채택 검사 비율 글을 뺐다), 괄호 설명 글은 어느 파일에서도 문제다", () => {
+    expect(COPY_EXCEPTIONS).toEqual([]);
     const dir = mkdtempSync(join(tmpdir(), "copy-ex-"));
     try {
       writeFileSync(join(dir, "other.ts"), "export const x = (a: number) => `${a}% (${a}% 이상) · 관찰 ${a}번 (${a}번 이상) · ${a}`;\n");

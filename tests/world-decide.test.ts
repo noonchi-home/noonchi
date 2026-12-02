@@ -19,11 +19,6 @@ const memory = () => ({ memory: LEARNED_FSM_MEMORY, kind: "fsm" as const, versio
 const event = () => new Trigger({ mode: "event", minGapMs: 0, periodMs: 1000, idleStopMs: 1e9, liveMs: 10_000, maxInflight: 1 }, 0);
 /** 사람이 돌아와 마신다(away → drinking, 행동 없음): 화살표는 직전 상태에서만 나가므로 떠남 화살표 전에 먼저 마시는 중이 된다. */
 const arrive = { observation: "o", reasoning: "r", state: "drinking", from: "away", next_index: 0 };
-/** 행동 종류·목록만 보는 시험의 기억: 자리에 없음에서 그 행동들로 가는 화살표만 있다. */
-const ACT_FROM_AWAY: FsmMemory = { initial_state: "away", states: [{ id: "away", description: "사용자가 카메라에 보이지 않는다.", activity: [], next: [
-  { to: "away", on: "사용자가 라면 끓이는 법을 묻는다.", action: "라면 끓이기 알려 주기" },
-  { to: "away", on: "사용자가 덥다고 말한다.", action: "에어컨 켜기" },
-] }] };
 
 describe("판단 호출", () => {
   it("의미 있는 변화에 PAM을 부르고, 보낸 관찰 텍스트·World State 요약·결과를 기록한다", async () => {
@@ -166,7 +161,7 @@ describe("판단 호출", () => {
       expect(s.sent()).toContain(SAID);
       s.clock.t += 1_000;
       const say: DecisionRecord = { id: "say-1", seq: 0, atMs: s.clock.t, textSent: `사람이 말함: 「${SAID}」`, finalTime: "2026-11-13T12:00:01.000+09:00", status: "valid",
-        prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "라면 끓이기 알려 주기", memoryVersion: 0, tasks: [...TASK_NAMES], world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, source: "speech", afterSeq: 1 };
+        prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "에어컨 켜기", memoryVersion: 0, tasks: [...TASK_NAMES], world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, source: "speech", afterSeq: 1 };
       s.d.logSpeech(say);
       // 20초 뒤 「그만」: 남은 들은 말은 그 뒤 말뿐이다
       s.clock.t += 20_000;
@@ -184,7 +179,7 @@ describe("판단 호출", () => {
       const spoke = s.clock.t;
       s.clock.t += 1_000;
       s.d.logSpeech({ id: "say-1", seq: 0, atMs: s.clock.t, textSent: `사람이 말함: 「${SAID}」`, finalTime: "2026-11-13T12:00:01.000+09:00", status: "valid",
-        prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "라면 끓이기 알려 주기", memoryVersion: 0, tasks: [...TASK_NAMES], world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, source: "speech", afterSeq: 0 });
+        prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "에어컨 켜기", memoryVersion: 0, tasks: [...TASK_NAMES], world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, source: "speech", afterSeq: 0 });
       // 부탁 처리 뒤에 늦게 온 같은 말(들은 때는 부탁 전)
       s.d.onChanges(s.world.heard(` ${SAID} `, spoke));
       s.clock.t += 20_000;
@@ -208,7 +203,7 @@ describe("판단 호출", () => {
       const spoke = s.clock.t;
       s.clock.t += 1_000;
       s.d.logSpeech({ id: "say-1", seq: 0, atMs: s.clock.t, textSent: `사람이 말함: 「${QUOTED}」`, finalTime: "2026-11-13T12:00:01.000+09:00", status: "valid",
-        prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "라면 끓이기 알려 주기", memoryVersion: 0, tasks: [...TASK_NAMES], world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, source: "speech", afterSeq: 0 });
+        prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "에어컨 켜기", memoryVersion: 0, tasks: [...TASK_NAMES], world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, source: "speech", afterSeq: 0 });
       s.d.onChanges(s.world.heard(QUOTED, spoke));
       s.clock.t += 20_000;
       s.d.onChanges(s.world.heard("그만", s.clock.t));
@@ -409,25 +404,6 @@ describe("판단 호출", () => {
     });
   });
 
-  it("판단 사건에 고른 행동의 종류를 붙인다: 라면 끓이기 알려 주기는 coach, 에어컨 켜기는 noonchi, 대기·실패는 null", async () => {
-    const tasks = [...TASK_NAMES];
-    let index = tasks.indexOf("라면 끓이기 알려 주기");
-    pam = await startFakePamLlm({ predict: () => ({ observation: "o", reasoning: "r", task_index: index }) });
-    const logs: BrainLog[] = [];
-    let now = 10_000;
-    const d = new Decider({ pam: pamClientFor(pam), world: emptyWorld(), trigger: event(),
-      tasks: () => tasks, memory: () => ({ memory: ACT_FROM_AWAY, kind: "fsm", version: 0 }), emit: (l) => logs.push(l), offsetMinutes: 540, clock: { now: () => now } });
-    const poke = async () => { d.onChanges([{ kind: "appeared", at_ms: now, subject: "cup_1", text: "컵 cup_1 보임", meaningful: true }]); d.tick(); await d.idle(); now += 1000; };
-    await poke();
-    index = tasks.indexOf("에어컨 켜기");
-    await poke();
-    index = -1;
-    await poke();
-    expect(logs.filter((l) => l.type === "decision").map((l) => l.type === "decision" && [l.action, l.assist])).toEqual([
-      ["라면 끓이기 알려 주기", "coach"], ["에어컨 켜기", "noonchi"], [null, null],
-    ]);
-  });
-
   it("멈추면 나가 있는 판단 요청도 끊고 기록하지 않는다", async () => {
     let aborted = false;
     const hang = ((_u: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => init!.signal!.addEventListener("abort", () => { aborted = true; reject(init!.signal!.reason); }))) as typeof fetch;
@@ -462,30 +438,6 @@ describe("판단 호출", () => {
       expect(decision.status, content).toBe(status);
       expect(decision.usage, content).toEqual(usage);
     }
-  });
-
-  it("PAM 행동 목록은 tasks(heard)로 받는다: 이번 관찰 텍스트에 사람이 한 말이 있으면 heard가 참이다. 판단 기록 assist는 mode(고른 행동)가 정한다(대기도 지금 모드)", async () => {
-    const tasks = [...TASK_NAMES];
-    let index = -1;
-    pam = await startFakePamLlm({ predict: () => ({ observation: "o", reasoning: "r", task_index: index }) });
-    const logs: BrainLog[] = [];
-    const asked: boolean[] = [];
-    const modes: (string | null)[] = [];
-    let now = 10_000;
-    const d = new Decider({ pam: pamClientFor(pam), world: emptyWorld(), trigger: event(),
-      tasks: (heard) => { asked.push(heard); return tasks; }, mode: (action) => { modes.push(action); return action === "라면 끓이기 알려 주기" ? "coach" : "noonchi"; },
-      memory: () => ({ memory: ACT_FROM_AWAY, kind: "fsm", version: 0 }), emit: (l) => logs.push(l), offsetMinutes: 540, clock: { now: () => now } });
-    d.onChanges([{ kind: "appeared", at_ms: now, subject: "cup_1", text: "컵 cup_1 보임", meaningful: true }]);
-    d.tick();
-    await d.idle();
-    now += 1000;
-    index = tasks.indexOf("라면 끓이기 알려 주기");
-    d.onChanges([{ kind: "heard", at_ms: now, subject: "person", text: "사람이 말함: 「라면 끓이는 법 알려 줘」", meaningful: true }]);
-    d.tick();
-    await d.idle();
-    expect(asked).toEqual([false, true]);
-    expect(modes).toEqual([null, "라면 끓이기 알려 주기"]);
-    expect(logs.filter((l) => l.type === "decision").map((l) => l.type === "decision" && [l.action, l.assist])).toEqual([[null, "noonchi"], ["라면 끓이기 알려 주기", "coach"]]);
   });
 
   it("PAM에 닿지 않다가 닿으면 연결 끊김·연결됨을 한 번씩 기록한다. 닿지 않은 판단은 실패로 남긴다", async () => {

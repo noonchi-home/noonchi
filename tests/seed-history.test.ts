@@ -9,7 +9,7 @@ import { TASK_NAMES } from "../src/act/tasks.js";
 import { HistoryDb, type HistoryRow } from "../src/brain/history/db.js";
 import { memoryForDay } from "../src/brain/history/reflect.js";
 import { daySummary } from "../src/brain/history/summary.js";
-import { checkCandidate } from "../src/brain/pam/adopt.js";
+import { candidateMoments } from "../src/brain/pam/adopt-moments.js";
 import type { FsmStep } from "../src/contract/pam.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { SYNTH_CANDIDATES, TV_START_ON, main, memoryAfter, seedHistory, weekMarks } from "../scripts/seed-history.js";
@@ -100,7 +100,7 @@ describe("합성 기록 넣기", () => {
 
   const versions = (db: HistoryDb) => (db.db.prepare("SELECT version FROM memories ORDER BY version").all() as { version: number }[]).map((r) => db.memoryVersion(r.version)!);
 
-  it("합성 일주일: 상태는 seed 넷, 떠날 때 1·2일째는 묻고 둘째 밤 채택 검사를 지나 3일째부터 치운다. 로봇이 치운 날은 못 봄이라 셈이 그대로다", () => {
+  it("합성 일주일: 상태는 seed 넷, 떠날 때 1·2일째는 묻고 둘째 밤 반성이 낸 후보로 3일째부터 치운다", () => {
     const db = seedWeek();
     for (const v of db.memoryVersions()) {
       expect(isOldFsm(v.memory)).toBe(false);
@@ -114,15 +114,13 @@ describe("합성 기록 넣기", () => {
     // 합성 반성이 내는 후보 FSM은 반성 답 코드 검사를 지난다
     expect(validateCandidateFsm(SYNTH_CANDIDATES, CUP_FSM_MEMORY)).toEqual(SYNTH_CANDIDATES);
     // 하루 한 번 떠남: 1·2일째 「치워 주세요」 답(따라옴), 3일째부터 로봇이 바로 치움(못 봄)
-    const nights = [1, 2, 3, 4, 5, 6, 7].map((n) => checkCandidate(weekMarks(n)));
-    expect(nights.map((r) => r.passed)).toEqual([false, true, true, true, true, true, true]);
-    expect(nights.map((r) => [r.n, r.k, r.unknown])).toEqual([[1, 1, 0], [2, 2, 0], [2, 2, 1], [2, 2, 2], [2, 2, 3], [2, 2, 4], [2, 2, 5]]);
+    expect(weekMarks(7).map((d) => candidateMoments(d).map((m) => m.verdict))).toEqual([["followed"], ["followed"], ["unseen"], ["unseen"], ["unseen"], ["unseen"], ["unseen"]]);
     // 합성 판단도 쓰는 기억을 따른다(날마다 마시는 중에서 떠나는 판단 하나)
     const leaves = db.list({ kinds: ["decision"], limit: 5000 }).filter((r) => (r.data as { fsm?: FsmStep | null }).fsm?.from === "drinking" && (r.data as { fsm: FsmStep }).fsm.to === ANY_STATE);
     expect(leaves.map((r) => r.text)).toEqual(["사용자에게 물어보기", "사용자에게 물어보기", "컵 치우기", "컵 치우기", "컵 치우기", "컵 치우기", "컵 치우기"]);
   });
 
-  it("합성 일주일 말없이 에어컨(데모 「2-습관」): 1일째 「아 덥다」는 로봇이 켜서 못 봄, 2·3일째 사람이 켬, 셋째 밤 통과해 4일째부터 말없이 켠다. 덥다·부채질 화살표는 날마다 그대로다", () => {
+  it("합성 일주일 말없이 에어컨(데모 「2-습관」): 1일째 「아 덥다」는 로봇이 켜서 못 봄, 2·3일째 사람이 켬, 셋째 밤 반성이 낸 후보로 4일째부터 말없이 켠다. 덥다·부채질 화살표는 날마다 그대로다", () => {
     const db = seedWeek();
     const HOT = CUP_FSM_MEMORY.states.find((s) => s.id === "watching_tv")!.next[1]!;
     const tv = (m: FsmMemory) => m.states.find((s) => s.id === "watching_tv")!.next;
@@ -130,9 +128,7 @@ describe("합성 기록 넣기", () => {
     const used = [CUP_FSM_MEMORY, ...[0, 1, 2, 3, 4, 5].map((i) => memoryAfter(i, HOME))];
     expect(used.map((m) => away(m).some((e) => e.to === "watching_tv" && e.on === TV_START_ON && e.action === "에어컨 켜기"))).toEqual([false, false, false, true, true, true, true]);
     expect(used.every((m) => tv(m).some((e) => e.on === HOT.on && e.action === "에어컨 켜기"))).toBe(true);
-    const nights = [1, 2, 3, 4, 5, 6, 7].map((n) => checkCandidate(weekMarks(n, "aircon")));
-    expect(nights.map((r) => r.passed)).toEqual([false, false, true, true, true, true, true]);
-    expect(nights.map((r) => [r.n, r.k, r.unknown])).toEqual([[0, 0, 1], [1, 1, 1], [2, 2, 1], [2, 2, 2], [2, 2, 3], [2, 2, 4], [2, 2, 5]]);
+    expect(weekMarks(7, "aircon").map((d) => candidateMoments(d).map((m) => m.verdict))).toEqual([["unseen"], ["followed"], ["followed"], ["unseen"], ["unseen"], ["unseen"], ["unseen"]]);
     // 합성 판단: 1일째 덥다 화살표(정한 습관), 4일째부터 자리에 없음 → TV 보는 중 진입 화살표(배운 것)
     const airs = db.list({ kinds: ["decision"], limit: 5000 }).filter((r) => r.text === "에어컨 켜기").map((r) => (r.data as { fsm: FsmStep }).fsm.on);
     expect(airs).toEqual([HOT.on, TV_START_ON, TV_START_ON, TV_START_ON, TV_START_ON]);

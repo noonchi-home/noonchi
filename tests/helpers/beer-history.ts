@@ -54,7 +54,7 @@ export async function recordBeerHistory(path: string, scope: BeerScope) {
     } });
     const result = await runReflection(db, pam, "2026-11-20", { now: () => clock.now() });
     if (!result.ok) throw new Error(result.error);
-    const counts = learnBeerRules(db.beerEvents("2026-10-24", "2026-11-20"), db.offsetMinutes);
+    const counts = learnBeerRules(db.beerEvents("2026-10-24", "2026-11-20"));
     const next = db.memoryFor("2026-11-21");
     if (next?.version !== result.version || next.appliesDay !== "2026-11-21") throw Error("Missing next-day beer memory");
     return { result, rules: db.beerRules(result.version), counts };

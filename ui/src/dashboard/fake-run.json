@@ -55,7 +55,6 @@
               "action": null,
               "learned": false
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -124,10 +123,6 @@
         {
           "type": "say",
           "text": "식탁을 보고 있어요."
-        },
-        {
-          "type": "mode",
-          "mode": "noonchi"
         },
         {
           "type": "world",
@@ -256,20 +251,6 @@
               },
               {
                 "from": "cooking",
-                "to": "cooking",
-                "trigger": "라면 끓이는 법을 묻거나 끓이다 막히면",
-                "action": "라면 끓이기 알려 주기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "전자레인지 쓰는 법을 묻거나 어떻게 하냐면",
-                "action": "전자레인지로 데우기 알려 주기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
                 "to": "drinking",
                 "trigger": "요리를 마치고 먹음",
                 "action": null,
@@ -374,7 +355,6 @@
               "action": null,
               "learned": false
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -546,7 +526,6 @@
               "action": "컵 치우기",
               "learned": true
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -618,10 +597,6 @@
         {
           "type": "phone_command",
           "text": "식탁으로 이동해 주세요"
-        },
-        {
-          "type": "mode",
-          "mode": "noonchi"
         },
         {
           "type": "world",
@@ -733,20 +708,6 @@
                 "to": "*",
                 "trigger": "사용자가 TV 보기를 끝내고 다른 일로 넘어간다. 같이 마시는 중이었다면",
                 "action": "사용자에게 물어보기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "라면 끓이는 법을 묻거나 끓이다 막히면",
-                "action": "라면 끓이기 알려 주기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "전자레인지 쓰는 법을 묻거나 어떻게 하냐면",
-                "action": "전자레인지로 데우기 알려 주기",
                 "learned": false
               },
               {
@@ -869,7 +830,6 @@
               "action": null,
               "learned": false
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -1043,7 +1003,6 @@
               "action": "컵 치우기",
               "learned": true
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -1115,10 +1074,6 @@
         {
           "type": "phone_command",
           "text": "컵을 들어 주세요"
-        },
-        {
-          "type": "mode",
-          "mode": "noonchi"
         },
         {
           "type": "world",
@@ -1230,20 +1185,6 @@
                 "to": "*",
                 "trigger": "사용자가 TV 보기를 끝내고 다른 일로 넘어간다. 같이 마시는 중이었다면",
                 "action": "사용자에게 물어보기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "라면 끓이는 법을 묻거나 끓이다 막히면",
-                "action": "라면 끓이기 알려 주기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "전자레인지 쓰는 법을 묻거나 어떻게 하냐면",
-                "action": "전자레인지로 데우기 알려 주기",
                 "learned": false
               },
               {
@@ -1388,7 +1329,6 @@
               "action": null,
               "learned": false
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -1564,7 +1504,6 @@
               "action": "컵 치우기",
               "learned": true
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -1620,10 +1559,6 @@
         {
           "type": "phone_command",
           "text": "싱크대로 이동해 주세요"
-        },
-        {
-          "type": "mode",
-          "mode": "noonchi"
         },
         {
           "type": "world",
@@ -1735,20 +1670,6 @@
                 "to": "*",
                 "trigger": "사용자가 TV 보기를 끝내고 다른 일로 넘어간다. 같이 마시는 중이었다면",
                 "action": "사용자에게 물어보기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "라면 끓이는 법을 묻거나 끓이다 막히면",
-                "action": "라면 끓이기 알려 주기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "전자레인지 쓰는 법을 묻거나 어떻게 하냐면",
-                "action": "전자레인지로 데우기 알려 주기",
                 "learned": false
               },
               {
@@ -1915,7 +1836,6 @@
               "action": null,
               "learned": false
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -2093,7 +2013,6 @@
               "action": "컵 치우기",
               "learned": true
             },
-            "assist": "noonchi",
             "memory_version": 1,
             "world": {
               "objects": [
@@ -2165,10 +2084,6 @@
         {
           "type": "phone_command",
           "text": "컵을 놓아 주세요"
-        },
-        {
-          "type": "mode",
-          "mode": "noonchi"
         },
         {
           "type": "world",
@@ -2280,20 +2195,6 @@
                 "to": "*",
                 "trigger": "사용자가 TV 보기를 끝내고 다른 일로 넘어간다. 같이 마시는 중이었다면",
                 "action": "사용자에게 물어보기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "라면 끓이는 법을 묻거나 끓이다 막히면",
-                "action": "라면 끓이기 알려 주기",
-                "learned": false
-              },
-              {
-                "from": "cooking",
-                "to": "cooking",
-                "trigger": "전자레인지 쓰는 법을 묻거나 어떻게 하냐면",
-                "action": "전자레인지로 데우기 알려 주기",
                 "learned": false
               },
               {
@@ -2445,306 +2346,5 @@
         }
       ]
     }
-  ],
-  "coach": {
-    "index": 0,
-    "eye": "sink",
-    "messages": [
-      {
-        "type": "plan",
-        "plan": {
-          "id": "plan:pam-7",
-          "revision": 2,
-          "robot": {
-            "position": [
-              10.6,
-              8.6
-            ],
-            "room": "living"
-          },
-          "updatedAt": "2026-11-09T09:00:08.000Z",
-          "source": "brain",
-          "goal": "라면 끓이기 알려 주기",
-          "judgment": "사용자가 라면 끓이는 법을 물었어요.",
-          "dryRun": true,
-          "path": [
-            [
-              10.6,
-              8.6
-            ],
-            [
-              10.2,
-              8.6
-            ],
-            [
-              10.2,
-              6.3
-            ],
-            [
-              9.3,
-              6.3
-            ],
-            [
-              9.3,
-              3
-            ],
-            [
-              8.15,
-              3
-            ],
-            [
-              8.15,
-              2.9
-            ]
-          ],
-          "legs": [
-            {
-              "stepId": "plan:pam-7:1",
-              "end": 6
-            },
-            {
-              "stepId": "plan:pam-7:3",
-              "end": 6
-            }
-          ],
-          "steps": [
-            {
-              "id": "plan:pam-7:1",
-              "kind": "move",
-              "label": "수납장으로 가기",
-              "target": {
-                "objectId": "kitchen_cabinet_23109a26",
-                "room": "kitchen"
-              },
-              "status": "done"
-            },
-            {
-              "id": "plan:pam-7:2",
-              "kind": "act",
-              "label": "냄비 꺼내기",
-              "target": {
-                "objectId": "kitchen_cabinet_23109a26"
-              },
-              "status": "active"
-            },
-            {
-              "id": "plan:pam-7:3",
-              "kind": "move",
-              "label": "인덕션으로 가기",
-              "target": {
-                "objectId": "induction_counter_5641ccf0",
-                "room": "kitchen"
-              },
-              "status": "pending"
-            },
-            {
-              "id": "plan:pam-7:4",
-              "kind": "act",
-              "label": "냄비 올리기",
-              "target": {
-                "objectId": "induction_counter_5641ccf0"
-              },
-              "status": "pending"
-            }
-          ],
-          "status": "running"
-        }
-      },
-      {
-        "type": "eye",
-        "eye": {
-          "position": [
-            8.15,
-            2.9
-          ],
-          "height_m": 1.1,
-          "yaw_deg": 270,
-          "pitch_deg": -10,
-          "tracking": "ok",
-          "at": "2026-11-09T09:00:08.000Z"
-        }
-      },
-      {
-        "type": "brain",
-        "event": {
-          "type": "decision",
-          "at_ms": 1794214808000,
-          "id": "pam-7",
-          "seq": 7,
-          "text_sent": "사람이 말함: 「들은 말 있음」",
-          "status": "valid",
-          "prediction": {
-            "observation": "사용자가 요리 방법을 물음",
-            "reasoning": "방법을 물어서 단계마다 알려 준다",
-            "task_index": 0
-          },
-          "action": "라면 끓이기 알려 주기",
-          "fsm": {
-            "state": "cooking",
-            "from": "cooking",
-            "next_index": 0,
-            "to": "cooking",
-            "on": "사용자가 라면 끓이는 법을 알려 달라고 말했거나, 라면을 끓이다 무엇을 해야 할지 모르겠다고 말한다.",
-            "when": null,
-            "action": "라면 끓이기 알려 주기",
-            "learned": false
-          },
-          "assist": "coach",
-          "memory_version": 1,
-          "world": {
-            "objects": [],
-            "person_visible": true,
-            "vlm_missing": 0,
-            "yolo_missing": 0
-          }
-        }
-      },
-      {
-        "type": "thought",
-        "messages": [
-          {
-            "id": "pam-7@1794214808000:0",
-            "text": "라면 끓이는 법을 묻거나 끓이다 막히면 알려 드려도 된다고 하셨어요",
-            "at_ms": 1794214808000,
-            "decision": "pam-7"
-          }
-        ]
-      },
-      {
-        "type": "seen",
-        "at_ms": 1794214808000,
-        "frame_id": "fake-coach",
-        "captured_at_ms": 1794214808000,
-        "frame": {
-          "width": 405,
-          "height": 228
-        },
-        "shapes": []
-      },
-      {
-        "type": "say",
-        "text": "라면 끓이는 법을 알려 드릴게요."
-      },
-      {
-        "type": "say",
-        "text": "수납장으로 갈게요."
-      },
-      {
-        "type": "say",
-        "text": "냄비를 꺼낼게요."
-      },
-      {
-        "type": "mode",
-        "mode": "coach"
-      },
-      {
-        "type": "habit",
-        "habit": {
-          "version": 1,
-          "initial": "away",
-          "states": [
-            {
-              "id": "drinking",
-              "name": "먹거나 마시는 중",
-              "learned": false
-            },
-            {
-              "id": "watching_tv",
-              "name": "TV 보는 중",
-              "learned": false
-            },
-            {
-              "id": "cooking",
-              "name": "요리하는 중",
-              "learned": false
-            },
-            {
-              "id": "away",
-              "name": "자리에 없음",
-              "learned": false
-            }
-          ],
-          "transitions": [
-            {
-              "from": "drinking",
-              "to": "*",
-              "trigger": "컵을 두고 자리를 뜨면",
-              "action": "컵 치우기",
-              "learned": true
-            },
-            {
-              "from": "drinking",
-              "to": "drinking",
-              "trigger": "식사 중 컵이 비면",
-              "action": "컵에 물 채워 주기",
-              "learned": false
-            },
-            {
-              "from": "watching_tv",
-              "to": "watching_tv",
-              "trigger": "TV를 보다 컵이 비면",
-              "action": "컵에 콜라 따라 주기",
-              "learned": false
-            },
-            {
-              "from": "watching_tv",
-              "to": "watching_tv",
-              "trigger": "덥다고 하거나 부채질하면",
-              "action": "에어컨 켜기",
-              "learned": false
-            },
-            {
-              "from": "watching_tv",
-              "to": "*",
-              "trigger": "사용자가 TV 보기를 끝내고 다른 일로 넘어간다. 같이 마시는 중이었다면",
-              "action": "사용자에게 물어보기",
-              "learned": false
-            },
-            {
-              "from": "cooking",
-              "to": "cooking",
-              "trigger": "라면 끓이는 법을 묻거나 끓이다 막히면",
-              "action": "라면 끓이기 알려 주기",
-              "learned": false
-            },
-            {
-              "from": "cooking",
-              "to": "cooking",
-              "trigger": "전자레인지 쓰는 법을 묻거나 어떻게 하냐면",
-              "action": "전자레인지로 데우기 알려 주기",
-              "learned": false
-            },
-            {
-              "from": "cooking",
-              "to": "drinking",
-              "trigger": "요리를 마치고 먹음",
-              "action": null,
-              "learned": false
-            },
-            {
-              "from": "away",
-              "to": "drinking",
-              "trigger": "돌아와 먹거나 마심",
-              "action": null,
-              "learned": false
-            },
-            {
-              "from": "away",
-              "to": "watching_tv",
-              "trigger": "돌아와 TV를 봄",
-              "action": null,
-              "learned": false
-            },
-            {
-              "from": "away",
-              "to": "cooking",
-              "trigger": "돌아와 요리를 시작함",
-              "action": null,
-              "learned": false
-            }
-          ]
-        }
-      }
-    ]
-  }
+  ]
 }

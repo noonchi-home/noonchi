@@ -12,7 +12,6 @@ import { TASKS } from "../src/act/tasks.js";
 import { ApprovalStore, type ApprovalAnswer } from "../src/agent/approval.js";
 import { PLANNER_PROMPT, planInput } from "../src/agent/planInput.js";
 import { PLAN_LIMITS, PlanDraft, resubmit, SUBMIT_ARGS, type AgentStep, type PlanContext, type TaskInfo } from "../src/agent/planTools.js";
-import { riskyHand, selfStopWait } from "../src/agent/plan-rules.js";
 import { isSelfStop } from "../src/devices/kinds.js";
 import { Policy } from "../src/agent/policy.js";
 import { deviceViews } from "../src/agent/tools.js";
@@ -35,7 +34,7 @@ import { DEVICE_STATES } from "../src/world/vocab.js";
 import { cupPlan } from "./helpers/cup-plan.js";
 import { smallFloor } from "./helpers/floor.js";
 import { startFakePamLlm, pamClientFor } from "./helpers/pam.js";
-import { CUP_SCRIPTS, FILL_SCRIPTS, microwaveScripts, microwaveSteps, ramenScripts, ramenSteps, cupSteps, fillSteps, waterSteps, idsFrom, planCalls, planContext, startFakePlanner, testPlanner, type FakePlanner, type PlanScript } from "./helpers/planner.js";
+import { CUP_SCRIPTS, FILL_SCRIPTS, cupSteps, fillSteps, waterSteps, idsFrom, planCalls, planContext, startFakePlanner, testPlanner, type FakePlanner, type PlanScript } from "./helpers/planner.js";
 import { heardAtOf } from "./helpers/ws.js";
 
 // 작은 집: 복도(hall)·주방(kitchen)·후면 발코니(balcony, 바닥 −0.1m라 로봇 이동 가능 방이 아님). 세탁기·건조기는 발코니
@@ -275,76 +274,6 @@ describe("계획 모드: 컵 치우기", () => {
     ]);
   });
 
-  describe("코치 지시문과 시험 대본의 긴 계획", () => {
-    const RAMEN = "라면 끓이기 알려 주기";
-    // 수납장·인덕션이 있는 주방(인덕션은 가전 induction_1과 같은 id)
-    const kitchen = () => floorPlanFrom({ ...structuredClone(SCENE), objects: [...structuredClone(SCENE.objects),
-      { id: "cabinet_1", type: "kitchen_cabinet", room: "kitchen", plan: { position: [4.5, 3.5] } }, { id: "induction_1", type: "induction_counter", room: "kitchen", plan: { position: [6, 0.5] } }] });
-    const rctx = () => planContext({ decision: decision(RAMEN), world: view([]), floor: kitchen(), hub: new MemoryHub(DEVICES), nowIso: "t" });
-
-    it("지시문에 코치 절이 있고, 그 요리의 단계나 낱말(라면·냄비)은 지시문에 없다", () => {
-      const lines = PLANNER_PROMPT.split("\n");
-      const at = lines.indexOf("코치(쓸 수 있는 단계에 device가 없는 할 일)");
-      expect(at).toBeGreaterThan(0);
-      expect(lines.slice(at + 1, at + 8)).toEqual([
-        "- 사람이 스스로 하는 일을 처음부터 끝까지 단계마다 알려 준다. 한 단계에 할 일 하나. 클로이드는 가전을 조작하지 않는다.",
-        "- 자리를 옮겨야 하면 go를 먼저 둔다. 물건을 꺼내면 pick, 올려놓으면 place, 그 자리에서 하는 일(받기·넣기·켜기·끄기)은 do.",
-        `- 비전이 볼 수 있는 것만 until로 쓴다: 폰 위치(phone_near), 무언가 들고 있음({"person_fact": "holding", "value": "holding_object"}), 싱크대 물 흐름({"fixture": "sink", "facts": {"use": "water_running"}}), 가전 상태(device). 볼 수 없는 일은 until 없이 둔다(사람이 「완료」나 말로 넘긴다).`,
-        `- 손으로 가전을 켜고 끄거나 문을 열고 닫는 do(act 켜기·끄기·열기·닫기)는 target을 그 가전 id로 두고 hand_device {"id": target, "to": "on"|"off"|"open"|"close"}를 같이 쓴다. 가전마다 할 수 있는 동작: 인덕션 켜기·끄기, 전자레인지 열기·닫기·켜기·끄기, 냉장고 열기·닫기. 이 do의 until은 서버가 정한다. 불·열이 나는 가전을 켜면 계획 안에서 그 가전을 끄는 do를 꼭 둔다.`,
-        `- 시간이 걸리는 일(물 끓기, 익기)은 say로 한 줄 알린 뒤 wait {"elapsed_s": 초}. 둘 다 같은 notice를 쓴다.`,
-        `- 다 되면 스스로 멈추는 가전(전자레인지)은 켠 뒤 끄기 do 대신 notice 다 되기, until {"device": id, "state": "off"}인 wait를 둔다. 꺼낼 때는 pick(act 꺼내기, target 그 가전)을 따로 둔다.`,
-        "- [지난 수업]이 있으면 그 단계 순서를 그대로 쓴다.",
-      ]);
-      expect(lines[at + 8]).toBe("- 질문(question)에는 불·열이 나는 가전(인덕션·전자레인지) 이름을 쓰지 않는다.");
-      expect(PLANNER_PROMPT).not.toMatch(/라면|냄비/);
-      expect(PLANNER_PROMPT).toContain("단계 수는 [할 일]의 「단계 한도」까지다.");
-    });
-
-    it("계획 입력의 [할 일] 줄에 쓸 수 있는 단계가 go, pick, place, do, wait, say로 나오고 단계 한도가 14개다. 컵 치우기는 8개다", () => {
-      const input = planInput(rctx());
-      expect(input).toContain(`[할 일] ${RAMEN}: 사람이 라면을 끓이려 하거나 방법을 물으면`);
-      expect(input.split("\n").slice(1, 3)).toEqual(["- 쓸 수 있는 단계: go, pick, place, do, wait, say", "- 단계 한도: 14개"]);
-      expect(input).toContain("- induction_1 인덕션 [cooktop 인덕션]");
-      expect(planInput(planContext({ decision: decision("컵 치우기"), world: view([cup()]), floor: floor() })).split("\n")[2]).toBe("- 단계 한도: 8개");
-    });
-
-    it("계획 입력에 [지난 수업] 줄이 있다(코치 행동이고 기록이 있을 때): 몇 번 했는지와 단계마다 혼자 해낸 횟수", () => {
-      const lesson = { task: RAMEN, runs: 2, updatedAt: "t", steps: [{ label: "냄비 꺼내기", alone: 2 }, { label: "물 받기", alone: 0 }] };
-      const input = planInput({ ...rctx(), lesson });
-      expect(input).toContain("[지난 수업] 2번 함\n- 냄비 꺼내기 · 혼자 2번\n- 물 받기 · 혼자 0번\n[손]");
-      expect(planInput(rctx())).not.toContain("[지난 수업]");
-      expect(planInput({ ...rctx(), lesson: null })).not.toContain("[지난 수업]");
-    });
-
-    it("가짜 모델의 도구 호출로 만든 라면 계획은 13단계이고 사람 명령이 모두 「주세요」로 끝나며 화면 단계 종류가 맞다. 불 켜기에는 안전 문구가, 끝에는 불 끄기가 있다", async () => {
-      llm.scripts = { ...llm.scripts, ...ramenScripts() };
-      const r = await testPlanner(llm).plan(rctx());
-      expect(r.ok).toBe(true);
-      if (!r.ok) return;
-      expect(r.plan.steps.map((s) => [s.kind, s.target, s.command ?? s.text])).toEqual([
-        ["go", "cabinet_1", "수납장으로 이동해 주세요"], ["pick", "cabinet_1", "냄비를 꺼내 주세요"], ["go", "sink_1", "싱크대로 이동해 주세요"], ["do", "sink_1", "냄비에 물을 받아 주세요"],
-        ["go", "induction_1", "인덕션으로 이동해 주세요"], ["place", "induction_1", "냄비를 인덕션에 올려 주세요"], ["do", "induction_1", "인덕션을 켜 주세요"],
-        ["say", null, "물이 끓을 때까지 기다려요."], ["wait", null, null], ["do", "induction_1", "면과 스프를 넣어 주세요"], ["wait", null, null],
-        ["do", "induction_1", "인덕션을 꺼 주세요"], ["say", null, "라면이 다 됐어요."],
-      ]);
-      for (const s of r.plan.steps.filter((x) => ["go", "pick", "place", "do"].includes(x.kind))) expect(s.command, s.label).toMatch(/주세요$/);
-      expect(r.plan.view.steps.map((s) => s.kind)).toEqual(["move", "act", "move", "act", "move", "act", "act", "ask", "wait", "act", "wait", "act", "ask"]);
-      // 계획 스냅숏에는 모드가 없다: 지금 모드는 서버가 한 곳에서 정해 mode 메시지로 보낸다(src/act/mode.ts)
-      expect(r.plan.view).not.toHaveProperty("assist");
-      // 사람 단계(올리기·켜기·끄기)의 이름·명령·안전 문구·손 조작 끝 조건은 서버 글 틀이다
-      expect(r.plan.steps[5]).toMatchObject({ label: "냄비 올리기", command: "냄비를 인덕션에 올려 주세요" });
-      expect(r.plan.steps[6]).toMatchObject({ hand: { deviceId: "induction_1", to: "on" }, caution: "냄비와 상판이 뜨거워져요.", until: { device: "induction_1", became: "on" } });
-      expect(r.plan.steps[11]).toMatchObject({ hand: { deviceId: "induction_1", to: "off" }, caution: null, until: { device: "induction_1", became: "off" } });
-      expect(r.plan.steps[9]).toMatchObject({ label: "면과 스프 넣기", hand: null, caution: null });
-      expect(r.plan.steps[1]!.until).toEqual({ person_fact: "holding", value: "holding_object" });
-      expect(r.plan.steps[8]!.until).toEqual({ elapsed_s: 240 });
-      // 가전 단계가 없다: 클로이드는 가전을 조작하지 않는다
-      expect(r.plan.steps.some((s) => s.kind === "device" || s.device)).toBe(false);
-      // 기다리기를 줄인 판(흐름 시험용)
-      expect(ramenSteps({ cabinet: "cabinet_1", sink: "sink_1", cooktop: "induction_1", cooktopDevice: "induction_1", waitS: 2 }).filter((s) => s.kind === "wait").map((s) => s.until)).toEqual([{ elapsed_s: 2 }, { elapsed_s: 2 }]);
-    });
-  });
-
   it("계획 입력: 싱크볼이 있는 평면도 자리는 싱크볼 점을, 싱크볼 안 물건은 면 뒤에 「싱크볼 안」을 쓴다", () => {
     const inBasin = { ...cup(), surface: "sink_1", surface_part: "basin" as const };
     const input = planInput(planContext({ decision: decision("컵 치우기"), world: view([inBasin]), floor: smallFloor(), nowIso: "t" }));
@@ -370,98 +299,6 @@ describe("계획 모드: 컵 치우기", () => {
     expect(planInput(planContext({ decision: decision("컵 치우기"), world: two, floor: floor() }))).not.toContain("이미 치움");
     // (cup_1은 싱크대 위라 집으러 가는 곳도 싱크대다: 집기 앞 가기는 그 물건이 놓인 면으로 간다)
     expect(new PlanDraft(planContext({ decision: decision("컵 치우기"), world: two, floor: floor() })).submit({ steps: cupSteps({ table: "sink_1", sink: "sink_1", cup: "cup_1" }) })).toMatchObject({ ok: true });
-  });
-});
-
-describe("코치: 전자레인지로 데우기 알려 주기(저절로 꺼지는 가전)", () => {
-  const MW_TASK = "전자레인지로 데우기 알려 주기";
-  const MW = "microwave_kitchen";
-  // 전자레인지는 가전이자 평면도 물건(같은 id, 방 kitchen, 평면도 종류 microwave). 인덕션·냉장고도 있는 주방
-  const mwFloor = () => floorPlanFrom({ ...structuredClone(SCENE), objects: [...structuredClone(SCENE.objects),
-    { id: MW, type: "microwave", room: "kitchen", plan: { position: [7.6, 0.2] } }, { id: "induction_1", type: "induction_counter", room: "kitchen", plan: { position: [6, 0.5] } },
-    { id: "fridge_1", type: "fridge", room: "kitchen", plan: { position: [7.5, 0.5] } }] });
-  const MW_DEVICES = [...DEVICES, spec(MW, "주방 전자레인지", "kitchen", "microwave", { power: ["off", "on"] })];
-  const mctx = () => planContext({ decision: decision(MW_TASK), world: view([]), floor: mwFloor(), hub: new MemoryHub(MW_DEVICES), nowIso: "t" });
-  const steps = () => microwaveSteps({ microwave: MW });
-  const submit = (s: Record<string, unknown>[]) => new PlanDraft(mctx()).submit({ steps: s });
-  const DOOR_OPEN = { fixture: "microwave", room: "kitchen", facts: { open: "open" } };
-
-  it("가짜 모델의 전자레인지 계획이 계획 검사를 지나고, 단계마다 이름·명령·끝 조건이 표와 같으며 5번만 안전 문구가 있다", async () => {
-    llm.scripts = { ...llm.scripts, ...microwaveScripts() };
-    const r = await testPlanner(llm).plan(mctx());
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.plan.steps.map((s) => [s.kind, s.label, s.command ?? s.text, s.until])).toEqual([
-      ["go", "전자레인지로 가기", "전자레인지로 이동해 주세요", { phone_near: MW }],
-      ["do", "전자레인지 문 열기", "전자레인지 문을 열어 주세요", DOOR_OPEN],
-      ["place", "그릇 내려놓기", "그릇을 전자레인지에 넣어 주세요", null],
-      ["do", "전자레인지 문 닫기", "전자레인지 문을 닫아 주세요", { fixture: "microwave", room: "kitchen", facts: { open: "closed" } }],
-      ["do", "전자레인지 켜기", "전자레인지를 켜 주세요", { device: MW, became: "on" }],
-      ["say", "다 되기 알림", "다 될 때까지 기다려요.", r.plan.steps[5]!.until],
-      ["wait", "다 되기 기다리기", null, { device: MW, state: "off" }],
-      ["do", "전자레인지 문 열기", "전자레인지 문을 열어 주세요", DOOR_OPEN],
-      ["pick", "그릇 꺼내기", "그릇을 꺼내 주세요", null],
-    ]);
-    expect(r.plan.steps.map((s) => s.caution)).toEqual([null, null, null, null, "그릇이 뜨거워져요.", null, null, null, null]);
-    expect(r.plan.steps[4]).toMatchObject({ hand: { deviceId: MW, to: "on" } });
-    expect(r.plan.steps[6]).toMatchObject({ onTimeout: "ask", timeoutMs: 300_000 });
-    expect(selfStopWait(r.plan.steps[6]!, MW_DEVICES)).toBe(MW);
-  });
-
-  it("대본 6번 say에 모델 글(text)을 넣어도 쓰이지 않고 서버 글 「다 될 때까지 기다려요.」만 나간다. 5번 대본 until {device, state: on}은 서버가 {device, became: on}으로 바꾼다", () => {
-    const s = steps();
-    s[5] = { ...s[5]!, text: "전자레인지가 돌아가요" };
-    s[4] = { ...s[4]!, until: { device: MW, state: "on" } };
-    const r = submit(s);
-    expect(r.ok && [r.plan.steps[5]!.text, r.plan.steps[4]!.until]).toEqual(["다 될 때까지 기다려요.", { device: MW, became: "on" }]);
-  });
-
-  it("2번에 hand_device가 없거나 to가 다르면 버린다. 냉장고에 켜기, 에어컨에 켜기(손 조작)도 버린다", () => {
-    const noHand = steps();
-    noHand[1] = { kind: "do", act: "열기", target: MW, timeout_s: 120 };
-    expect(submit(noHand)).toMatchObject({ ok: false });
-    const wrong = steps();
-    wrong[1] = { ...wrong[1]!, hand_device: { id: MW, to: "close" } };
-    expect(submit(wrong)).toMatchObject({ ok: false });
-    for (const target of ["fridge_1", "ac_living"]) {
-      const s = steps();
-      s[4] = { kind: "do", act: "켜기", target, hand_device: { id: target, to: "on" }, timeout_s: 120 };
-      expect(submit(s), target).toMatchObject({ ok: false });
-    }
-  });
-
-  it("7번 wait를 빼면 버리고(wait가 꼭 있는 할 일), 꺼짐 기다리기가 아닌 wait(시간 기다리기)로 바꾸면 「켠 가전은 계획 안에서 끕니다」로 버린다. 7번 until이 {device, state: off}면 받는다. 같은 wait를 인덕션 켜기 뒤에 두면 버린다(등록부 selfStop 아님). notice가 「끝」이면 wait로 받지 않는다", () => {
-    const noWait = steps().filter((_, i) => i !== 6);
-    expect(submit(noWait)).toMatchObject({ ok: false, error: expect.stringContaining("wait 단계가 있어야 합니다") });
-    const timed = steps();
-    timed[6] = { ...timed[6]!, until: { elapsed_s: 120 } };
-    expect(submit(timed)).toMatchObject({ ok: false, error: expect.stringContaining("켠 가전은 계획 안에서 끕니다") });
-    expect(submit(steps())).toMatchObject({ ok: true });
-    const other = steps();
-    other[6] = { ...other[6]!, until: { device: MW, became: "off" } };
-    expect(submit(other)).toMatchObject({ ok: false, error: expect.stringContaining("켠 가전은 계획 안에서 끕니다") });
-    const cook = [
-      { kind: "go", act: "가기", target: "induction_1", until: { phone_near: "induction_1" }, timeout_s: 120 },
-      { kind: "do", act: "켜기", target: "induction_1", hand_device: { id: "induction_1", to: "on" }, timeout_s: 120 },
-      { kind: "wait", notice: "다 되기", until: { device: "induction_1", state: "off" }, timeout_s: 300 },
-    ];
-    expect(submit(cook)).toMatchObject({ ok: false, error: expect.stringContaining("켠 가전은 계획 안에서 끕니다") });
-    const end = steps();
-    end[6] = { ...end[6]!, notice: "끝" };
-    expect(submit(end)).toMatchObject({ ok: false, error: expect.stringContaining("wait에 쓰지 않는 notice") });
-  });
-
-  it("selfStopWait: 등록부 selfStop 가전의 until이 정확히 {device, state: off}인 wait만 그 가전 id, 인덕션 wait·until이 다른 wait·다른 단계는 null", () => {
-    const step = (kind: string, until: unknown) => ({ kind, until }) as unknown as AgentStep;
-    expect(selfStopWait(step("wait", { device: MW, state: "off" }), MW_DEVICES)).toBe(MW);
-    expect(selfStopWait(step("wait", { device: "induction_1", state: "off" }), MW_DEVICES)).toBeNull();
-    expect(selfStopWait(step("wait", { device: MW, became: "off" }), MW_DEVICES)).toBeNull();
-    expect(selfStopWait(step("wait", { all: [{ device: MW, state: "off" }] }), MW_DEVICES)).toBeNull();
-    expect(selfStopWait(step("wait", { device: MW, state: "off", extra: 1 }), MW_DEVICES)).toBeNull();
-    expect(selfStopWait(step("do", { device: MW, state: "off" }), MW_DEVICES)).toBeNull();
-    expect(selfStopWait(step("wait", { device: MW, state: "off" }), [])).toBeNull();
-    expect(isSelfStop("microwave")).toBe(true);
-    expect(isSelfStop("cooktop")).toBe(false);
   });
 });
 
@@ -714,16 +551,6 @@ describe("계획 모드: 계획 검사", () => {
     bad({ kind: "wait", notice: "끝", until: { elapsed_s: 60 }, timeout_s: 60 }, /wait에 쓰지 않는 notice입니다: 끝/, "세탁물 건조기로 옮기기");
   });
 
-  it("코치 행동(라면 끓이기 알려 주기)에는 device 단계를 쓸 수 없고 do가 꼭 있어야 한다", () => {
-    const RAMEN = "라면 끓이기 알려 주기";
-    bad({ kind: "device", label: "인덕션 켜기", target: "induction_1", tool: "turn_on", timeout_s: 60 }, /device 단계를 쓰지 않습니다. 쓸 수 있는 단계: go, pick, place, do, wait, say/, RAMEN);
-    const d = new PlanDraft(ctx(RAMEN));
-    ok(d, 1, { kind: "go", act: "가기", target: "sink_1", timeout_s: 120 });
-    expect(d.finish()).toMatchObject({ ok: false, error: expect.stringMatching(/do 단계가 있어야/) });
-    ok(d, 2, { kind: "do", act: "물 받기", target: "sink_1", timeout_s: 120 });
-    expect(d.finish()).toMatchObject({ ok: true });
-  });
-
   it("단계는 번호 순서대로 두고, 틀리면 그 번호부터 지워 같은 번호로 고쳐 보내게 하며, 빠진 단계가 있으면 끝내지 않는다", () => {
     const d = new PlanDraft(ctx());
     const steps = cupSteps(cupIds);
@@ -879,22 +706,6 @@ describe("계획 모드: 계획 검사", () => {
         expect(done([goFridge, seenPick(until), goTable, pour]), JSON.stringify(until)).toMatchObject({ ok: false, error: expect.stringMatching(/2번 집기 until은 집는 물건\(bottle_1\)만 봅니다/) });
       }
       for (const until of [{ person_holding: "bottle" }, { person_holding: "bottle_1" }]) expect(done([goFridge, seenPick(until), goTable, pour]), JSON.stringify(until)).toMatchObject({ ok: true });
-      // 코치(대상·집는 종류 없음)의 do는 평면도 자리에서 무언가 든 조건을 그대로 받는다
-      const coach = new PlanDraft(fctx("라면 끓이기 알려 주기", [cup()])).submit({ steps: [
-        { kind: "do", act: "물 받기", item: "냄비", target: "sink_1", until: { any: [{ person_fact: "holding", value: "holding_object" }, { person_holding: "bowl" }] }, timeout_s: 120 },
-      ] });
-      expect(coach).toMatchObject({ ok: true });
-    });
-
-    it("집는 물건 종류가 없는 할 일(코치·세탁물)의 집기·do는 이 검사에 걸리지 않는다: 무언가 들고 있음(person_fact)으로 끝내는 집기가 통과한다", () => {
-      const RAMEN = "라면 끓이기 알려 주기";
-      const c = fctx(RAMEN, [cup()]);
-      const r = new PlanDraft(c).submit({ steps: [
-        { kind: "pick", act: "꺼내기", item: "냄비", target: "fridge_1", until: { person_fact: "holding", value: "holding_object" }, timeout_s: 120 },
-        { kind: "do", act: "물 받기", item: "냄비", target: "sink_1", until: { fixture: "sink", facts: { use: "water_running" } }, timeout_s: 120 },
-        { kind: "do", act: "따르기", item: "물", target: "table_1", until: { object: "cup_1", follow: true, facts: { contents: "has_contents" } }, timeout_s: 120 },
-      ] });
-      expect(r).toMatchObject({ ok: true });
     });
 
     it("채워 주기에 do가 빠지면 끝내지 않는다", () => {
@@ -903,137 +714,6 @@ describe("계획 모드: 계획 검사", () => {
       expect(d.finish()).toMatchObject({ ok: false, error: expect.stringMatching(/do 단계가 있어야/) });
       ok(d, 4, pour);
       expect(d.finish()).toMatchObject({ ok: true });
-    });
-  });
-
-  describe("코치 계획: 14단계, 손으로 켜고 끄는 가전, 안전 문구", () => {
-    const RAMEN = "라면 끓이기 알려 주기";
-    const go = { kind: "go", act: "가기", target: "sink_1", timeout_s: 120 };
-    const on = { kind: "do", act: "켜기", target: "induction_1", hand_device: { id: "induction_1", to: "on" }, timeout_s: 120 };
-    const off = { kind: "do", act: "끄기", target: "induction_1", hand_device: { id: "induction_1", to: "off" }, timeout_s: 120 };
-    // 인덕션이 평면도에도 있는 집
-    const cfloor = () => floorPlanFrom({ ...structuredClone(SCENE), objects: [...structuredClone(SCENE.objects), { id: "induction_1", type: "induction_counter", room: "kitchen", plan: { position: [6, 0.5] } }] });
-    const cctx = (action = RAMEN): PlanContext => planContext({ decision: decision(action), world: view([]), floor: cfloor(), hub: new MemoryHub(DEVICES) });
-    const cbad = (s: Record<string, unknown>, why: RegExp, action = RAMEN) => {
-      const r = new PlanDraft(cctx(action)).add({ step: 1, ...s });
-      expect(r.ok, JSON.stringify(s)).toBe(false);
-      expect(r.ok ? "" : r.error).toMatch(why);
-    };
-
-    it("코치 행동은 14단계까지 받고 15단계는 버린다. 컵 치우기는 지금처럼 9단계를 버린다", () => {
-      expect([PLAN_LIMITS.maxSteps, PLAN_LIMITS.hardMaxSteps]).toEqual([8, 14]);
-      const many = (n: number, action: string) => new PlanDraft(cctx(action)).submit({ steps: [...Array.from({ length: n - 1 }, () => go), action === RAMEN ? { kind: "do", act: "물 받기", target: "sink_1", timeout_s: 120 } : go] });
-      expect(many(14, RAMEN)).toMatchObject({ ok: true });
-      expect(many(15, RAMEN)).toMatchObject({ ok: false, error: expect.stringMatching(/단계는 14개까지/) });
-      expect(many(9, "컵 치우기")).toMatchObject({ ok: false, error: expect.stringMatching(/단계는 8개까지/) });
-      const d = new PlanDraft(cctx("컵 치우기"));
-      for (let i = 1; i <= 8; i++) ok(d, i, go);
-      expect(d.add({ step: 9, ...go })).toMatchObject({ ok: false, error: expect.stringMatching(/8개까지/) });
-      // 도구 인자 한도는 가장 긴 계획(14)이고, 행동마다 한도는 제출 검사가 본다
-      expect(SUBMIT_ARGS.safeParse({ steps: Array.from({ length: 14 }, () => go) }).success).toBe(true);
-      expect(SUBMIT_ARGS.safeParse({ steps: Array.from({ length: 15 }, () => go) }).success).toBe(false);
-    });
-
-    it("안전 문구는 서버 글이다: 위험 가전 켜기는 모델 caution이 없거나 무엇이든 서버 문구로 바뀌고, 그 밖의 do에는 안전 문구가 없다(모델 caution은 받지 않는다)", () => {
-      for (const caution of [undefined, "조심해 주세요", "인덕션 전원 버튼을 누르세요."]) {
-        const d = new PlanDraft(cctx());
-        ok(d, 1, { ...on, caution });
-        ok(d, 2, off);
-        expect(d.finish(), String(caution)).toMatchObject({ ok: true, plan: { steps: [{ caution: "냄비와 상판이 뜨거워져요." }, { caution: null }] } });
-      }
-      const plain = { kind: "do", act: "물 받기", target: "sink_1", timeout_s: 120 };
-      for (const caution of ["조심해 주세요", "불을 켤게요", "뜨거워요 → 조심"]) {
-        const d = new PlanDraft(cctx());
-        ok(d, 1, { ...plain, caution });
-        expect(added(d)[0], caution).toMatchObject({ caution: null });
-      }
-    });
-
-    it("켜기만 있고 끄기가 없으면 끝내지 않는다. 끄는 do가 뒤에 있으면 끝내고, 실행 단계에 손으로 다루는 가전과 안전 문구가 남는다", () => {
-      const d = new PlanDraft(cctx());
-      ok(d, 1, on);
-      expect(d.finish()).toMatchObject({ ok: false, error: expect.stringMatching(/켠 가전은 계획 안에서 끕니다/) });
-      // 끄기가 켜기보다 앞에 있는 것은 끈 것이 아니다
-      const wrong = new PlanDraft(cctx());
-      ok(wrong, 1, off);
-      ok(wrong, 2, on);
-      expect(wrong.finish()).toMatchObject({ ok: false, error: expect.stringMatching(/켠 가전은 계획 안에서 끕니다/) });
-      ok(d, 2, off);
-      const r = d.finish();
-      expect(r).toMatchObject({ ok: true });
-      if (!r.ok) return;
-      expect(r.plan.steps.map((s) => [s.kind, s.hand, s.caution])).toEqual([
-        ["do", { deviceId: "induction_1", to: "on" }, "냄비와 상판이 뜨거워져요."], ["do", { deviceId: "induction_1", to: "off" }, null],
-      ]);
-      const devices = cctx().devices;
-      expect(r.plan.steps.map((s) => riskyHand(s, devices))).toEqual([true, false]);
-      // 화면 계획은 사람 단계(act)다: 가전 단계(device)가 아니라 실제 가전을 부르지 않는다
-      expect(r.plan.view.steps.map((s) => s.kind)).toEqual(["act", "act"]);
-      expect(r.plan.view.dryRun).toBe(true);
-    });
-
-    it("hand_device는 손 조작 동작(켜기·끄기·열기·닫기)의 do에만 쓰고 그 대상 가전·동작과 같아야 하며, 끝 조건은 서버가 그 단계 뒤에 바뀐 상태(became)로 정한다", () => {
-      cbad({ ...go, hand_device: { id: "induction_1", to: "on" } }, /go에는 hand_device를 쓰지 않습니다/);
-      cbad({ kind: "do", act: "물 받기", target: "sink_1", hand_device: { id: "induction_1", to: "on" }, timeout_s: 120 }, /do에는 hand_device를 쓰지 않습니다/);
-      cbad({ ...on, target: "induction_9", hand_device: { id: "induction_9", to: "on" } }, /가전 대상에만 씁니다: induction_9/);
-      cbad({ ...on, hand_device: { id: "induction_1", to: "toggle" } }, /hand_device/);
-      // 모델 until은 보지 않는다: 시간·다른 상태·지금 상태(state)를 써도 서버가 그 단계 뒤에 바뀐 것(became)으로 정한다(남아 있던 값으로 바로 넘어가지 않게)
-      for (const until of [undefined, { elapsed_s: 3 }, { device: "induction_1", became: "off" }, { device: "induction_1", state: "on" }]) {
-        const d = new PlanDraft(cctx());
-        ok(d, 1, { ...on, until });
-        expect(added(d)[0]!.until, JSON.stringify(until)).toEqual({ device: "induction_1", became: "on" });
-      }
-      const d = new PlanDraft(cctx());
-      ok(d, 1, { ...off, until: { device: "induction_1", state: "off" } });
-      expect(added(d)[0]!.until).toEqual({ device: "induction_1", became: "off" });
-    });
-
-    it("위험 가전은 동작 틀로만 다룬다: 켜기·끄기는 그 가전의 같은 hand_device가 있어야 하고 글은 모델 글과 상관없이 서버 글이다. 모델이 쓴 그 밖의 글(알림·단계 이름)에 그 가전 이름이 나오면 버린다", () => {
-      const needHand = /hand_device \{"id": target, "to": "on"\}가 있어야/;
-      const named = /위험 가전 이름은 쓰지 않습니다/;
-      const step = (s: Record<string, unknown>) => {
-        const d = new PlanDraft(cctx());
-        const r = d.add({ step: 1, ...s });
-        expect(r, JSON.stringify(s)).toMatchObject({ ok: true });
-        return (d as unknown as { added: { step: { label: string; command: string | null } }[] }).added[0]!.step;
-      };
-      // 켜기는 글과 상관없이 그 가전의 hand_device가 있어야 한다
-      for (const command of ["인덕션을 켜 주세요", "불을 켜 주세요", "버튼을 눌러 주세요", "인덕션은 아직 켜지 말아 주세요"]) cbad({ ...on, hand_device: undefined, command }, needHand);
-      cbad({ ...on, hand_device: { id: "ac_living", to: "on" } }, needHand);
-      // 대상과 hand_device 위험 가전이 다른 경우는 tests/phone-lines.test.ts(전자레인지가 있는 집)가 본다
-      // 모델이 쓰는 글(단계 이름·알림)에 그 이름이 나오면 버린다
-      cbad({ kind: "ask", question: "전자레인지 문을 열까요?", choices: "yes_no", timeout_s: 120 }, /question: .*위험 가전 이름은 쓰지 않습니다/, "사용자에게 물어보기");
-      // 알림·기다리기 글은 열쇠로 고른 서버 글이라 모델 글(이름 있음)은 나가지 않는다
-      expect(step({ kind: "say", notice: "물 끓기", label: "알림", text: "이제 인덕션을 켜요.", timeout_s: 10 })).toMatchObject({ label: "물 끓기 알림", text: "물이 끓을 때까지 기다려요." });
-      expect(step({ kind: "wait", notice: "물 끓기", label: "전자레인지 기다리기", until: { elapsed_s: 5 }, timeout_s: 60 })).toMatchObject({ label: "물 끓기 기다리기" });
-      // 사람 단계는 모델 글과 상관없이 서버 글이 나간다
-      expect(step({ kind: "place", act: "올리기", item: "냄비", label: "냄비 올리기", target: "induction_1", command: "냄비를 올리고 인덕션을 켜 주세요", timeout_s: 120 })).toMatchObject({ label: "냄비 올리기", command: "냄비를 인덕션에 올려 주세요" });
-      expect(step({ kind: "go", act: "가기", label: "인덕션으로 가기", target: "induction_1", command: "인덕션으로 가서 켜 주세요", timeout_s: 120 })).toMatchObject({ command: "인덕션으로 이동해 주세요" });
-      expect(step({ ...off, command: "인덕션을 켜 주세요" })).toMatchObject({ label: "인덕션 끄기", command: "인덕션을 꺼 주세요" });
-      expect(step(on)).toMatchObject({ label: "인덕션 켜기", command: "인덕션을 켜 주세요" });
-    });
-
-    it("위험 가전이 대상인 do는 그 가전 동작 표 밖이거나 hand_device가 없으면 상태 말(꺼져 있어요)이 붙어도 버린다", () => {
-      const r = new PlanDraft(cctx()).add({ step: 1, kind: "do", act: "켜기", target: "induction_1", command: "인덕션이 꺼져 있어요. 전원 버튼을 눌러 주세요", timeout_s: 120 });
-      expect(r, JSON.stringify(r)).toMatchObject({ ok: false, error: expect.stringMatching(/hand_device/) });
-      const open = new PlanDraft(cctx()).add({ step: 1, kind: "do", act: "열기", target: "induction_1", hand_device: { id: "induction_1", to: "open" }, timeout_s: 120 });
-      expect(open, JSON.stringify(open)).toMatchObject({ ok: false, error: expect.stringMatching(/인덕션에는 열기를 하지 않습니다/) });
-      // 끄는 손 조작 단계에 상태 말과 버튼 누르기를 써도 폰으로 나가는 글은 서버 글(끄기)이다
-      const off = new PlanDraft(cctx());
-      expect(off.add({ step: 1, kind: "do", act: "끄기", label: "끄기", target: "induction_1", command: "인덕션이 꺼져 있어요. 전원 버튼을 눌러 주세요", hand_device: { id: "induction_1", to: "off" }, timeout_s: 120 })).toMatchObject({ ok: true });
-      expect(off.finish()).toMatchObject({ ok: true, plan: { steps: [{ command: "인덕션을 꺼 주세요" }] } });
-    });
-
-    it("위험 목록이 아닌 가전(냉장고)을 손으로 다루는 do는 안전 문구 없이 통과하고 닫기가 없어도 끝낸다. 동작 표에 없는 가전(에어컨)은 손 조작 단계로 받지 않는다", () => {
-      const hub = new MemoryHub([...DEVICES, spec("fridge_1", "냉장고", "kitchen", "fridge", { door: ["closed", "open"] })]);
-      const fridge = () => planContext({ decision: decision(RAMEN), world: view([]), floor: cfloor(), hub });
-      const d = new PlanDraft(fridge());
-      ok(d, 1, { kind: "do", act: "열기", target: "fridge_1", hand_device: { id: "fridge_1", to: "open" }, timeout_s: 120 });
-      expect(added(d)[0]).toMatchObject({ label: "냉장고 문 열기", command: "냉장고 문을 열어 주세요", caution: null, until: { device: "fridge_1", became: "door_open" } });
-      const r = d.finish();
-      expect(r).toMatchObject({ ok: true });
-      if (r.ok) expect(riskyHand(r.plan.steps[0]!, fridge().devices)).toBe(false);
-      cbad({ kind: "do", act: "켜기", target: "ac_living", hand_device: { id: "ac_living", to: "on" }, timeout_s: 120 }, /에어컨에는 켜기를 하지 않습니다/);
     });
   });
 
@@ -1263,14 +943,14 @@ describe("계획 모드: 코드 리뷰 2회차 고침", () => {
 });
 
 describe("계획 모드: 실제 목련 집(twin/homes/mokryeon_180b)의 평면도 이름", () => {
-  const RAMEN = "라면 끓이기 알려 주기";
+  const TASK = "물 한 잔 가져다주기";
   const scene = loadScene({ scenePath: "twin/homes/mokryeon_180b/scene.json", dataDir: "twin/data/homes/mokryeon_180b" })!;
   const floor = floorPlanFrom(scene);
   const catalog = loadCatalog("twin/data/homes/mokryeon_180b/catalog");
   // 서버와 같은 입력: 배치 이름(장면 이름)과 카탈로그 종류 이름
   const names = new Map(((scene.objects ?? []) as { id: string; name?: string }[]).map((o) => [o.id, o.name ?? o.id]));
-  const served = () => planContext({ decision: decision(RAMEN), world: view([]), floor, names, typeLabel: (t: string) => catalog.get(t)?.label });
-  const bare = () => planContext({ decision: decision(RAMEN), world: view([]), floor });
+  const served = () => planContext({ decision: decision(TASK), world: view([]), floor, names, typeLabel: (t: string) => catalog.get(t)?.label });
+  const bare = () => planContext({ decision: decision(TASK), world: view([]), floor });
   const added = (d: PlanDraft) => (d as unknown as { added: { step: { label: string; command: string | null; until: unknown; hand: unknown } }[] }).added.map((x) => x.step);
   const one = (c: PlanContext, s: Record<string, unknown>) => {
     const d = new PlanDraft(c);

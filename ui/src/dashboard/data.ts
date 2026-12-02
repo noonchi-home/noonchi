@@ -26,8 +26,6 @@ export interface DashData {
   /** 마지막 성공한 반성(접속 때 다시 받은 오늘 것 포함). */
   reflection: Reflection | null;
   say: string | null;
-  /** 서버가 정한 지금 행동 모드(mode 메시지, src/act/mode.ts). 받기 전이면 null. */
-  mode: "noonchi" | "coach" | null;
   /** 메시지 상자에 넣은 말의 수(말 줄 id의 차례). */
   says: number;
   /** 메시지 상자 줄: 새로 온 생각 메시지(반성 메시지 포함)와 바뀐 말풍선 카드 말을 받은 차례로(시계가 다른 기기여도 차례가 맞다). 최근 THOUGHT_KEPT개. */
@@ -58,7 +56,7 @@ const PLANS_KEPT = 4;
 
 export const EMPTY_DASH: DashData = {
   traceEpoch: null, trace: [],
-  plan: null, eye: null, decision: null, thoughts: [], reflection: null, say: null, mode: null, says: 0, talk: [], goal: null, habit: null, people: [], robots: [], personFed: false, plans: [], day: null, learning: false,
+  plan: null, eye: null, decision: null, thoughts: [], reflection: null, say: null, says: 0, talk: [], goal: null, habit: null, people: [], robots: [], personFed: false, plans: [], day: null, learning: false,
 };
 
 /** 서버 시각순으로 최근 전이를 보존한다. 같은 시각의 다른 전이는 첫 수신 순서를 유지한다. */
@@ -142,8 +140,6 @@ export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData
     case "eye":
       // 맞춤이 풀리면(추정 눈) 맞춘 눈을 지운다: 트윈 시선 원뿔을 숨긴다
       return m.eye.estimated ? (s.eye ? { ...s, eye: null } : s) : { ...s, eye: m.eye };
-    case "mode":
-      return m.mode === s.mode ? s : { ...s, mode: m.mode };
     case "goal":
       return s.goal?.id === m.goal.id && s.goal.status === m.goal.status && s.goal.prep === m.goal.prep ? s : { ...s, goal: m.goal };
     case "habit":
@@ -222,6 +218,3 @@ export function talkOf(s: DashData): Talk | null {
   const lines = s.talk.slice(-TALK_SHOWN);
   return lines.length ? { lines } : null;
 }
-
-/** 지금 행동 모드(마스코트 머리 위 모드 말풍선): 서버가 한 곳에서 정해 보낸 mode 메시지 그대로(src/act/mode.ts). 받기 전이면 null(말풍선은 눈치 모드). */
-export const modeNow = (s: DashData): "noonchi" | "coach" | null => s.mode;

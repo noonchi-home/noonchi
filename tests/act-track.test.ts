@@ -13,7 +13,7 @@ import { walkingMap } from "../src/layout/walk-guide.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { HistoryDb } from "../src/brain/history/db.js";
 import type { ActionChoice } from "../src/act/prompts.js";
-import { DONE_NOTICE_MS, type ExecutionTracker, TRACK_DEFAULTS, type ContentsLook, type Stall, type Stray } from "../src/act/track/tracker.js";
+import { DONE_NOTICE_MS, type ExecutionTracker, TRACK_DEFAULTS, type ContentsLook, type Stall } from "../src/act/track/tracker.js";
 import type { TrackCore } from "../src/act/track/core.js";
 import { ApprovalStore, type ApprovalAnswer } from "../src/agent/approval.js";
 import type { AgentStep } from "../src/agent/planTools.js";
@@ -25,7 +25,7 @@ import type { BrainLog, CloserResult, DecisionRecord } from "../src/contract/eve
 import type { HeardAt, PlannedCommand, PlannedCommandMessage } from "../src/contract/phone.js";
 import type { WorldChange, WorldObject, WorldView } from "../src/contract/world.js";
 import { PlanHub } from "../src/act/hub.js";
-import { APPROVAL_TEXT, CAUTION_TEXT, CHECK_TEXT, DOCK_TEXT, EXEC_TEXT, CAUTION_LINE, PEEK_TEXT, STEP_COMMAND, STEP_LABEL, TOP_TEXT, USE_THOUGHT, type TellMode } from "../src/act/labels.js";
+import { APPROVAL_TEXT, CHECK_TEXT, DOCK_TEXT, EXEC_TEXT, PEEK_TEXT, STEP_COMMAND, STEP_LABEL, TOP_TEXT, USE_THOUGHT } from "../src/act/labels.js";
 import { CONTENTS_HOLD, PEEK } from "../src/act/robot/contents.js";
 import { FIND } from "../src/act/robot/find.js";
 import { DOCK, USER_ROOM_MS } from "../src/act/robot/dock.js";
@@ -39,38 +39,15 @@ import { floorPlanFrom } from "../src/layout/route.js";
 import { SMALL_SCENE, smallFloor } from "./helpers/floor.js";
 import { viewLooking } from "./helpers/camera.js";
 import { standing } from "./helpers/poses.js";
-import { cupSteps, fillSteps, microwaveScripts, planCalls, planContext, ramenScripts, ramenSteps, startFakePlanner, testPlanner, type FakePlanner } from "./helpers/planner.js";
+import { cupSteps, fillSteps, planCalls, planContext, startFakePlanner, testPlanner, type FakePlanner } from "./helpers/planner.js";
 import { describeDevice } from "../src/devices/mapping.js";
 import { MemoryHub } from "../src/devices/hub/memory.js";
-import { makeHome } from "./helpers/home.js";
 import { deviceRunner } from "../src/act/devices.js";
-import { memoryLessons, quietLabels } from "../src/act/lessons.js";
 import { det } from "./helpers/detectors.js";
 import { heardAtOf } from "./helpers/ws.js";
 import { see as vlmSee } from "./helpers/vlm-scene.js";
 
-// 코치 계획(라면 끓이기 알려 주기) 시험 틀: 수납장·인덕션이 있는 주방, 인덕션은 가전 induction_1(cooktop)
-const RAMEN = "라면 끓이기 알려 주기";
-const ramenDecision = (id = "pam-1", seq = 1): DecisionRecord => ({ ...decision, id, seq, action: RAMEN, prediction: { ...pred, task_index: 1 } });
-const kitchenFloor = () => floorPlanFrom({ ...structuredClone(SMALL_SCENE), objects: [...structuredClone(SMALL_SCENE.objects),
-  { id: "cabinet_1", type: "kitchen_cabinet", room: "kitchen", plan: { position: [4.5, 3.5] } }, { id: "induction_1", type: "induction_counter", room: "kitchen", plan: { position: [6, 0.5] } }] });
 const cooktop = (state: string[], history: WorldView["devices"][number]["history"] = []): WorldView["devices"][number] => ({ id: "induction_1", kind: "cooktop", label: "인덕션", status: state.join(" "), state: state as WorldView["devices"][number]["state"], active: false, changed_ms: 0, event_ms: null, started_ms: null, remaining_min: null, history });
-function coachSetup(over: Parameters<typeof setup>[0] = {}) {
-  const plans = new PlanHub(kitchenFloor(), () => {}, () => "t");
-  const hub = makeHome().hub;
-  llm.scripts = { ...llm.scripts, ...ramenScripts() };
-  const planner = testPlanner(llm);
-  const w = over.w ?? (() => world([]));
-  return setup({
-    plans, w, approvals: store({ [`task:${RAMEN}`]: "approve" }), handDevices: () => [{ id: "induction_1", kind: "cooktop", label: "인덕션" }],
-    planner: (d, signal) => planner.plan(planContext({ decision: d, world: w(), floor: plans.floor(), hub }), signal), ...over,
-  });
-}
-/** 인덕션 켜기(7번) 앞까지 「완료」로 넘긴다. */
-async function toOn(s: ReturnType<typeof setup>, d: DecisionRecord = ramenDecision()) {
-  await s.decide(d);
-  for (let n = 1; n <= 6; n++) expect(s.t.onAnswer(`plan:${d.id}`, `plan:${d.id}:${n}`, "done"), String(n)).toBe(true);
-}
 
 it("station arrival uses the walk guide, never the last generic eye or the door threshold",()=>{
   const map=walkingMap(smallFloor(),SMALL_SCENE as unknown as import("../src/contract/layout.js").SceneJson);
@@ -746,8 +723,8 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
   });
 
   it("따르고 내려놓은 병은 치운 물건(placed)에 넣지 않는다: 다음 채워 주기가 같은 병을 다시 집는 계획을 낼 수 있다. 컵 치우기의 컵은 지금처럼 남는다", async () => {
-    expect([clearsAway(TASKS[WATER]!, "bottle"), clearsAway(TASKS[WATER]!, "cup"), clearsAway(TASKS["컵 치우기"]!, "cup"), clearsAway(TASKS["컵 치우기"]!, "bottle"), clearsAway(TASKS["라면 끓이기 알려 주기"]!, "cup"), clearsAway(null, "cup")])
-      .toEqual([false, false, true, false, false, false]);
+    expect([clearsAway(TASKS[WATER]!, "bottle"), clearsAway(TASKS[WATER]!, "cup"), clearsAway(TASKS["컵 치우기"]!, "cup"), clearsAway(TASKS["컵 치우기"]!, "bottle"), clearsAway(null, "cup")])
+      .toEqual([false, false, true, false, false]);
     const seen = (t: number) => world([tableCup(["empty", t], t), bottle("on_table", t)]);
     let w = seen(9_000);
     const plans = new PlanHub(fridgeFloor(), () => {}, () => "t");
@@ -1183,152 +1160,6 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
   });
 });
 
-describe("실행 추적: 코치 계획(손으로 켜는 위험 가전)", () => {
-  const P = "plan:pam-1";
-  // 켜기 전 질문의 안전 문구는 서버 글(CAUTION_LINE)이다
-  const ASK = "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?";
-  const YESNO = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
-
-  it("인덕션 켜기 단계는 먼저 안전 문구와 함께 묻고(승인·거절), 승인 뒤에만 「인덕션을 켜 주세요」를 보낸다. 「완료」·말·비전으로는 승인 없이 넘어가지 않고, 답은 기억하지 않아 다음 판에도 또 묻는다", async () => {
-    expect(CAUTION_TEXT.ask(CAUTION_LINE.cooktop!, "인덕션")).toBe(ASK);
-    const approvals = store({ [`task:${RAMEN}`]: "approve" });
-    let w = world([]);
-    const s = coachSetup({ approvals, w: () => w });
-    await toOn(s);
-    expect(s.last()).toEqual({ type: "command", id: P, step: `${P}:7:hand`, text: ASK, vision: null, choices: YESNO, target: null, speak: true, grade: "question" });
-    expect(s.spoken()).not.toContain("인덕션을 켜 주세요");
-    expect(s.steps()[6]).toBe("active");
-    // 승인 없이 넘기는 길이 없다: 단계 「완료」, 질문에 「완료」, 말 「완료」·「다 했어」, 가전이 켜졌다는 관찰, 시간
-    expect(s.t.onAnswer(P, `${P}:7`, "done")).toBe(false);
-    expect(s.t.onAnswer(P, `${P}:7:hand`, "done")).toBe(false);
-    expect(s.heard("완료")).toBeNull();
-    expect(s.heard("다 했어")).toBeNull();
-    w = { ...world([]), devices: [cooktop(["on"])] };
-    s.t.onWorld();
-    s.clock.t += 5_000;
-    s.t.tick();
-    expect(s.last()).toMatchObject({ step: `${P}:7:hand`, text: ASK });
-    expect(s.steps()[6]).toBe("active");
-    expect(s.spoken()).not.toContain("인덕션을 켜 주세요");
-    // 승인: 그때 켜라는 명령
-    expect(s.t.onAnswer(P, `${P}:7:hand`, "approve")).toBe(true);
-    expect(s.last()).toMatchObject({ type: "command", step: `${P}:7`, text: "인덕션을 켜 주세요", choices: DONE, speak: true, kind: "do" });
-    expect(Object.keys(approvals.memory().always ?? {})).toEqual([`task:${RAMEN}`]);
-    // 다음 판: 같은 승인 기억으로도 또 묻는다
-    const again = coachSetup({ approvals });
-    await toOn(again);
-    expect(again.last()).toMatchObject({ step: `${P}:7:hand`, text: ASK, choices: YESNO });
-    // 말 「승인」도 받는다
-    expect(again.heard("승인")).toMatchObject({ id: "approve" });
-    expect(again.last()).toMatchObject({ step: `${P}:7`, text: "인덕션을 켜 주세요" });
-  });
-
-  it("가전 종류를 알 수 없어도(가전 목록 없음) 손으로 켜는 단계는 묻는다", async () => {
-    const s = coachSetup({ handDevices: undefined });
-    await toOn(s);
-    expect(s.last()).toMatchObject({ step: `${P}:7:hand`, choices: YESNO });
-    expect(s.last().text).toMatch(/^냄비와 상판이 뜨거워져요\. .+ 켤까요\?$/);
-  });
-
-  it("거절이면 켜라는 명령 없이 취소로 닫는다", async () => {
-    const s = coachSetup();
-    await toOn(s);
-    expect(s.t.onAnswer(P, `${P}:7:hand`, "reject")).toBe(true);
-    expect(s.last()).toEqual({ type: "command_clear", id: P });
-    expect(s.spoken()).not.toContain("인덕션을 켜 주세요");
-    expect(s.spoken()).not.toContain("인덕션을 꺼 주세요");
-    expect(s.exec().at(-1)).toMatchObject({ state: "failed", text: APPROVAL_TEXT.refused });
-    expect(s.plans.current()).toMatchObject({ status: "cancelled" });
-  });
-
-  it("켜기 전 질문에 2분 안에 답이 없으면 켜라는 명령 없이 닫는다", async () => {
-    const s = coachSetup();
-    await toOn(s);
-    s.clock.t += 120_001;
-    s.t.tick();
-    expect(s.exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.noAnswer });
-    expect(s.spoken()).not.toContain("인덕션을 켜 주세요");
-    expect(s.spoken()).not.toContain("인덕션을 꺼 주세요");
-  });
-
-  it("폰이 끊긴 뒤 물을 일이 생기면 바로 그만둔다: 기다리기 시간 초과의 계속·그만 질문을 보내지 않고 실패로 닫아 PAM 판단이 다시 돈다", async () => {
-    let ready = true;
-    const s = coachSetup({ phoneReady: () => ready });
-    const steps = ramenSteps({ cabinet: "cabinet_1", sink: "sink_1", cooktop: "induction_1", cooktopDevice: "induction_1", waitS: 200 });
-    llm.scripts[RAMEN] = () => [planCalls([steps[6]!, { ...steps[8]!, timeout_s: 100, on_timeout: "ask" }, steps[11]!])];
-    await s.decide(ramenDecision());
-    s.t.onAnswer(P, `${P}:1:hand`, "approve");
-    s.t.onAnswer(P, `${P}:1`, "done");
-    expect(s.t.waiting()).toBe(true);
-    ready = false;
-    s.clock.t += 100_001;
-    s.t.tick();
-    expect(s.phone.some((m) => m.type === "command" && m.step === `${P}:2:again`)).toBe(false);
-    expect(s.exec().filter((l) => l.plan_id === P).at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.phoneGone });
-    expect(EXEC_TEXT.phoneGone).toBe("폰이 없어 물을 수 없어 그만둠");
-    expect(s.t.waiting()).toBe(false);
-  });
-
-  it("다시 알리기(tell)는 서버 글만 보낸다: 지금 명령(그대로·「먼저」). 모델 글은 보내지 않는다(그 판은 원래 명령 그대로)", async () => {
-    const s = coachSetup();
-    await s.decide(ramenDecision());
-    for (const n of [1, 2, 3]) s.t.onAnswer(P, `${P}:${n}`, "done");
-    const before = s.last();
-    expect(s.t.tell(P, `${P}:4`, "먼저 인덕션을 켜 주세요" as TellMode)).toBeNull();
-    expect(s.last()).toEqual(before);
-    expect(s.t.toldAt()).toBeNull();
-    expect(s.t.tell(P, `${P}:4`, "earlier")).toBe("먼저 냄비에 물을 받아 주세요");
-    for (const n of [4, 5]) s.t.onAnswer(P, `${P}:${n}`, "done");
-    // 위험 가전이 대상인 단계도 그 단계 서버 명령으로만 나간다
-    expect(s.t.tell(P, `${P}:6`, "repeat")).toBe("냄비를 인덕션에 올려 주세요");
-    expect(s.t.tell(P, `${P}:6`, "earlier")).toBe("먼저 냄비를 인덕션에 올려 주세요");
-    expect(s.last()).toMatchObject({ step: `${P}:6`, text: "먼저 냄비를 인덕션에 올려 주세요" });
-  });
-
-  it("손으로 끄는 단계의 끝 조건(became off)은 그 단계 뒤에 새로 본 꺼짐으로만 넘어간다: 남아 있던 꺼짐 값으로는 넘기지 않는다", async () => {
-    let w = { ...world([]), devices: [cooktop(["off"])] };
-    const s = coachSetup({ w: () => w });
-    const steps = ramenSteps({ cabinet: "cabinet_1", sink: "sink_1", cooktop: "induction_1", cooktopDevice: "induction_1" });
-    llm.scripts[RAMEN] = () => [planCalls([steps[6]!, { ...steps[11]!, until: { device: "induction_1", became: "off" } }])];
-    await s.decide(ramenDecision());
-    s.t.onAnswer(P, `${P}:1:hand`, "approve");
-    s.t.onAnswer(P, `${P}:1`, "done");
-    expect(s.last()).toMatchObject({ step: `${P}:2`, text: "인덕션을 꺼 주세요" });
-    const offAt = s.clock.t;
-    s.clock.t += 1_000;
-    s.t.onWorld();
-    s.t.tick();
-    expect(s.last()).toMatchObject({ step: `${P}:2` });
-    expect(s.t.current()).toMatchObject({ state: "running" });
-    // 다른 판: 그 단계 뒤에 꺼진 것을 보면 넘어가 계획이 끝난다
-    const t2 = coachSetup({ w: () => w });
-    llm.scripts[RAMEN] = () => [planCalls([steps[6]!, { ...steps[11]!, until: { device: "induction_1", became: "off" } }])];
-    await t2.decide(ramenDecision("pam-2", 2));
-    t2.t.onAnswer("plan:pam-2", "plan:pam-2:1:hand", "approve");
-    t2.t.onAnswer("plan:pam-2", "plan:pam-2:1", "done");
-    t2.clock.t += 2_000;
-    w = { ...world([]), devices: [cooktop(["off"], [{ attr: "power", from: "off", to: "on", at_ms: offAt }, { attr: "power", from: "on", to: "off", at_ms: t2.clock.t }])] };
-    t2.t.onWorld();
-    expect(t2.plans.current()).toMatchObject({ status: "done" });
-  });
-
-  it("켜기 전 질문의 안전 문구는 서버 글이다: 모델이 쓴 caution은 폰으로 나가지 않는다", async () => {
-    const s = coachSetup();
-    const steps = ramenSteps({ cabinet: "cabinet_1", sink: "sink_1", cooktop: "induction_1", cooktopDevice: "induction_1" });
-    llm.scripts[RAMEN] = () => [planCalls([{ ...steps[6]!, caution: "인덕션 전원 버튼을 누르세요." }, steps[11]!])];
-    await s.decide(ramenDecision());
-    expect(s.last()).toMatchObject({ step: `${P}:1:hand` });
-    expect(s.commands().some((m) => m.text.includes("누르세요"))).toBe(false);
-  });
-
-  it("컵 치우기(코치 아님) 계획에는 coaching()이 거짓이다", async () => {
-    const s = setup();
-    await s.decide(decision);
-    expect(s.t.current()).toMatchObject({ state: "running" });
-    expect(s.t.coaching()).toBe(false);
-  });
-});
-
 describe("실행 추적: 실제 폰 질문은 모두 말로 답할 수 있다(질문을 띄우고 onHeard로 답함)", () => {
   // 답 묶음마다 말로 맞는지는 tests/voice-answers.test.ts, 승인 대기 token이 명령 답보다 먼저인지는 tests/phone-server.test.ts·src/server/home/phone.ts가 본다
   it("처음 하는 일 승인 질문: 말 「승인」은 그 질문의 답이고, 다른 명령에 온 「승인」은 늦은 답이다", async () => {
@@ -1426,269 +1257,6 @@ describe("실행 추적: 판본이 맞는 폰이 없을 때(phoneReady)", () => 
     s.t.tick();
     expect(s.last()).toMatchObject({ type: "command", step: `${P}:1`, text: "식탁으로 이동해 주세요" });
     expect(s.t.machineFacts().blocked).toBe(false);
-  });
-});
-
-describe("실행 추적: 코치 계획의 다른 행동 알림(strayed)과 다시 알리기(tell)", () => {
-  const P = "plan:pam-1";
-  const room = (at: number, label = "거실"): WorldChange => ({ kind: "person_room", at_ms: at, subject: "person", text: `사람 ${label}에 있음`, meaningful: true });
-  function straySetup(over: Parameters<typeof setup>[0] = {}) {
-    const strays: Stray[] = [];
-    let accept = true;
-    const s = coachSetup({ strayed: (x) => { strays.push(x); return accept; }, ...over });
-    return { ...s, strays, accept: (v: boolean) => { accept = v; } };
-  }
-  /** 물 받기(4번, 끝 조건 없음)까지 「완료」로 넘긴다. */
-  async function toFill(s: ReturnType<typeof setup>) {
-    await s.decide(ramenDecision());
-    for (let n = 1; n <= 3; n++) s.t.onAnswer(P, `${P}:${n}`, "done");
-    expect(s.last()).toMatchObject({ step: `${P}:4`, text: "냄비에 물을 받아 주세요" });
-  }
-
-  it("물 받기 단계에 사람 방이 거실로 바뀌면 strayed를 한 번 부르고 6초 안에는 다시 부르지 않으며 단계마다 2번까지다. 알림에는 계획 단계·지금 단계·방금 본 변화가 있다", async () => {
-    expect(TRACK_DEFAULTS).toMatchObject({ strayGapMs: 6000, strayMax: 2, tellHoldMs: 8000 });
-    const s = straySetup();
-    await toFill(s);
-    s.clock.t += 1_000;
-    s.t.onWorld([room(s.clock.t)]);
-    expect(s.strays).toHaveLength(1);
-    expect(s.strays[0]).toMatchObject({ planId: P, stepId: `${P}:4`, label: "물 받기", command: "냄비에 물을 받아 주세요", at: 4, changes: ["사람 거실에 있음"] });
-    expect(s.strays[0]!.steps.slice(0, 5)).toEqual([
-      { label: "수납장으로 가기", status: "done" }, { label: "냄비 꺼내기", status: "done" }, { label: "싱크대로 가기", status: "done" }, { label: "물 받기", status: "active" }, { label: "인덕션으로 가기", status: "pending" },
-    ]);
-    expect(s.strays[0]!.signal.aborted).toBe(false);
-    s.clock.t += 5_999;
-    s.t.onWorld([room(s.clock.t, "주방")]);
-    expect(s.strays).toHaveLength(1);
-    s.clock.t += 1;
-    s.t.onWorld([room(s.clock.t)]);
-    expect(s.strays).toHaveLength(2);
-    expect(s.strays[1]!.changes).toEqual(["사람 거실에 있음", "사람 주방에 있음", "사람 거실에 있음"]);
-    s.clock.t += 10_000;
-    s.t.onWorld([room(s.clock.t)]);
-    expect(s.strays).toHaveLength(2);
-    // 다음 단계로 가면 앞 알림의 신호가 끊기고 다시 센다
-    s.t.onAnswer(P, `${P}:4`, "done");
-    expect(s.strays[0]!.signal.aborted).toBe(true);
-    s.t.onAnswer(P, `${P}:5`, "done");
-    s.clock.t += 1_000;
-    s.t.onWorld([room(s.clock.t)]);
-    expect(s.strays).toHaveLength(3);
-    expect(s.strays[2]).toMatchObject({ stepId: `${P}:6`, label: "냄비 올리기", at: 6 });
-  });
-
-  it("가전 상태·가전 설비 상태 변화도 계기다. 의미 없는 변화·들은 말·물건 변화에는 부르지 않는다. 받지 않은 알림(false)은 세지 않는다", async () => {
-    const s = straySetup();
-    await toFill(s);
-    s.clock.t += 1_000;
-    s.t.onWorld([{ kind: "vlm", at_ms: s.clock.t, subject: "e1", text: "VLM: 주방", meaningful: false }, { kind: "heard", at_ms: s.clock.t, subject: "person", text: "사람이 말함: 「음」", meaningful: true },
-      { kind: "appeared", at_ms: s.clock.t, subject: "cup_1", text: "컵 cup_1 보임", meaningful: true }]);
-    expect(s.strays).toEqual([]);
-    s.accept(false);
-    s.t.onWorld([{ kind: "device", at_ms: s.clock.t, subject: "induction_1", text: "인덕션 켜짐", meaningful: true }]);
-    expect(s.strays).toHaveLength(1);
-    expect(s.strays[0]!.changes).toEqual(["컵 cup_1 보임", "인덕션 켜짐"]);
-    s.accept(true);
-    s.clock.t += 100;
-    s.t.onWorld([{ kind: "fixture", at_ms: s.clock.t, subject: "tv_living", text: "거실 TV 화면 켜짐", meaningful: true }]);
-    expect(s.strays).toHaveLength(2);
-  });
-
-  it("지금 단계의 끝 조건을 참으로 만든 변화에는 부르지 않는다(다음 단계로 넘어간다). 켜기 전 질문 중에도 부르지 않는다", async () => {
-    let w = world([]);
-    const s = straySetup({ w: () => w });
-    await s.decide(ramenDecision());
-    s.t.onAnswer(P, `${P}:1`, "done");
-    expect(s.last()).toMatchObject({ step: `${P}:2`, text: "냄비를 꺼내 주세요" });
-    s.clock.t += 1_000;
-    w = world([], "holding_object", s.clock.t);
-    s.t.onWorld([{ kind: "person_state", at_ms: s.clock.t, subject: "person", text: "사람 물건을 들고 있음", meaningful: true }, room(s.clock.t, "주방")]);
-    expect(s.last()).toMatchObject({ step: `${P}:3` });
-    expect(s.strays).toEqual([]);
-    for (let n = 3; n <= 6; n++) s.t.onAnswer(P, `${P}:${n}`, "done");
-    expect(s.last()).toMatchObject({ step: `${P}:7:hand` });
-    s.clock.t += 10_000;
-    s.t.onWorld([room(s.clock.t)]);
-    expect(s.strays).toEqual([]);
-  });
-
-  it("폰이 지금 단계 자리를 떠나 다른 자리 가까이로 가면 부른다(그 자리마다 한 번). 이동 단계에는 부르지 않는다", async () => {
-    const s = straySetup();
-    await s.decide(ramenDecision());
-    // 1 수납장으로 가기(이동 단계): 식탁 옆을 지나가도 부르지 않는다
-    s.t.onEye([7, 2.6]);
-    s.t.tick();
-    expect(s.strays).toEqual([]);
-    for (let n = 1; n <= 3; n++) s.t.onAnswer(P, `${P}:${n}`, "done");
-    // 4 물 받기(싱크대 [5, 1]): 싱크대 앞이면 부르지 않는다
-    s.clock.t += 1_000;
-    s.t.onEye([5.2, 1.6]);
-    s.t.tick();
-    expect(s.strays).toEqual([]);
-    // 식탁([7, 3]) 가까이로 감
-    s.clock.t += 1_000;
-    s.t.onEye([6.8, 2.6]);
-    s.t.tick();
-    expect(s.strays).toHaveLength(1);
-    expect(s.strays[0]!.changes).toEqual(["폰이 식탁 가까이로 감"]);
-    s.clock.t += 7_000;
-    s.t.tick();
-    expect(s.strays).toHaveLength(1);
-  });
-
-  it("컵 치우기(코치 아님)에는 부르지 않는다", async () => {
-    const strays: Stray[] = [];
-    const s = setup({ strayed: (x) => { strays.push(x); return true; } });
-    await s.decide(decision);
-    s.t.onAnswer(P, `${P}:1`, "done");
-    s.clock.t += 1_000;
-    s.t.onWorld([room(s.clock.t)]);
-    s.t.onEye([5, 1]);
-    s.t.tick();
-    expect(strays).toEqual([]);
-  });
-
-  it("tell은 같은 계획·단계 id로 글만 바꿔 읽고 8초 뒤 원래 명령을 speak false로 다시 보낸다. 단계가 넘어가면 되돌리지 않는다", async () => {
-    const TELL = "먼저 냄비에 물을 받아 주세요";
-    const s = straySetup();
-    await toFill(s);
-    const before = s.last();
-    expect(s.t.tell(P, `${P}:3`, "earlier")).toBeNull();
-    expect(s.t.tell("plan:pam-9", `${P}:4`, "earlier")).toBeNull();
-    // 모델 글은 받지 않는다(방식만)
-    expect(s.t.tell(P, `${P}:4`, "지금 그거 하면 안 돼요" as TellMode)).toBeNull();
-    expect(s.t.toldAt()).toBeNull();
-    expect(s.t.tell(P, `${P}:4`, "earlier")).toBe(TELL);
-    expect(s.last()).toEqual({ ...before, text: TELL, speak: true });
-    expect(s.t.toldAt()).not.toBeNull();
-    s.clock.t += 7_999;
-    s.t.tick();
-    expect(s.last()).toMatchObject({ text: TELL });
-    s.clock.t += 1;
-    s.t.tick();
-    expect(s.last()).toEqual({ ...before, speak: false });
-    expect(s.spoken()).toEqual(["수납장으로 이동해 주세요", "냄비를 꺼내 주세요", "싱크대로 이동해 주세요", "냄비에 물을 받아 주세요", TELL]);
-    // 단계가 넘어가면 되돌리지 않는다
-    expect(s.t.tell(P, `${P}:4`, "earlier")).toBe(TELL);
-    s.t.onAnswer(P, `${P}:4`, "done");
-    const sent = s.phone.length;
-    s.clock.t += 9_000;
-    s.t.tick();
-    expect(s.phone.slice(sent).filter((m) => m.type === "command" && m.text === "냄비에 물을 받아 주세요")).toEqual([]);
-    expect(s.last()).toMatchObject({ step: `${P}:5`, text: "인덕션으로 이동해 주세요" });
-    // 켜기 전 질문 중에는 알리지 않는다
-    s.t.onAnswer(P, `${P}:5`, "done");
-    s.t.onAnswer(P, `${P}:6`, "done");
-    expect(s.t.tell(P, `${P}:7`, "repeat")).toBeNull();
-    expect(s.t.tell(P, `${P}:7:hand`, "repeat")).toBeNull();
-  });
-
-  it("코치 계획의 지금 사람 단계를 알려 준다(들은 말 돕기). 질문 중·코치가 아닌 계획·끝난 계획이면 null", async () => {
-    const s = straySetup();
-    expect(s.t.coachStep()).toBeNull();
-    await toFill(s);
-    expect(s.t.coachStep()).toMatchObject({ planId: P, stepId: `${P}:4`, label: "물 받기", command: "냄비에 물을 받아 주세요", at: 4 });
-    for (let n = 4; n <= 6; n++) s.t.onAnswer(P, `${P}:${n}`, "done");
-    expect(s.t.coachStep()).toBeNull();
-    s.heard("그만");
-    expect(s.t.coachStep()).toBeNull();
-    const cupRun = setup();
-    await cupRun.decide(decision);
-    expect(cupRun.t.coachStep()).toBeNull();
-  });
-});
-
-describe("실행 추적: 잘한 단계는 말을 줄인다(수업 기록)", () => {
-  const P = "plan:pam-1";
-  /** 계획을 끝까지 넘긴다. 켜기 전 질문은 승인. hook(n)은 n번 사람 단계가 떠 있을 때 부른다. */
-  async function finishRun(s: ReturnType<typeof setup>, hook: (n: number) => void = () => {}) {
-    await s.decide(ramenDecision());
-    for (const n of [1, 2, 3, 4, 5, 6]) { hook(n); expect(s.t.onAnswer(P, `${P}:${n}`, "done"), String(n)).toBe(true); }
-    expect(s.t.onAnswer(P, `${P}:7:hand`, "approve")).toBe(true);
-    hook(7); s.t.onAnswer(P, `${P}:7`, "done");
-    s.clock.t += 4_001; s.t.tick();
-    s.clock.t += 240_001; s.t.tick();
-    hook(10); s.t.onAnswer(P, `${P}:10`, "done");
-    s.clock.t += 240_001; s.t.tick();
-    hook(12); s.t.onAnswer(P, `${P}:12`, "done");
-    s.clock.t += 4_001; s.t.tick();
-    expect(s.plans.current()).toMatchObject({ status: "done" });
-  }
-  const HUMAN = ["수납장으로 가기", "냄비 꺼내기", "싱크대로 가기", "물 받기", "인덕션으로 가기", "냄비 올리기", "인덕션 켜기", "면과 스프 넣기", "인덕션 끄기"];
-
-  it("끝낸 계획의 사람 단계마다 혼자 해냈는지 기록한다. 다시 알리기(tell)·다시 읽기를 받은 단계는 혼자 해낸 것이 아니다. 알림·기다리기 단계는 기록하지 않는다", async () => {
-    const lessons = memoryLessons();
-    const s = coachSetup({ lessons });
-    await finishRun(s, (n) => {
-      if (n === 4) expect(s.t.tell(P, `${P}:4`, "earlier")).toBe("먼저 냄비에 물을 받아 주세요");
-      if (n === 6) { s.clock.t += 30_000; s.t.tick(); }
-    });
-    const got = lessons.get(RAMEN)!;
-    expect(got.runs).toBe(1);
-    expect(got.steps.map((x) => x.label)).toEqual(HUMAN);
-    expect(got.steps.filter((x) => x.alone === 0).map((x) => x.label)).toEqual(["물 받기", "냄비 올리기"]);
-    expect(got.updatedAt).toBe(new Date(s.clock.t).toISOString());
-  });
-
-  it("취소한 판과 코치가 아닌 계획은 기록하지 않는다", async () => {
-    const lessons = memoryLessons();
-    const s = coachSetup({ lessons });
-    await toOn(s);
-    s.heard("그만");
-    expect(lessons.get(RAMEN)).toBeNull();
-    const cupRun = setup({ lessons });
-    await cupRun.decide(decision);
-    for (const n of [1, 2, 3, 4]) cupRun.t.onAnswer(P, `${P}:${n}`, "done");
-    expect(cupRun.plans.current()).toMatchObject({ status: "done" });
-    expect(lessons.get("컵 치우기")).toBeNull();
-  });
-
-  it("이어서 두 판 혼자 해낸 단계는 셋째 판에 조용하다: 명령은 speak false로 뜨고(글은 그대로), 20초 안에 안 끝나면 한 번 읽으며 그 단계는 혼자 해낸 것으로 세지 않는다", async () => {
-    const lessons = memoryLessons();
-    for (let k = 0; k < 2; k++) await finishRun(coachSetup({ lessons }));
-    expect([...quietLabels(lessons.get(RAMEN))].sort()).toEqual([...HUMAN].sort());
-    const s = coachSetup({ lessons });
-    await s.decide(ramenDecision());
-    expect(s.last()).toMatchObject({ step: `${P}:1`, text: "수납장으로 이동해 주세요", speak: false, choices: DONE, kind: "go" });
-    expect(s.t.quietStep()).toBe("수납장으로 가기");
-    s.clock.t += 19_999;
-    s.t.tick();
-    expect(s.spoken()).toEqual([]);
-    s.clock.t += 1;
-    s.t.tick();
-    expect(s.spoken()).toEqual(["수납장으로 이동해 주세요"]);
-    expect(s.t.quietStep()).toBeNull();
-    s.clock.t += 5_000;
-    s.t.tick();
-    expect(s.spoken()).toEqual(["수납장으로 이동해 주세요"]);
-    s.t.onAnswer(P, `${P}:1`, "done");
-    expect(s.last()).toMatchObject({ step: `${P}:2`, text: "냄비를 꺼내 주세요", speak: false });
-    for (const n of [2, 3, 4, 5, 6]) s.t.onAnswer(P, `${P}:${n}`, "done");
-    // 인덕션 켜기는 조용한 단계여도 묻고(소리로), 승인 뒤 켜라는 명령도 읽는다
-    expect(s.last()).toMatchObject({ step: `${P}:7:hand`, text: ASK_ON, speak: true });
-    s.t.onAnswer(P, `${P}:7:hand`, "approve");
-    expect(s.last()).toMatchObject({ step: `${P}:7`, text: "인덕션을 켜 주세요", speak: true });
-    expect(s.t.quietStep()).toBeNull();
-    s.t.onAnswer(P, `${P}:7`, "done");
-    s.clock.t += 4_001; s.t.tick();
-    s.clock.t += 240_001; s.t.tick();
-    s.t.onAnswer(P, `${P}:10`, "done");
-    s.clock.t += 240_001; s.t.tick();
-    s.t.onAnswer(P, `${P}:12`, "done");
-    s.clock.t += 4_001; s.t.tick();
-    // 힌트를 받은 1번은 0으로, 나머지는 3으로
-    const steps = lessons.get(RAMEN)!.steps;
-    expect(steps[0]).toEqual({ label: "수납장으로 가기", alone: 0 });
-    expect(steps.slice(1).every((x) => x.alone === 3)).toBe(true);
-    // 알림(say) 단계는 조용한 단계가 아니다: 늘 읽는다
-    expect(s.spoken()).toEqual(["수납장으로 이동해 주세요", ASK_ON, "인덕션을 켜 주세요", "물이 끓을 때까지 기다려요.", "라면이 다 됐어요."]);
-  });
-
-  it("수업 기록이 없으면(lessons 없음) 지금처럼 모든 명령을 읽는다", async () => {
-    const s = coachSetup();
-    await s.decide(ramenDecision());
-    expect(s.last()).toMatchObject({ speak: true });
-    expect(s.t.quietStep()).toBeNull();
   });
 });
 
@@ -3995,19 +3563,22 @@ describe("실행 추적: 계획 검사에서 버린 계획", () => {
 
 describe("말 부탁 → 계획 모드(request_task, 묻기 답)", () => {
   it("말 부탁은 PAM 판단 번호와 섞이지 않는다: PAM seq가 높아도 첫 말 부탁을 받고, 말 부탁보다 먼저 보낸 PAM 판단은 그 계획을 바꾸지 않으며, 뒤의 PAM 판단(다음 seq)은 그대로 받는다", async () => {
-    const t = coachSetup();
+    const plans = new PlanHub(smallFloor(), () => {}, () => "t");
+    const w = () => world([cup("present")]);
+    const real = testPlanner(llm);
+    const t = setup({ plans, w, planner: (d, signal) => real.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal) });
     const pam = (id: string, seq: number, atMs: number, action: string): DecisionRecord => ({ ...decision, id, seq, atMs, action });
     await t.decide(pam("pam-9", 9, 9_000, "사용자에게 물어보기"));            // PAM seq 9까지 받음
-    t.t.onRequest({ task: RAMEN, heard: "라면 끓이는 법 알려 줘", atMs: 10_000, afterSeq: 10 });   // pam-10은 이미 보냈고 답 전
+    t.t.onRequest({ task: "컵 치우기", heard: "컵 치워 줘", atMs: 10_000, afterSeq: 10 });   // pam-10은 이미 보냈고 답 전
     await t.t.idle();
     expect(t.exec().find((e) => /^plan:say-/.test(e.plan_id))).toMatchObject({ state: "decided" });
-    expect(t.plans.current()).toMatchObject({ id: expect.stringMatching(/^plan:say-/), goal: RAMEN });
-    await t.decide(pam("pam-10", 10, 10_000, "컵 치우기"));                  // 말 부탁 전에 보낸 요청의 답(같은 밀리초여도 번호로 가른다)
+    expect(t.plans.current()).toMatchObject({ id: expect.stringMatching(/^plan:say-/), goal: "컵 치우기" });
+    await t.decide(pam("pam-10", 10, 10_000, "사용자에게 물어보기"));          // 말 부탁 전에 보낸 요청의 답(같은 밀리초여도 번호로 가른다)
     expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-10", text: EXEC_TEXT.late });
-    await t.decide(pam("pam-11", 11, 10_000, RAMEN));                         // 뒤에 보낸 요청: 같은 행동이면 진행 중 기록
+    await t.decide(pam("pam-11", 11, 10_000, "컵 치우기"));                   // 뒤에 보낸 요청: 같은 행동이면 진행 중 기록
     expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-11", text: EXEC_TEXT.same });
     // 말 부탁 판단은 들은 말이 든 판단 기록 꼴이다(계획 전 검사·계획 모드·승인·실행이 PAM 판단과 같다)
-    expect(t.decisions().find((d) => d.source === "speech")).toMatchObject({ id: expect.stringMatching(/^say-/), seq: 0, afterSeq: 10, action: RAMEN, textSent: "사람이 말함: 「라면 끓이는 법 알려 줘」", status: "valid" });
+    expect(t.decisions().find((d) => d.source === "speech")).toMatchObject({ id: expect.stringMatching(/^say-/), seq: 0, afterSeq: 10, action: "컵 치우기", textSent: "사람이 말함: 「컵 치워 줘」", status: "valid" });
   });
 
   it("말 부탁 계획을 아직 만드는 중에 그보다 먼저 본 관찰의 PAM 판단이 와도 그 계획을 끊지 않는다", async () => {

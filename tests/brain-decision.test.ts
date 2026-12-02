@@ -99,7 +99,7 @@ describe("사람 활동 FSM 코드 검사", () => {
     const actions = (m: FsmMemory) => m.states.flatMap((s) => s.next.flatMap((e) => (e.action ? [e.action] : [])));
     expect(LEARNED_ACTIONS).toEqual(["컵 치우기", "에어컨 켜기"]);
     expect(actions(CUP_FSM_MEMORY)).not.toContain("컵 치우기");
-    expect(actions(CUP_FSM_MEMORY)).toEqual(expect.arrayContaining(["컵에 물 채워 주기", "컵에 콜라 따라 주기", "에어컨 켜기", "라면 끓이기 알려 주기", "전자레인지로 데우기 알려 주기"]));
+    expect(actions(CUP_FSM_MEMORY)).toEqual(expect.arrayContaining(["컵에 물 채워 주기", "컵에 콜라 따라 주기", "에어컨 켜기"]));
     expect(validateMemory(LEARNED_FSM_MEMORY, "fsm")).toBe(LEARNED_FSM_MEMORY);
     expect(drink(LEARNED_FSM_MEMORY).next[0]).toEqual({ ...drink(CUP_FSM_MEMORY).next[0]!, action: "컵 치우기" });
     expect(LEARNED_FSM_MEMORY.states.map((s) => s.next.length)).toEqual(CUP_FSM_MEMORY.states.map((s) => s.next.length));

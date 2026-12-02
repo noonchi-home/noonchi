@@ -4,7 +4,6 @@
 //   &play=MS     화면이 다 뜬 뒤(트윈 첫 그림·미리 그려 보기 뒤 data-ready) MS마다 다음 순간: 2→3→4→0→1→2…
 //   &eye=0       대시보드 폰 칸 영상 없음(연결 QR)
 //   &talk=find   계획 전 찾기 중: 판단은 컵 치우기(1번 순간의 판단), 메시지 상자 최신 줄이 찾기 상태 줄(말풍선 말은 빼고)
-//   &mode=coach  코치 행동 중 순간(fake-run.json coach: 라면 끓이기 알려 주기 2단계, 서버 지금 모드 코치)으로 바꾼다(step과 상관없음)
 //   &offline=1   서버 연결 끊김
 //   &settings=1  설정 창을 연 채
 // window.__dash.step(n)으로 바로 그 순간으로 간다. 대시보드 폰 칸은 그 순간 가로 눈 그림(405×228, 실제 폰도 영상도 가로만 보낸다)이다.
@@ -20,8 +19,6 @@ declare global {
 export type EyeFrameId = "table-far" | "table-near" | "sink" | "sink-cup";
 export interface Moment { index: number; eye: EyeFrameId; messages: ServerMessage[] }
 export const MOMENTS = run.moments as unknown as Moment[];
-/** 코치 행동 중 순간(&mode=coach). */
-export const COACH_MOMENT = run.coach as unknown as Moment;
 
 /** 눈 그림(ui/public/debug-eye/eye-<이름>.webp) 크기: fake-run.json seen 프레임과 같다(scripts/twin3d/fake-run.ts FRAME). */
 export const EYE_FRAME = { width: 405, height: 228 };
@@ -45,11 +42,6 @@ export function talkMoment(m: Moment, talk: DebugTalk | null): Moment {
   };
 }
 
-/** coach면 코치 행동 중 순간으로 바꾼다. null이면 그대로(가짜 단계 순간은 눈치 모드). */
-export function modeMoment(m: Moment, mode: "coach" | null): Moment {
-  return mode === "coach" ? COACH_MOMENT : m;
-}
-
 const wrap = (n: number) => ((n % MOMENTS.length) + MOMENTS.length) % MOMENTS.length;
 /** 다음 순간: 2→3→4→0→1→2… */
 export const nextMoment = (n: number) => wrap(n + 1);
@@ -65,8 +57,6 @@ export interface DebugQuery {
   settings: boolean;
   /** 메시지 상자 상태(&talk=find). 없으면 null. */
   talk: DebugTalk | null;
-  /** 서버 지금 모드를 코치 모드로(&mode=coach). 없으면 null. */
-  mode: "coach" | null;
 }
 
 /** 주소 → 가짜 단계 설정. ?debug=steps가 아니면 null. */
@@ -83,7 +73,6 @@ export function debugQuery(search: string): DebugQuery | null {
     offline: q.get("offline") === "1",
     settings: q.get("settings") === "1",
     talk: q.get("talk") === "find" ? "find" : null,
-    mode: q.get("mode") === "coach" ? "coach" : null,
   };
 }
 
@@ -101,7 +90,7 @@ export function useDebugSteps(q: DebugQuery | null, onMoment: (m: Moment) => voi
   const [index, setIndex] = useState(q?.step ?? 0);
   const report = useRef(onMoment);
   report.current = onMoment;
-  const at = (i: number) => modeMoment(talkMoment(MOMENTS[i]!, q?.talk ?? null), q?.mode ?? null);
+  const at = (i: number) => talkMoment(MOMENTS[i]!, q?.talk ?? null);
   useEffect(() => { if (q) report.current(at(index)); }, [q, index]);
   useEffect(() => {
     if (!q) return;

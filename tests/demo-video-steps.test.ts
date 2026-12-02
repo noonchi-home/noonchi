@@ -33,9 +33,9 @@ describe("시나리오 1 컵", { timeout: 600_000 }, () => {
     expect(r.commands).toEqual([]);
   });
 
-  it("①×2 → 밤 반성 → 바로 정리 FSM, 검사 2/2", async () => {
+  it("①×2 → 밤 반성 → 바로 정리 FSM, 두 번 다 뒤따름", async () => {
     const c = await daysChain([[{ variant: "carry", learning: true }, { variant: "carry", learning: true }]], CUP_FSM_MEMORY);
-    expect(c.night(0).checks.find((x) => x.rule === "cup_leave_clear")).toMatchObject({ n: 2, k: 2, passed: true });
+    expect(c.night(0).checks.find((x) => x.rule === "cup_leave_clear")!.moments.map((m) => m.verdict)).toEqual(["followed", "followed"]);
     expect(drinkingFirst(c.memoryAfter(0))).toEqual(drinkingFirst(LEAVE_CLEAR));
   });
 
@@ -73,8 +73,9 @@ describe("시나리오 1 컵", { timeout: 600_000 }, () => {
     ], CUP_FSM_MEMORY);
     expect(c.views[2]![1]!.commands).toEqual([]);
     expect(cupKinds(c.views[2]![1]!)).toEqual(["cup_left", "reused"]);
-    expect(c.night(2).checks.find((x) => x.rule === "cup_leave_clear")).toMatchObject({ passed: false });
-    expect(c.night(2).checks.find((x) => x.rule === "cup_after_next")).toMatchObject({ passed: true });
+    // 반례(③ missed · ④ reused)가 있는 밤에만 「사용이 끝난 뒤 정리」가 실리고 판본은 그것이다
+    expect(c.night(2).checks.find((x) => x.rule === "cup_leave_clear")!.moments.map((m) => m.outcome)).toEqual(expect.arrayContaining(["missed", "reused"]));
+    expect(c.night(2).checks.find((x) => x.rule === "cup_after_next")).toBeDefined();
     expect(c.memoryAfter(2)).toEqual(withCupRule(c.memoryAfter(2), "cup_after_next"));
     expect(drinkingFirst(c.memoryAfter(2))).toMatchObject({ to: "away" });
     const cmp = c.compare(2, 3);

@@ -172,8 +172,10 @@ describe("반성", () => {
     expect(r).toMatchObject({ ok: true });
     expect(got.find((b) => b.role === "reflect")).toMatchObject({ memory_kind: "fsm_candidates", memory: candidateFsmOf(CUP_FSM_MEMORY) });
     expect(db.candidatesFor(nextDay(DAY))!.memory).toEqual(c);
-    // 아직 셈이 없어 로봇 FSM은 seed 그대로(떠날 때 묻기). 채택까지는 밤 흐름 시험이 같은 길로 본다
-    expect(db.memoryFor(nextDay(DAY))!.memory).toEqual(CUP_FSM_MEMORY);
+    // 채택 검사가 없어 첫 밤에 컵 치우기 후보가 떠날 때 묻기 화살표를 바꾼 로봇 FSM이 저장된다
+    const robot = structuredClone(CUP_FSM_MEMORY);
+    robot.states.find((s) => s.id === "drinking")!.next.find((n) => n.action === "사용자에게 물어보기")!.action = "컵 치우기";
+    expect(db.memoryFor(nextDay(DAY))!.memory).toEqual(robot);
   });
 
   it("다음 반성은 지난 밤 후보 판본을 입력으로 받는다(후보 문구·상태 id를 이어 간다)", async () => {
@@ -259,23 +261,23 @@ describe("반성", () => {
   });
 
   describe("반성 뒤 검사(배우지 않는 행동 빼기·습관 거르기)", () => {
-    const RAMEN = "라면 끓이기 알려 주기";
+    const OTHER = "세탁물 건조기로 옮기기";
     const t = Date.UTC(2026, 10, 6, 23);
 
-    it("반성이 낸 코치·정한 습관 행동 후보는 빠지고 dropped에 reason coach·settings로 남는다. 저장된 로봇 판본의 정한 습관 화살표는 seed 그대로다", async () => {
+    it("반성이 낸 배우지 않는 행동·정한 습관 행동 후보는 빠지고 dropped에 reason settings로 남는다. 저장된 로봇 판본의 정한 습관 화살표는 seed 그대로다", async () => {
       const db = HistoryDb.open(":memory:");
       db.add("detection", t, "사람 보임");
       const c = SEED_C();
-      c.states.find((s) => s.id === "drinking")!.rules.push({ to: "drinking", action: RAMEN, candidates: [{ on: "저녁 19시마다 사용자가 식탁에 앉는다." }] }, { to: "drinking", action: "컵에 물 채워 주기", candidates: [{ on: "사용자가 물을 다 마신다." }] });
+      c.states.find((s) => s.id === "drinking")!.rules.push({ to: "drinking", action: OTHER, candidates: [{ on: "저녁 19시마다 사용자가 식탁에 앉는다." }] }, { to: "drinking", action: "컵에 물 채워 주기", candidates: [{ on: "사용자가 물을 다 마신다." }] });
       const logs: BrainLog[] = [];
       const r = await runReflection(db, await startPam(c), "2026-11-07", { emit: (l) => logs.push(l), now: () => t + 3_600_000 });
       expect(r).toMatchObject({ ok: true, version: 2, learned: [], dropped: [
-        { from: "drinking", to: "drinking", on: "저녁 19시마다 사용자가 식탁에 앉는다.", action: RAMEN, kept: false, reason: "coach" },
+        { from: "drinking", to: "drinking", on: "저녁 19시마다 사용자가 식탁에 앉는다.", action: OTHER, kept: false, reason: "settings" },
         { from: "drinking", to: "drinking", on: "사용자가 물을 다 마신다.", action: "컵에 물 채워 주기", kept: false, reason: "settings" },
       ] });
       expect(db.memoryVersion(2)!.memory).toEqual(CUP_FSM_MEMORY);
-      expect(db.list({ kinds: ["reflection"] }).at(-1)!.data).toMatchObject({ dropped: [{ reason: "coach" }, { reason: "settings" }] });
-      expect(logs.at(-1)).toMatchObject({ type: "reflection", dropped: [{ reason: "coach" }, { reason: "settings" }] });
+      expect(db.list({ kinds: ["reflection"] }).at(-1)!.data).toMatchObject({ dropped: [{ reason: "settings" }, { reason: "settings" }] });
+      expect(logs.at(-1)).toMatchObject({ type: "reflection", dropped: [{ reason: "settings" }, { reason: "settings" }] });
     });
 
     it("filter는 지난 30일 world·device·decision·execution·feedback 줄을 시각 순으로 받고, 그 함수가 남긴 기록은 dropped에 있다. 그 함수는 정한 습관 화살표를 바꾸지 못한다", async () => {

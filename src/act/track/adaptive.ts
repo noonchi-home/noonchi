@@ -136,7 +136,7 @@ export class AdaptiveExecution extends Part {
 
   /** Returns true while an adaptive gate owns progression of the active step. */
   gate(r: Run, i: number, beforeCommand = false): boolean {
-    if (!this.o.assistance || r.attempt.ended || taskOf(r.decision.action)?.coach) return false;
+    if (!this.o.assistance || r.attempt.ended) return false;
     const a = r.attempt;
     const step = r.plan.steps[i];
     if (r.safePlace) return false;

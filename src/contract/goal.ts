@@ -7,9 +7,9 @@ export type GoalStatus = "armed" | "checking" | "fired" | "used" | "dropped";
 /** 미리 만들기: waiting 아직(대상이 면 위에 놓이길 기다림) · planning 계획 모드가 만드는 중 · ready 준비됨 · failed 못 만듦(다시 부르지 않는다). */
 export type GoalPrep = "waiting" | "planning" | "ready" | "failed";
 /** 버린 까닭: took 들고 나감, back 다시 나타남, moved 물건이 사라지거나 다른 면으로 옮겨지거나 치워짐, replaced 다른 판단·계획이 맡음,
- *  mode 지금 행동 목록에 없음(코치 모드), dock 충전 자리 복귀 중, expired 세워 둘 수 있는 시간이 지남, pam 사람이 떠난 뒤 PAM이 그 행동을 고르지 않음,
+ *  dock 충전 자리 복귀 중, expired 세워 둘 수 있는 시간이 지남, pam 사람이 떠난 뒤 PAM이 그 행동을 고르지 않음,
  *  stale 미리 만든 계획이 없거나 지금 World State 검사를 못 넘음, stop 사용자가 「그만」이라고 함. */
-export type GoalDrop = "took" | "back" | "moved" | "replaced" | "mode" | "dock" | "expired" | "pam" | "stale" | "stop" | "learning" | "resumed";
+export type GoalDrop = "took" | "back" | "moved" | "replaced" | "dock" | "expired" | "pam" | "stale" | "stop" | "learning" | "resumed";
 
 export interface PendingGoal {
   /** goal-<번호>(실행 추적 안에서 하나씩, 세대다). */

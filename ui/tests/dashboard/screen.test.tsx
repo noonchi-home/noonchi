@@ -9,7 +9,6 @@ import { type Rect } from "../../src/dashboard/layout";
 import { reflectionLayout, sceneLayout } from "../../src/dashboard/bento-layout";
 import { MASCOT } from "../../src/lib/mascot-image";
 import { WORDS } from "../../src/dashboard/words";
-import { coachPlanAt } from "./fixtures";
 import { EYE_FRAMES, HUB, imageSlot, PHONE_URL, PLAN, screenAt, seenEvent, seenOf } from "./fixtures";
 import { createSeenStore } from "../../src/dashboard/masks";
 import { act } from "@testing-library/react";
@@ -251,7 +250,7 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
 describe("대시보드 트윈", () => {
   // 사용자 결정(2026-11-18): 왼쪽 위 계획 글·진행 막대 알약을 뺀다(계획은 트윈 위 번호 길). 로봇 상태 줄(대기·관찰·이동·실행·복귀)도 두지 않는다
   it("할 일 진행도 알약(할 일·단계 번호·단계 막대)과 로봇 상태 줄이 화면 어디에도 없다", () => {
-    for (const p of [screenAt(0), screenAt(2), screenAt(4, { plan: coachPlanAt(4), step: coachPlanAt(4).steps[3]! })]) {
+    for (const p of [screenAt(0), screenAt(2), screenAt(4)]) {
       const { unmount } = draw(p);
       expect(document.querySelector("[data-progress], [data-predraw], [data-segment]")).toBeNull();
       expect(twinPane()).not.toHaveTextContent(/\d+\/\d+ ·/);

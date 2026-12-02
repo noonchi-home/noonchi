@@ -1,4 +1,4 @@
-import { FOLLOW_SECONDS, RATE_MIN, SEEN_MIN } from "../pam/adopt.js";
+import { FOLLOW_SECONDS } from "../pam/adopt.js";
 
 import type { BeerContext, BeerEvent, BeerRule } from "../../contract/beer.js";
 import type { FsmMemory } from "../decision.js";
@@ -29,33 +29,14 @@ export function matchesBeerRule(rule: BeerContext, atMs: number, offsetMinutes: 
     && (rule.hour === null || Math.floor(local.getUTCHours() / 3) * 3 === rule.hour);
 }
 
-// 밤 반성 채택 검사(src/brain/pam/adopt.ts)와 같은 기준: 그 때(요일·3시간 칸) TV 사건 뒤 5분 안에 따라온 비율 75% 이상, 본 횟수 2번 이상.
-// 조건 없는 것 → 하나짜리 조건 → 둘짜리 조건 차례로 보고, 같은 차례에서 여럿 지나면 비율이 높은 것, 같으면 많이 본 것.
-function bestContext(samples: readonly { atMs: number; hit: boolean }[], offsetMinutes: number) {
-  if (samples.filter(s => s.hit).length < SEEN_MIN) return null;
-  const assess = (scope: BeerContext) => {
-    const within = samples.filter(s => matchesBeerRule(scope, s.atMs, offsetMinutes));
-    const seen = within.length;
-    const matched = within.filter(s => s.hit).length;
-    return seen >= SEEN_MIN && matched / seen >= RATE_MIN ? { ...scope, seen, matched } : null;
-  };
-  const plain = assess({ weekday: null, hour: null });
-  if (plain) return plain;
-  const days = Array.from({ length: 7 }, (_, weekday) => weekday);
-  const hours = Array.from({ length: 8 }, (_, bucket) => bucket * 3);
-  const one = [...days.map(weekday => ({ weekday, hour: null })), ...hours.map(hour => ({ weekday: null, hour }))];
-  const two = days.flatMap(weekday => hours.map(hour => ({ weekday, hour })));
-  for (const contexts of [one, two]) {
-    const passed = contexts.flatMap(context => {
-      const match = assess(context);
-      return match ? [match] : [];
-    }).sort((a, b) => b.matched / b.seen - a.matched / a.seen || b.seen - a.seen);
-    if (passed.length) return passed[0]!;
-  }
-  return null;
+// 채택 검사(비율·횟수)는 없다(사용자 결정 2026-12-02): TV 사건 뒤 5분 안에 사용자가 그 일을 한 적이 있으면 규칙이고, 요일·시간(weekday·hour)은 좁히지 않는다.
+// seen: TV 사건 수, matched: 그 뒤 사용자가 그 일을 한 수.
+function seenContext(samples: readonly { atMs: number; hit: boolean }[]): (BeerContext & { seen: number; matched: number }) | null {
+  const matched = samples.filter(s => s.hit).length;
+  return matched > 0 ? { weekday: null, hour: null, seen: samples.length, matched } : null;
 }
 
-export function learnBeerRules(input: readonly BeerEvent[], offsetMinutes: number) {
+export function learnBeerRules(input: readonly BeerEvent[]) {
   const groups = new Map<string, Map<string, BeerEvent>>();
   for (const event of input) {
     if (!event.home || !event.user || !event.device || !event.originId || !Number.isSafeInteger(event.atMs)) continue;
@@ -86,7 +67,7 @@ export function learnBeerRules(input: readonly BeerEvent[], offsetMinutes: numbe
       });
       if (trigger === "tv_on") result.tvOn += samples.length;
       result[count] += samples.filter(sample => sample.hit).length;
-      const context = bestContext(samples, offsetMinutes);
+      const context = seenContext(samples);
       if (context) result.rules.push({ home, user, device, action, trigger, ...context });
     }
   }

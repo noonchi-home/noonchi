@@ -272,7 +272,7 @@ export class GoalWatch {
   }
 
   /** 목표가 아직 맞는지 보고, 사람이 떠났으면 fired로 바꾼다. 맞지 않으면 버리고 지금 길(PAM 판단 → 계획 모드)로 돌아간다:
-   *  지금 행동 목록에 없음(mode, 코치 모드) → 충전 자리 복귀 중(dock) → 다른 계획이 실제로 시작함(replaced) → 세운 지 armMs(expired).
+   *  충전 자리 복귀 중(dock) → 다른 계획이 실제로 시작함(replaced) → 세운 지 armMs(expired).
    *  대상이 사라져도 그 면에 같은 종류 물건이 있으면 그 물건으로 이어 간다(objectOf, 같은 컵을 VLM이 두 id로 잡았다).
    *  - 사람이 보이는 동안: 다른 등장이면 back, 대상이 이어진 물건 없이 사라지거나 치워지면 moved.
    *  - 사람이 떠남: 대상이 없으면 took(들고 나감). 손에 있음으로 남아 있으면 떠난 때부터 fireWaitMs 기다린 뒤 took. 그대로 있으면 떠난 때를 실어 fired로 바꾸고
@@ -283,7 +283,6 @@ export class GoalWatch {
     const now = this.o.now();
     const p = world.person;
     const v = g.view;
-    if (!(this.o.tasks?.() ?? TASK_NAMES).includes(v.action)) return this.drop("mode");
     if (this.o.docking()) return this.drop("dock");
     // 다른 계획이 실제로 시작했을 때만(running·verifying) 버린다. 계획만 되어 기다리거나 막힌 계획·만드는 중인 계획은 목표가 그대로 맡는다(start.ts begin)
     const run = this.o.openState();

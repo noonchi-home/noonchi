@@ -10,9 +10,9 @@ describe("반성 뒤 검사(후보 FSM)", () => {
     proposed.states[0]!.next.push({ to: "away", on: "사용자가 외출하러 나간다.", action: "컵 치우기" });
     expect(learnedEdges(CUP_FSM_MEMORY, proposed)).toEqual([{ from: "drinking", to: "away", on: "사용자가 외출하러 나간다.", when: null, action: "컵 치우기" }]);
   });
-  it("배우는 행동이 아닌 후보(코치·물 채우기)는 빼고 기록하고, 컵 치우기·에어컨 켜기 후보는 남긴다", () => {
+  it("배우는 행동이 아닌 후보(물 채우기·정하지 않은 행동)는 빼고 기록하고, 컵 치우기·에어컨 켜기 후보는 남긴다", () => {
     const c = candidateFsmOf(CUP_FSM_MEMORY);
-    c.states.find((s) => s.id === "cooking")!.rules.push({ to: "cooking", action: "라면 끓이기 알려 주기", candidates: [{ on: "라면 얘기를 한다." }] });
+    c.states.find((s) => s.id === "cooking")!.rules.push({ to: "cooking", action: "세탁물 건조기로 옮기기", candidates: [{ on: "세탁이 끝난다." }] });
     c.states.find((s) => s.id === "drinking")!.rules.push(
       { to: "drinking", action: "컵에 물 채워 주기", candidates: [{ on: "사용자가 물을 다 마신다." }] },
       { to: "*", action: "컵 치우기", candidates: [{ on: "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다." }] },
@@ -21,7 +21,7 @@ describe("반성 뒤 검사(후보 FSM)", () => {
     const out = settingsGuard(c);
     expect(out.candidates.states.flatMap((s) => s.rules.map((r) => r.action))).toEqual(["컵 치우기", "에어컨 켜기"]);
     expect(out.notes).toEqual(expect.arrayContaining([
-      expect.objectContaining({ from: "cooking", on: "라면 얘기를 한다.", kept: false, reason: "coach" }),
+      expect.objectContaining({ from: "cooking", on: "세탁이 끝난다.", kept: false, reason: "settings" }),
       expect.objectContaining({ from: "drinking", on: "사용자가 물을 다 마신다.", kept: false, reason: "settings" }),
     ]));
   });

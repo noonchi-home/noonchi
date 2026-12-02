@@ -8,9 +8,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { sayLine } from "../../src/act/say.js";
 import { captionOf } from "../../src/act/index.js";
-import { modeNow } from "../../src/act/mode.js";
 import { planIdOf } from "../../src/act/tasks.js";
-import { assemblePlan, type DraftStep } from "../../src/agent/planShape.js";
 import type { FloorPlan } from "../../src/layout/floor.js";
 import { habitView } from "../../src/brain/habit.js";
 import type { PendingGoal } from "../../src/contract/goal.js";
@@ -48,7 +46,6 @@ const FRAME = { width: 405, height: 228 };
 const EYE_HEIGHT_M = 1.1;
 const OBSERVATION = "식탁 위에 컵이 있고 사람이 자리를 비웠어요.";
 const ACTION = "컵 치우기";
-const RAMEN = "라면 끓이기 알려 주기";
 const OUT = fileURLToPath(new URL("../../ui/src/dashboard/fake-run.json", import.meta.url));
 /** Agent Trace 줄 epoch: 순간마다 hello가 이 epoch를 알리고 그 순간 Trace 줄 묶음이 뒤따른다(대시보드는 epoch가 같은 줄만 받는다). */
 const TRACE_EPOCH = "fake-run";
@@ -115,48 +112,7 @@ function along(path: XZ[], t: number): { at: XZ; yaw: number } {
   throw new Error("경로가 비었어요");
 }
 
-/** 코치 행동 중 한 순간(대시보드 ?debug=steps&mode=coach): 라면 끓이기 알려 주기 계획의 2단계(냄비 꺼내기)와 그 판단·규칙 줄·말, 서버 지금 모드 코치. */
-function coachMoment(fp: FloorPlan, world: WorldView, way: WalkWay): Moment {
-  const at = T0 + 2 * STEP_MS;
-  const byType = (t: string) => [...fp.objects.values()].find((o) => o.type === t)!;
-  const cabinet = byType("kitchen_cabinet");
-  const cooktop = byType("induction_counter");
-  const draft: DraftStep[] = [
-    { kind: "move", label: "수납장으로 가기", target: { objectId: cabinet.id, ...(cabinet.room ? { room: cabinet.room } : {}) }, to: cabinet.position },
-    { kind: "act", label: "냄비 꺼내기", target: { objectId: cabinet.id } },
-    { kind: "move", label: "인덕션으로 가기", target: { objectId: cooktop.id, ...(cooktop.room ? { room: cooktop.room } : {}) }, to: cooktop.position },
-    { kind: "act", label: "냄비 올리기", target: { objectId: cooktop.id } },
-  ];
-  const walk = { ...fp, robot: { ...fp.robot, reachable: fp.rooms.map((r) => r.id) } };
-  const planned = assemblePlan(walk, { id: planIdOf("pam-7"), goal: RAMEN, judgment: "사용자가 라면 끓이는 법을 물었어요.", source: "brain", dryRun: true, nowIso: iso(at) }, draft, way);
-  const plan: PlanView = { ...planned, revision: 2, status: "running", steps: planned.steps.map((s, i) => ({ ...s, status: i === 0 ? "done" : i === 1 ? "active" : "pending" })) };
-  const decision: Extract<BrainLog, { type: "decision" }> = {
-    type: "decision", at_ms: at, id: "pam-7", seq: 7, text_sent: "사람이 말함: 「들은 말 있음」", status: "valid",
-    prediction: { observation: "사용자가 요리 방법을 물음", reasoning: "방법을 물어서 단계마다 알려 준다", task_index: 0 },
-    action: RAMEN, fsm: fsmStep(CUP_FSM_MEMORY, { observation: "o", reasoning: "r", task_index: 0, state: "cooking", from: "cooking", next_index: 0 }), assist: "coach", memory_version: 1,
-    world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 },
-  };
-  const command = (step: number, text: string): PlannedCommand => ({ type: "command", id: plan.id, step: plan.steps[step]!.id, text, vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true });
-  const say = (p: PlanView, c: PlannedCommand | null) => sayLine({ plan: p, command: c, world, nowMs: at });
-  const eyeAt = along(plan.path.slice(0, plan.legs[0]!.end + 1), 1);
-  return {
-    index: 0, eye: "sink",
-    messages: [
-      { type: "plan", plan },
-      { type: "eye", eye: { position: eyeAt.at, height_m: EYE_HEIGHT_M, yaw_deg: eyeAt.yaw, pitch_deg: -10, tracking: "ok", at: iso(at) } },
-      { type: "brain", event: decision },
-      { type: "thought", messages: decisionLines(decision).map((text, i) => ({ id: `pam-7@${at}:${i}`, text, at_ms: at, decision: "pam-7" })) },
-      { type: "seen", at_ms: at, frame_id: "fake-coach", captured_at_ms: at, frame: FRAME, shapes: [] },
-      { type: "say", text: say({ ...plan, status: "planned" }, null) },
-      { type: "say", text: say(plan, command(0, "수납장으로 가 주세요")) },
-      { type: "say", text: say(plan, command(1, "냄비를 꺼내 주세요")) },
-      { type: "mode", mode: modeNow({ coaching: true, plan }) },
-      { type: "habit", habit: habitView(LEARNED_FSM_MEMORY, 1) },
-    ],
-  };
-}
-
-function build(): { moments: Moment[]; coach: Moment } {
+function build(): { moments: Moment[] } {
   const home = resolveHome(DEFAULT_TWIN_DIR, HOME);
   const scene = loadScene(home)!;
   const catalog = loadCatalog(home.catalogDir);
@@ -223,7 +179,7 @@ function build(): { moments: Moment[]; coach: Moment } {
       // 지켜보기는 마시는 중 화살표 없음, 계획 순간은 배운 뒤 기억의 마시는 중 → 떠남(컵 치우기, learned)
       action: n === 0 ? null : ACTION,
       fsm: fsmStep(LEARNED_FSM_MEMORY, n === 0 ? { observation: "o", reasoning: "r", task_index: -1, state: "drinking", from: null, next_index: -1 } : { observation: "o", reasoning: "r", task_index: 0, state: "away", from: "drinking", next_index: 0 }),
-      assist: modeNow({ coaching: false, action: n === 0 ? null : ACTION }), memory_version: 1,
+      memory_version: 1,
       world: { objects: [{ id: cup.id, cls: cup.cls, status: cup.status, surface: cup.surface, surface_label: cup.surface_label, error_m: null, facts: {} }], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
     };
     const shapes = cupShapes(eye, score);
@@ -252,8 +208,6 @@ function build(): { moments: Moment[]; coach: Moment } {
       seen,
       { type: "phone_command", text: captionOf(command) },
       { type: "say", text: sayLine({ plan: open, command, world, nowMs: now }) },
-      // 서버가 정한 지금 행동 모드(src/act/mode.ts): 컵 치우기는 눈치 모드
-      { type: "mode", mode: modeNow({ coaching: false, action: decision.action }) },
       { type: "world", world: n === 0 ? drinking : left },
       habit,
       // 지켜보기: 세운 목표와 그 줄(메시지 상자), 계획 순간: 떠난 뒤 판단이 같은 행동을 골라 씀
@@ -272,9 +226,8 @@ function build(): { moments: Moment[]; coach: Moment } {
   return {
     // hello(Trace epoch)는 자료를 처음부터 시작하므로 맨 앞에 둔다
     moments: moments.map((m, n) => (n === 0 ? m : { ...m, messages: [m.messages[0]!, watched, ...m.messages.slice(1).filter((x) => x.type !== "say"), decided, ...said.slice(1, n + 1)] })),
-    coach: coachMoment(fp, world, way),
   };
 }
 
 writeFileSync(OUT, `${JSON.stringify(build(), null, 2)}\n`);
-console.log(`가짜 단계 ${MOMENTS.length}개와 코치 순간을 적었어요: ${OUT}`);
+console.log(`가짜 단계 ${MOMENTS.length}개를 적었어요: ${OUT}`);

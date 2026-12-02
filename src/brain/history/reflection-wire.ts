@@ -18,8 +18,8 @@ export function publicReflection(e: Reflection): Reflection {
     ...(e.active ? { active: e.active.map(edge) } : {}),
     ...(e.dropped ? { dropped: e.dropped.map(({ from, to, action, kept, reason, seen, fired }) => ({ from, to, action, kept, reason,
       ...(seen !== undefined ? { seen } : {}), ...(fired !== undefined ? { fired } : {}) })) } : {}),
-    // 칸을 골라 싣는다: 모델 글(on·when)과 예전 기록(2026-12-02 전)에 남은 검정 칸은 나가지 않는다
-    ...(e.checks ? { checks: e.checks.map(({ state, action, n, k, unknown, rate, passed, to, moments }) =>
-      ({ state, action, n, k, unknown, rate, passed, ...(to !== undefined ? { to } : {}), ...(moments ? { moments } : {}) })) } : {}),
+    // 칸을 골라 싣는다: 모델 글(on·when)과 예전 기록에 남은 검사 숫자 칸(n·k·비율·통과·검정)은 나가지 않는다
+    ...(e.checks ? { checks: e.checks.map(({ state, action, to, moments }) =>
+      ({ state, action, ...(to !== undefined ? { to } : {}), ...(moments ? { moments } : {}) })) } : {}),
   };
 }

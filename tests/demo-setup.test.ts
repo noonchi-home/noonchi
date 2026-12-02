@@ -109,7 +109,7 @@ async function fakeServer(home = "mokryeon_180b"): Promise<Fake> {
 const runs = (f: Fake) => f.calls.filter((c) => c === "POST /api/reflection/run");
 
 describe("시연 폴더(day1·week)", () => {
-  it("day1이 설정·승인·수업 기록·시작 위치·빈 기록 DB 다섯 파일을 쓴다", async () => {
+  it("day1이 설정·승인·시작 위치·빈 기록 DB 네 파일을 쓴다", async () => {
     const dir = join(tmp(), "day1");
     await run(["day1", "--dir", dir]);
     const home = join(dir, "homes", "mokryeon_180b");
@@ -117,10 +117,6 @@ describe("시연 폴더(day1·week)", () => {
     const approvals = JSON.parse(readFileSync(join(home, "approvals.json"), "utf8")) as Record<string, unknown>;
     expect(JSON.stringify(approvals)).toContain("task:컵 치우기");
     for (const name of DEMO_APPROVALS) expect(JSON.stringify(approvals), name).toContain(`task:${name}`);
-    const lessons = JSON.parse(readFileSync(join(home, "lessons.json"), "utf8")) as { lessons: Record<string, { runs: number; steps: { label: string; alone: number }[] }> };
-    const ramen = lessons.lessons["라면 끓이기 알려 주기"]!;
-    expect(ramen.runs).toBe(2);
-    expect(ramen.steps.filter((s) => s.alone === 2).map((s) => s.label)).toEqual(["수납장으로 가기", "냄비 꺼내기", "싱크대로 가기", "인덕션으로 가기"]);
     const start = JSON.parse(readFileSync(join(home, "phone-start.json"), "utf8")) as { version: number; start: { position: number[]; yawDeg: number } };
     expect(start.version).toBe(1);
     const pose = startFor(loadScene(resolveHome("twin", "mokryeon_180b"))!, DEMO_STARTS.cup.target, DEMO_STARTS.cup.distanceM);

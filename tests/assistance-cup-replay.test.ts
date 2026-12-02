@@ -112,7 +112,7 @@ async function decision(replay: Replay, id: string, action: string) {
   expect(check.ok).toBe(true);
   await replay.publish("phone", "/phone/link", { ready: true });
   await replay.publish("brain", "/brain/decision", { decision: d, rev: replay.output("/world/state").at(-1)!.body.rev,
-    check, at_ms: atMs, assist: "noonchi" });
+    check, at_ms: atMs });
   await photo(replay, "after-decision");
   await replay.advance(replay.clock.now() + 250);
   expect(replay.phoneCommands().at(-1), JSON.stringify({

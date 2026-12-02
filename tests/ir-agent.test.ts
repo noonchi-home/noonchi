@@ -18,7 +18,6 @@ import { ApprovalStore } from "../src/agent/approval.js";
 import { AGENT_TOOLS, Agent, Policy, deviceViews, localBackend, runTool } from "../src/agent/index.js";
 import type { LlmProvider } from "../src/agent/agent.js";
 import { TASK_NAMES } from "../src/act/tasks.js";
-import { pamTasks } from "../src/manage/index.js";
 import { PLANNER_PROMPT, planInput } from "../src/agent/planInput.js";
 import { smallFloor } from "./helpers/floor.js";
 import { planCalls, planContext, startFakePlanner, testPlanner, type FakePlanner } from "./helpers/planner.js";
@@ -173,7 +172,6 @@ async function askAgent(hub: SignalHub) {
 
 it("리모컨 단추 누르기는 말 부탁으로만 받는다: PAM 목록에 없고, 말 요청 에이전트는 press_remote 없이 이 할 일로 넘기며, 리모컨이 없는 집은 받지 않는다", async () => {
   expect(TASK_NAMES).not.toContain(REMOTE_TASK);
-  expect([...pamTasks("noonchi", true), ...pamTasks("coach", true)]).not.toContain(REMOTE_TASK);
   const withRemote = await askAgent(setup(true).hub);
   expect(withRemote.tools).toContain("request_task");
   expect(withRemote.tools).not.toContain("press_remote");

@@ -19,7 +19,7 @@ import { toolOutputs, turnOf } from "./helpers/llm.js";
 import { isObserving } from "./helpers/observer.js";
 import { startFakePamLlm, type FakePamLlm, type PredictView, pamLlmEnv } from "./helpers/pam.js";
 import { scenarioEdge } from "../src/act/tasks.js";
-import { planCalls, plannerRespond, ramenScripts, type PlanScript } from "./helpers/planner.js";
+import { SCENARIO2_SCRIPTS, planCalls, plannerRespond, type PlanScript } from "./helpers/planner.js";
 import { heardAtOf, openPhone, openWebSocket } from "./helpers/ws.js";
 
 type Msg = Record<string, any>;
@@ -42,7 +42,7 @@ const PERSON = det("person", 0.9, [40, 40, 120, 280]);
 
 /** 말 부탁 서버: 사람은 personState(VLM 사실)로 보이고, PAM은 늘 화살표 없음, 말 요청 에이전트는 첫 차례에 agentCalls를 부르고 다음 차례에 짧게 답한다. */
 async function speechSetup(o: { personState?: string; agentCalls: { name: string; args: Record<string, unknown> }[]; home?: string; scripts?: Record<string, PlanScript>; runtimeDir?: string; predict?: (v: PredictView) => Record<string, unknown> }) {
-  const planning = plannerRespond(o.scripts ?? ramenScripts(2));
+  const planning = plannerRespond(o.scripts ?? SCENARIO2_SCRIPTS);
   const facts: Record<string, string[]> = { person: ["standing", o.personState ?? "watching_tv"] };
   const dets: Detection[] = [PERSON];
   fake = await startFakeOpenAI({
@@ -88,7 +88,6 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
   const history = async (kinds: string) => ((await (await fetchRetry(`${srv!.url}/api/history?limit=5000&kinds=${kinds}`)).json()) as { ok: boolean; rows: HistoryRow[] }).rows;
   const plans = () => dash.filter((m) => m.type === "plan" && m.plan).map((m) => m.plan as PlanView);
   const decisions = () => dash.filter((m) => m.type === "brain" && m.event.type === "decision").map((m) => m.event as Msg);
-  const mode = () => dash.filter((m) => m.type === "mode").at(-1)?.mode as string | undefined;
   const agentBodies = () => fake!.requests.filter((r) => r.method === "POST" && r.path.endsWith("/responses") && !isObserving(r.body) && !planning(r.body)).map((r) => r.body);
   const toolResults = () => agentBodies().flatMap((b) => toolOutputs(b));
   // 사람이 보이고 판단이 한 번 돈 뒤에 말한다
@@ -99,17 +98,16 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
     ws.send(JSON.stringify({ type: "say", text, at: heardAtOf(phone) }));
     await until(() => phone.filter((m) => m.type === "reply").length > before && agentBodies().length >= 2);
   };
-  return { say, until, plans, decisions, mode, history, toolResults, dash };
+  return { say, until, plans, decisions, history, toolResults, dash };
 }
 
 describe("말 부탁 → 계획 모드 → 실행", () => {
-  it("기억에 그 행동 화살표가 없는 상태(TV 보는 중)에서 「라면 끓이는 법 알려 줘」는 말 요청 에이전트의 request_task로 계획 모드에 가고 코치 계획이 시작된다(PAM은 화살표 없음)", async () => {
-    const s = await speechSetup({ personState: "watching_tv", agentCalls: [{ name: "request_task", args: { task: "라면 끓이기 알려 주기" } }] });
-    await s.say("라면 끓이는 법 알려 줘");
-    await s.until(() => s.plans().some((p) => p.goal === "라면 끓이기 알려 주기" && p.status === "running"));
-    expect(s.decisions().filter((d) => d.source === "speech").at(-1)).toMatchObject({ source: "speech", action: "라면 끓이기 알려 주기" });
+  it("기억에 그 행동 화살표가 없는 상태(TV 보는 중)에서 「이리 와 줘」는 말 요청 에이전트의 request_task로 계획 모드에 가고 부름에 응하기 계획이 시작된다(PAM은 화살표 없음)", async () => {
+    const s = await speechSetup({ personState: "watching_tv", agentCalls: [{ name: "request_task", args: { task: "부름에 응하기" } }] });
+    await s.say("이리 와 줘");
+    await s.until(() => s.plans().some((p) => p.goal === "부름에 응하기" && p.status === "running"));
+    expect(s.decisions().filter((d) => d.source === "speech").at(-1)).toMatchObject({ source: "speech", action: "부름에 응하기" });
     expect(s.decisions().filter((d) => d.source !== "speech").every((d) => d.action === null)).toBe(true);
-    expect(s.mode()).toBe("coach");
   }, 60_000);
 
   it("시험 모드에서 「TV 소리 키워 줘」 리모컨 계획은 신호를 보내지 않으므로 Agent Trace 가전 도구 줄이 확인하지 못함으로 닫힌다", async () => {

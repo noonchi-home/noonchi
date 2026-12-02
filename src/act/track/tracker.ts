@@ -1,19 +1,11 @@
 // 실행 추적: 판단 → 계획(에이전트 계획 모드) → 실행 중 → 완료 또는 실패. 단계마다 execution 기록을 낸다(plan_id는 plan:<판단 id>).
 // 판단 하나마다 한 번만 정한다: 늦은 답·판단 실패·대기·진행 중(또는 계획을 만드는 중)인 행동과 같은 행동은 기록만 하고, 계획 전 검사(LLM 없음)를
 // 통과하면 에이전트를 계획 모드로 한 번 부른다(planner). 같은 행동은 planGapMs 안에 다시 부르지 않는다(「가까이 본 뒤 다시 판단」으로 닫은 계획은 세지 않는다). 주기 tick은 에이전트를 부르지 않는다.
-// 손으로 켜는 위험 가전(코치 계획의 do 단계, AgentStep.hand가 위험 목록 가전을 켬): 그 단계가 되면 명령보다 먼저 안전 문구와 함께 묻는다(승인·거절, 단계 id :hand).
+// 손으로 켜는 위험 가전(do 단계, AgentStep.hand가 위험 목록 가전을 켬): 그 단계가 되면 명령보다 먼저 안전 문구와 함께 묻는다(승인·거절, 단계 id :hand).
 // 승인 뒤에만 켜라는 명령을 보내고, 거절이면 취소로 닫는다. 답은 기억하지 않는다(다음 판에도 또 묻는다). 묻는 동안은 「완료」·말·비전으로 넘어가지 않는다.
-// 다시 알리기(tell)는 모델이 쓴 글이라, 위험 가전 이름이 나오거나 지금 단계가 위험 가전 단계(대상이 위험 가전이거나 hand_device가 붙음)면 보내지 않는다(기본 거부).
-// 코치 행동(TaskSpec.coach) 계획이 열려 있거나 만드는 중이면 coaching()이 참이다: 그동안 판단 호출(PAM)을 쉰다.
 // 폰 판본(phoneReady, src/phone/server.ts): 판본이 맞는 실제 폰이 없으면 폰이 필요한 계획(needsPhone)만 시작을 미루고(실행 기록 EXEC_TEXT.phoneOld, 한 번),
 // 맞는 폰이 붙으면 시작한다. 계획 도중 폰에 물어야 할 때(승인·시간 초과 질문) 맞는 폰이 없으면 기다리지 않고 실패로 닫는다(EXEC_TEXT.phoneGone).
 // 들은 말(onHeard)은 말할 때 폰에 떠 있던 명령(at)의 답일 때만 받는다: 다른 명령·옛 탭(at 없음)이면 버린다(stale). 「그만」은 at과 상관없다.
-// 다른 행동 알림(코치 계획, 관찰 모드 계기 off_track): 사람 단계가 진행 중인데 의미 있는 변화(사람 방·가전 상태·가전 설비 상태)가 왔고 그 단계가 넘어가지 않았거나,
-// 이동이 아닌 단계에서 폰이 그 단계 자리를 떠나 다른 평면도 자리 가까이로 갔으면 strayed를 부른다(결정론). 단계마다 strayMax번(받은 것만), strayGapMs에 한 번.
-// 무엇이 틀렸는지와 할 말은 관찰 모드(LLM)가 정한다. tell: 지금 명령 글을 그 한 줄로 바꿔 읽고 tellHoldMs 뒤 원래 명령으로 되돌린다(읽지 않음).
-// 수업 기록(코치 계획, src/act/lessons.ts): 사람 단계가 끝날 때마다 도움(다시 읽기·다시 알리기·가까이 비춰 달라는 부탁·조용한 단계 힌트·시간 초과 질문) 없이
-// 끝냈는지 모으고, 계획이 완료로 끝날 때만 기록한다. 지난 기록에서 이어서 QUIET_AFTER번 혼자 해낸 단계는 명령을 소리로 읽지 않고 글만 띄운다(조용한 단계).
-// QUIET_HINT_MS 안에 안 끝나면 한 번 읽고 그 단계는 혼자 해낸 것으로 세지 않는다. 손으로 켜는 위험 가전 단계는 늘 묻고 읽는다.
 // 계획은 어떤 것이든 같은 방법으로 돌린다(src/agent/planTools.ts AgentStep):
 // - 사람 단계(go·pick·place·do): 실제 폰(에이전트의 손, src/contract/phone.ts)에 사람에게 하는 명령 하나와 「완료」를 보내고(소리로도 읽음),
 //   끝나는 조건(World State 낱말 조건, ConditionWatch)이 참이거나 「완료」면 다음 단계로. repeatMs마다 명령을 다시 읽는다.
@@ -44,7 +36,7 @@
 // 계획 전·실행 전 검사·계획 입력·제출 검사와 대상 고르기가 이미 치운 것으로 본다. 다시 집거나(손에 있음 확인됨) 그 영역 밖(다른 면, 싱크볼이면 싱크볼 밖)에서 보이면 지운다.
 // 파일 나눔(src/act/track/): tracker.ts 겉 클래스·공개 메서드·tick, core.ts 안쪽 공유 객체 TrackCore(상태·기록·실제 폰 길)와 Run, start.ts 판단 받기·계획 시작,
 // steps.ts 단계 진행·치운 물건, approval.ts 승인 질문, answers.ts 폰 명령 줄·답·말·보내기,
-// coach.ts 다시 알리기·다른 행동·조용한 단계, contents.ts 내용물 보류(실행 전 검사가 컵 안을 몰라 막은 계획: 잘라 보기 → 사진 기다리기 → 가까이 가서 위에서 보기, 사용자에게 묻지 않음),
+// contents.ts 내용물 보류(실행 전 검사가 컵 안을 몰라 막은 계획: 잘라 보기 → 사진 기다리기 → 가까이 가서 위에서 보기, 사용자에게 묻지 않음),
 // find.ts 찾기(대상이 안 보여 검사가 막은 판단·계획: 마지막으로 본 자리로 가기 → 비추기 → 다시 가까이 보기, 사용자에게 묻지 않음), phone-line.ts 사람 단계 명령 줄 규칙.
 // 다른 도메인은 src/act/index.ts로 가져온다.
 import type { BrainLog, ExecState, DecisionRecord } from "../../contract/events.js";
@@ -52,20 +44,18 @@ import type { RobotFacts } from "../../machines/index.js";
 import { RobotMachine } from "../robot/machine.js";
 import type { HeardAt, PlannedCommandMessage } from "../../contract/phone.js";
 import type { PlanView, XZ } from "../../contract/plan.js";
-import type { WorldChange, WorldView } from "../../contract/world.js";
+import type { WorldView } from "../../contract/world.js";
 import type { FloorPlan, PlaceNames } from "../../layout/index.js";
 import type { PlanHub } from "../hub.js";
-import { EXEC_TEXT, type TellMode } from "../labels.js";
+import { EXEC_TEXT } from "../labels.js";
 import type { Stall } from "../robot/steps.js";
 import { HUMAN_KINDS, type AgentPlan, type ApprovalBook, type PlanAhead, type PlanResult, type ToolResult } from "../../agent/index.js";
 import type { PlaneSurface } from "../../world/index.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { CheckResult } from "../check.js";
-import { QUIET_HINT_MS, type LessonBook } from "../lessons.js";
 import type { ActionChoice } from "../prompts.js";
-import { taskOf, type Placed } from "../tasks.js";
+import type { Placed } from "../tasks.js";
 import { Answers, type HeardResult } from "./answers.js";
-import type { Stray } from "../robot/coach.js";
 import type { ContentsLook } from "../robot/contents.js";
 import { OPEN, TrackCore, type TrackConfig } from "./core.js";
 import { AdaptiveExecution } from "./adaptive.js";
@@ -78,7 +68,6 @@ import type { DirectiveResult, ManagerDirective } from "../../contract/machines.
 export { DONE_NOTICE_MS } from "../robot/phone-line.js";
 
 export type { HeardResult } from "./answers.js";
-export type { Stray } from "../robot/coach.js";
 export type { ContentsLook } from "../robot/contents.js";
 export type { Stall } from "../robot/steps.js";
 
@@ -152,14 +141,6 @@ export interface TrackerOptions {
   askMs?: number;
   /** 같은 행동의 계획을 다시 만들기 전 기다리는 시간(ms). */
   planGapMs?: number;
-  /** 수업 기록(코치 계획의 잘한 단계 말 줄이기). 없으면 기록하지 않고 모든 명령을 읽는다. */
-  lessons?: LessonBook;
-  /** 다른 행동 알림을 이보다 자주(ms) 부르지 않는다. */
-  strayGapMs?: number;
-  /** 단계마다 다른 행동 알림 상한(받은 것만). */
-  strayMax?: number;
-  /** tell로 바꾼 명령 글을 이만큼(ms) 뒤 원래 명령으로 되돌린다. */
-  tellHoldMs?: number;
   /** 실행 전 검사의 낡음 기준(ms, STALE_MS). 실행 전 찾기가 찾았다고 보는 신선도다. 없으면 3초. */
   staleMs?: number;
   /** 집기·놓기 단계가 이만큼(ms) 안 끝나면 stalled를 부른다(단계 시작 뒤, 받은 부름 뒤). */
@@ -214,7 +195,7 @@ export interface TrackerOptions {
     habit?: GoalPorts["habit"];
     /** 목표의 사람이 떠났다: 판단을 다음 판단 타이머에 바로 부르게 한다(src/brain/decide.ts nudge). */
     nudge?: () => void;
-    /** 이번 판단에 보내는 행동 목록(src/act/tasks.ts tasksFor). 내용물 행동(want)이 있을 때만 계획 밖으로 가까이 가서 본다. 없으면 빈 목록으로 본다. */
+    /** 이번 판단에 보내는 행동 목록(src/act/tasks.ts TASK_NAMES). 내용물 행동(want)이 있을 때만 계획 밖으로 가까이 가서 본다. 없으면 빈 목록으로 본다. */
     tasks?: () => readonly string[];
   };
   goals: {
@@ -235,8 +216,6 @@ export interface TrackerOptions {
     learning?: () => boolean;
   };
   observe: {
-    /** 코치 계획 중 다른 행동을 본 것 같을 때(관찰 모드 계기 off_track, src/act/look.ts). 받았으면 true(그때만 센다). 없으면 부르지 않는다. */
-    strayed?: (s: Stray) => boolean;
     /** 멈춘 집기·놓기 단계 알림(관찰 모드 A, src/act/look.ts). 받았으면 true(그때만 센다). 받은 부름은 끝날 때 s.settle(counted)를 부른다. 없으면 부르지 않는다. */
     stalled?: (s: Stall) => boolean;
     /** 내용물 보류의 가까이 보기(src/act/look.ts contents). 받았으면 true(끝나면 h.done). 없으면 가까이 보지 않고 사진만 기다린다. */
@@ -267,7 +246,7 @@ export interface TrackerOptions {
 /** 기본값: 다시 읽기 30초, 비전 상태 0.5초에 한 번, 검사 3초, 승인 답 2분, 같은 행동 다시 계획 15초, 그대로 두기 기록 60초에 한 번, 멈춘 단계 8초·단계마다 3번.
  *  단계 시간 한도는 계획 단계마다 있다. */
 export const TRACK_DEFAULTS = {
-  repeatMs: 30_000, visionMs: 500, recheckMs: 3000, askMs: 120_000, planGapMs: 15_000, stallMs: 8000, stallMax: 3, strayGapMs: 6000, strayMax: 2, tellHoldMs: 8000,
+  repeatMs: 30_000, visionMs: 500, recheckMs: 3000, askMs: 120_000, planGapMs: 15_000, stallMs: 8000, stallMax: 3,
 } as const;
 
 export class ExecutionTracker {
@@ -279,7 +258,6 @@ export class ExecutionTracker {
       repeatMs: o.repeatMs ?? TRACK_DEFAULTS.repeatMs, visionMs: o.visionMs ?? TRACK_DEFAULTS.visionMs, recheckMs: o.recheckMs ?? TRACK_DEFAULTS.recheckMs,
       askMs: o.askMs ?? TRACK_DEFAULTS.askMs, planGapMs: o.planGapMs ?? TRACK_DEFAULTS.planGapMs,
       stallMs: o.stallMs ?? TRACK_DEFAULTS.stallMs, stallMax: o.stallMax ?? TRACK_DEFAULTS.stallMax,
-      strayGapMs: o.strayGapMs ?? TRACK_DEFAULTS.strayGapMs, strayMax: o.strayMax ?? TRACK_DEFAULTS.strayMax, tellHoldMs: o.tellHoldMs ?? TRACK_DEFAULTS.tellHoldMs,
     };
     const core = new TrackCore(o, clock, cfg);
     core.adaptive = new AdaptiveExecution(core);
@@ -387,48 +365,23 @@ export class ExecutionTracker {
     return this.core.answers.onHeard(text, at);
   }
 
-  /** World State가 바뀌었다: 치운 물건을 다시 보고, 지금 단계가 됐는지 바로 본다. changes(그 변화 줄)를 주면 코치 계획의 다른 행동 계기도 본다:
-   *  사람 방·가전·가전 설비 변화가 왔는데 지금 단계가 넘어가지 않았으면 strayed를 부른다. */
-  onWorld(changes: readonly WorldChange[] = []): void {
+  /** World State가 바뀌었다: 치운 물건을 다시 보고, 지금 단계가 됐는지 바로 본다. */
+  onWorld(): void {
     const core = this.core;
     if (!core.stopped) core.adaptive.handoffTick();
     core.steps.placed();
-    core.coach.see(changes);
     // 미리 세운 목표: 사람이 떠남(사람 사라짐 변화)을 그 자리에서 본다(판단을 바로 부르게 한다, goal.ts)
     if (!core.stopped) this.changedGoal();
     const r = core.run;
     if (core.stopped || r?.state !== "running") return;
     if (r.pendingStep !== undefined) return core.steps.activate(r, r.pendingStep);
     if (core.adaptive.gate(r, r.at)) return;
-    const gen = r.gen;
-    if (core.steps.look(r) || r.gen !== gen) return;
-    core.coach.strayOn(r, changes);
-  }
-
-  /** 코치 계획의 지금 사람 단계(들은 말 돕기, src/act/look.ts heard). 질문 중·사람 단계가 아님·코치가 아닌 계획·닫힌 계획이면 null. */
-  coachStep(): Omit<Stray, "changes"> | null {
-    return this.core.coach.coachStep();
-  }
-
-  /** 관찰 모드의 다시 알리기(tell_person, coach.ts tell). 보낸 글, 못 보냈으면 null. */
-  tell(planId: string, stepId: string, mode: TellMode): string | null {
-    return this.core.coach.tell(planId, stepId, mode);
-  }
-
-  /** 마지막으로 다시 알린(tell) 시각(Date.now 시계). 없으면 null. */
-  toldAt(): number | null {
-    return this.core.coach.toldAt();
+    core.steps.look(r);
   }
 
   /** 놓기 단계를 끝낸 물건(이미 치운 것, steps.ts placed). 계획 전·실행 전 검사와 대상 고르기가 이미 치운 것을 아는 근거로만 쓴다. */
   placed(): Placed {
     return this.core.steps.placed();
-  }
-
-
-  /** 지금 조용히 띄운 단계 이름(소리로 읽지 않고 지켜보는 중, 대시보드 말풍선 카드). 아니면 null. */
-  quietStep(): string | null {
-    return this.core.coach.quietStep();
   }
 
   /** 타이머(250ms)가 부른다: 검사 다시 보기, 지금 단계 보기, 멈춘 단계 알림, 다시 읽기, 시간 초과. 에이전트는 부르지 않는다. */
@@ -465,20 +418,6 @@ export class ExecutionTracker {
     const step = core.stepOf(r);
     if (!step) return;
     if (now > r.deadline) return steps.timeout(r, step);
-    // tell로 바꾼 글은 tellHoldMs 뒤 원래 명령으로 되돌린다(읽지 않는다)
-    if (r.told && now >= r.told.until && r.sent) {
-      r.sent = { ...r.sent, text: r.told.text, speak: false };
-      r.told = null;
-      core.robot.commands.show(r.sent);
-    }
-    core.coach.strayNear(r, step);
-    // 조용한 단계가 QUIET_HINT_MS 안에 안 끝나면 한 번 읽는다(그 단계는 혼자 해낸 것으로 세지 않는다)
-    if (r.quietOn && r.sent && now - r.stepAt >= QUIET_HINT_MS) {
-      r.quietOn = false;
-      r.helped = true;
-      r.spokeAt = now;
-      core.robot.commands.show({ ...r.sent, speak: true });
-    }
     steps.stall(r, step, now);
     if (HUMAN_KINDS.includes(step.kind) || step.kind === "ask") steps.repeat(r, now);
   }
@@ -530,14 +469,6 @@ export class ExecutionTracker {
   /** 행동 중 기다리기·기기 단계인가: 그동안 판단(PAM)을 멈추고 다른 행동으로 바꾸지 않는다(src/brain/decide.ts hold). */
   waiting(): boolean {
     return this.core.waiting();
-  }
-
-  /** 코치 행동(TaskSpec.coach) 계획이 열려 있거나 만드는 중인가: 그동안 판단 호출(PAM)을 쉰다(src/server/home/act.ts hold). */
-  coaching(): boolean {
-    const core = this.core;
-    if (core.stopped) return false;
-    const open = core.open();
-    return taskOf(open?.plan.task ?? null)?.coach === true || taskOf(core.planning?.decision.action ?? null)?.coach === true;
   }
 
   /** 만들던 계획이 끝날 때까지 기다린다(시험용). */

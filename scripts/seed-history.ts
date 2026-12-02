@@ -7,8 +7,8 @@
 //   npx tsx scripts/seed-history.ts [--home mokryeon_180b] [--end YYYY-MM-DD] [--days 7]
 //   npx tsx scripts/seed-history.ts --clear
 // 서버는 판단·요청마다 기록 DB를 읽으므로 다시 켜지 않아도 된다. 오늘 판단이 이미 기억 판본을 정했으면 합성 기억은 다음 날부터 쓴다.
-// 이야기(2026-11-18 확정): 날마다 아침 커피 뒤 한 번 컵을 두고 떠나고, 1·2일째는 묻고(답 「치워 주세요」 → 컵 치우기), 둘째 밤 채택 검사를 지나 3일째부터 바로 치운다.
-// 말없이 에어컨: 1일째 「아 덥다」는 클로이드가 켜고, 2·3일째 사람이 말없이 켜고, 셋째 밤 통과해 4일째부터 TV를 보기 시작하면 클로이드가 켠다.
+// 이야기(2026-11-18 확정): 날마다 아침 커피 뒤 한 번 컵을 두고 떠나고, 1·2일째는 묻고(답 「치워 주세요」 → 컵 치우기), 둘째 밤 반성이 컵 치우기 후보를 내 3일째부터 바로 치운다.
+// 말없이 에어컨: 1일째 「아 덥다」는 클로이드가 켜고, 2·3일째 사람이 말없이 켜고, 셋째 밤 반성이 후보를 내 4일째부터 TV를 보기 시작하면 클로이드가 켠다(채택 검사 없음).
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import dotenv from "dotenv";
@@ -19,7 +19,7 @@ import { PlanDraft, type PlanResult } from "../src/agent/planTools.js";
 import { ExecutionTracker } from "../src/act/track/tracker.js";
 import { memoryApprovals } from "../src/agent/approval.js";
 import { ANY_STATE, CUP_FSM_MEMORY, CUP_TASKS, fsmStep, isoWithOffset, validateMemory, type FsmMemory } from "../src/brain/decision.js";
-import { adoptKey, adoptedFsm, checkCandidate, type CheckDay } from "../src/brain/pam/adopt.js";
+import { adoptedFsm, type CheckDay } from "../src/brain/pam/adopt.js";
 import type { BrainLog, DecisionRecord } from "../src/contract/events.js";
 import type { CandidateFsm } from "../src/contract/pam.js";
 import type { PlanView, XZ } from "../src/contract/plan.js";
@@ -449,7 +449,7 @@ export const LEAVE_ON = CUP_FSM_MEMORY.states.find((s) => s.id === "drinking")!.
 export const TV_START_ON = CUP_FSM_MEMORY.states.find((s) => s.id === "away")!.next.find((e) => e.to === "watching_tv")!.on;
 /** 합성 반성이 내는 후보 FSM: seed 모양에 마시는 중 → * 컵 치우기 후보 하나(seed 묻기 화살표와 같은 on)와
  *  자리에 없음 → TV 보는 중 에어컨 켜기 후보 하나(seed 진입 화살표와 같은 on). 같은 사건은 한 상태에 한 번이라 후보가 그 진입 화살표 자리를 맡는다
- *  (로봇 FSM은 seed 화살표를 그대로 두고 통과한 후보만 그 자리에 붙인다, adoptedFsm). */
+ *  (로봇 FSM은 seed 화살표를 그대로 두고 후보를 그 자리에 붙인다, adoptedFsm). */
 export const SYNTH_CANDIDATES: CandidateFsm = {
   initial_state: CUP_FSM_MEMORY.initial_state,
   states: CUP_FSM_MEMORY.states.map((s) => ({
@@ -459,9 +459,15 @@ export const SYNTH_CANDIDATES: CandidateFsm = {
       : s.id === "away" ? [{ to: "watching_tv", action: "에어컨 켜기", candidates: [{ on: TV_START_ON }] }] : [],
   })),
 };
-const KEYS = { clear: adoptKey("drinking", "컵 치우기", { on: LEAVE_ON }), aircon: adoptKey("away", "에어컨 켜기", { on: TV_START_ON }) } as const;
+/** 합성 반성이 그 후보를 처음 내는 밤(0부터, 이야기 2026-11-18): 컵 치우기는 둘째 밤, 말없이 에어컨은 셋째 밤. 채택 검사가 없어 낸 밤부터 로봇 FSM에 든다. */
+const PROPOSED: Record<string, number> = { "컵 치우기": 1, "에어컨 켜기": 2 };
+/** i번째 밤까지 합성 반성이 낸 후보 FSM. */
+const proposedBy = (i: number): CandidateFsm => ({
+  initial_state: SYNTH_CANDIDATES.initial_state,
+  states: SYNTH_CANDIDATES.states.map((s) => ({ ...s, rules: s.rules.filter((r) => i >= PROPOSED[r.action]!) })),
+});
 
-/** 날마다 장면의 정한 때(기록 시간대 시:분:초). 셈이 보는 때(떠남·답·외출·TV 시작·사람이 켠 에어컨)는 이 시각에 맞춰 둔다(weekMarks가 같은 표를 읽는다).
+/** 날마다 장면의 정한 때(기록 시간대 시:분:초). 발생 판정이 보는 때(떠남·답·외출·TV 시작·사람이 켠 에어컨)는 이 시각에 맞춰 둔다(weekMarks가 같은 표를 읽는다).
  *  평일은 7시쯤 커피 뒤 떠나고 8시 30분쯤 나가 밖에서 먹고 돌아와 바로 TV, 금요일은 21시쯤 돌아온다. 주말은 늦게 일어나 낮에 나갔다 저녁에 돌아온다. */
 export function dayTimes(day: string, i: number) {
   const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
@@ -483,10 +489,10 @@ export function dayTimes(day: string, i: number) {
 }
 /** 로봇이 그 일을 한 구간(못 봄)으로 보는 길이(초): 컵 치우기 네 단계·에어컨 켜기가 다 드는 길이. */
 const ROBOT_SPAN_S = { clear: 120, aircon: 60 } as const;
-/** weekMarks가 날짜를 받지 않으면 쓰는 주(월~일). 셈(n·k·못 봄)은 요일과 상관없다. */
+/** weekMarks가 날짜를 받지 않으면 쓰는 주(월~일). 발생 판정은 요일과 상관없다. */
 const WEEK_REF = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"];
 
-/** 합성 n일치 채택 검사 입력(장면 표 dayTimes에서 바로 뽑음, 모델 안 부름). 시각은 자정부터 초, 하루 창은 켠 때부터 반성 때까지.
+/** 합성 n일치 발생 판정 입력(장면 표 dayTimes에서 바로 뽑음, 모델 안 부름, 시험의 가짜 시각 찾기 답이 쓴다). 시각은 자정부터 초, 하루 창은 켠 때부터 반성 때까지.
  *  clear: 후보 = 아침 커피 뒤 떠난 때, 행동·답 = 1·2일째 「치워 주세요」 답 때, 안 보인 구간 = 집에 없는 때 + 3일째부터 로봇이 치운 구간.
  *  aircon: 후보 = 집에 돌아와 소파에서 TV를 보기 시작한 때(자리에 없음에서), 행동 = 2·3일째 사람이 거실 에어컨을 켠 때,
  *  안 보인 구간 = 집에 없는 때 + 로봇이 거실 에어컨을 켠 구간(1일째 「아 덥다」, 4일째부터 배운 화살표). */
@@ -508,12 +514,11 @@ export function weekMarks(n: number, which: "clear" | "aircon" = "clear", days: 
   });
 }
 
-/** i번째 날(0부터) 밤 반성이 남기는 로봇 FSM. 상태는 seed 넷 그대로이고 배우는 화살표는 채택 검사(src/brain/pam/adopt.ts)가 정한다:
- *  컵 치우기는 둘째 밤(i = 1)에 통과해 3일째부터, 말없이 에어컨은 셋째 밤(i = 2)에 통과해 4일째부터.
+/** i번째 날(0부터) 밤 반성이 남기는 로봇 FSM. 상태는 seed 넷 그대로이고 배우는 화살표는 그 밤까지 낸 후보다(src/brain/pam/adopt.ts):
+ *  컵 치우기는 둘째 밤(i = 1)에 내 3일째부터, 말없이 에어컨은 셋째 밤(i = 2)에 내 4일째부터.
  *  시간 습관(평일 7시 커피, 밤에는 묻지 않기)은 설명에만 적는다. */
 export function memoryAfter(i: number, h: { table: { label: string } }): FsmMemory {
-  const passed = new Set((["clear", "aircon"] as const).filter((w) => checkCandidate(weekMarks(i + 1, w)).passed).map((w) => KEYS[w]));
-  const m = adoptedFsm(SYNTH_CANDIDATES, passed, CUP_FSM_MEMORY);
+  const m = adoptedFsm(proposedBy(i), CUP_FSM_MEMORY);
   const state = (id: string) => m.states.find((s) => s.id === id)!;
   if (i >= 1) state("drinking").description += ` ${i >= 5 ? "평일 7시쯤, 주말 8시 40분쯤" : "평일 7시쯤"} 일어나 ${h.table.label}에서 커피를 마신다.`;
   if (i >= 1) state("away").description = `평일 8시 30분쯤부터 저녁까지 사용자가 집에 없다.${i >= 4 ? " 금요일에는 21시쯤 돌아오기도 한다." : ""} 22시가 넘으면 폰으로 묻지 않기를 바란다.`;

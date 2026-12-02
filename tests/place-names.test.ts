@@ -10,6 +10,7 @@ import { PlanDraft } from "../src/agent/planTools.js";
 import type { PlannedCommandMessage } from "../src/contract/phone.js";
 import type { WorldView } from "../src/contract/world.js";
 import { PlanHub } from "../src/act/hub.js";
+import { HELP_PROMPT } from "../src/act/prompts.js";
 import { placeName, type PlaceNames } from "../src/layout/names.js";
 import { floorPlanFrom } from "../src/layout/route.js";
 import type { DecisionRecord } from "../src/contract/events.js";
@@ -33,28 +34,28 @@ describe("부르는 이름 찾기(placeName)", () => {
 });
 
 describe("실행 추적은 같은 이름 찾기만 쓴다", () => {
-  const RAMEN = "라면 끓이기 알려 주기";
+  const CALL = "부름에 응하기";
   const SCENE = { ...structuredClone(SMALL_SCENE), objects: [...structuredClone(SMALL_SCENE.objects), { id: "bookcase_1", type: "bookcase", room: "hall", plan: { position: [2, 3] } }] };
   const floor = () => floorPlanFrom(structuredClone(SCENE));
   const PERSON: WorldView["person"] = { visible: false, since_ms: 0, last_seen_ms: null, count: 0, room: null, room_label: null, position: null, near: [], holding: [], position_ms: null, answered_ms: null, facts: {} };
   const WORLD: WorldView = { at_ms: 0, objects: [], person: PERSON, fixtures: [], devices: [], eye: null, frame_ms: null, vlm_missing: 0, yolo_missing: 0 };
   const decision: DecisionRecord = {
-    id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: RAMEN, memoryVersion: 1,
+    id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: CALL, memoryVersion: 1,
     world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
   };
   const catalog: PlaceNames = { typeLabel: (t) => (t === "bookcase" ? "책장" : undefined) };
-  /** 책장으로 가기 → 물 받기. 계획은 카탈로그 이름으로 만들고, 실행 추적에는 names를 준다(없으면 이름을 모르는 실행 추적). */
+  /** 책장으로 가기 → 묻기. 계획은 카탈로그 이름으로 만들고, 실행 추적에는 names를 준다(없으면 이름을 모르는 실행 추적). */
   function run(names?: PlaceNames) {
     const phone: PlannedCommandMessage[] = [];
     const clock = { t: 10_000, now() { return this.t; } };
     const plans = new PlanHub(floor(), () => {}, () => "t");
     const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "names-")), "approvals.json"), () => "t");
-    approvals.answer(`task:${RAMEN}`, "approve");
+    approvals.answer(`task:${CALL}`, "approve");
     const t = testTracker({
       plans, world: () => WORLD, check: () => ({ ok: true }), floor: () => plans.floor(), approvals, toPhone: (m) => phone.push(m), emit: () => {}, clock, ...(names ? { names } : {}),
       planner: () => new PlanDraft(planContext({ decision, world: WORLD, floor: floor(), typeLabel: catalog.typeLabel })).submit({ steps: [
         { kind: "go", act: "가기", target: "bookcase_1", timeout_s: 120 },
-        { kind: "do", act: "물 받기", target: "sink_1", timeout_s: 120 },
+        { kind: "ask", question: HELP_PROMPT.text, choices: "help", timeout_s: 120 },
       ] }),
     });
     t.onDecision(decision);

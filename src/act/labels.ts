@@ -66,9 +66,6 @@ export const SAY_TEXT = {
   waiting: (label: string) => `${josa(label, "을/를")} 기다리고 있어요.`,
   device: (label: string) => `${josa(label, "을/를")} 하고 있어요.`,
   asked: "폰으로 물어봤어요.",
-  /** 코치 계획: 다시 알린 뒤, 조용한 단계(소리로 읽지 않고 지켜봄). */
-  retold: "다시 알려 줬어요.",
-  quiet: (label: string) => `${josa(label, "을/를")} 지켜보고 있어요.`,
   done: (goal: string) => DONE[goal] ?? `${josa(goal, "을/를")} 마쳤어요.`,
   stopped: (goal: string) => `${josa(goal, "을/를")} 그만뒀어요.`,
 };
@@ -144,7 +141,7 @@ export const GOAL_LOG = {
   failedWhy: (why: string) => `계획 못 만듦 · ${why}`,
   dropPlan: (why: string) => `준비한 계획 버림 · ${why}`,
   why: {
-    took: "들고 나감", back: "다시 나타남", moved: "컵이 옮겨지거나 사라짐", replaced: "다른 일이 맡음", mode: "코치 모드", dock: "충전 자리로 가는 중",
+    took: "들고 나감", back: "다시 나타남", moved: "컵이 옮겨지거나 사라짐", replaced: "다른 일이 맡음", dock: "충전 자리로 가는 중",
     expired: "30분 지남", pam: "FSM 판단이 고르지 않음", stale: "준비한 계획이 지금과 안 맞음", stop: "그만", learning: "관찰 학습 중", resumed: "컵 사용 계속",
   },
   /** 계획 검사 글이 없는 까닭: 받은 계획이 목표 물건이 아닌 같은 종류 물건을 다룸, 목표 물건이 미리 만든 때와 다른 면에 있음, 미리 만든 계획이 없음. */
@@ -211,13 +208,7 @@ export const NOTICE_KEYS = Object.keys(NOTICES) as [string, ...string[]];
 /** 알림 단계 이름. */
 export const noticeLabel = (key: string) => `${key} 알림`;
 
-/** 관찰 모드의 다시 알리기 글(src/act/robot/coach.ts tell). 모델은 방식만 고르고 글은 지금 명령으로 만든다: repeat 그대로, earlier 「먼저」를 붙여 지금 할 일부터 하라는 말. */
-export const TELL_TEXT = {
-  repeat: (command: string) => command,
-  earlier: (command: string) => `먼저 ${command}`,
-};
-export type TellMode = keyof typeof TELL_TEXT;
-/** 관찰 모드의 사람 부탁 글(src/act/robot/coach.ts askCloser): 가까이 볼 곳 이름으로 그 곳이 보이게 폰을 가까이 대 달라고 한다. */
+/** 관찰 모드의 사람 부탁 글: 가까이 볼 곳 이름으로 그 곳이 보이게 폰을 가까이 대 달라고 한다. */
 export const CLOSER_TEXT = (place: string) => `${josa(place, "이/가")} 보이게 폰을 가까이 대 주세요`;
 
 /** 위험 가전을 켜는 단계에서 켜기 전 질문 앞에 읽는 안전 한 줄(가전 종류마다, 서버 글, 등록부 riskyOn.caution). 열쇠는 가전 종류다. */
@@ -315,9 +306,6 @@ export const LOOK_TEXT = {
   vlmAborted: "단계가 끝나 VLM 답은 넣지 않음",
   vlmStale: "새 사진이 끊겨 VLM 답은 넣지 않음",
   notSent: "단계가 바뀌어 부탁하지 않음",
-  /** 코치 계획: 지금 할 일을 다시 알림, 들은 말을 말 요청 에이전트로 넘김. */
-  told: (text: string) => `다시 알림 · ${text}`,
-  passed: "말 요청으로 넘김",
   waited: (place: string | null) => (place ? `${place} 쪽은 기다림` : "기다림"),
   capped: "한 시간 관찰 횟수를 다 써서 부르지 않음",
   /** 내용물 보류의 가까이 보기 까닭(관찰 모드를 부르지 않는다). */
@@ -335,7 +323,6 @@ export const TRACE_TEXT = {
     back: () => "사람이 돌아옴",
     moved: (item: string) => `${josa(item, "이/가")} 옮겨짐`,
     replaced: () => "다른 판단이 맡음",
-    mode: () => "지금 행동 목록에 없음",
     dock: () => "충전 자리로 가는 중",
     expired: () => "준비 시간 지남",
     pam: () => "떠난 뒤 판단이 고르지 않음",

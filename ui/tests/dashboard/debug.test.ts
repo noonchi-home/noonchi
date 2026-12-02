@@ -2,8 +2,8 @@
 // 가짜 단계(debug.ts) 주소 설정과 순간 자료.
 import { describe, expect, it } from "vitest";
 import { STEP_COMMAND } from "../../../src/act/labels";
-import { EMPTY_DASH, modeNow, reduceDash, talkOf } from "../../src/dashboard/data";
-import { COACH_MOMENT, debugPhone, debugQuery, EYE_FRAME, FIND_LINE, modeMoment, MOMENTS, talkMoment, type Moment } from "../../src/dashboard/debug";
+import { EMPTY_DASH, reduceDash, talkOf } from "../../src/dashboard/data";
+import { debugPhone, debugQuery, EYE_FRAME, FIND_LINE, MOMENTS, talkMoment, type Moment } from "../../src/dashboard/debug";
 import { twinFrame } from "../../src/dashboard/frame";
 import { anchorOf, CAM, HOME } from "./cup-run";
 
@@ -78,23 +78,6 @@ describe("가짜 단계 메시지 상자 상태(&talk)", () => {
     const decided = talkMoment(MOMENTS[0]!, "find").messages.reduce((s, x, i) => reduceDash(s, x, i), EMPTY_DASH).decision;
     expect(decided?.action).toBe("컵 치우기");
     expect(talkMoment(MOMENTS[1]!, null)).toBe(MOMENTS[1]);
-  });
-});
-
-describe("가짜 단계 모드 말풍선(&mode)", () => {
-  const modeAt = (m: Moment) => modeNow(m.messages.reduce((s, x, i) => reduceDash(s, x, i), EMPTY_DASH));
-  it("주소의 mode는 coach만 받는다. 순간마다 서버가 보낸 지금 모드는 눈치 모드이고, coach면 코치 모드로 바꾼다", () => {
-    expect(debugQuery("?debug=steps&mode=coach")?.mode).toBe("coach");
-    expect(debugQuery("?debug=steps&mode=x")?.mode).toBeNull();
-    expect(debugQuery("?debug=steps")?.mode).toBeNull();
-    for (const m of MOMENTS) expect(modeAt(m)).toBe("noonchi");
-    // coach: 코치 행동 중 순간(라면 끓이기 알려 주기 2단계, 규칙 줄·클로이드 말)으로 바꾼다
-    const coach = modeMoment(MOMENTS[2]!, "coach");
-    expect(modeAt(coach)).toBe("coach");
-    expect(coach).toBe(COACH_MOMENT);
-    expect(talkAt(coach)!.lines.map((l) => l.text)).toEqual(["라면 끓이는 법을 알려 드릴게요.", "수납장으로 갈게요.", "냄비를 꺼낼게요."]);
-    expect(coach.messages.reduce((s, x, i) => reduceDash(s, x, i), EMPTY_DASH).decision?.fsm?.state).toBe("cooking");
-    expect(modeMoment(MOMENTS[2]!, null)).toBe(MOMENTS[2]);
   });
 });
 

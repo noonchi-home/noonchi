@@ -156,7 +156,6 @@ export class Steps extends Part {
       r.verify = {objectId:next.object ?? next.target ?? r.meal.object, since:r.leftAt!, at:null};
     if (r.verify && this.core.start.held(r, r.at + 1)) return;
     const done = this.core.stepOf(r);
-    if (done && HUMAN_KINDS.includes(done.kind)) r.outcomes.push({ label: done.label, alone: !r.helped });
     if (done?.kind === "pick" && done.object) r.carried.add(done.object);
     if (done?.kind === "place" && done.object) {
       r.carried.delete(done.object);
@@ -179,7 +178,7 @@ export class Steps extends Part {
     const step: AgentStep = { ...previous, kind: "place", id: `${r.plan.view.id}:safe-place`, target: null, object: null,
       command: "들고 있는 물건을 가까운 안정된 면에 내려놓고 완료를 눌러 주세요.", until: null, onTimeout: "fail",
       look: undefined, device: null, hand: null };
-    Object.assign(r, { safePlace: step, gen: r.gen + 1, watch: null, stepAt: now, deadline: now + 30_000, asking: null, told: null });
+    Object.assign(r, { safePlace: step, gen: r.gen + 1, watch: null, stepAt: now, deadline: now + 30_000, asking: null });
     this.show(r, step);
   }
 
@@ -202,7 +201,6 @@ export class Steps extends Part {
     Object.assign(r, {
       at: i, stepAt: now, spokeAt: now, visionAt: now, deadline: now + step.timeoutMs, asking: null, watch: step.until ? new ConditionWatch(step.until) : null,
       again: false, device: "idle", gen: r.gen + 1, looks: 0, lookAt: Number.NEGATIVE_INFINITY, stepEnd: new AbortController(),
-      strays: 0, strayAt: Number.NEGATIVE_INFINITY, strayNear: null, told: null, helped: false, quietOn: false,
     });
     this.o.plans.setSteps(r.plan.view.id, { ...(prev ? { [prev.id]: "done" as const } : {}), [step.id]: "active" }, now);
     this.window(r, windowOf(step));
@@ -239,13 +237,11 @@ export class Steps extends Part {
     const world = this.o.state.view();
     const human = HUMAN_KINDS.includes(step.kind);
     const nav=this.walk(r,step,world);
-    // 조용한 단계: 지난 수업에서 이어서 혼자 해낸 사람 단계는 글만 띄운다. 손으로 켜는 위험 가전 단계는 늘 읽는다
-    r.quietOn = human && r.quiet.has(step.label) && !this.core.approval.risky(step) && !r.helped;
     r.sent = {
       type: "command", id: r.plan.view.id, step: step.id, text: (human ? step.command : step.kind === "ask" ? step.prompt?.text : step.text) ?? step.label,
       vision: human ? this.vision(r, step, world, nav?.vision) : null, choices: choicesOf(r, step).map(({ id, label }) => ({ id, label })),
       ...(nav ? {guide:nav.guide} : {}),
-      target: human ? this.target(r, step, world) : null, speak: !r.quietOn,
+      target: human ? this.target(r, step, world) : null, speak: true,
       ...(human ? { kind: step.kind as PhoneStepKind } : {}), ...(step.look === "top" ? { view: "above" as const } : {}),
     };
     // 알림 글은 판본이 맞는 폰이 없으면 보내지 않는다(폰 없이 도는 가전 계획)
@@ -468,7 +464,6 @@ export class Steps extends Part {
       this.finish(r,"done","컵이 비어 있어 정리 여부를 다시 판단해요.");
     else if (value === "empty" || r.decision.manualCup?.inspectOnly) this.advance(r);
     else {
-      r.helped = true;
       this.core.approval.ask(r, { why: "leftover" }, TOP_TEXT.ask, `${step.id}:leftover`);
     }
     return true;
@@ -503,7 +498,6 @@ export class Steps extends Part {
     if (r.safePlace) return this.finish(r, "failed", "물건을 내려놓았는지 확인하지 못했어요.", "cancelled");
     if (step.onTimeout === "ask" && !r.again) {
       r.again = true;
-      r.helped = true;
       return this.core.approval.ask(r, { why: "again" }, AGAIN_TEXT.ask(step.label), `${step.id}:again`);
     }
     this.finish(r, "failed", step.kind === "ask" ? EXEC_TEXT.noAnswer : EXEC_TEXT.timeout);
@@ -554,7 +548,6 @@ export class Steps extends Part {
   repeat(r: Run, now: number): void {
     if (!r.sent || now - r.spokeAt < this.cfg.repeatMs) return;
     r.spokeAt = now;
-    r.helped = true;
     this.core.robot.commands.show({ ...r.sent, speak: true });
   }
 
@@ -702,8 +695,6 @@ export class Steps extends Part {
     r.gen++;
     r.stepEnd?.abort();
     this.core.step(r, state, text);
-    // 수업 기록: 코치 계획을 끝까지 마친 판만 남긴다
-    if (state === "done" && taskOf(r.plan.task)?.coach && r.outcomes.length) this.o.lessons?.record(r.plan.task, r.outcomes, new Date(this.clock.now()).toISOString());
     // 도움 기록: 가져다주는 일을 끝까지 마친 판(어디에 놓았는지·그때 사용자가 하던 일·부탁이 온 길)
     if (state === "done" && close === "done" && HELP_ACTIONS.includes(r.plan.task)) {
       const place = [...r.plan.steps].reverse().find((s) => s.kind === "place" && s.target)?.target ?? null;

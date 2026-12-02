@@ -1,11 +1,11 @@
-// 집 실행 묶음의 판단·검사·실행 잇기(src/act·src/brain 판단 호출): 클로이드 계획(PlanHub), 실행 설정·수업 기록, 생각 메시지·판단 호출(PAM)·실행 추적, 보기 담당(관찰 모드).
+// 집 실행 묶음의 판단·검사·실행 잇기(src/act·src/brain 판단 호출): 클로이드 계획(PlanHub), 실행 설정, 생각 메시지·판단 호출(PAM)·실행 추적, 보기 담당(관찰 모드).
 // 판단 → 계획(에이전트 계획 모드) → 실행 전 검사 → 실행 추적이 실제 폰에 명령을 낸다. 생각 메시지는 판단 기록 뒤에 따로 만들어 대시보드로 보내고 기록 DB(thought)에 남긴다.
 import { manualViewer, viewerAt } from "../../goal/index.js";
-import { ExecutionTracker, LessonStore, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, lessonsPath, loadActConfig, pamTasks } from "../../act/index.js";
+import { ExecutionTracker, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, loadActConfig } from "../../act/index.js";
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { Decider, PamClient, PersonLane, dailyMemory, goalEdgeOf, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
@@ -127,16 +127,14 @@ export function startPlans(core: HomeCore): void {
   core.plans = plans;
 }
 
-/** 실행 설정(STALE_MS, 틀린 값이면 시작을 막는다)과 수업 기록(코치 계획의 잘한 단계 말 줄이기, runtime/homes/<집>/lessons.json). */
+/** 실행 설정(STALE_MS, 틀린 값이면 시작을 막는다). */
 export function prepareAct(core: HomeCore): void {
-  const { env, runtimeDir } = core.ctx;
-  core.act = loadActConfig(env);
-  core.lessons = new LessonStore(lessonsPath(runtimeDir, core.twin.home.id));
+  core.act = loadActConfig(core.ctx.env);
 }
 
 /** 생각 메시지·판단 호출(PAM)·실행 추적을 잇는다(관찰 흐름이 있을 때). 판단·실행 기록을 보내는 emit을 돌려준다. */
 export function startAct(core: HomeCore): (event: BrainLog) => void {
-  const { ctx, twin, signals, policy, approvals, planner, plans, lessons, placeNames, layout } = core;
+  const { ctx, twin, signals, policy, approvals, planner, plans, placeNames, layout } = core;
   const { env, history } = ctx;
   const { home } = twin;
   const now = () => core.nowMs();
@@ -188,8 +186,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     traceEvidence: change => core.trace?.observationOf(change),
     node: () => core.brainMirror!.node,
     pam: new PamClient({ settings: pamSettings(env), timeoutMs: Number.isFinite(pamTimeout) && pamTimeout > 0 ? pamTimeout : undefined }),
-    // 행동 목록은 지금 모드를 따르고(들은 말이 있으면 말로 부탁한 코치 행동도), 판단 기록의 모드는 그 판단 뒤의 지금 모드다(src/act/mode.ts)
-    world: { view: brainView, rev: () => core.brainMirror?.rev() ?? null }, trigger: new Trigger(triggerConfigOf(env), now()), tasks: (heard) => { core.pamHeard = heard; return pamTasks(core.mode(), heard); }, mode: (action) => core.mode(action),
+    world: { view: brainView, rev: () => core.brainMirror?.rev() ?? null }, trigger: new Trigger(triggerConfigOf(env), now()), tasks: () => [...TASK_NAMES],
     memory: () => memory.get(history.db.dayOf(now())), emit, offsetMinutes: history.db.offsetMinutes, clock: ctx.brain?.clock,
     // 행동 중 기다리기·기기 단계 동안은 PAM을 부르지 않는다(실행 추적이 조건을 본다)
     hold: () => core.finishing || (core.brainStatus?.hold ?? false),
@@ -205,9 +202,9 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     onDecision: (d) => {
       core.person?.onDecision(d);
       const check = d.status === "valid" && d.action ? checkDecision({
-        decision: d, tasks: d.tasks ?? pamTasks(core.mode(), false), world: brainView(), nowMs: now(), placed: new Map(core.brainStatus?.placed),
+        decision: d, tasks: d.tasks ?? [...TASK_NAMES], world: brainView(), nowMs: now(), placed: new Map(core.brainStatus?.placed),
       }) : { ok: true as const };
-      core.out.brain?.push("/brain/decision", { decision: d, rev: core.brainMirror?.rev() ?? 0, check, assist: core.mode(d.action), at_ms: core.lastDecision?.at_ms ?? now() });
+      core.out.brain?.push("/brain/decision", { decision: d, rev: core.brainMirror?.rev() ?? 0, check, at_ms: core.lastDecision?.at_ms ?? now() });
     },
     // 화살표 없는 답의 미리 세운 목표 트리거(src/goal/watch.ts triggerOf): 판단 기록에도 그 목표 행동이 남는다
     goalTrigger: (d) => core.tracker?.goalTrigger(d) ?? null,
@@ -295,7 +292,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   const planCtx = (d: DecisionRecord, task: TaskSpec, world: WorldView, ahead?: PlanAhead): PlanContext => ({
     decision: d, task: d.manualCup ? { ...task, topLook: true } : task,
     world, floor: plans.floor(), places: core.places(), names: placeNames, rooms: twin.rooms, devices: deviceViews(signals), nowIso: new Date(now()).toISOString(),
-    placed: new Map(core.tracker?.placed() ?? []), ...(task.coach ? { lesson: lessons.get(task.name) } : {}), ...(ahead ? { ahead } : {}),
+    placed: new Map(core.tracker?.placed() ?? []), ...(ahead ? { ahead } : {}),
     // 계획 길은 폰 안내와 같은 이동 가능 점 격자를 따른다(src/layout/walk-grid.ts)
     ...(walk.way() ? { way: walk.way()! } : {}),
     // 관찰 흐름이 위에서 본 사진으로 안을 본다(topReady·lookContents top): 집기 전에 안을 보는 행동(TaskSpec.topLook)의 계획에 안 보기 단계가 든다
@@ -439,7 +436,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     offsetMinutes: history.db.offsetMinutes,
     // 계획 전 검사(LLM 없음) → 에이전트 계획 모드 한 번. 손 자리는 맞춘 눈(PlanHub 평면도의 로봇 자리)
     // 실행 추적이 놓기 단계를 끝낸 물건(placed)도 이미 치운 것으로 본다
-    precheck: (d) => checkDecision({ decision: d, tasks: d.tasks ?? pamTasks(core.mode(), false), world: view(), nowMs: now(), placed: core.tracker?.placed() }),
+    precheck: (d) => checkDecision({ decision: d, tasks: d.tasks ?? [...TASK_NAMES], world: view(), nowMs: now(), placed: core.tracker?.placed() }),
     // 계획 입력·제출 검사도 이미 치운 물건(placed, 이 계획을 만들 때 것)을 안다: 입력 줄에 「이미 치움」, 그 물건을 대상으로 한 계획은 버린다
     planner: (d, signal, ahead) => core.brainPlans!.plan(d, signal, ahead),
     // 처음 하는 일 묻기: 시험이 켜 볼 때만 넘긴다(기본 src/agent/approval.ts ASK_FIRST_TIME 끔)
@@ -457,14 +454,13 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       if (d.source !== "speech" && isBeerAction(d.action) && !core.beer?.valid(d, world, p))
         return { ok: false, reason: "unknown_task", text: "현재 맥주를 도울 근거가 없어요." };
       const input = {
-        decision: d, tasks: d.tasks ?? pamTasks(core.mode(), false), plan: p, world, nowMs: now(), staleMs: core.act.staleMs, mode: ctx.mode?.() ?? "test", deviceSteps: deviceSteps(p),
+        decision: d, tasks: d.tasks ?? [...TASK_NAMES], plan: p, world, nowMs: now(), staleMs: core.act.staleMs, mode: ctx.mode?.() ?? "test", deviceSteps: deviceSteps(p),
         placed: core.tracker?.placed(), ...(seenSince !== undefined ? { seenSince } : {}),
       };
       const c = checkPlan(input);
       // 통과면 본 항목을 실어 실행 추적이 Agent Trace에 실행 전 검사 통과 줄을 낸다
       return c.ok ? { ...c, ...passedChecks(input) } : c;
     },
-    lessons,
     staleMs: core.act.staleMs,
     state: {
       view: view,
@@ -525,7 +521,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       },
       nudge: () => core.out.goal?.push("/brain/nudge", { rev: core.goalMirror!.rev() ?? 0 }),
       // 지금 모드의 행동 목록(쓰는 중 지킴·내용물 보류가 볼 행동)
-      tasks: () => pamTasks(core.mode(), false),
+      tasks: () => [...TASK_NAMES],
     },
     goals: {
       meal: () => core.scene?.stations?.meal_watch ? core.goalFacts?.meal : null,
@@ -558,7 +554,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         core.speechOrder = d.id;
         core.out.act?.push("/manager/request", { kind: "speech", input: { decision: d, rev: core.mirror?.rev() ?? 0,
           check: checkDecision({ decision: d, tasks: d.tasks!, world: view(), nowMs: now(), placed: core.tracker?.placed() }),
-          assist: core.mode(), at_ms: now() } });
+          at_ms: now() } });
       },
       cancelSpeech: () => { core.out.act?.push("/manager/request", { kind: "cancel" }); },
     },
@@ -571,8 +567,6 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       topReady: (id, sinceMs) => core.looks?.topReady(id, sinceMs) ?? false,
       // 찾기(src/act/robot/find.ts): 비추기가 끝났는가(가까이 보기와 같은 프레임 고르기), 실행 전 찾기의 신선도는 실행 전 검사의 낡음 기준
       spotReady: (at, sinceMs) => core.looks?.spotReady(at, sinceMs) ?? false,
-      // 코치 계획 중 다른 행동을 본 것 같으면 보기 담당(관찰 모드 계기 off_track)에 알린다
-      strayed: (s) => core.looker?.strayed(s) ?? false,
     },
     events,
     appliances: {
@@ -602,7 +596,7 @@ export function startLooker(core: HomeCore, emit: (event: BrainLog) => void): vo
     topLook: (spot, sinceMs, signal, refs) => observed.topLook(spot, sinceMs, signal, lookScope(spot.id, refs)),
     traceContext: inTraceContext,
     frame: () => observed.latest(), world: () => liveDevices(core.view()!, core.signals),
-    tell: (planId, stepId, mode) => tracking.tell(planId, stepId, mode), emit,
+    emit,
     // 판단 전 보기(B)는 대상이 없다: 각본에 없는 「관찰 방법 선택」·「근접 관찰」을 내지 않는다(시나리오 우선, 11-28 B1·B14). 멈춘 단계 보기(A)는 그대로
     targets: () => [], placed: () => tracking.placed(), clock: ctx.brain?.clock,
     onLook: (spot) => {

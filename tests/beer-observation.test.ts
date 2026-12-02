@@ -134,6 +134,6 @@ describe("beer observations from confirmed TV power and camera evidence", () => 
     const { result, rules, counts } = await recordBeerHistory(":memory:", { home: "home", user: "alice", device: "tv" });
     expect(counts).toMatchObject({ tvOn: 32, beer: 4, cleanup: 4 });
     expect(result.ok).toBe(true);
-    expect(rules).toMatchObject([{ weekday: 6, hour: 18 }, { weekday: 6, hour: 18 }]);
+    expect(rules).toMatchObject([{ weekday: null, hour: null }, { weekday: null, hour: null }]);
   });
 });

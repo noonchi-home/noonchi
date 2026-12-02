@@ -15,7 +15,7 @@ it("runs a safe request through the live manager and act nodes without a phone, 
     const decision: DecisionRecord = { id: "offline-observe", seq: 1, atMs: at, finalTime: new Date(at).toISOString(),
       status: "valid", action: null, prediction: null, memoryVersion: 0, textSent: "",
       world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 } };
-    await replay.publish("brain", "/brain/decision", { decision, at_ms: at, rev: 0, check: { ok: true }, assist: "noonchi" });
+    await replay.publish("brain", "/brain/decision", { decision, at_ms: at, rev: 0, check: { ok: true } });
     expect(replay.output("/manager/order")).toContainEqual(expect.objectContaining({
       body: expect.objectContaining({ input: expect.objectContaining({ decision }) }),
     }));
@@ -45,7 +45,7 @@ it("ends an unreadable power request after bounded observations and does not res
     const d: DecisionRecord = { id: "unreadable-ac", seq: 1, atMs: at, finalTime: new Date(at).toISOString(),
       status: "valid", action: "에어컨 켜기", prediction: null, memoryVersion: 0, textSent: "",
       world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 } };
-    await replay.publish("brain", "/brain/decision", { decision: d, at_ms: at, rev: 0, check: { ok: true }, assist: "noonchi" });
+    await replay.publish("brain", "/brain/decision", { decision: d, at_ms: at, rev: 0, check: { ok: true } });
     const calls = () => replay.requests.filter(r => r.body.tools?.some((t: { name: string }) => t.name === "stop"));
     for (let i = 1; i <= 125; i++) await replay.advance(at + i * 250);
     expect(calls().length).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ it("finishes on the oneroom hub's fresh power state without invoking the model o
     const d: DecisionRecord = { id: "already-cool", seq: 1, atMs: at, finalTime: new Date(at).toISOString(),
       status: "valid", action: "에어컨 켜기", prediction: null, memoryVersion: 0, textSent: "",
       world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 } };
-    await replay.publish("brain", "/brain/decision", { decision: d, at_ms: at, rev: 0, check: { ok: true }, assist: "noonchi" });
+    await replay.publish("brain", "/brain/decision", { decision: d, at_ms: at, rev: 0, check: { ok: true } });
     expect(replay.output("/act/log")).toContainEqual(expect.objectContaining({
       body: expect.objectContaining({ type: "execution", plan_id: "plan:already-cool", state: "done" }),
     }));

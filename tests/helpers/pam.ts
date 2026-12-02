@@ -175,20 +175,10 @@ export function cupBranchPredict(body: Record<string, unknown>): Pred {
   return wait;
 }
 
-/** 코치 흐름 시험의 PAM 답(시험 대역): 관찰 텍스트에 「사람이 말함: 「…라면…」」 줄이 있으면 요청 tasks에서 「라면 끓이기 알려 주기」 번호(목록에 없으면 대기 -1), 아니면 대기.
- *  답 글에는 들은 말을 옮기지 않는다. */
-export function coachPredict(body: Record<string, unknown>): Pred {
-  const tasks = body.tasks as string[];
-  const asked = /사람이 말함: 「[^」]*라면[^」]*」/.test(String(body.observation_text));
-  const index = asked ? tasks.indexOf("라면 끓이기 알려 주기") : -1;
-  return index >= 0 ? { observation: "사용자가 요리 방법을 물음", reasoning: "방법을 물어서 단계마다 알려 준다", task_index: index }
-    : { observation: "할 일이 보이지 않음", reasoning: "맞는 규칙이 없어 기다린다", task_index: -1 };
-}
-
 /** 시연 네 장면 시험의 PAM 답(시험 대역, tests/demo-e2e.test.ts): 관찰 텍스트의 들은 말·[지속] 사실과 받은 기억으로 고르고, 번호는 요청 tasks에서 이름으로 찾는다.
  *  사람 안 보임 + 손에 없는 컵 → 기억의 마시는 중에서 떠나는 화살표 행동(배우기 전 묻기, 배운 뒤 컵 치우기), 들은 말 「아 덥다」 → 에어컨 켜기,
- *  기억의 자리에 없음 → TV 보는 중 화살표에 에어컨 켜기가 있고(배운 말없는 에어컨) 사람이 TV 보는 중 → 에어컨 켜기, 들은 말 「이거 어떻게…」 + 전자레인지 보임 → 전자레인지로 데우기 알려 주기,
- *  들은 말에 「라면」 → 라면 끓이기 알려 주기, 그 밖 → 대기(-1). 답 글에는 들은 말을 옮기지 않는다. */
+ *  기억의 자리에 없음 → TV 보는 중 화살표에 에어컨 켜기가 있고(배운 말없는 에어컨) 사람이 TV 보는 중 → 에어컨 켜기,
+ *  그 밖 → 대기(-1). 답 글에는 들은 말을 옮기지 않는다. */
 export function demoPredict(body: Record<string, unknown>): Pred {
   const tasks = body.tasks as string[];
   const text = String(body.observation_text);
@@ -201,22 +191,20 @@ export function demoPredict(body: Record<string, unknown>): Pred {
   const habit = next("away").some((e) => e.to === DEMO_AIRCON_RULE.to && e.on === DEMO_AIRCON_RULE.on && e.action === DEMO_AIRCON_RULE.action);
   const leave = next("drinking").find((e) => e.to === ANY_STATE && e.action)?.action ?? "컵 치우기";
   if (said(/아 덥다/)) return pick("에어컨 켜기", "사용자가 덥다고 말함", "더워해서 에어컨을 켠다");
-  if (said(/이거 어떻게/) && /전자레인지/.test(text)) return pick("전자레인지로 데우기 알려 주기", "전자레인지 앞에서 쓰는 법을 물음", "방법을 물어서 단계마다 알려 준다");
-  if (said(/라면/)) return pick("라면 끓이기 알려 주기", "사용자가 요리 방법을 물음", "방법을 물어서 단계마다 알려 준다");
   if (habit && has("사람 TV 보는 중")) return pick("에어컨 켜기", "사용자가 소파에서 TV를 봄", "배운 습관대로 에어컨을 켠다");
   const cup = cupFacts(facts);
   if (cup && has("사람 안 보임") && !cup.includes("손에 있음")) return pick(leave, "사람이 컵을 두고 자리를 비움", "마시는 중에서 떠나는 화살표대로 한다");
   return { observation: "할 일이 보이지 않음", reasoning: "맞는 규칙이 없어 기다린다", task_index: -1 };
 }
 
-/** 말없는 에어컨 화살표(반성 후보, 채택 검사를 지나면 자리에 없음 상태에 붙는다): seed 진입 화살표 「사용자가 돌아와 TV를 본다.」에 에어컨 켜기.
- *  라면 습관 후보(코치 행동이라 반성 뒤 검사가 뺀다). */
+/** 말없는 에어컨 화살표(반성 후보, 자리에 없음 상태에 붙는다): seed 진입 화살표 「사용자가 돌아와 TV를 본다.」에 에어컨 켜기.
+ *  배우지 않는 행동(사용자가 정한 습관 행동)의 습관 후보: 반성 뒤 검사(settingsGuard)가 까닭 settings로 뺀다. */
 export const DEMO_AIRCON_RULE = { to: "watching_tv", on: CUP_FSM_MEMORY.states.find((s) => s.id === "away")!.next.find((e) => e.to === "watching_tv")!.on, action: "에어컨 켜기" };
-export const DEMO_RAMEN_HABIT = { on: "저녁 7시에 사용자가 식탁에 앉는다.", action: "라면 끓이기 알려 주기" };
+export const DEMO_SETTINGS_HABIT = { on: "저녁 7시에 사용자가 식탁에 앉는다.", action: "컵에 물 채워 주기" };
 const DEMO_LEAVE_ON = CUP_FSM_MEMORY.states.find((s) => s.id === "drinking")!.next.find((e) => e.to === ANY_STATE)!.on;
 
 /** 시연 반성 답(시험 대역, 후보 FSM 종류): 받은 후보 FSM에 마시는 중 → * 컵 치우기 후보, 자리에 없음 → TV 보는 중 에어컨 켜기 후보,
- *  마시는 중 → 요리하는 중 라면 습관 후보를 더한다(이미 있으면 그대로). 반성 뒤 검사(settingsGuard)가 라면 습관을 빼고, 채택 검사가 나머지를 정한다. */
+ *  마시는 중 → 요리하는 중 물 채우기 습관 후보를 더한다(이미 있으면 그대로). 반성 뒤 검사(settingsGuard)가 물 채우기 습관을 빼고, 나머지는 판본에 든다. */
 export function demoReflect(body: Record<string, unknown>): unknown {
   const memory = structuredClone(body.memory) as { states: { id: string; next: { to: string; on: string }[]; rules: { to: string; action: string; candidates: { on: string; when?: string }[] }[] }[] };
   // 같은 사건은 한 상태에 한 번: 후보가 행동 없는 화살표 자리를 맡는다(seed 화살표는 로봇 FSM이 그대로 둔다)
@@ -230,7 +218,7 @@ export function demoReflect(body: Record<string, unknown>): unknown {
   };
   add("drinking", { to: ANY_STATE, action: "컵 치우기", on: DEMO_LEAVE_ON });
   add("away", DEMO_AIRCON_RULE);
-  add("drinking", { to: "cooking", ...DEMO_RAMEN_HABIT });
+  add("drinking", { to: "cooking", ...DEMO_SETTINGS_HABIT });
   return memory;
 }
 

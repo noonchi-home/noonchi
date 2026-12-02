@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { expectHistoryGolden, settledRows } from "./helpers/history-golden.js";
 import type WebSocket from "ws";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
-import { tasksFor } from "../src/act/tasks.js";
+import { TASK_NAMES } from "../src/act/tasks.js";
 import type { Detection } from "../src/contract/observe.js";
 import type { HistoryRow } from "../src/contract/history.js";
 import { SAY_TEXT } from "../src/act/labels.js";
@@ -71,7 +71,7 @@ async function start(scene: Scene, approved: string[]) {
   mkdirSync(join(runtimeDir, "homes", "apartment"), { recursive: true });
   writeFileSync(join(runtimeDir, "homes", "apartment", "approvals.json"), JSON.stringify({ always: Object.fromEntries(approved.map((a) => [`task:${a}`, "2026-11-13T00:00:00.000Z"])), never: {} }));
   srv = await startServer({
-    // 옛 시연 장면(묻기·에어컨·코치·물 채우기)은 seed 화살표 행동을 판단이 고르는 길이다: 각본 밖 막음을 끈다
+    // 옛 시연 장면(묻기·에어컨·물 채우기)은 seed 화살표 행동을 판단이 고르는 길이다: 각본 밖 막음을 끈다
     env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", RUNTIME_DIR: runtimeDir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "2000", PAM_MIN_GAP_MS: "1000",
       BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
     brain: { detector: new ScriptedDetector(() => scene.dets) }, log: () => {},
@@ -124,7 +124,7 @@ describe("컵 장면 갈래", () => {
     // 컵 치우기는 내용물과 상관없이 바로 첫 명령을 낸다. 내용물은 그 뒤에도 비전으로 계속 확정된다
     await s.pump(async () => (await s.history("world")).some((r) => r.text === "컵 cup_1 비어 있음"));
     expect((await s.history("decision")).map((r) => r.text)).toContain("컵 치우기");
-    expect((pam!.bodies.at(-1) as PredictView).tasks).toEqual(tasksFor("noonchi"));
+    expect((pam!.bodies.at(-1) as PredictView).tasks).toEqual([...TASK_NAMES]);
     // 계획 모드 차례마다 기록 DB planner 줄(계획 id·차례·시간·통과 여부, data에 낸 단계)
     const rounds = await s.history("planner");
     expect(rounds.at(-1)).toMatchObject({ kind: "planner", text: expect.stringMatching(/^계획 모드 1\/3차례 \d+\.\d초 · 통과$/), data: { task: "컵 치우기", n: 1, error: null, last: true } });
@@ -196,7 +196,7 @@ describe("컵 장면 갈래", () => {
     for (const b of pam!.bodies) {
       expect(Object.keys(b).sort()).toEqual(["final_time", "last_state", "memory", "memory_kind", "observation_text", "role", "tasks"]);
       expect(b.role).toBe("predict");
-      expect((b as PredictView).tasks).toEqual(tasksFor("noonchi"));
+      expect((b as PredictView).tasks).toEqual([...TASK_NAMES]);
     }
     expect(pam!.bodies.some((b) => /\[지속\] 사람 먹는 중/.test(String(b.observation_text)) && /컵 cup_1 .*비어 있음/.test(String(b.observation_text)))).toBe(true);
     // 기억은 사람 활동 FSM(상태 넷)이다

@@ -12,14 +12,14 @@ import { Learning, learningBody } from "../src/server/learning.js";
 import { Decider } from "../src/brain/decide.js";
 import { Trigger } from "../src/world/trigger.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
-import { tasksFor } from "../src/act/tasks.js";
+import { TASK_NAMES } from "../src/act/tasks.js";
 import { pamClientFor, startFakePamLlm } from "./helpers/pam.js";
 import { TvWatch } from "../src/goal/tv-watch.js";
 import type { GoalIntent } from "../src/contract/machines.js";
 import type { DecisionRecord } from "../src/contract/events.js";
 import type { WorldView } from "../src/contract/world.js";
 
-const NOONCHI = tasksFor("noonchi");
+const NOONCHI = [...TASK_NAMES];
 let srv: RunningServer | undefined;
 const sockets: WebSocket[] = [];
 afterEach(async () => { for (const w of sockets.splice(0)) w.terminate(); await srv?.close(); srv = undefined; });

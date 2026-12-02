@@ -13,7 +13,7 @@ import { startGoalNode } from "../../src/goal/start.js";
 import { managerRoutes } from "../../src/manage/node.js";
 import { PlanHub } from "../../src/act/hub.js";
 import { checkPlan } from "../../src/act/check.js";
-import { CALL_ACTION, WATER_ACTION, tasksFor } from "../../src/act/tasks.js";
+import { CALL_ACTION, TASK_NAMES, WATER_ACTION } from "../../src/act/tasks.js";
 import { PlanDraft } from "../../src/agent/planTools.js";
 import { memoryApprovals } from "../../src/agent/approval.js";
 import { roomAt } from "../../src/layout/route.js";
@@ -42,7 +42,7 @@ export type { S2Event, S2Kind } from "../../scripts/scenario2-judge.js";
 
 const DESK = "desk_small_ce7e768b", FRIDGE = "fridge_bbc363a3", SINK = "sink_counter_kitchen";
 const epoch = { boot: "composed-s2", home: "mokryeon_180b#1" };
-const tasks = tasksFor("noonchi");
+const tasks = [...TASK_NAMES];
 const deskFront = map.surface_fronts.find((f) => f.surface_id === DESK)!;
 const sinkFront = map.surface_fronts.find((f) => f.surface_id === SINK)!;
 const seat = center("desk_seat");
@@ -186,7 +186,7 @@ export async function replayDay(o: {
         status: "valid", action: WATER_ACTION, prediction, fsm: fsmStep(o.memory, prediction), memoryVersion: 2,
         world: { objects: [], person_visible: true, yolo_missing: 0, vlm_missing: 0 } };
       add("water", { via: "pam", learned: d.fsm?.learned });
-      void brainNode.publish("/brain/decision", { decision: d, at_ms: clock.now(), rev, assist: "noonchi", check: { ok: true } });
+      void brainNode.publish("/brain/decision", { decision: d, at_ms: clock.now(), rev, check: { ok: true } });
     });
   };
   // ── 실행 쪽(act): 실제 실행 추적 ──
@@ -291,7 +291,7 @@ export async function replayDay(o: {
     const f = tracker.machineFacts();
     const r = tracker.robotTransition({ ...f, observing: false }, clock.now());
     if (r) out.push("/robot/changes", r);
-    out.push("/act/work", { ...tracker.workContext(), at_ms: clock.now(), active: f.active, goal: null, plan: null, phoneBusy: tracker.visitPhoneBusy(), mode: "noonchi", tasks });
+    out.push("/act/work", { ...tracker.workContext(), at_ms: clock.now(), active: f.active, goal: null, plan: null, phoneBusy: tracker.visitPhoneBusy(), tasks });
   };
   act.on("/world/state", async ({ view, rev: next }) => {
     const fresh = next !== worldRev;

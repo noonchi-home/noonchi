@@ -37,9 +37,9 @@ export function goalState(g: GoalFacts | null, plan: { goal: string | null; stat
   return { ...fields, state: g.prep === "ready" || g.prep === "planning" ? g.prep : "armed" };
 }
 
-export function managerState(f: { requested: boolean; goal: boolean; mode: ManagerState["mode"]; tasks: string[] }): ManagerState {
+export function managerState(f: { requested: boolean; goal: boolean; tasks: string[] }): ManagerState {
   const owner = f.requested ? "request" : f.goal ? "goal" : "idle";
-  return { owner, mode: f.mode, tasks: [...f.tasks] };
+  return { owner, tasks: [...f.tasks] };
 }
 
 /** 같은 집·같은 기계에서 처음 본 시각을 보존한다. 상태는 JSON으로 보낼 작은 계약 값이다. */

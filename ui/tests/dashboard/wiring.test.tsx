@@ -7,7 +7,7 @@ import { Dashboard } from "../../src/dashboard/Dashboard";
 import run from "../../src/dashboard/fake-run.json";
 import { EMPTY_DASH, reduceDash } from "../../src/dashboard/data";
 import { timelineLast } from "../../src/dashboard/timeline";
-import { branchDecision, COACH, PLAN } from "./fixtures";
+import { branchDecision, PLAN } from "./fixtures";
 
 const SPOT = new Map<string, { x: number; y: number; visible: boolean }>();
 vi.mock("../../src/twin/use-anchors", () => ({
@@ -317,7 +317,7 @@ describe("대시보드 자료 연결", () => {
     it("반성 보기가 도는 동안(넘긴 뒤 재생 중) 설정 창의 날짜 줄은 누른 날 · 밤 반성 중이고 단추가 꺼진다", async () => {
       await mount(false);
       const failed = { ok: true, day: "2026-11-27", state: "failed", rejected: false, at_ms: 1, before: null, after: null, graph: { states: ["drinking"], edges: [] }, after_graph: null,
-        chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null, window_s: 300, rate_min: 0.75, seen_min: 2 };
+        chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null };
       const base = vi.mocked(fetch).getMockImplementation()!;
       vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) => (path === "/api/reflection/2026-11-27" ? Response.json(failed) : base(path as string, init)));
       send([{ type: "day", day: DAY }, { type: "day", day: { ...DAY, closing: true } }]);

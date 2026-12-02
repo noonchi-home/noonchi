@@ -5,7 +5,6 @@ import type { TrackCore } from "../track/core.js";
 import { RobotPhone } from "./phone.js";
 import { Steps } from "./steps.js";
 import { Approvals } from "./approval.js";
-import { Coach } from "./coach.js";
 import { ContentsHold } from "./contents.js";
 import { Finder } from "./find.js";
 import { Dock } from "./dock.js";
@@ -19,7 +18,6 @@ export class RobotMachine {
     this.commands = new RobotPhone(core.o.phone.toPhone);
     core.steps = new Steps(core);
     core.approval = new Approvals(core);
-    core.coach = new Coach(core);
     core.contents = new ContentsHold(core);
     core.finder = new Finder(core);
     core.dock = new Dock(core);

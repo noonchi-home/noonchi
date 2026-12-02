@@ -63,7 +63,7 @@ export function recordWrites(db: HistoryDb, o: { now: () => number; keepHeard?: 
     const { home, messages } = b as import("../bus/index.js").Body<"/brain/thought">;
     for (const m of messages) storeThought(db, home, m);
   };
-  history["/brain/decision"] = (b) => recordBrainLog(db, decisionLog(b.decision as DecisionRecord, Number(b.at_ms), b.assist as "noonchi" | "coach", keep));
+  history["/brain/decision"] = (b) => recordBrainLog(db, decisionLog(b.decision as DecisionRecord, Number(b.at_ms), keep));
   history["/act/log"] = (b) => {
     if (b.type === "plan") { if (b.plan) recordPlan(db, b.plan as PlanView, o.now()); }
     else if (b.type === "feedback") recordFeedback(db, b as unknown as FeedbackLog);

@@ -1,5 +1,5 @@
-// 후보가 일어날 때마다의 판정(화면용). 창 규칙은 채택 검사(src/brain/pam/adopt.ts checkCandidate)와 같다: 반열린 창 [후보+1, 후보+창+1),
-// 같은 후보가 다시 나오면 거기까지, 행동 → 답(따라오지 않음) → 못 봄 → 따라오지 않음 차례. 셈 파일(adopt.ts)은 바꾸지 않는다.
+// 후보가 일어날 때마다의 판정(반성 화면 「날마다 셈」, 컵·TV 습관). 판본을 정하지 않는다(채택 검사 없음, 사용자 결정 2026-12-02).
+// 반열린 창 [후보+1, 후보+창+1), 같은 후보가 다시 나오면 거기까지, 행동 → 답(따라오지 않음) → 못 봄 → 따라오지 않음 차례.
 import type { MomentVerdict } from "../../contract/reflection.js";
 import { FOLLOW_SECONDS, type CheckDay } from "./adopt.js";
 

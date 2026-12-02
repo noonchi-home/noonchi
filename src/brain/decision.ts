@@ -328,8 +328,8 @@ export const CUP_MEMORY: ListMemory = {
 export const ASK_ON_DRINKING = "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.";
 
 /** 컵 시나리오의 사람 활동 FSM 기억(seed). 상태 = 사람이 하는 일 하나, 행동은 화살표에만(사람 FSM 만드는 규칙, 2026-11-18 사용자 결정).
- *  사용자가 정한 습관(물 채우기·콜라·에어컨·코치)은 늘 있고, 배우는 습관(컵 치우기, 말없이 TV 보기 시작 → 에어컨)은 seed에 없다: 떠날 때는 묻고,
- *  채택 검사를 지난 후보가 같은 트리거의 묻기 화살표를 그 자리에서 바꾼다. 물건·집 조건(컵 남음·내용물)은 행동의 실행 전 검사가 본다.
+ *  사용자가 정한 습관(물 채우기·콜라·에어컨)은 늘 있고, 배우는 습관(컵 치우기, 말없이 TV 보기 시작 → 에어컨)은 seed에 없다: 떠날 때는 묻고,
+ *  반성 뒤 검사를 지난 후보가 같은 트리거의 묻기 화살표를 그 자리에서 바꾼다. 물건·집 조건(컵 남음·내용물)은 행동의 실행 전 검사가 본다.
  *  상태 id를 더하면 화면 이름표(src/world/labels.ts FSM_STATE_TEXT)도 더한다. */
 export const CUP_FSM_MEMORY: FsmMemory = {
   initial_state: "away",
@@ -337,7 +337,7 @@ export const CUP_FSM_MEMORY: FsmMemory = {
     {
       id: "drinking", description: "사용자가 먹거나 마시는 중이다.", activity: ["drinking", "eating"],
       next: [
-        // 컵 치우기는 배우는 습관이라 seed에 없다(2026-11-18 사용자 답): 떠날 때는 묻고, 채택 검사를 지난 컵 치우기 후보가 이 화살표를 바꾼다
+        // 컵 치우기는 배우는 습관이라 seed에 없다(2026-11-18 사용자 답): 떠날 때는 묻고, 반성이 낸 컵 치우기 후보가 이 화살표를 바꾼다
         { to: "*", on: ASK_ON_DRINKING, action: "사용자에게 물어보기" },
         // 식탁에 앉아 있을 때만(사람 자세는 사람 쪽 사실, 2026-11-19 사용자 결정: 마시는 중 물 채우기를 잘못 일으켰다)
         { to: "drinking", on: "사용자가 마시던 것을 다 마시고 계속 먹는다.", when: "식탁에 앉아 있다.", action: "컵에 물 채워 주기" },
@@ -352,12 +352,9 @@ export const CUP_FSM_MEMORY: FsmMemory = {
         { to: "*", on: "사용자가 TV 보기를 끝내고 다른 일로 넘어간다.", when: "같이 마시는 중이었다.", action: "사용자에게 물어보기" },
       ],
     },
-    // 코치(2026-11-13): 코치 모드에서만 이 화살표의 행동이 행동 목록에 있다(src/act/tasks.ts tasksFor)
     {
       id: "cooking", description: "사용자가 요리하는 중이다.", activity: ["cooking"],
       next: [
-        { to: "cooking", on: "사용자가 라면 끓이는 법을 알려 달라고 말했거나, 라면을 끓이다 무엇을 해야 할지 모르겠다고 말한다.", action: "라면 끓이기 알려 주기" },
-        { to: "cooking", on: "사용자가 전자레인지 쓰는 법을 묻거나 이거 어떻게 하냐고 말한다.", action: "전자레인지로 데우기 알려 주기" },
         { to: "drinking", on: "사용자가 요리를 마치고 먹기 시작한다." },
       ],
     },
