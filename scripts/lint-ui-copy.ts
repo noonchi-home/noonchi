@@ -292,7 +292,7 @@ const shown = (dir: string, file: string) => {
 
 /** 화면 글 검사 예외: 사용자가 승인한 글만. file은 저장소 기준 경로, text는 꺼낸 글 그대로(템플릿 ${…}는 「…」). until이 지나면 「예외 기한 지남」 문제다. */
 export const COPY_EXCEPTIONS: readonly { file: string; text: string; why: string; until: string }[] = [
-  { file: "ui/src/dashboard/reflection-words.ts", text: "…% (…% 이상) · 우연일 확률 … (… 미만) · …", why: "밤 반성 채택 검사 글: 따라온 비율·우연일 확률의 기준을 괄호로 보인다(사용자 결정 2026-11-27)", until: "2027-02-28" },
+  { file: "ui/src/dashboard/reflection-words.ts", text: "…% (…% 이상) · 관찰 …번 (…번 이상) · …", why: "밤 반성 채택 검사 글: 따라온 비율·관찰 횟수의 기준을 괄호로 보인다(사용자 결정 2026-11-27, 기준 2026-12-02)", until: "2027-02-28" },
 ];
 
 export function lintUiCopy(dirs: string[], today = new Date().toISOString().slice(0, 10)): Problem[] {

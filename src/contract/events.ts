@@ -160,11 +160,11 @@ export type BrainLog =
      *  모델이 쓴 글(on·when·conditions·rejected)은 서버 안(기록 DB)에만 있고, 대시보드로 보낸 사건에는 없다(src/brain/history/reflection-wire.ts). */
     learned?: { from: string; to: string; on?: string; when?: string | null; action: string }[];
     active?: { from: string; to: string; on?: string; when?: string | null; action: string }[];
-    dropped?: { from: string; to: string; on?: string; action: string; kept: boolean; reason: "habit" | "chance" | "too_few" | "coach" | "unchanged" | "settings"; seen?: number; fired?: number; p?: number; conditions?: string[] }[];
+    dropped?: { from: string; to: string; on?: string; action: string; kept: boolean; reason: "habit" | "too_few" | "coach" | "unchanged" | "settings"; seen?: number; fired?: number; conditions?: string[] }[];
     /** 반성이 낸 기억을 쓰지 않은 까닭(코드 검사·뜻 검사를 두 번 다 지나지 못함). fsm 반성에서 통과했으면 null. 예전 기록에는 없다. */
     rejected?: string | null;
-    /** 채택 검사 결과(후보마다 n·k·못 봄·비율·p0·p·통과, src/brain/pam/adopt.ts). 검사한 후보가 있을 때만. */
-    checks?: { state: string; action: string; on?: string; when?: string | null; n: number; k: number; unknown: number; rate: number; base_rate: number; p0: number; p_value: number; passed: boolean;
+    /** 채택 검사 결과(후보마다 n·k·못 봄·비율·통과, src/brain/pam/adopt.ts). 검사한 후보가 있을 때만. */
+    checks?: { state: string; action: string; on?: string; when?: string | null; n: number; k: number; unknown: number; rate: number; passed: boolean;
       /** 후보 화살표의 도착("*"는 어느 상태로든)과 후보 발생마다 판정(src/brain/pam/adopt-moments.ts). 예전 기록에는 없다. */
       to?: string; moments?: import("./reflection.js").CheckMoment[] }[];
     /** 덩어리(시각·상태·방, 모델 글 없음)와 그날 사람이 한 일(배우는 행동, 시각, 사람이 함·묻기 답). 성공한 fsm 반성에만 있다. 예전 기록에는 없다. */

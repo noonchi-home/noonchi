@@ -309,8 +309,8 @@ describe("트윈 위 트레이스 표시", () => {
     const detail = {
       ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
       graph: { states: ["drinking", "away"], edges: [] }, after_graph: null, chunks: [], did: [{ action: "컵 치우기", at: "10:00:40", via: "person" }],
-      candidates: [{ state: "drinking", to: "*", action: "컵 치우기" }], dropped: [], learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
-      checks: [{ state: "drinking", to: "*", action: "컵 치우기", rule: "cup_leave_clear", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+      candidates: [{ state: "drinking", to: "*", action: "컵 치우기" }], dropped: [], learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, seen_min: 2,
+      checks: [{ state: "drinking", to: "*", action: "컵 치우기", rule: "cup_leave_clear", today: true, n: 2, k: 2, unknown: 0, rate: 1, passed: true,
         moments: [{ day: "2026-11-27", at: "10:00:00", verdict: "followed", action_at: "10:00:40", via: "person", outcome: "put_away" }] }],
     } satisfies ReflectionDetail;
     const did = reflectionMoments(detail, { shapes: HOME.shapes, table: spot(TABLE), sink: spot(SINK), tv: null }).find((m) => m.step === 2)!;
@@ -327,8 +327,8 @@ describe("트윈 위 트레이스 표시", () => {
     const detail = {
       ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
       graph: { states: ["watching_tv", "away"], edges: [] }, after_graph: null, chunks: [], did: [{ action: "TV 끄기", at: "21:01:10", via: "person" }],
-      candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }], dropped: [], learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
-      checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+      candidates: [{ state: "watching_tv", to: "away", action: "TV 끄기" }], dropped: [], learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, seen_min: 2,
+      checks: [{ state: "watching_tv", to: "away", action: "TV 끄기", rule: "tv_off_after_watch", today: true, n: 2, k: 2, unknown: 0, rate: 1, passed: true,
         moments: [{ day: "2026-11-27", at: "21:00:00", verdict: "followed", action_at: "21:01:10", via: "person" }] }],
     } satisfies ReflectionDetail;
     const did = reflectionMoments(detail, { shapes: HOME.shapes, table: null, sink: null, tv }).find((m) => m.step === 2)!;
@@ -565,7 +565,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
       graph: { states: ["drinking", "away"], edges: [{ from: "drinking", to: "*", action: "사용자에게 물어보기" }] }, after_graph: null,
       chunks: [{ start: "08:10:00", end: "08:24:30", state: "drinking", room: "kitchen" }, { start: "09:00:00", end: "09:10:00", state: null, room: "living" }],
       did: [], candidates: [], dropped: [], checks: [], learned: [],
-      skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+      skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, seen_min: 2,
     };
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
@@ -593,7 +593,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
       ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
       graph: { states: ["drinking", "away"], edges: [] }, after_graph: null,
       chunks: [{ start: "08:10:00", end: "08:24:30", state: "drinking", room: "kitchen" }], did: [], candidates: [], dropped: [], checks: [], learned: [],
-      skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+      skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, seen_min: 2,
     };
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
@@ -619,13 +619,13 @@ describe("대시보드 구운 트윈 위 표시", () => {
 
   it("컵 치우기 검사가 든 반성은 식탁·싱크대 자리에 표시를 그리고 그 둘에 반성 확대 상한으로 당긴다", async () => {
     history.replaceState(null, "", "/?view=reflection&day=2026-11-27");
-    const cup = { state: "drinking", to: "*", action: "컵 치우기", n: 2, k: 2, unknown: 0, rate: 1, p_value: 0.0001, passed: true,
+    const cup = { state: "drinking", to: "*", action: "컵 치우기", n: 2, k: 2, unknown: 0, rate: 1, passed: true,
       moments: [{ day: "2026-11-27", at: "14:40:20", verdict: "followed", action_at: "14:41:10", via: "person" }] };
     const detail = {
       ok: true, day: "2026-11-27", state: "done", rejected: false, at_ms: 1, before: { version: 1 }, after: { version: 2, applies_day: "2026-11-28" },
       graph: { states: ["drinking", "away"], edges: [{ from: "drinking", to: "*", action: "사용자에게 물어보기" }] }, after_graph: null,
       chunks: [], did: [{ action: "컵 치우기", at: "14:41:10", via: "person" }], candidates: [{ state: "drinking", to: "*", action: "컵 치우기" }], dropped: [], checks: [cup],
-      learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, alpha: 0.001,
+      learned: [], skipped_to: "2026-11-28", window_s: 300, rate_min: 0.75, seen_min: 2,
     };
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>
@@ -648,7 +648,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
   it("하루 마치기 반성 보기가 끝나면 라이브 보기 카메라로 돌아온다", async () => {
     const failed = {
       ok: true, day: "2026-11-27", state: "failed", rejected: false, at_ms: 1, before: null, after: null, graph: { states: ["drinking"], edges: [] }, after_graph: null,
-      chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null, window_s: 300, rate_min: 0.75, alpha: 0.001,
+      chunks: [], did: [], candidates: [], dropped: [], checks: [], learned: [], skipped_to: null, window_s: 300, rate_min: 0.75, seen_min: 2,
     };
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (path: string | URL | Request, init?: RequestInit) =>

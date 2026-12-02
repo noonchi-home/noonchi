@@ -19,13 +19,13 @@ const early = (t: number) => [...helped(t), ev(t + 90, "missed")];              
 const again = (t: number) => [ev(t, "cup_left"), ev(t + 70, "reused")];                      // ④
 
 describe("컵 습관 셈", () => {
-  it("①×2 → 일어나면 바로 정리(2/2, p 0.0001)", () => {
+  it("①×2 → 일어나면 바로 정리(2/2)", () => {
     const r = cupChecks([day("A", [...first(3600), ...first(7200)])]);
-    expect(r.leave).toMatchObject({ n: 2, k: 2, passed: true });
-    expect(r.leave.p_value).toBeCloseTo(0.0001, 6);
+    expect(r.leave).toMatchObject({ n: 2, k: 2, unknown: 0, rate: 1, passed: true });
+    for (const key of ["p_value", "p0", "base_rate"]) expect(r.leave).not.toHaveProperty(key);
     expect(r.rule).toBe("cup_leave_clear");
   });
-  it("①×1 → 없음(p 0.01)", () => {
+  it("①×1 → 없음(한 번은 습관이 아님)", () => {
     expect(cupChecks([day("A", first(3600))]).rule).toBeNull();
   });
   it("①×2 + ② → 그대로 바로 정리(② 는 못 봄)", () => {

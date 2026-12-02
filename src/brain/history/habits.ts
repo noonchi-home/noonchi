@@ -13,12 +13,12 @@ export interface HabitInput {
   day: string; windowDays: number; offsetMinutes: number;
   previous: FsmMemory; proposed: FsmMemory; rows: HistoryRow[];
 }
-/** 화살표(후보) 하나의 결과. seen: 그 트리거를 본 횟수, fired: 그때 그 행동이 나온 횟수, p: 우연일 확률, conditions: 붙인 조건(둘까지).
+/** 화살표(후보) 하나의 결과. seen: 그 트리거를 본 횟수, fired: 그때 그 행동이 나온 횟수, conditions: 붙인 조건(둘까지).
  *  reason settings: 사용자가 정한 습관 행동이라 배우지 않음, coach: 코치 행동이라 배우지 않음. */
 export interface HabitRuleNote {
   from: string; to: string; on: string; action: string; kept: boolean;
-  reason: "habit" | "chance" | "too_few" | "coach" | "unchanged" | "settings";
-  seen?: number; fired?: number; p?: number; conditions?: string[];
+  reason: "habit" | "too_few" | "coach" | "unchanged" | "settings";
+  seen?: number; fired?: number; conditions?: string[];
 }
 export interface HabitOutput { memory: FsmMemory; notes: HabitRuleNote[] }
 export type HabitFilter = (i: HabitInput) => HabitOutput | Promise<HabitOutput>;

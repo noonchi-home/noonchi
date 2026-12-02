@@ -1,33 +1,28 @@
-// 반성 후보의 채택 검사(석준 님 ai 저장소 pam/trigger_check.py, origin/main 48d56a1 그대로). 모델을 부르지 않는다.
-//   채택(c → a) ⇔ k/n ≥ 0.75 이고 Σ_{i=k..n} C(n,i) p0^i (1-p0)^(n-i) < 0.001,  p0 = max(다른 때 비율, 0.01)
+// 반성 후보의 채택 검사(석준 님 ai 저장소 pam/trigger_check.py의 셈, origin/main 48d56a1). 모델을 부르지 않는다.
+//   채택(c → a) ⇔ k/n ≥ 0.75 이고 n ≥ 2(한 번 본 것은 습관으로 치지 않는다, 사용자 결정 2026-12-02: 이항 검정을 뺐다)
 // 하루마다: 후보 c가 그 출발 상태에서 일어난 때, 행동 a를 한 때, 사람이 안 보인 구간(로봇이 그 행동을 한 구간도 더한다). 시각은 자정부터 초.
 // 후보 뒤 검사 창(기본 5분, 같은 후보가 다시 나오면 거기까지) 안에 행동이 오면 따라온 것이고 행동 앞 마지막 후보만 공로를 받는다. 창이 안 보인 구간에 걸리고
 // 행동이 없으면 못 봄이다. 그 행동을 물은 질문의 답(answered, 이 저장소가 더한 칸)이 창 안에 있으면 안 보였어도 본 것이다(행동이 없으면 따라오지 않은 것).
-// 다른 때 비율은 후보 창에 닿지 않고 안 보인 구간과 겹치지 않는 창 길이 칸 가운데 행동이 든 칸의 몫이다.
 // 로봇 FSM 만들기(adoptedFsm)는 석준 님 predictor_fsm을 사람 상태 FSM 화살표로 옮긴 것이다: 통과 후보마다 화살표 하나(PAM 답이 화살표 번호로 가리킨다).
 import type { Candidate, CandidateFsm } from "../../contract/pam.js";
 import { ASK_ACTION, LEARNED_ACTIONS } from "../../act/tasks.js";
 import { edgeLearned, validateMemory, type FsmEdge, type FsmMemory, type FsmState } from "../decision.js";
 
-/** 기본 검사 창(초). 다른 때 칸도 창 길이다. */
+/** 기본 검사 창(초). */
 export const FOLLOW_SECONDS = 300;
 /** 따라온 비율 하한(석준 님 2026-11-18 전에는 0.8). */
 export const RATE_MIN = 0.75;
-export const ALPHA = 0.001;
-export const FLOOR = 0.01;
+/** 본 횟수(n) 하한: 한 번 우연이 습관이 되지 않게 한다. */
+export const SEEN_MIN = 2;
 
 /** 하루치 검사 입력(자정부터 초). unseen에는 사람이 안 보인 구간과 로봇이 그 행동을 한 구간이 함께 든다. answered는 그 행동을 물은 질문에 답한 때(이 계획이 더한 칸). */
 export interface CheckDay { start: number; end: number; candidate: number[]; action: number[]; unseen: [number, number][]; answered?: number[] }
-export interface CheckResult { n: number; k: number; unknown: number; rate: number; base_rate: number; p0: number; p_value: number; passed: boolean }
+export interface CheckResult { n: number; k: number; unknown: number; rate: number; passed: boolean }
 
-const comb = (n: number, k: number) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return r; };
-/** P(X ≥ k), X ~ Binomial(n, p). */
-export const binomialTail = (k: number, n: number, p: number): number => { let s = 0; for (let i = k; i <= n; i++) s += comb(n, i) * p ** i * (1 - p) ** (n - i); return s; };
-
-/** 지난 날을 모두 모아 n·k·다른 때 비율을 세고 두 검사를 한다. window는 검사 창(초). */
+/** 지난 날을 모두 모아 n·k를 세고 비율·횟수 두 기준을 본다. window는 검사 창(초). */
 export function checkCandidate(days: CheckDay[], window = FOLLOW_SECONDS): CheckResult {
   if (!Number.isInteger(window) || window < 1) throw new Error("The check window must be a positive whole number of seconds.");
-  let n = 0, k = 0, unknown = 0, other = 0, withAction = 0;
+  let n = 0, k = 0, unknown = 0;
   for (const d of days) {
     const ordered = [...d.candidate].sort((a, b) => a - b);
     ordered.forEach((moment, i) => {
@@ -42,19 +37,9 @@ export function checkCandidate(days: CheckDay[], window = FOLLOW_SECONDS): Check
       else if (d.unseen.some(([s, e]) => s < high && e > low)) unknown++;
       else n++;
     });
-    for (let slot = d.start; slot < d.end; slot += window) {
-      const slotEnd = slot + window;
-      if (d.candidate.some((m) => slot <= m + window && slotEnd > m)) continue;
-      if (d.unseen.some(([s, e]) => s < slotEnd && e > slot)) continue;
-      other++;
-      if (d.action.some((a) => slot <= a && a < slotEnd)) withAction++;
-    }
   }
-  const base = other ? withAction / other : 0;
-  const p0 = Math.max(base, FLOOR);
   const rate = n ? k / n : 0;
-  const p = n ? binomialTail(k, n, p0) : 1;
-  return { n, k, unknown, rate, base_rate: base, p0, p_value: p, passed: n > 0 && rate >= RATE_MIN && p < ALPHA };
+  return { n, k, unknown, rate, passed: n >= SEEN_MIN && rate >= RATE_MIN };
 }
 
 /** 검사 결과가 묶이는 열쇠: (출발 상태, 행동, 사건, 조건). 상태 id·후보 글은 반성이 바꾸지 않는다. */

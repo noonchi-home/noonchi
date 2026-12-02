@@ -1,4 +1,4 @@
-import { binomialTail, FOLLOW_SECONDS, RATE_MIN } from "../pam/adopt.js";
+import { FOLLOW_SECONDS, RATE_MIN, SEEN_MIN } from "../pam/adopt.js";
 
 import type { BeerContext, BeerEvent, BeerRule } from "../../contract/beer.js";
 import type { FsmMemory } from "../decision.js";
@@ -22,7 +22,6 @@ export function withBeerRules(memory: FsmMemory, rules: readonly BeerRule[]): Fs
 }
 
 const WINDOW_MS = FOLLOW_SECONDS * 1000;
-const ALPHA = 0.01;
 
 export function matchesBeerRule(rule: BeerContext, atMs: number, offsetMinutes: number): boolean {
   const local = new Date(atMs + offsetMinutes * 60_000);
@@ -30,25 +29,17 @@ export function matchesBeerRule(rule: BeerContext, atMs: number, offsetMinutes: 
     && (rule.hour === null || Math.floor(local.getUTCHours() / 3) * 3 === rule.hour);
 }
 
+// 밤 반성 채택 검사(src/brain/pam/adopt.ts)와 같은 기준: 그 때(요일·3시간 칸) TV 사건 뒤 5분 안에 따라온 비율 75% 이상, 본 횟수 2번 이상.
+// 조건 없는 것 → 하나짜리 조건 → 둘짜리 조건 차례로 보고, 같은 차례에서 여럿 지나면 비율이 높은 것, 같으면 많이 본 것.
 function bestContext(samples: readonly { atMs: number; hit: boolean }[], offsetMinutes: number) {
-  const totalHits = samples.filter(s => s.hit).length;
-  const baseline = totalHits / samples.length;
-  if (totalHits < 2) return null;
-  const lengths = new Set(samples.map(s => {
-    const local = new Date(s.atMs + offsetMinutes * 60_000);
-    return local.toISOString().slice(0, 10);
-  }));
-  // Unconditional probability uses distinct observed five-minute slots.
-  const outsideRate = Math.min(1, totalHits / (lengths.size * (86_400_000 / WINDOW_MS)));
-  const assess = (scope: BeerContext, chance: number) => {
+  if (samples.filter(s => s.hit).length < SEEN_MIN) return null;
+  const assess = (scope: BeerContext) => {
     const within = samples.filter(s => matchesBeerRule(scope, s.atMs, offsetMinutes));
     const seen = within.length;
     const matched = within.filter(s => s.hit).length;
-    if (matched < 2 || matched / seen < RATE_MIN) return null;
-    const p = binomialTail(matched, seen, chance);
-    return p < ALPHA ? { ...scope, seen, matched, baseline, p } : null;
+    return seen >= SEEN_MIN && matched / seen >= RATE_MIN ? { ...scope, seen, matched } : null;
   };
-  const plain = assess({ weekday: null, hour: null }, outsideRate);
+  const plain = assess({ weekday: null, hour: null });
   if (plain) return plain;
   const days = Array.from({ length: 7 }, (_, weekday) => weekday);
   const hours = Array.from({ length: 8 }, (_, bucket) => bucket * 3);
@@ -56,9 +47,9 @@ function bestContext(samples: readonly { atMs: number; hit: boolean }[], offsetM
   const two = days.flatMap(weekday => hours.map(hour => ({ weekday, hour })));
   for (const contexts of [one, two]) {
     const passed = contexts.flatMap(context => {
-      const match = assess(context, baseline);
+      const match = assess(context);
       return match ? [match] : [];
-    }).sort((a, b) => a.p - b.p || b.seen - a.seen);
+    }).sort((a, b) => b.matched / b.seen - a.matched / a.seen || b.seen - a.seen);
     if (passed.length) return passed[0]!;
   }
   return null;

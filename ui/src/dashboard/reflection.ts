@@ -105,7 +105,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
   const base = baseOf(d.graph);
   const candKey = (c: { state: string; to: string | null; action: string }) => `cand:${c.state}>${c.to ?? ANY}:${c.action}`;
   const dropReason = (x: ReflectionDetail["dropped"][number]) =>
-    x.p !== null ? RW.chance(x.p) : x.fired !== null && x.seen !== null ? RW.followCount(x.fired, x.seen) : RW.dropReason[x.reason];
+    x.fired !== null && x.seen !== null ? RW.followCount(x.fired, x.seen) : RW.dropReason[x.reason];
   const drops: PaneEdge[] = d.dropped.map((x) => ({ key: `drop:${x.from}>${x.to}:${x.action}`, from: x.from, to: x.to, line: "dashed", tone: "rejected", chips: [x.action, dropReason(x)] }));
   const cands = (chips: (c: ReflectionDetail["candidates"][number]) => string[], tone: (c: ReflectionDetail["candidates"][number]) => PaneTone = () => "candidate"): PaneEdge[] =>
     shown.map((c) => ({ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: tone(c), chips: chips(c) }));
@@ -210,7 +210,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
       marks: pick ? mark("goal", place.table, RW.tagAdopted(pick.passed, pick.action), pick.passed ? "success" : "default") : [],
       pane: pane(RW.step.adopt, [...plain(base), ...cands((c) => {
         const x = checkOf(c);
-        return [RW.maybe(c.action), ...(x ? [...countChips({ n: x.n, k: x.k, u: x.unknown }), RW.checkLine(x.rate, d.rate_min, x.p_value, d.alpha, x.passed)] : [])];
+        return [RW.maybe(c.action), ...(x ? [...countChips({ n: x.n, k: x.k, u: x.unknown }), RW.checkLine(x.rate, d.rate_min, x.n, d.seen_min, x.passed)] : [])];
       }, (c) => (checkOf(c)?.passed ? "candidate" : "rejected")), ...drops]),
     });
   }
@@ -239,7 +239,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
       }
       if (x?.passed) return [];
       return [{ key: candKey(c), from: c.state, to: c.to ?? ANY, line: "dashed", tone: "rejected",
-        chips: [c.action, ...(x ? [x.rate < d.rate_min ? RW.followCount(x.k, x.n) : RW.chance(x.p_value)] : [])] }];
+        chips: [c.action, ...(x ? [RW.followCount(x.k, x.n)] : [])] }];
     });
     const fsm = pane(RW.step.fsm, [...plain(after), ...sixth, ...loose, ...drops]);
     out.push({

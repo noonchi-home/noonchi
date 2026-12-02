@@ -11,6 +11,4 @@ export interface BeerRule extends BeerContext, BeerScope {
   trigger: BeerTvEdge;
   seen: number;
   matched: number;
-  baseline: number;
-  p: number;
 }
