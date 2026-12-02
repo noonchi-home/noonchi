@@ -12,7 +12,7 @@ import { roomAt } from "../../layout/index.js";
 import { STALE_DEFAULT_MS } from "../check.js";
 import { OBJECT_NAME, PLACE_UNKNOWN, STATE_TEXT, onSurface } from "../../world/labels.js";
 import { ConditionWatch, TOP_CONFIRM, type Condition, type ConditionContext } from "../../world/index.js";
-import { FRESH_MS, NEAR_M } from "../../world/vocab.js";
+import { FRESH_MS, NEAR_M, sameDrinkware } from "../../world/vocab.js";
 import { HUMAN_KINDS, type AgentStep, type ToolResult } from "../../agent/index.js";
 import { clearsAway, followedId, sureValue, taskOf, type Placed } from "../tasks.js";
 import { CONTENTS_HOLD } from "./contents.js";
@@ -352,10 +352,24 @@ export class Steps extends Part {
     const pickAt=r.plan.steps.findIndex(s=>s.kind==="pick");
     const pick=r.plan.steps[pickAt];
     if (!pick?.object || r.at>=pickAt) return false;
-    const world=this.o.state.view();
-    const id=followedId(world,r.alias.get(pick.object) ?? pick.object);
-    const cup=world.objects.find(o=>o.id===id && o.status==="present");
-    const taken=cup?.facts.place?.value==="in_hand" && cup.facts.place.certainty==="confirmed" && cup.handling?.actor==="performer";
+    const object=r.alias.get(pick.object) ?? pick.object;
+    const performerHolds=(o:WorldObject)=>
+      o.status==="present" && o.facts.place?.value==="in_hand" && o.facts.place.certainty==="confirmed" && o.handling?.actor==="performer";
+    let world=this.o.state.view();
+    let id=followedId(world,object);
+    let cup=world.objects.find(o=>o.id===id && o.status==="present");
+    // 시연자가 든 컵이 대상과 다른 id로 잡혔으면(실제 04 58.8초: 폰 자리가 없는 녹화라 식탁의 물병을 대상 컵으로 잇고 든 머그는 새 id) 시연자가 든
+    // 같은 무리 물건이 하나일 때 그것을 대상 id로 잇는다(World State relink). 시연자는 이 계획의 명령대로 움직이는 손이다
+    if (!cup || !performerHolds(cup)) {
+      const cls=world.objects.find(o=>o.id===id)?.cls;
+      const others=cls===undefined ? [] : world.objects.filter(o=>o.id!==id && sameDrinkware(o.cls,cls) && performerHolds(o));
+      if (others.length===1 && this.o.state.linkObject?.(others[0]!.id,id)) {
+        world=this.o.state.view();
+        id=followedId(world,object);
+        cup=world.objects.find(o=>o.id===id && o.status==="present");
+      }
+    }
+    const taken=!!cup && performerHolds(cup);
     if (taken) r.heldBeforePick=true;
     return taken;
   }
