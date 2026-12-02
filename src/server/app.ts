@@ -13,7 +13,7 @@ import type { BrainLog, HealthView, PersonMessage, ReadyView, SeenEvent, Thought
 import { MOKRYEON_FLOOR_PLAN_PATH } from "../shared/home-floor-plan.js";
 import { MOBILE_PHONE_EVENTS } from "../shared/mobile-phone.js";
 import type { WorldView } from "../contract/world.js";
-import type { CameraTrack, CameraTrackPhone, CameraTrackRecord, CameraTrackVideo } from "../contract/camera-track.js";
+import type { CameraTrack, CameraTrackPhone, CameraTrackRecord, CameraTrackStart, CameraTrackVideo } from "../contract/camera-track.js";
 import type { ControlMode } from "../contract/setup.js";
 import type { DeviceHub, RoomSpec } from "../contract/devices.js";
 import type { HistoryDb } from "../brain/index.js";
@@ -78,9 +78,11 @@ export interface AppOptions {
   eye?: { handle(req: IncomingMessage, res: ServerResponse, path: string): boolean };
   /** 폰 위치 맞추기 시작 위치(src/phone/sync/start.ts StartStore). 있으면 /api/phone/start-pose*. */
   start?: { get(): StartPose | null; save(raw: unknown): StartPose; preview(raw: unknown): StartPose; clear(): void };
-  /** 폰 보정 기록(src/phone/sync/track.ts CameraTrackRecorder). 있으면 GET /api/phone/camera-track(목록), GET·POST /api/phone/camera-track/<sha>. */
+  /** 폰 보정 기록(src/phone/sync/track.ts CameraTrackRecorder). 있으면 GET /api/phone/camera-track(목록), GET·POST /api/phone/camera-track/<sha>,
+   *  POST /api/phone/camera-track/<sha>/start(구간 시작). */
   cameraTrack?: {
     get(sha: string): CameraTrack | null; record(sha: string, ms: number, run: string): CameraTrackRecord;
+    start(sha: string, ms: number): CameraTrackStart;
     videos(): CameraTrackVideo[]; phone(): CameraTrackPhone;
   };
   /** 폰 위치 맞춤 모듈 상태(GET /api/phone/sync). 폰 서버가 없으면 null. */

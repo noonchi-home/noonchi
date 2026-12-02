@@ -1,9 +1,14 @@
 // 폰 보정 화면(/calibrate/): 실제 폰을 들고 영상을 찍은 자리에 서서 PC 영상의 카메라 움직임을 따라 하는 동안,
 // 재생 중 250ms마다 영상 시각을 서버(POST /api/phone/camera-track/<sha>)로 보내 그때 폰 눈을 그 영상의 카메라 길로 남긴다.
 // 「멈춤」은 멈춘 시각을 한 번 보낸다. 「시작」과 막대 이동마다 새 기록(run)이라 서버가 그 기록이 덮은 구간의 예전 점을 지운다.
+// 구간: 좁은 방에서는 영상을 구간으로 나눠 구간마다 다시 선다. 막대를 그 구간 시각에 두고 「여기서 시작」하면 3·2·1을 센 뒤
+// 서버(POST …/<sha>/start)가 지금 폰 자세를 그 시각의 구간 시작 자리(src/shared/track-segment.ts)에 맞추고, 그때부터 그 시각에서 재생·기록한다.
 // 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CameraTrackPhone, CameraTrackRecord, CameraTrackVideo } from "../../../src/contract/camera-track.ts";
+import type {
+  CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackSegment, CameraTrackStart, CameraTrackVideo,
+} from "../../../src/contract/camera-track.ts";
+import { segmentStart } from "../../../src/shared/track-segment.ts";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Item, ItemActions, ItemContent, ItemTitle } from "../components/ui/item";
@@ -14,9 +19,11 @@ import { api } from "../lib/api";
 type Start = NonNullable<CameraTrackVideo["start"]>;
 const TICK_MS = 250;
 const POLL_MS = 1000;
+/** 「여기서 시작」 뒤 재생까지 세는 초. */
+const COUNT_FROM = 3;
 
 let runs = 0;
-/** 기록 한 번의 이름: 「시작」·막대 이동마다 새로. */
+/** 기록 한 번의 이름: 「시작」·막대 이동·구간 시작마다 새로. */
 const newRun = () => `${Date.now().toString(36)}-${++runs}`;
 
 /** 초 → 「m:ss.s」. */
@@ -32,8 +39,19 @@ function sameStart(a: Start | null, b: Start | null): boolean {
   return Math.abs(a.position[0] - b.position[0]) <= 0.01 && Math.abs(a.position[1] - b.position[1]) <= 0.01 && turn <= 0.5;
 }
 
+/** 시작 자리 칸 글: 영상 시작 자리면 「이름 · 방향」, 기록 점이면 「그 점 시각 · 이름 · 방향」. */
+function startText(seg: CameraTrackSegment | null, label: string | null): string {
+  if (!seg) return "시작 자리 없음";
+  const yaw = `${Math.round(seg.yaw_deg)}°`;
+  if (seg.ms === null) return label ? `${label} · ${yaw}` : "";
+  return [clock(seg.ms / 1000), label, yaw].filter(Boolean).join(" · ");
+}
+
 const RECORD_TEXT: Record<NonNullable<CameraTrackRecord["reason"]>, string> = {
   no_eye: "폰 눈 없음", stale_eye: "폰 눈 없음", not_started: "여기서 시작 전",
+};
+const START_TEXT: Record<NonNullable<CameraTrackStart["reason"]>, string> = {
+  no_eye: "폰 눈 없음", no_start: "시작 자리 없음",
 };
 
 export function CalibrateApp() {
@@ -48,8 +66,15 @@ export function CalibrateApp() {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [last, setLast] = useState<CameraTrackRecord | null>(null);
+  // 구간: 막대 시각(ms, 재생 중에는 그대로), 그 영상의 기록 점, 세는 수, 세는 중인 구간, 구간 시작을 못 한 까닭
+  const [segAt, setSegAt] = useState(0);
+  const [track, setTrack] = useState<{ sha: string; points: CameraTrackPoint[] } | null>(null);
+  const [count, setCount] = useState<number | null>(null);
+  const counting = useRef<{ sha: string; ms: number; timer: ReturnType<typeof setInterval> } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const chosen = videos.find((v) => v.sha === sha) ?? null;
   const start = chosen?.start ?? null;
+  const seg = segmentStart(track && track.sha === sha ? track.points : [], start, segAt);
 
   // 영상 목록·폰 상태: 1초마다
   useEffect(() => {
@@ -72,17 +97,28 @@ export function CalibrateApp() {
     }).catch(() => {});
   }, []);
 
-  // 고른 영상의 시작 자리 이름
-  const startKey = start ? `${start.position[0]},${start.position[1]},${start.yaw_deg}` : "";
+  // 고른 영상의 기록 점: 멈춘 동안 다시 읽는다(구간 시작 자리)
+  const pointCount = chosen?.points ?? 0;
+  useEffect(() => {
+    if (!sha || playing) return;
+    let live = true;
+    void api<{ track: CameraTrack | null }>(`/api/phone/camera-track/${sha}`).then((r) => {
+      if (live && r.ok) setTrack({ sha, points: r.json?.track?.points ?? [] });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [sha, playing, pointCount]);
+
+  // 구간 시작 자리 이름
+  const segKey = seg ? `${seg.position[0]},${seg.position[1]},${seg.yaw_deg}` : "";
   useEffect(() => {
     setLabel(null);
-    if (!start) return;
+    if (!seg) return;
     let live = true;
-    void api<{ start: { label: string } | null }>("/api/phone/start-pose/preview", { position: start.position, yaw_deg: start.yaw_deg }).then((r) => {
+    void api<{ start: { label: string } | null }>("/api/phone/start-pose/preview", { position: seg.position, yaw_deg: seg.yaw_deg }).then((r) => {
       if (live && r.ok && r.json?.start) setLabel(r.json.start.label);
     }).catch(() => {});
     return () => { live = false; };
-  }, [startKey]);
+  }, [segKey]);
 
   const nowMs = () => Math.round((video.current?.currentTime ?? 0) * 1000);
   const send = useCallback((ms: number) => {
@@ -106,10 +142,19 @@ export function CalibrateApp() {
     return () => clearInterval(timer);
   }, [playing, send]);
 
+  // 세는 중이면 화면을 닫을 때 멈춘다
+  useEffect(() => () => { if (counting.current) clearInterval(counting.current.timer); }, []);
+
+  const cancelCount = () => {
+    if (counting.current) clearInterval(counting.current.timer);
+    counting.current = null;
+    setCount(null);
+  };
   const play = () => {
     const el = video.current;
     if (!el) return;
     run.current = newRun();
+    setFailed(null);
     void Promise.resolve(el.play()).catch(() => {});
     setPlaying(true);
   };
@@ -117,20 +162,25 @@ export function CalibrateApp() {
     video.current?.pause();
     setPlaying(false);
     setTime(video.current?.currentTime ?? 0);
+    setSegAt(nowMs());
     send(nowMs());
   };
   const seek = (value: number | readonly number[]) => {
     const ms = Array.isArray(value) ? value[0]! : (value as number);
     if (video.current) video.current.currentTime = ms / 1000;
     setTime(ms / 1000);
+    setSegAt(ms);
     run.current = newRun();
   };
   const choose = (next: string) => {
     if (next === sha) return;
     if (playing) { video.current?.pause(); setPlaying(false); }
+    cancelCount();
     setSha(next);
     setLast(null);
+    setFailed(null);
     setTime(0);
+    setSegAt(0);
   };
   const putStart = () => {
     if (!start) return;
@@ -139,14 +189,44 @@ export function CalibrateApp() {
       if (s) setSaved({ position: [s.position[0], s.position[1]], yaw_deg: s.yaw_deg });
     }).catch(() => {});
   };
+  // 세기가 끝나면: 서버가 지금 폰 자세를 구간 시작 자리에 맞추고, 맞췄으면 그 시각부터 새 기록으로 재생한다(그 전에는 점을 보내지 않는다)
+  const begin = (at: { sha: string; ms: number }) => {
+    void api<CameraTrackStart>(`/api/phone/camera-track/${at.sha}/start`, { ms: at.ms }).then((r) => {
+      const result = r.ok ? r.json : null;
+      if (!result?.started) { setFailed(START_TEXT[result?.reason ?? "no_eye"]); return; }
+      const el = video.current;
+      if (!el) return;
+      el.currentTime = at.ms / 1000;
+      setTime(at.ms / 1000);
+      run.current = newRun();
+      void Promise.resolve(el.play()).catch(() => {});
+      setPlaying(true);
+    }).catch(() => setFailed(START_TEXT.no_eye));
+  };
+  const startHere = () => {
+    if (!sha || playing || counting.current) return;
+    setFailed(null);
+    let left = COUNT_FROM;
+    setCount(left);
+    const timer = setInterval(() => {
+      left -= 1;
+      if (left > 0) { setCount(left); return; }
+      const at = counting.current;
+      cancelCount();
+      if (at) begin(at);
+    }, 1000);
+    counting.current = { sha, ms: segAt, timer };
+  };
 
   return <main className="grid min-h-screen grid-cols-[minmax(0,1fr)_376px] items-start gap-6 p-6">
     <div className="flex min-w-0 flex-col gap-4">
       <video ref={video} src={sha ? `/api/manual-learning/video/${sha}.mp4` : undefined} className="aspect-video w-full" playsInline preload="metadata"
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)} onTimeUpdate={(e) => { if (!playing) setTime(e.currentTarget.currentTime); }}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => { if (!playing) { setTime(e.currentTarget.currentTime); setSegAt(Math.round(e.currentTarget.currentTime * 1000)); } }}
         onEnded={() => { if (playing) stop(); }}/>
       <div className="flex items-center gap-4">
-        {playing ? <Button onClick={stop}>멈춤</Button> : <Button onClick={play} disabled={!sha}>시작</Button>}
+        {playing ? <Button onClick={stop}>멈춤</Button> : <Button onClick={play} disabled={!sha || count !== null}>시작</Button>}
+        <Button variant="outline" onClick={startHere} disabled={!seg || playing || count !== null}>{count ?? "여기서 시작"}</Button>
         <span>{clock(time)} / {clock(duration)}</span>
         <Slider className="flex-1" min={0} max={Math.max(1, Math.round(duration * 1000))} step={100} value={Math.round(time * 1000)} onValueChange={seek} aria-label="영상 시각"/>
       </div>
@@ -169,7 +249,7 @@ export function CalibrateApp() {
         <Card>
           <CardHeader><CardTitle>시작 자리</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <CardDescription>{start ? (label ? `${label} · ${Math.round(start.yaw_deg)}°` : "") : "시작 자리 없음"}</CardDescription>
+            <CardDescription>{startText(seg, label)}</CardDescription>
             <div className="flex items-center gap-3">
               <Button variant="outline" onClick={putStart} disabled={!start}>이 영상 시작 자리 넣기</Button>
               {sameStart(saved, start) && <span>넣음</span>}
@@ -191,9 +271,11 @@ export function CalibrateApp() {
           <CardHeader><CardTitle>기록</CardTitle></CardHeader>
           <CardContent className="flex flex-col items-start gap-2">
             <span>점 {chosen?.points ?? 0}</span>
-            {last && (last.recorded
-              ? <Status variant="success"><StatusIndicator live/><StatusLabel>기록 중</StatusLabel></Status>
-              : <Status variant="warning"><StatusIndicator/><StatusLabel>{RECORD_TEXT[last.reason ?? "no_eye"]}</StatusLabel></Status>)}
+            {failed
+              ? <Status variant="warning"><StatusIndicator/><StatusLabel>{failed}</StatusLabel></Status>
+              : last && (last.recorded
+                ? <Status variant="success"><StatusIndicator live/><StatusLabel>기록 중</StatusLabel></Status>
+                : <Status variant="warning"><StatusIndicator/><StatusLabel>{RECORD_TEXT[last.reason ?? "no_eye"]}</StatusLabel></Status>)}
           </CardContent>
         </Card>
       </section>

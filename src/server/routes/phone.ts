@@ -70,6 +70,19 @@ export function phoneRoutes({ route, opts, sameHome }: RouteKit): void {
       throw e;
     }
   });
+  // 구간 시작: 막대 시각 ms의 구간 시작 자리(그 시각 이하 마지막 기록 점, 없거나 영상 처음이면 영상 시작 자리)에 지금 폰 자세를 맞춘다
+  route("POST", /^\/api\/phone\/camera-track\/([a-f0-9]{64})\/start$/, async (req, _url, [sha]) => {
+    const store = requireTrack();
+    const body = await readJson(req);
+    sameHome(body);
+    if (typeof body.ms !== "number") throw new HttpError(400, "영상 시각(ms)은 숫자여야 합니다.");
+    try {
+      return { ok: true, ...store.start(sha!, body.ms) };
+    } catch (e) {
+      if (e instanceof CameraTrackError) throw new HttpError(400, e.message);
+      throw e;
+    }
+  });
   route("GET", /^\/api\/localize$/,async () => ({ok:true, localize:opts.localizeStatus?.() ?? null}));
   route("GET", /^\/api\/phone\/sync$/, async () => ({ ok: true, sync: opts.phoneSync?.() ?? null }));
 }

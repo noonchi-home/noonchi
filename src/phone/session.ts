@@ -3,6 +3,7 @@
 // 「여기서 시작」(start)이면 바로 어림, 걸으며 오는 실제 hit 벽 점(pose의 hit·hit_normal, 앱은 surface)과 물건 상자(엔진 프레임 YOLO 또는
 // 앱의 landmarks)가 기준을 넘으면 맞춤. 어림이면 눈만 estimated로 보내고 사진·카메라(World State)·고리·「여기」에는 쓰지 않는다.
 // 아무 변환도 없으면 창가 고정 자리 + 폰 방향의 추정 눈(estimateViewpoint)을 보낸다.
+// 보정 화면 구간 시작(startAt): 폰이 1초 안에 보낸 마지막 자세를 받은 자리·방향으로 맞춘다(「여기서 시작」과 같은 변환).
 
 import { z } from "zod";
 import type { EyeEvent } from "../contract/events.js";
@@ -148,6 +149,8 @@ export function estimateViewpoint(scene: { plan?: { rooms?: { id: string; polygo
 
 /** '여기'로 쓸 수 있는 마지막 자세의 나이(ms). */
 export const HERE_MAX_AGE_MS = 15_000;
+/** 보정 화면 구간 시작에 쓰는 마지막 폰 자세의 나이 한도. */
+export const START_POSE_MAX_AGE_MS = 1000;
 
 export type HerePoint = { position: Plan2; from: Plan2 } | { error: string };
 
@@ -197,6 +200,8 @@ export class PhoneSession {
     return true;
   }
   private lastPhone: Plan2 = [0, 0];
+  /** 지금 원점에서 마지막으로 받은 폰 자세(보정 화면 구간 시작). 원점이 바뀌거나 맞춤을 지우면 비운다. */
+  private lastPose: { position: Vec3; orientation: Quat; tracking: "ok" | "limited"; at: number } | null = null;
 
   constructor(opts: PhoneSessionOptions) {
     this.now = opts.now ?? (() => new Date());
@@ -280,6 +285,7 @@ export class PhoneSession {
 
   /** 맞춤과 모은 증거를 모두 지운다(새 원점·다시 맞추기). */
   private forget(): void {
+    this.lastPose = null;
     this.photoFrames=new WeakSet();
     this.photoAt=-Infinity;
     this.last = null;
@@ -336,6 +342,19 @@ export class PhoneSession {
   toAr(point: Vec3): Vec3 | null {
     const al = this.alignedNow();
     return al ? fromTwin(point, al) : null;
+  }
+
+  /** 보정 화면 구간 시작: 1초 안에 온 마지막 폰 자세를 그 자리·방향으로 맞추고(「여기서 시작」과 같은 변환) 그 자세의 눈을 준다.
+   *  자세가 없거나 늦었으면 null. changed: 폰에 다시 알릴 만큼 맞춤 상태가 바뀌었다. */
+  startAt(pose: { position: Plan2; yawDeg: number }): { eye: EyeEvent; changed: boolean } | null {
+    const raw = this.lastPose;
+    if (!raw || this.now().getTime() - raw.at > START_POSE_MAX_AGE_MS) return null;
+    this.last = null;
+    this.photoFrames = new WeakSet();
+    this.lastPhone = [raw.position[0], raw.position[2]];
+    this.sync.confirmStart({ position: [pose.position[0], pose.position[1]], yawDeg: pose.yawDeg, label: "", facingLabel: "" }, raw.position, raw.orientation);
+    const eye = this.eyeFor(raw.position, raw.orientation, raw.tracking);
+    return eye && { eye, changed: this.syncChanged() };
   }
 
   /** 맞춘 뒤에만 트윈 좌표의 눈 자세를 준다. */
@@ -421,6 +440,7 @@ export class PhoneSession {
     const { stale, dropped } = this.adoptEpoch(msg.epoch);
     if (stale) return {};
     this.lastPhone = [msg.position[0], msg.position[2]];
+    this.lastPose = { position: msg.position, orientation: msg.orientation, tracking: msg.tracking, at: this.now().getTime() };
     this.sync.addPose({
       position: msg.position, orientation: msg.orientation, hit: msg.hit ?? null, hitNormal: msg.hit_normal ?? null,
       hitEstimated: msg.hit_estimated === true, floorY: msg.floor_y ?? null,

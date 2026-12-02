@@ -228,7 +228,8 @@ function startApp(core: HomeCore): void {
     sessionTrace: core.manual ? q => traceRevisions(history.db,core.manual!.session,home.id,q) : undefined,
     manualVideoDir: core.manual ? ctx.env.PHONE_VIDEO_DIR?.trim() : undefined,
     cameraTrack: core.manual && ctx.env.PHONE_VIDEO_DIR?.trim()
-      ? new CameraTrackRecorder(ctx.env.PHONE_VIDEO_DIR.trim(), home.id, () => core.lastEye, () => core.nowMs()) : undefined,
+      ? new CameraTrackRecorder(ctx.env.PHONE_VIDEO_DIR.trim(), home.id, () => core.lastEye, () => core.nowMs(),
+        (position, yawDeg) => core.phone?.startAt({ position, yawDeg }) ?? false) : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,
