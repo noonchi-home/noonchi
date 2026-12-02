@@ -45,8 +45,8 @@ const lists: PickLists = { states: [...STATES], triggers: Object.entries(CAMERA_
 /** 슬라이드 사용자 FSM 예(음수 중, 타이머 10초). */
 const FSM: UserFsm = { states: [
   { id: "drinking ongoing", timerSec: 10, next: [
-    { on: ["left seat"], action: "Start_Timer", to: "drinking ongoing" },
-    { on: ["person appeared", "sat down"], action: "Stop_Timer", to: "drinking ongoing" },
+    { on: ["person disappeared"], action: "Start_Timer", to: "drinking ongoing" },
+    { on: ["person appeared", "sat down(chair)"], action: "Stop_Timer", to: "drinking ongoing" },
     { on: ["Timeout"], action: "clear cup", to: "drinking done" },
     { on: ["tv on"], to: "watching_tv ongoing" },
   ] },
@@ -66,10 +66,10 @@ const userText = (m: PamMessage[]) => {
 };
 
 describe("사용자 FSM 판단 노드", () => {
-  it("VLM 답마다 판단 글로 묻고: 자리 떠남 → 타이머 → Timeout → 「clear cup」 행동", async () => {
+  it("VLM 답마다 판단 글로 묻고: 사람 사라짐 → 타이머 → Timeout → 「clear cup」 행동", async () => {
     const llm = scripted([
       say("drinking ongoing", "none"), say("drinking ongoing", "none"),
-      say("unknown", "left seat", { class: "person", attribute: "place", to: "not_visible" }),
+      say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" }),
     ]);
     const out: Body<"/userfsm/happened">[] = [];
     const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", publish: (b) => out.push(b) });
@@ -84,12 +84,12 @@ describe("사용자 FSM 판단 노드", () => {
     expect(userText(llm.seen[2]!)).toMatch(/\(new\) 10:00:04 start \{person\}\{not_visible\}$/m);
     expect(out.map((b) => b.observed_ms)).toEqual([0, 2, 4, 6, 8, 10, 12, 14].map(T));
     const happened = out.flatMap((b) => b.happened);
-    expect(happened).toContainEqual({ t: T(4), kind: "timer_start", trigger: "left seat" });
+    expect(happened).toContainEqual({ t: T(4), kind: "timer_start", trigger: "person disappeared" });
     expect(happened).toContainEqual({ t: T(14), kind: "action", trigger: "Timeout", action: "clear cup" });
-    expect(out[2]).toMatchObject({ trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, state: "drinking ongoing", rejected: [] });
+    expect(out[2]).toMatchObject({ trigger: "person disappeared", evidence: { class: "person", attribute: "place", to: "not_visible" }, state: "drinking ongoing", rejected: [] });
     expect(out.at(-1)).toMatchObject({ state: "drinking done" });
     expect(happened.filter((h) => h.kind === "action")).toHaveLength(1);
-    // 판단 뒤 세는 중인 타이머가 끝날 시각(화면의 남은 초): 자리 떠남(4초) + 10초, Timeout 뒤에는 없다
+    // 판단 뒤 세는 중인 타이머가 끝날 시각(화면의 남은 초): 사람 사라짐(4초) + 10초, Timeout 뒤에는 없다
     expect(out.map((b) => b.timer_end_ms ?? null)).toEqual([null, null, T(14), T(14), T(14), T(14), T(14), null]);
   });
 
@@ -200,7 +200,7 @@ describe("녹화 판단 답 다시 쓰기", () => {
         for (const v of [drinking(0), drinking(2), left(4)]) { judge.photo(shift(v)); await judge.idle(); }
         return { llm, out };
       };
-      const first = await play(0, true, [say("drinking ongoing", "none"), say("drinking ongoing", "none"), say("unknown", "left seat")]);
+      const first = await play(0, true, [say("drinking ongoing", "none"), say("drinking ongoing", "none"), say("unknown", "person disappeared")]);
       expect(first.llm.seen).toHaveLength(3);
       const saved = readFileSync(join(dir, CLIP.slice(0, -4), "judgments.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
       expect(saved.map((s) => s.offsetMs)).toEqual([0, 2000, 4000]);
@@ -210,7 +210,7 @@ describe("녹화 판단 답 다시 쓰기", () => {
       expect(again.out.map((b) => [b.trigger, b.state])).toEqual(first.out.map((b) => [b.trigger, b.state]));
       expect(again.out.flatMap((b) => b.happened).map((h) => h.kind)).toEqual(first.out.flatMap((b) => b.happened).map((h) => h.kind));
       // 실시간은 늘 묻고 저장하지 않는다
-      const live = await play(7_200_000, false, [say("drinking ongoing", "none"), say("drinking ongoing", "none"), say("unknown", "left seat")]);
+      const live = await play(7_200_000, false, [say("drinking ongoing", "none"), say("drinking ongoing", "none"), say("unknown", "person disappeared")]);
       expect(live.llm.seen).toHaveLength(3);
       expect(readFileSync(join(dir, CLIP.slice(0, -4), "judgments.jsonl"), "utf8").trim().split("\n")).toHaveLength(3);
     } finally {
