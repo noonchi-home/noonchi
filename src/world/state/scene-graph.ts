@@ -135,7 +135,8 @@ export class SceneGraphReader {
   /** 지금 이어지는 떠남(식탁에 컵을 두고 간 때와 그 전 마신 사진). 다시 씀 주장을 내면 끝난다. */
   private departure: { at: number; sip: Read } | null = null;
 
-  read(photo: GraphPhoto): SceneObservation {
+  /** from: 마시는 중 근거로 셀 가장 이른 촬영 시각(지금 사람 등장 또는 안 보임이 시작된 때, World State 사람 since_ms). 그 앞 사진은 다른 등장이다. */
+  read(photo: GraphPhoto, from = Number.NEGATIVE_INFINITY): SceneObservation {
     const r = parse(photo);
     while (this.reads.length && r.at - this.reads[0]!.at > HISTORY_MS) this.reads.shift();
     const before = this.reads.filter(x => x.at < r.at);
@@ -143,7 +144,7 @@ export class SceneGraphReader {
     // 마시기 시작: 최근 사진(지금 포함 DRINK_PHOTOS장) 안에 사람 → 의자 앉아 있다와 사람 → 컵 입에 대고 있다가 있다. 한 사람만 보이는 사진들은 같은 사람이다
     const recent = [...before.slice(-(DRINK_PHOTOS - 1)), r];
     const solo = recent.every(x => x.people.length <= 1);
-    const same = (x: Read, person: string) => solo ? x.people : x.people.filter(p => p === person);
+    const same = (x: Read, person: string) => x.at < from ? [] : solo ? x.people : x.people.filter(p => p === person);
     for (const person of r.people) {
       const sat = recent.some(x => same(x, person).some(p => x.sitting.get(p) === "chair"));
       const sipped = recent.some(x => same(x, person).some(p => { const cup = x.mouth.get(p); return !!cup && x.cls(cup) === "cup"; }));
