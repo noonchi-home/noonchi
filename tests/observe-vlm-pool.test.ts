@@ -4,7 +4,7 @@ import { sha256 } from "../src/observe/ring.js";
 import type { EngineFrame } from "../src/contract/observe.js";
 
 const f = (id: string, at: number): EngineFrame => ({ id, capturedAtMs: at, latestAtMs: at, jpeg: Buffer.from(id), sha256: sha256(Buffer.from(id)), width: 1, height: 1, eye: null, view: null });
-const scene = { scene: "s", observations: [], summary: "x" };
+const scene = { observations: [] };
 
 describe("VLM 동시 요청", () => {
   it("상한까지 기다리지 않고 보내고, 넘친 프레임은 VLM 분석 없음(cap)으로 낸다", async () => {

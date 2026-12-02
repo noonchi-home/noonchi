@@ -104,7 +104,9 @@ const title = cn("flex w-fit items-center gap-2 ${title} leading-snug font-mediu
   });
 
   it("마스코트 말풍선 카드 글(item.tsx say 크기 줄) text-base(16px)", () => {
-    expect(USER_SIZES[0]).toMatchObject({
+    // 허락 줄은 차례가 아니라 부품과 크기 줄 이름(say)으로 찾는다. 에 System Monitor states 줄이 맨 앞에 들어와 [0]이 바뀌었다
+    const say = USER_SIZES.find((u) => u.part === "components/ui/item.tsx" && u.line.test("say:"));
+    expect(say).toMatchObject({
       part: "components/ui/item.tsx", size: "text-base", px: 16,
       
     });

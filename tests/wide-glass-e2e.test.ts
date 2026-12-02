@@ -7,6 +7,7 @@
 // 영상은 사용자 집이라 저장소에 넣지 않는다: PHONE_VIDEO_DIR(없으면 저장소 runtime/videos)에 그 영상이 있고 ffmpeg가 있을 때만 돈다(없으면 건너뜀).
 // 영상 프레임은 ffmpeg로 초당 4장 640×360 JPEG로 뽑아 250ms마다 엔진 프레임으로 보내고, 초(사람이 나가고 YOLO가 컵을 0.4 넘게 잡는 장)부터는 그 장면을
 // 같은 간격으로 계속 보낸다(사진마다 끝에 번호를 붙여 같은 사진으로 버리지 않게. 영상 마지막 장은 컵을 못 잡아 쓰지 않는다).
+import { graphRelations } from "./helpers/graph-answer.js";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,20 +79,13 @@ describe.skipIf(!canRun)("가로 유리컵 영상(실제 감지, 가짜 모델) 
     expect(shots.length).toBeGreaterThan(HOLD);
     fake = await startFakeOpenAI({
       reply: (body) => {
-        if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+        if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
         const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
         const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
         const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
         const cups = dets.filter((d) => d.class === "cup");
         const people = cups.length ? dets.filter((d) => d.class === "person") : [];
-        return JSON.stringify({
-          scene: "kitchen",
-          observations: [
-            ...cups.flatMap((d) => [{ object_id: d.id, state: "on_table" }, { object_id: d.id, state: "opaque" }]),
-            ...people.map((d) => ({ object_id: d.id, state: "drinking" })),
-          ],
-          summary: "컵",
-        });
+        return JSON.stringify({ relations: graphRelations([...cups, ...people], (d) => d.class === "cup" ? ["on_table", "opaque"] : "drinking") });
       },
       respond: plannerRespond(CUP_SCRIPTS),
     });

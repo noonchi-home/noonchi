@@ -52,6 +52,7 @@ export async function startGoalNode(o: {
   manualLearning?: () => boolean;
   manualCameraSource?: (capturedAt: number) => string | undefined;
   cameraScreenOffAt?: (change:Body<"/device/changes">) => number | undefined;
+  cameraScreenOnAt?: (change:Body<"/device/changes">) => number | undefined;
   /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
   onTvOffer: (n: TvOfferNote) => void;
   /** 이 집 id(TV 시청 종료 사건). */
@@ -78,6 +79,9 @@ export async function startGoalNode(o: {
         const at=o.cameraScreenOffAt?.(change);
         const source=at===undefined ? undefined : o.manualCameraSource?.(at);
         if (at!==undefined && source) tvEvidence.screenOff(change.id,at,source);
+        const on=o.cameraScreenOnAt?.(change);
+        const onSource=on===undefined ? undefined : o.manualCameraSource?.(on);
+        if (on!==undefined && onSource) tvEvidence.screenOn(change.id,on,onSource);
       });
       node.on("/world/tv_watching", e => {
         if (!o.manualLearning?.() || !o.viewers().includes(e.device_id)) return;

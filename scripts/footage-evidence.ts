@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { HOUSEHOLD_KINDS } from "../src/devices/kinds.js";
 import type { VlmClient } from "../src/infer/vlm.js";
+import { CLASSES } from "../src/world/vocab.js";
 import type { FootageBlock } from "./footage-batches.js";
 import type { FootageProposal } from "./footage-vision.js";
 
@@ -49,7 +51,7 @@ First locate real physical objects independently. The supplied IDs are tentative
 For each possible action, return a decision ONLY when you actually see a listed positive cue, with the true supporting time span and a tight box around the detail that shows it. Otherwise omit the decision. The visual facts can all be empty. Watching must connect the person's gaze/body to a real TV. An empty place requires the entire *known occupied viewing seat* to be visible. The powered down panel must show an actual screen going off or power indicator, not dark program content. Assign a person to a TV power change only when you see them operate the TV control and the TV respond. Cup-to-mouth requires actual rim/lip contact, not the presence of a hand near the face. A 'table' is a table surface, not a sink edge or counter. A carry requires a held vessel moving together with a person relative to room landmarks, not movement of a camera past a stationary object. Describe visible start and end for all actions involving displacement. A vessel in the basin actually rests inside the basin, distinct from being held above it. Person attribution for a deposit needs the visible release of the same vessel in that basin. A cup supported by a counter, a hand near the sink or a cup disappearing is not proof. Only affirm liquid or emptiness if its inside is visible. Never use the hypothesis or someone's standing location to supply missing evidence.
 For each decision localize the target inside its supporting frame span; for interpersonal actions also include a sight of the visible person inside that span. Identify the acting person by ID only if attributable in the image; for a passive state use unknown/null. A visible principal subject engaged in their own drinking/watching/personal follow-up may have role resident. Distinct helper roles require visible context. For uncertainty omit the claim or leave its actor unknown. Give only observed optical cues, without inventing a positive cue to satisfy a candidate.`;
 const jsonSchema = { name: "independent_visual_evidence", schema: z.toJSONSchema(readout, { target: "draft-7" }) };
-const shapeFor = { tv: "television_set", cup: "drinking_vessel", person: "human" };
+const shapeFor = (kind: "tv" | "cup" | "person") => CLASSES[kind].footage;
 const goodBox = (b: z.infer<typeof box>) => b.left < b.right && b.top < b.bottom;
 const hasSeat = (facts: Fact[], target: string) => facts.some(f => f.target === target && (f.signal === "watching" || f.signal === "viewer_present"));
 const motion = new Set<Signal>(["viewer_left", "cup_carried", "cup_carried_by_resident", "cup_left"]);
@@ -109,7 +111,7 @@ export async function reviewFootage(client: Pick<VlmClient, "json">, block: Foot
       && oldMarks.some(x => x.id === e.link?.id && x.sights.some(s => s.frame === linkSight.frame && goodBox(s.box)
         && Math.max(s.box.left, linkSight.box.left) < Math.min(s.box.right, linkSight.box.right)
         && Math.max(s.box.top, linkSight.box.top) < Math.min(s.box.bottom, linkSight.box.bottom)));
-    if (m.shape !== shapeFor[e.kind] && !(e.kind === "tv" && m.shape === "known_tv_seat" && continuous && hasSeat(before, old.id))) continue;
+    if (m.shape !== shapeFor(e.kind) && !(e.kind === HOUSEHOLD_KINDS.viewerPower && m.shape === "known_tv_seat" && continuous && hasSeat(before, old.id))) continue;
     const id = continuous ? old.id : (e.firstFrame >= block.first ? e.id : `${e.kind}-${block.first}-verified-${i+1}`);
     tracked.set(e.id, id);
     entities.push({ id, kind: e.kind, description: hits.at(-1)!.detail, firstFrame: continuous ? old.firstFrame : hits[0].frame,

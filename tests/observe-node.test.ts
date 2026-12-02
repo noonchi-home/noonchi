@@ -27,7 +27,7 @@ const cupIn = mkDet("cup", 0.8, [230, 170, 20, 10], 41);
 const person = mkDet("person", 0.9, [150, 20, 120, 330], 0);
 const pass = (frameId: string, atMs: number, dets: Detection[]): CloserPass => ({ frameId, capturedAtMs: atMs, view: LOOK_VIEW, ...LOOK_SIZE, dets: dets.map((d) => ({ ...d, edge: false })) });
 const ws = () => new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
-const vlm = { model: "v", json: async () => ({ value: { scene: "kitchen", observations: [{ object_id: "d1", state: "in_sink" }], summary: "컵 하나" }, costUsd: 0, model: "v", attempts: 1 }) } as unknown as VlmClient;
+const vlm = { model: "v", json: async () => ({ value: { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] }, costUsd: 0, model: "v", attempts: 1 }) } as unknown as VlmClient;
 
 /** 정한 토픽의 다음 발행 한 번을 실패시키는 통로. */
 class FlakyBus extends MemoryBus {
@@ -65,9 +65,8 @@ describe("인식 노드", () => {
       has:name=>name===clip,phoneFrames:()=>JSON.stringify({clip,frames}),
       match:(name,offsetMs,hash)=>name===clip && frames.some(f=>f.offsetMs===offsetMs) && hash===sha256(pixels) ? {
         offsetMs,firstOffsetMs:0,model:"fixture",detection:{width:480,height:360,ms:1,detections:[person,cupIn]},
-        scene:{scene:"kitchen",observations:[{object_id:"d2",state:"in_hand"}],summary:"fixture "+offsetMs,
-          objects:[{id:"v1",cls:"cup",box:{x:.47,y:.45,w:.08,h:.1},det:"d2"}],
-          household:{seats:"unknown",dining_food:"unknown",people:[{id:"d1",attention:"unknown"}],cup_drinking:{cup:"v1",by:"d1"}}},
+        graph:{relations:[{subject:"d1",relation:"sitting_on",object:"chair",place:"dining_table"},
+          {subject:"d1",relation:"holding",object:"d2",place:"hand"},{subject:"d1",relation:"mouth_on",object:"d2",place:"dining_table"}]},
       } : undefined,
     };
     const p=new ObservationPipeline({config:{engineMs:500,vlmMaxInflight:4,vlmTimeoutMs:5000,detectQueueMax:8,keepMs:20000},
@@ -87,7 +86,9 @@ describe("인식 노드", () => {
       await p.idle(); await r.flush();
       const inputs=r.got.filter(e=>e.topic==="/perception/scene").map(e=>e.body);
       const outcomes=inputs.filter(e=>e.kind==="scene");
-      expect(outcomes.map(e=>e.scene.summary)).toEqual(["fixture 0","fixture 1550"]);
+      // The saved graph goes through the same reader as a live answer.
+      expect(outcomes.map(e=>e.scene.household?.cup_drinking)).toEqual([{cup:"d2",by:"d1"},{cup:"d2",by:"d1"}]);
+      expect(outcomes[1].scene.relations).toContainEqual({subject:"person",relation:"mouth_on",object:"cup",place:"dining_table"});
       expect(outcomes[1]).toMatchObject({observed_ms:start+1550,from_ms:start});
       expect(outcomes.every(e=>!e.look)).toBe(true);
       const world=r.perception.port.view();
@@ -118,7 +119,8 @@ describe("인식 노드", () => {
     expect(scene[0]).toEqual({ kind: "eye", eye, at_ms: 1000 });
     expect(scene[1]).toMatchObject({ frame: { id: "e1", capturedAtMs: 1000, eye }, dets: [{ label: "cup" }] });
     expect(scene[1].frame.eye).toEqual(eye);
-    expect(scene[2]).toEqual({ kind: "scene", frame_id: "e1", observed_ms: 1000, scene: { scene: "kitchen", observations: [{ object_id: "d1", state: "in_sink" }], summary: "컵 하나" } });
+    expect(scene[2]).toMatchObject({ kind: "scene", frame_id: "e1", observed_ms: 1000, scene: { observations: [{ object_id: "d1", state: "in_sink" }],
+      relations: [{ subject: "cup", relation: "inside", object: "sink", place: "sink" }] } });
     expect(JSON.stringify(r.got)).not.toMatch(/jpeg|sha256/);
     expect(r.got.filter((g) => g.topic === "/perception/detections").map((g) => g.body.frame_id)).toEqual(["e1"]);
     expect(views).toBe(0);
@@ -139,7 +141,7 @@ describe("인식 노드", () => {
     port.send({ kind: "closer_merge", look: "e2.c1", passes: [pass("e1", 1000, [cupIn]), pass("e2", 2000, [person, cupIn])], from: "e2" });
     // 물건은 VLM 답으로만: 가까이 본 VLM 답이 d2와 이은 컵(v1)을 답한다
     const objects = [{ id: "v1", cls: "cup", box: { x: 0.4, y: 0.4, w: 0.1, h: 0.1 }, det: "d2" }];
-    port.send({ kind: "closer_scene", look: "e2.c1", frame_id: "e2", observed_ms: 2000, scene: { scene: "k", observations: [{ object_id: "d2", state: "in_sink" }], objects, summary: "s" }, at: { view: LOOK_VIEW, ...LOOK_SIZE, crop: [120, 60, 240, 180] } });
+    port.send({ kind: "closer_scene", look: "e2.c1", frame_id: "e2", observed_ms: 2000, scene: { observations: [{ object_id: "d2", state: "in_sink" }], objects}, at: { view: LOOK_VIEW, ...LOOK_SIZE, crop: [120, 60, 240, 180] } });
     const ids = port.closerIds("e2.c1");
     await r.flush();
     expect(await ids).toEqual(new Map([["d2", "cup_1"], ["v1", "cup_1"]]));
@@ -178,5 +180,30 @@ describe("인식 노드", () => {
     await r.perception.node.stop();
     expect(await open).toBe("closed");
     expect(await port.closerIds("모르는 look")).toBe("closed");
+  });
+  it("컵이 싱크대에 놓인 집 사진 뒤에만 다음 장면 질문에 치운 기억 한 줄과 그 싱크대 사진을 붙인다", async () => {
+    const r = await rig({ world: true });
+    const asked: string[][] = [];
+    const photos: number[] = [];
+    const sink = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+    const scripted = { model: "v", json: async (q: { texts?: string[]; images: Buffer[] }) => {
+      asked.push(q.texts ?? []);
+      photos.push(q.images.length);
+      return { value: asked.length === 1 ? sink : { relations: [] }, costUsd: 0, model: "v", attempts: 1 };
+    } } as unknown as VlmClient;
+    const p = new ObservationPipeline({
+      config: { engineMs: 1000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 },
+      detector: new ScriptedDetector(() => [cupIn]), vlm: scripted, world: r.perception.port, emit: () => {}, onSeen: (e) => r.perception.seen(e),
+    });
+    try {
+      p.onEngine(jpeg(1), head(1000), null, null, 1005);
+      await p.idle(); await r.flush();
+      p.onEngine(jpeg(2), head(19_000), null, null, 19_005);
+      await p.idle(); await r.flush();
+      expect(asked).toHaveLength(2);
+      expect(asked[0]!.some(t => t.startsWith("Memory:"))).toBe(false);
+      expect(asked[1]).toContain("Memory: A cup has been in the kitchen sink for 18 s. The photo captured_at_ms=1000 shows it in the sink.");
+      expect(photos).toEqual([1, 2]);
+    } finally { await p.close(); }
   });
 });

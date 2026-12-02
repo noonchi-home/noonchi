@@ -26,10 +26,11 @@ const BY_CUP = viewLooking([6.75, 1.85, 3.55], [7.9, .8, 2.7]);
 type Replay = Awaited<ReturnType<typeof assistanceReplay>>;
 
 /** 식탁 컵 두 개를 본 사진 한 장. wide: 넓게 본 사진에서 v1을 든 채, held: 컵 가까이에서 v1을 든 채(둘 다 v2는 식탁 위). */
-async function photo(replay: Replay, id: string, mode: "table" | "hidden" | "wide" | "held" = "table") {
+async function photo(replay: Replay, id: string, mode: "table" | "hidden" | "wide" | "held" | "performer" = "table") {
   const captured = replay.clock.now() + 2000;
-  const view = mode === "held" ? BY_CUP : WIDE;
-  const isHeld = mode === "held" || mode === "wide";
+  const view = mode === "held" || mode === "performer" ? BY_CUP : WIDE;
+  const isHeld = mode === "held" || mode === "wide" || mode === "performer";
+  const performer = mode === "performer";
   const person = det("person", .99, cylinderBox(view, [7.68, 0, 2.42], .14, 1.65));
   const cup = (id: string, center: [number, number, number]) => {
     const [x, y, w, h] = cylinderBox(view, center, .05, .13);
@@ -37,8 +38,9 @@ async function photo(replay: Replay, id: string, mode: "table" | "hidden" | "wid
       w: w / LOOK_SIZE.width, h: h / LOOK_SIZE.height } };
   };
   const scene: SceneObservation = {
-    scene: "dining", summary: "",
-    household: { seats: mode === "hidden" ? "obscured" : "clear", dining_food: "unknown", people: [{ id: "d1", attention: "elsewhere" }] },
+    
+    household: { seats: mode === "hidden" ? "obscured" : "clear", dining_food: "unknown", people: performer ? [] : [{ id: "d1", attention: "elsewhere" }],
+      ...(performer ? { cup_handling: { cup: "v1", by: "camera_holder", action: "carry" as const } } : {}) },
     objects: [cup("v1", isHeld ? [7.67, 1.1, 2.58] : [7.65, .75, 2.7]), cup("v2", [8.43, .75, 2.7])],
     observations: [
       { object_id: "v1", state: mode === "hidden" ? "not_visible" : isHeld ? "in_hand" : "on_table" },
@@ -50,10 +52,10 @@ async function photo(replay: Replay, id: string, mode: "table" | "hidden" | "wid
   await replay.advance(arrived);
   await replay.publish("perception", "/perception/scene", { kind: "frame", frame: {
     id, capturedAtMs: captured, latestAtMs: captured, ...LOOK_SIZE, eye: null, view,
-  }, dets: [person] });
+  }, dets: performer ? [] : [person] });
   await replay.publish("perception", "/perception/scene", { kind: "scene", frame_id: id, observed_ms: captured, scene,
-    look: { view, ...LOOK_SIZE, fresh: true, eye: [view.origin[0], view.origin[2]], person_ids: ["d1"],
-      dets: [{ id: "d1", box: person.box }] } });
+    look: { view, ...LOOK_SIZE, fresh: true, eye: [view.origin[0], view.origin[2]], person_ids: performer ? [] : ["d1"],
+      dets: performer ? [] : [{ id: "d1", box: person.box }] } });
   return { id, captured, arrived };
 }
 
@@ -67,7 +69,7 @@ async function closerLook(replay: Replay, id: string) {
   await replay.publish("perception", "/perception/scene", { kind: "closer_merge", look, from: id,
     passes: [{ frameId: id, capturedAtMs: captured, view: WIDE, ...LOOK_SIZE, dets: [{ ...det("cup", .95, [x, y, w, h]), edge: false }] }] });
   await replay.publish("perception", "/perception/scene", { kind: "closer_scene", look, frame_id: id, observed_ms: captured,
-    scene: { scene: "dining", summary: "", observations: [{ object_id: "v1", state: "on_table" }],
+    scene: { observations: [{ object_id: "v1", state: "on_table" }],
       objects: [{ id: "v1", cls: "cup", det: "d1", box: { x: x / LOOK_SIZE.width, y: y / LOOK_SIZE.height, w: w / LOOK_SIZE.width, h: h / LOOK_SIZE.height } }] },
     at: { view: WIDE, ...LOOK_SIZE, crop: [0, 0, LOOK_SIZE.width, LOOK_SIZE.height] } });
   return { captured };
@@ -274,6 +276,37 @@ async function returnsAndHolds(replay: Replay) {
     /** 도착 버튼(들기 첫 명령 차례) → 실행 결과까지(ms). */
     stopMs: stoppedMs === undefined ? null : stoppedMs - arrivedMs };
 }
+
+it("컵 치우기 실행 중 시연자(카메라를 든 사람)가 그 컵을 먼저 들면 멈추지 않고 들기 명령으로 넘어간다", async () => {
+  const replay = await start();
+  try {
+    await replay.server.historyWriter.rememberCup(HOME, "resident", true);
+    await decision(replay, "clear-performer", CLEAR);
+    const go = replay.phoneCommands().at(-1);
+    if (go?.type !== "command") throw new Error("Expected the issued navigation step");
+    await photo(replay, "performer-1", "performer");
+    await photo(replay, "performer-2", "performer");
+    expect(worldOf(replay).objects.find(o => o.id === CUP)?.handling?.actor).toBe("performer");
+    await replay.publish("phone", "/phone/progress", { kind: "button", req: "arrive", plan_id: go.id, step: go.step,
+      choice: "done", expires_ms: replay.clock.now() + 2500 });
+    for (let i = 0; i < 6; i++) await photo(replay, "performer-held-" + i, "performer");
+    const executions = replay.output("/act/log").flatMap(m => m.body.type === "execution" && m.body.plan_id === go.id ? [m.body] : []);
+    expect(executions.some(e => e.text === "사람이 그 물건을 쓰는 중이라 멈췄어요.")).toBe(false);
+    expect(replay.phoneCommands().some(c => c.type === "command" && c.id === go.id && c.kind === "pick")).toBe(true);
+  } finally { await replay.close(); }
+}, 60_000);
+
+it("치우기로 판단한 뒤 시연자가 컵을 이미 들었으면 식탁으로 가기 단계를 기다리지 않고 들기 명령으로 넘어간다", async () => {
+  const replay = await start();
+  try {
+    await replay.server.historyWriter.rememberCup(HOME, "resident", true);
+    await decision(replay, "clear-taken", CLEAR);
+    const go = replay.phoneCommands().at(-1);
+    if (go?.type !== "command") throw new Error("Expected the issued navigation step");
+    for (let i = 0; i < 6; i++) await photo(replay, "taken-" + i, "performer");
+    expect(replay.phoneCommands().some(c => c.type === "command" && c.id === go.id && c.kind === "pick")).toBe(true);
+  } finally { await replay.close(); }
+}, 60_000);
 
 it("컵 치우기 실행 중(식탁으로 가는 중) 사용자가 돌아와 그 컵을 들면 들기 명령을 보내지 않고 가는 명령을 거둔 뒤 계획을 멈춘다", async () => {
   const replay = await start();

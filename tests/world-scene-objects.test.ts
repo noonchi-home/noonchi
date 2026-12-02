@@ -28,11 +28,11 @@ const vfull = (w: WorldState, id: string, atMs: number, dets: Detection[], eye: 
   see(w, { ...engineFrame(id, atMs, { view: LOOK_VIEW }), eye: { position: eye, height_m: 1.4, yaw_deg: 0, pitch_deg: 0 } as never }, dets);
 /** 장면 VLM 답: 물건 하나(종류·상자·det)와 그 사실. */
 const scene = (o: { cls?: string; box?: [number, number, number, number]; det?: string | null; facts?: SceneState[] } = {}): SceneObservation => ({
-  scene: "k", summary: "s",
+  
   objects: [{ id: "v1", cls: o.cls ?? "cup", box: frac(o.box ?? CUP), det: o.det ?? null }],
   observations: (o.facts ?? []).map((state) => ({ object_id: "v1", state })),
 });
-const none: SceneObservation = { scene: "k", summary: "s", objects: [], observations: [] };
+const none: SceneObservation = { objects: [], observations: [] };
 const objs = (w: WorldState, at: number) => w.view(at).objects.map((o) => [o.id, o.cls, o.status]);
 
 describe("장면 VLM 물건: VLM 무조건 우선", () => {
@@ -42,7 +42,7 @@ describe("장면 VLM 물건: VLM 무조건 우선", () => {
       const world=new WorldState({evidenceStepMs:1000,surfaces:()=>Array.from({length:count},(_,i)=>({...table,id:table.id+i})),
         floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
       const photo=(at:number,relation:string|null,stream="source")=>{
-        const scene:SceneObservation={scene:"room",summary:"fixture",objects:[{id:"v1",cls:"cup",box:frac(CUP),det:null}],
+        const scene:SceneObservation={objects:[{id:"v1",cls:"cup",box:frac(CUP),det:null}],
           observations:[{object_id:"v1",state:"on_table"}],household:{seats:"unknown",dining_food:"unknown",people:[],cup_on_dining_table:relation}};
         world.applyScene("e"+at,at,scene,new Map(),undefined,at,at,undefined,stream);
         return world.view(at);
@@ -155,7 +155,7 @@ describe("든 컵 잇기(1인칭 집기)", () => {
     // cup_1을 든 채 다른 자리 컵 v2가 두 장 보여 cup_2가 확정된 뒤의 손에 있음 답
     const both = (id: string, at: number) => {
       const ids = new Map<string, string>();
-      w.applyScene(id, at, { scene: "k", summary: "s", objects: [{ id: "v1", cls: "cup", box: frac([60, 300, 40, 20]), det: null }, { id: "v2", cls: "cup", box: frac([330, 170, 20, 10]), det: null }],
+      w.applyScene(id, at, { objects: [{ id: "v1", cls: "cup", box: frac([60, 300, 40, 20]), det: null }, { id: "v2", cls: "cup", box: frac([330, 170, 20, 10]), det: null }],
         observations: [{ object_id: "v1", state: "in_hand" }] }, ids, look);
       return ids;
     };
@@ -172,7 +172,7 @@ describe("든 컵 잇기(1인칭 집기)", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) vfull(w, `e${t}`, t, [cupIn, det("cup", [330, 170, 20, 10])]);
     const ids = new Map<string, string>();
-    w.applyScene("e3000", 3000, { scene: "k", summary: "s",
+    w.applyScene("e3000", 3000, { 
       objects: [{ id: "v1", cls: "cup", box: frac([60, 300, 40, 20]), det: null }, { id: "v2", cls: "cup", box: frac([330, 170, 20, 10]), det: null }],
       observations: [{ object_id: "v1", state: "in_hand" }, { object_id: "v2", state: "on_table" }] }, ids, far);
     expect(ids.get("v2")).toBe("cup_2");
@@ -189,7 +189,7 @@ describe("든 컵 잇기(1인칭 집기)", () => {
   const side = (p: [number, number, number], m: number): [number, number, number] => [p[0] - (fwd[1]! / fwdLen) * m, p[1], p[2] + (fwd[0]! / fwdLen) * m];
   const mealAnswer = (p: [number, number, number], state: SceneState): SceneObservation => {
     const b = cylinderBox(mealCam, p, 0.04, 0.1, mealSize);
-    return { scene: "k", summary: "s", objects: [{ id: "v1", cls: "cup", box: { x: b[0] / mealSize.width, y: b[1] / mealSize.height, w: b[2] / mealSize.width, h: b[3] / mealSize.height }, det: null }], observations: [{ object_id: "v1", state }] };
+    return { objects: [{ id: "v1", cls: "cup", box: { x: b[0] / mealSize.width, y: b[1] / mealSize.height, w: b[2] / mealSize.width, h: b[3] / mealSize.height }, det: null }], observations: [{ object_id: "v1", state }] };
   };
   /** 식탁 위 컵(cupAt)을 식탁 관찰 자리에서 두 장 보아 확정한 World State와, 2초마다 한 장씩 넣는 shot. */
   const mealWorld = (cupAt: [number, number, number]) => {

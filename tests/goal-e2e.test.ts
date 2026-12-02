@@ -4,6 +4,7 @@
 // 다만 TV 규칙이 켜진 TV(또는 우리가 끈 TV)의 시청 구역을 보는 동안은 1초다(src/goal/tv-watch.ts watching).
 // 물건은 장면 VLM 물건 목록(objects)으로만 생기고 VLM 사진 간격(VLM_FRAME_MS 2초)마다 확정되므로, 컵이 서고 목표가 서기까지 몇 초가 걸린다. 주기 판단은 기본 5초다.
 // 폰 눈·카메라는 tests/mokryeon-e2e.test.ts와 같다(식탁 윗면 가운데를 1.5 m 떨어진 거실에서 높이 1.5 m로 본다).
+import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,19 +63,16 @@ describe("미리 세운 목표(가짜 서버 처음부터 끝까지)", () => {
     fake = await startFakeOpenAI({
       // 장면 VLM 답: 감지 번호마다 사실, 그리고 VLM 물건 목록(컵 감지와 이은 v1)
       reply: (body) => {
-        if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+        if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
         vlmAt.push(Date.now());
         const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
         const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
         const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-        const cup = dets.find((d) => d.class === "cup");
-        const [x, y, w, h] = CUP_BOX;
-        return JSON.stringify({
-          scene: "living", summary: watching ? "TV 시청" : "식탁",
-          household: {seats:"clear", dining_food:"yes", people:dets.filter(d=>d.class==="person").map(d=>({id:d.id,attention:watching?"toward_tv":"elsewhere"}))},
-          observations: dets.flatMap((d) => (scene.facts[d.class] ?? []).map((state) => ({ object_id: d.id, state }))),
-          objects: cup ? [{ id: "v1", cls: "cup", box: { x: x / SIZE.width, y: y / SIZE.height, w: w / SIZE.width, h: h / SIZE.height }, det: cup.id }] : [],
-        });
+        // 식탁에 음식(라면 봉지)이 있고 TV 자리가 다 보인다. TV를 보는 동안은 TV를 본다.
+        return JSON.stringify({ relations: [...graphRelations(dets, (d) => scene.facts[d.class]),
+          { subject: "couch", relation: "fully_visible", object: "none", place: "couch" },
+          { subject: "ramen_1", relation: "placed_on", object: "dining_table", place: "dining_table" },
+          ...(watching ? [] : dets.filter((d) => d.class === "person").map((d) => ({ subject: d.id, relation: "looking_at", object: "dining_table", place: "dining_table" })))] });
       },
       respond: plannerRespond({ ...CUP_SCRIPTS }),
     });

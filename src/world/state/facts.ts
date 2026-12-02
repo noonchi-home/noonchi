@@ -8,6 +8,7 @@ import { CHANGE_TEXT, OBJECT_NAME, fixtureName } from "../labels.js";
 import { FACT_FRESH_MS, INSIDE_VISIBLE, NOW_FACETS, POSE_HOLD, STATES, VLM_ONLY, type ClassKey, type StateKey, type StateOf, type Target } from "../vocab.js";
 import { PERSON, Part, fits, type Facts, type Obj } from "./core.js";
 import { inBasin, surfacePlace } from "../place.js";
+import { relationText } from "./scene-graph.js";
 
 /** 그릇·순간 값마다 기억하는 마시기·따르기 사건 수. */
 const EVENT_KEEP = 4;
@@ -33,8 +34,9 @@ const ANSWERS_KEEP = 4000;
 
 /** VLM 사실 넣기. */
 export class SceneFacts extends Part {
-  private summary = "";
-  private summaryAt = Number.NEGATIVE_INFINITY;
+  /** 앞 장면 답의 관계(종류 낱말 「주어|관계|대상|장소」). 「VLM 장면 해석」 줄은 여기 없던 관계만 낸다. */
+  private relations = new Set<string>();
+  private relationsAt = Number.NEGATIVE_INFINITY;
   /** 원본 프레임·대상·면(「e3|cup_1|place」)마다 넣은 VLM 답이 전체 사진(full)인지 잘라 본 사진(crop)인지(넣은 순서, 최근 ANSWERS_KEEP개). */
   private readonly answers = new Map<string, "full" | "crop">();
   /** 그릇·순간 값(「cup_1|drank」)마다 낸 사건의 구간(가장 옛 사진 ~ 가장 새 사진 촬영)과 연 뒤 내용물 세대(최근 EVENT_KEEP개). */
@@ -205,13 +207,16 @@ export class SceneFacts extends Part {
     const core = this.core;
     core.start(capturedAtMs);
     const changes: WorldChange[] = [];
-    const summary = scene.summary.trim();
+    const relations = scene.relations ?? [];
     this.cupHandling(scene, ids, capturedAtMs, fromMs);
-    if (capturedAtMs >= this.summaryAt) {
-      this.summaryAt = capturedAtMs;
-      if (summary && summary !== this.summary) {
-        this.summary = summary;
-        changes.push({ kind: "vlm", at_ms: capturedAtMs, subject: frameId, meaningful: false, text: CHANGE_TEXT.vlm(summary) });
+    // Only scene-graph answers carry relations; an input without them leaves the previous set as it was.
+    if (scene.relations && capturedAtMs >= this.relationsAt) {
+      this.relationsAt = capturedAtMs;
+      const key = (r: (typeof relations)[number]) => [r.subject, r.relation, r.object, r.place].join("|");
+      const added = relations.filter(r => !this.relations.has(key(r)));
+      this.relations = new Set(relations.map(key));
+      if (added.length) {
+        changes.push({ kind: "vlm", at_ms: capturedAtMs, subject: frameId, meaningful: false, text: CHANGE_TEXT.vlm([...new Set(added.map(relationText))].join(" · ")) });
       }
     }
     const said = new Set<string>();

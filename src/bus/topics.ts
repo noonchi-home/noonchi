@@ -57,7 +57,8 @@ const unitBox = z.strictObject({ x: z.number().finite(), y: z.number().finite(),
 const sceneObject = z.strictObject({ id: z.string(), cls: z.string(), box: unitBox, det: z.string().nullable() });
 const scene = z.strictObject({
   household: recordedHouseholdObservation.optional(),
-  scene: z.string(), observations: z.array(z.strictObject({ object_id: z.string(), state: z.enum(SCENE_STATES) })), objects: z.array(sceneObject).optional(), summary: z.string(),
+  observations: z.array(z.strictObject({ object_id: z.string(), state: z.enum(SCENE_STATES) })), objects: z.array(sceneObject).optional(),
+  relations: z.array(z.strictObject({ subject: z.string(), relation: z.string(), object: z.string(), place: z.string() })).optional(),
 });
 const VLM_MISSING = ["cap", "timeout", "format", "error", "stale"] as const satisfies readonly VlmMissing[];
 const YOLO_MISSING = ["cap", "error", "stale"] as const satisfies readonly YoloMissing[];
@@ -115,6 +116,7 @@ const VIEW_KEY_SET: ReadonlySet<string> = new Set(VIEW_KEYS);
 const floorPosition = z.tuple([at,at]);
 const trailPoint = z.strictObject({position:floorPosition, room:z.string().nullable(), at_ms:at});
 const householdPhoto = z.strictObject({id, at_ms:at, serial:rev, cap_from_ms:at.optional(), answered_ms:at.optional(), image_drinking_cup:id.nullable().optional(),
+  cleared_cup:z.strictObject({since_ms:at,from_table:z.boolean()}).optional(), cup_missing_on_return:z.literal(true).optional(), basin_grip:z.strictObject({cup:id,surface:id}).optional(),
   image_cup_motion:z.strictObject({action:z.enum(["cup_left","cup_reused"]),cup:id,at,drinking_ms:at,left_ms:at.nullable(),table:id}).nullable().optional(),
   held_cup_over_basin:z.strictObject({cup:id,surface:id,carry_ms:at}).optional(), proof:z.strictObject({
   watching_tv:id.optional(), drinking_cup:id.nullable().optional(),

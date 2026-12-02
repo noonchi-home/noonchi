@@ -3,6 +3,7 @@ import type { PendingGoal } from "./goal.js";
 import type { ManualEvidence } from "./manual-learning.js";
 import type { EyePose } from "./events.js";
 import type { SceneInput, WorldObject, WorldPerson } from "./world.js";
+import type { SceneRelation } from "./observe.js";
 
 export type SpatialFrame = Pick<ManualEvidence,"ref"|"offsetMs"> & { at_ms:number; videoRun?:string };
 
@@ -19,6 +20,8 @@ export interface NodeDelivery {
   observed_ms?: number;
   frame_id?: string | null;
   scene_kind?: SceneInput["kind"];
+  /** 장면 답(scene·closer_scene)의 관계: 주어·대상은 종류 낱말(src/world/state/scene-graph.ts). 대시보드 장면 그래프 카드가 읽는다. */
+  relations?: SceneRelation[];
   /** When the received message identifies a camera frame, null records that its source clip was unavailable. */
   recording?: Pick<ManualEvidence,"ref"|"offsetMs"> | null;
   camera?: EyePose | null;

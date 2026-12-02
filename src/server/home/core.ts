@@ -15,7 +15,7 @@ import { HomeMachines } from "./machines.js";
 import type { HomeTrace } from "./trace.js";
 import type { LookClient, ObservationPipeline, PerceptionNode } from "../../observe/index.js";
 import type { WorldView } from "../../contract/world.js";
-import type { EyeFeed, FrameHeader, PhoneServer, StartStore, twinLandmarks } from "../../phone/index.js";
+import type { EyeFeed, FrameHeader, PhoneServer, StartStore, TrackEye, twinLandmarks } from "../../phone/index.js";
 import type { PlaneSurface, WorldMirror, WorldNode, WorldState } from "../../world/index.js";
 import type { TwinHomeApp } from "../app.js";
 import type { StartedHub } from "../hubFactory.js";
@@ -151,6 +151,8 @@ export class HomeCore {
   command: PlannedCommand | null = null;
   lastDecision: BrainLog | null = null;
   lastSeen: SeenEvent | null = null;
+  /** 마지막 폰 눈과 받은 시각, 그때 AR → 평면 변환이 있었는지(폰 보정 기록, src/phone/sync/track.ts). */
+  lastEye: TrackEye | null = null;
   statusSent: string | null = null;
   actStatus: Body<"/act/status"> | null = null;
   said: string | null = null;

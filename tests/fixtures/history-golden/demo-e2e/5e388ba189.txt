@@ -372,7 +372,7 @@
 [집 상태] world 컵 cup_3 손에 있음
 [집 상태] detection 사람 안 보임
 [집 상태] detection 컵 cup_3 사라짐
-[집 상태] world VLM: 집
+[집 상태] world VLM: 사람 → 소파: 앉아 있음 · 사람 → TV: 봄
 [집 상태] detection 사람 보임
 [집 상태] world 거실·복도 에어컨 켜짐
 [들은 말] world 사람이 말함: 「아 덥다」

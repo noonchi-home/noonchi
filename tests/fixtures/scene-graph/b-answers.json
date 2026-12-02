@@ -1,0 +1,4721 @@
+{
+ "04": [
+  {
+   "at": 20370,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      210,
+      81,
+      198,
+      174
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      204,
+      198,
+      27,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 20403,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      213,
+      81,
+      195,
+      174
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      204,
+      198,
+      27,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 22403,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      213,
+      78,
+      198,
+      174
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      204,
+      195,
+      30,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 23970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      240,
+      78,
+      162,
+      177
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      204,
+      195,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      237,
+      138,
+      39,
+      75
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 24003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      252,
+      78,
+      150,
+      180
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      204,
+      195,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      240,
+      138,
+      33,
+      60
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 26003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      276,
+      78,
+      117,
+      177
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      204,
+      198,
+      27,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 28003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      177,
+      87,
+      228,
+      165
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      201,
+      195,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      150,
+      144,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d3",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 29538,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      255,
+      87,
+      150,
+      177
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      264,
+      156,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      144,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 29972,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      255,
+      87,
+      150,
+      180
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      273,
+      138,
+      36,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      141,
+      30,
+      90
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 30005,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      255,
+      87,
+      150,
+      180
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      276,
+      138,
+      33,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      144,
+      30,
+      87
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 31205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      252,
+      87,
+      153,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      276,
+      126,
+      36,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      147,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 33205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      258,
+      87,
+      147,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      147,
+      150,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 33605,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      255,
+      87,
+      150,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      225,
+      171,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      144,
+      30,
+      87
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 33672,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      246,
+      87,
+      159,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      219,
+      177,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      144,
+      30,
+      87
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 34772,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      237,
+      90,
+      171,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      210,
+      204,
+      30,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      147,
+      144,
+      33,
+      90
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 36772,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      234,
+      18,
+      144,
+      243
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      213,
+      210,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      150,
+      153,
+      33,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 38772,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      192,
+      27,
+      72,
+      192
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      213,
+      216,
+      30,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      156,
+      162,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "walking_away_from",
+     "object": "dining_table",
+     "place": "floor"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 40773,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      216,
+      219,
+      30,
+      36
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      156,
+      162,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 42773,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      216,
+      219,
+      30,
+      36
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      156,
+      162,
+      33,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 44373,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      219,
+      216,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      159,
+      159,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 44407,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      219,
+      216,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      159,
+      159,
+      30,
+      84
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  }
+ ],
+ "07": [
+  {
+   "at": 18803,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      231,
+      57,
+      117,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      186,
+      174,
+      27,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "bottle_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 20370,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      159,
+      72,
+      201,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      186,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      138,
+      135,
+      27,
+      75
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 21003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      171,
+      81,
+      186,
+      156
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      177,
+      192,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      129,
+      144,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 21670,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      198,
+      87,
+      153,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      183,
+      195,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      123,
+      147,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 21837,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      219,
+      87,
+      132,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      201,
+      180,
+      30,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      123,
+      147,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 22137,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      219,
+      90,
+      132,
+      171
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      123,
+      150,
+      27,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 22470,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      216,
+      93,
+      132,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      240,
+      129,
+      33,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      120,
+      150,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 22770,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      216,
+      93,
+      132,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      246,
+      123,
+      33,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      120,
+      153,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 24770,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      213,
+      102,
+      135,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      120,
+      165,
+      27,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 25437,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      213,
+      105,
+      132,
+      165
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      168,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 27437,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      219,
+      108,
+      135,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      219,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      165,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 29138,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      195,
+      48,
+      132,
+      219
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      183,
+      219,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      120,
+      168,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 30205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      189,
+      33,
+      72,
+      204
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      186,
+      222,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      123,
+      171,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "walking_away_from",
+     "object": "dining_table",
+     "place": "floor"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 32205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      165,
+      57,
+      114,
+      177
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      183,
+      225,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      123,
+      174,
+      27,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 34205,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      147,
+      57,
+      60,
+      183
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      183,
+      234,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      120,
+      183,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "walking_away_from",
+     "object": "dining_table",
+     "place": "floor"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 35472,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      183,
+      234,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      120,
+      183,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 37472,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      180,
+      231,
+      30,
+      36
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      183,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 39472,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      180,
+      237,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      186,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 40807,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      180,
+      237,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      186,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 42807,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      177,
+      228,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      180,
+      27,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 44807,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      177,
+      222,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      171,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 46807,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      177,
+      219,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      171,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 47973,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      177,
+      219,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      168,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 48007,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      177,
+      219,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      168,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 49240,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      180,
+      219,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      168,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 49873,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "cup",
+     "box": [
+      180,
+      216,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      117,
+      168,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 50273,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      189,
+      48,
+      24,
+      171
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      216,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      165,
+      30,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "none",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 51742,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      132,
+      39,
+      69,
+      183
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      183,
+      213,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      120,
+      162,
+      33,
+      81
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "walking_toward",
+     "object": "dining_table",
+     "place": "floor"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "book_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "book_1",
+     "place": "floor"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 53742,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      165,
+      21,
+      111,
+      201
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      210,
+      27,
+      36
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      162,
+      30,
+      78
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      237,
+      174,
+      36,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d4",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 54175,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      204,
+      27,
+      93,
+      204
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      162,
+      30,
+      78
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "book_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "book_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 55175,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      219,
+      33,
+      87,
+      228
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      159,
+      30,
+      81
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      207,
+      234,
+      57,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d4",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d4",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d4",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 55208,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      219,
+      33,
+      87,
+      225
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      159,
+      30,
+      81
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      207,
+      234,
+      57,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d4",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d4",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d4",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 56375,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      210,
+      33,
+      90,
+      192
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      180,
+      213,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      162,
+      27,
+      78
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      207,
+      234,
+      63,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "standing_at",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d4",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 58375,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      132,
+      150,
+      180,
+      105
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      177,
+      213,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      204,
+      237,
+      66,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 60008,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      207,
+      96,
+      129,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      177,
+      213,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      180,
+      144,
+      33,
+      66
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      204,
+      237,
+      63,
+      33
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d3",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 61175,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      210,
+      93,
+      117,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      177,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      204,
+      234,
+      63,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "bottle_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 62677,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      177,
+      96,
+      159,
+      165
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      174,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      201,
+      231,
+      66,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 63610,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      174,
+      99,
+      162,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      174,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      201,
+      234,
+      66,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 63977,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      177,
+      99,
+      159,
+      159
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      174,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      204,
+      234,
+      63,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "bottle_1",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 64510,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      207,
+      93,
+      120,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      174,
+      210,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      204,
+      231,
+      63,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "bottle_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "bottle_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 66310,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      174,
+      90,
+      168,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      174,
+      204,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      162,
+      141,
+      45,
+      60
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      201,
+      228,
+      63,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "pouring_into",
+     "object": "d2",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d4",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 67043,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      138,
+      90,
+      198,
+      153
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      171,
+      201,
+      30,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      114,
+      153,
+      27,
+      81
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      198,
+      225,
+      63,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d3",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d3",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d4",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 68410,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      204,
+      90,
+      135,
+      153
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      153,
+      30,
+      78
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      201,
+      222,
+      63,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 68510,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      210,
+      90,
+      129,
+      156
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      153,
+      30,
+      78
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      201,
+      222,
+      63,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 68877,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      207,
+      87,
+      132,
+      159
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      150,
+      30,
+      81
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      201,
+      222,
+      60,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 69610,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      207,
+      84,
+      132,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      150,
+      30,
+      81
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      201,
+      222,
+      63,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "none"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "cup_1",
+     "place": "none"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 70777,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      207,
+      84,
+      132,
+      162
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "bottle",
+     "box": [
+      114,
+      150,
+      30,
+      81
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "book",
+     "box": [
+      198,
+      222,
+      66,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "cup_1",
+     "place": "hand"
+    },
+    {
+     "subject": "d1",
+     "relation": "mouth_on",
+     "object": "cup_1",
+     "place": "dining_table"
+    },
+    {
+     "subject": "cup_1",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 71777,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      216,
+      93,
+      123,
+      153
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      195,
+      165,
+      27,
+      30
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      114,
+      150,
+      30,
+      81
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      198,
+      225,
+      63,
+      36
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d1",
+     "relation": "holding",
+     "object": "d2",
+     "place": "hand"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "none",
+     "place": "hand"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  },
+  {
+   "at": 73778,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      234,
+      96,
+      108,
+      150
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "cup",
+     "box": [
+      183,
+      198,
+      27,
+      33
+     ]
+    },
+    {
+     "id": "d3",
+     "class": "bottle",
+     "box": [
+      117,
+      150,
+      30,
+      78
+     ]
+    },
+    {
+     "id": "d4",
+     "class": "book",
+     "box": [
+      204,
+      222,
+      63,
+      39
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "chair",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d3",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    },
+    {
+     "subject": "d4",
+     "relation": "placed_on",
+     "object": "dining_table",
+     "place": "dining_table"
+    }
+   ]
+  }
+ ],
+ "02": [
+  {
+   "at": 16768,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      309,
+      102,
+      144,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      63,
+      57,
+      105,
+      72
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_off",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 17035,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      309,
+      102,
+      144,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      66,
+      57,
+      102,
+      72
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 18003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      312,
+      102,
+      144,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      66,
+      60,
+      102,
+      69
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 18670,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      312,
+      102,
+      144,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      66,
+      57,
+      105,
+      69
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 20370,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      312,
+      99,
+      147,
+      171
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      66,
+      57,
+      105,
+      69
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_off",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 20970,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      318,
+      99,
+      141,
+      171
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      69,
+      57,
+      102,
+      72
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "placed_on",
+     "object": "shelf",
+     "place": "shelf"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "shelf"
+    }
+   ]
+  },
+  {
+   "at": 22770,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      318,
+      96,
+      141,
+      174
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      69,
+      60,
+      102,
+      72
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 23070,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      315,
+      102,
+      123,
+      168
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      69,
+      60,
+      102,
+      75
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  },
+  {
+   "at": 24003,
+   "width": 480,
+   "height": 270,
+   "dets": [
+    {
+     "id": "d1",
+     "class": "person",
+     "box": [
+      276,
+      114,
+      138,
+      153
+     ]
+    },
+    {
+     "id": "d2",
+     "class": "tv",
+     "box": [
+      69,
+      60,
+      102,
+      72
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "subject": "d1",
+     "relation": "sitting_on",
+     "object": "couch",
+     "place": "couch"
+    },
+    {
+     "subject": "d1",
+     "relation": "looking_at",
+     "object": "d2",
+     "place": "couch"
+    },
+    {
+     "subject": "d2",
+     "relation": "screen_on",
+     "object": "none",
+     "place": "tv_stand"
+    }
+   ]
+  }
+ ]
+}

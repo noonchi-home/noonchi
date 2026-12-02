@@ -73,7 +73,7 @@ describe("TV power command on the node bus", () => {
       const eye={position:[2,4] as [number,number],height_m:1.4,yaw_deg:55,pitch_deg:0};
       const frame={id:"first",capturedAtMs:1000,latestAtMs:1030,width:100,height:100,eye,view:null};
       await perception!.publish("/perception/scene",{kind:"frame",frame,dets:[]});
-      await perception!.publish("/perception/scene",{kind:"scene",frame_id:"first",observed_ms:1000,scene:{scene:"room",summary:"",observations:[]}});
+      await perception!.publish("/perception/scene",{kind:"scene",frame_id:"first",observed_ms:1000,scene:{observations:[]}});
       await perception!.publish("/perception/scene",{kind:"frame",frame:{...frame,id:"new",capturedAtMs:1001},dets:[]});
       await act!.publish("/device/command",{command_id:"req",device_id:"tv",deadline_ms:9900,tool:"turn_off"});
       await settle(raw,nodes);

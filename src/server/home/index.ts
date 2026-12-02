@@ -18,6 +18,7 @@ import type { RelayLink, SignalHub, SignalSource, ThinqLink } from "../../device
 import type { LayoutEditor, TwinData } from "../../layout/index.js";
 import type { PipelineInject } from "../../observe/index.js";
 import type { StartStore } from "../../phone/index.js";
+import { CameraTrackRecorder } from "../../phone/index.js";
 import type { Agent, Policy } from "../../agent/index.js";
 import type { HubKind, MatterTransport, StartHubOptions } from "../hubFactory.js";
 import { prepareAct, startAct, startLooker, startPlans } from "./act.js";
@@ -227,6 +228,8 @@ function startApp(core: HomeCore): void {
     nodeDeliveries: core.manual ? q => deliveries(history.db, core.manual!.session, home.id, q) : undefined,
     sessionTrace: core.manual ? q => traceRevisions(history.db,core.manual!.session,home.id,q) : undefined,
     manualVideoDir: core.manual ? ctx.env.PHONE_VIDEO_DIR?.trim() : undefined,
+    cameraTrack: core.manual && ctx.env.PHONE_VIDEO_DIR?.trim()
+      ? new CameraTrackRecorder(ctx.env.PHONE_VIDEO_DIR.trim(), home.id, () => core.lastEye, () => core.nowMs()) : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,

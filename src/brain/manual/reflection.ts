@@ -61,7 +61,9 @@ const offAfterDeparture = (e: Episode) => after(e.rows, is("watching", "resident
 const personalCup = (e: Episode) => after(e.rows, is("drinking", "resident"), is("cup_left", "resident"), is("cup_in_sink", "resident"));
 const carriedCup = (e: Episode) => after(e.rows, is("drinking", "resident"),
   o => o.actor === "resident" && (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried"), is("cup_in_sink", "resident"));
-const premature = (e: Episode) => after(e.rows, is("cup_left", "resident"), is("cup_in_sink", "performer"), is("cup_missing_on_return", "resident"));
+// After someone else put the cup away, the resident looked for it or took the same cup back.
+const premature = (e: Episode) => after(e.rows, is("cup_left", "resident"), is("cup_in_sink", "performer"),
+  o => o.actor === "resident" && (o.signal === "cup_missing_on_return" || o.signal === "cup_carried_by_resident" || o.signal === "cup_reused"));
 function returnInterval(e: Episode): number | null {
   let left: ManualObservation | undefined;
   for (const row of e.rows) {
@@ -152,6 +154,13 @@ const dominates = (a: Comparison, b: Comparison) => a.unrecognizedPersonalCleanu
   && b.servedEvidence.every(id => a.servedEvidence.includes(id))
   && keys.every(k => a.scores[k] <= b.scores[k]) && (a.unrecognizedPersonalCleanup < b.unrecognizedPersonalCleanup
     || a.missedResidentOutcomes.length < b.missedResidentOutcomes.length || keys.some(k => a.scores[k] < b.scores[k]));
+const contradicted = (c: Comparison) => c.scores.earlyCleanup + c.missedResidentOutcomes.length;
+// What the resident did next outranks help nobody was seen needing: fewer cleanups the resident undid and fewer
+// unexpected returns win over missed help, as long as no personal cleanup, duplicate, visit or question is added.
+const residentFirst = (a: Comparison, b: Comparison) => contradicted(a) < contradicted(b)
+  && a.unrecognizedPersonalCleanup <= b.unrecognizedPersonalCleanup
+  && (["unnecessaryMoves", "unnecessaryQuestions", "duplicates"] as const).every(k => a.scores[k] <= b.scores[k]);
+const better = (a: Comparison, b: Comparison) => dominates(a, b) || residentFirst(a, b);
 
 export function propose(records: ManualEntry[], before: ManualVersions, fsm: ManualFsm, policy: ManualPolicy) {
   const timeline = captureTimeline(records);
@@ -206,7 +215,7 @@ export function propose(records: ManualEntry[], before: ManualVersions, fsm: Man
   const original = combinations[0]!;
   // Prefer one change while its extra sibling does not improve any measured decision.
   let best = original;
-  for (const c of [combinations[2]!, combinations[1]!, combinations[3]!]) if (dominates(c, best)) best = c;
+  for (const c of [combinations[2]!, combinations[1]!, combinations[3]!]) if (better(c, best)) best = c;
   const fs = best.fsm === "candidate" ? next : fsm;
   const pol = best.policy === "candidate" ? candidate : policy;
   const evidence = [...new Set(cases.filter(e => personalTv(e) || personalCup(e) || carriedCup(e) || premature(e) || returnInterval(e) !== null).flatMap(e => e.rows.map(sourceKey)))];

@@ -44,6 +44,8 @@ services:
       MATTER_STORAGE_DIR: /data/matter
       # 영상 모드 영상 폴더: 볼륨 안(기본 공용 폴더 /app/runtime/videos는 이미지 안이라 비어 있다)
       PHONE_VIDEO_DIR: /data/videos
+      # 녹화 영상으로 실행까지 돌리기("1"이면 켬)
+      NOONCHI_VIDEO_EXECUTION:
       MATTER_TRANSPORT: local
       # 에이전트
       AGENT_PROVIDER:

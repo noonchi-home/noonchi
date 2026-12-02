@@ -39,7 +39,7 @@ function feed(w: WorldState, from: number, to: number, dets: Detection[], pose: 
 
 const CUP = { x: 140 / 480, y: 368 / 640, w: 144 / 480, h: 232 / 640 };
 const handCup = (states: string[]): SceneObservation => ({
-  scene: "dining", summary: "A hand is holding a clear glass cup.", objects: [{ id: "v1", cls: "cup", box: CUP, det: null }],
+  objects: [{ id: "v1", cls: "cup", box: CUP, det: null }],
   observations: states.map((state) => ({ object_id: "v1", state: state as never })),
 });
 

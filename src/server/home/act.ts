@@ -28,6 +28,7 @@ import { walkingCache } from "./walking.js";
 import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
 import { HomeCup } from "./cup.js";
+import { manualCupStillTarget } from "./manual-cup.js";
 import { tracedRun } from "./device-trace.js";
 import { TvPowerWire } from "./tv-power-wire.js";
 
@@ -450,7 +451,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         const cup = core.manual?.latest().runtime.cup;
         const targets = planObjectsOf(p, world, "cup", true);
         if (!core.phone?.acceptsManualActions() || !core.manual?.canDispatchFrom(original.episode, core.phone.videoRun()) ||
-          !cup?.left || (!original.inspectOnly && !cup.pending) || cup.episode !== original.episode || targets.length !== 1 || targets[0] !== followedId(world, original.target))
+          !manualCupStillTarget(original, cup, world, targets))
           return { ok: false, reason: "no_target", text: "계획을 세울 때 확인한 컵이 달라졌어요." };
       }
       if (d.source !== "speech" && isBeerAction(d.action) && !core.beer?.valid(d, world, p))

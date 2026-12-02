@@ -164,6 +164,12 @@ export interface HouseholdPhoto {
   held_cup_over_basin?: {cup:string; surface:string; carry_ms:number};
   /** An explicit image-only drinking relation tied to this source frame's detected person and confirmed cup. */
   image_drinking_cup?: string | null;
+  /** A cup put in the kitchen sink and not seen back on the table or in hand since (src/world/state/cleared-cup.ts). */
+  cleared_cup?: { since_ms: number; from_table: boolean };
+  /** The one person in this photo came back to the dining table without the cleared cup on it. */
+  cup_missing_on_return?: true;
+  /** The scene model's grip of the camera holder's cup at the one registered basin rim in this photo, without the cited carry check. */
+  basin_grip?: { cup: string; surface: string };
   cap_from_ms?: number;
   id: string; at_ms: number; serial: number;
   /** 집 상태 노드가 이 사진의 VLM 답(또는 답 없음)을 넣은 때(노드 시계). at_ms는 촬영 시각이다. 다시 낸 상태의 발행 시각(WorldView at_ms)과 다르다. */

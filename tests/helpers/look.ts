@@ -2,24 +2,23 @@
 import type { CloserResult } from "../../src/contract/events.js";
 import type { LookSpot } from "../../src/observe/crop.js";
 import { CLOSER_NOTE } from "../../src/observe/scene.js";
+import { graphRelations } from "./graph-answer.js";
 
 const textOf = (content: unknown): string => typeof content === "string" ? content
   : Array.isArray(content) ? content.map((p: { type?: string; text?: string }) => (p.type === "text" ? p.text ?? "" : "")).join("\n") : "";
 
-/** 가까이 본 사진의 요약. */
-export const CLOSER_SUMMARY = "가까이 본 장면";
+/** 가까이 본 사진의 장면 글: 컵이 싱크대 안에 있다는 관계를 낱말장 이름으로(src/observe/pipeline.ts sceneText). */
+export const CLOSER_SUMMARY = "컵 → 싱크대: 안에 있음";
 
-/** 가짜 OpenAI reply: CLOSER_NOTE가 든 장면 요청이면 감지마다 state를 답하고(요약 CLOSER_SUMMARY), 아니면 null(기본 답).
- *  objects를 주면 그 VLM 물건을 함께 답하고 물건마다 같은 state를 단다. 주지 않으면 가짜 서버가 물건 감지마다 그 감지와 이은 물건을 더한다(scripts/fake-openai.ts). */
-export function closerVlmReply(state = "in_sink", objects?: { id: string; cls: string; box: { x: number; y: number; w: number; h: number }; det: string | null }[]): (body: any) => string | null {
+/** 가짜 OpenAI reply: CLOSER_NOTE가 든 장면 요청이면 감지마다 state를 관계로 답하고, 아니면 null(기본 답). */
+export function closerVlmReply(state = "in_sink"): (body: any) => string | null {
   return (body) => {
-    if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+    if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
     const text = (Array.isArray(body.messages) ? body.messages : []).map((m: { content: unknown }) => textOf(m.content)).join("\n");
     if (!text.includes(CLOSER_NOTE)) return null;
     const m = /Detections: (\[.*\])/.exec(text);
-    const dets: { id: string }[] = m ? JSON.parse(m[1]!) : [];
-    const said = [...dets.map((d) => d.id), ...(objects ?? []).map((o) => o.id)];
-    return JSON.stringify({ scene: "kitchen", observations: said.map((object_id) => ({ object_id, state })), ...(objects ? { objects } : {}), summary: CLOSER_SUMMARY });
+    const dets: { id: string; class: string }[] = m ? JSON.parse(m[1]!) : [];
+    return JSON.stringify({ relations: graphRelations(dets, () => state) });
   };
 }
 

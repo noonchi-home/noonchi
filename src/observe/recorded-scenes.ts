@@ -1,14 +1,16 @@
-import type { RegisteredPanel, SceneObservation, ViewingPositionReading } from "../contract/observe.js";
+import type { RegisteredPanel, SceneGraph, ViewingPositionReading } from "../contract/observe.js";
 import type { PhoneRecordingSource } from "../contract/phone.js";
 import type { DetectResult } from "./detector.js";
 
-/** Produced by analyzeScene and the production detector on the exact JPEG sent by the recording phone. */
+/** Produced by askSceneGraph and the production detector on the exact JPEG sent by the recording phone. Playback reads the graph with the same reader as live answers. */
 export interface RecordedSceneFrame {
   offsetMs: number;
   firstOffsetMs: number;
   detection: DetectResult;
-  scene: SceneObservation | null;
+  graph: SceneGraph | null;
   model: string;
+  /** How long the scene model took for this answer (ms), measured when the cache was made. */
+  latencyMs?: number;
   /** Exact photos in this model request, in presentation order. Older recordings may omit this receipt. */
   sceneInputs?: { offsetMs: number; jpegSha: string }[];
   registeredPanel?: RegisteredPanel;

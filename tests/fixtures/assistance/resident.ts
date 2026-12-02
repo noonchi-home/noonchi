@@ -29,9 +29,9 @@ export async function seeResident(replay: Awaited<ReturnType<typeof assistanceRe
   await replay.publish("perception", "/perception/scene", { kind: "scene", frame_id: id, observed_ms: captured,
     look: { view, width: 640, height: 480, fresh: true, person_ids: people.map(p => p.id),
       dets: people.map(p => ({ id: p.id, box: p.det.box })) },
-    scene: { scene: "room", observations: people.flatMap(p => [
+    scene: { observations: people.flatMap(p => [
       { object_id: p.id, state: "watching_tv" }, { object_id: p.id, state: "sitting" }]),
-    objects: [], summary: "",
+    objects: [], 
     household: { seats: "clear", dining_food: "unknown", people: people.map(p => ({ id: p.id, attention: "toward_tv" })) } },
   });
   await replay.publish("perception", "/perception/frame_seen", { at_ms: captured });

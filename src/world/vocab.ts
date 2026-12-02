@@ -24,16 +24,18 @@ export interface ClassEntry {
   /** VLM 종류 기준(프롬프트에 「종류 = 이 글」로 그대로 싣는다). 이 글이 있는 물건이 VLM이 상자로 찾는 물건(VLM_FIND)이다.
    *  행동이 쓰는 종류(src/act/tasks.ts 대상·집는 것·코치 물건)는 모두 있어야 한다(tests/act-tasks.test.ts). */
   vlm?: string;
+  /** 영상 근거 검토(scripts/footage-evidence.ts)가 VLM에 그 물체로 받아들이는 모양. 사람·컵·TV만 있다. */
+  footage?: "human" | "drinking_vessel" | "television_set";
 }
 
-const OBJ = ["place", "use"] as const;
+const OBJ =["place", "use"] as const;
 /** 마시는 그릇: 안 내용과 몸통(옆면으로 안이 비치는가), 사진들 사이에 그 그릇에 일어난 일(마심·따름)이 있다. */
 const VESSEL = ["place", "contents", "body", "use", "moment"] as const;
 
 /** 감지 종류. 순서가 감지 결과 순서다(사람 먼저). */
 export const CLASSES = {
-  person: { label: "사람", role: "person", coco: { 0: "person" }, minScore: 0.5, facets: ["posture", "place", "holding", "activity", "moment"] },
-  cup: { label: "컵", role: "object", coco: { 41: "cup", 40: "wine glass" }, minScore: 0.4, facets: VESSEL, vlm: "any drinking vessel you drink from directly: drinking glass (clear or colored), cup, mug, tumbler, wine glass" },
+  person: { label: "사람", role: "person", coco: { 0: "person" }, minScore: 0.5, facets: ["posture", "place", "holding", "activity", "moment"], footage: "human" },
+  cup: { label: "컵", role: "object", coco: { 41: "cup", 40: "wine glass" }, minScore: 0.4, facets: VESSEL, vlm: "any drinking vessel you drink from directly: drinking glass (clear or colored), cup, mug, tumbler, wine glass", footage: "drinking_vessel" },
   bottle: { label: "병", role: "object", coco: { 39: "bottle" }, minScore: 0.4, facets: VESSEL, vlm: "only a container with a narrow neck or a cap for pouring, such as a water, wine or soda bottle" },
   beer_can: { label: "맥주 캔", role: "object", coco: {}, minScore: 0.4, facets: VESSEL, vlm: "a can clearly identifiable as beer by its visible packaging; exclude unlabeled cans and other beverages" },
   bowl: { label: "그릇", role: "object", coco: { 45: "bowl" }, minScore: 0.4, facets: VESSEL, vlm: "a wide, low open dish for food; a drinking glass, cup or mug is never a bowl" },
@@ -67,7 +69,7 @@ export const CLASSES = {
   ramen: { label: "라면", role: "object", coco: {}, minScore: 0.5, facets: ["place", "open"], vlm: "an instant noodle (ramen) packet, opened or not" },
   cat: { label: "고양이", role: "object", coco: { 15: "cat" }, minScore: 0.5, facets: ["place"], identityM: 1.5 },
   dog: { label: "개", role: "object", coco: { 16: "dog" }, minScore: 0.5, facets: ["place"], identityM: 1.5 },
-  tv: { label: "TV", role: "fixture", coco: { 62: "tv" }, minScore: 0.5, facets: ["screen"] },
+  tv: { label: "TV", role: "fixture", coco: { 62: "tv" }, minScore: 0.5, facets: ["screen"], footage: "television_set" },
   refrigerator: { label: "냉장고", role: "fixture", coco: { 72: "refrigerator" }, minScore: 0.5, facets: ["open"] },
   microwave: { label: "전자레인지", role: "fixture", coco: { 68: "microwave" }, minScore: 0.5, facets: ["open", "use"] },
   oven: { label: "오븐", role: "fixture", coco: { 69: "oven" }, minScore: 0.5, facets: ["open", "use"] },
@@ -191,6 +193,98 @@ export const INSIDE_VISIBLE = "interior_visible" as const;
 type PoseOnly = { [K in StateKey]: (typeof STATES)[K] extends { pose: true } ? K : never }[StateKey];
 /** VLM 스키마 enum: 관절만 정하는 값을 뺀 사실 값 전부 + VLM만 내는 값. */
 export const SCENE_STATES = [...(Object.keys(STATES) as StateKey[]).filter((k): k is Exclude<StateKey, PoseOnly> => !("pose" in STATES[k])), ...VLM_ONLY, INSIDE_VISIBLE] as const;
+
+// ── 장면 그래프(VLM 답) ──
+// VLM은 사진마다 (주어, 관계, 대상, 장소) 묶음만 답한다. 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 물건·사람은 「종류_번호」,
+// 폰을 든 사람은 GRAPH_ACTOR다. 관계·장소·한 자리 사실 낱말은 아래 표에서만 나온다. 읽기 층(src/world/state/scene-graph.ts)이 이 답을 World State 사실로 바꾼다.
+
+export interface RelationEntry {
+  /** 화면·Agent Trace 글(「주어 관계 대상」의 관계). */
+  label: string;
+  /** VLM 프롬프트에 붙이는 영어 설명. */
+  hint: string;
+}
+
+/** 두 자리 관계: 주어 → 대상(물건·사람·장소 낱말). */
+export const RELATIONS = {
+  sitting_on: { label: "앉아 있음", hint: "the person sits on the object (chair, couch, bed)" },
+  standing_at: { label: "서 있음", hint: "the person stands at or beside the object" },
+  walking_toward: { label: "다가감", hint: "the person walks toward the object across the photos" },
+  walking_away_from: { label: "멀어짐", hint: "the person walks away from the object across the photos" },
+  holding: { label: "들고 있음", hint: "a hand of the subject grips the object in CURRENT" },
+  mouth_on: { label: "입에 댐", hint: "the rim of that cup or bottle touches the subject's lips in CURRENT" },
+  pouring_into: { label: "따름", hint: "a visible liquid stream goes from the subject (a held vessel, or the person holding it) into that cup in CURRENT" },
+  looking_at: { label: "봄", hint: "the person's face is turned toward the object" },
+  pointing_remote_at: { label: "리모컨을 향함", hint: "the person holds a remote control pointed at that TV" },
+  placed_on: { label: "놓여 있음", hint: "the object rests on that furnishing" },
+  inside: { label: "안에 있음", hint: "the object is inside that place, such as a cup lying in the sink basin" },
+  lowering_into: { label: "내려 넣는 중", hint: "a hand still grips the object inside or right over the open rim of that place, about to let go" },
+  fully_visible: { label: "다 보임", hint: "the whole top of that furnishing, and anyone on it, is in CURRENT without cover; object none" },
+} as const satisfies Record<string, RelationEntry>;
+export type RelationKey = keyof typeof RELATIONS;
+
+/** 읽기 층이 관계 흐름으로 정하는 하는 일(VLM에 묻지 않는다): 마시는 중(앉음 + 컵 듦·입에 댐), TV 보는 중(TV를 봄), 걷는 중(다가감·멀어짐). */
+export const GRAPH_RULED = ["drinking", "watching_tv", "walking", "other", "unknown"] as const satisfies readonly StateKey[];
+/** 한 자리 사실(대상 none): 낱말 표 STATES의 키를 그대로 쓴다. 그릇 안·옆면, 화면, 문·뚜껑, 쓰는 중·물 흐름, 누움, 그리고 사람이 하는 일(읽기 층 규칙이 정하는 것은 뺀다). */
+export const GRAPH_STATES = ["empty", "has_contents", "contents_unknown", "see_through", "opaque", "screen_on", "screen_off", "open", "closed",
+  "in_use", "not_in_use", "water_running", "lying",
+  ...(Object.keys(STATES) as StateKey[]).filter(k => STATES[k].facet === "activity" && !(GRAPH_RULED as readonly string[]).includes(k))] as readonly StateKey[];
+
+export interface PlaceEntry {
+  label: string;
+  /** 물건이 이곳에 놓이거나 들어 있을 때의 자리 사실. 방 이름은 없다. */
+  state?: StateOf<"place">;
+  /** 사람이 이곳에 앉거나 누웠을 때의 자리 사실. */
+  person?: StateOf<"place">;
+  /** 식탁(컵 남김·돌아옴 규칙의 식탁). */
+  dining?: true;
+  /** TV 보는 자리(소파). 다 보임이면 자리가 보인다. */
+  seat?: true;
+  /** 방 이름. */
+  room?: true;
+}
+
+/** 장소: 관계의 place(주어가 있는 곳)와 대상 자리에 쓰는 가구·방 낱말. */
+export const PLACES = {
+  dining_table: { label: "식탁", state: "on_table", dining: true },
+  coffee_table: { label: "탁자", state: "on_table" },
+  counter: { label: "조리대", state: "on_counter" },
+  sink: { label: "싱크대", state: "in_sink" },
+  desk: { label: "책상", state: "on_desk" },
+  shelf: { label: "선반", state: "on_shelf" },
+  tv_stand: { label: "TV 받침", state: "on_shelf" },
+  couch: { label: "소파", state: "on_sofa", person: "on_sofa", seat: true },
+  chair: { label: "의자", state: "on_chair", person: "on_chair" },
+  bed: { label: "침대", state: "on_bed", person: "on_bed" },
+  floor: { label: "바닥", state: "on_floor", person: "on_floor" },
+  dish_rack: { label: "식기 건조대", state: "in_dish_rack" },
+  refrigerator: { label: "냉장고", state: "in_fridge" },
+  hand: { label: "손", state: "in_hand" },
+  living_room: { label: "거실", room: true },
+  kitchen: { label: "주방", room: true },
+  bedroom: { label: "침실", room: true },
+  bathroom: { label: "욕실", room: true },
+  entrance: { label: "현관", room: true },
+  unknown: { label: "모름" },
+} as const satisfies Record<string, PlaceEntry>;
+export type PlaceKey = keyof typeof PLACES;
+
+/** 먹을 것: 식탁 위에 놓였으면 식사 자리다(src/goal/triggers.ts 식사 준비). */
+export const FOOD = ["banana", "apple", "orange", "broccoli", "carrot", "sandwich", "hot_dog", "pizza", "donut", "cake", "ramen"] as const satisfies readonly ClassKey[];
+/** 폰을 든 사람(시연자). 손이 사진 아래에서 들어온다. */
+export const GRAPH_ACTOR = { id: "camera_holder", label: "폰을 든 사람" } as const;
+/** 대상이 없는 한 자리 사실의 대상 낱말. */
+export const GRAPH_NONE = { id: "none", label: "" } as const;
+/** 장면 그래프 낱말 하나의 한국어 이름(화면·Agent Trace): 종류·폰을 든 사람·장소·관계·한 자리 사실. none은 빈 글이다. */
+export function graphWord(word: string): string {
+  if (word === GRAPH_NONE.id) return GRAPH_NONE.label;
+  if (word === GRAPH_ACTOR.id) return GRAPH_ACTOR.label;
+  for (const table of [CLASSES, PLACES, RELATIONS, STATES] as readonly Record<string, { label: string }>[])
+    if (Object.hasOwn(table, word)) return table[word]!.label;
+  return word;
+}
+/** 감지에 없는 물건·사람·TV·책·리모컨 이름에 붙는 종류(종류_1, 종류_2)와 그 수. 책·리모컨도 이름이 있어야 컵으로 부르지 않는다. */
+export const GRAPH_UNLISTED = { classes: ["person", "tv", "book", "remote", ...VLM_FIND] as readonly ClassKey[], count: 2 } as const;
 
 /** 지금만 맞는 면: 그 대상을 본 프레임의 VLM 답에 없으면 지운다. 사람의 자리(소파 위·침대 위·의자 위·바닥)도 일어나면 바뀌므로 지운다.
  *  하는 일(activity)은 이어지는 일, 순간 동작(moment)은 그 답의 사진들 사이에 일어난 일이다. */

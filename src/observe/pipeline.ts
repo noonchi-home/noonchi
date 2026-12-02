@@ -16,7 +16,7 @@ import { join } from "node:path";
 import type { BrainLog, CloserFound, CloserMiss, CloserResult, CloserVlm, EyePose, SeenEvent, TopFrame } from "../contract/events.js";
 import type { SceneInput, WorldObject, WorldView, YoloMissing } from "../contract/world.js";
 import { DETECTOR_MODEL, MODELS_DIR, POSE_MODEL, PROVIDERS, WorkerDetector, type DetectResult, type Detector, type DetectorSpec, type Provider } from "./detector.js";
-import type { Detection, Pose, CameraView, EngineFrame, FrameMeta, SceneObservation } from "../contract/observe.js";
+import type { Detection, Pose, CameraView, EngineFrame, FrameMeta, SceneGraph, SceneObservation } from "../contract/observe.js";
 import { sameDrinkware } from "../world/vocab.js";
 import { hasPrice } from "../infer/cost.js";
 import { vlmTimeoutMs } from "../infer/endpoints.js";
@@ -26,12 +26,12 @@ import type { TraceOutput, TracePort } from "../contract/trace.js";
 import { measuredTrace } from "../shared/trace.js";
 import type { FrameHeader, EyeEvent } from "../phone/index.js";
 import { OBJECT_NAME, YOLO_TEXT } from "../world/labels.js";
-import { boxShape, cupInside, inView, pixelOf, topBox, topPairOf, topView } from "../world/index.js";
+import { activeClearedCup, boxShape, clearedCupLine, cupInside, inView, pixelOf, relationText, SceneGraphReader, topBox, topPairOf, topView, withClearedPhoto } from "../world/index.js";
+import { CHANGE_TEXT } from "../world/labels.js";
 import { CLOSER_NEW_FRAMES, accepts, closerObject, type CloserPass } from "../world/index.js";
 import { cropBox, cropJpeg, LOOK_MARGIN, onCropEdge, toFrameBox, toFrameDetection, type Box, type LookSpot } from "./crop.js";
 import { captureTime, FrameRing, sha256 } from "./ring.js";
-import { analyzeScene, CLOSER_NOTE, TOP_NOTE, type SceneDetection } from "./scene.js";
-import { onRecordingClock } from "./recorded-cup-motion.js";
+import { askSceneGraph, CLOSER_NOTE, TOP_NOTE, type SceneDetection } from "./scene.js";
 import { topDropOf } from "./top.js";
 import { VlmPool, type VlmResult } from "./vlm-pool.js";
 import type { RecordedSceneFrame, RecordingSceneSource } from "./recorded-scenes.js";
@@ -128,6 +128,8 @@ export interface WorldPort {
   closerIds(look: string): Promise<Map<string, string> | "timeout" | "closed">;
   /** 가장 새 집 상태 보기(아직 없으면 null). */
   view(): WorldView | null;
+  /** 가장 새 집 사진(/world/household_photo)의 치운 기억. 장면 질문에 한 줄로 붙인다. */
+  clearedCup?(): NonNullable<WorldView["household_photo"]>["cleared_cup"] | null;
 }
 
 /** 눈 자리만(폰 눈 사건의 추적 상태·시각 칸은 집 상태로 보내지 않는다). */
@@ -202,6 +204,9 @@ export class ObservationPipeline {
   private recordedStream = 0;
   private recordedSource: { connection?: number; clip: string; last: number; captures: Map<number, number> } | undefined;
   private readonly ring: FrameRing;
+  private clearedPhoto: EngineFrame | null = null;
+  /** 이 연결의 장면 그래프 읽기 층: 실시간 답과 녹화 답이 같은 읽기 층을 지난다. */
+  private readonly reader = new SceneGraphReader();
   private readonly photoChecks = new WeakMap<EngineFrame, Promise<void>>();
   private readonly photoPositions = new WeakMap<EngineFrame, [number,number,number]>();
   /** 사진 위치가 AR 자세와 기준 넘게 다른 프레임: 그 사진으로 빈 구역·사람 발자국을 정하지 않는다(구현명세서 6.15). 위치를 모르는 사진은 AR 자세로 본다. */
@@ -277,7 +282,7 @@ export class ObservationPipeline {
         o.world.send(scene
           ? { kind: "scene", frame_id: r.frameId, observed_ms: r.capturedAtMs, ...(fromMs !== r.capturedAtMs ? { from_ms: fromMs } : {}), scene, ...(look ? { look } : {}) }
           : { kind: "missing", frame_id: r.frameId, observed_ms: r.capturedAtMs, missing: r.missing! });
-        o.emit({ type: "observe", at_ms: this.clock.now(), frame_id: r.frameId, captured_at_ms: r.capturedAtMs, yolo: null, vlm: r.scene?.summary ?? null, ...(r.missing ? { vlm_missing: r.missing } : {}), ...(r.scene ? { scene: r.scene, dets: dets.map((d) => ({ id: d.id, class: d.class, box: [...d.box] as [number, number, number, number], score: d.score })), ...(look ? { view: look.view, size: [look.width, look.height] as [number, number] } : {}) } : {}) });
+        o.emit({ type: "observe", at_ms: this.clock.now(), frame_id: r.frameId, captured_at_ms: r.capturedAtMs, yolo: null, vlm: sceneText(r.scene), ...(r.missing ? { vlm_missing: r.missing } : {}), ...(r.scene ? { scene: r.scene, dets: dets.map((d) => ({ id: d.id, class: d.class, box: [...d.box] as [number, number, number, number], score: d.score })), ...(look ? { view: look.view, size: [look.width, look.height] as [number, number] } : {}) } : {}) });
       },
     });
   }
@@ -288,8 +293,10 @@ export class ObservationPipeline {
 
   /** 장면 VLM: 그 프레임까지 최근 장들을 보내고, 가장 옛 장의 촬영 시각을 답이 올 때까지 둔다(spanOf). */
   private async analyzeWindow(f: EngineFrame, d: SceneDetection[], signal: AbortSignal, count: number) {
+    const remembered = this.o.world.clearedCup?.();
+    const cleared = remembered && activeClearedCup({ tableAt: null, cleared: remembered }, f.capturedAtMs);
     const saved = this.recorded.get(f);
-    if (saved?.scene) {
+    if (saved?.graph) {
       await this.photoChecks.get(f);
       const source = this.recordedSource;
       const first = source?.captures.get(saved.firstOffsetMs);
@@ -297,8 +304,7 @@ export class ObservationPipeline {
       if (!source || saved.stream !== source.clip.slice(0,-4) + "-" + this.recordedStream)
         throw Error("장면을 촬영한 원본 연결이 바뀌었습니다.");
       this.spanOf.set(f.id, first);
-      const scene=onRecordingClock(saved.scene,source.captures,f.capturedAtMs);
-      return { scene, costUsd: 0, model: saved.model };
+      return { scene: this.readGraph(f, d, saved.graph, !!cleared), costUsd: 0, model: saved.model };
     }
     const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config), {
       carried: frame => this.cupCarried.has(frame),
@@ -308,16 +314,30 @@ export class ObservationPipeline {
       },
     });
     this.spanOf.set(f.id, frames[0]?.capturedAtMs ?? f.capturedAtMs);
-    const [result] = await Promise.all([measuredTrace(this.o.trace, "vlm", {}, signal,
-      () => analyzeScene(this.o.vlm, frames, d, signal), sceneTrace), this.photoChecks.get(f)]);
-    return result;
+    // Keep the photo that first showed the cup in the sink while the memory lasts; the ring drops it after keepMs.
+    if (!cleared) this.clearedPhoto = null;
+    else if (this.clearedPhoto?.capturedAtMs !== cleared.since_ms)
+      this.clearedPhoto = this.ring.frames().find(x => x.capturedAtMs === cleared.since_ms) ?? null;
+    const photo = cleared && this.clearedPhoto && this.clearedPhoto.capturedAtMs < f.capturedAtMs ? this.clearedPhoto : undefined;
+    const memory = cleared ? clearedCupLine(cleared, f.capturedAtMs, !!photo) : undefined;
+    const asked = withClearedPhoto(frames, photo, x => x.capturedAtMs);
+    const [r] = await Promise.all([measuredTrace(this.o.trace, "vlm", {}, signal,
+      () => askSceneGraph(this.o.vlm, asked, d, signal, undefined, memory), (x) => sceneTrace(x.graph, d)), this.photoChecks.get(f)]);
+    return { scene: r.graph ? this.readGraph(f, d, r.graph, !!cleared) : null, costUsd: r.costUsd, model: r.model, ...(r.error ? { error: r.error } : {}) };
+  }
+
+  /** 장면 그래프 → World State 입력. 같은 읽기 층이 실시간 답과 녹화 답을 읽는다. */
+  private readGraph(f: EngineFrame, d: readonly SceneDetection[], graph: SceneGraph, memory: boolean): SceneObservation {
+    return this.reader.read({ frameId: f.id, at: f.capturedAtMs, width: f.width, height: f.height, dets: d, graph, memory });
   }
 
   private async analyzeCloser(f: EngineFrame, d: SceneDetection[], signal: AbortSignal) {
     const r = await measuredTrace(this.o.trace, "closer_vlm", { request_id: this.traceRequests.get(f) }, signal,
-      () => analyzeScene(this.closerVlm, [f], d, signal, this.topIds.has(f.id) ? TOP_NOTE : CLOSER_NOTE), sceneTrace);
+      () => askSceneGraph(this.closerVlm, [f], d, signal, this.topIds.has(f.id) ? TOP_NOTE : CLOSER_NOTE), (x) => sceneTrace(x.graph, d));
     if (!hasPrice(r.model)) this.closerUnpriced = true;
-    return r;
+    // 가까이 본 사진은 그 한 장만 읽는다(흐름 규칙 없음)
+    const scene = r.graph ? new SceneGraphReader().read({ frameId: f.id, at: f.capturedAtMs, width: f.width, height: f.height, dets: d, graph: r.graph }) : null;
+    return { scene, costUsd: r.costUsd, model: r.model, ...(r.error ? { error: r.error } : {}) };
   }
 
   onEngine(jpeg: Buffer, header: FrameHeader, eye: EyeEvent | null, view: CameraView | null, receivedAtMs: number, connection?: number): void {
@@ -356,7 +376,7 @@ export class ObservationPipeline {
       stream: JSON.stringify([connection, header.epoch, header.media?.clip, t.source]),
       offsetMs: header.media?.offsetMs,
       indexedFrame: this.recorded.has(frame),
-      ...(header.held ? { resendAfterMs: heldDue ? 0 : gap ?? vlmStepMs(this.o.config) } : {}),
+      ...(header.held ? { resendAfterMs: heldDue ? 0 : gap ?? vlmStepMs(this.o.config) } : {}), // 영상 모드: held
     });
     if (pushed === "duplicate") return;
     this.frames++;
@@ -369,7 +389,7 @@ export class ObservationPipeline {
     const vlmMs = this.vlmGap();
     if (this.o.onView) this.o.onView({ view: frame.view, capturedAtMs: frame.capturedAtMs, width: frame.width, height: frame.height });
     const saved = this.recorded.get(frame);
-    frame.vlm = saved ? saved.scene !== null : vlmMs === undefined || this.lastVlmAt === null || t.atMs - this.lastVlmAt >= vlmMs;
+    frame.vlm = saved ? saved.graph !== null : vlmMs === undefined || this.lastVlmAt === null || t.atMs - this.lastVlmAt >= vlmMs;
     // 영상 모드: held
     if (!header.held && eye?.tracking === "ok" && !eye.estimated && view &&
         !this.ring.frames().some(other => other !== frame && other.sha256 === frame.sha256)) this.measuredOriginal.add(frame);
@@ -651,7 +671,7 @@ export class ObservationPipeline {
     if (vlm === "aborted" || vlm === "no_fresh_frames") r = null;
     if (r) {
       this.o.emit({
-        type: "observe", at_ms: this.clock.now(), frame_id: id, captured_at_ms: last.frame.capturedAtMs, yolo: null, vlm: r.scene?.summary ?? null,
+        type: "observe", at_ms: this.clock.now(), frame_id: id, captured_at_ms: last.frame.capturedAtMs, yolo: null, vlm: sceneText(r.scene),
         ...(r.missing ? { vlm_missing: r.missing } : {}), closer: last.crop,
         // 재생 시험용: 가까이 본 사진의 VLM 답 원문·카메라·크기·잘라 본 사진의 YOLO 감지(잘라 키운 사진 픽셀)
         ...(r.scene ? { scene: r.scene, view: last.view, size: [last.frame.width, last.frame.height] as [number, number],
@@ -679,7 +699,7 @@ export class ObservationPipeline {
       // VLM이 답했으면 YOLO 감지는 VLM이 본 것(물건에 이어진 것)만 싣는다(VLM 무조건 우선: 가로 유리컵 r7에서 VLM은 아무것도 답하지 않았는데 「병 보임」이었다)
       found: [...last.dets.map((d, i) => ({ id: ids.get(`d${i + 1}`) ?? null, cls: d.label, score: Math.round(d.score * 100) / 100, facts: said.get(`d${i + 1}`) ?? [] }))
         .filter((x) => !r?.scene || x.id !== null || !closerObject({ label: x.cls, score: 1, box: [0, 0, 1, 1], edge: false } as never)), ...byVlm],
-      summary: r?.scene?.summary ?? null, vlm,
+      summary: sceneText(r?.scene), vlm,
     };
   }
 
@@ -770,15 +790,16 @@ export class ObservationPipeline {
         break;
       }
       this.o.emit({
-        type: "observe", at_ms: this.clock.now(), frame_id: id, captured_at_ms: frame.capturedAtMs, yolo: yoloText(dets), vlm: r.scene?.summary ?? null,
+        type: "observe", at_ms: this.clock.now(), frame_id: id, captured_at_ms: frame.capturedAtMs, yolo: yoloText(dets), vlm: sceneText(r.scene),
         ...(r.missing ? { vlm_missing: r.missing } : {}), closer: crop,
       });
       if (r.missing) vlm = r.missing;
-      summary = r.scene?.summary ?? summary;
+      summary = sceneText(r.scene) ?? summary;
       const objects = this.o.world.view()?.objects ?? [];
       const d = topDropOf({
         start: start.position!, now: objects.find((o) => o.id === start.id), others: objects.filter((o) => o.id !== start.id && o.cls === start.cls && o.status !== "gone"),
-        scene: r.scene, dets: boxes, box: frameBox, frame,
+        // d1 is the box we asked about, not a vessel the model found: only the crop's own detections show a vessel there.
+        scene: r.scene && { ...r.scene, objects: (r.scene.objects ?? []).filter((o) => o.det !== "d1") }, dets: boxes, box: frameBox, frame,
       });
       if ("drop" in d) {
         top.push({ frame_id: id, kept: false, why: d.drop });
@@ -882,12 +903,18 @@ export async function createPipeline(o: {
   });
 }
 
-function sceneTrace({ scene }: Awaited<ReturnType<typeof analyzeScene>>): TraceOutput | null {
-  if (!scene) return null;
-  const people = scene.household?.people.length || scene.objects?.some(object => object.cls === "person");
-  const objects = scene.objects?.some(object => object.cls !== "person") || scene.observations.length;
+function sceneTrace(graph: SceneGraph | null, dets: readonly SceneDetection[]): TraceOutput | null {
+  if (!graph) return null;
+  const kinds = new Map(dets.map(d => [d.id, d.class]));
+  const said = graph.relations.flatMap(r => [r.subject, r.object]).map(e => kinds.get(e) ?? /^([a-z_]+)_\d+$/.exec(e)?.[1]).filter((c): c is string => !!c);
+  const people = said.includes("person");
+  const objects = said.some(c => c !== "person") || graph.relations.some(r => r.object === "none");
   return people ? objects ? "scene_people_objects" : "scene_people" : objects ? "scene_objects" : "scene_no_target";
 }
+
+/** 관찰 사건·가까이 보기 결과에 싣는 장면 글: 그 답의 관계를 낱말장 한국어 이름으로(자유 글 없음). 답이 없으면 null. */
+const sceneText = (scene: SceneObservation | null | undefined): string | null =>
+  !scene ? null : scene.relations?.length ? [...new Set(scene.relations.map(relationText))].join(" · ") : CHANGE_TEXT.vlmNone;
 
 /** VLM 물건을 같은 사진 YOLO 감지에 잇는 상자 겹침(IoU) 하한. */
 export const LINK_IOU = 0.3;

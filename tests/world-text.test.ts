@@ -280,8 +280,10 @@ describe("PAM 관찰 텍스트", () => {
       const r = w.applyDetections(frame(i), [person]);
       changes.push(...r.changes);
       ids = r.ids;
-      if (i === 3) changes.push(...w.applyScene("e3", T(21, 4, 6), { scene: "living room", observations: [{ object_id: "d1", state: "sitting" }, { object_id: "d1", state: "on_sofa" }, { object_id: "d1", state: "watching_tv" }], summary: "사람이 소파에 앉아 TV를 본다" }, ids));
-      if (i === 6) changes.push(...w.applyScene("e6", T(21, 4, 12), { scene: "living room", observations: [{ object_id: "d1", state: "sitting" }, { object_id: "d1", state: "taking_medicine" }], summary: "사람이 약을 입에 넣는다" }, ids));
+      if (i === 3) changes.push(...w.applyScene("e3", T(21, 4, 6), { observations: [{ object_id: "d1", state: "sitting" }, { object_id: "d1", state: "on_sofa" }, { object_id: "d1", state: "watching_tv" }],
+        relations: [{ subject: "person", relation: "sitting_on", object: "couch", place: "couch" }, { subject: "person", relation: "looking_at", object: "tv", place: "couch" }] }, ids));
+      if (i === 6) changes.push(...w.applyScene("e6", T(21, 4, 12), { observations: [{ object_id: "d1", state: "sitting" }, { object_id: "d1", state: "taking_medicine" }],
+        relations: [{ subject: "person", relation: "sitting_on", object: "couch", place: "couch" }, { subject: "person", relation: "taking_medicine", object: "none", place: "couch" }] }, ids));
     }
     changes.push(...w.applyDevice({ id: "washer_d559f0ae", online: true, twin: { running: false }, matter: {}, updatedAt: "" }, T(21, 4, 14)));
     const text = textFromWorld(w.view(T(21, 4, 20)), changes, { nowMs: T(21, 4, 20), offsetMinutes: 540 });
@@ -289,11 +291,11 @@ describe("PAM 관찰 텍스트", () => {
     expect(readFileSync(new URL("../docs/world-vocabulary.md", import.meta.url), "utf8").replace(/\r\n/g, "\n")).toContain(`\`\`\`\n${text}\n\`\`\``);
     expect(text.split("\n")).toEqual([
       "21:04:04 사람 보임",
-      "21:04:06 VLM: 사람이 소파에 앉아 TV를 본다",
+      "21:04:06 VLM: 사람 → 소파: 앉아 있음 · 사람 → TV: 봄",
       "21:04:06 사람 앉아 있음",
       "21:04:06 사람 소파 위",
       "21:04:06 사람 TV 보는 중",
-      "21:04:12 VLM: 사람이 약을 입에 넣는다",
+      "21:04:12 VLM: 사람: 약 먹는 중",
       "21:04:12 사람 약 먹는 중",
       "21:04:14 후면 발코니 세탁기 세탁 멈춤",
       "[지속] 사람 보임: 21:04:04부터 16초째",
@@ -342,7 +344,7 @@ describe("PAM 관찰 텍스트", () => {
         { id: "desk_2", label: "책상", center: [6.24, 13.5] as [number, number], top: 0.75, radius: 0.5 }];
       const w = new WorldState({ evidenceStepMs: 1000, surfaces: () => surfaces, floorAt: () => 0, roomAt: (p) => ({ id: p[1] > 13 ? "bed_ne" : "bed_sw", label: "침실" }), devices: () => [] });
       const frame = (id: string, at: number): EngineFrame => ({ id, capturedAtMs: at, latestAtMs: at, jpeg: Buffer.from(id), sha256: sha256(Buffer.from(id)), width: 480, height: 270, eye: null, view: cameraAt([6.0, 10.0], [6.24, 11.73]) });
-      const scene = { scene: "desk", observations: [], summary: "책상" };
+      const scene = { observations: [] };
       const f1 = frame("e1", T(20, 0, 1));
       w.applyScene("e1", f1.capturedAtMs, scene, new Map(), { view: f1.view!, width: 480, height: 270, fresh: false });
       expect(w.view(T(20, 0, 2)).surfaces_seen).toBeUndefined();
@@ -370,8 +372,10 @@ function exampleScenario(): string {
     const r = see(w, frame(i), i <= 3 ? [person, cup] : [cup]);
     changes.push(...r.changes);
     ids = r.ids;
-    if (i === 3) changes.push(...w.applyScene("e3", T(21, 0, 2), { scene: "kitchen", observations: [{ object_id: "d1", state: "standing" }, { object_id: "d2", state: "on_table" }], summary: "사람이 식탁 옆에 서 있고 컵이 식탁 위에 있다" }, ids));
-    if (i === 5) changes.push(...w.applyScene("e5", T(21, 0, 4), { scene: "kitchen", observations: [{ object_id: "d1", state: "on_table" }, { object_id: "d1", state: "empty" }], summary: "식탁 위에 빈 컵이 있다" }, ids));
+    if (i === 3) changes.push(...w.applyScene("e3", T(21, 0, 2), { observations: [{ object_id: "d1", state: "standing" }, { object_id: "d2", state: "on_table" }],
+      relations: [{ subject: "person", relation: "standing_at", object: "dining_table", place: "dining_table" }, { subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }] }, ids));
+    if (i === 5) changes.push(...w.applyScene("e5", T(21, 0, 4), { observations: [{ object_id: "d1", state: "on_table" }, { object_id: "d1", state: "empty" }],
+      relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }, { subject: "cup", relation: "empty", object: "none", place: "dining_table" }] }, ids));
   }
   return textFromWorld(w.view(T(21, 0, 8)), changes, { nowMs: T(21, 0, 8), offsetMinutes: 540 });
 }

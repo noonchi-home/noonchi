@@ -36,12 +36,11 @@ function topReply(states: string[][], gate?: (n: number) => Promise<void> | unde
   let n = 0;
   const sent: any[] = [];
   const reply = async (body: any): Promise<string | null> => {
-    if (body?.response_format?.json_schema?.name !== "scene_observation" || !requestText(body).includes(TOP_NOTE)) return null;
+    if (body?.response_format?.json_schema?.name !== "scene_graph" || !requestText(body).includes(TOP_NOTE)) return null;
     const i = n++;
     sent.push(body);
     await gate?.(i);
-    const obs: SceneObservation["observations"] = (states[i] ?? states.at(-1)!).map((state) => ({ object_id: "d1", state: state as SceneObservation["observations"][number]["state"] }));
-    return JSON.stringify({ scene: "kitchen", observations: obs, objects: [], summary: "위에서 본 컵" });
+    return JSON.stringify({ relations: (states[i] ?? states.at(-1)!).filter((state) => state !== "not_visible").map((state) => ({ subject: "d1", relation: state, object: "none", place: "unknown" })) });
   };
   return { reply, sent };
 }
@@ -134,8 +133,8 @@ describe("위에서 보기(topLook)", () => {
     expect(s.world.view(s.clock.now()).objects.map((o) => o.cls)).toEqual(["cup"]);
   });
 
-  it("d1에 not_visible이 있으면 내용물 값이 같이 와도 버린다. 안이 안 보임이면 버린다", async () => {
-    const t = topReply([["not_visible", "empty"], ["contents_unknown"]]);
+  it("d1 내용물 답이 없으면(그릇이 없다) 버리고, 안이 안 보임이면 버린다", async () => {
+    const t = topReply([[], ["contents_unknown"]]);
     fake = await startFakeOpenAI({ reply: t.reply });
     const s = setup(fakeVlm(fake));
     await seeCup(s);
@@ -143,7 +142,7 @@ describe("위에서 보기(topLook)", () => {
     s.frame(10_000, ABOVE);
     await s.p.idle();
     const r = await s.p.topLook(spotOf(s.cup()), 7000);
-    expect(r).toMatchObject({ ok: true, top: [{ kept: false, why: "not_visible" }, { kept: false, why: "no_contents" }] });
+    expect(r).toMatchObject({ ok: true, top: [{ kept: false, why: "no_contents" }, { kept: false, why: "no_contents" }] });
     expect(s.cup().facts.contents?.certainty).not.toBe("confirmed");
   });
 
@@ -225,7 +224,7 @@ describe("위에서 본 장 거르기(topDropOf)", () => {
     id: "cup_1", cls: "cup", position: [1, 0.75, 0], surface: null, surface_label: null, room: null, error_m: 0.1, status: "present",
     first_seen_ms: 0, last_seen_ms: 0, last_in_view_ms: 0, facts: {}, answered_ms: null, devices: [], closer_hold: false, followed_by: null, ...over,
   });
-  const scene = (...states: string[]): SceneObservation => ({ scene: "k", observations: states.map((state) => ({ object_id: "d1", state: state as SceneObservation["observations"][number]["state"] })), summary: "s" });
+  const scene = (...states: string[]): SceneObservation => ({ observations: states.map((state) => ({ object_id: "d1", state: state as SceneObservation["observations"][number]["state"] }))});
   const box: [number, number, number, number] = [150, 100, 180, 160];
   const base = { start: [1, 0.75, 0] as V3, now: cup(), others: [] as WorldObject[], scene: scene("empty"), dets: [BOWL], box, frame: { width: 480, height: 360 } };
   it("투명한 컵을 감지기가 놓쳐도 VLM이 같은 사진 목표 자리에서 찾았으면 내용물을 받는다", () => {

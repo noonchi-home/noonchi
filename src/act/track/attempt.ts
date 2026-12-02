@@ -63,7 +63,7 @@ export function acceptEvidence(a: Attempt, key: AttemptKey, ref: EvidenceRef, su
   return true;
 }
 
-type SeenObject = Pick<WorldObject, "id" | "surface" | "surface_part" | "status" | "last_seen_ms" | "facts">;
+type SeenObject = Pick<WorldObject, "id" | "surface" | "surface_part" | "status" | "last_seen_ms" | "facts" | "handling">;
 
 export interface AssessmentWorld {
   now: number;

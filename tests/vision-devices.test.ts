@@ -63,7 +63,7 @@ function look(w: WorldState, i: number, view: CameraView | null, eye: V3 | null,
   const f = frame(i, view, eye);
   const { changes, ids } = w.applyDetections(f, dets);
   if (!obs) return [...changes, ...w.applyMissing(f.id, f.capturedAtMs, { vlm: "timeout" })];
-  return [...changes, ...w.applyScene(f.id, f.capturedAtMs, { scene: "room", observations: obs as never, summary: "", household }, ids)];
+  return [...changes, ...w.applyScene(f.id, f.capturedAtMs, { observations: obs as never, household }, ids)];
 }
 
 function spec(id: string, label: string, room: string, twinType: string, twinAttrs: Record<string, unknown[]>): DeviceSpec {
@@ -191,7 +191,7 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     const {world}=apartment();
     const screen=det("tv",boxAt(0,0,160,90));
     const person=det("person",[18,H-170,60,170]);
-    const scene:SceneObservation={scene:"room",summary:"",household:oneViewer,observations:[
+    const scene:SceneObservation={household:oneViewer,observations:[
       {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"sitting"},{object_id:"d2",state:"watching_tv"}]};
     let seq=0;
     function observed(device:string,box:Detection["box"],original:boolean) {
@@ -236,10 +236,10 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
       await publish({kind:"frame",frame:meta,dets});
       clock.set(4000);
       await publish({kind:"scene",frame_id:"next",observed_ms:4000,
-        scene:{scene:"room",summary:"",observations:[],household:{...oneViewer,people:[]}},look:{...look,person_ids:[],dets:[]}});
+        scene:{observations:[],household:{...oneViewer,people:[]}},look:{...look,person_ids:[],dets:[]}});
       clock.set(17_000);
       const late: Body<"/perception/scene"> = {kind:"scene",frame_id:meta.id,observed_ms:meta.capturedAtMs,look,
-        scene:{scene:"room",summary:"",household:oneViewer,observations:[
+        scene:{household:oneViewer,observations:[
           {object_id:"d1",state:"screen_on"},{object_id:"d2",state:"watching_tv"},{object_id:"d2",state:"sitting"}]}};
       await publish(late);
       await publish(late);
@@ -262,7 +262,7 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     function capture(observations = watching, household = oneViewer, dets = [screen,viewer]) {
       const f = frame(++n, view, EYE);
       const {ids} = home.world.applyDetections(f, dets);
-      const scene = {scene:"room", observations, summary:"", household};
+      const scene = {observations, household};
       const people = dets.flatMap((d, i) => d.label === "person" ? [`d${i+1}`] : []);
       home.world.applyScene(f.id, f.capturedAtMs, scene, ids, {
         view, width:W, height:H, fresh:true, person_ids:people, dets:dets.map((d,i) => ({id:`d${i+1}`,box:d.box})),

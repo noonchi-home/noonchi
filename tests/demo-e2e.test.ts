@@ -4,6 +4,7 @@
 // 4 합성 7일 밤 흐름(채택 검사) 뒤 말없이 에어컨(배운 화살표), 5 전자레인지 코치(카메라 근거),
 // 6 라면 코치(허브 근거: 인덕션 카메라 근거는 Task 11b 뒤), 7 PAM 요청에는 사진 칸이 없고 계약 판본이 맞다.
 // 가짜 PAM·가짜 모델·대본 감지기는 tests/helpers/에만 둔다.
+import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -112,11 +113,11 @@ async function start(o: { scene: Scene; kind?: "day1" | "week"; view?: View; lea
   const observing = observerRespond(() => undefined);
   fake = await startFakeOpenAI({
     reply: (body) => {
-      if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+      if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
       const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
       const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
       const dets = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-      return JSON.stringify({ scene: "room", observations: dets.flatMap((d) => (scene.facts[d.class] ?? []).map((state) => ({ object_id: d.id, state }))), summary: "집" });
+      return JSON.stringify({ relations: graphRelations(dets, (d) => scene.facts[d.class]) });
     },
     // 계획 모드·관찰 모드는 대본, 말 요청 에이전트는 들은 말에 넘기기(leave_it)만
     respond: (body) => {

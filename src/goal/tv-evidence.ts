@@ -60,6 +60,13 @@ export class TvEvidencePublisher {
     this.last.set(device,{signal:null,at:observed,source});
     this.watched.delete(device);
   }
+  /** The camera confirmed the registered screen on: a watching sent before that is sent again with the next watching photo of the same source,
+   *  so learning sees watching while the TV is on (one lit photo makes watching, the TV power needs two). */
+  screenOn(device:string, observed:number, source:string) {
+    const prior=this.last.get(device);
+    if (!prior || prior.source!==source || observed<prior.at || prior.signal!=="watching") return;
+    this.last.set(device,{signal:null,at:observed,source});
+  }
   sample(device: string, signal: ReturnType<typeof manualViewer>, observed: number | null, since: number | null, rev: number, source?: string) {
     if (!signal || observed === null) return;
     const prior = this.last.get(device);

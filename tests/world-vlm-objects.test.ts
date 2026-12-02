@@ -15,9 +15,9 @@ const frac = (b: [number, number, number, number]) => ({ x: b[0] / 480, y: b[1] 
 const EYE: [number, number] = [0, 0];
 const look = { view: LOOK_VIEW, ...LOOK_SIZE, eye: EYE };
 const cupScene = (box: [number, number, number, number] = CUP, det: string | null = null): SceneObservation => ({
-  scene: "k", summary: "s", objects: [{ id: "v1", cls: "cup", box: frac(box), det }], observations: [],
+  objects: [{ id: "v1", cls: "cup", box: frac(box), det }], observations: [],
 });
-const none: SceneObservation = { scene: "k", summary: "s", objects: [], observations: [] };
+const none: SceneObservation = { objects: [], observations: [] };
 const frame = (id: string, at: number, view = LOOK_VIEW): EngineFrame => ({ ...engineFrame(id, at, { view, jpeg: Buffer.from(id) }), eye: { position: EYE, height_m: 1.5, yaw_deg: 0, pitch_deg: 0 } as never });
 const objs = (w: WorldState, at: number) => w.view(at).objects.map((o) => [o.id, o.status]);
 /** VLM 사진 두 장으로 컵 하나를 확정한다(1초·2초 촬영). */
@@ -126,7 +126,7 @@ describe("물건은 장면 VLM 답으로만", () => {
   // 가로 유리컵 v1: VLM이 한 잔을 거의 같은 상자 둘(v1·v2)로 답해 cup_3이 따로 생겼다
   it("한 답 안에서 같은 무리 상자가 크게 겹치면(IoU 0.5 이상) 한 물건이다: 두 사진이 같은 잔을 두 상자로 답해도 id 하나", () => {
     const w = ws();
-    const twice: SceneObservation = { scene: "k", summary: "s", observations: [{ object_id: "v2", state: "empty" }],
+    const twice: SceneObservation = { observations: [{ object_id: "v2", state: "empty" }],
       objects: [{ id: "v1", cls: "cup", box: frac(CUP), det: null }, { id: "v2", cls: "cup", box: frac([231, 169, 20, 11]), det: null }] };
     const ids = new Map<string, string>();
     w.applyScene("e1", 1000, twice, ids, look);
@@ -138,7 +138,7 @@ describe("물건은 장면 VLM 답으로만", () => {
 
   it("상자가 겹쳐도 서로 다른 YOLO 감지와 이은 두 물건(det)은 두 물건이다", () => {
     const w = ws();
-    const two: SceneObservation = { scene: "k", summary: "s", observations: [],
+    const two: SceneObservation = { observations: [],
       objects: [{ id: "v1", cls: "cup", box: frac(CUP), det: "d1" }, { id: "v2", cls: "bottle", box: frac(CUP), det: "d2" }] };
     w.applyScene("e1", 1000, two, new Map(), undefined);
     w.applyScene("e2", 2000, two, new Map(), undefined);
@@ -170,7 +170,7 @@ describe("가까이 본 VLM 물건", () => {
     const w = confirmed();
     const r = w.applyCloser([{ frameId: "e3", capturedAtMs: 3000, view: LOOK_VIEW, ...LOOK_SIZE, dets: [] }]);
     // 칸을 거의 채운 상자: 바닥 점이 칸 아래 끝이다
-    const tall: SceneObservation = { scene: "k", summary: "s", observations: [], objects: [{ id: "v1", cls: "cup", box: { x: 0.4, y: 0.02, w: 0.2, h: 0.96 }, det: null }] };
+    const tall: SceneObservation = { observations: [], objects: [{ id: "v1", cls: "cup", box: { x: 0.4, y: 0.02, w: 0.2, h: 0.96 }, det: null }] };
     w.applyCloserScene("e3", 3000, tall, r.ids, r.pending, closerLook);
     expect(objs(w, 3000)).toEqual([["cup_1", "present"]]);
     expect(r.ids.get("v1")).toBe("cup_1");
@@ -183,7 +183,7 @@ describe("가까이 본 VLM 물건", () => {
     w.applyScene("e2", 2000, cupScene(), new Map(), look);
     expect(w.view(2000).objects[0]).toMatchObject({ surface: "table_1" });
     const r = w.applyCloser([{ frameId: "e3", capturedAtMs: 3000, view: LOOK_VIEW, ...LOOK_SIZE, dets: [] }]);
-    const shelf: SceneObservation = { scene: "k", summary: "s", observations: [{ object_id: "v1", state: "on_shelf" }], objects: [{ id: "v1", cls: "cup", box: { x: 110 / 240, y: 80 / 180, w: 20 / 240, h: 10 / 180 }, det: null }] };
+    const shelf: SceneObservation = { observations: [{ object_id: "v1", state: "on_shelf" }], objects: [{ id: "v1", cls: "cup", box: { x: 110 / 240, y: 80 / 180, w: 20 / 240, h: 10 / 180 }, det: null }] };
     w.applyCloserScene("e3", 3000, shelf, r.ids, r.pending, closerLook);
     expect(w.view(3000).objects[0]!.facts.place?.value).toBe("on_table");
   });
@@ -246,7 +246,7 @@ describe("계획 대상으로 잇기(relink)", () => {
     const w = confirmed();
     w.applyScene("e3", 3000, none, new Map(), { ...look, view: AWAY_VIEW });
     // 다른 자리에 같은 무리 병(bottle_1)이 확정된다
-    const bottle: SceneObservation = { scene: "k", summary: "s", observations: [{ object_id: "v1", state: "empty" }], objects: [{ id: "v1", cls: "bottle", box: frac([300, 150, 20, 10]), det: null }] };
+    const bottle: SceneObservation = { observations: [{ object_id: "v1", state: "empty" }], objects: [{ id: "v1", cls: "bottle", box: frac([300, 150, 20, 10]), det: null }] };
     w.applyScene("e4", 4000, bottle, new Map(), { ...look, view: AWAY_VIEW });
     w.applyScene("e5", 5000, bottle, new Map(), { ...look, view: AWAY_VIEW });
     const b = w.view(5000).objects.find((o) => o.id === "bottle_1")!;
@@ -262,7 +262,7 @@ describe("계획 대상으로 잇기(relink)", () => {
     const w = confirmed();
     for (const t of [3000, 5000, 8000]) w.applyScene(`e${t}`, t, { ...cupScene(), observations: [{ object_id: "v1", state: "empty" }] }, new Map(), look);
     expect(w.view(8000).objects[0]?.facts.contents).toMatchObject({ value: "empty", certainty: "confirmed" });
-    const bottle: SceneObservation = { scene: "k", summary: "s", observations: [{ object_id: "v1", state: "has_contents" }], objects: [{ id: "v1", cls: "bottle", box: frac([300, 150, 20, 10]), det: null }] };
+    const bottle: SceneObservation = { observations: [{ object_id: "v1", state: "has_contents" }], objects: [{ id: "v1", cls: "bottle", box: frac([300, 150, 20, 10]), det: null }] };
     for (const t of [9000, 10000]) w.applyScene(`e${t}`, t, bottle, new Map(), { ...look, view: AWAY_VIEW });
     expect(w.relink("bottle_1", "cup_1", 10000)).toBe(true);
     return { w, bottle };
@@ -271,7 +271,7 @@ describe("계획 대상으로 잇기(relink)", () => {
   // Codex P2(5f230c5): 잇기가 내용물 사실만 옮기고 대상의 내용물 갱신기 상태(옛 「비어 있음·확인됨」)를 남겨, 다음 답에서 옛 값이 되살아났다
   it("대상의 옛 내용물 확인 값은 잇기 뒤 되살아나지 않는다: 내용물 갱신기 상태도 그 물건 것으로 옮긴다", () => {
     const { w } = linked();
-    w.applyScene("e11", 11000, { scene: "k", summary: "s", objects: [], observations: [{ object_id: "d1", state: "has_contents" }] }, new Map([["d1", "cup_1"]]), { ...look, view: AWAY_VIEW });
+    w.applyScene("e11", 11000, { objects: [], observations: [{ object_id: "d1", state: "has_contents" }] }, new Map([["d1", "cup_1"]]), { ...look, view: AWAY_VIEW });
     expect(w.view(11000).objects.find((o) => o.id === "cup_1")?.facts.contents?.value).toBe("has_contents");
   });
 
@@ -290,7 +290,7 @@ describe("계획 대상으로 잇기(relink)", () => {
 describe("머그 q2: 한 머그 두 상자", () => {
   it("한 답에서 작은 상자가 큰 상자 안에 거의 들면(작은 상자의 70% 이상) 한 물건이다", () => {
     const w = ws();
-    const nested: SceneObservation = { scene: "k", summary: "s", observations: [],
+    const nested: SceneObservation = { observations: [],
       objects: [{ id: "v1", cls: "cup", box: { x: 0.45, y: 0.51, w: 0.14, h: 0.35 }, det: null }, { id: "v2", cls: "cup", box: { x: 0.49, y: 0.48, w: 0.1, h: 0.29 }, det: null }] };
     w.applyScene("e1", 1000, nested, new Map(), look);
     w.applyScene("e2", 2000, nested, new Map(), look);
@@ -300,9 +300,9 @@ describe("머그 q2: 한 머그 두 상자", () => {
   it("가까이 보기는 확정 전 후보보다 그 자리의 확인된 물건을 먼저 잇는다(후보를 확정하지 않는다)", () => {
     const w = confirmed();
     // 확인된 cup_1 옆 0.3m에 후보 하나(같은 사진 한 장)
-    w.applyScene("e3", 3000, { scene: "k", summary: "s", observations: [], objects: [{ id: "v1", cls: "cup", box: frac(CUP), det: null }, { id: "v2", cls: "cup", box: frac([258, 172, 20, 10]), det: null }] }, new Map(), look);
+    w.applyScene("e3", 3000, { observations: [], objects: [{ id: "v1", cls: "cup", box: frac(CUP), det: null }, { id: "v2", cls: "cup", box: frac([258, 172, 20, 10]), det: null }] }, new Map(), look);
     const r = w.applyCloser([{ frameId: "e3", capturedAtMs: 3000, view: LOOK_VIEW, ...LOOK_SIZE, dets: [] }]);
-    const sees: SceneObservation = { scene: "k", summary: "s", observations: [], objects: [{ id: "v1", cls: "cup", box: { x: (252 - 120) / 240, y: (170 - 90) / 180, w: 20 / 240, h: 10 / 180 }, det: null }] };
+    const sees: SceneObservation = { observations: [], objects: [{ id: "v1", cls: "cup", box: { x: (252 - 120) / 240, y: (170 - 90) / 180, w: 20 / 240, h: 10 / 180 }, det: null }] };
     w.applyCloserScene("e3", 3000, sees, r.ids, r.pending, { view: LOOK_VIEW, ...LOOK_SIZE, crop: [120, 90, 240, 180] });
     expect(w.view(3000).objects.map((o) => o.id)).toEqual(["cup_1"]);
     expect(r.ids.get("v1")).toBe("cup_1");
@@ -352,13 +352,13 @@ describe("손에 있음 보호", () => {
 // 키 큰 컵 q2: 식탁 위 컵 둘(0.03m·0.38m) 사이를 가까이 본 VLM이 「병」으로 답해 새 병 id가 생겼다
 it("다른 종류 같은 무리 답은 가장 가까운 물건이 둘째보다 3배 넘게 가까우면 그 물건이다(새 id를 만들지 않는다)", () => {
   const w = ws();
-  const two: SceneObservation = { scene: "k", summary: "s", observations: [], objects: [{ id: "v1", cls: "cup", box: frac(CUP), det: null }, { id: "v2", cls: "cup", box: frac([200, 170, 20, 10]), det: null }] };
+  const two: SceneObservation = { observations: [], objects: [{ id: "v1", cls: "cup", box: frac(CUP), det: null }, { id: "v2", cls: "cup", box: frac([200, 170, 20, 10]), det: null }] };
   w.applyScene("e1", 1000, two, new Map(), look);
   w.applyScene("e2", 2000, two, new Map(), look);
   expect(w.view(2000).objects.map((o) => o.id)).toEqual(["cup_1", "cup_2"]);
   const [c1, c2] = w.view(2000).objects.map((o) => o.position!);
   expect(Math.hypot(c1![0] - c2![0], c1![2] - c2![2])).toBeLessThan(0.5);
-  const bottle: SceneObservation = { scene: "k", summary: "s", observations: [], objects: [{ id: "v1", cls: "bottle", box: frac([231, 170, 20, 10]), det: null }] };
+  const bottle: SceneObservation = { observations: [], objects: [{ id: "v1", cls: "bottle", box: frac([231, 170, 20, 10]), det: null }] };
   const ids = new Map<string, string>();
   w.applyScene("e3", 3000, bottle, ids, look);
   expect(ids.get("v1")).toBe("cup_1");
@@ -368,7 +368,7 @@ it("다른 종류 같은 무리 답은 가장 가까운 물건이 둘째보다 3
 // 키 큰 컵 m1·c1, 유리잔 c1: 식탁 위 유리잔을 VLM이 한 장 「병」으로 답해 그 후보가 bottle_1이 됐고, 다음 「컵」 답으로 확정돼 id가 병 꼴로 남았다.
 // 컵 치우기 계획 대상이 컵 id 꼴이 아니라 「대상 물건이 보이지 않아」로 실패했다
 describe("마시는 그릇 종류: 병은 두 답이 이어야 한다", () => {
-  const bottleScene = (): SceneObservation => ({ scene: "k", summary: "s", observations: [], objects: [{ id: "v1", cls: "bottle", box: frac(CUP), det: null }] });
+  const bottleScene = (): SceneObservation => ({ observations: [], objects: [{ id: "v1", cls: "bottle", box: frac(CUP), det: null }] });
   it("병 답으로 생긴 후보가 다음 장에 컵 답으로 확정되면 컵이고 id도 컵 꼴(cup_1)이다", () => {
     const w = ws();
     w.applyScene("e1", 1000, bottleScene(), new Map(), look);

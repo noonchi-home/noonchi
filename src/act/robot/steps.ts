@@ -315,6 +315,10 @@ export class Steps extends Part {
       return true;
     }
     if (step.kind === "device" && r.device !== "done" && r.device !== "sent") return false;
+    if (this.performerTookCup(r)) {
+      this.advance(r);
+      return true;
+    }
     if (step.look === "top") return this.topStep(r, step);
     const next = r.plan.steps[r.at + 1];
     if (!r.asking && step.kind === "go" && next?.look === "top" && this.inside(r, next, r.stepAt)) {
@@ -349,9 +353,24 @@ export class Steps extends Part {
     return false;
   }
 
+  /** The camera holder (performer) already holds the cup this plan picks up: the steps before the pick (going to it, looking in) are moot,
+   *  and the pick itself ends on the in-hand fact (scenario steps are not blocked by the performer moving first). */
+  private performerTookCup(r:Run):boolean {
+    const pickAt=r.plan.steps.findIndex(s=>s.kind==="pick");
+    const pick=r.plan.steps[pickAt];
+    if (!pick?.object || r.at>=pickAt) return false;
+    const world=this.o.state.view();
+    const id=followedId(world,r.alias.get(pick.object) ?? pick.object);
+    const cup=world.objects.find(o=>o.id===id && o.status==="present");
+    const taken=cup?.facts.place?.value==="in_hand" && cup.facts.place.certainty==="confirmed" && cup.handling?.actor==="performer";
+    if (taken) r.heldBeforePick=true;
+    return taken;
+  }
+
   private picturedSinkArrival(r:Run, step:AgentStep, next:AgentStep | undefined, world:WorldView):boolean {
     const manual=r.decision.manualCup, pick=r.plan.steps[r.at-1], photo=world.household_photo;
-    const reach=photo?.held_cup_over_basin;
+    // A cup the performer held before the pick command has no command-before-carry receipt; the pictured grip alone is the arrival.
+    const reach=photo?.held_cup_over_basin ?? (r.heldBeforePick && photo?.basin_grip ? {...photo.basin_grip,carry_ms:null} : undefined);
     if (!photo || !reach || photo.proof || r.asking || manual?.selection!=="carry_cup" || manual.inspectOnly) return false;
     if (r.plan.task!==r.decision.action || !clearsAway(taskOf(r.plan.task),"cup")) return false;
     if (step.kind!=="go" || step.target!==reach.surface || !step.until || !("phone_near" in step.until) ||
@@ -366,7 +385,7 @@ export class Steps extends Part {
       photo.at_ms>now || now-photo.at_ms>(this.o.staleMs ?? STALE_DEFAULT_MS)) return false;
     const held=world.objects.find(o=>o.id===target && o.cls==="cup" && o.status==="present" && o.last_seen_ms===photo.at_ms)?.facts.place;
     return held?.value==="in_hand" && held.at_ms===photo.at_ms &&
-      this.o.phone.recordedPickPrecedes?.(r.plan.view.id,pick.id,step.id,reach.carry_ms,photo.at_ms)===true;
+      (reach.carry_ms===null || this.o.phone.recordedPickPrecedes?.(r.plan.view.id,pick.id,step.id,reach.carry_ms,photo.at_ms)===true);
   }
 
   /** 컵 안 보기 단계 한 걸음(tick·World State 변화마다): 단계를 띄운 뒤(stepAt) 그 컵 안을 내려다본 VLM 프레임 쌍이 모이면(topReady) 위에서 보기를 부탁하고,

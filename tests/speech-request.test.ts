@@ -1,6 +1,7 @@
 // 말 부탁 → 계획 모드 → 실행(가짜 서버): PAM은 기억 화살표의 행동만 고르므로, 기억에 그 행동 화살표가 없는 상태에서 한 부탁은
 // 말 요청 에이전트의 할 일 부탁 도구(request_task)가 실행 추적의 말 부탁 길(onRequest)로 넘긴다. 계획 전 검사·계획 모드·승인·실행은 PAM 판단과 같다.
 // 한양목련 집(수납장·싱크대·인덕션). 말 요청 에이전트·계획 모드·VLM은 같은 가짜 OpenAI 호환 서버, PAM은 늘 화살표 없음.
+import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,11 +47,11 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
   const dets: Detection[] = [PERSON];
   fake = await startFakeOpenAI({
     reply: (body) => {
-      if (body?.response_format?.json_schema?.name !== "scene_observation") return null;
+      if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
       const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
       const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
       const seen = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-      return JSON.stringify({ scene: "living", observations: seen.flatMap((d) => (facts[d.class] ?? []).map((state) => ({ object_id: d.id, state }))), summary: "거실" });
+      return JSON.stringify({ relations: graphRelations(seen, (d) => facts[d.class]) });
     },
     respond: (body): FakeResponse | null => {
       const planned = planning(body);

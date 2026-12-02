@@ -35,7 +35,7 @@ export function see(w: WorldState, frame: EngineFrame, dets: Detection[], o: See
   const r = w.applyDetections(frame, dets, o.poses);
   if (o.fast) return r;
   const scene: SceneObservation = {
-    scene: "test", summary: o.summary ?? "", objects: vlmObjects(dets, frame, (d) => w.accepts(d)),
+    objects: vlmObjects(dets, frame, (d) => w.accepts(d)),
     observations: (o.facts ?? []).map(([object_id, state]) => ({ object_id, state })),
   };
   const eye = o.eye !== undefined ? o.eye : frame.eye ? frame.eye.position : frame.view ? [frame.view.origin[0], frame.view.origin[2]] as [number, number] : null;

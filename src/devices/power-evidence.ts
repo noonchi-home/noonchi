@@ -1,5 +1,6 @@
 import type { Body } from "../bus/index.js";
 import type { CameraInput, ManualEvidence } from "../contract/manual-learning.js";
+import { cameraSource } from "../shared/manual-learning.js";
 
 type PowerChange = Body<"/device/changes">;
 type Source = NonNullable<PowerChange["note"]["source"]>;
@@ -24,7 +25,7 @@ export function observedPower({ state, note }: Body<"/device/changes">) {
   if (power !== "on" && power !== "off") return null;
   const proof = state.vision?.evidence?.power;
   const stamp = note.power;
-  const camera = (source === "camera" || source === "video") && state.vision?.applied;
+  const camera = cameraSource(source) && state.vision?.applied;
   if (camera ? !proof?.explicit || state.vision?.twin.power !== power : stamp?.power !== power) return null;
   const observed = observedAt(state, camera);
   if (observed === undefined || !Number.isFinite(observed)) return null;
@@ -35,7 +36,7 @@ export function observedPower({ state, note }: Body<"/device/changes">) {
 /** The source published with the power transition must match the original camera frame. */
 export function powerEvidence(fact: NonNullable<ReturnType<typeof observedPower>>, liveRef: string,
   cameraAt: CameraAt): ManualEvidence | null {
-  if (fact.source === "camera" || fact.source === "video") {
+  if (cameraSource(fact.source)) {
     const input = cameraAt(fact.observed);
     return input?.source === fact.source ? input.evidence : null;
   }

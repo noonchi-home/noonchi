@@ -266,6 +266,27 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     } else expect(s.commands().some(m=>m.kind==="place")).toBe(false);
     s.t.stop();
   });
+  it("시연자가 들기 명령 전에 이미 든 컵이면 싱크대 쥠 사진(basin_grip)으로 싱크대 가기를 끝내고 놓기 명령을 보낸다",async()=>{
+    const held=(at:number):WorldObject=>({...cup("present","in_hand",at),handling:{actor:"performer",action:"carry",at_ms:at}});
+    let w=world([held(9_000)]);
+    const s=setup({w:()=>w,recordedPickPrecedes:()=>false});
+    await s.decide({...decision,manualCup:{episode:"episode",policyVersion:2,target:"cup_1",selection:"carry_cup"}});
+    s.clock.t+=600;
+    w=world([held(s.clock.t)]);
+    s.t.onWorld();
+    expect(s.last()).toMatchObject({kind:"pick"});
+    s.clock.t+=600;
+    w=world([held(s.clock.t)]);
+    s.t.onWorld();
+    expect(s.last()).toMatchObject({kind:"go",target:{id:"sink_1"}});
+    s.clock.t+=600;
+    const at=s.clock.t;
+    w=world([{...held(at),position:null,surface:null}],undefined,at);
+    w.household_photo={id:"grip"+at,at_ms:at,serial:at,proof:null,basin_grip:{cup:"cup_1",surface:"sink_1"}};
+    s.t.onWorld();
+    expect(s.last()).toMatchObject({kind:"place"});
+    s.t.stop();
+  });
   // 가로 유리컵 실제 판 r5: 집기·내려놓기 중 들린 컵·놓인 컵이 새 id가 돼 단계가 늦거나 끝나지 않았다. 실행 추적이 지금 대상을 World State에 알린다
   it("집기·내려놓기 단계가 되면 그 대상과 자리(집기는 컵 자리, 내려놓기는 목적지)를 World State focus로 알리고, 다른 단계·계획 끝에는 푼다", async () => {
     let w = world([cup("present")]);
@@ -792,7 +813,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     const frame = (i: number): EngineFrame => ({ id: `e${i}`, capturedAtMs: i * 1000, latestAtMs: i * 1000, jpeg: Buffer.from(`${i}`), sha256: sha256(Buffer.from(`${i}`)), width: 480, height: 360, eye: null, view: null });
     for (let i = 1; i <= 3; i++) {
       const { ids } = vlmSee(ws, frame(i), [det("cup", 0.9, [220, 160, 40, 20], 41)]);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state: "opaque" }, { object_id: "d1", state: "on_table" }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state: "opaque" }, { object_id: "d1", state: "on_table" }]}, ids);
     }
     const s = fillSetup({
       w: () => ws.view(s.clock.t),
@@ -3654,7 +3675,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     });
     const see = (i: number, state: "on_table" | "on_shelf" | "in_hand") => {
       const { ids } = vlmSee(ws, frame(i), [onTable]);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
     };
     for (let i = 1; i <= 3; i++) see(i, "on_table");
     see(4, "on_shelf");
@@ -3675,7 +3696,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
       const ws = new WorldState({ evidenceStepMs: 1000, surfaces: () => [s], floorAt: () => 0, roomAt: () => null, devices: () => [] });
       const see = (i: number, state: "on_floor" | "on_counter") => {
         const { ids } = vlmSee(ws, frame(i), [onTable]);
-        ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+        ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
       };
       for (let i = 1; i <= 3; i++) see(i, basin ? "on_counter" : "on_floor");
       return ws.view(3000).objects[0]!.facts.place?.value;
@@ -3696,7 +3717,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const ws = new WorldState({ evidenceStepMs: 1000, surfaces: () => [sink], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
     const see = (i: number, state: "on_counter" | "in_sink") => {
       const { ids } = vlmSee(ws, frame(i), [onTable]);
-      return ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+      return ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
     };
     for (let i = 1; i <= 3; i++) see(i, "on_counter");
     expect(ws.view(3000).objects[0]).toMatchObject({ surface: "sink_1", surface_part: "basin" });
@@ -3708,7 +3729,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const table = new WorldState({ evidenceStepMs: 1000, surfaces: () => [{ id: "table_1", label: "식탁", center: [0.75, 0], top: 0.75, radius: 0.6 }], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
     const said = (i: number, state: "on_table" | "on_shelf") => {
       const { ids } = vlmSee(table, frame(i), [onTable]);
-      return table.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+      return table.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
     };
     for (let i = 1; i <= 3; i++) said(i, "on_table");
     const texts = [...said(4, "on_shelf"), ...said(5, "on_shelf")].map((c) => c.text).join(" ");
@@ -3722,7 +3743,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     });
     const see = (i: number, d: Detection, state: "on_table" | "in_hand" | "in_sink") => {
       const { ids } = vlmSee(ws, frame(i), [d]);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
     };
     for (let i = 1; i <= 3; i++) see(i, onTable, "on_table");
     const { t, decide, last, clock } = setup({ w: () => ws.view(10_000) });
@@ -3755,7 +3776,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const see = (i: number, d: Detection, state: "on_table" | "in_hand") => {
       clock.t = i * 1000;
       const { ids } = vlmSee(ws, frame(i), [d]);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
       t.onWorld();
     };
     for (let i = 1; i <= 3; i++) vlmSee(ws, frame(i), [onTable]);
@@ -3804,7 +3825,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const see = (i: number, dets: Detection[], said: [string, "holding_object" | "in_hand" | "in_sink"][]) => {
       clock.t = i * 1000;
       const { ids } = vlmSee(ws, frame(i), dets);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: said.map(([object_id, state]) => ({ object_id, state })), summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: said.map(([object_id, state]) => ({ object_id, state }))}, ids);
       t.onWorld();
       return ids;
     };
@@ -3814,7 +3835,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     // VLM이 컵을 「싱크대 안」이라 답해도 사람이 들고 있으니 넘기지 않는다
     const ids6 = see(6, [person, onTable], [["d1", "holding_object"], ["d2", "in_sink"]]);
     // 다른 놓인 곳은 VLM 사진 2장 이어서(같은 사진 묶음의 다음 VLM 답)
-    ws.applyScene("e6b", 6100, { scene: "k", observations: [{ object_id: "d1", state: "holding_object" }, { object_id: "d2", state: "in_sink" }], summary: "s" }, ids6);
+    ws.applyScene("e6b", 6100, { observations: [{ object_id: "d1", state: "holding_object" }, { object_id: "d2", state: "in_sink" }]}, ids6);
     t.onWorld();
     expect(ws.view(6100)).toMatchObject({ frame_ms: 6000, person: { visible: true }, objects: [{ id: "cup_1", facts: { place: { value: "in_sink" } } }] });
     expect(last()).toMatchObject({ step: "plan:pam-1:4" });
@@ -3838,12 +3859,12 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const pass = (i: number, d: Detection): CloserPass => ({ frameId: `e${i}`, capturedAtMs: i * 1000, view: look, width: 480, height: 360, dets: [{ ...d, edge: false }] });
     const { ids: closerIds, pending } = ws.applyCloser([1, 2, 3].map((i) => pass(i, onTable)));
     // 가까이 본 VLM이 그 감지(d1)와 같은 물건을 답한다(물건은 VLM 물건으로만 생긴다)
-    ws.applyCloserScene("e3", 3000, { scene: "k", objects: [{ id: "v1", cls: "cup", box: { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 }, det: "d1" }], observations: [{ object_id: "d1", state: "on_table" }], summary: "s" },
+    ws.applyCloserScene("e3", 3000, { objects: [{ id: "v1", cls: "cup", box: { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 }, det: "d1" }], observations: [{ object_id: "d1", state: "on_table" }]},
       closerIds, pending, { view: look, width: 480, height: 360, crop: [0, 0, 480, 360] });
     expect(ws.view(3000).objects).toEqual([expect.objectContaining({ id: "cup_1", status: "present", closer_hold: true })]);
     const see = (i: number, d: Detection, state: "on_table" | "in_hand" | "in_sink") => {
       const { ids } = vlmSee(ws, frame(i), [d]);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state }]}, ids);
     };
     const { t, decide, last, clock } = setup({ w: () => ws.view(clock.t) });
     clock.t = 3_500;
@@ -3869,7 +3890,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const person: Detection = det("person", 0.9, [150, 40, 160, 300], 0);
     for (let i = 1; i <= 3; i++) {
       const { ids } = vlmSee(ws, frame(i), [onTable]);
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state: "on_table" }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state: "on_table" }]}, ids);
     }
     const { t, decide, last, clock } = setup({ w: () => ws.view(10_000) });
     clock.t = 3_500;
@@ -3878,7 +3899,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     expect(last()).toMatchObject({ step: "plan:pam-1:2", text: STEP_COMMAND.pickCup, vision: "컵 · 식탁 위" });
     const grab = (i: number, wrist: [number, number], state: "on_table" | "in_hand") => {
       const { ids } = vlmSee(ws, frame(i), [person, onTable], { poses: [standing({ 10: [...wrist, 0.9] }, [150, 40, 160, 300])] });
-      ws.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d2", state }], summary: "s" }, ids);
+      ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d2", state }]}, ids);
       t.onWorld();
     };
     grab(4, [160, 300], "on_table"); // 손목이 컵 상자 [220, 160, 40, 20]에서 멀다

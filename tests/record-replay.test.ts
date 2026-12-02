@@ -34,7 +34,7 @@ describe("격리 재생", () => {
     expect(REPLAY_INPUTS).toContain("/perception/scene");
     const ws = () => new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
     // 물건은 VLM 답으로만 생긴다: VLM 답은 감지와 이은 물건 목록을 싣고, 그 사진의 카메라·감지(바닥 점)를 함께 낸다
-    const said = (id: string, state: string, dets: Detection[]) => ({ scene: "k", observations: [{ object_id: id, state: state as never }], objects: vlmObjects(dets, LOOK_SIZE, accepts), summary: "s" });
+    const said = (id: string, state: string, dets: Detection[]) => ({ observations: [{ object_id: id, state: state as never }], objects: vlmObjects(dets, LOOK_SIZE, accepts) });
     const lookOf = (id: string, at: number, dets: Detection[]) => {
       const m = meta(id, at);
       return { view: m.view!, width: m.width, height: m.height, eye: [m.view!.origin[0], m.view!.origin[2]] as [number, number], dets: dets.map((d, i) => ({ id: `d${i + 1}`, box: d.box, foot: d.foot })) };

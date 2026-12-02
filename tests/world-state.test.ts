@@ -73,32 +73,33 @@ describe("World State", () => {
     const w = ws();
     let ids = new Map<string, string>();
     for (let i = 1; i <= 3; i++) ids = full(w, frame(i), [cup]).ids;
-    expect(w.applyScene("e3", 3000, { scene: "kitchen", observations: [{ object_id: "d1", state: "on_table" }], summary: "s" }, ids)
+    expect(w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "on_table" }]}, ids)
       .filter((c) => c.kind === "state")).toEqual([expect.objectContaining({ subject: "cup_1", text: "컵 cup_1 식탁 위", meaningful: true })]);
     expect(w.view(3000).objects[0]!.facts.place).toMatchObject({ value: "on_table", certainty: "inferred" });
     // 같은 원본 프레임의 답은 두 번 세지 않는다. 다른 프레임의 같은 값이어야 confirmed
-    w.applyScene("e3", 3000, { scene: "kitchen", observations: [{ object_id: "d1", state: "on_table" }], summary: "s" }, ids);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "on_table" }]}, ids);
     expect(w.view(3000).objects[0]!.facts.place).toMatchObject({ value: "on_table", certainty: "inferred" });
-    w.applyScene("e4", 4000, { scene: "kitchen", observations: [{ object_id: "d1", state: "empty" }, { object_id: "d1", state: "on_table" }], summary: "s" }, ids);
+    w.applyScene("e4", 4000, { observations: [{ object_id: "d1", state: "empty" }, { object_id: "d1", state: "on_table" }]}, ids);
     expect(w.view(4000).objects[0]!.facts).toMatchObject({ contents: { value: "empty", certainty: "inferred" }, place: { value: "on_table", certainty: "confirmed" } });
   });
   it("늦게 온 오래된 VLM 답은 새 사실을 덮지 않고, 분석 없음은 셈과 변화로 남긴다", () => {
     const w = ws();
     let ids = new Map<string, string>();
     for (let i = 1; i <= 3; i++) ids = full(w, frame(i), [cup]).ids;
-    w.applyScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "has_contents" }], summary: "s" }, ids);
-    w.applyScene("e2", 2000, { scene: "k", observations: [{ object_id: "d1", state: "empty" }], summary: "s" }, ids);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "has_contents" }]}, ids);
+    w.applyScene("e2", 2000, { observations: [{ object_id: "d1", state: "empty" }]}, ids);
     expect(w.view(3000).objects[0]!.facts.contents!.value).toBe("has_contents");
     expect(w.applyMissing("e4", 4000, { vlm: "cap" })[0]).toMatchObject({ kind: "vlm_missing", meaningful: false, text: "요청이 몰려 VLM 분석 없음" });
     expect(w.view(4000).vlm_missing).toBe(1);
   });
-  it("VLM 요약은 바뀔 때만 vlm 변화를 낸다", () => {
+  it("VLM 관계는 앞 답에 없던 관계가 있을 때만 vlm 변화를 낸다(옛 사진의 답은 내지 않는다)", () => {
     const w = ws();
-    const kinds = (s: string) => w.applyScene("e1", 1000, { scene: "k", observations: [], summary: s }, new Map()).map((c) => c.kind);
-    expect(kinds("컵이 식탁 위")).toEqual(["vlm"]);
-    expect(kinds("컵이 식탁 위")).toEqual([]);
-    expect(kinds("사람이 컵을 듦")).toEqual(["vlm"]);
-    expect(w.applyScene("e0", 500, { scene: "k", observations: [], summary: "더 앞선 사진" }, new Map())).toEqual([]);
+    const on = [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "dining_table" }];
+    const kinds = (at: number, relations: typeof on) => w.applyScene("e" + at, at, { observations: [], relations }, new Map()).map((c) => c.kind);
+    expect(kinds(1000, on)).toEqual(["vlm"]);
+    expect(kinds(1500, on)).toEqual([]);
+    expect(kinds(2000, [{ subject: "person", relation: "holding", object: "cup", place: "hand" }])).toEqual(["vlm"]);
+    expect(kinds(500, [{ subject: "cup", relation: "inside", object: "sink", place: "sink" }])).toEqual([]);
   });
   it("감지 실패·대기열 초과 프레임은 등장·사라짐 셈에 넣지 않고 분석 없음으로 센다", () => {
     const w = ws();
@@ -133,12 +134,12 @@ describe("World State", () => {
     const w = ws();
     let ids = new Map<string, string>();
     for (let i = 1; i <= 3; i++) ids = full(w, frame(i), [person, cup]).ids;
-    w.applyScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "holding_object" }, { object_id: "d2", state: "in_use" }], summary: "마심" }, ids);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "holding_object" }, { object_id: "d2", state: "in_use" }]}, ids);
     expect(w.view(3000).objects[0]!.facts.use?.value).toBe("in_use");
     expect(w.view(3000).person.facts.holding?.value).toBe("holding_object");
     for (let i = 4; i <= 100; i++) {
       ids = full(w, frame(i), [cup]).ids;
-      w.applyScene(`e${i}`, i * 1000, { scene: "k", observations: [{ object_id: "d1", state: "on_table" }, { object_id: "d1", state: "empty" }], summary: "빈 컵" }, ids);
+      w.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d1", state: "on_table" }, { object_id: "d1", state: "empty" }]}, ids);
     }
     const v = w.view(100_000);
     expect(v.person).toMatchObject({ visible: false, facts: {} });
@@ -153,8 +154,8 @@ describe("World State", () => {
     const w = ws();
     let ids = new Map<string, string>();
     for (let i = 1; i <= 3; i++) ids = full(w, frame(i), [cup]).ids;
-    w.applyScene("e3", 3000, { scene: "k", observations: [{ object_id: "d1", state: "in_use" }], summary: "s" }, ids);
-    w.applyScene("e2", 2000, { scene: "k", observations: [], summary: "s" }, ids);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d1", state: "in_use" }]}, ids);
+    w.applyScene("e2", 2000, { observations: []}, ids);
     expect(w.view(3000).objects[0]!.facts.use?.value).toBe("in_use");
   });
   it("띄엄띄엄 본 사람은 보임으로 치지 않는다", () => {
@@ -294,7 +295,7 @@ describe("World State: 트윈 자리는 마스크 바닥 점(foot)의 광선", (
     const passes = [0, 2000, 4000].map((t) => ({ frameId: `t${t}`, capturedAtMs: t, view: look, ...size, dets: [{ ...covered, edge: false }] }));
     const r = w.applyCloser(passes);
     // 가까이 본 VLM이 그 감지(d1)와 같은 물건이라고 답한다
-    w.applyCloserScene("t4000", 4000, { scene: "k", observations: [], objects: [{ id: "v1", cls: "cup", box: { x: 0.45, y: 0.44, w: 0.09, h: 0.11 }, det: "d1" }], summary: "" }, r.ids, r.pending, { view: look, ...size, crop: [0, 0, 480, 360] });
+    w.applyCloserScene("t4000", 4000, { observations: [], objects: [{ id: "v1", cls: "cup", box: { x: 0.45, y: 0.44, w: 0.09, h: 0.11 }, det: "d1" }]}, r.ids, r.pending, { view: look, ...size, crop: [0, 0, 480, 360] });
     const o = w.view(4000).objects[0]!;
     expect(o.position).toEqual(byFoot);
     expect(o.surface).toBe("table_1");
@@ -325,13 +326,13 @@ describe("World State + 관절", () => {
     const w = ws();
     let ids = new Map<string, string>();
     for (let i = 1; i <= 3; i++) ids = full(w, frame(i), [person, cup], [grip]).ids;
-    w.applyScene("e3", 3000, { scene: "k", observations: [{ object_id: "d2", state: "on_table" }, { object_id: "d1", state: "sitting" }, { object_id: "d2", state: "empty" }], summary: "s" }, ids);
+    w.applyScene("e3", 3000, { observations: [{ object_id: "d2", state: "on_table" }, { object_id: "d1", state: "sitting" }, { object_id: "d2", state: "empty" }]}, ids);
     let v = w.view(3000);
     expect(v.objects[0]!.facts).toMatchObject({ place: { value: "on_table" }, contents: { value: "empty" } });
     expect(v.person.facts).toMatchObject({ posture: { value: "standing" } });
     // 관절이 없는 프레임(사람 상자만): VLM 답이 그대로 들어간다
     ids = full(w, frame(4), [person, cup]).ids;
-    w.applyScene("e4", 4000, { scene: "k", observations: [{ object_id: "d1", state: "sitting" }], summary: "s" }, ids);
+    w.applyScene("e4", 4000, { observations: [{ object_id: "d1", state: "sitting" }]}, ids);
     v = w.view(4000);
     expect(v.person.facts.posture?.value).toBe("sitting");
   });

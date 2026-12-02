@@ -30,7 +30,6 @@ const person: Detection = det("person", 0.9, [100, 40, 60, 200], 0);
 const sink: Detection = det("sink", 0.9, [60, 100, 300, 200], 71);
 const CROP = [120, 90, 240, 180] as [number, number, number, number];
 /** 잘라 키운 사진의 컵 감지(d1)와 같은 물건이라고 답한 VLM 물건: World State 물건은 VLM 물건으로만 생긴다. */
-const VCUP = { id: "v1", cls: "cup", box: { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 }, det: "d1" };
 /** 가짜 서버가 받은 VLM 요청 중 before 뒤의 것. */
 const chats = (f: FakeServer, before: number) => f.requests.slice(before).filter((q) => q.path.endsWith("/chat/completions"));
 /** 요청에 실린 사진(data URL)들. */
@@ -220,7 +219,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
       fake = undefined;
       return r;
     };
-    const silent = (body: any) => (closerVlmReply()(body) === null ? null : JSON.stringify({ scene: "kitchen", observations: [], objects: [], summary: CLOSER_SUMMARY }));
+    const silent = (body: any) => (closerVlmReply()(body) === null ? null : JSON.stringify({ relations: [] }));
     // VLM이 답했으면 found는 VLM이 본 물건만이다(답 없음·가림은 본 것이 아니다)
     expect(await one(silent)).toMatchObject({ ok: true, found: [], vlm: "ok" });
     expect(await one(closerVlmReply("not_visible"))).toMatchObject({ ok: true, found: [], vlm: "ok" });
@@ -341,8 +340,8 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[]; signal?: AbortSignal }) => new Promise((ok) => {
-        const value = { scene: "k", objects: [VCUP], observations: [{ object_id: "d1", state: "in_sink" }], summary: "s" };
-        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { ...value, observations: [] }, costUsd: 0, model: "held", attempts: 1 });
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         signals.push(req.signal!);
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
@@ -375,8 +374,8 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const value = { scene: "k", objects: [VCUP], observations: [{ object_id: "d1", state: "in_sink" }], summary: "s" };
-        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { ...value, observations: [] }, costUsd: 0, model: "held", attempts: 1 });
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
     } as unknown as VlmClient;
@@ -430,8 +429,8 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const value = { scene: "k", objects: [VCUP], observations: [{ object_id: "d1", state: "in_sink" }], summary: "s" };
-        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { ...value, observations: [] }, costUsd: 0, model: "held", attempts: 1 });
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
     } as unknown as VlmClient;
@@ -475,8 +474,8 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const value = { scene: "k", objects: [VCUP], observations: [{ object_id: "d1", state: "in_sink" }], summary: "s" };
-        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { ...value, observations: [] }, costUsd: 0, model: "held", attempts: 1 });
+        const value = { relations: [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] };
+        if (!req.texts.includes(CLOSER_NOTE)) return ok({ value: { relations: [{ subject: "d1", relation: "contents_unknown", object: "none", place: "unknown" }] }, costUsd: 0, model: "held", attempts: 1 });
         answers.push(() => ok({ value, costUsd: 0, model: "held", attempts: 1 }));
       }),
     } as unknown as VlmClient;
@@ -511,7 +510,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     const vlm = {
       model: "held",
       json: (req: { texts: string[] }) => new Promise((ok) => {
-        const answer = () => ok({ value: { scene: "k", objects: req.texts.includes(CLOSER_NOTE) ? [VCUP] : [], observations: [{ object_id: "d1", state: "in_sink" }], summary: "s" }, costUsd: 0, model: "held", attempts: 1 });
+        const answer = () => ok({ value: { relations: req.texts.includes(CLOSER_NOTE) ? [{ subject: "d1", relation: "inside", object: "sink", place: "sink" }] : [] }, costUsd: 0, model: "held", attempts: 1 });
         (req.texts.includes(CLOSER_NOTE) ? closer : normal).push(answer);
       }),
     } as unknown as VlmClient;
@@ -636,10 +635,9 @@ describe("찾기의 비추기 끝(spotReady): 가까이 보기와 같은 프레�
 
 // 가로 유리컵 실제 판: 잘라 본 칸의 YOLO는 컵을 못 잡았고 VLM은 봤다. found를 VLM 답으로도 채운다
 describe("가까이 보기 found를 VLM 답으로", () => {
-  it("잘라 본 장의 YOLO 감지가 없어도 VLM이 컵을 상자로 답하면 그 컵을 World State에 넣고 found에 싣는다(via vlm)", async () => {
-    // 잘라 키운 사진(480×360)의 컵 [220, 160, 40, 20] = 비율 { x: 220/480, y: 160/360, w: 40/480, h: 20/360 }: 엔진 프레임 [230, 170, 20, 10], 싱크대 위
-    const box = { x: 220 / 480, y: 160 / 360, w: 40 / 480, h: 20 / 360 };
-    fake = await startFakeOpenAI({ reply: closerVlmReply("in_sink", [{ id: "v1", cls: "cup", box, det: null }]) });
+  it("잘라 본 장의 YOLO 감지가 없어도 VLM이 컵을 싱크대 안이라 답하면 그 잘라 본 자리의 컵을 World State에 넣고 found에 싣는다(via vlm)", async () => {
+    fake = await startFakeOpenAI({ reply: (body) => (JSON.stringify(body).includes(CLOSER_NOTE)
+      ? JSON.stringify({ relations: [{ subject: "cup_1", relation: "inside", object: "sink", place: "sink" }] }) : null) });
     const s = setup({ vlm: fakeVlm(fake), detector: (engine) => cropAware(engine, { crop: [] }) });
     for (let i = 1; i <= 3; i++) s.frame(i * 2000);
     await s.p.idle();
@@ -650,7 +648,7 @@ describe("가까이 보기 found를 VLM 답으로", () => {
   });
 
   it("VLM 무조건 우선: 잘라 본 장의 YOLO가 컵을 잡아도 VLM이 그 컵을 목록·사실에 넣지 않으면(없다) 컵을 만들지 않고 found도 비운다", async () => {
-    fake = await startFakeOpenAI({ reply: (body) => (JSON.stringify(body).includes(CLOSER_NOTE) ? JSON.stringify({ scene: "kitchen", observations: [], objects: [], summary: CLOSER_SUMMARY }) : null) });
+    fake = await startFakeOpenAI({ reply: (body) => (JSON.stringify(body).includes(CLOSER_NOTE) ? JSON.stringify({ relations: [] }) : null) });
     const s = setup({ vlm: fakeVlm(fake) });
     for (let i = 1; i <= 3; i++) s.frame(i * 2000);
     await s.p.idle();

@@ -257,6 +257,43 @@ describe("수동 자기반성 세션", () => {
     } finally { store.close(); }
   });
 
+  it("치워 준 기록이 있어도, 치운 컵을 사용자가 되찾은 이른 정리와 같은 컵 재사용을 보면 다음 활동을 기다리는 판본을 고른다", () => {
+    const store = new ManualLearning(":memory:", "resident-run", "home");
+    let at = 0;
+    let scene = "01";
+    const see = (signal: ManualSignal, actor: ManualObservation["actor"] = "resident", target = "cup") =>
+      store.observe({ atMs: ++at, scene, target, signal, actor, evidence: { ref: scene, offsetMs: at, medium: "video" } });
+    try {
+      see("tv_on", "unknown", "tv"); see("watching", "resident", "tv"); see("tv_off", "resident", "tv");
+      expect(store.reflect("01", store.cursor, at).versions.fsm).toBe(1);
+      scene = "03";
+      see("drinking"); see("cup_on_table", "unknown"); see("cup_carried_by_resident"); see("cup_in_sink");
+      expect(store.reflect("03", store.cursor, at).versions.fsm).toBe(2);
+      scene = "04";
+      see("drinking"); see("cup_on_table", "unknown");
+      expect(see("cup_left").runtime.decision?.action).toBe("inspect_cup");
+      expect(see("cup_empty", "unknown").runtime.decision?.action).toBe("carry_cup");
+      see("cup_carried", "performer"); see("cup_in_sink", "performer");
+      scene = "05";
+      see("drinking"); see("cup_on_table", "unknown");
+      const early = see("cup_left");
+      see("cup_empty", "unknown"); see("cup_carried", "performer"); see("cup_in_sink", "performer");
+      see("cup_carried_by_resident"); see("drinking");
+      scene = "06";
+      see("cup_in_sink", "unknown"); see("drinking");
+      scene = "07";
+      see("drinking"); see("cup_on_table", "unknown"); see("cup_left");
+      at += 28_000;
+      see("cup_reused");
+      const changed = store.reflect("07", store.cursor, at);
+      expect(changed.versions).toEqual({ fsm: 3, policy: 1 });
+      expect(changed.reflection?.evidence).toContain(JSON.stringify(["05", early.observation!.evidence.offsetMs, "cup", "cup_left"]));
+      scene = "08";
+      see("drinking"); see("cup_on_table", "unknown");
+      expect(see("cup_left").runtime.decision?.action).toBe("observe_next");
+    } finally { store.close(); }
+  });
+
   it.each(["cup_carried_by_resident","cup_carried"] as const)("마신 컵을 직접 들고 간 기록(%s)과 식탁에 남기고 떠난 기록을 구별한다", carried => {
     const store = new ManualLearning(":memory:", "carry", "home");
     try {

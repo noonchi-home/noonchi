@@ -62,7 +62,7 @@ it("실제 서버에서 수동 반성으로 배운 TV 끄기를 한 번 전송�
       const id="viewer";
       const look:SceneLookInput={view:camera,width:1000,height:1000,fresh:true, person_ids:watching?[id]:[],
         dets:watching?[{id,box:[foot[0]!-25,foot[1]!-150,50,150]}]:[]};
-      const scene:SceneObservation={scene:"living",summary:"test camera",objects:[],household:{seats:"clear",dining_food:"unknown",
+      const scene:SceneObservation={objects:[],household:{seats:"clear",dining_food:"unknown",
         people:watching?[{id,attention:"toward_tv"}]:[]},observations:watching?[{object_id:id,state:"sitting"}]:[]};
       await perception.publish("/perception/scene",{kind:"scene",frame_id:"camera-"+ ++serial,observed_ms:Date.now(),scene,look});
     };

@@ -1,5 +1,5 @@
 // API 경로: 폰 위치 맞추기 시작 위치(자리·방향)와 맞춤 상태(src/phone/sync/).
-import { StartPoseError, type StartPose } from "../../phone/index.js";
+import { CameraTrackError, StartPoseError, type StartPose } from "../../phone/index.js";
 import { HttpError, readJson, type RouteKit } from "./kit.js";
 
 export function phoneRoutes({ route, opts, sameHome }: RouteKit): void {
@@ -41,6 +41,35 @@ export function phoneRoutes({ route, opts, sameHome }: RouteKit): void {
     requireStart().clear();
     return startView(null);
   });
-  route("GET", /^\/api\/localize$/, async () => ({ok:true, localize:opts.localizeStatus?.() ?? null}));
+  // ── 폰 보정 기록: PC 영상 시각마다 지금 폰 눈을 영상별 카메라 길(PHONE_VIDEO_DIR/<sha>.track.json)에 남기고 내준다 ──
+  const requireTrack = () => {
+    if (!opts.cameraTrack) throw new HttpError(404, "카메라 길을 쓸 수 없습니다(영상 폴더 없음).");
+    return opts.cameraTrack;
+  };
+  // 보정 화면: 영상 목록(이름·시작 자리·점 수)과 폰 상태
+  route("GET", /^\/api\/phone\/camera-track$/, async () => {
+    const store = requireTrack();
+    return { ok: true, videos: store.videos(), phone: store.phone() };
+  });
+  // 대시보드 녹화 재생은 영상마다 묻는다: 길이 없거나 영상 폴더가 없는 것은 오류가 아니라 track null이다
+  // (404면 렌더 캡처가 자원 오류로 끝난다)
+  route("GET", /^\/api\/phone\/camera-track\/([a-f0-9]{64})$/,async (_req, _url, [sha]) => {
+    return { ok: true, track: opts.cameraTrack?.get(sha!) ?? null };
+  });
+  route("POST", /^\/api\/phone\/camera-track\/([a-f0-9]{64})$/, async (req, _url, [sha]) => {
+    const store = requireTrack();
+    const body = await readJson(req);
+    sameHome(body);
+    if (typeof body.ms !== "number") throw new HttpError(400, "영상 시각(ms)은 숫자여야 합니다.");
+    // run: PC 화면이 「시작」·막대 이동마다 새로 정하는 기록 이름. 그 기록이 덮은 구간의 예전 점은 지운다
+    if (typeof body.run !== "string") throw new HttpError(400, "기록 이름(run)은 글이어야 합니다.");
+    try {
+      return { ok: true, ...store.record(sha!, body.ms, body.run) };
+    } catch (e) {
+      if (e instanceof CameraTrackError) throw new HttpError(400, e.message);
+      throw e;
+    }
+  });
+  route("GET", /^\/api\/localize$/,async () => ({ok:true, localize:opts.localizeStatus?.() ?? null}));
   route("GET", /^\/api\/phone\/sync$/, async () => ({ ok: true, sync: opts.phoneSync?.() ?? null }));
 }

@@ -9,6 +9,7 @@ import { ManualLearning } from "../src/brain/manual/store.js";
 import { BusNode, MemoryBus, Outbox, VirtualClock, type Body } from "../src/bus/index.js";
 import type { ManualEvidence } from "../src/contract/manual-learning.js";
 import type { NodeDelivery } from "../src/contract/node-delivery.js";
+import { HOUSEHOLD_KINDS } from "../src/devices/kinds.js";
 import { observedPower } from "../src/devices/power-evidence.js";
 import { loadDevices } from "../src/layout/twin-files.js";
 import { managerRoutes } from "../src/manage/node.js";
@@ -198,7 +199,7 @@ export async function copyResidentAtVersion(residentDb: string, target: string, 
 export async function saveFootageTvReplay(o: {
   analysis: string; sequence?:string; residentDb: string; session: string; home: string; device: string; output: string;
 }) {
-  assert.ok(loadDevices(process.env.TWIN_STUDIO_DIR, { home: o.home }).some(d => d.id === o.device && d.kind === "tv"),
+  assert.ok(loadDevices(process.env.TWIN_STUDIO_DIR, { home: o.home }).some(d => d.id === o.device && d.kind === HOUSEHOLD_KINDS.viewerPower),
     "지정한 집에서 이 TV를 찾지 못했습니다.");
   const base=loadFootageAnalysis(o.analysis);
   const {coverage,pts,digest}=base;

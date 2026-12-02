@@ -3,9 +3,14 @@
 [판단·실행·답] execution 판단
 [판단·실행·답] execution 계획
 [판단·실행·답] execution 실행 중
-[집 상태] world VLM: 식탁
+[집 상태] world VLM: 사람 → 의자: 앉아 있음 · 컵 → 식탁: 놓여 있음 · 컵: 내용물 있음
 [집 상태] detection 사람 보임
 [집 상태] detection 컵 cup_1 보임
+[집 상태] world 컵 cup_1 내용물 있음
+[집 상태] world VLM: 사람 → 컵: 들고 있음 · 사람 → 컵: 입에 댐
+[집 상태] world 사람 물건을 들고 있음
+[집 상태] world 사람 마시는 중
+[집 상태] world 컵 cup_1 마심 · 내용물 다시 확인
 [집 상태] world 컵 cup_1 내용물 있음
 [집 상태] detection 사람 안 보임
 [있음] decision 대기 valid

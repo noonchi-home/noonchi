@@ -530,9 +530,9 @@
     },
     {
       "path": "apartment/viewer/main.mjs",
-      "bytes": 69297,
-      "sha256": "bdabcd6e4baffd8f00fb0b15cb709d6786d2eeb33ea2c093bc9eb6b6462b4594",
-      "patched": "23a8a2f",
+      "bytes": 69228,
+      "sha256": "929e586058ac1e74efb160e75756748f85847723fbbb7f49609dbe76735f2cea",
+      "patched": "0f8db6da",
       "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
     },
     {

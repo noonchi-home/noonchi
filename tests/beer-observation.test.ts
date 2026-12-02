@@ -1,7 +1,7 @@
+import type { SceneObservation } from "../src/contract/observe.js";
 import { describe, expect, it } from "vitest";
 import * as goals from "../src/goal/index.js";
 import { recordBeerHistory } from "./helpers/beer-history.js";
-import { parseScene } from "../src/observe/scene.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 import { WorldState } from "../src/world/index.js";
 import { LOOK_SIZE, LOOK_VIEW } from "./helpers/camera.js";
@@ -88,12 +88,12 @@ describe("beer observations from confirmed TV power and camera evidence", () => 
       const { ids } = state.applyDetections({ id, capturedAtMs: at, latestAtMs: at, ...LOOK_SIZE, eye: null, view: camera }, [person]);
       const look = { view: camera, ...LOOK_SIZE, eye: [x, z] as [number, number], fresh: true, person_ids: ["d1"],
         dets: [{ id: "d1", box: person.box }] };
-      const scene = parseScene(JSON.stringify({ scene: "room", summary: "",
+      const scene = ({
         household: { seats: "clear", dining_food: "unknown", people: [{ id: "d1", attention: seated ? "toward_tv" : "elsewhere" }] },
         objects: stateOfCan ? [{ id: "v1", cls: "beer_can", box: { x: .475, y: .44, w: .05, h: .06 }, det: null }] : [],
         observations: [{ object_id: "d1", state: seated ? "sitting" : "standing" },
           ...(stateOfCan ? [{ object_id: "v1", state: stateOfCan }] : [])],
-      }), new Set(["d1"]));
+      }) as SceneObservation;
       state.applyScene(id, at, scene, ids, look);
       const observed = state.view(at + 100);
       watch.observe(observed, power(tvAt === 2000, tvAt), false, at + 100);
