@@ -1,0 +1,176 @@
+// 폰 보정 화면(/calibrate/, 시안 sketch-calibrate.html): 영상을 고르고 그 영상의 시작 자리를 넣은 뒤, 「시작」하면 재생하며
+// 250ms마다 영상 시각을 서버(POST /api/phone/camera-track/<sha>)로 보낸다. 「멈춤」은 멈춘 시각을 한 번 보낸다.
+// 「시작」과 막대 이동마다 새 기록(run)이다. 폰 칸은 연결·여기서 시작 상태, 기록 칸은 점 수와 마지막 기록 결과.
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CameraTrackPhone, CameraTrackRecord, CameraTrackVideo } from "../../src/contract/camera-track.ts";
+import { CalibrateApp } from "../src/setup/CalibrateApp";
+
+const A = "ab".repeat(32);
+const B = "cd".repeat(32);
+const VIDEOS: CameraTrackVideo[] = [
+  { sha: A, title: "04 남은 컵 정리", start: { position: [10.77, 2.59], yaw_deg: 118 }, points: 3 },
+  { sha: B, title: "티비꺼줌", start: null, points: 0 },
+];
+
+type Call = { method: string; path: string; body: Record<string, unknown> | null };
+let calls: Call[];
+let phone: CameraTrackPhone;
+let saved: { position: [number, number]; yaw_deg: number } | null;
+let answer: (body: { ms: number; run: string }) => CameraTrackRecord;
+let t: number;
+
+/** api()가 쓰는 것만 가진 답(본문을 바로 준다: 가짜 타이머와 얽히지 않게). */
+const reply = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as unknown as Response;
+
+function stubVideo(video: HTMLVideoElement) {
+  Object.defineProperty(video, "currentTime", { configurable: true, get: () => t, set: (v: number) => { t = v; } });
+  Object.defineProperty(video, "duration", { configurable: true, get: () => 65 });
+  fireEvent(video, new Event("loadedmetadata"));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+  calls = [];
+  phone = { connected: true, started: false };
+  saved = null;
+  t = 0;
+  let points = 3;
+  answer = () => ({ recorded: true, points: ++points });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => {});
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
+    calls.push({ method, path, body });
+    if (path === "/api/phone/camera-track" && method === "GET") return reply({ ok: true, videos: VIDEOS, phone });
+    if (path === "/api/phone/start-pose" && method === "GET") return reply({ ok: true, start: saved && { ...saved, label: "식탁 옆", facing_label: "" } });
+    if (path === "/api/phone/start-pose/preview") return reply({ ok: true, start: { ...body, label: "식탁 옆", facing_label: "" } });
+    if (path === "/api/phone/start-pose" && method === "POST") {
+      saved = { position: body!.position as [number, number], yaw_deg: body!.yaw_deg as number };
+      return reply({ ok: true, start: { ...saved, label: "식탁 옆", facing_label: "" } });
+    }
+    if (path === `/api/phone/camera-track/${A}` && method === "POST") return reply({ ok: true, ...answer(body as { ms: number; run: string }) });
+    return reply({ ok: false }, 404);
+  }));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** 비동기 fetch 답을 화면에 반영한다. */
+const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); }); };
+const records = () => calls.filter((c) => c.method === "POST" && c.path === `/api/phone/camera-track/${A}`).map((c) => c.body as { ms: number; run: string });
+const tick = async (ms: number) => { await act(async () => { vi.advanceTimersByTime(ms); }); await settle(); };
+
+async function open() {
+  const view = render(<CalibrateApp />);
+  await settle();
+  const video = view.container.querySelector("video")!;
+  stubVideo(video);
+  await settle();
+  return { ...view, video };
+}
+
+describe("폰 보정 화면", () => {
+  it("영상 목록(이름·점 수), 고른 영상과 그 시작 자리, 폰 상태를 보인다", async () => {
+    const { video } = await open();
+    const list = screen.getByRole("region", { name: "영상 목록" });
+    expect(within(list).getByRole("button", { name: /04 남은 컵 정리/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(list).getByText("점 3")).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /티비꺼줌/ })).toHaveAttribute("aria-pressed", "false");
+    expect(video.getAttribute("src")).toBe(`/api/manual-learning/video/${A}.mp4`);
+    expect(within(screen.getByRole("region", { name: "시작 자리" })).getByText("식탁 옆 · 118°")).toBeInTheDocument();
+    const phoneBox = screen.getByRole("region", { name: "폰" });
+    expect(within(phoneBox).getByText("연결됨")).toBeInTheDocument();
+    expect(within(phoneBox).getByText("여기서 시작 전")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "기록" })).getByText("점 3")).toBeInTheDocument();
+  });
+
+  it("「이 영상 시작 자리 넣기」는 그 영상의 자리·방향을 시작 자리로 저장하고 「넣음」을 보인다", async () => {
+    await open();
+    const box = screen.getByRole("region", { name: "시작 자리" });
+    expect(within(box).queryByText("넣음")).toBeNull();
+    fireEvent.click(within(box).getByRole("button", { name: "이 영상 시작 자리 넣기" }));
+    await settle();
+    expect(calls.find((c) => c.method === "POST" && c.path === "/api/phone/start-pose")?.body).toEqual({ position: [10.77, 2.59], yaw_deg: 118 });
+    expect(within(box).getByText("넣음")).toBeInTheDocument();
+  });
+
+  it("시작 자리가 없는 영상은 넣기 단추가 꺼진다", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /티비꺼줌/ }));
+    await settle();
+    const box = screen.getByRole("region", { name: "시작 자리" });
+    expect(within(box).getByText("시작 자리 없음")).toBeInTheDocument();
+    expect(within(box).getByRole("button", { name: "이 영상 시작 자리 넣기" })).toBeDisabled();
+  });
+
+  it("「시작」이면 재생하며 250ms마다 영상 시각을 같은 기록으로 보내고, 「멈춤」은 멈춘 시각을 한 번 보낸 뒤 그친다", async () => {
+    const { video } = await open();
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    expect(video.play).toHaveBeenCalled();
+    t = 0.25; await tick(250);
+    t = 0.5; await tick(250);
+    t = 0.75; await tick(250);
+    expect(records().map((r) => r.ms)).toEqual([250, 500, 750]);
+    const run = records()[0]!.run;
+    expect(run).toEqual(expect.any(String));
+    expect(records().every((r) => r.run === run)).toBe(true);
+    t = 0.8123;
+    fireEvent.click(screen.getByRole("button", { name: "멈춤" }));
+    await settle();
+    expect(video.pause).toHaveBeenCalled();
+    expect(records().at(-1)).toEqual({ ms: 812, run });
+    const sent = records().length;
+    await tick(1000);
+    expect(records()).toHaveLength(sent);
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    t = 1.05; await tick(250);
+    expect(records().at(-1)!.ms).toBe(1050);
+    expect(records().at(-1)!.run).not.toBe(run);
+  });
+
+  it("막대를 옮기면 영상 시각이 바뀌고 그다음부터 새 기록이다", async () => {
+    const { video } = await open();
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    t = 10; await tick(250);
+    const before = records().at(-1)!.run;
+    // 엄지는 크기를 잰 뒤에 보인다(thumbAlignment edge). jsdom은 크기를 재지 않아 visibility hidden 그대로라 hidden도 찾는다
+    const slider = screen.getByRole("slider", { hidden: true });
+    act(() => { slider.focus(); });
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(video.currentTime).toBe(0);
+    t = 0.25; await tick(250);
+    expect(records().at(-1)!.ms).toBe(250);
+    expect(records().at(-1)!.run).not.toBe(before);
+  });
+
+  it("기록 칸: 기록되면 「기록 중」과 늘어난 점 수, 시작 전이면 「여기서 시작 전」, 폰 눈이 없으면 「폰 눈 없음」", async () => {
+    await open();
+    const box = screen.getByRole("region", { name: "기록" });
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    t = 0.25; await tick(250);
+    expect(within(box).getByText("기록 중")).toBeInTheDocument();
+    expect(within(box).getByText("점 4")).toBeInTheDocument();
+    answer = () => ({ recorded: false, points: 4, reason: "not_started" });
+    t = 0.5; await tick(250);
+    expect(within(box).getByText("여기서 시작 전")).toBeInTheDocument();
+    answer = () => ({ recorded: false, points: 4, reason: "stale_eye" });
+    t = 0.75; await tick(250);
+    expect(within(box).getByText("폰 눈 없음")).toBeInTheDocument();
+  });
+
+  it("폰 상태는 1초마다 다시 읽는다", async () => {
+    await open();
+    const box = screen.getByRole("region", { name: "폰" });
+    phone = { connected: false, started: false };
+    await tick(1000);
+    expect(within(box).getByText("연결 안 됨")).toBeInTheDocument();
+    phone = { connected: true, started: true };
+    await tick(1000);
+    expect(within(box).getByText("여기서 시작 완료")).toBeInTheDocument();
+  });
+});

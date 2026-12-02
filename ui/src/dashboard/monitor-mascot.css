@@ -4,17 +4,21 @@
   margin-inline: clamp(12px, 3%, 24px);
 }
 
+.monitor-scene-graph,
 .monitor-agent-trace,
 .monitor-node-bus {
-  flex: 1 0 auto;
   flex-flow: column nowrap;
   align-items: stretch;
   gap: .8rem;
 }
 
-.monitor-agent-trace { flex: 1 0 auto; }
-.monitor-agent-trace > div { overflow: visible; }
-.monitor-agent-trace:has(tbody tr:nth-child(5)) > div { display: grid; flex: 1; }
+/* Agent Trace 카드는 TRACE_ROWS 줄에 맞춘 고정 높이다: 표 자리 = 머리 한 줄 + 줄 수 × 두 줄(글이 접혀도 들어간다).
+줄은 위에 붙어 원래 줄 높이이고 남는 칸은 빈다. 더 접혀 넘치면 SessionAgentTrace가 오래된 줄부터 뺀다 */
+.monitor-agent-trace { flex: 0 0 auto; overflow: hidden; }
+.monitor-agent-trace > div {
+  overflow: visible;
+  height: calc(.68rem * 1.43 + .64rem + 1px + var(--trace-rows) * (2 * .875rem * 1.4 + .64rem + 1px));
+}
 .monitor-trace-table { border-collapse: collapse; text-align: left; }
 .monitor-trace-table thead { height: 1px; }
 .monitor-trace-table :is(th, td) { padding: .32rem .22rem; vertical-align: middle; }
@@ -24,27 +28,24 @@
 .monitor-trace-table tr[aria-current="true"] td { font-weight: 700; }
 .monitor-node-bus { flex: 0 0 auto; }
 
-.monitor-bus-groups {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .3rem .65rem;
-}
-.monitor-bus-groups > div {
-  display: grid;
-  grid-row: span 5;
-  grid-template-rows: subgrid;
-}
-.monitor-bus-groups h3 { font-size: .78rem; font-weight: 600; color: var(--ink-3); }
-.monitor-bus-groups [data-bus-node] { min-width: 0; white-space: normal; padding-block: .22rem; }
-.monitor-bus-groups ol { display: grid; gap: .2rem; width: 100%; }
-.monitor-bus-groups li { line-height: 1.35; overflow-wrap: anywhere; }
-.monitor-bus-groups li > span { display: block; }
-.monitor-bus-groups li + li { padding-top: .18rem; border-top: 1px solid currentColor; }
-.monitor-bus-groups li[aria-current] { font-weight: 700; }
-.monitor-bus-message { font-family: var(--font-sans); }
+/* 장면 그래프 카드는 System Monitor의 남는 높이를 받는다(System Monitor가 넘쳐 스크롤되지 않는다). 줄 자리 수는 그 높이에 들어가는 만큼이고
+   칸 글은 한 줄로 자른다. 트리거 줄은 바뀜이 없어도 한 줄을 잡는다 */
+.monitor-scene-graph { flex: 1 1 0; min-height: 0; overflow: hidden; }
+/* 표를 감싼 칸은 줄지 않고 안에서 스크롤하지 않는다: 넘침이 카드까지 올라와 SceneGraphCard가 줄 자리 수를 맞춘다 */
+.monitor-scene-graph > div { flex: none; overflow: visible; }
+.monitor-scene-table { table-layout: fixed; }
+.monitor-scene-table tbody tr { height: calc(1lh + .64rem); }
+.monitor-scene-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.monitor-scene-table td [data-scene-changed] { margin-left: .3rem; padding-block: 0; vertical-align: middle; }
+.monitor-scene-table tr[data-changed] td { font-weight: 700; }
+.monitor-scene-graph [data-scene-trigger] { min-height: 1lh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+
+/* Node Bus 한 줄: 가장 최근 전달 하나만, 넘치면 줄임표 */
+.monitor-node-bus [data-bus-line] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.monitor-node-bus [data-bus-route] { font-family: var(--font-mono); }
 
 @container system-monitor (min-width: 420px) {
-  .monitor-agent-trace, .monitor-node-bus { padding-block: .55rem; gap: .45rem; }
+  .monitor-scene-graph, .monitor-agent-trace, .monitor-node-bus { padding-block: .55rem; gap: .45rem; }
 }
 
 .monitor-thought {

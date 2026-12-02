@@ -8,6 +8,15 @@ const intention: Record<ManualDecision["action"], string> = {
   ask_resident: "남은 음료를 어떻게 할지 여쭤볼게요.",
   carry_cup: "그 컵을 정리할게요.",
 };
+/** 로봇이 그 판단을 실행하는 동안의 말. */
+const doing: Record<ManualDecision["action"], string> = {
+  wait: "다음 변화를 기다리고 있어요.",
+  turn_off: "TV를 끄고 있어요.",
+  observe_next: "조금 더 지켜보고 있어요.",
+  inspect_cup: "컵 안을 살펴보고 있어요.",
+  ask_resident: "남은 음료를 어떻게 할지 여쭤보고 있어요.",
+  carry_cup: "컵을 정리하고 있어요.",
+};
 
 const reasons = new Map<string, { line: string; covered?: readonly ManualSignal[] }>([
   ["새 실행 근거 대기", { line: "" }],
@@ -22,9 +31,30 @@ const reasons = new Map<string, { line: string; covered?: readonly ManualSignal[
   ["같은 컵을 다시 사용함", { line: "아까 쓰시던 컵을 다시 쓰셨네요.", covered: ["cup_reused"] }],
 ]);
 
+/** 시연자(performer)는 클로이드의 손이다: 그 관찰은 로봇이 직접 한 말로 쓴다. */
+function performerText(signal: ManualObservation["signal"]): string | undefined {
+  switch (signal) {
+    case "cup_carried":
+    case "cup_carried_by_resident": return "컵을 옮기고 있어요.";
+    case "cup_in_sink": return "컵을 싱크대에 놓았어요.";
+    case "tv_on": return "TV를 켰어요.";
+    case "tv_off": return "TV를 껐어요.";
+    case "watching": return "TV를 보고 있어요.";
+    case "viewer_left": return "시청 자리를 떠났어요.";
+    case "drinking": return "컵으로 음료를 마시고 있어요.";
+    case "cup_left": return "컵을 두고 자리를 떴어요.";
+    case "cup_reused": return "아까 그 컵을 다시 썼어요.";
+    case "drink_finished": return "음료 마시기를 마쳤어요.";
+  }
+}
+
 function observationText({ signal, actor, evidence }: ManualObservation): string {
+  if (actor === "performer") {
+    const own = performerText(signal);
+    if (own) return own;
+  }
   const resident = actor === "resident";
-  const person = actor === "performer" ? "다른 분이 " : actor === "agent" ? "로봇이 " : "누군가 ";
+  const person = actor === "agent" ? "로봇이 " : "누군가 ";
   const visual = evidence.medium === "video" || evidence.medium === "phone";
   switch (signal) {
     case "watching": return resident ? "TV를 보고 계시네요." : person + "TV를 보고 있어요.";
@@ -35,7 +65,7 @@ function observationText({ signal, actor, evidence }: ManualObservation): string
     case "tv_off": {
       const on = signal === "tv_on";
       if (resident) return on ? "TV를 직접 켜셨네요." : "TV를 직접 끄셨네요.";
-      if (actor === "performer" || actor === "agent") return person + (on ? "TV를 켰어요." : "TV를 껐어요.");
+      if (actor === "agent") return person + (on ? "TV를 켰어요." : "TV를 껐어요.");
       if (visual) return on ? "TV가 켜진 걸 봤어요." : "TV가 꺼진 걸 봤어요.";
       return on ? "TV가 켜져 있어요." : "TV가 꺼져 있어요.";
     }
@@ -48,7 +78,7 @@ function observationText({ signal, actor, evidence }: ManualObservation): string
     case "cup_missing_on_return": return resident ? "돌아오셨는데 아까 그 자리에 컵이 없어요." : "돌아왔을 때 아까 그 자리에 컵이 없었어요.";
     case "cup_in_sink":
       if (resident) return "컵을 싱크대에 직접 놓으셨네요.";
-      if (actor === "performer" || actor === "agent") return person + "컵을 싱크대에 놓았어요.";
+      if (actor === "agent") return person + "컵을 싱크대에 놓았어요.";
       return "컵이 싱크대에 있어요.";
     case "cup_empty": return "컵이 비어 있어요.";
     case "cup_contains_drink": return "컵에 음료가 남아 있어요.";
@@ -66,7 +96,21 @@ const source: Record<ManualObservation["evidence"]["medium"], string> = {
 export function decisionDialogue(
   decision: ManualDecision | null | undefined,
   observation: ManualObservation | null | undefined,
+  /** 이 판단의 명령 뒤에 영상·카메라로 확인한 TV 전원(observed-tv-result.ts latestTvResult). */
+  outcome?: { device: string; power: "on" | "off" },
+  /** 로봇이 이 판단을 실행하는 중(monitor-view.ts runningDecision). 판단 근거 대신 지금 관찰과 진행형 말을 쓴다.
+   *  지금 관찰이 로봇 자신(시연자 손·로봇)이 한 일이면 그 말만 쓴다. */
+  running = false,
 ): string[] {
+  // 끄기 판단의 결과가 확인되면 「아직 켜져 있어요」 같은 지난 근거 대신 결과를 말한다
+  if (decision?.action === "turn_off" && outcome?.power === "off" && outcome.device === decision.target)
+    return ["TV가 꺼진 걸 확인했어요."];
+  if (decision && running) {
+    if (!observation) return [doing[decision.action]];
+    const said = source[observation.evidence.medium] + observationText(observation);
+    // 로봇 자신이 한 일은 그 자체가 진행 말이다. 진행형 말을 덧붙이면 「컵을 옮기고 있어요. 컵을 정리하고 있어요.」처럼 겹친다
+    return observation.actor === "performer" || observation.actor === "agent" ? [said] : [said, doing[decision.action]];
+  }
   const reason = decision && reasons.get(decision.reason);
   let basis = reason?.line ?? (decision?.reason.trim() ? `기록에는 ‘${decision.reason}’라고 적혀 있어요.` : "");
   const lines: string[] = [];

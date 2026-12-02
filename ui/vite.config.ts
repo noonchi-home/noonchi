@@ -19,7 +19,7 @@ export default defineConfig({
   resolve: { alias: { "@": page("src"), "@viewer": page("../twin/apartment/viewer") } },
   build: { outDir: "dist", emptyOutDir: true, rollupOptions: { input: {
     main: page("index.html"), reflection: page("reflection/index.html"), setup: page("setup/index.html"), phone: page("phone/index.html"),
-    mobile: page("mobile/index.html"), mobileSettings: page("mobile/settings/index.html"), ...shots,
+    mobile: page("mobile/index.html"), mobileSettings: page("mobile/settings/index.html"), calibrate: page("calibrate/index.html"), ...shots,
   } } },
   server: {
     host: "127.0.0.1", port: 5173, strictPort: true,

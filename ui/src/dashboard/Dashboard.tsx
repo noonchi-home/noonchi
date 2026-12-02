@@ -15,6 +15,7 @@ import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } 
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
 import { useEvidencePins, observedFocus, type RecordedLayout } from "./RecordedHome";
+import { cloidWay, type CloidWay } from "./cloid-walk";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { useManualSession } from "./use-manual-session";
@@ -78,7 +79,7 @@ function useTwinKind(homeId: string | null, known: boolean): "three" | "iframe" 
   return kind;
 }
 
-interface HomeData { index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; names: Map<string, string> }
+interface HomeData { index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; names: Map<string, string>; way: CloidWay | null }
 const planView: OrthoCamera = {target:[0,0,0],azimuth:90,elevation:90,orthoScale:20,shiftX:0,shiftY:0,width:1200,height:960};
 type SceneJson = Parameters<typeof homeIndexOf>[0] & {stations?: {zones?:Zone[]}};
 
@@ -96,7 +97,13 @@ function useHomeData(home: string | null): HomeData | null {
         if (!live || !scene?.plan || !Array.isArray(scene.objects)) return;
         const index = homeIndexOf(scene, cam);
         const idOf = (type: string) => { const o = (scene.objects as { id?: unknown; type?: unknown }[]).find((x) => x.type === type); return typeof o?.id === "string" ? o.id : null; };
-        setData({ index, zones:scene.stations?.zones ?? [], projection:cam, tableId: idOf("dining_table"), sinkId: idOf("sink_counter"), names: new Map([...index.objects].map(([id, o]) => [id, o.name])) });
+        const tableId = idOf("dining_table"), sinkId = idOf("sink_counter");
+        // 녹화 재생 클로이드 걷기 길(cloid-walk.ts). 격자를 만들 수 없는 장면이면 클로이드는 시작 자리에만 있다
+        let way: CloidWay | null = null;
+        try {
+          way = cloidWay(scene as unknown as Parameters<typeof cloidWay>[0], { table: tableId, sink: sinkId }, (id) => index.roomOf(id), (id) => index.objects.get(id)?.position ?? null);
+        } catch (e) { console.warn("[dashboard] 클로이드 걷기 길을 만들지 못했어요", e); }
+        setData({ index, zones:scene.stations?.zones ?? [], projection:cam, tableId, sinkId, names: new Map([...index.objects].map(([id, o]) => [id, o.name])), way });
       }, () => {});
     return () => { live = false; };
   }, [home]);
@@ -280,7 +287,7 @@ export function Dashboard() {
   const hub = useMemo(() => hubOf(health, online, mobileUrl), [health, online, mobileUrl]);
   const phone: PhoneSlot = health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
   const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,projection:homeData.projection,
-    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three",source:manual.space?.source} : undefined;
+    tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three",source:manual.space?.source,way:homeData.way} : undefined;
   const map = kind === "iframe"
     ? (
       <TwinStage>

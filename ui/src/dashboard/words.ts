@@ -6,9 +6,12 @@ export const WORDS = {
   manual: {
     statesLabel: "현재 상태", activeNodes: "활성 노드", decisionBasis: "판단 근거", observation: "최근 관찰", checkNext: "확인할 점", waitingPerson: "활동 확인 중",
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
-    bus: "Node Bus", groups: { agent: "Agent", environment: "Environment" },
+    bus: "Node Bus",
     traceTitle: "Agent Trace",
-    lastTransit: "최근 전달 시간", sameStamp: "기록상 0초",
+    /** 장면 그래프 카드: 제목, 표 칸, 앞 답에 없던 관계 표시, 답 없음, 트리거 줄의 FSM 이름과 상태가 없을 때. */
+    sceneGraph: "장면 그래프", sceneColumns: ["주어", "관계", "대상", "장소"], changed: "바뀜", noScene: "장면 답 없음",
+    personFsm: "사용자 FSM", idle: "대기",
+    sameStamp: "기록상 0초",
     speaker: "눈치",
     noTrace: "기록된 Agent Trace 없음",
     decision: "현재 판단", task: "작업 진행", noTask: "진행 중인 작업 없음",
@@ -21,9 +24,10 @@ export const WORDS = {
     actions: { observe_next: "다음 활동 관찰", inspect_cup: "컵 안 확인", ask_resident: "남은 음료 처리 의사 확인", carry_cup: "컵 정리 시작", turn_off: "TV 끄기", wait: "대기" },
     actors: {resident:"사용자",performer:"시연자",agent:"로봇",device:"기기",unknown:"조작자 미확인"},
     edgeActions: { observe: "관찰", wait: "대기", consider_tv_off: "TV 끄기 검토", consider_cup_cleanup: "컵 정리 검토", start_timer: "타이머 시작", stop_timer: "타이머 취소" },
-    signals: { watching: "TV 시청", viewer_left: "시청 자리 이탈", viewing_area_empty: "빈 시청 자리 확인", viewer_present: "시청자 있음", tv_on: "TV 켜짐", tv_off: "TV 꺼짐",
-      drinking: "음수", cup_left: "컵을 두고 이탈", cup_on_table: "식탁의 컵", cup_reused: "같은 컵 재사용", cup_missing_on_return: "돌아왔을 때 컵 없음",
-      cup_in_sink: "싱크대의 컵", cup_carried: "컵을 들고 이동", cup_carried_by_resident: "사용자가 컵을 들고 이동", cup_empty: "빈 컵 확인", cup_contains_drink: "음료 남음", cup_contents_unknown: "내용물 미확인", drink_finished: "음수 종료 확인", timeout: "타이머 만료" },
+    /** 관찰 신호의 사건 이름(장면 그래프 트리거 줄·상태도·반성 기록이 함께 쓴다). */
+    signals: { watching: "시청 시작", viewer_left: "시청 자리 떠남", viewing_area_empty: "시청 자리 빔", viewer_present: "시청 자리에 사람 옴", tv_on: "TV 켜짐", tv_off: "TV 꺼짐",
+      drinking: "마시기 시작", cup_left: "컵 두고 떠남", cup_on_table: "식탁에 컵 놓임", cup_reused: "같은 컵 다시 씀", cup_missing_on_return: "돌아와 컵 없음",
+      cup_in_sink: "컵 싱크대에 놓임", cup_carried: "컵 들고 감", cup_carried_by_resident: "사용자가 컵 들고 감", cup_empty: "컵 비었음 확인", cup_contains_drink: "음료 남음 확인", cup_contents_unknown: "내용물 확인 못 함", drink_finished: "마시기 끝", timeout: "타이머 끝남" },
     beforeMove: "운반 시작 전", asOf: "기록 시각", timer: "타이머", replayVideo: "관찰 영상",
     cost: ["너무 이른 정리", "놓친 도움", "불필요한 이동", "불필요한 질문", "중복 명령"], before: "이전", candidate: "후보",
     twin: "기록된 집 상태", power: { on: "켜짐", off: "꺼짐", unknown: "미확인" },

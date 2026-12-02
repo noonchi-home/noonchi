@@ -1,9 +1,10 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { TraceRow } from "../../../src/contract/trace";
 import type { WorldChangeKind } from "../../../src/contract/world";
 import { CLASSES, STATES } from "../../../src/world/vocab";
 import { Item } from "../components/ui/item";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
-import { recentSessionTraceRows } from "./session-trace";
+import { recentSessionTraceRows, TRACE_ROWS } from "./session-trace";
 import { WORDS } from "./words";
 
 const changes: Partial<Record<WorldChangeKind, string>> = {
@@ -25,27 +26,43 @@ function targetLabel(id: string) {
   }
 }
 
+/** Agent Trace는 컵 번호(물건 id 뒤 숫자)를 말하지 않는다: 「컵 4」 → 「컵」. */
+const withoutCupNumber = (text: string) => text.replace(/컵 \d+/g, "컵");
+
 function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
   const observation = row.kind === "OBSERVATION" && row.state === "done" ? row.observation : undefined;
   const subject = observation && targetLabel(observation.subject);
   const observed = observation?.state ? STATES[observation.state].label : observation && changes[observation.kind];
   const output = observed || row.output || statuses[row.state];
   return <TableRow data-trace-row={row.id} data-trace-state={row.state} aria-current={latest || undefined}>
-    <td>{row.kind}</td><td>{row.name}</td><td>{subject || row.input || "—"}</td>
-    <td title={statuses[row.state]}>{output}</td>
+    <td>{row.kind}</td><td>{row.name}</td><td>{withoutCupNumber(subject || row.input || "—")}</td>
+    <td title={statuses[row.state]}>{withoutCupNumber(output)}</td>
   </TableRow>;
 }
 
-export function SessionAgentTrace({ rows }: { rows: readonly TraceRow[] }) {
-  const recent = recentSessionTraceRows(rows);
+export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[] }) {
+  const recent = recentSessionTraceRows(rows, targets);
   const title = WORDS.manual.traceTitle;
-  return <Item asChild variant="monitor" aria-label={title} className="monitor-agent-trace">
-    <section>
+  // 카드 높이는 System Monitor의 남은 높이로 고정이다(카드가 커졌다 줄어들지 않는다).
+  // 글이 두 줄로 접혀 카드를 넘치면 가장 오래된 줄부터 한 줄씩 뺀다. 최신 줄은 남긴다. 줄이 바뀌면 TRACE_ROWS 줄부터 다시 잰다
+  const card = useRef<HTMLElement>(null);
+  const key = recent.map(row => `${row.id}:${row.rev}`).join("|");
+  const [fit, setFit] = useState({ key, drop: 0 });
+  const drop = fit.key === key ? fit.drop : 0;
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (el && el.scrollHeight > el.clientHeight && drop < recent.length - 1) setFit({ key, drop: drop + 1 });
+  });
+  const shown = recent.slice(drop);
+  // 카드 높이는 TRACE_ROWS 줄(줄마다 두 줄로 접혀도)에 맞춘 고정 값이다(monitor-mascot.css --trace-rows)
+  return <Item asChild variant="monitor" aria-label={title} className="monitor-agent-trace"
+    style={{ "--trace-rows": TRACE_ROWS } as CSSProperties}>
+    <section ref={card}>
       <h2>{title}</h2>
       <Table className="monitor-trace-table" aria-label={title}>
         <TableHeader><TableRow>{["KIND", "NAME", "INPUT", "OUTPUT"].map(name => <th key={name} scope="col">{name}</th>)}</TableRow></TableHeader>
-        <TableBody>{recent.length
-          ? recent.map((row, index) => <TraceLine key={row.id} row={row} latest={index === recent.length - 1} />)
+        <TableBody>{shown.length
+          ? shown.map((row, index) => <TraceLine key={row.id} row={row} latest={index === shown.length - 1} />)
           : <TableRow><td colSpan={4}>{WORDS.manual.noTrace}</td></TableRow>}
         </TableBody>
       </Table>

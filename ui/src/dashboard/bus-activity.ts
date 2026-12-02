@@ -1,11 +1,8 @@
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import { lastWhere } from "./manual-timeline";
 
-export const busGroups = [
-  { name: "agent", nodes: ["brain", "goal", "manager", "act"] },
-  { name: "environment", nodes: ["phone", "perception", "world", "devices"] },
-] as const;
-const nodes = new Set<string>(busGroups.flatMap(group => [...group.nodes]));
+/** Node Bus에 보이는 노드: 판단 쪽(brain·goal·manager·act)과 환경 쪽(phone·perception·world·devices). 기록기·로봇 상태 전달은 뺀다. */
+const nodes = new Set<string>(["brain", "goal", "manager", "act", "phone", "perception", "world", "devices"]);
 
 export function busMessage(event: StoredNodeDelivery, events: readonly StoredNodeDelivery[]) {
   if (event.topic === "/device/result" && event.disposition === "recording_received") {

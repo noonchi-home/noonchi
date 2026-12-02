@@ -4,11 +4,11 @@ import { pageLayout, WIDE, type PageLayout, type Rect } from "./layout";
 import type { MascotImage } from "../lib/mascot-image";
 import type { BoxSize } from "./fit";
 
-export const SCENE = { pad: 16, gap: 16, left: 0.62, monitorMin: 304, visionMaxShare: 0.4, stackBelow: 720 } as const;
+export const SCENE = { pad: 16, gap: 16, left: 0.62, monitorMin: 304, visionMaxShare: 0.5, stackBelow: 720 } as const;
 
 /**
- * 넓은 화면은 왼쪽 열 높이의 60% 이상을 트윈에 준다. 영상은 원래 비율로 Vision 안에 맞춘다.
- * 좁은 화면은 Vision, 트윈, 모니터를 차례대로 쌓는다.
+ * Vision은 원본 영상(16:9) 높이까지 키우되 트윈보다 커지지 않는다(왼쪽 열의 절반까지).
+ * 1280×848에서 Vision · 트윈이 400px씩이고 원본 위아래가 약 3%씩만 잘린다. 좁은 화면은 Vision, 트윈, 모니터를 차례대로 쌓는다.
  */
 export function sceneLayout(view: BoxSize, mascot: MascotImage, aspect = 16 / 9): PageLayout & { trace: Rect } {
   const base = pageLayout(view, mascot);
