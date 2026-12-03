@@ -1,5 +1,6 @@
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace";
 import { TRACE_KEPT } from "../../../src/shared/trace";
+import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
 import { USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
 import { CLASSES, STATES } from "../../../src/world/vocab";
 import type { SessionPoint } from "./manual-timeline";
@@ -38,10 +39,33 @@ const FSM_ROWS: ReadonlySet<string> = new Set([...Object.values(USER_FSM_TRACE_R
 /** 실행 단계 줄: 실행 안내·활동 종료(EXECUTION), 가전·근접 도구(TOOL), 실행 전 검사·보류(GUARDRAIL). */
 const RUN_KINDS: ReadonlySet<TraceRow["kind"]> = new Set(["EXECUTION", "TOOL", "GUARDRAIL"]);
 
+const TASK_TEXT: ReadonlySet<string> = new Set(Object.values(ACTION_TASKS));
+/** 사용자 FSM 판단 줄은 Trigger 하나에 한 줄이다:
+ *  INPUT은 바로 앞 Trigger 인식 줄의 Trigger 이름, OUTPUT은 다음 상태(타이머) 뒤에 행동(「TV 시청 끝 · TV 끄기」).
+ *  한 판단의 줄은 Trigger 인식 줄 바로 뒤에 붙어 기록된다: 사이에 다른 줄이 있으면 다른 판단이다(앞에 Trigger 줄이 없는 LLM 상태 맞추기는 INPUT 그대로).
+ *  앞서 찍은 기록(이름 FSM 이동, INPUT 그때 상태, 행동 줄이 이동 줄과 따로)도 같게 보인다. */
+function decisionRows(rows: readonly TraceRow[]): TraceRow[] {
+  const out: TraceRow[] = [];
+  let trigger: TraceRow | undefined;
+  let decision = -1;
+  for (const row of rows) {
+    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; decision = -1; out.push(row); continue; }
+    if (!FSM_ROWS.has(row.name)) { trigger = undefined; decision = -1; out.push(row); continue; }
+    const named = { ...row, name: USER_FSM_TRACE_ROWS.move };
+    if (!trigger) { out.push(named); continue; }
+    const outputs = [...(decision >= 0 ? out[decision]!.output.split(" · ") : []), ...row.output.split(" · ")];
+    const output = [...outputs.filter(o => !TASK_TEXT.has(o)), ...outputs.filter(o => TASK_TEXT.has(o))].join(" · ");
+    const merged = { ...named, input: trigger.output, output };
+    if (decision >= 0) out[decision] = merged;
+    else { decision = out.length; out.push(merged); }
+  }
+  return out;
+}
+
 /** 거른 뒤 최근 TRACE_ROWS 줄. targets는 지금 판단·실행 중 판단의 대상 id다.
- *  사용자 FSM 줄이 있는 기록은 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다. */
+ *  사용자 FSM 줄이 있는 기록은 Trigger 인식·사용자 FSM 판단(Trigger 하나에 한 줄)·실행 단계 줄만 보인다. */
 export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = []) {
-  if (rows.some(row => FSM_ROWS.has(row.name))) return rows.filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind)).slice(-TRACE_ROWS);
+  if (rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind)).slice(-TRACE_ROWS);
   const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));
   return rows.filter(row => shownRow(row, kinds)).slice(-TRACE_ROWS);
 }
@@ -61,11 +85,15 @@ export function keptTraceRows(rows:Map<string,TraceRow>) {
   return stored.filter(row=>!omit.has(row.id)).slice(-TRACE_KEPT);
 }
 
+/** 재생 시점까지 기록된 Agent Trace 줄. 시점이 기록 사건(노드 전달·trace 판)에 놓이면 장면 그래프·현재 판단 카드(deliveriesThrough)와 같은 사건 차례로 자른다:
+ *  trace 판의 기록 시각은 근거 사진 시각보다 처리 시간(02 자리 떠남: 2.8초)만큼 늦어, 사진 시각으로 자르면 같은 화면의 Trigger·판단 줄이 빠진다. */
 export function recordedTraceAt(revisions: readonly SessionTraceRevision[], point: SessionPoint, startMs: number) {
   const end = point.playbackCaptureMs ?? point.atMs;
+  const at = point.delivery?.id ?? point.trace?.id;
+  const later = (revision: SessionTraceRevision) => at !== undefined ? revision.seq === point.seq && revision.id > at : revision.atMs > end;
   const latest = new Map<string,TraceRow>();
   for (const revision of revisions) {
-    if (revision.atMs < startMs || revision.atMs > end || revision.seq > point.seq ||
+    if (revision.atMs < startMs || later(revision) || revision.seq > point.seq ||
       (point.archiveStartSeq !== undefined && revision.seq < point.archiveStartSeq)) continue;
     applyTraceRow(latest,revision.row);
   }

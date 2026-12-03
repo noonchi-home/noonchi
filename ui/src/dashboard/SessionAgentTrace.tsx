@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { TraceRow } from "../../../src/contract/trace";
 import type { WorldChangeKind } from "../../../src/contract/world";
 import { CLASSES, STATES } from "../../../src/world/vocab";
-import { evidenceParts, USER_FSM_TRACE_OLD } from "../../../src/brain/userfsm/labels";
+import { evidenceParts } from "../../../src/brain/userfsm/labels";
 import { GraphChips } from "./GraphChips";
 import { Item } from "../components/ui/item";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
@@ -38,10 +38,8 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
   const output = observed || row.output || statuses[row.state];
   // 관계 근거 줄(「사람 입에 대고 있다 컵2 시작」)은 장면 그래프 카드와 같은 칩 셋 + 시작/끝 표로 보인다
   const graph = !subject && row.input ? evidenceParts(row.input) : null;
-  // 앞서 찍은 기록의 옛 줄 이름(FSM 이동)은 지금 이름(사용자 FSM 판단)으로 보인다
-  const name = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) ? USER_FSM_TRACE_OLD[row.name]! : row.name;
   return <TableRow data-trace-row={row.id} data-trace-state={row.state} aria-current={latest || undefined}>
-    <td>{row.kind}</td><td>{name}</td>
+    <td>{row.kind}</td><td>{row.name}</td>
     <td>{graph ? <GraphChips {...graph} /> : withoutCupNumber(subject || row.input || "—")}</td>
     <td title={statuses[row.state]}>{withoutCupNumber(output)}</td>
   </TableRow>;
@@ -50,8 +48,8 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
 export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[] }) {
   const recent = recentSessionTraceRows(rows, targets);
   const title = WORDS.manual.traceTitle;
-  // 카드 높이는 System Monitor의 남은 높이로 고정이다(카드가 커졌다 줄어들지 않는다).
-  // 글이 두 줄로 접혀 카드를 넘치면 가장 오래된 줄부터 한 줄씩 뺀다. 최신 줄은 남긴다. 줄이 바뀌면 TRACE_ROWS 줄부터 다시 잰다
+  // 카드 높이는 고정이다(카드가 커졌다 줄어들지 않는다). 칸 글은 한 줄이다(시안, monitor-mascot.css).
+  // 카드를 넘치면 가장 오래된 줄부터 한 줄씩 뺀다. 최신 줄은 남긴다. 줄이 바뀌면 TRACE_ROWS 줄부터 다시 잰다
   const card = useRef<HTMLElement>(null);
   const key = recent.map(row => `${row.id}:${row.rev}`).join("|");
   const [fit, setFit] = useState({ key, drop: 0 });
@@ -61,7 +59,7 @@ export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]
     if (el && el.scrollHeight > el.clientHeight && drop < recent.length - 1) setFit({ key, drop: drop + 1 });
   });
   const shown = recent.slice(drop);
-  // 카드 높이는 TRACE_ROWS 줄(줄마다 두 줄로 접혀도)에 맞춘 고정 값이다(monitor-mascot.css --trace-rows)
+  // 카드 높이는 TRACE_ROWS 칩 줄에 맞춘 고정 값이다(monitor-mascot.css --trace-rows)
   return <Item asChild variant="monitor" aria-label={title} className="monitor-agent-trace"
     style={{ "--trace-rows": TRACE_ROWS } as CSSProperties}>
     <section ref={card}>
