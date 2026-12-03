@@ -26,6 +26,7 @@ import { HEARD_MARK } from "../../world/labels.js";
 import { cameraSource } from "../../shared/manual-learning.js";
 import type { HomeCore } from "./core.js";
 import { onUserFsmJudgment } from "./userfsm.js";
+import { eyeWalkerOf } from "./walking.js";
 
 /** 트윈의 식탁·책상·조리대·싱크대 윗면(물건의 트윈 위치). 바닥 크기는 배치에 없으면 카탈로그 값(그 면의 실제 사각형). 싱크볼 점(도면 설비 anchors.basin)이 있으면 그 싱크볼도.
  *  배치가 바뀌면 다시 만든다. */
@@ -380,6 +381,8 @@ export async function startPipeline(core: HomeCore, emit: (event: BrainLog) => v
     },
     localize:core.localizer ? (f,h)=>core.localizer!.request(f,h) : undefined,
     env, log, world: perception.port, inject: ctx.brain, emit, trace: core.trace,
+    // 집 상태 눈(로봇 자리)도 폰 눈 사건과 같은 걷기 격자 맞춤
+    walkEye: (p) => eyeWalkerOf(core).snap(p),
     // 물체 모양은 /perception/detections로(폰 노드가 대시보드로만 보낸다)
     onSeen: (e) => perception.seen(e),
     // 주기 판단(기본 5초)은 엔진 프레임이 오는 동안만 부른다

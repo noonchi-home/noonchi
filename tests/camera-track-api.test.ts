@@ -1,15 +1,21 @@
 // 폰 보정 기록 끝까지(startServer): 시작 자리 저장 → 폰 「여기서 시작」 → 폰 자세 → PC가 영상 시각을 보내면
 // 그때 폰 눈이 PHONE_VIDEO_DIR/<sha>.track.json에 남고, GET으로 그 길을 내준다(없으면 track null).
 // 구간 시작(POST …/<sha>/start): 좁은 방에서 구간마다 다시 서도 그 시각의 기록 점에 지금 폰 자세를 맞춰 길이 이어진다.
+// 걷기 격자 맞춤: 파일에는 폰 눈 원래 값이 남고, GET 길과 실시간 눈(/events eye)은 가구 안 자리를 걷기 격자 점으로 맞춘다(방향은 그대로).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type WebSocket from "ws";
+import type { SceneObject, Vec2 } from "../src/contract/layout.js";
+import { loadCatalog } from "../src/layout/catalog.js";
+import { resolveHome } from "../src/layout/homes.js";
+import { loadScene } from "../src/layout/scene.js";
+import { DEFAULT_TWIN_DIR } from "../src/layout/twin-files.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { look } from "./helpers/sync-sim.js";
-import { openPhone } from "./helpers/ws.js";
+import { openPhone, openWebSocket } from "./helpers/ws.js";
 
 type Msg = Record<string, any>;
 const SHA = "cd".repeat(32);
@@ -28,6 +34,19 @@ const json = async (path: string, body?: unknown) => {
   return { status: res.status, json: (await res.json()) as Msg };
 };
 
+// 식탁 실제 상자(장면 자료의 자리 · 크기 · 회전): 1m 걸은 자리 [10.316, 3.501]은 식탁 안이다
+const home = resolveHome(DEFAULT_TWIN_DIR, "mokryeon_180b");
+const catalog = loadCatalog(home.catalogDir);
+const table = (loadScene(home)!.objects as SceneObject[]).find((o) => o.type === "dining_table")!;
+function inTable(p: readonly number[]): boolean {
+  const dims = table.footprint ?? catalog.get(table.type)!.footprint!;
+  const yaw = table.rotation?.[1] ?? ((90 - table.plan.facing_deg) * Math.PI) / 180;
+  const dx = p[0]! - table.plan.position[0], dy = p[1]! - table.plan.position[1];
+  return Math.abs(dx * Math.cos(yaw) - dy * Math.sin(yaw)) < dims[0] / 2 && Math.abs(dx * Math.sin(yaw) + dy * Math.cos(yaw)) < dims[1] / 2;
+}
+/** 파일에 남은 원래 값 길. */
+const rawTrack = (clips: string) => JSON.parse(readFileSync(join(clips, `${SHA}.track.json`), "utf8")) as Msg;
+
 /** 폰 눈이 서버에 닿을 때까지 같은 영상 시각을 다시 보낸다. */
 async function recordAt(ms: number, until: (r: Msg) => boolean): Promise<Msg> {
   const end = Date.now() + 3000;
@@ -41,7 +60,7 @@ async function recordAt(ms: number, until: (r: Msg) => boolean): Promise<Msg> {
 }
 
 describe("폰 보정 기록 REST", () => {
-  it("「여기서 시작」 전 폰 눈은 남기지 않고, 시작 뒤 폰 자세를 영상 시각마다 남겨 내준다", async () => {
+  it("「여기서 시작」 전 폰 눈은 남기지 않고, 시작 뒤 폰 자세를 영상 시각마다 원래 값으로 남기며, GET 길과 실시간 눈은 식탁 안 자리를 걷기 격자 점으로 맞춘다", async () => {
     const rt = mkdtempSync(join(tmpdir(), "calib-"));
     dirs.push(rt);
     const clips = join(rt, "videos");
@@ -63,6 +82,10 @@ describe("폰 보정 기록 REST", () => {
     });
     expect((await json("/api/phone/start-pose", { position: [10.77, 2.61], yaw_deg: 117 })).status).toBe(200);
 
+    const eyes: Msg[] = [];
+    const dash = await openWebSocket(`${srv.url.replace(/^http/, "ws")}/events`, {
+      setup: (w) => { w.on("message", (d) => { const m = JSON.parse(String(d)) as Msg; if (m.type === "eye") eyes.push(m.eye); }); },
+    });
     const url = new URL(srv.phoneUrls[0]!);
     const ws: WebSocket = await openPhone(`ws://${url.host}/phone/events`, { options: { origin: url.origin } });
     const orientation = look(0, -0.2);
@@ -79,23 +102,37 @@ describe("폰 보정 기록 REST", () => {
     ws.send(JSON.stringify({ type: "pose", position: [1, 1.2, 0], orientation, epoch: "ep1" }));
     const moved = await recordAt(250, (r) => r.points === 2 && r.recorded === true);
     expect(moved).toEqual({ ok: true, recorded: true, points: 2 });
-    let track = (await json(`/api/phone/camera-track/${SHA}`)).json.track;
-    for (let i = 0; i < 50 && Math.abs(track.points[1].position[0] - 10.316) > 0.01; i++) {
+    let raw = rawTrack(clips);
+    for (let i = 0; i < 50 && Math.abs(raw.points[1].position[0] - 10.316) > 0.01; i++) {
       // 1m 자세가 닿기 전 기록이면 같은 시각을 다시 보낸다(같은 ms는 마지막 것)
       await json(`/api/phone/camera-track/${SHA}`, { ms: 250, run: "calib-1" });
-      track = (await json(`/api/phone/camera-track/${SHA}`)).json.track;
+      raw = rawTrack(clips);
     }
 
+    // 파일: 원래 값(1m 자리는 식탁 안)
+    expect(raw).toMatchObject({ version: 1, sha: SHA, home: "mokryeon_180b" });
+    expect(raw.points.map((p: Msg) => p.ms)).toEqual([0, 250]);
+    expect(raw.points[0].position[0]).toBeCloseTo(10.77, 2);
+    expect(raw.points[0].position[1]).toBeCloseTo(2.61, 2);
+    expect(raw.points[0].yaw_deg).toBeCloseTo(117, 1);
+    expect(raw.points[1].position[0]).toBeCloseTo(10.316, 2);
+    expect(raw.points[1].position[1]).toBeCloseTo(3.501, 2);
+    expect(inTable(raw.points[1].position)).toBe(true);
+    // GET 길: 같은 첫 점, 250ms 점은 식탁 밖 0.3m 격자 점(방향 그대로), 사이 점은 0~250ms
+    const track = (await json(`/api/phone/camera-track/${SHA}`)).json.track;
     expect(track).toMatchObject({ version: 1, sha: SHA, home: "mokryeon_180b" });
-    expect(track.points.map((p: Msg) => p.ms)).toEqual([0, 250]);
-    expect(track.points[0].position[0]).toBeCloseTo(10.77, 2);
-    expect(track.points[0].position[1]).toBeCloseTo(2.61, 2);
-    expect(track.points[0].yaw_deg).toBeCloseTo(117, 1);
-    expect(track.points[1].position[0]).toBeCloseTo(10.316, 2);
-    expect(track.points[1].position[1]).toBeCloseTo(3.501, 2);
-    const file = join(clips, `${SHA}.track.json`);
-    expect(existsSync(file)).toBe(true);
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(track);
+    expect(track.points[0]).toEqual(raw.points[0]);
+    const end = track.points.at(-1);
+    expect(end.ms).toBe(250);
+    expect(inTable(end.position)).toBe(false);
+    expect(end.position.map((v: number) => Math.abs(v / 0.3 - Math.round(v / 0.3)) < 1e-6)).toEqual([true, true]);
+    expect([end.yaw_deg, end.pitch_deg, end.height_m]).toEqual([raw.points[1].yaw_deg, raw.points[1].pitch_deg, raw.points[1].height_m]);
+    for (const p of track.points.slice(1, -1)) expect(p.ms > 0 && p.ms < 250).toBe(true);
+    // 실시간 눈(트윈 표시): 같은 맞춘 자리, 방향 그대로
+    const live = eyes.at(-1)!;
+    expect(live.position).toEqual(end.position);
+    expect(live.yaw_deg).toBeCloseTo(raw.points[1].yaw_deg, 1);
+    dash.close();
     const listed = (await json("/api/phone/camera-track")).json;
     expect(listed.phone).toEqual({ connected: true, started: true });
     expect(listed.videos[0].points).toBe(2);
@@ -120,7 +157,8 @@ describe("폰 보정 기록 REST", () => {
     const ws: WebSocket = await openPhone(`ws://${url.host}/phone/events`, { options: { origin: url.origin } });
     const dir = (deg: number): [number, number] => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
     const along = (from: readonly number[], m: number): [number, number] => [from[0]! + dir(117)[0] * m, from[1]! + dir(117)[1] * m];
-    const pointAt = async (ms: number) => ((await json(`/api/phone/camera-track/${SHA}`)).json.track?.points ?? []).find((p: Msg) => p.ms === ms);
+    // 원래 값 이어짐은 파일에서 본다(GET 길은 걷기 격자에 맞춘 값)
+    const pointAt = async (ms: number) => (existsSync(join(clips, `${SHA}.track.json`)) ? rawTrack(clips).points as Msg[] : []).find((p: Msg) => p.ms === ms);
     /** 폰 자세가 서버에 닿아 그 시각 점이 기대 자리가 될 때까지 같은 시각을 다시 보낸다(같은 ms는 마지막 것). */
     const recordUntil = async (ms: number, run: string, want: [number, number]) => {
       const end = Date.now() + 3000;
@@ -157,7 +195,7 @@ describe("폰 보정 기록 REST", () => {
       ws.send(JSON.stringify({ type: "pose", position: [0.2 * k, 1.2, 0], orientation: first, epoch: "ep1" }));
       expect(await recordUntil(1000 * k, "seg-1", along([10.77, 2.61], 0.2 * k))).toBeDefined();
     }
-    const at5 = await pointAt(5000);
+    const at5 = (await pointAt(5000))!;
     expect(at5.position[0]).toBeCloseTo(10.316, 2);
     expect(at5.position[1]).toBeCloseTo(3.501, 2);
 
@@ -175,7 +213,7 @@ describe("폰 보정 기록 REST", () => {
       expect(await recordUntil(5000 + 1000 * k, "seg-2", along(at5.position, 0.2 * k))).toBeDefined();
     }
 
-    const track = (await json(`/api/phone/camera-track/${SHA}`)).json.track;
+    const track = rawTrack(clips);
     expect(track.points.map((p: Msg) => p.ms)).toEqual([0, 1000, 2000, 3000, 4000, 5000, 5250, 6000, 7000, 8000]);
     // 이어짐: 한 칸마다 0.2m(5초 → 5.25초는 0), 방향은 늘 117°
     const steps = track.points.slice(1).map((p: Msg, i: number) => Math.hypot(p.position[0] - track.points[i].position[0], p.position[1] - track.points[i].position[1]));
