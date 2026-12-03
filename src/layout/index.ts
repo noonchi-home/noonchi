@@ -12,7 +12,7 @@ export { detectRooms, resolveRoom } from "./rooms.js";
 export { walkingMap, type WalkingMap } from "./walk-guide.js";
 export { moveStop, walkWay, type WalkWay } from "./walk-grid.js";
 export { walkPath, walkPoints, walkSnap } from "./walk-snap.js";
-export { roomAt, floorPlanFrom, roomNamedAt } from "./route.js";
+export { roomAt, floorPlanFrom, roomByName, roomNamedAt } from "./route.js";
 export { loadScene, withFootprints } from "./scene.js";
 export { validateStations, standbyFor, zoneAt, locateZone, LOOK_HEIGHT_M } from "./stations.js";
 export { loadTwin, type TwinData, resolveTwinStudioDir } from "./twin-files.js";

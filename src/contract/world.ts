@@ -199,6 +199,9 @@ export interface WorldView {
   /** 본 트윈 면(본 적 없으면 없음). */
   surfaces_seen?: WorldSurfaceSeen[];
   person_trail?: { position: [number,number]; room: string | null; at_ms: number }[];
+  /** 혼자 보이는 사용자 사진(사용자 감지 하나와 답의 사람 하나가 같다)의 장면 그래프 답이 사람 장소로 말한 마지막 방(트윈 방 id)과 그 촬영 시각.
+   *  발 자리 자취에 방이 없을 때 사용자 방으로 쓴다(src/world/user-room.ts). 말한 적 없으면 없다. */
+  person_said_room?: { room: string; at_ms: number };
   at_ms: number;
   objects: WorldObject[];
   /** 후보 자리(없으면 없음). 확인 물건이 아니므로 objects에 들지 않는다. */
