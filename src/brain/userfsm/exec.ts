@@ -12,9 +12,11 @@ import type { WorldObject, WorldView } from "../../contract/world.js";
 import { decisionWorld } from "../../world/index.js";
 import { ACTION_TASKS } from "../keyword/lists.js";
 import type { UserFsm } from "./fsm.js";
+import { USER_FSM_PLAN_ROW } from "./labels.js";
 import type { Happened } from "./run.js";
 
-const CLEAR_CUP = "컵 치우기";
+/** 미리 계획을 만드는 행동(대시보드 「계획 준비」 줄의 할 일, src/brain/userfsm/labels.ts USER_FSM_PLAN_ROW). */
+const CLEAR_CUP = USER_FSM_PLAN_ROW.task;
 const TV_OFF = "turn off tv";
 
 /** 판단 한 번(/userfsm/happened 몸에서 쓰는 칸, node.ts). said: LLM이 말한 지금 상태, state: 판단 뒤 사용자 FSM 상태. */
