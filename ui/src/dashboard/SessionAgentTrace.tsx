@@ -45,6 +45,8 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
   </TableRow>;
 }
 
+const TRACE_COLUMNS = ["KIND", "NAME", "INPUT", "OUTPUT"] as const;
+
 export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[] }) {
   const recent = recentSessionTraceRows(rows, targets);
   const title = WORDS.manual.traceTitle;
@@ -80,7 +82,9 @@ export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]
     <section ref={card}>
       <h2>{title}</h2>
       <Table className="monitor-trace-table" aria-label={title}>
-        <TableHeader><TableRow>{["KIND", "NAME", "INPUT", "OUTPUT"].map(name => <th key={name} scope="col">{name}</th>)}</TableRow></TableHeader>
+        {/* 열 너비는 확정 시안 비율로 고정이다(monitor-mascot.css data-trace-col): 줄 글이 바뀌어도 칸이 흔들리지 않는다 */}
+        <colgroup>{TRACE_COLUMNS.map(name => <col key={name} data-trace-col={name} />)}</colgroup>
+        <TableHeader><TableRow>{TRACE_COLUMNS.map(name => <th key={name} scope="col">{name}</th>)}</TableRow></TableHeader>
         <TableBody>{shown.length
           ? shown.map((row, index) => <TraceLine key={row.id} row={row} latest={index === shown.length - 1} />)
           : <TableRow><td colSpan={4}>{WORDS.manual.noTrace}</td></TableRow>}
