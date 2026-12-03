@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { BusNode, MemoryBus, type Body } from "../src/bus/index.js";
+import { BusNode, MemoryBus, VirtualClock, type Body } from "../src/bus/index.js";
 import type { WorldFact, WorldObject, WorldPerson, WorldView } from "../src/contract/world.js";
 import { observedPower } from "../src/devices/power-evidence.js";
 import { MemoryHub } from "../src/devices/hub/memory.js";
@@ -72,7 +72,8 @@ describe("사용자 FSM 판단 노드", () => {
       say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" }),
     ]);
     const out: Body<"/userfsm/happened">[] = [];
-    const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", publish: (b) => out.push(b) });
+    // 시계를 당기지 않으면 타이머 끝 알람이 울리지 않아 Timeout은 T(14) 사진 판단과 함께 나온다
+    const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", clock: new VirtualClock(T(0)), publish: (b) => out.push(b) });
     for (const v of [drinking(0), drinking(2), left(4), left(6), left(8), left(10), left(12), left(14)]) {
       judge.photo(v);
       judge.photo(v);           // 같은 사진(250ms 다시 냄)은 다시 판단하지 않는다
@@ -91,6 +92,66 @@ describe("사용자 FSM 판단 노드", () => {
     expect(happened.filter((h) => h.kind === "action")).toHaveLength(1);
     // 판단 뒤 세는 중인 타이머가 끝날 시각(화면의 남은 초): 사람 사라짐(4초) + 10초, Timeout 뒤에는 없다
     expect(out.map((b) => b.timer_end_ms ?? null)).toEqual([null, null, T(14), T(14), T(14), T(14), T(14), null]);
+  });
+
+  // 실제 08: 타이머가 42.7초에 끝났는데 Timeout은 다음 사진(44.3초) 판단이 끝난 47.5초에야 나가 첫 명령이 49.9초였다(기대 6절: 43초 첫 단계)
+  it("세는 중인 타이머는 끝나는 때 다음 사진 판단을 기다리지 않고 그 시각의 Timeout 행동을 낸다", async () => {
+    const llm = scripted([
+      say("drinking ongoing", "none"), say("drinking ongoing", "none"),
+      say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" }),
+    ]);
+    const clock = new VirtualClock(T(0));
+    const out: Body<"/userfsm/happened">[] = [];
+    const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", clock, publish: (b) => out.push(b) });
+    for (const v of [drinking(0), drinking(2), left(4)]) {
+      clock.set(v.household_photo!.at_ms);
+      judge.photo(v);
+      await judge.idle();
+    }
+    expect(out.at(-1)).toMatchObject({ timer_end_ms: T(14) });
+    await clock.advanceTo(T(13_999 / 1000));
+    expect(out).toHaveLength(3);
+    await clock.advanceTo(T(14));
+    expect(out).toHaveLength(4);
+    expect(out[3]).toMatchObject({ observed_ms: T(14), trigger: "Timeout", rejected: [], state: "drinking done" });
+    expect(out[3]!.happened).toContainEqual({ t: T(14), kind: "action", trigger: "Timeout", action: "clear cup" });
+    expect(out[3]!.timer_end_ms).toBeUndefined();
+    // 다음 사진 판단은 같은 Timeout을 다시 내지 않는다
+    clock.set(T(16));
+    judge.photo(left(16));
+    await judge.idle();
+    expect(out.flatMap((b) => b.happened).filter((h) => h.kind === "action")).toHaveLength(1);
+  });
+
+  // 타이머 끝 전 사진의 판단이 끝 뒤에 끝나면 그 사진의 Trigger(앉음 · 나타남 = Stop_Timer)가 Timeout보다 먼저다(사진 시각 순서)
+  it("타이머 끝 전에 찍은 사진의 판단이 도는 중이면 알람은 그 판단 뒤로 미루고, 그 사진이 타이머를 멈추면 Timeout을 내지 않는다", async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((r) => { release = r; });
+    const answers = [
+      say("drinking ongoing", "none"), say("drinking ongoing", "none"),
+      say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" }),
+      say("drinking ongoing", "person appeared", { class: "person", attribute: "place", from: "not_visible", to: "living" }),
+    ];
+    let calls = 0;
+    const llm = { complete: async () => { calls += 1; if (calls === 4) await slow; return answers.shift() ?? say("unknown", "none"); } };
+    const clock = new VirtualClock(T(0));
+    const out: Body<"/userfsm/happened">[] = [];
+    const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", clock, publish: (b) => out.push(b) });
+    for (const v of [drinking(0), drinking(2), left(4)]) {
+      clock.set(v.household_photo!.at_ms);
+      judge.photo(v);
+      await judge.idle();
+    }
+    clock.set(T(13));
+    judge.photo(photo(13, { since_ms: T(13) }, [cup(T(13), { place: fact("on_table", T(4), T(13)) })]));
+    await clock.advanceTo(T(14));
+    expect(out).toHaveLength(3);
+    release();
+    await judge.idle();
+    await clock.advanceTo(T(20));
+    const happened = out.flatMap((b) => b.happened);
+    expect(happened.map((h) => h.kind).filter((k) => k.startsWith("timer"))).toEqual(["timer_start", "timer_stop"]);
+    expect(happened.filter((h) => h.kind === "action")).toEqual([]);
   });
 
   it("09 녹화 TV 신호(/device/changes, 녹화 읽기)는 「tv on」 가전 Trigger로 runner에 들어간다", async () => {

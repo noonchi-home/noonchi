@@ -125,6 +125,28 @@ ${first}`);
     expect(r.camera({ t: s(221), trigger: "none" })).toContainEqual({ t: s(220), kind: "action", trigger: "Timeout", action: "clear cup" });
   });
 
+  // 타이머 끝 알람의 판단(node.ts: trigger Timeout, said 없음)은 LLM이 본 카메라 결과가 아니다(실제 08: Timeout을 끝나는 때 낸다)
+  it("타이머 끝 알람의 판단은 낮 카메라 줄에 넣지 않고 그 한 일(Timeout 행동)만 남긴다", async () => {
+    const { v } = open();
+    const r = new UserFsmRunner(V2);
+    const rows: FsmJudgment[] = [];
+    const cam = (t: number, trigger: string, said?: string) => {
+      const happened = r.camera({ t, trigger, ...(said ? { state: said } : {}) });
+      rows.push({ observed_ms: t, trigger, ...(said ? { said } : {}), happened, state: r.state });
+    };
+    cam(s(0), "drinking started", "drinking ongoing");
+    cam(s(2), "none", "drinking ongoing");
+    cam(s(4), "left seat");
+    rows.push({ observed_ms: s(14), trigger: "Timeout", happened: r.clock(s(14)), state: r.state });
+    for (const j of rows) v.record(j);
+    const llm = fakeLlm([JSON.stringify(V2)]);
+    await reflectUserFsm(llm, v, lists, { atMs: s(100) });
+    const sent = texts(llm.seen[0]!);
+    expect(sent).toContain("21:00:04 | 상태 unknown | 트리거 left seat");
+    expect(sent).not.toContain("트리거 Timeout");
+    expect(sent).toContain("21:00:14 | 행동 clear cup (Timeout)");
+  });
+
   it("FSM이 아닌 답이면 전날 판본을 그대로 이어 쓰고(kept) 날은 넘긴다", async () => {
     const { v } = open();
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) v.record(j);

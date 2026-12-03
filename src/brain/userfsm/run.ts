@@ -77,6 +77,13 @@ export class UserFsmRunner {
     return out;
   }
 
+  /** 시각만 지남(카메라 결과 없이, 타이머 끝 알람): t까지 끝난 타이머의 Timeout을 처리한다. 가전 트리거는 카메라 시각을 기다린다. */
+  clock(t: number): Happened[] {
+    const out: Happened[] = [];
+    this.timeout(t, out);
+    return out;
+  }
+
   /** LLM이 두 번 연속 같은 상태를 말했고 지금 상태와 다르면 그 상태로 맞춘다. */
   private align(x: CameraResult, out: Happened[]): void {
     const said = x.state ?? null;

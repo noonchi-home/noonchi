@@ -5,6 +5,8 @@
 // 녹화 재생만 판단 LLM 답을 녹화 자리마다 저장해 다시 쓴다(recorded.ts).
 // 판단은 하나씩 차례로 한다. 앞 판단이 도는 동안 온 사진은 가장 새 것 하나만 기다린다: 판단 글은 사진마다 만들고, start·end 줄이 10초 남아
 // 다음 판단에서 「(new)」로 보이므로 변화를 놓치지 않는다.
+// 세는 중인 타이머는 끝나는 때 알람으로 그 시각의 Timeout을 처리해 낸다(다음 사진 판단을 기다리면 VLM · 판단 LLM 지연만큼 늦다, 실제 08: 4.8초).
+// 끝 전에 찍은 사진의 판단이 돌거나 기다리면 알람은 그 판단 뒤로 미룬다: 그 사진의 Trigger(Stop_Timer 등)가 사진 시각 순서로 먼저다.
 import { Outbox, realClock, type Bus, type Clock } from "../../bus/index.js";
 import type { Body } from "../../bus/index.js";
 import type { JudgmentStore, RecordingAt, UserFsmJudgment } from "../../contract/userfsm.js";
@@ -16,7 +18,7 @@ import { startWorldMirror, type WorldMirror } from "../../world/index.js";
 import { CAMERA_TRIGGERS, SPEECH_TRIGGERS, STATES } from "../keyword/lists.js";
 import { KeywordGraph } from "../keyword/text.js";
 import type { PamLlm } from "../pam/llm.js";
-import type { Lang, UserFsm } from "./fsm.js";
+import { TIMEOUT, type Lang, type UserFsm } from "./fsm.js";
 import { TriggerPicker, type PickLists } from "./pick.js";
 import { recordedComplete } from "./recorded.js";
 import { UserFsmRunner } from "./run.js";
@@ -43,6 +45,8 @@ export interface JudgeOptions {
   /** 녹화 재생: 판단 답 저장소와 사진 시각 → 녹화 자리. */
   recording?: { store: JudgmentStore; at: RecordingAt };
   log?: (s: string) => void;
+  /** 사진 시각과 같은 시계(타이머 끝 알람). 없으면 실제 시계. */
+  clock?: Clock;
 }
 
 /** 근거가 문자열 칸뿐인 객체면 그대로, 아니면 없음. */
@@ -66,6 +70,10 @@ export class UserFsmJudge {
   private photoMs: number | null = null;
   /** 멈추면(stop) 도는 LLM 요청을 끊는다. */
   private readonly abort = new AbortController();
+  /** 세는 중인 타이머의 끝 알람(끝 시각이 바뀌면 다시 건다). */
+  private alarm: { end: number; cancel: () => void } | null = null;
+  /** 도는 판단의 사진 촬영 시각(판단이 끝나면 null). */
+  private judging: number | null = null;
 
   constructor(private readonly o: JudgeOptions) {
     this.graph = new KeywordGraph({ offsetMinutes: o.offsetMinutes, windowMs: HEARD_MS });
@@ -112,6 +120,8 @@ export class UserFsmJudge {
   stop(): void {
     this.waiting = null;
     this.abort.abort();
+    this.alarm?.cancel();
+    this.alarm = null;
   }
 
   /** 기다리는 판단이 다 끝나면 풀린다. */
@@ -123,9 +133,10 @@ export class UserFsmJudge {
     if (this.running || !this.waiting) return;
     const job = this.waiting;
     this.waiting = null;
+    this.judging = job.at;
     this.running = this.judge(job)
       .catch((e: Error) => { if (!this.abort.signal.aborted) this.o.log?.(`[userfsm] 판단 실패: ${e.message}`); })
-      .finally(() => { this.running = null; this.pump(); });
+      .finally(() => { this.running = null; this.judging = null; this.arm(); this.pump(); });
   }
 
   private async judge(job: { at: number; text: string }): Promise<void> {
@@ -144,6 +155,31 @@ export class UserFsmJudge {
       observed_ms: job.at, trigger: picked.result.trigger, ...(evidence ? { evidence } : {}), ...(picked.result.state ? { said: picked.result.state } : {}),
       rejected: picked.rejected, happened, state: this.runner.state, ...(timerEnd !== null ? { timer_end_ms: timerEnd } : {}),
     });
+  }
+
+  /** 세는 중인 타이머의 끝 시각에 알람을 건다. 타이머가 멈췄거나 없으면 걸어 둔 알람을 거둔다. */
+  private arm(): void {
+    const end = this.runner.timerEnd();
+    if (this.alarm?.end === end) return;
+    this.alarm?.cancel();
+    this.alarm = null;
+    if (end === null || this.abort.signal.aborted) return;
+    const clock = this.o.clock ?? realClock;
+    this.alarm = { end, cancel: clock.after(Math.max(0, end - clock.now()), () => this.ring(end)) };
+  }
+
+  /** 타이머 끝: 그 시각의 Timeout을 처리해 판단 하나로 낸다(LLM이 고른 것이 아니라 trigger는 Timeout, said 없음).
+   *  끝 전 사진의 판단이 돌거나 기다리면 미룬다(그 판단이 끝나면 pump가 다시 건다). */
+  private ring(end: number): void {
+    this.alarm = null;
+    if (this.abort.signal.aborted) return;
+    if ([this.judging, this.waiting?.at].some((at) => at != null && at <= end)) return;
+    const happened = this.runner.clock(end);
+    if (happened.length) {
+      const timerEnd = this.runner.timerEnd();
+      this.o.publish({ observed_ms: end, trigger: TIMEOUT, rejected: [], happened, state: this.runner.state, ...(timerEnd !== null ? { timer_end_ms: timerEnd } : {}) });
+    }
+    this.arm();
   }
 }
 
