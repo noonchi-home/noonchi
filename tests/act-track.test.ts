@@ -3941,6 +3941,24 @@ describe("사용자 FSM 컵 치우기: 미리 계획 · 실행 · 취소", () =>
     s.t.stop();
   });
 
+  // 실제 04: 앞서 그 컵을 든 사람이 「쓰는 중」으로 붙잡힌 채 화면에 남아(영상은 바닥 자리가 없어 사라짐 확정이 4초 늦다) 첫 명령이 45초 넘어 나갔다.
+  // 계획(12-03 기대 6절): 04는 떠나면 바로 명령, 사람이 돌아와 앉거나 그 컵을 들면 위의 실행 중 취소가 맡는다
+  it("사용자 FSM 컵 치우기는 사람이 아직 보여 그 컵이 「쓰는 중」으로 붙잡혀 있어도 기다리지 않고 첫 명령을 보낸다", async () => {
+    const held = { value: "holding_object", at_ms: 2_000, since_ms: 2_000, certainty: "confirmed" as const };
+    let holding = true;
+    const w = (): WorldView => {
+      const b = onTable();
+      return { ...b, person: { ...b.person, visible: true, since_ms: 0, count: 1, holding: holding ? ["cup_1"] : [], facts: holding ? { holding: held } : {} } };
+    };
+    const s = fsmSetup(w);
+    s.t.tick();
+    holding = false;
+    await s.decide(fsmCup("userfsm-act", 31_000));
+    expect(s.exec().map((l) => l.text)).not.toContain(EXEC_TEXT.inUse);
+    expect(s.last()).toMatchObject({ kind: "go", text: "식탁으로 이동해 주세요" });
+    s.t.stop();
+  });
+
   it("사용자 FSM에서 오지 않은 계획(옛 수동 컵·PAM 판단)은 이 취소로 멈추지 않는다", async () => {
     const s = fsmSetup(onTable);
     await s.decide({ ...decision, id: "pam-9", seq: 9 });

@@ -236,6 +236,12 @@ export class Starter extends Part {
   /** 계획 대상(손대는 행동)을 사람이 쓰는 중이면 첫 명령을 미룬다: 처음 미룰 때 「사람이 쓰는 중이라 기다려요」를 남기고 떠 있던 찾기·가까이 보기를 거둔다.
    *  미룬 적이 있으면 표시해 둔다(풀린 뒤 첫 명령을 폰 대화·승인 대기 동안 미룬다). 미룬 지 holdMs가 지나면 닫는다. 미루거나 닫았으면 true. */
   private userBusy(r: Run): boolean {
+    // 사용자 FSM 컵 치우기는 사람이 그 활동에서 넘어간 것(자리 떠남 · Timeout)을 FSM이 이미 판단했다: 앞서 컵을 쓴 사람이 아직 화면에 있어도 기다리지 않는다.
+    // 돌아와 앉거나 그 컵을 들면 실행 중 취소가 맡는다(12-03 기대 6절: 04는 떠나면 바로 명령)
+    if (r.decision.manualCup?.userFsm) {
+      r.usedAt = null;
+      return false;
+    }
     const cls = touchTarget(r.decision.action);
     const ids = cls ? planObjectsOf(r.plan.view, this.o.state.view(), cls, clearsAway(taskOf(r.decision.action), cls)).map((id) => r.alias.get(id) ?? id) : [];
     const blocked = (id:string|null) => this.core.use.busy({cls,id}) ||
