@@ -2,7 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { paint, TWIN } from "../src/lib/tokens";
-import { NightReflection, SPOTS } from "../src/dashboard/NightReflection";
+import { NightReflection, shapeOf, SPOTS } from "../src/dashboard/NightReflection";
 import { nightView, type SessionRecord } from "../src/dashboard/night-view";
 import session from "./fixtures/night-U1203a.json";
 
@@ -14,7 +14,9 @@ const PLAIN = paint(TWIN.roomEdge).color;
 const draw = (night: number) => render(<NightReflection view={nightView(record, night)!} />).container;
 const box = (c: HTMLElement, side: string) => c.querySelector<HTMLElement>(`[data-box="${side}"]`)!;
 const pathOf = (el: Element) => el.querySelector("path")!;
-const chips = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>("[data-chips]"), (c) => Array.from(c.querySelectorAll("[data-slot=status]"), (s) => s.textContent).join("|"));
+/** 전이 글: 상자(Status)는 「|」로, 상자 안 줄은 줄바꿈으로 잇는다. */
+const chips = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>("[data-chips]"), (c) => Array.from(c.querySelectorAll("[data-slot=status]"),
+  (s) => Array.from(s.querySelectorAll("[data-line]"), (l) => l.textContent).join("\n")).join("|"));
 
 describe("NightReflection", () => {
   it("시안 칸 비율: 1280×848 화면, 어제 · 오늘 FSM 칸 608×500, 기록 칸 1232×208", () => {
@@ -48,13 +50,43 @@ describe("NightReflection", () => {
       expect([p.getAttribute("stroke"), p.getAttribute("stroke-width"), p.hasAttribute("stroke-dasharray")])
         .toEqual(e.dataset.mark ? [MARK, "2.5", false] : [PLAIN, "1.5", false]);
     }
-    expect(chips(after)).toEqual(["자리 떠남(소파) / TV 끄기", "자리 떠남(의자) / Start_Timer", "앉음(의자) · 사람 나타남|/ Stop_Timer",
+    expect(chips(after)).toEqual(["자리 떠남(소파) / TV 끄기", "자리 떠남(의자) / Start_Timer", "앉음(의자) · 사람 나타남\n/ Stop_Timer",
       "Timeout / 컵 치우기", "컵을 싱크대에 넣음", "마시기 시작 · 컵을 듦"]);
     const marked = Array.from(after.querySelectorAll<HTMLElement>("[data-chips]")).filter((_, i) => edges[i]!.dataset.mark);
-    expect(marked.flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>("[data-slot=status]"), (s) => s.dataset.variant))).toEqual(["brand", "brand", "brand", "brand"]);
+    expect(marked.flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>("[data-slot=status]"), (s) => s.dataset.variant))).toEqual(["brand", "brand", "brand"]);
     const timer = after.querySelector<HTMLElement>("[data-timer]")!;
     expect([timer.dataset.state, timer.dataset.timer, pathOf(timer).getAttribute("stroke") === MARK]).toEqual(["음수 중", "타이머 16초", true]);
     expect(within(after.querySelector<HTMLElement>('[data-state-label="음수 중"]')!).getByText("타이머 16초")).toBeInTheDocument();
+  });
+
+  it("V2 → V3 오늘 그림: 시청 중 화살표(음수 중 → TV 시청 중)는 빨강 선과 빨강 글 「TV 켜짐 · 앉음(소파) / 치우기(컵)」로 더해지고 다른 전이 수는 그대로다", () => {
+    const watch = { on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" };
+    const versions = record.versions.map((v) => (v.version !== 3 ? v : { ...v, fsm: { states: v.fsm.states.map((x) => (x.id === "drinking ongoing" ? { ...x, next: [...x.next, watch] } : x)) } }));
+    const after = box(render(<NightReflection view={nightView({ ...record, versions }, 3)!} />).container, "after");
+    const edges = Array.from(after.querySelectorAll<HTMLElement>("[data-edge]"));
+    expect(edges).toHaveLength(7);
+    const rise = edges.at(-1)!;
+    expect([rise.dataset.kind, rise.dataset.mark, pathOf(rise).getAttribute("stroke") === MARK, pathOf(rise).getAttribute("stroke-width")]).toEqual(["rise", "new", true, "2.5"]);
+    const chip = after.querySelectorAll<HTMLElement>("[data-chips]")[6]!;
+    expect(Array.from(chip.querySelectorAll<HTMLElement>("[data-slot=status]"), (x) => [x.textContent, x.dataset.variant])).toEqual([["TV 켜짐 · 앉음(소파) / 치우기(컵)", "brand"]]);
+  });
+
+  it("두 줄 전이 글(앉음(의자) · 사람 나타남 / Stop_Timer)은 상자 하나에 두 줄이다(control 12-03: 상자 둘이면 따로 읽힌다)", () => {
+    const after = box(draw(3), "after");
+    const loop = after.querySelectorAll<HTMLElement>("[data-chips]")[2]!;
+    const boxes = loop.querySelectorAll<HTMLElement>("[data-slot=status]");
+    expect(boxes).toHaveLength(1);
+    expect(Array.from(boxes[0]!.querySelectorAll("[data-line]"), (l) => l.textContent)).toEqual(["앉음(의자) · 사람 나타남", "/ Stop_Timer"]);
+  });
+
+  it("시청 중 화살표 글은 자기 화살촉(TV 시청 중 왼쪽 아래) 바로 옆, TV 시청 중 원과 Start_Timer 글 사이에 놓인다(control 12-03: TV 끄기 화살표 밑이면 그 글로 읽힌다)", () => {
+    const [, ty] = SPOTS["TV 시청 중"]!;
+    const rise = shapeOf("rise", SPOTS["음수 중"]!, SPOTS["TV 시청 중"]!);
+    const loop = shapeOf("loopTop", SPOTS["음수 중"]!, SPOTS["음수 중"]!);
+    expect(rise.anchor).toBe("start");
+    expect(rise.at[0] - rise.end[0]).toBeLessThanOrEqual(10);
+    expect(rise.at[1]).toBeGreaterThan(ty + 40);
+    expect(rise.at[1]).toBeLessThan(loop.at[1]);
   });
 
   it("V2 → V3 어제 그림: 빠진 자리 떠남 / 컵 치우기는 빨간 점선", () => {

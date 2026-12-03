@@ -109,3 +109,27 @@ it("여러 활동: 한 Trigger로 두 활동이 행동과 함께 옮기면 이�
     ["move", "watching_tv done", "turn off tv"],
   ]);
 });
+
+it("02: LLM 상태 맞춤(align)으로 옮긴 판단 줄 입력은 맞추기 전 FSM이 마지막으로 받은 Trigger다(대기에서 무시된 앉음(소파) 뒤 LLM이 두 번 말한 TV 시청 중)", () => {
+  const sat = judgment({ observed_ms: T(9), trigger: "sat down(sofa)", evidence: { subject: "person", relation: "sitting_on", object: "sofa", change: "start" },
+    happened: [{ t: T(9), kind: "ignore", trigger: "sat down(sofa)", from: "idle" }], state: "idle" });
+  const quiet = judgment({ observed_ms: T(17), happened: [], state: "idle" });
+  const aligned = judgment({ observed_ms: T(18), happened: [{ t: T(18), kind: "align", trigger: "align", from: "idle", to: "watching_tv ongoing" }], state: "watching_tv ongoing" });
+  expect(rows([sat, quiet, aligned])).toEqual([
+    ["AGENT", "Trigger 인식", "사람1 앉아 있다 소파1 시작", "앉음(소파)"],
+    ["AGENT", "사용자 FSM 판단", "앉음(소파)", "TV 시청 중"],
+  ]);
+});
+
+it("속성 근거는 슬라이드 10 표기 「노드.속성 → 값」이다: 사람 사라짐 「사람1.장소 → 안 보임」, 사람 나타남 「사람1.장소 → 거실」(control 12-03)", () => {
+  expect(rows([
+    judgment({ observed_ms: T(1), trigger: "person disappeared", evidence: { class: "person", attribute: "place", to: "not_visible" },
+      happened: [{ t: T(1), kind: "ignore", trigger: "person disappeared", from: "idle" }], state: "idle" }),
+    judgment({ observed_ms: T(3), trigger: "person appeared", evidence: { class: "person", attribute: "place", from: "not_visible", to: "living_room" },
+      happened: [{ t: T(3), kind: "ignore", trigger: "person appeared", from: "idle" }], state: "idle" }),
+  ])).toEqual([
+    ["AGENT", "Trigger 인식", "사람1.장소 → 안 보임", "사람 사라짐"],
+    ["AGENT", "Trigger 인식", "사람1.장소 → 거실", "사람 나타남"],
+  ]);
+  expect(evidenceLine(evidenceText({ class: "cup_2", attribute: "contents", from: "has_contents", to: "empty" })!)).toBe("컵2.내용물 → 비어 있음");
+});

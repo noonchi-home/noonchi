@@ -131,7 +131,8 @@ it("카드는 줄 수만큼이다: 빈 줄 자리 없이 Trigger 띠가 마지�
   expect(few.length).toBeLessThan(SCENE_MAX);
 });
 it("줄은 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 = 값」 글)이고 장소는 줄 오른쪽 끝 작은 글, 바뀐 줄에 「바뀜」 표가 붙는다. 맨 아래는 「Trigger <이름>」 띠다", () => {
-  render(<SceneGraphCard rows={sceneGraphRows([answer(29972), answer(30005)])} trigger={DRINK} />);
+  const seen = answer(30005, [...answers04[30005]!.filter(r => r.relation !== "contents_unknown"), rel("cup_1 has_contents none living_room")]);
+  render(<SceneGraphCard rows={sceneGraphRows([answer(29972), seen])} trigger={DRINK} />);
   const card = screen.getByRole("region", { name: "장면 그래프" });
   const rows = [...card.querySelectorAll("[data-scene-row]")];
   // 칩(노드 · 관계 · 노드) 또는 속성 글, 바뀜 표, 장소 차례(대시보드 오른쪽 열 시안 2026-12-03). 속성 값은 관계 칩이 아니다(control 12-03)
@@ -141,7 +142,7 @@ it("줄은 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 =
     ["사람1", "관계:들고 있다", "컵1", "장소:거실"],
     ["사람1", "관계:입에 대고 있다", "컵1", "장소:거실"],
     ["병1", "관계:위에 있다", "식탁1", "장소:거실"],
-    ["속성:컵1.내용물 = 안 보임", "표:바뀜", "장소:거실"],
+    ["속성:컵1.내용물 = 있음", "표:바뀜", "장소:거실"],
   ]);
   expect(rows[4]!.querySelector("[data-graph-attribute]")!.closest("[data-slot=status]")).toBeNull();
   expect(rows.map(r => r.hasAttribute("data-changed"))).toEqual([false, false, false, false, true]);
@@ -234,7 +235,7 @@ it("Trigger 줄: 사용자 FSM에 마지막으로 들어간 Trigger와 그 근�
   // 바뀜이 없는 판단이 와도 앞 Trigger가 남는다
   expect(userFsmTrigger([...left, quietJudged(38772)])).toEqual(userFsmTrigger(left));
   const gone = [...left, quietJudged(38772), goneJudged(40773)];
-  expect(userFsmTrigger(gone)).toEqual({ trigger: "사람 사라짐", evidence: { kind: "attribute", what: "사람 장소", from: null, to: "안 보임" } });
+  expect(userFsmTrigger(gone)).toEqual({ trigger: "사람 사라짐", evidence: { kind: "attribute", what: "사람1.장소", from: null, to: "안 보임" } });
   // 가전·타이머 Trigger는 판단 AI가 고른 것이 아니라 근거가 없다
   const timeout = judged(50773, { happened: [{ t: t0 + 50773, kind: "action", trigger: "Timeout", action: "clear cup" }], state: "drinking done" });
   expect(userFsmTrigger([...gone, timeout])).toEqual({ trigger: "타이머 끝남", evidence: null });
@@ -350,6 +351,8 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(번�
     // 02 기록(resident-run-U1203a)에 저장된 글 그대로: 사람은 번호 없이, 소파는 영어 종류
     traceRow("t2", "Trigger 인식", "사람 앉아 있다 sofa 끝", "자리 떠남(소파)"),
     traceRow("t3", "Trigger 인식", "사람 장소 안 보임", "사람 사라짐"),
+    traceRow("t4", "Trigger 인식", "사람 장소 안 보임 → 거실", "사람 나타남"),
+    traceRow("t5", "Trigger 인식", "사람1.장소 → 주방", "사람 나타남"),
   ]} />);
   const table = screen.getByRole("table", { name: "Agent Trace" });
   // 머리줄 KIND · NAME · INPUT · OUTPUT
@@ -360,9 +363,11 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(번�
   // 관계 근거: [사람1][입에 대고 있다][컵1][시작] — 관계 칩은 강조 칩, 시작/끝은 brand 바탕 표
   expect(chips(lines[0]!)).toEqual([["사람1", "default"], ["입에 대고 있다", "brand"], ["컵1", "default"], ["시작", "delivery"]]);
   expect(chips(lines[1]!)).toEqual([["사람1", "default"], ["앉아 있다", "brand"], ["소파1", "default"], ["끝", "delivery"]]);
-  // 관계 근거가 아닌 줄(속성 근거)은 글 그대로다
+  // 속성 근거는 칩이 아니라 슬라이드 10 표기 글 「노드.속성 → 값」이다. 앞서 찍은 기록의 「사람 장소 안 보임(→ 거실)」도 같은 글(control 12-03)
   expect(input(lines[2]!).querySelector("[data-graph-chips]")).toBeNull();
-  expect(input(lines[2]!)).toHaveTextContent(/^사람 장소 안 보임$/);
+  expect(input(lines[2]!)).toHaveTextContent(/^사람1\.장소 → 안 보임$/);
+  expect(input(lines[3]!)).toHaveTextContent(/^사람1\.장소 → 거실$/);
+  expect(input(lines[4]!)).toHaveTextContent(/^사람1\.장소 → 주방$/);
 });
 
 it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 새 상태만이다(02 기록의 「FSM 이동」 두 줄도, 행동 글은 빠진다)", () => {
@@ -379,7 +384,8 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
     ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝"],
     ["TOOL", "끄기 실행", "TV", "명령 수신"],
   ]);
-  // 한 판단의 줄은 Trigger 줄 바로 뒤에 붙는다: 사이에 다른 줄이 있는 이동(LLM 상태 맞추기)은 그 Trigger 것이 아니라 INPUT 그대로다
+  // 한 판단의 줄은 Trigger 줄 바로 뒤에 붙는다: 사이에 다른 줄이 있는 이동(LLM 상태 맞추기)은 따로 한 줄이고,
+  // INPUT은 그 전 마지막 Trigger 이름이다(control 12-03 「맞춤 근거 Trigger」)
   expect(recentSessionTraceRows([
     traceRow("t0", "Trigger 인식", "사람1 입에 대고 있다 컵1 시작", "마시기 시작"),
     traceRow("m0", "사용자 FSM 판단", "대기", "음수 중"),
@@ -388,7 +394,7 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   ]).map(r => [r.name, r.input, r.output])).toEqual([
     ["Trigger 인식", "사람1 입에 대고 있다 컵1 시작", "마시기 시작"],
     ["사용자 FSM 판단", "마시기 시작", "음수 중"],
-    ["사용자 FSM 판단", "음수 중", "TV 시청 중"],
+    ["사용자 FSM 판단", "마시기 시작", "TV 시청 중"],
   ]);
   // 행동만 있던 옛 줄(FSM 이동 | 그때 상태 | 행동)은 상태가 그대로라 그때 상태를 낸다. 행동 글은 쓰지 않는다
   expect(recentSessionTraceRows([
@@ -398,4 +404,28 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
     ["Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"],
     ["사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"],
   ]);
+});
+
+it("장면 그래프는 본 것만 보인다: 값이 「안 보임」인 속성 줄(비전 상태·내용물)은 내지 않고, 장소를 모르면 장소 칸이 비어 있다(「모름」 글 없음, control 12-03)", () => {
+  // 02 첫 장면처럼: 전자레인지 비전 상태 안 보임 · 장소 모름
+  const now = answer(1, ["microwave_1 vision_unknown none unknown", "cup_1 contents_unknown none living_room", "tv_1 turned_on none living_room",
+    "person_1 sitting_on sofa unknown"].map(rel));
+  expect(cells(sceneGraphRows([now]))).toEqual([
+    ["TV1.비전 상태 = 켜짐", "거실", true],
+    ["사람1", "앉아 있다", "소파1", "", true],
+  ]);
+  render(<SceneGraphCard rows={sceneGraphRows([now])} trigger={null} />);
+  const card = screen.getByRole("region", { name: "장면 그래프" });
+  expect(card).not.toHaveTextContent("안 보임");
+  expect(card).not.toHaveTextContent("모름");
+});
+
+it("LLM 상태 맞춤으로 옮긴 판단 줄(바로 앞 Trigger 줄 없음)의 INPUT은 그 전 마지막 Trigger 이름이다(02 기록 「사용자 FSM 판단 | 대기 | TV 시청 중」 → 앉음(소파))", () => {
+  render(<SessionAgentTrace rows={[
+    traceRow("t1", "Trigger 인식", "사람 앉아 있다 sofa 시작", "앉음(소파)"),
+    traceRow("o1", "사용자 상태 변화", "사람", "사람 앉음", "OBSERVATION"),
+    traceRow("m1", "사용자 FSM 판단", "대기", "TV 시청 중"),
+  ]} />);
+  const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
+  expect([...lines.at(-1)!.querySelectorAll("td")].map(td => td.textContent)).toEqual(["AGENT", "사용자 FSM 판단", "앉음(소파)", "TV 시청 중"]);
 });

@@ -81,28 +81,34 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목�
   expect(shown).toEqual(drawn);
 });
 
-it("Agent Trace 열 너비는 시안 비율로 고정이다: 줄 글이 바뀌어도 열 너비 선언이 같다(control 12-03, 영상에서 칸이 흔들림)", () => {
-  // 시안 640px 표를 Chrome으로 그린 열 너비(px): KIND 69.53 · NAME 142.95 · INPUT 324.97 · OUTPUT 102.55
-  const sketchPx = { KIND: 69.53, NAME: 142.95, INPUT: 324.97, OUTPUT: 102.55 };
+const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
+  { kinds: Record<string, number>; padding: number; columns: Record<"KIND" | "NAME" | "INPUT" | "OUTPUT", { width: number; over: string[] }> };
+
+it("Agent Trace 열 너비는 고정이다: NAME·OUTPUT은 시안 비율, KIND는 가장 긴 KIND 낱말 + 칸 여백, INPUT은 남는 너비. 줄 글이 바뀌어도 열 선언이 같다(control 12-03, 영상에서 칸이 흔들림)", () => {
+  // 시안 640px 표를 Chrome으로 그린 열 너비(px): NAME 142.95 · OUTPUT 102.55
   expect(cssValue(".monitor-trace-table", "table-layout")).toBe("fixed");
-  for (const [name, px] of Object.entries(sketchPx))
+  for (const [name, px] of Object.entries({ NAME: 142.95, OUTPUT: 102.55 }))
     expect(parseFloat(cssValue(`.monitor-trace-table col[data-trace-col="${name}"]`, "width")!)).toBeCloseTo(px / 640 * 100, 1);
+  // KIND: 네 기록의 가장 긴 KIND 낱말(1920 폭에서 잰 너비, 굵게 포함) + 칸 안쪽 여백. 낱말이 칸 안에서 나뉘지 않는다
+  expect(cssValue('.monitor-trace-table col[data-trace-col="KIND"]', "width")).toBe(`${Math.ceil(Math.max(...Object.values(widths.kinds))) + widths.padding}px`);
+  expect(cssValue('.monitor-trace-table col[data-trace-col="INPUT"]', "width")).toBeUndefined();
   const row = (id: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
     name: "사용자 FSM 판단", input, output, started_ms: null, ended_ms: null, state: "done" });
   const cols = () => [...screen.getByRole("table", { name: "Agent Trace" }).querySelectorAll("colgroup > col")].map(c => c.getAttribute("data-trace-col") + "|" + c.getAttribute("style"));
   const view = render(<SessionAgentTrace rows={[row("a", "마시기 시작", "음수 중")]} />);
   const short = cols();
   expect(short).toEqual(["KIND|null", "NAME|null", "INPUT|null", "OUTPUT|null"]);
-  view.rerender(<SessionAgentTrace rows={[row("b", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기")]} />);
+  view.rerender(<SessionAgentTrace rows={[row("b", "자리 떠남(소파)", "TV 시청 끝")]} />);
   expect(cols()).toEqual(short);
 });
 
-it("Agent Trace 글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열만 줄을 바꾸고, 칸을 넘는 글을 숨기거나 줄이지 않는다(control 12-03)", () => {
-  const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
-    { columns: Record<"KIND" | "NAME" | "INPUT" | "OUTPUT", { width: number; over: string[] }> };
+it("Agent Trace 글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열만 줄을 바꾸고, KIND 낱말은 나뉘지 않으며, 칸을 넘는 글을 숨기거나 줄이지 않는다(control 12-03)", () => {
   const cell = { KIND: ".monitor-trace-table td:first-child:not([colspan])", NAME: ".monitor-trace-table td", INPUT: ".monitor-trace-table td", OUTPUT: ".monitor-trace-table td:nth-child(4)" };
   for (const [name, { over }] of Object.entries(widths.columns) as [keyof typeof cell, { over: string[] }][])
     if (over.length) expect([name, cssValue(cell[name], "white-space")]).toEqual([name, "normal"]);
+  expect([cssValue(cell.KIND, "white-space"), cssValue(cell.KIND, "word-break"), cssValue(cell.KIND, "overflow-wrap")]).toEqual(["nowrap", "keep-all", undefined]);
+  // 줄을 바꾸지 않는 열은 네 기록 글이 다 든다
+  for (const [name, { over }] of Object.entries(widths.columns)) if (name !== "OUTPUT") expect([name, over]).toEqual([name, []]);
   for (const selector of new Set(Object.values(cell))) {
     expect(cssValue(selector, "overflow")).toBeUndefined();
     expect(cssValue(selector, "text-overflow")).toBeUndefined();

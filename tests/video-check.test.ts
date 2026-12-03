@@ -11,6 +11,7 @@ import type { HistoryRow } from "../src/contract/history.js";
 import type { WorldEye, WorldObject, WorldView } from "../src/contract/world.js";
 import { dockId, isDockStep } from "../src/act/dock-step.js";
 import { doneId, isDoneStep } from "../src/act/done-step.js";
+import { isWaitStep, waitId } from "../src/act/wait-step.js";
 import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { HISTORY_KINDS as DB_KINDS } from "../src/brain/history/db.js";
@@ -743,6 +744,12 @@ describe("video-check", () => {
       expect(isDoneStep("done:plan:fsm-1:1")).toBe(true);
       expect(isDoneStep("plan:fsm-1:1")).toBe(false);
       expect(plannedClicks(cmd("done:plan:fsm-1:1", "컵을 다 치웠어요.", "done:plan:fsm-1"), rule({ doneAfterMs: 3000 }), 0)).toEqual([]);
+    });
+    it("사용자 FSM 대기 알림(wait:<번호>)에도 --done-after가 있어도 누르기를 예약하지 않는다", () => {
+      expect(waitId("userfsm-w1")).toBe("wait:userfsm-w1");
+      expect(isWaitStep("wait:userfsm-w1:1")).toBe(true);
+      expect(isWaitStep("plan:fsm-1:1")).toBe(false);
+      expect(plannedClicks(cmd("wait:userfsm-w1:1", "사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요", "wait:userfsm-w1"), rule({ doneAfterMs: 3000 }), 0)).toEqual([]);
     });
     it("단계 영상 없이 --approve나 --done-on만 주면 --done-after 기본은 0이다: :again 같은 다른 질문에는 예약이 없다", () => {
       for (const flags of [["--approve", "2"], ["--done-on", "8:그릇을 꺼내 주세요"]]) {

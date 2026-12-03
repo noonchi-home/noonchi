@@ -56,6 +56,16 @@ describe("nightView", () => {
     });
   });
 
+  // 시연 기준 8절(12-03 17:30): 밤 반성이 V3에 넣는 시청 중 화살표(src/brain/manual/reflection.ts WATCH_EDGE)를 오늘 그림에 빨강으로 더한다
+  it("V2 → V3: V3에 시청 중 화살표가 있으면 음수 중 → TV 시청 중을 새 전이(빨강)로, 슬라이드 10번 표기 글로 더한다. 나머지는 그대로다", () => {
+    const watch = { on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" };
+    const versions = record.versions.map((v) => (v.version !== 3 ? v : { ...v, fsm: { states: v.fsm.states.map((x) => (x.id === "drinking ongoing" ? { ...x, next: [...x.next, watch] } : x)) } }));
+    const view = nightView({ ...record, versions }, 3)!;
+    expect(view.after.edges.at(-1)).toEqual({ from: "음수 중", to: "TV 시청 중", kind: "rise", label: ["TV 켜짐 · 앉음(소파) / 치우기(컵)"], mark: "new" });
+    expect(view.after.edges.slice(0, -1)).toEqual(nightView(record, 3)!.after.edges);
+    expect(view.before).toEqual(nightView(record, 3)!.before);
+  });
+
   it("판본에 그 전이가 없으면 그리지 않는다(실제 FSM에서 읽음)", () => {
     const v1 = record.versions[0]!;
     const without = { ...record, versions: [{ ...v1, fsm: { states: v1.fsm.states.map((s) => ({ ...s, next: s.next.filter((e) => e.action !== "turn off tv") })) } }] };

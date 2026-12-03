@@ -43,6 +43,7 @@ export function startUserFsmAct(core: HomeCore): void {
       core.out.brain.push("/brain/tv_intent", { op: "offer", source: "manual_fsm", kind: "tv_off", id, rev: core.brainMirror?.rev() ?? 0,
         until_ms: until, target_id: target, goal_id: null });
     },
+    notice: (id, text) => core.tracker?.fsmNotice(id, text),
   });
 }
 

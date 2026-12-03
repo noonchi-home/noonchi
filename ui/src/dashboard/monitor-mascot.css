@@ -59,11 +59,11 @@
 }
 .monitor-agent-trace > div { flex: none; overflow: visible; }
 .monitor-trace-table { table-layout: fixed; border-collapse: collapse; text-align: left; font-size: var(--text-label); line-height: var(--text-label--line-height); }
-/* 열 너비는 확정 시안 비율로 고정이다(시안 640px 표의 렌더 너비 69.5 · 143.0 · 325.0 · 102.5px, control 12-03): 줄 글이 바뀌어도 칸이 흔들리지 않는다.
-   글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열(KIND·OUTPUT, ui/tests/fixtures/trace-widths-1920.json)만 줄을 바꾼다 */
-.monitor-trace-table col[data-trace-col="KIND"] { width: 10.86%; }
+/* 열 너비는 고정이다: 줄 글이 바뀌어도 칸이 흔들리지 않는다(control 12-03). NAME·OUTPUT은 확정 시안 비율(시안 640px 표의 렌더 너비 143.0 · 102.5px),
+   KIND는 가장 긴 KIND 낱말(1920 폭 「EXECUTION」 74.2px) + 칸 안쪽 여백 20px이라 낱말이 나뉘지 않는다. INPUT은 남는 너비다.
+   글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열(OUTPUT, ui/tests/fixtures/trace-widths-1920.json)만 줄을 바꾼다 */
+.monitor-trace-table col[data-trace-col="KIND"] { width: 95px; }
 .monitor-trace-table col[data-trace-col="NAME"] { width: 22.34%; }
-.monitor-trace-table col[data-trace-col="INPUT"] { width: 50.78%; }
 .monitor-trace-table col[data-trace-col="OUTPUT"] { width: 16.02%; }
 .monitor-trace-table thead { height: 1px; }
 .monitor-trace-table tr { border: 0; }
@@ -72,7 +72,7 @@
 .monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); white-space: nowrap; }
 .monitor-trace-table td:nth-child(4) { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .monitor-trace-table .monitor-graph-chips { flex-wrap: nowrap; }
-.monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); white-space: normal; overflow-wrap: anywhere; }
+.monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); white-space: nowrap; word-break: keep-all; }
 .monitor-trace-table tr[aria-current="true"] td { font-weight: 700; }
 
 /* 장면 그래프 카드는 줄 수만큼의 높이다: Trigger 띠는 마지막 관계 줄 바로 아래(확정 시안). 열이 모자라면 줄어들고 SceneGraphCard가 줄을 뺀다

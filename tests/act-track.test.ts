@@ -476,6 +476,22 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     expect(stop.phone.some((m) => m.type === "command" && m.id.startsWith("done:"))).toBe(false);
   });
 
+  // 시연 기준 8절(12-03 17:30 사용자 결정): 사용자 FSM이 타이머를 켜면 폰 명령 줄에 대기 알림 한 줄(완료 문장과 같은 자리)
+  it("사용자 FSM 대기 알림은 다음 타이머에 명령 id wait:<번호>로 답 단추 없이 소리와 함께 띄우고, DONE_NOTICE_MS 뒤 지운다", () => {
+    const { t, clock, last, phone } = setup();
+    t.fsmNotice("userfsm-w1", "사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요");
+    t.tick();
+    expect(last()).toEqual({ type: "command", id: "wait:userfsm-w1", step: "wait:userfsm-w1:1", text: "사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요",
+      vision: null, choices: [], target: null, speak: true });
+    const sent = phone.length;
+    clock.t += DONE_NOTICE_MS - 1;
+    t.tick();
+    expect(phone).toHaveLength(sent);
+    clock.t += 1;
+    t.tick();
+    expect(last()).toEqual({ type: "command_clear", id: "wait:userfsm-w1" });
+  });
+
   it("집기는 사람이 물건을 들고 있어도(holding_object) 된 것으로 본다", async () => {
     let w = world([cup("present")]);
     const { t, decide, last } = setup({ w: () => w });

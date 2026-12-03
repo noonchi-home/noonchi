@@ -14,8 +14,9 @@ const DONE = " done";
 /** 지시문 말: ko 한국어, en 영어(2026-12-02 사용자 결정: 두 판을 같은 기록으로 견줘 나은 쪽을 남긴다). */
 export type Lang = "ko" | "en";
 
-/** 화살표 하나: 신호들(이 중 하나만 와도 탄다) / 행동(없으면 비움) → 갈 상태. */
-export interface Edge { on: string[]; action?: string; to: string }
+/** 화살표 하나: 신호들(이 중 하나만 와도 탄다) [조건] / 행동(없으면 비움) → 갈 상태.
+ *  when(조건): 이 Trigger들이 모두 지금 성립할 때만 탄다(가전은 그 가전의 마지막 신호, 자리는 그 가구의 마지막 앉음 · 떠남, run.ts). */
+export interface Edge { on: string[]; when?: string[]; action?: string; to: string }
 /** 상태 하나: 이름(「~ ongoing」·「~ done」), 「~ ongoing」이면 타이머 초, 나가는 화살표들. */
 export interface State { id: string; timerSec?: number; next: Edge[] }
 export interface UserFsm { states: State[] }

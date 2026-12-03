@@ -27,6 +27,8 @@ export const USER_FSM_TRIGGER_TEXT: Readonly<Record<string, string>> = {
 const CHANGE_TEXT = { start: "시작", end: "끝" } as const;
 
 /** 「drinking ongoing」 → 「음수 중」, 「idle」 → 「대기」. 표에 없는 상태는 받은 이름 그대로. */
+/** 행동의 슬라이드 10번 표기 「행동(대상)」(plans/2026-12-03-one-symbol-system.md): 밤 자기반성 화면의 시청 중 파악 화살표 글(control 12-03). */
+export const USER_FSM_ACTION_NOTATION: Readonly<Record<string, string>> = { "clear cup": "치우기(컵)" };
 export function userStateText(state: string): string {
   return Object.hasOwn(USER_FSM_STATE_TEXT, state) ? USER_FSM_STATE_TEXT[state]! : state;
 }
@@ -75,13 +77,13 @@ export function evidenceText(e: Record<string, string> | undefined): TriggerEvid
   if (!e) return null;
   if (e.subject && e.relation && e.object && (e.change === "start" || e.change === "end"))
     return { kind: "relation", what: [nodeWord(e.subject), graphRelationWord(e.relation), nodeWord(e.object)].join(" "), change: CHANGE_TEXT[e.change] };
-  if (e.class && e.attribute && e.to) return { kind: "attribute", what: `${word(e.class)} ${word(e.attribute)}`, from: e.from ? word(e.from) : null, to: word(e.to) };
+  if (e.class && e.attribute && e.to) return { kind: "attribute", what: `${nodeWord(e.class)}.${word(e.attribute)}`, from: e.from ? word(e.from) : null, to: word(e.to) };
   return null;
 }
 
-/** 근거 한 줄 글(장면 그래프 카드 Trigger 줄과 같은 꼴): 「사람 입에 대고 있다 컵 시작」, 「사람 장소 안 보임」, 「컵 장소 식탁 위 → 싱크대 안」. */
+/** 근거 한 줄 글: 관계는 「사람1 입에 대고 있다 컵1 시작」, 속성은 슬라이드 10 표기 「노드.속성 → 값」(「사람1.장소 → 안 보임」, 「사람1.장소 → 거실」, control 12-03). */
 export function evidenceLine(e: TriggerEvidence): string {
-  return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} ${e.from !== null ? e.from + " → " : ""}${e.to}`;
+  return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} → ${e.to}`;
 }
 
 /** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts).
@@ -90,8 +92,24 @@ export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "사용자
 /** 미리 계획 줄: 서버가 쓰는 「목표 준비」 줄(src/record/trace.ts LABELS.goal) 가운데 계획이 준비된 줄을 사용자 FSM 흐름 대시보드는
  *  시안 글 「계획 준비 | 컵 치우기 | 준비됨」으로 낸다(대시보드 오른쪽 열 시안 2026-12-03). 사용자 FSM의 미리 계획은 컵 치우기 하나다(src/brain/userfsm/exec.ts). */
 export const USER_FSM_PLAN_ROW = { goal: "목표 준비", prepared: "미리 만든 계획 준비됨", name: "계획 준비", task: "컵 치우기", ready: "준비됨" } as const;
+/** 실행 중 취소 Trigger(사용자 FSM이 낸 컵 치우기 실행 중 이 Trigger가 오면 남은 단계를 취소한다, src/brain/userfsm/exec.ts). 이름은 src/brain/keyword/triggers.ts TRIGGER_DEFS. */
+export const USER_FSM_CANCEL_TRIGGERS = { "sat down(chair)": "sat_down", "picked up cup": "picked_up" } as const;
+/** 취소 줄: 서버가 쓰는 「활동 종료 | 활동 취소」 줄(src/record/trace.ts)을 사용자 FSM 흐름 대시보드는 「명령 취소 | 원인 Trigger 근거 | 남은 단계 취소」로 낸다(control 12-03). */
+export const USER_FSM_CANCEL_ROW = { activity: "활동 종료", cancelled: "활동 취소", name: "명령 취소", output: "남은 단계 취소" } as const;
 /** 앞서 찍은 기록(세션 Agent Trace 판)에 남은 옛 줄 이름 → 지금 이름. 대시보드가 다시 볼 때 바꿔 보인다. */
 export const USER_FSM_TRACE_OLD: Readonly<Record<string, string>> = { "FSM 이동": USER_FSM_TRACE_ROWS.move };
+
+/** 앞서 찍은 기록의 속성 근거 글(「사람 장소 안 보임」, 「사람 장소 안 보임 → 거실」)을 지금 꼴 「사람1.장소 → 거실」로 바꾼다. 그 꼴이 아니면 null. */
+export function storedAttributeLine(line: string): string | null {
+  for (const label of Object.values(ATTRIBUTES).map((a) => a.label as string).sort((a, b) => b.length - a.length)) {
+    const [node, rest, ...more] = line.split(` ${label} `);
+    if (!node || rest === undefined || more.length) continue;
+    if (!/^[a-z][a-z0-9_]*$/.test(node) && !NODE_NAMES.has(node.replace(/\d+$/, ""))) continue;
+    const value = rest.split(" → ").at(-1);
+    return value ? `${storedNodeWord(node)}.${label} → ${value}` : null;
+  }
+  return null;
+}
 
 /** 관계 근거 한 줄(evidenceLine 꼴 「주어 관계 대상 시작|끝」)을 노드 칩 · 관계 칩 · 노드 칩 · 시작/끝으로 다시 나눈다(Agent Trace INPUT 칩).
  *  관계 근거 줄이 아니면(속성 바뀜·가전 신호·타이머) null. 앞서 찍은 기록의 줄도 같은 꼴이라 읽고, 노드 낱말은 장면 그래프 칩 글로 낸다(storedNodeWord). */

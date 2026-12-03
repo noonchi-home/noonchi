@@ -11,7 +11,7 @@ import { MonitorMascot } from "./MonitorMascot";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
 import { filmClock, lastWhere } from "./manual-timeline";
-import { userFsmDecision, userFsmState, userFsmTrigger } from "./user-fsm";
+import { cancelCauses, cancelledRun, userFsmDecision, userFsmState, userFsmTrigger } from "./user-fsm";
 import { sceneGraphRows } from "./scene-graph";
 import { SceneGraphCard } from "./SceneGraphCard";
 import { clipObservation, runningDecision } from "./monitor-view";
@@ -109,14 +109,16 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
   const activity = userFsmState(session.through);
   const trigger = userFsmTrigger(session.through);
   // 현재 판단 카드는 사용자 FSM 행동과 그 실행 기록을 따른다. 사용자 FSM 판단이 없는 옛 기록만 옛 학습 판단을 보인다
-  const fsmDecision = userFsmDecision(session.through, entries, tvResult?.power === "off");
+  const traceRows = session.live ? liveTrace : session.traceRows;
+  const causes = cancelCauses(session.through);
+  const fsmDecision = userFsmDecision(session.through, entries, tvResult?.power === "off", traceRows.flatMap(row => cancelledRun(row, causes) ?? []));
   const robotState = robot ? WORDS.system.robot[robot] : null;
   // 오른쪽 열 차례: 상태 카드 → 장면 그래프 → Agent Trace → 현재 판단(+마스코트). Node Bus 카드는 없다(대시보드 오른쪽 열 시안 2026-12-03)
   return <div data-system-state className="flex h-full flex-col gap-4 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
-    <SessionAgentTrace rows={session.live ? liveTrace : session.traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} />
+    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} />
     <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
       lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}

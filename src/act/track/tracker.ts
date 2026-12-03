@@ -47,7 +47,7 @@ import type { PlanView, XZ } from "../../contract/plan.js";
 import type { WorldView } from "../../contract/world.js";
 import type { FloorPlan, PlaceNames } from "../../layout/index.js";
 import type { PlanHub } from "../hub.js";
-import { EXEC_TEXT } from "../labels.js";
+import { EXEC_TEXT, FSM_CANCEL_TEXT } from "../labels.js";
 import type { Stall } from "../robot/steps.js";
 import { HUMAN_KINDS, type AgentPlan, type ApprovalBook, type PlanAhead, type PlanResult, type ToolResult } from "../../agent/index.js";
 import type { PlaneSurface } from "../../world/index.js";
@@ -64,6 +64,7 @@ import { ManualPlan } from "../robot/manual-plan.js";
 import { UseWatch } from "../../manage/index.js";
 import { GoalWatch, type GoalPorts } from "../../goal/index.js";
 import { noticeTick } from "../robot/phone-line.js";
+import { waitId } from "../wait-step.js";
 import { stationDirectives, visitPhoneBusy } from "../robot/directive.js";
 import type { DirectiveResult, ManagerDirective } from "../../contract/machines.js";
 export { DONE_NOTICE_MS } from "../robot/phone-line.js";
@@ -350,7 +351,7 @@ export class ExecutionTracker {
    *  (plans/2026-12-03-demo-expectations.md 5·6절). 미리 만든 계획도 버린다. */
   cancelFsmCup(cause: "sat_down" | "picked_up"): void {
     const core = this.core;
-    const reason = cause === "sat_down" ? EXEC_TEXT.fsmSatDown : EXEC_TEXT.inHandStop;
+    const reason = FSM_CANCEL_TEXT[cause];
     const matches = (decision: DecisionRecord) => !!decision.manualCup?.userFsm;
     const open = core.open();
     if (open && matches(open.decision)) {
@@ -363,6 +364,12 @@ export class ExecutionTracker {
       core.manualPlan.drop();
       core.start.dropPlanning(reason);
     }
+  }
+
+  /** 사용자 FSM이 타이머를 켠 때의 대기 알림(src/brain/userfsm/exec.ts WAIT_TEXT): 완료 문장과 같은 명령 줄 자리(phone-line.ts noticeTick)에
+   *  명령 id wait:<번호>로 답 단추 없이 띄우고 DONE_NOTICE_MS 뒤 지운다. */
+  fsmNotice(id: string, text: string): void {
+    this.core.notice = { id: waitId(id), text, since: this.core.clock.now(), sent: false };
   }
 
   /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 FSM 판단과 같다). */
