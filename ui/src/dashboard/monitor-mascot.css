@@ -51,19 +51,25 @@
 
 /* Agent Trace 카드는 열의 남는 높이를 받는다(확정 시안, control 12-03: 장면 그래프는 줄 수만큼, 현재 판단은 맨 아래).
    최소 높이 = 위 강조선 + 위 여백 + 제목 한 줄 + 사이 + 표 머리 한 줄 + TRACE_ROWS × 칩 줄 높이(칸 글은 한 줄, 접지 않는다).
-   열 너비는 시안과 같은 자동 배치(내용대로)다. 줄은 위에 붙어 원래 줄 높이다. 넘치면 SessionAgentTrace가 오래된 줄부터 뺀다 */
+   줄은 위에 붙어 원래 줄 높이다. 넘치면 SessionAgentTrace가 오래된 줄부터 뺀다 */
 .monitor-agent-trace {
   flex: 1 1 0;
   min-height: calc(var(--ppt-accent-rule) + 14px + var(--text-title-sm--line-height) + 10px + var(--text-label--line-height) + 12px + var(--trace-rows) * (var(--text-label--line-height) + 20px + 3 * var(--ppt-table-rule)));
   overflow: hidden;
 }
 .monitor-agent-trace > div { flex: none; overflow: visible; }
-.monitor-trace-table { border-collapse: collapse; text-align: left; font-size: var(--text-label); line-height: var(--text-label--line-height); }
+.monitor-trace-table { table-layout: fixed; border-collapse: collapse; text-align: left; font-size: var(--text-label); line-height: var(--text-label--line-height); }
+/* 열 너비는 확정 시안 비율로 고정이다(시안 640px 표의 렌더 너비 69.5 · 143.0 · 325.0 · 102.5px, control 12-03): 줄 글이 바뀌어도 칸이 흔들리지 않는다.
+   칸보다 긴 글은 칸 안에서 잘린다 */
+.monitor-trace-table col[data-trace-col="KIND"] { width: 10.86%; }
+.monitor-trace-table col[data-trace-col="NAME"] { width: 22.34%; }
+.monitor-trace-table col[data-trace-col="INPUT"] { width: 50.78%; }
+.monitor-trace-table col[data-trace-col="OUTPUT"] { width: 16.02%; }
 .monitor-trace-table thead { height: 1px; }
 .monitor-trace-table tr { border: 0; }
 .monitor-trace-table :is(th, td) { padding: 6px 10px; vertical-align: middle; }
 .monitor-trace-table th { background: var(--brand); color: var(--on-brand); font-weight: 700; white-space: nowrap; }
-.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); white-space: nowrap; }
+.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .monitor-trace-table .monitor-graph-chips { flex-wrap: nowrap; }
 .monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); white-space: nowrap; }
 .monitor-trace-table tr[aria-current="true"] td { font-weight: 700; }

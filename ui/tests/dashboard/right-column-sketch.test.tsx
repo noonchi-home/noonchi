@@ -80,3 +80,19 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목�
   expect(drawn).toHaveLength(3);
   expect(shown).toEqual(drawn);
 });
+
+it("Agent Trace 열 너비는 시안 비율로 고정이다: 줄 글이 바뀌어도 열 너비 선언이 같다(control 12-03, 영상에서 칸이 흔들림)", () => {
+  // 시안 640px 표를 Chrome으로 그린 열 너비(px): KIND 69.53 · NAME 142.95 · INPUT 324.97 · OUTPUT 102.55
+  const sketchPx = { KIND: 69.53, NAME: 142.95, INPUT: 324.97, OUTPUT: 102.55 };
+  expect(cssValue(".monitor-trace-table", "table-layout")).toBe("fixed");
+  for (const [name, px] of Object.entries(sketchPx))
+    expect(parseFloat(cssValue(`.monitor-trace-table col[data-trace-col="${name}"]`, "width")!)).toBeCloseTo(px / 640 * 100, 1);
+  const row = (id: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
+    name: "사용자 FSM 판단", input, output, started_ms: null, ended_ms: null, state: "done" });
+  const cols = () => [...screen.getByRole("table", { name: "Agent Trace" }).querySelectorAll("colgroup > col")].map(c => c.getAttribute("data-trace-col") + "|" + c.getAttribute("style"));
+  const view = render(<SessionAgentTrace rows={[row("a", "마시기 시작", "음수 중")]} />);
+  const short = cols();
+  expect(short).toEqual(["KIND|null", "NAME|null", "INPUT|null", "OUTPUT|null"]);
+  view.rerender(<SessionAgentTrace rows={[row("b", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기")]} />);
+  expect(cols()).toEqual(short);
+});
