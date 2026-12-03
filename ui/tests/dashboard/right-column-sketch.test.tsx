@@ -96,3 +96,15 @@ it("Agent Trace 열 너비는 시안 비율로 고정이다: 줄 글이 바뀌�
   view.rerender(<SessionAgentTrace rows={[row("b", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기")]} />);
   expect(cols()).toEqual(short);
 });
+
+it("Agent Trace 글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열만 줄을 바꾸고, 칸을 넘는 글을 숨기거나 줄이지 않는다(control 12-03)", () => {
+  const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
+    { columns: Record<"KIND" | "NAME" | "INPUT" | "OUTPUT", { width: number; over: string[] }> };
+  const cell = { KIND: ".monitor-trace-table td:first-child:not([colspan])", NAME: ".monitor-trace-table td", INPUT: ".monitor-trace-table td", OUTPUT: ".monitor-trace-table td:nth-child(4)" };
+  for (const [name, { over }] of Object.entries(widths.columns) as [keyof typeof cell, { over: string[] }][])
+    if (over.length) expect([name, cssValue(cell[name], "white-space")]).toEqual([name, "normal"]);
+  for (const selector of new Set(Object.values(cell))) {
+    expect(cssValue(selector, "overflow")).toBeUndefined();
+    expect(cssValue(selector, "text-overflow")).toBeUndefined();
+  }
+});

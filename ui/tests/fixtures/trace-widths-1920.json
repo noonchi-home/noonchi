@@ -1,0 +1,33 @@
+{
+  "made": "2026-12-03: 네 기록(resident-run-U1203a 02-7·04-12·08-4·09-3)의 모든 trace 줄을 SessionAgentTrace로 그려 1920 폭(오른쪽 열 711px, 표 668.3px) 대시보드 CSS로 Chrome에서 잰 값(줄바꿈 없이). over는 칸보다 긴 글",
+  "table": 668.3,
+  "columns": {
+    "KIND": {
+      "width": 72.6,
+      "over": [
+        "EXECUTION",
+        "GUARDRAIL"
+      ]
+    },
+    "NAME": {
+      "width": 149.3,
+      "over": []
+    },
+    "INPUT": {
+      "width": 339.4,
+      "over": []
+    },
+    "OUTPUT": {
+      "width": 107.1,
+      "over": [
+        "자리 떠남(소파)",
+        "자리 떠남(의자)",
+        "컵을 내려놓음",
+        "같은 컵 · 아무도 안 듦 · 통과",
+        "컵을 싱크대에 넣음",
+        "타이머 시작 · 16초",
+        "냉장고 앞에 섬"
+      ]
+    }
+  }
+}
