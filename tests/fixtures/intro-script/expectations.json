@@ -1,0 +1,413 @@
+{
+  "source": "바탕화면 「NOONCHI 시연 소개 영상 초안.md」 v8 (12-03): 쓸 영상 표 「보이는 것」, 4~6절 「화면」 · 「자막」 칸. quotes는 그 칸 글 그대로, 각 word는 그 안의 글이다. 폰 명령 차례(commands)는 control 12-03 사용자 「폰 명령이 제대로 뜨는지도 검사에 넣어야 할 듯」 덧붙임과 대본 만드는 차례 「타이머를 켤 때 폰 명령 「잠시 대기」」. 08 두 판은 기록의 타이머 길이(timerSec)로 가른다.",
+  "toleranceSec": 3,
+  "videos": [
+    {
+      "id": "04",
+      "video": "대시보드 04(2배)",
+      "take": 4,
+      "quotes": [
+        "마시기 시작 → 음수 중"
+      ],
+      "steps": [
+        {
+          "word": "마시기 시작",
+          "trigger": "drinking started"
+        },
+        {
+          "word": "음수 중",
+          "state": "drinking ongoing"
+        }
+      ]
+    },
+    {
+      "id": "08-타이머 안 복귀",
+      "video": "대시보드 08 타이머 안 복귀판(2배)",
+      "take": 8,
+      "timerSec": 30,
+      "quotes": [
+        "08 기록을 타이머 30초로 돌린 판: 자리 떠남 → 타이머 · 폰 명령 「잠시 대기」 → 45.6초 사람 나타남 → 타이머 멈춤 → 앉아서 다시 마심",
+        "대시보드 08 타이머 안 복귀판: Vision에 폰 명령 「잠시 대기」 → 사용자가 실제로 다시 돌아옴 → 타이머 멈춤 → 이어서 사람이 마심",
+        "다시 돌아올 수 있으니 잠시 대기 → 타이머 멈춤"
+      ],
+      "steps": [
+        {
+          "word": "자리 떠남",
+          "trigger": "left seat(chair)"
+        },
+        [
+          {
+            "word": "타이머",
+            "timer": "start"
+          },
+          {
+            "word": "잠시 대기",
+            "phone": {
+              "has": "잠시 대기"
+            }
+          }
+        ],
+        {
+          "word": "사람 나타남",
+          "trigger": "person appeared"
+        },
+        {
+          "word": "타이머 멈춤",
+          "timer": "stop"
+        },
+        {
+          "word": "다시 마심",
+          "trigger": "drinking started"
+        }
+      ],
+      "none": [
+        {
+          "word": "컵 치우기 없음",
+          "action": "clear cup"
+        },
+        {
+          "word": "컵 치우기 폰 명령 없음",
+          "phone": {
+            "plan": true
+          }
+        }
+      ],
+      "commands": [
+        {
+          "has": "잠시 대기"
+        }
+      ]
+    },
+    {
+      "id": "08-타이머 뒤 복귀",
+      "video": "대시보드 08 타이머 뒤 복귀판(2배)",
+      "take": 8,
+      "quotes": [
+        "08 기록 그대로(타이머 16초): 타이머 끝 → 컵 치우기 출발 → 돌아와 앉음 → 실행 취소 → 대기",
+        "대시보드 08 타이머 뒤 복귀판: Twin(클로이드 출발) → 사용자가 돌아옴",
+        "장면 그래프(앉음(의자)) → 현재 판단(취소) → Vision(폰 안내 문구)",
+        "앉음(의자) → 실행 취소"
+      ],
+      "steps": [
+        {
+          "word": "타이머 끝",
+          "trigger": "Timeout"
+        },
+        {
+          "word": "컵 치우기",
+          "action": "clear cup"
+        },
+        {
+          "word": "출발",
+          "phone": {
+            "kind": "go"
+          }
+        },
+        {
+          "word": "앉음(의자)",
+          "trigger": "sat down(chair)"
+        },
+        {
+          "word": "실행 취소",
+          "cancel": "sat_down"
+        },
+        {
+          "word": "대기",
+          "robot": [
+            "idle",
+            "standby"
+          ]
+        }
+      ],
+      "none": [
+        {
+          "word": "병을 들어도 취소 없음",
+          "cancel": "picked_up"
+        }
+      ],
+      "timerSec": 16,
+      "commands": [
+        {
+          "has": "잠시 대기"
+        },
+        {
+          "text": "식탁으로 이동해 주세요"
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "video": "대시보드 09(2배)",
+      "take": 9,
+      "quotes": [
+        "타이머 도는 중 TV 켜짐 · 소파에서 시청을 파악 → 타이머 멈춤 → 바로 컵 치우기 → 방으로 가면 TV 끄기",
+        "장면 그래프(마시기 시작) → 상태 카드(음수 중) → Agent Trace(계획 준비됨)",
+        "마시기 시작 → 음수 중 · 계획 준비됨",
+        "자리 떠남(의자) → 타이머",
+        "TV 켜짐 · 앉음(소파) → 시청 중 → 타이머 멈춤 · 컵 치우기",
+        "이동 → 집기 → 이동 → 놓기",
+        "치우고 거실 대기자리 이동",
+        "자리 떠남(소파) → TV 끄기(허브 리모컨 신호)"
+      ],
+      "steps": [
+        {
+          "word": "마시기 시작",
+          "trigger": "drinking started",
+          "at": [
+            0,
+            22
+          ]
+        },
+        [
+          {
+            "word": "음수 중",
+            "state": "drinking ongoing",
+            "at": [
+              0,
+              22
+            ]
+          },
+          {
+            "word": "계획 준비됨",
+            "trace": "목표 준비",
+            "has": "계획 준비됨",
+            "at": [
+              0,
+              22
+            ]
+          }
+        ],
+        {
+          "word": "자리 떠남(의자)",
+          "trigger": "left seat(chair)",
+          "at": [
+            27,
+            37
+          ]
+        },
+        [
+          {
+            "word": "타이머",
+            "timer": "start",
+            "at": [
+              27,
+              37
+            ]
+          },
+          {
+            "word": "타이머",
+            "phone": {
+              "has": "잠시 대기"
+            },
+            "at": [
+              27,
+              37
+            ]
+          }
+        ],
+        [
+          {
+            "word": "TV 켜짐",
+            "trigger": "tv on",
+            "at": [
+              38,
+              38
+            ]
+          },
+          {
+            "word": "앉음(소파)",
+            "trigger": "sat down(sofa)",
+            "at": [
+              38,
+              38
+            ]
+          }
+        ],
+        {
+          "word": "시청 중",
+          "state": "watching_tv ongoing",
+          "at": [
+            38,
+            38
+          ]
+        },
+        [
+          {
+            "word": "타이머 멈춤",
+            "timer": "stop",
+            "at": [
+              38,
+              38
+            ]
+          },
+          {
+            "word": "컵 치우기",
+            "action": "clear cup",
+            "by": [
+              "tv on",
+              "sat down(sofa)"
+            ],
+            "at": [
+              38,
+              38
+            ]
+          }
+        ],
+        {
+          "word": "이동",
+          "phone": {
+            "kind": "go"
+          },
+          "at": [
+            48,
+            79
+          ]
+        },
+        {
+          "word": "집기",
+          "phone": {
+            "kind": "pick"
+          },
+          "at": [
+            48,
+            79
+          ]
+        },
+        {
+          "word": "이동",
+          "phone": {
+            "kind": "go"
+          },
+          "at": [
+            48,
+            79
+          ]
+        },
+        {
+          "word": "놓기",
+          "phone": {
+            "kind": "place"
+          },
+          "at": [
+            48,
+            79
+          ]
+        },
+        [
+          {
+            "word": "거실 대기자리 이동",
+            "robot": [
+              "return_room",
+              "standby"
+            ],
+            "at": [
+              80,
+              99
+            ]
+          },
+          {
+            "word": "거실 대기자리 이동",
+            "phone": {
+              "text": "거실 대기 자리로 가서 소파를 비춰 주세요"
+            },
+            "at": [
+              80,
+              99
+            ]
+          }
+        ],
+        {
+          "word": "자리 떠남(소파)",
+          "trigger": "left seat(sofa)",
+          "at": [
+            99,
+            112
+          ]
+        },
+        {
+          "word": "TV 끄기",
+          "action": "turn off tv",
+          "at": [
+            99,
+            112
+          ]
+        }
+      ],
+      "none": [
+        {
+          "word": "Timeout 치우기 없음",
+          "action": "clear cup",
+          "by": [
+            "Timeout"
+          ]
+        }
+      ],
+      "commands": [
+        {
+          "has": "잠시 대기"
+        },
+        {
+          "kind": "go"
+        },
+        {
+          "kind": "pick"
+        },
+        {
+          "kind": "go"
+        },
+        {
+          "kind": "place"
+        },
+        {
+          "text": "거실 대기 자리로 가서 소파를 비춰 주세요"
+        }
+      ]
+    },
+    {
+      "id": "V3",
+      "video": "자기반성 영상 V3",
+      "night": 3,
+      "quotes": [
+        "자기반성 영상: 「자리 떠남 → 타이머」, 「다시 앉음 → 타이머 멈춤」, 「시간이 다 되면 → 컵 치우기」가 붙는 순간",
+        "TV 켜짐 · 앉음(소파) → 시청 중 → 타이머 멈춤 · 컵 치우기"
+      ],
+      "steps": [
+        {
+          "word": "자리 떠남 → 타이머",
+          "edge": {
+            "from": "drinking ongoing",
+            "on": "left seat(chair)",
+            "action": "Start_Timer"
+          }
+        },
+        {
+          "word": "다시 앉음 → 타이머 멈춤",
+          "edge": {
+            "from": "drinking ongoing",
+            "on": "sat down(chair)",
+            "action": "Stop_Timer"
+          }
+        },
+        {
+          "word": "시간이 다 되면 → 컵 치우기",
+          "edge": {
+            "from": "drinking ongoing",
+            "on": "Timeout",
+            "action": "clear cup"
+          }
+        },
+        {
+          "word": "TV 켜짐 · 앉음(소파) → 시청 중",
+          "edge": {
+            "from": "drinking ongoing",
+            "when": [
+              "tv on",
+              "sat down(sofa)"
+            ],
+            "to": "watching_tv ongoing"
+          }
+        }
+      ]
+    }
+  ]
+}
