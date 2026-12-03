@@ -86,9 +86,16 @@ export class UserFsmRunner {
     return out;
   }
 
-  /** 시각만 지남(카메라 결과 없이, 타이머 끝 알람): t까지 끝난 타이머의 Timeout을 처리한다. 가전 트리거는 카메라 시각을 기다린다. */
+  /** 시각만 지남(카메라 결과 없이, 타이머 끝 알람): t까지 온 가전 트리거를 시각 순서로 처리하고 t까지 끝난 타이머의 Timeout을 처리한다.
+   *  t 뒤 가전 트리거는 카메라 시각을 기다린다(실제 U1203t 09-1: 40.6초 TV 켜짐을 두고 41.6초 Timeout이 먼저 컵을 치웠다). */
   clock(t: number): Happened[] {
     const out: Happened[] = [];
+    const due = this.waiting.filter((w) => w.t <= t).sort((a, b) => a.t - b.t);
+    this.waiting = this.waiting.filter((w) => w.t > t);
+    for (const w of due) {
+      this.timeout(w.t, out);
+      this.handle(w, out);
+    }
     this.timeout(t, out);
     return out;
   }
