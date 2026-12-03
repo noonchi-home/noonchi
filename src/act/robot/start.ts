@@ -13,6 +13,7 @@ import { isoWithOffset } from "../../shared/time.js";
 import type { SpeechRequest } from "../track/tracker.js";
 import { Part, clsOf, type Job, type Run } from "../track/core.js";
 import { goalOf } from "../track/attempt.js";
+import { GOAL_DEFAULTS } from "../../goal/index.js";
 
 /** 계획 전 검사가 막은 까닭 가운데 분명한 것(더 봐도 바뀌지 않음): 이미 치움·확인된 내용물 반대·행동 목록 밖.
  *  대상이 안 보임(no_target)은 확정 전 컵일 수 있는 모름이라 넣지 않는다(판단이 그 화살표를 기다려 컵이 확정되면 다시 켠다). */
@@ -213,7 +214,11 @@ export class Starter extends Part {
       const manual = core.manualPlan.take(d, job.abort.signal, plan);
       // 사람이 떠난 목표와 같은 행동이면 미리 만든 계획을 이 판단으로 다시 검사해 쓴다(계획 모드를 다시 부르지 않는다, goal.ts take)
       const ready = manual ? null : core.goal.take(d, job.abort.signal, plan);
-      if (manual) this.o.trace?.link({ decision_id: d.id, attempt: attempt.key }, { goal_id: manual.prepared });
+      if (manual) {
+        this.o.trace?.link({ decision_id: d.id, attempt: attempt.key }, { goal_id: manual.prepared });
+        // 미리 세운 목표처럼 판단 직전부터 본 컵이면 다시 본 것으로 친다: 사람이 떠난 뒤 카메라가 다른 곳을 비춰 컵 사진이 늦게 와도 닫지 않는다(05)
+        job.seenSince = d.atMs - GOAL_DEFAULTS.leaveSeenMs;
+      }
       if (ready) {
         job.prepared = { goal: ready.goal, seenSince: ready.seenSince, leftAt: ready.leftAt, meal: ready.meal };
         this.o.trace?.link({ decision_id: d.id, attempt: attempt.key }, { goal_id: ready.goal });
@@ -430,7 +435,7 @@ export class Starter extends Part {
       looks: 0, lookAt: Number.NEGATIVE_INFINITY, stepEnd: null, gapAt: job.at, phoneWait: false, phone: false,
       hold: null, top: null, window: null, heldIds: new Set(), busyAt: null, usedAt: null,
       // 미리 만든 계획은 쓰는 중이라 미룬 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다(사람 요청이 먼저)
-      useHeld: !!job.prepared, goal: job.prepared?.goal ?? null, seenSince: job.prepared?.seenSince ?? null, leftAt: job.prepared?.leftAt ?? null, verify: null, meal: job.prepared?.meal,
+      useHeld: !!job.prepared, goal: job.prepared?.goal ?? null, seenSince: job.prepared?.seenSince ?? job.seenSince ?? null, leftAt: job.prepared?.leftAt ?? null, verify: null, meal: job.prepared?.meal,
       // 계획 전 찾기에서 찾은 뒤 만든 계획이면 찾기로 붙잡았던 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다
       find: null, findHeld: core.foundFor === d.id,
     };
