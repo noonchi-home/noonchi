@@ -38,7 +38,21 @@ const worldOf = (objects: WorldObject[]): WorldView => ({
   objects, fixtures: [], person: { visible: false, count: 0, holding: [], facts: {} }, household_photo: null,
 }) as unknown as WorldView;
 
-function rig(start = "drinking done", objects: { now: WorldObject[] } = { now: [cup()] }) {
+/** 실제 U1203t V2(03 밤 LLM이 만든 꼴): 음수 끝에도 자리 떠남(의자) / 컵 치우기 화살표가 있다. */
+const V2_LOOP: UserFsm = { states: [
+  { id: "drinking ongoing", next: [
+    { on: [HOLD, DRINK, "put down cup", "drinking stopped"], to: "drinking ongoing" },
+    { on: [LEAVE], action: "clear cup", to: "drinking done" },
+    { on: [SINK], to: "drinking done" },
+  ] },
+  { id: "drinking done", next: [
+    { on: [SIT, HOLD, DRINK], to: "drinking ongoing" },
+    { on: [LEAVE], action: "clear cup", to: "drinking done" },
+    { on: [SINK], to: "drinking done" },
+  ] },
+] };
+
+function rig(start = "drinking done", objects: { now: WorldObject[] } = { now: [cup()] }, fsm: UserFsm = V3) {
   const submitted: DecisionRecord[] = [];
   const prepared: [DecisionRecord, string][] = [];
   const cancels: FsmCancel[] = [];
@@ -46,11 +60,11 @@ function rig(start = "drinking done", objects: { now: WorldObject[] } = { now: [
   const notices: [string, string][] = [];
   let t = 10_000;
   const act = new UserFsmAct({
-    view: () => worldOf(objects.now), now: () => t, fsm: () => V3, version: () => 3,
+    view: () => worldOf(objects.now), now: () => t, fsm: () => fsm, version: () => 3,
     submit: (d) => submitted.push(d), prepare: (d, s) => prepared.push([d, s]), cancel: (c) => cancels.push(c), tvOff: (id) => offs.push(id),
     notice: (id, text) => notices.push([id, text]),
   });
-  const runner = new UserFsmRunner(V3);
+  const runner = new UserFsmRunner(fsm);
   runner.state = start;
   /** 카메라 결과 하나를 runner에 넣고 그 판단을 실행 쪽에 낸다(node.ts가 내는 /userfsm/happened 몸과 같은 꼴). */
   const judge = (at: number, trigger: string, said?: string, evidence?: Record<string, string>): FsmJudgment => {
@@ -212,6 +226,31 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(r.prepared).toHaveLength(1);
     r.act.onWorld();
     r.judge(40_700, "none");
+    expect(r.prepared).toHaveLength(1);
+  });
+
+  it("04(U1203t V2): 컵 치우기 화살표로 들어간 음수 끝에 컵 치우기 화살표가 또 있어도, 방금 낸 컵 치우기는 음수 중에서 미리 만든 계획(같은 회차)을 쓰고 새 미리 계획은 만들지 않는다", () => {
+    const r = rig("drinking done", { now: [cup()] }, V2_LOOP);
+    r.judge(10_000, DRINK);
+    expect(r.prepared).toHaveLength(1);
+    r.judge(38_000, LEAVE);
+    expect(r.runner.state).toBe("drinking done");
+    expect(r.submitted).toHaveLength(1);
+    expect(r.submitted[0]!.manualCup?.episode).toBe(r.prepared[0]![0].manualCup?.episode);
+    expect(r.prepared).toHaveLength(1);
+  });
+
+  it("04(U1203t V2): 떠날 때 컵이 손에 있어 기다리던 컵 치우기는 음수 끝에 들어가도 남고, 컵이 식탁에 놓이면 미리 만든 계획의 회차로 낸다", () => {
+    const objects = { now: [cup()] };
+    const r = rig("drinking done", objects, V2_LOOP);
+    r.judge(10_000, DRINK);
+    objects.now = [inHand()];
+    r.judge(38_000, LEAVE);
+    expect(r.submitted).toHaveLength(0);
+    objects.now = [cup()];
+    r.act.onWorld();
+    expect(r.submitted).toHaveLength(1);
+    expect(r.submitted[0]!.manualCup?.episode).toBe(r.prepared[0]![0].manualCup?.episode);
     expect(r.prepared).toHaveLength(1);
   });
 
