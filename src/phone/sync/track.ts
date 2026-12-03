@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import type { CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackReplay, CameraTrackStart, CameraTrackVideo } from "../../contract/camera-track.js";
+import type { CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackReplay, CameraTrackStart, CameraTrackVideo, CameraTrackWalk } from "../../contract/camera-track.js";
 import type { EyePose } from "../../contract/events.js";
 import { segmentStart } from "../../shared/track-segment.js";
 
@@ -85,6 +85,15 @@ export function cameraTrackReplay(dir: string, sha: string): CameraTrackReplay {
   const parsed = ReplaySchema.safeParse(take);
   if (!parsed.success) throw new CameraTrackError(`placements.json 「${take.title}」 재생 설정(track · walks)이 틀렸습니다`);
   return { use: parsed.data.track, walks: parsed.data.walks.map((w) => ({ ...w })) };
+}
+
+/** 영상 시각 걷기(촬영 칸 track video)로 찍은 녹화면 그 걷기(없으면 빈 목록), 아니면 null. 설정이 틀려도 null(실시간 도착 규칙으로 간다).
+ *  녹화 모드 대기 자리 도착(src/server/home/recorded-walk.ts)이 쓴다: 카메라 자리를 영상 시각 걷기로 흉내 내는 것은 입력 쪽 갈래다. */
+export function recordedWalks(dir: string, sha: string): CameraTrackWalk[] | null {
+  let replay: CameraTrackReplay;
+  try { replay = cameraTrackReplay(dir, sha); } catch { return null; }
+  // 영상 모드: 자세 흉내
+  return replay.use === "video" ? replay.walks : null;
 }
 
 /** ms 차례를 지키며 점 하나를 더한다. 같은 ms면 새 점으로 바꾼다. */
