@@ -287,11 +287,12 @@ export class HomeTrace extends TraceJournal {
       return { ...(input ? { input } : {}), output: triggerText(t) };
     }
     if (event === "fsm_move" && target?.fsm) {
-      const task = target.action && Object.hasOwn(ACTION_TASKS, target.action) ? ACTION_TASKS[target.action as keyof typeof ACTION_TASKS] : target.action;
+      // 사용자 FSM 판단 줄 OUTPUT은 새 상태만(확정 시안 「음수 중」): 행동은 계획 준비·TOOL 줄과 현재 판단 카드가 보인다.
+      // 행동만 낸 판단은 상태가 그대로라 그 상태다. 타이머 시작·멈춤은 그 글이다
       const output = target.fsm === "timer_start" ? (target.timerSec !== undefined ? USER_FSM_TRACE_TEXT.timerStart(target.timerSec) : USER_FSM_TRACE_TEXT.timer)
         : target.fsm === "timer_stop" ? USER_FSM_TRACE_TEXT.timerStop
-        : target.fsm === "action" ? task
-        : [target.personState ? userStateText(target.personState) : undefined, task].filter(Boolean).join(" · ") || undefined;
+        : target.fsm === "action" ? (target.personFrom ? userStateText(target.personFrom) : undefined)
+        : target.personState ? userStateText(target.personState) : undefined;
       const input = target.trigger ? triggerText(target.trigger) : target.personFrom ? userStateText(target.personFrom) : undefined;
       return { ...(input ? { input } : {}), ...(output ? { output } : {}) };
     }

@@ -365,7 +365,7 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(번�
   expect(input(lines[2]!)).toHaveTextContent(/^사람 장소 안 보임$/);
 });
 
-it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 다음 상태 · 행동이다(02 기록의 「FSM 이동」 두 줄도)", () => {
+it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 새 상태만이다(02 기록의 「FSM 이동」 두 줄도, 행동 글은 빠진다)", () => {
   // 02 기록(resident-run-U1203a, 32.3초) 그대로: Trigger 인식 → FSM 이동(TV 시청 중 → TV 끄기) → FSM 이동(TV 시청 중 → TV 시청 끝) → 끄기 실행
   render(<SessionAgentTrace rows={[
     traceRow("t", "Trigger 인식", "사람 앉아 있다 sofa 끝", "자리 떠남(소파)"),
@@ -376,7 +376,7 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
   expect(lines.map(r => [...r.querySelectorAll("td")].map(td => td.textContent))).toEqual([
     ["AGENT", "Trigger 인식", "사람1앉아 있다소파1끝", "자리 떠남(소파)"],
-    ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기"],
+    ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝"],
     ["TOOL", "끄기 실행", "TV", "명령 수신"],
   ]);
   // 한 판단의 줄은 Trigger 줄 바로 뒤에 붙는다: 사이에 다른 줄이 있는 이동(LLM 상태 맞추기)은 그 Trigger 것이 아니라 INPUT 그대로다
@@ -389,5 +389,13 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
     ["Trigger 인식", "사람1 입에 대고 있다 컵1 시작", "마시기 시작"],
     ["사용자 FSM 판단", "마시기 시작", "음수 중"],
     ["사용자 FSM 판단", "음수 중", "TV 시청 중"],
+  ]);
+  // 행동만 있던 옛 줄(FSM 이동 | 그때 상태 | 행동)은 상태가 그대로라 그때 상태를 낸다. 행동 글은 쓰지 않는다
+  expect(recentSessionTraceRows([
+    traceRow("t1", "Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"),
+    traceRow("k", "FSM 이동", "TV 시청 중", "TV 끄기"),
+  ]).map(r => [r.name, r.input, r.output])).toEqual([
+    ["Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"],
+    ["사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"],
   ]);
 });

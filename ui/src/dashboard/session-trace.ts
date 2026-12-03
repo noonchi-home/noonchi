@@ -41,27 +41,32 @@ const RUN_KINDS: ReadonlySet<TraceRow["kind"]> = new Set(["EXECUTION", "TOOL", "
 
 const TASK_TEXT: ReadonlySet<string> = new Set(Object.values(ACTION_TASKS));
 /** 사용자 FSM 판단 줄은 Trigger 하나에 한 줄이다:
- *  INPUT은 바로 앞 Trigger 인식 줄의 Trigger 이름, OUTPUT은 다음 상태(타이머) 뒤에 행동(「TV 시청 끝 · TV 끄기」).
+ *  INPUT은 바로 앞 Trigger 인식 줄의 Trigger 이름, OUTPUT은 새 상태(타이머)만이다(행동은 계획 준비·TOOL 줄과 현재 판단 카드가 보인다).
+ *  앞서 찍은 기록의 행동 글(「컵 치우기」)은 빼고, 행동만 있던 줄은 그때 상태(옛 INPUT)를 낸다.
  *  한 판단의 줄은 Trigger 인식 줄 바로 뒤에 붙어 기록된다: 사이에 다른 줄이 있으면 다른 판단이다(앞에 Trigger 줄이 없는 LLM 상태 맞추기는 INPUT 그대로).
  *  앞서 찍은 기록(이름 FSM 이동, INPUT 그때 상태, 행동 줄이 이동 줄과 따로)도 같게 보인다. */
 function decisionRows(rows: readonly TraceRow[]): TraceRow[] {
   const out: TraceRow[] = [];
   let trigger: TraceRow | undefined;
   let decision = -1;
+  let kept: string[] = [];
+  const reset = () => { decision = -1; kept = []; };
   for (const row of rows) {
     // 미리 만든 계획이 준비된 목표 준비 줄 → 시안 「계획 준비 | 컵 치우기 | 준비됨」(그 밖의 목표 준비 줄은 사용자 FSM 흐름에서 거른다)
     if (row.name === USER_FSM_PLAN_ROW.goal && row.output === USER_FSM_PLAN_ROW.prepared) {
-      trigger = undefined; decision = -1;
+      trigger = undefined; reset();
       out.push({ ...row, name: USER_FSM_PLAN_ROW.name, input: USER_FSM_PLAN_ROW.task, output: USER_FSM_PLAN_ROW.ready });
       continue;
     }
-    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; decision = -1; out.push(row); continue; }
-    if (!FSM_ROWS.has(row.name)) { trigger = undefined; decision = -1; out.push(row); continue; }
-    const named = { ...row, name: USER_FSM_TRACE_ROWS.move };
+    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; reset(); out.push(row); continue; }
+    if (!FSM_ROWS.has(row.name)) { trigger = undefined; reset(); out.push(row); continue; }
+    const states = row.output.split(" · ").filter(o => o && !TASK_TEXT.has(o));
+    // 행동만 있던 옛 줄(이름 FSM 이동, INPUT 그때 상태)은 상태가 그대로다: 그 판단에 다른 상태가 없을 때만 그 상태를 낸다
+    const old = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) && !states.length ? row.input : "";
+    const named = { ...row, name: USER_FSM_TRACE_ROWS.move, output: states.length ? states.join(" · ") : old || row.output };
     if (!trigger) { out.push(named); continue; }
-    const outputs = [...(decision >= 0 ? out[decision]!.output.split(" · ") : []), ...row.output.split(" · ")];
-    const output = [...outputs.filter(o => !TASK_TEXT.has(o)), ...outputs.filter(o => TASK_TEXT.has(o))].join(" · ");
-    const merged = { ...named, input: trigger.output, output };
+    kept = [...kept, ...states.filter(o => !kept.includes(o))];
+    const merged = { ...named, input: trigger.output, output: kept.length ? kept.join(" · ") : named.output };
     if (decision >= 0) out[decision] = merged;
     else { decision = out.length; out.push(merged); }
   }
