@@ -56,8 +56,11 @@ const first = (cups: WorldObject[]) => [...cups].sort((a, b) => touched(b) - tou
 const cupOnSurface = (world: WorldView) =>
   first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && !!o.surface && o.facts.place?.value === "on_table"));
 /** 미리 계획의 컵: 놓였던 면이 있는 컵(마시는 중이면 사람 손에 있다). 지금 면이 없으면 마지막으로 놓였던 면(known)을 쓴다. 싱크대 안은 뺀다. */
-const cupOfSurface = (world: WorldView, known: ReadonlyMap<string, string>) =>
+const cupOfSurface = (world: WorldView, known: ReadonlyMap<string, PlacedSurface>) =>
   first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && (!!o.surface || known.has(o.id)) && o.facts.place?.value !== "in_sink"));
+
+/** 컵이 마지막으로 놓였던 면(id · 이름). */
+export interface PlacedSurface { surface: string; label: string | null }
 
 export class UserFsmAct {
   /** 마지막으로 본 상태. */
@@ -73,8 +76,8 @@ export class UserFsmAct {
   /** 미리 계획의 컵(기다리던 컵 치우기를 그 컵을 들면 내지 않는다). */
   private planned: string | null = null;
   /** 컵마다 마지막으로 놓였던 면. 녹화 모드는 컵을 들면 면이 지워진다(실제 U1203u 04-1: 31.1초 마시기 시작으로 음수 중에 들어갈 때 컵이 입에 있어
-   *  미리 계획이 식탁에 다시 놓인 37.6초 뒤 40.2초에야 시작해 첫 명령이 45.6초였다). */
-  private readonly surfaces = new Map<string, string>();
+   *  미리 계획이 식탁에 다시 놓인 37.6초 뒤 40.2초에야 시작해 첫 명령이 45.6초였다). 미리 계획 입력도 이 면에 컵을 둔다(placedSurface). */
+  private readonly surfaces = new Map<string, PlacedSurface>();
   private readonly done = new Set<string>();
 
   constructor(private readonly p: UserFsmActPorts) {}
@@ -145,7 +148,7 @@ export class UserFsmAct {
     }
     const world = this.p.view();
     const cup = cupOfSurface(world, this.surfaces);
-    const surface = cup ? cup.surface ?? this.surfaces.get(cup.id) : undefined;
+    const surface = cup ? cup.surface ?? this.surfaces.get(cup.id)?.surface : undefined;
     if (!cup || !surface) return;
     this.unprepared = null;
     this.planned = cup.id;
@@ -154,7 +157,12 @@ export class UserFsmAct {
 
   /** 면 위에 놓인 컵의 그 면을 기억한다. */
   private remember(): void {
-    for (const o of this.p.view().objects) if (o.cls === "cup" && o.surface && o.status !== "gone") this.surfaces.set(o.id, o.surface);
+    for (const o of this.p.view().objects) if (o.cls === "cup" && o.surface && o.status !== "gone") this.surfaces.set(o.id, { surface: o.surface, label: o.surface_label ?? null });
+  }
+
+  /** 그 컵이 마지막으로 놓였던 면. 모르면 null. */
+  placedSurface(id: string): PlacedSurface | null {
+    return this.surfaces.get(id) ?? null;
   }
 
   /** state: 그때 상태. */
