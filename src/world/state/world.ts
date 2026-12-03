@@ -264,7 +264,9 @@ export class WorldState {
     const old=this.picturedTable;
     if(old && at <= old.at)return;
     // The camera holder looked elsewhere: a photo of the same stream whose answer does not show that cup keeps its table (control rule, 05 kitchen photos).
-    if(old && old.stream===stream && !(scene.objects ?? []).some(o=>ids.get(o.id)===old.cup))return;
+    // A bound cup that is gone or no longer kept has left the table: its binding no longer holds (07: the mug came back on the table as another cup id).
+    const bound=old ? this.core.objects.get(old.cup) : undefined;
+    if(old && old.stream===stream && bound && bound.status!=="gone" && !(scene.objects ?? []).some(o=>ids.get(o.id)===old.cup))return;
     this.picturedTable=null;
     const oldCup=old && this.core.objects.get(old.cup);
     if(old && oldCup && oldCup.position === null && oldCup.surface === old.surface) {
