@@ -30,8 +30,9 @@ export interface Rule {
 }
 
 export const isDoing = (id: string) => id.endsWith(DOING) && id.length > DOING.length;
-const isDone = (id: string) => id.endsWith(DONE) && id.length > DONE.length;
-const activityOf = (id: string) => headWithin(id, id.length - DOING.length);
+export const isDone = (id: string) => id.endsWith(DONE) && id.length > DONE.length;
+/** 활동 이름: 「~ ongoing」·「~ done」이면 앞부분, 그 밖(idle·undone)은 이름 그대로(2026-12-03 여러 활동 명세). */
+export const activityOf = (id: string) => isDoing(id) ? headWithin(id, id.length - DOING.length) : isDone(id) ? headWithin(id, id.length - DONE.length) : id;
 const edges = (fsm: UserFsm) => fsm.states.flatMap((s) => s.next.map((e, i) => ({ s, e, where: `${s.id}[${i}]` })));
 /** 말마다 다른 문장. */
 const say = (lang: Lang, ko: string, en: string) => (lang === "en" ? en : ko);
@@ -104,6 +105,14 @@ export const RULES: readonly Rule[] = [
     check: (fsm) => edges(fsm)
       .filter(({ e }) => !fsm.states.some((t) => t.id === e.to))
       .map(({ e, where }) => `화살표 ${where}: 가는 상태 ${e.to}가 FSM에 없다`),
+  },
+  {
+    prompt: (_, lang) => say(lang,
+      `「<활동>${DONE}」으로 가는 화살표는 같은 활동의 상태에서만 나간다(예: watching_tv${DOING} → watching_tv${DONE}은 되고, drinking${DOING} → watching_tv${DONE}은 안 된다). 다른 활동의 「<활동>${DOING}」으로 가는 화살표는 어느 상태에서 나가도 된다.`,
+      `An arrow to "<activity>${DONE}" leaves only from a state of the same activity (watching_tv${DOING} → watching_tv${DONE} is fine; drinking${DOING} → watching_tv${DONE} is not). An arrow to another activity's "<activity>${DOING}" may leave from any state.`),
+    check: (fsm) => edges(fsm)
+      .filter(({ s, e }) => isDone(e.to) && activityOf(e.to) !== activityOf(s.id))
+      .map(({ e, where }) => `화살표 ${where}: 「${e.to}」로 가는 화살표는 같은 활동의 상태에서만 나간다`),
   },
 ];
 
