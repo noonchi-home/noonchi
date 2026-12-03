@@ -124,7 +124,7 @@ it("Agent Trace는 사용자 상태·컵 상태·판단 대상 줄만 남긴 뒤
   expect(ids([watchEnd], [])).toEqual(["watch-end"]);
 });
 
-it("사용자 FSM 판단 줄이 있으면 Agent Trace는 Trigger 인식·FSM 이동·실행 단계(실행·도구·실행 전 검사) 줄만 보인다", () => {
+it("사용자 FSM 줄이 있으면 Agent Trace는 Trigger 인식·사용자 FSM 판단·실행 단계(실행·도구·실행 전 검사) 줄만 보인다", () => {
   const ids = (rows: readonly TraceRow[]) => recentSessionTraceRows(rows, ["cup_1"]).map(r => r.id);
   const agent = (id: string, name: string): TraceRow => ({ ...row(id, undefined, "AGENT"), name });
   const fsm = [agent("trigger", USER_FSM_TRACE_ROWS.trigger), agent("fsm", USER_FSM_TRACE_ROWS.move)];
@@ -135,6 +135,8 @@ it("사용자 FSM 판단 줄이 있으면 Agent Trace는 Trigger 인식·FSM 이
   expect(ids([...fsm, ...others])).toEqual(["trigger", "fsm"]);
   expect(ids([...fsm, ...others, ...run])).toEqual(["move", "tool", "guard"]);
   expect(ids([fsm[0]!, ...others, run[0]!, fsm[1]!])).toEqual(["trigger", "move", "fsm"]);
+  // 앞서 찍은 기록의 옛 줄 이름(FSM 이동)도 사용자 FSM 줄이다
+  expect(ids([fsm[0]!, agent("old", "FSM 이동"), ...others])).toEqual(["trigger", "old"]);
   // 사용자 FSM 줄이 없는 옛 기록은 예전처럼 거른다
   expect(ids(others)).toEqual(["person-in", "fsm", "wait"]);
 });

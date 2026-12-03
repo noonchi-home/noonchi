@@ -11,6 +11,7 @@ export { placeName, type PlaceNames } from "./names.js";
 export { detectRooms, resolveRoom } from "./rooms.js";
 export { walkingMap, type WalkingMap } from "./walk-guide.js";
 export { moveStop, walkWay, type WalkWay } from "./walk-grid.js";
+export { walkPath, walkPoints, walkSnap } from "./walk-snap.js";
 export { roomAt, floorPlanFrom, roomNamedAt } from "./route.js";
 export { loadScene, withFootprints } from "./scene.js";
 export { validateStations, standbyFor, zoneAt, locateZone, LOOK_HEIGHT_M } from "./stations.js";

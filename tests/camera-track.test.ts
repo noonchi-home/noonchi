@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { EyePose } from "../src/contract/events.js";
-import { CameraTrackRecorder } from "../src/phone/sync/track.js";
+import { CameraTrackError, CameraTrackRecorder } from "../src/phone/sync/track.js";
 
 const SHA = "ab".repeat(32);
 const dirs: string[] = [];
@@ -131,6 +131,41 @@ describe("폰 보정 기록", () => {
       { sha: SHA, title: "04 남은 컵 정리", start: { position: [10.77, 2.59], yaw_deg: 118 }, points: 2 },
       { sha: tv, title: "티비꺼줌", start: null, points: 0 },
     ]);
+  });
+
+  it("재생 설정: placements.json 촬영 칸의 track · walks(원본 파일 이름으로 짝), 없으면 pose · 빈 걷기", () => {
+    const dir = tempDir();
+    const tv = "cd".repeat(32), cup = "ef".repeat(32);
+    writeFileSync(join(dir, "sources.json"), JSON.stringify([
+      { source: "시나리오 2_(물컵)/물컵치우기(기다림x).MOV", ref: SHA },
+      { source: "시나리오 2_(물컵)/치우기기다리기.MOV", ref: tv },
+      { source: "시나리오 1_(티비)/티비꺼줌.MOV", ref: cup },
+    ]));
+    const walks = [{ fromMs: 45800, toMs: 52300, to: "table" }, { fromMs: 79200, toMs: 94200, to: "standby", room: "living" }];
+    writeFileSync(join(dir, "placements.json"), JSON.stringify({ home: "mokryeon_180b", takes: {
+      "take-04": { title: "04", source: "물컵치우기(기다림x).MOV", position: [10.77, 2.59], yawDeg: 118, track: "video", walks },
+      "take-08": { title: "08", source: "치우기기다리기.MOV", position: [10.84, 2.54], yawDeg: 116, track: "yaw" },
+    } }));
+    const { recorder } = rig(dir);
+    expect(recorder.replay(SHA)).toEqual({ use: "video", walks });
+    expect(recorder.replay(tv)).toEqual({ use: "yaw", walks: [] });
+    expect(recorder.replay(cup)).toEqual({ use: "pose", walks: [] });
+    expect(recorder.replay("12".repeat(32))).toEqual({ use: "pose", walks: [] });
+  });
+
+  it("재생 설정이 틀리면(모르는 track, 거꾸로 · 겹친 걷기, 방 없는 대기 자리) 그 영상은 CameraTrackError", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "sources.json"), JSON.stringify([{ source: "a/물컵치우기(기다림x).MOV", ref: SHA }]));
+    const { recorder } = rig(dir);
+    for (const bad of [
+      { track: "both" },
+      { track: "video", walks: [{ fromMs: 5000, toMs: 4000, to: "table" }] },
+      { track: "video", walks: [{ fromMs: 1000, toMs: 5000, to: "table" }, { fromMs: 4000, toMs: 6000, to: "sink" }] },
+      { track: "video", walks: [{ fromMs: 1000, toMs: 2000, to: "standby" }] },
+    ]) {
+      writeFileSync(join(dir, "placements.json"), JSON.stringify({ takes: { t: { title: "04", source: "물컵치우기(기다림x).MOV", position: [1, 1], yawDeg: 0, ...bad } } }));
+      expect(() => recorder.replay(SHA), JSON.stringify(bad)).toThrow(CameraTrackError);
+    }
   });
 
   it("영상 목록: macOS에서 온 sources.json의 NFD 한글 이름도 placements.json의 NFC 이름과 짝짓는다", () => {

@@ -2,8 +2,11 @@
 // 길이 있으면 자동 걷기(cloid-walk.ts)보다 먼저 쓴다: 점 사이 자리·숙임·높이는 선형, 방향은 짧은 쪽으로 돈다.
 // 이동 단계(식탁·싱크대로 가기) 동안 남은 길(route: 지금 길 자세 → 앞자리)과 이동 길 전체(leg: 단계 시작 때 길 자세 → 앞자리)는
 // 자동 걷기처럼 격자 길이다. 길이 없으면 자동 걷기 그대로.
-import type { CameraTrack } from "../../../src/contract/camera-track.ts";
-import { cloidAt, type CloidAt, type CloidMove, type CloidPose, type CloidWay } from "./cloid-walk";
+// 영상별 재생 설정(replay, placements.json track): pose는 위 그대로, yaw는 자리를 명령대로 걷기 길(cloidAt)로, video는 영상 시각 걷기(cloidTimed)로 정하고
+// 방향만 길에서 쓴다(숙임 · 높이는 걷기 값). 길이 없거나 그 시각의 20초 칸(보정 화면 칸)에 기록 점이 없으면 방향도 걷기 길.
+import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
+import { segmentHasPoints } from "../../../src/shared/track-segment.ts";
+import { cloidAt, cloidTimed, type CloidAt, type CloidMove, type CloidPose, type CloidWay } from "./cloid-walk";
 
 type XZ = [number, number];
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
@@ -33,23 +36,31 @@ export function trackPose(track: CameraTrack, ms: number): CloidPose | null {
 
 const gap = (a: XZ, b: XZ) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-/** 그 시각 클로이드. moving: 자세가 바뀌는 중(영상 내보내기가 매 프레임 찍는다). 길도 시작 자리도 없으면 null. */
-export function cloidNow({ start, moves, way, track, ms }: {
+const POSE: CameraTrackReplay = { use: "pose", walks: [] };
+
+/** 그 시각 클로이드. moving: 자세가 바뀌는 중(영상 내보내기가 매 프레임 찍는다). 길도 시작 자리도 없으면 null.
+ *  walkEye: yaw · video 설정에서 방향까지 걷기 길인 자세(트윈 맞춤 자리용: 폰 방향이 흔들려도 보기가 흔들리지 않는다). 시작 자리나 걷기 길이 없으면 pose처럼 쓴다. */
+export function cloidNow({ start, moves, way, track, ms, replay = POSE }: {
   start: { position: XZ; yaw_deg: number } | null; moves: readonly CloidMove[]; way: CloidWay | null; track: CameraTrack | null; ms: number;
-}): (CloidAt & { moving: boolean }) | null {
+  replay?: CameraTrackReplay;
+}): (CloidAt & { moving: boolean; walkEye?: CloidPose }) | null {
   const eye = track ? trackPose(track, ms) : null;
+  const turning = !!track && !!eye && ms >= track.points[0]!.ms && ms <= track.points[track.points.length - 1]!.ms;
+  if (replay.use !== "pose" && start && way) {
+    const at = replay.use === "video" ? cloidTimed(start, replay.walks, way, ms) : cloidAt(start, moves, way, ms);
+    const yaw = eye && segmentHasPoints(track!.points, ms) ? eye.yaw_deg : at.eye.yaw_deg;
+    return { ...at, eye: { ...at.eye, yaw_deg: yaw }, walkEye: at.eye, moving: !!at.route || turning };
+  }
   if (track && eye) {
-    const pts = track.points;
-    const moving = ms >= pts[0]!.ms && ms <= pts[pts.length - 1]!.ms;
     const m = [...moves].reverse().find((x) => x.atMs <= ms && (x.endMs === null || ms < x.endMs));
     const from = m && trackPose(track, m.atMs);
     const place = m && from && way ? way.place(m.target, from.position) : null;
-    if (!place || !from || !way) return { eye, route: null, leg: null, moving };
+    if (!place || !from || !way) return { eye, route: null, leg: null, moving: turning };
     const grid = (a: XZ, b: XZ) => {
       const path = (way.route(a, b) ?? [a, b]).filter((p, i, all) => i === 0 || gap(all[i - 1]!, p) > 1e-9);
       return path.length > 1 ? path : null;
     };
-    return { eye, route: grid(eye.position, place.stop), leg: grid(from.position, place.stop), moving };
+    return { eye, route: grid(eye.position, place.stop), leg: grid(from.position, place.stop), moving: turning };
   }
   if (!start || !way) return null;
   const at = cloidAt(start, moves, way, ms);

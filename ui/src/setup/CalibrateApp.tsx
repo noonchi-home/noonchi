@@ -1,16 +1,17 @@
 // 폰 보정 화면(/calibrate/): 실제 폰을 들고 영상을 찍은 자리에 서서 PC 영상의 카메라 움직임을 따라 하는 동안,
 // 재생 중 250ms마다 영상 시각을 서버(POST /api/phone/camera-track/<sha>)로 보내 그때 폰 눈을 그 영상의 카메라 길로 남긴다.
 // 「멈춤」은 멈춘 시각을 한 번 보낸다. 「시작」과 막대 이동마다 새 기록(run)이라 서버가 그 기록이 덮은 구간의 예전 점을 지운다.
-// 구간: 좁은 방에서는 영상을 5초 구간(SEG_MS)으로 나눠 구간마다 다시 선다. 영상 아래 5초 칸마다 그 구간의 시작 자리(앞 구간 기록의 끝 점,
+// 구간: 좁은 방에서는 영상을 20초 구간(SEG_MS)으로 나눠 구간마다 다시 선다. 영상 아래 20초 칸마다 그 구간의 시작 자리(앞 구간 기록의 끝 점,
 // 첫 칸은 영상 시작 자리)와 점 수를 보이고, 앞 구간 기록이 없으면 「앞 구간 먼저」다. 칸을 고르고 「여기서 시작」하면 3·2·1을 센 뒤
-// 서버(POST …/<sha>/start)가 지금 폰 자세를 그 구간 시작 자리(src/shared/track-segment.ts)에 맞추고, 그 5초만 재생·기록한 뒤 멈추고 다음 칸을 고른다.
+// 서버(POST …/<sha>/start)가 지금 폰 자세를 그 구간 시작 자리(src/shared/track-segment.ts)에 맞추고, 그 20초만 재생·기록한 뒤 멈추고 다음 칸을 고른다.
+// 구간 끝에서 저절로 멈춘 뒤부터 다음 재생이 시작될 때까지(사용자가 다음 출발 자리로 걸어가는 동안) 옆 트윈은 폰 눈을 받지 않고 구간 끝 눈에 멈춘다(frozen).
 // 영상 옆에는 대시보드와 같은 트윈에 지금 폰 눈을 그려(CalibrateTwin) 구간 시작 자리에서 제대로 움직이는지 본다.
 // 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackSegment, CameraTrackStart, CameraTrackVideo,
 } from "../../../src/contract/camera-track.ts";
-import { segmentStart } from "../../../src/shared/track-segment.ts";
+import { segmentStart, TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../components/ui/item";
@@ -25,8 +26,8 @@ const TICK_MS = 250;
 const POLL_MS = 1000;
 /** 「여기서 시작」 뒤 재생까지 세는 초. */
 const COUNT_FROM = 3;
-/** 구간 길이(ms): 한 번에 따라 하는 영상 길이. */
-export const SEG_MS = 5000;
+/** 구간 길이(ms): 한 번에 따라 하는 영상 길이(녹화 재생의 칸과 같다). */
+export const SEG_MS = TRACK_SEG_MS;
 /** 구간 끝을 보는 간격(ms). */
 const END_CHECK_MS = 50;
 /** ms가 든 구간의 시작(ms). */
@@ -99,6 +100,8 @@ export function CalibrateApp() {
   const [count, setCount] = useState<number | null>(null);
   const counting = useRef<{ sha: string; ms: number; timer: ReturnType<typeof setInterval> } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /** 구간 끝에서 저절로 멈춘 뒤 다음 재생 전: 트윈이 폰 눈을 받지 않는다. */
+  const [resting, setResting] = useState(false);
   const chosen = videos.find((v) => v.sha === sha) ?? null;
   const start = chosen?.start ?? null;
   const points = track && track.sha === sha ? track.points : [];
@@ -194,6 +197,7 @@ export function CalibrateApp() {
       el?.pause();
       if (el) el.currentTime = end / 1000;
       setPlaying(false);
+      setResting(true);
       setTime(end / 1000);
       send(end);
       setSegAt(end < durationMs ? end : segOf(end - 1));
@@ -216,6 +220,7 @@ export function CalibrateApp() {
     segEnd.current = null;
     rolling.current = true;
     setFailed(null);
+    setResting(false);
     void Promise.resolve(el.play()).catch(() => {});
     setPlaying(true);
   };
@@ -272,6 +277,7 @@ export function CalibrateApp() {
       run.current = newRun();
       segEnd.current = Math.min(at.ms + SEG_MS, durationMs);
       rolling.current = true;
+      setResting(false);
       void Promise.resolve(el.play()).catch(() => {});
       setPlaying(true);
     }).catch(() => setFailed(START_TEXT.no_eye));
@@ -298,7 +304,7 @@ export function CalibrateApp() {
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
           onTimeUpdate={(e) => { if (!playing) { setTime(e.currentTarget.currentTime); setSegAt(segOf(Math.round(e.currentTarget.currentTime * 1000))); } }}
           onEnded={() => { if (playing) stop(); }}/>
-        {home && <CalibrateTwin home={home}/>}
+        {home && <CalibrateTwin home={home} frozen={resting}/>}
       </div>
       <div className="flex items-center gap-4">
         {playing ? <Button onClick={stop}>멈춤</Button> : <Button onClick={play} disabled={!sha || count !== null}>시작</Button>}
@@ -306,7 +312,7 @@ export function CalibrateApp() {
         <span>{clock(time)} / {clock(duration)}</span>
         <Slider className="flex-1" min={0} max={Math.max(1, Math.round(duration * 1000))} step={100} value={Math.round(time * 1000)} onValueChange={seek} aria-label="영상 시각"/>
       </div>
-      <section aria-label="5초 구간" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
+      <section aria-label="20초 구간" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
         {cells.map((c) => <Item key={c.at} asChild size="sm" variant={c.at === segAt ? "muted" : "default"}>
           <button type="button" aria-pressed={c.at === segAt} onClick={() => pick(c.at)}>
             <ItemContent>

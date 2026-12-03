@@ -4,12 +4,49 @@
   margin-inline: clamp(12px, 3%, 24px);
 }
 
+/* 오른쪽 열: 글 크기·색·선은 토큰 변수만 쓴다(src/design/tokens.json → tokens.css).
+카드 = 위 강조선(brand) + paper 바탕, 제목 componentTitle(title-sm), 줄 글 table(label), 작은 글 caption */
 .monitor-scene-graph,
-.monitor-agent-trace,
-.monitor-node-bus {
+.monitor-agent-trace {
   flex-flow: column nowrap;
   align-items: stretch;
-  gap: .8rem;
+  gap: 10px;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: var(--ppt-accent-rule) solid var(--brand);
+  border-radius: 0;
+  background: var(--paper);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+}
+.monitor-scene-graph h2,
+.monitor-agent-trace h2 {
+  font-size: var(--text-title-sm);
+  line-height: var(--text-title-sm--line-height);
+  font-weight: 700;
+}
+
+/* 상태 카드: panel 바탕 두 칸, 이름 caption, 값 headline(사용자 상태 값은 brand) */
+.monitor-states { border: 0; border-radius: 0; background: transparent; }
+.monitor-states > * { background: var(--panel); }
+.monitor-states small { font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--ink-3); }
+.monitor-states strong { font-size: var(--text-headline); line-height: var(--text-headline--line-height); font-weight: 700; color: var(--ink); }
+.monitor-states [data-state-value="person"] { color: var(--brand); }
+
+/* 그래프 칩(장면 그래프 줄 · Agent Trace INPUT): 노드 칩 chip, 관계 칩 chip-accent, 시작/끝·바뀜 표 brand 바탕 */
+.monitor-graph-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.monitor-graph-chips :is([data-graph-node], [data-graph-relation]) {
+  padding: 4px 12px;
+  border-width: var(--ppt-table-rule);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 600;
+}
+:is(.monitor-graph-chips [data-graph-change], [data-scene-changed]) {
+  padding: 2px 8px;
+  border-width: 0;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
 }
 
 /* Agent Trace 카드는 TRACE_ROWS 줄에 맞춘 고정 높이다: 표 자리 = 머리 한 줄 + 줄 수 × 두 줄(글이 접혀도 들어간다).
@@ -17,43 +54,59 @@
 .monitor-agent-trace { flex: 0 0 auto; overflow: hidden; }
 .monitor-agent-trace > div {
   overflow: visible;
-  height: calc(.68rem * 1.43 + .64rem + 1px + var(--trace-rows) * (2 * .875rem * 1.4 + .64rem + 1px));
+  height: calc(var(--text-label--line-height) + 12px + var(--trace-rows) * (2 * var(--text-label--line-height) + 12px + var(--ppt-table-rule)));
 }
-.monitor-trace-table { border-collapse: collapse; text-align: left; }
+.monitor-trace-table { border-collapse: collapse; text-align: left; font-size: var(--text-label); line-height: var(--text-label--line-height); }
 .monitor-trace-table thead { height: 1px; }
-.monitor-trace-table :is(th, td) { padding: .32rem .22rem; vertical-align: middle; }
-.monitor-trace-table th { font-size: .68rem; white-space: nowrap; }
-.monitor-trace-table td { line-height: 1.4; overflow-wrap: anywhere; }
-.monitor-trace-table td:first-child:not([colspan]) { font-size: .68rem; white-space: nowrap; }
+.monitor-trace-table tr { border: 0; }
+.monitor-trace-table :is(th, td) { padding: 6px 10px; vertical-align: middle; }
+.monitor-trace-table th { background: var(--brand); color: var(--on-brand); font-weight: 700; white-space: nowrap; }
+.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); overflow-wrap: anywhere; }
+.monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); white-space: nowrap; }
 .monitor-trace-table tr[aria-current="true"] td { font-weight: 700; }
-.monitor-node-bus { flex: 0 0 auto; }
 
 /* 장면 그래프 카드는 System Monitor의 남는 높이를 받는다(System Monitor가 넘쳐 스크롤되지 않는다). 줄 자리 수는 그 높이에 들어가는 만큼이고
-   칸 글은 한 줄로 자른다. 트리거 줄은 바뀜이 없어도 한 줄을 잡는다 */
+   줄은 한 줄 높이로 고정이다. Trigger 띠는 Trigger가 없어도 한 줄을 잡는다 */
 .monitor-scene-graph { flex: 1 1 0; min-height: 0; overflow: hidden; }
-/* 표를 감싼 칸은 줄지 않고 안에서 스크롤하지 않는다: 넘침이 카드까지 올라와 SceneGraphCard가 줄 자리 수를 맞춘다 */
-.monitor-scene-graph > div { flex: none; overflow: visible; }
-.monitor-scene-table { table-layout: fixed; }
-.monitor-scene-table tbody tr { height: calc(1lh + .64rem); }
-.monitor-scene-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.monitor-scene-table td [data-scene-changed] { margin-left: .3rem; padding-block: 0; vertical-align: middle; }
-.monitor-scene-table tr[data-changed] td { font-weight: 700; }
-.monitor-scene-graph [data-scene-trigger] { min-height: 1lh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-
-/* Node Bus 한 줄: 가장 최근 전달 하나만, 넘치면 줄임표 */
-.monitor-node-bus [data-bus-line] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.monitor-node-bus [data-bus-route] { font-family: var(--font-mono); }
-
-@container system-monitor (min-width: 420px) {
-  .monitor-scene-graph, .monitor-agent-trace, .monitor-node-bus { padding-block: .55rem; gap: .45rem; }
+/* 줄 목록은 줄지 않고 안에서 스크롤하지 않는다: 넘침이 카드까지 올라와 SceneGraphCard가 줄 자리 수를 맞춘다 */
+.monitor-scene-rows { flex: none; overflow: visible; margin: 0; padding: 0; list-style: none; }
+.monitor-scene-rows > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--text-label--line-height) + 24px + 3 * var(--ppt-table-rule));
+  padding: 8px 0;
+  border-bottom: var(--ppt-table-rule) solid var(--grid);
+  white-space: nowrap;
+  overflow: hidden;
 }
+.monitor-scene-rows > li[data-scene-empty] { border-bottom-color: transparent; color: var(--ink-3); }
+.monitor-scene-rows .monitor-graph-chips { flex-wrap: nowrap; gap: 8px; }
+.monitor-scene-rows [data-scene-place] { margin-left: auto; padding-left: 8px; color: var(--ink-3); font-size: var(--text-caption); line-height: var(--text-caption--line-height); }
+.monitor-scene-graph [data-scene-trigger] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: calc(var(--text-label--line-height) + 20px);
+  padding: 10px 14px;
+  background: var(--panel);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.monitor-scene-graph [data-scene-trigger] small { color: var(--ink-3); font-size: var(--text-caption); line-height: var(--text-caption--line-height); }
+.monitor-scene-graph [data-scene-trigger] strong { color: var(--brand); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 
 .monitor-thought {
   --portrait-width: clamp(78px, 21.5cqi, 124px);
   margin-top: auto;
 }
 
+/* 현재 판단: panel 바탕, 「현재 판단」 componentTitle, 행동 headline brand, 한마디 body secondary */
 .monitor-dialogue-box {
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
   display: grid;
   align-content: center;
   align-items: start;
@@ -61,13 +114,17 @@
   position: relative;
   overflow: hidden;
   min-height: calc(var(--portrait-width) + .75rem);
-  padding: .85rem calc(var(--portrait-width) * .78 + .4rem) .85rem 1rem;
+  padding: 14px calc(var(--portrait-width) * .78 + .4rem) 14px 16px;
 }
+
+.monitor-dialogue-box h2 { font-size: var(--text-title-sm); line-height: var(--text-title-sm--line-height); font-weight: 700; }
+.monitor-dialogue-box [data-decision-action] { font-size: var(--text-headline); line-height: var(--text-headline--line-height); font-weight: 700; color: var(--brand); }
 
 .monitor-dialogue-box [data-dialogue] {
   position: relative;
-  font-size: var(--text-base);
-  line-height: 1.55;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

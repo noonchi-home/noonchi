@@ -52,9 +52,14 @@ export function phoneRoutes({ route, opts, sameHome }: RouteKit): void {
     return { ok: true, videos: store.videos(), phone: store.phone() };
   });
   // 대시보드 녹화 재생은 영상마다 묻는다: 길이 없거나 영상 폴더가 없는 것은 오류가 아니라 track null이다
-  // (404면 렌더 캡처가 자원 오류로 끝난다)
+  // (404면 렌더 캡처가 자원 오류로 끝난다). replay: 그 길에서 자리 · 방향 중 무엇을 쓰는지(영상 폴더가 없으면 pose)
   route("GET", /^\/api\/phone\/camera-track\/([a-f0-9]{64})$/,async (_req, _url, [sha]) => {
-    return { ok: true, track: opts.cameraTrack?.get(sha!) ?? null };
+    try {
+      return { ok: true, track: opts.cameraTrack?.walked(sha!) ?? null, replay: opts.cameraTrack?.replay(sha!) ?? { use: "pose", walks: [] } };
+    } catch (e) {
+      if (e instanceof CameraTrackError) throw new HttpError(400, e.message);
+      throw e;
+    }
   });
   route("POST", /^\/api\/phone\/camera-track\/([a-f0-9]{64})$/, async (req, _url, [sha]) => {
     const store = requireTrack();

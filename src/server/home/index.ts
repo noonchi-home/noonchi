@@ -35,6 +35,7 @@ import { listHomes, validateStations, withFootprints } from "../../layout/index.
 import { createApp, type TwinHomeApp } from "../app.js";
 import { HomeTrace } from "./trace.js";
 import { startUserFsmAct, userFsmNight } from "./userfsm.js";
+import { eyeWalkerOf } from "./walking.js";
 
 export { phoneVideoDir } from "./phone.js";
 
@@ -219,7 +220,7 @@ function startApp(core: HomeCore): void {
     manualVideoDir: core.manual ? ctx.env.PHONE_VIDEO_DIR?.trim() : undefined,
     cameraTrack: core.manual && ctx.env.PHONE_VIDEO_DIR?.trim()
       ? new CameraTrackRecorder(ctx.env.PHONE_VIDEO_DIR.trim(), home.id, () => core.lastEye, () => core.nowMs(),
-        (position, yawDeg) => core.phone?.startAt({ position, yawDeg }) ?? false) : undefined,
+        (position, yawDeg) => core.phone?.startAt({ position, yawDeg }) ?? false, (points) => eyeWalkerOf(core).points(points)) : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
     brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,

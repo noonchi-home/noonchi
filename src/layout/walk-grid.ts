@@ -42,7 +42,7 @@ export function furnitureBodies(scene: SceneJson, footprintOf?: (type: string) =
 }
 
 /** a→b 선이 가구 실제 상자 안을 지나는가(상자 테두리에 닿기만 하면 아니다). */
-function throughBody(bodies: Body[], a: Vec2, b: Vec2): boolean {
+export function throughBody(bodies: Body[], a: Vec2, b: Vec2): boolean {
   return bodies.some((box) => {
     const local = (p: Vec2): Vec2 => [(p[0] - box.p[0]) * box.cos - (p[1] - box.p[1]) * box.sin, (p[0] - box.p[0]) * box.sin + (p[1] - box.p[1]) * box.cos];
     const [s, e] = [local(a), local(b)];

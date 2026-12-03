@@ -11,7 +11,7 @@ import type { SessionController } from "./ManualSessionPane";
 import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
 import { cloidNow, filmAt } from "./cloid-track";
-import type { CameraTrack } from "../../../src/contract/camera-track.ts";
+import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { lineLayers } from "./marks";
 import { api } from "../lib/api";
 
@@ -38,17 +38,18 @@ function useStartPose(): Start | null {
 }
 
 /** 그 영상의 카메라 길(폰 보정 기록, GET /api/phone/camera-track/<sha>). 없거나(track null) 받지 못하면 null. */
-function useCameraTrack(sha: string | null): CameraTrack | null {
-  const [got, setGot] = useState<{ sha: string; track: CameraTrack | null } | null>(null);
+/** 그 영상의 카메라 길과 재생 설정(영상별 placements.json track). 받기 전이면 null. */
+function useCameraTrack(sha: string | null): { track: CameraTrack | null; replay: CameraTrackReplay } | null {
+  const [got, setGot] = useState<{ sha: string; track: CameraTrack | null; replay: CameraTrackReplay } | null>(null);
   useEffect(() => {
     if (!sha) return;
     let live = true;
-    void api<{ track: CameraTrack | null }>(`/api/phone/camera-track/${sha}`).then((r) => {
-      if (live) setGot({ sha, track: r.ok ? r.json?.track ?? null : null });
+    void api<{ track: CameraTrack | null; replay?: CameraTrackReplay }>(`/api/phone/camera-track/${sha}`).then((r) => {
+      if (live) setGot({ sha, track: r.ok ? r.json?.track ?? null : null, replay: (r.ok ? r.json?.replay : undefined) ?? { use: "pose", walks: [] } });
     }).catch(() => {});
     return () => { live = false; };
   }, [sha]);
-  return got && got.sha === sha ? got.track : null;
+  return got && got.sha === sha ? { track: got.track, replay: got.replay } : null;
 }
 
 /** 트윈이 맞출 클로이드 자리: 서 있으면 눈과 보는 방향 시야각 부채꼴 호의 양 끝·가운데, 걷는 중이면 그 이동 길의 처음과 끝(걷는 동안 보기가 흔들리지 않는다). 높이는 눈 높이. */
@@ -162,17 +163,21 @@ export function RecordedHome({session,layout}: {session:SessionController;layout
   const frame = session.space;
   const projection = matching?.projection;
   // 클로이드: 그 영상의 카메라 길(폰 보정 기록)이 있으면 눈은 그 길을 따르고(cloid-track.ts), 없으면 시작 자리에서
-  // 이동 단계(식탁·싱크대로 가기) 동안 격자 길을 걷는다(cloid-walk.ts). 남은 길·이동 길은 둘 다 이동 단계 격자 길. 둘 다 모르면 기록된 프레임 카메라
+  // 이동 단계(식탁·싱크대로 가기) 동안 격자 길을 걷는다(cloid-walk.ts). 남은 길·이동 길은 둘 다 이동 단계 격자 길. 둘 다 모르면 기록된 프레임 카메라.
+  // 영상별 재생 설정(yaw · video)이면 자리는 걷기 길, 방향만 카메라 길
   const start = useStartPose();
   const { sha: filmSha, ms: filmMs } = filmAt(session);
   const fetched = useCameraTrack(filmSha);
-  const track = fetched && matching && fetched.home === matching.home ? fetched : null;
+  const track = fetched?.track && matching && fetched.track.home === matching.home ? fetched.track : null;
+  const replay = fetched?.replay;
   const moves = useMemo(() => session.clipStartMs === undefined ? [] : cloidMoves(session.through, session.clipStartMs),
     [session.through, session.clipStartMs]);
-  const cloid = useMemo(() => matching && filmMs !== null ? cloidNow({ start, moves, way: matching.way ?? null, track, ms: filmMs }) : null,
-    [start, matching, moves, track, filmMs]);
-  // 트윈은 관찰한 것과 클로이드를 함께 맞춘다(라이브 대시보드도 지켜볼 때 클로이드가 있는 방을 맞춘다)
-  const focus = frame && matching ? observedFocus([...frame.focus, ...(track ? trackSpots(track) : cloidSpots(cloid))], matching, engine) : null;
+  const cloid = useMemo(() => matching && filmMs !== null ? cloidNow({ start, moves, way: matching.way ?? null, track, ms: filmMs, replay }) : null,
+    [start, matching, moves, track, filmMs, replay]);
+  // 트윈은 관찰한 것과 클로이드를 함께 맞춘다(라이브 대시보드도 지켜볼 때 클로이드가 있는 방을 맞춘다).
+  // 자리가 걷기 길이면(walkEye) 걷기 방향으로 맞춘다: 기록 방향을 쓰면 폰을 돌릴 때마다 보기가 흔들린다
+  const spots = track && !cloid?.walkEye ? trackSpots(track) : cloidSpots(cloid?.walkEye ? { ...cloid, eye: cloid.walkEye } : cloid);
+  const focus = frame && matching ? observedFocus([...frame.focus, ...spots], matching, engine) : null;
   const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
   const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine);
   const reducedMotion = useReducedMotionNow();

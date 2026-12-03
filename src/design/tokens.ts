@@ -1,29 +1,29 @@
-// 만든 파일: src/design/tokens.json(NOONCHI 1.1.0)에서 npm run tokens가 만든다. 고칠 때는 원본을 고치고 npm run tokens를 돌린다.
+// 만든 파일: src/design/tokens.json(NOONCHI 4.0.0)에서 npm run tokens가 만든다. 고칠 때는 원본을 고치고 npm run tokens를 돌린다.
 // 트윈 위 표시·SVG·캔버스·3D 계획(VIZ)·3D 장면(scene3d) 색은 여기 값만 쓴다.
 
 export const color = {
   "brand": "#a1143e",
-  "brand-strong": "#971238",
-  "brand-portal": "#a50034",
-  "brand-bright": "#b92a51",
+  "brand-strong": "#a1143e",
+  "brand-portal": "#a1143e",
+  "brand-bright": "#a1143e",
   "on-brand": "#ffffff",
-  "cream": "#f2e4d3",
-  "charcoal": "#42403f",
+  "cream": "#e8ebec",
+  "charcoal": "#2a2627",
   "ink": "#2a2627",
   "ink-2": "#574f50",
   "ink-3": "#645b5b",
-  "ink-4": "#9b918e",
+  "ink-4": "#b9c0c4",
   "bento-surface": "#ffffff",
-  "page": "#fffcf8",
-  "canvas": "#f8f2ea",
-  "surface": "#fffcf8",
-  "inset": "#f6efe6",
-  "hover": "#f6efe6",
-  "field": "#f6efe6",
-  "line": "#e7dbce",
-  "line-strong": "#dccdbd",
-  "line-soft": "#efe6db",
-  "input-line": "#8f847f",
+  "page": "#ffffff",
+  "canvas": "#ffffff",
+  "surface": "#ffffff",
+  "inset": "#f6f6f6",
+  "hover": "#f6f6f6",
+  "field": "#f6f6f6",
+  "line": "#e4e4e4",
+  "line-strong": "#b9c0c4",
+  "line-soft": "#e4e4e4",
+  "input-line": "#645b5b",
   "ok": "#1b7041",
   "warn": "#835700",
   "error": "#b5350e",
@@ -32,7 +32,7 @@ export const color = {
   "warn-vivid": "#e8a33a",
   "error-vivid": "#e0442a",
   "info-vivid": "#2f7fd8",
-  "pending": "#a39994",
+  "pending": "#b9c0c4",
   "mock": "#7a68c0",
   "ok-tint": "#e8eee6",
   "warn-tint": "#f3ecdf",
@@ -56,40 +56,54 @@ export const color = {
   "scene-rail": "#e4eaec",
   "scene-light": "#ffffff",
   "scene-shade": "#000000",
-  "scene-placeholder": "#bdbdbd"
+  "scene-placeholder": "#bdbdbd",
+  "paper": "#ffffff",
+  "panel": "#f6f6f6",
+  "neutral": "#b9c0c4",
+  "pale-neutral": "#e8ebec",
+  "tint": "#f4e5ea",
+  "mid-tint": "#d698aa",
+  "rule": "#dcb4bf",
+  "grid": "#e4e4e4"
 } as const;
 
 export const rgba = {
-  "glass": "rgb(255 252 248 / 0.9)",
-  "glass-soft": "rgb(255 252 248 / 0.6)",
-  "glass-edge": "rgb(66 64 63 / 0.12)",
-  "glass-highlight": "rgb(255 252 248 / 0.5)",
-  "glass-phone": "rgb(255 252 248 / 0.94)",
+  "glass": "rgb(255 255 255 / 0.9)",
+  "glass-soft": "rgb(255 255 255 / 0.6)",
+  "glass-edge": "rgb(42 38 39 / 0.12)",
+  "glass-highlight": "rgb(255 255 255 / 0.5)",
+  "glass-phone": "rgb(255 255 255 / 0.94)",
   "scrim": "rgb(42 38 39 / 0.6)",
   "scrim-phone": "rgb(42 38 39 / 0.8)"
 } as const;
 
 export const alias = {
-  "background": "#fffcf8",
+  "background": "#ffffff",
   "foreground": "#2a2627",
-  "card": "#fffcf8",
+  "card": "#ffffff",
   "card-foreground": "#2a2627",
-  "popover": "#fffcf8",
+  "popover": "#ffffff",
   "popover-foreground": "#2a2627",
   "primary": "#a1143e",
   "primary-foreground": "#ffffff",
-  "secondary": "#f2e4d3",
+  "secondary": "#e8ebec",
   "secondary-foreground": "#2a2627",
-  "muted": "#f2e4d3",
+  "muted": "#e8ebec",
   "muted-foreground": "#645b5b",
   "destructive": "#b5350e",
   "destructive-foreground": "#ffffff",
-  "border": "#e7dbce",
-  "input": "#8f847f",
+  "border": "#e4e4e4",
+  "input": "#645b5b",
   "ring": "#a1143e",
   "chart-2": "#1b7041",
   "shade": "#2a2627",
-  "twin-edge": "#42403f"
+  "twin-edge": "#2a2627",
+  "chip": "#ffffff",
+  "chip-edge": "#b9c0c4",
+  "chip-ink": "#2a2627",
+  "chip-accent": "#f4e5ea",
+  "chip-accent-edge": "#a1143e",
+  "chip-accent-ink": "#a1143e"
 } as const;
 
 export const overlayLine = {
@@ -98,7 +112,7 @@ export const overlayLine = {
     "color": "#ffffff",
     "opacity": 0.95
   },
-  "edge": "#42403f",
+  "edge": "#2a2627",
   "px": {
     "casingAdd": 4,
     "edgeAdd": 6,
@@ -126,7 +140,7 @@ export const twin = {
       "opacity": 0.95
     },
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 11
     }
   },
@@ -139,12 +153,12 @@ export const twin = {
       "opacity": 0.95
     },
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 9
     }
   },
   "routePassed": {
-    "core": "#a39994",
+    "core": "#b9c0c4",
     "width": 2,
     "casing": {
       "color": "#ffffff",
@@ -152,7 +166,7 @@ export const twin = {
       "opacity": 0.95
     },
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 8
     }
   },
@@ -165,7 +179,7 @@ export const twin = {
       "width": 2
     },
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 1
     },
     "halo": {
@@ -181,7 +195,7 @@ export const twin = {
       "width": 2.5
     },
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 1
     },
     "heading": "#ffffff",
@@ -189,7 +203,7 @@ export const twin = {
       "color": "#a1143e",
       "opacity": 0.16
     },
-    "cone": "#b92a51",
+    "cone": "#a1143e",
     "coneOpacityFrom": 0.38,
     "coneOpacityTo": 0
   },
@@ -197,7 +211,7 @@ export const twin = {
     "bubbleRing": "#a1143e",
     "bubbleRingWidth": 2,
     "plate3d": {
-      "color": "#b92a51",
+      "color": "#a1143e",
       "opacity": 0.16
     },
     "emissive": 0.12
@@ -205,12 +219,12 @@ export const twin = {
   "checkDot": {
     "core": "#ffffff",
     "ring": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 1
     }
   },
   "roomEdge": {
-    "color": "#8f847f",
+    "color": "#645b5b",
     "width": 1
   },
   "dimRoom": {
@@ -218,12 +232,12 @@ export const twin = {
     "opacity": 0.16
   },
   "bubble": {
-    "bg": "#fffcf8",
+    "bg": "#ffffff",
     "text": "#2a2627",
     "sub": "#574f50",
-    "edge": "#42403f",
-    "arrow": "#fffcf8",
-    "arrowEdge": "#42403f",
+    "edge": "#2a2627",
+    "arrow": "#ffffff",
+    "arrowEdge": "#2a2627",
     "shadow": "shadow-float",
     "numberText": "#ffffff",
     "numberFill": {
@@ -259,7 +273,7 @@ export const twin = {
       "width": 2
     },
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "width": 1
     },
     "labelBg": "rgb(42 38 39 / 0.8)",
@@ -284,9 +298,9 @@ export const twin = {
 
 export const viz = {
   "cone": {
-    "ok": "#b92a51",
-    "limited": "#a39994",
-    "estimated": "#a39994",
+    "ok": "#a1143e",
+    "limited": "#b9c0c4",
+    "estimated": "#b9c0c4",
     "faceOpacity": 0.22,
     "outline": "원뿔 가장자리 선·바닥 원판 둘레는 세 겹, 심 굵기는 lineCore(m)",
     "lineCore": 0.03,
@@ -296,7 +310,7 @@ export const viz = {
   "attention": "#e8a33a",
   "mockTint": "#7a68c0",
   "status": {
-    "pending": "#a39994",
+    "pending": "#b9c0c4",
     "running": "#a1143e",
     "done": "#2e9e5f",
     "failed": "#e0442a",
@@ -309,7 +323,7 @@ export const viz = {
       "width": 0.14
     },
     "planned": {
-      "color": "#a39994",
+      "color": "#b9c0c4",
       "width": 0.08
     },
     "done": {
@@ -327,20 +341,20 @@ export const viz = {
     }
   },
   "highlight": {
-    "color": "#b92a51",
+    "color": "#a1143e",
     "floorOpacity": 0.16,
     "emissive": 0.12,
     "line": "경계선·바닥 링은 세 겹"
   },
   "minimap": {
-    "room": "#f6efe6",
+    "room": "#f6f6f6",
     "focusRoom": {
-      "color": "#b92a51",
+      "color": "#a1143e",
       "opacity": 0.3
     },
-    "roomEdge": "#8f847f",
+    "roomEdge": "#645b5b",
     "cloid": "#a1143e",
-    "cloidEstimated": "#a39994"
+    "cloidEstimated": "#b9c0c4"
   },
   "mask": {
     "person": "#d55e00",
@@ -355,9 +369,9 @@ export const viz = {
     "b": "#1c7ed6"
   },
   "talkTail": {
-    "fill": "#fffcf8",
+    "fill": "#ffffff",
     "edge": {
-      "color": "#42403f",
+      "color": "#2a2627",
       "opacity": 0.12,
       "width": 1
     },
@@ -393,7 +407,8 @@ export const font = {
     "medium": 600,
     "semibold": 600,
     "bold": 700,
-    "brand": 850
+    "brand": 800,
+    "extrabold": 800
   }
 } as const;
 

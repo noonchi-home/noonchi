@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { VisionPhoneLine } from "../components/phone-top-line";
-import { DecisionCard, NodeBus, StatePair } from "./MonitorPane";
+import { DecisionCard, StatePair } from "./MonitorPane";
 import { SessionAgentTrace } from "./SessionAgentTrace";
 import type { TraceRow } from "../../../src/contract/trace";
 import { latestTvResult } from "./observed-tv-result";
@@ -105,20 +105,18 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
     })) return;
     return result;
   },[session.through,snapshot]);
-  const verification=tvResult &&
-    `TV ${W.power[tvResult.power]} 비전 확인 · 요청 후 ${(tvResult.elapsedMs/1000).toLocaleString("ko-KR",{maximumFractionDigits:2})}초`;
   // 사용자 상태 카드와 Trigger 줄은 사용자 FSM 판단 노드의 판단(/userfsm/happened)을 받은 차례로 읽는다(장면 그래프 표와 같은 근거)
   const activity = userFsmState(session.through);
   const trigger = userFsmTrigger(session.through);
   // 현재 판단 카드는 사용자 FSM 행동과 그 실행 기록을 따른다. 사용자 FSM 판단이 없는 옛 기록만 옛 학습 판단을 보인다
   const fsmDecision = userFsmDecision(session.through, entries, tvResult?.power === "off");
   const robotState = robot ? WORDS.system.robot[robot] : null;
-  return <div data-system-state className="flex h-full flex-col gap-3 overflow-y-auto pt-5 [&>section]:shrink-0">
+  // 오른쪽 열 차례: 상태 카드 → 장면 그래프 → Agent Trace → 현재 판단(+마스코트). Node Bus 카드는 없다
+  return <div data-system-state className="flex h-full flex-col gap-4 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
     <SessionAgentTrace rows={session.live ? liveTrace : session.traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} />
-    <NodeBus events={session.through} verification={verification} />
     <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
       lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}

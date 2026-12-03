@@ -52,7 +52,7 @@ const living = map.stations.find((s) => s.id === "living_standby")!;
 /** VLM 답 지연(ms): 잰 평균 nano 1.6초·mini 1.8초 근처를 돈다. */
 const LAGS = [1600, 1800, 1500, 1900, 1700];
 /** 폰을 든 사람이 집기·놓기·따르기를 마치는 데 드는 때(ms)와 사용자가 질문에 답하기까지(ms), 판단 답 지연(ms). */
-const HAND_MS = 3000, POUR_MS = 4000, ANSWER_MS = 2000, PAM_MS = 1500;
+const HAND_MS = 3000, POUR_MS = 4000, ANSWER_MS = 2000, JUDGE_MS = 1500;
 /** 집 시간대(서울)의 그날 HH:MM:SS → ms. */
 export const kstMs = (day: string, hms: string) => Date.parse(`${day}T${hms}+09:00`);
 
@@ -180,7 +180,7 @@ export async function replayDay(o: {
     const next = state?.next.findIndex((e) => e.action === WATER_ACTION) ?? -1;
     if (!state || next < 0) return;
     judgeSent = true;
-    later(PAM_MS, () => {
+    later(JUDGE_MS, () => {
       const prediction = { observation: "사용자가 책상에서 노트북으로 공부하고 있고 책상 위에 마실 물이 없다.", reasoning: "평소 이 시간에 물을 찾는다.", task_index: tasks.indexOf(WATER_ACTION), state: "studying", from: "studying", next_index: next };
       const d: DecisionRecord = { id: `fsm-${++decSeq}`, seq: decSeq, atMs: clock.now(), request_rev: rev, finalTime: new Date(clock.now()).toISOString(), textSent, tasks,
         status: "valid", action: WATER_ACTION, prediction, fsm: fsmStep(o.memory, prediction), memoryVersion: 2,

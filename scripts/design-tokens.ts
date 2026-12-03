@@ -23,6 +23,8 @@ export interface Tokens {
   alias: Record<string, { ref: string; css: string }>;
   shadow: Record<string, string>;
   radius: Record<string, number | string>;
+  /** PPT 여백·간격·표 구분선·강조선(px). :root --ppt-margin·--ppt-gap·--ppt-table-rule·--ppt-accent-rule로 낸다. */
+  ppt: { margin: number; gap: number; tableRule: number; accentRule: number };
   font: { sans: { family: string }; mono: { family: string }; canvas: string; weightFloor: number; weights: Record<string, number> };
   type: Record<string, { size: Record<Surface, number | null>; lineHeight: Record<Surface, number | null>; weight: number; tracking: string }>;
   motion: { duration: Record<string, number>; easing: Record<string, string> };
@@ -118,6 +120,10 @@ function uiCss(t: Tokens, value: (n: string) => string): string {
     "",
     ":root {",
     ...rootVars(t, value),
+    `  --ppt-margin: ${t.ppt.margin}px;`,
+    `  --ppt-gap: ${t.ppt.gap}px;`,
+    `  --ppt-table-rule: ${t.ppt.tableRule}px;`,
+    `  --ppt-accent-rule: ${t.ppt.accentRule}px;`,
     ...typeVars(t, "setup"),
     "}",
     "",

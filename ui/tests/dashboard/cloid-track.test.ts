@@ -95,6 +95,74 @@ describe("cloidNow: 카메라 길이 자동 걷기보다 먼저", () => {
   });
 });
 
+describe("cloidNow: 영상별 재생 설정(placements.json track)", () => {
+  // 앞자리: 식탁 [4,0], 거실 대기 자리 [0,9]. 길은 x 먼저, 그다음 y로 꺾는다
+  const way: CloidWay = {
+    place: (target) => (target === "table" ? { stop: [4, 0], look: [4, -1] } : null),
+    route: (from, to) => [from, [to[0], from[1]], to],
+    standby: (room) => (room === "living" ? [0, 9] : null),
+  };
+  const begin = { position: [9, 0] as XZ, yaw_deg: 90 };
+  /** 자리 · 방향이 TWO와 전혀 다른 기록. */
+  const OTHER = track([
+    { ms: 0, position: [50, 50], yaw_deg: 200, pitch_deg: 5, height_m: 2 },
+    { ms: 9000, position: [60, 60], yaw_deg: 290, pitch_deg: 5, height_m: 2 },
+  ]);
+
+  it("yaw(08): 자리는 명령대로 걷기 길, 방향만 기록 값(숙임 · 높이는 걷기 값)", () => {
+    const moves = [{ atMs: 0, endMs: null, target: "table" as const }];
+    const ms = (1 / CLOID.walk_mps) * 1000; // 1m 걸은 때 = 1250ms
+    for (const t of [TWO, OTHER]) {
+      const at = cloidNow({ start: begin, moves, way, track: t, ms, replay: { use: "yaw", walks: [] } })!;
+      expect(at.eye.position[0]).toBeCloseTo(8);
+      expect(at.eye.position[1]).toBeCloseTo(0);
+      expect(at.eye.yaw_deg).toBeCloseTo(trackPose(t, ms)!.yaw_deg);
+      expect([at.eye.pitch_deg, at.eye.height_m]).toEqual([CLOID.pitch_deg, CLOID.height_m]);
+      expect(at.leg).toEqual([[9, 0], [4, 0]]);
+      expect(at.moving).toBe(true);
+      // 트윈 맞춤 자세는 걷기 방향(-x = 180°): 폰 방향이 흔들려도 보기가 흔들리지 않는다
+      expect(at.walkEye!.yaw_deg).toBeCloseTo(180);
+    }
+    expect(trackPose(TWO, ms)!.yaw_deg).toBeCloseTo(355);
+  });
+
+  it("video: 자리는 영상 시각 걷기 길(걷는 때만 고르게 움직여 끝 시각에 닿고 그 밖에는 서 있음), 기록 자리와 무관, 방향은 기록 값", () => {
+    const replay = { use: "video" as const, walks: [
+      { fromMs: 1000, toMs: 3000, to: "table" as const },
+      { fromMs: 5000, toMs: 6300, to: "standby" as const, room: "living" },
+    ] };
+    const at = (t: CameraTrack | null, ms: number) => cloidNow({ start: begin, moves: [], way, track: t, ms, replay })!;
+    for (const t of [TWO, OTHER, null]) {
+      for (const ms of [0, 1000]) expect(at(t, ms).eye.position).toEqual([9, 0]);
+      // 식탁 앞 [4,0]까지 5m를 2초에: 2초 시각은 가운데
+      expect(at(t, 2000).eye.position[0]).toBeCloseTo(6.5);
+      expect(at(t, 2000).leg).toEqual([[9, 0], [4, 0]]);
+      for (const ms of [3000, 4000, 4999]) expect(at(t, ms).eye.position).toEqual([4, 0]);
+      // 거실 대기 자리 [0,9]까지 13m(x 4m → y 9m)를 1.3초에: 0.5초면 5m → [0, 1]
+      expect(at(t, 5500).eye.position[0]).toBeCloseTo(0);
+      expect(at(t, 5500).eye.position[1]).toBeCloseTo(1);
+      for (const ms of [6300, 9000]) expect(at(t, ms).eye.position).toEqual([0, 9]);
+    }
+    expect(at(TWO, 1500).eye.yaw_deg).toBeCloseTo(0);
+    expect(at(OTHER, 4000).eye.yaw_deg).toBeCloseTo(trackPose(OTHER, 4000)!.yaw_deg);
+    // 기록이 없으면 방향도 걷기 길, 걷는 때 밖이면 움직이지 않는다
+    expect(at(null, 2000).eye.yaw_deg).toBeCloseTo(180);
+    expect([at(null, 2000).moving, at(null, 4000).moving]).toEqual([true, false]);
+  });
+
+  it("방향 기록이 없는 20초 칸(보정 화면 칸)은 걷기 방향, 기록이 있는 칸은 기록 방향", () => {
+    // TWO는 0~20초 칸에만 점이 있다(1·2초). 20~40초 칸에서 식탁으로 걷는다
+    const replay = { use: "video" as const, walks: [{ fromMs: 21000, toMs: 23000, to: "table" as const }] };
+    const at = (ms: number) => cloidNow({ start: begin, moves: [], way, track: TWO, ms, replay })!;
+    expect(at(1500).eye.yaw_deg).toBeCloseTo(0);
+    expect(at(19999).eye.yaw_deg).toBeCloseTo(10);
+    expect(at(20000).eye.yaw_deg).toBeCloseTo(90);
+    expect(at(22000).eye.yaw_deg).toBeCloseTo(180);
+    const yaw = cloidNow({ start: begin, moves: [{ atMs: 20000, endMs: null, target: "table" }], way, track: TWO, ms: 21000, replay: { use: "yaw", walks: [] } })!;
+    expect(yaw.eye.yaw_deg).toBeCloseTo(180);
+  });
+});
+
 describe("filmAt: 길을 찾는 영상과 시각", () => {
   const url = `/api/manual-learning/video/${SHA}.mp4`;
   it("영상 주소의 sha와 영상 시각(ms): 내보내기면 내보내기 시각, 아니면 재생 자리 초", () => {
