@@ -155,4 +155,12 @@ ${first}`);
     expect(saved).toMatchObject({ version: 2, day: 2, fsm: V1, kept: true });
     expect(v.day()).toBe(3);
   });
+
+  it("여러 활동을 말한 판단(said_states)은 밤의 낮 기록 줄에 활동마다의 상태로 들어간다", async () => {
+    const { v } = open();
+    v.record({ observed_ms: s(0), trigger: "none", said_states: ["drinking ongoing", "watching_tv ongoing"], happened: [], state: "idle" });
+    const llm = fakeLlm([JSON.stringify(V1)]);
+    await reflectUserFsm(llm, v, lists, { atMs: s(100) });
+    expect(texts(llm.seen[0]!)).toContain("21:00:00 | 상태 drinking ongoing, watching_tv ongoing | 트리거 none");
+  });
 });

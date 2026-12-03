@@ -39,3 +39,15 @@ it("/userfsm/happened 전달 기록: 받은 판단에 고른 Trigger·근거·FS
     recording: { ref: "sha256:clip", offsetMs: 30 },
     userfsm: { trigger: "left seat", evidence: judgment.evidence, happened: judgment.happened, state: "drinking ongoing", timer_end_ms: 45 } });
 });
+
+it("/userfsm/happened 전달 기록: 켜진 활동(activities)도 싣는다", () => {
+  const judgment = { observed_ms: 40, trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, rejected: [],
+    happened: [{ t: 40, kind: "timer_start", trigger: "left seat" }], state: "watching_tv ongoing", timer_end_ms: 45,
+    activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } };
+  const written: NodeDelivery[] = [];
+  const raw = { publish: () => {}, subscribe: () => () => {}, close: async () => {} } as unknown as Bus;
+  const bus = sessionBus(raw, epoch, { session: "s", cursor: 1 }, () => 100, e => written.push(e), (at) => ({ ref: "sha256:clip", offsetMs: at - 10 }));
+  const header = { home: epoch.home, boot: epoch.boot, node: "userfsm", inst: "i", seq: 1, stamp: 50 };
+  bus.didReceive!({ topic: "/userfsm/happened", key: "", header, body: judgment } as unknown as Envelope<"/userfsm/happened">, "recorder");
+  expect(written[0]).toMatchObject({ userfsm: { activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } } });
+});

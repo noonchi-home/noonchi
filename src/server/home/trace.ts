@@ -119,7 +119,9 @@ export class HomeTrace extends TraceJournal {
       } else if (h.kind === "action" && !paired(prev, h, "move") && !paired(next, h, "move")) {
         this.event("fsm_move", {}, "changed", undefined, { fsm: "action", personFrom: at, ...cause, ...(h.action ? { action: h.action } : {}) });
       } else if (h.kind === "timer_start") {
-        const sec = j.timer_end_ms !== undefined ? Math.round((j.timer_end_ms - h.t) / 1000) : undefined;
+        // 활동마다 타이머가 있으면 그 활동 타이머의 끝, 아니면 가장 이른 끝(명세 2026-12-03)
+        const end = (h.activity !== undefined ? j.timer_ends?.[h.activity] : undefined) ?? j.timer_end_ms;
+        const sec = end !== undefined ? Math.round((end - h.t) / 1000) : undefined;
         this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_start", personFrom: at, ...cause, ...(sec !== undefined ? { timerSec: sec } : {}) });
       } else if (h.kind === "timer_stop") {
         this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_stop", personFrom: at, ...cause });

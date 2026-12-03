@@ -17,7 +17,7 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     case "/userfsm/happened": {
       const b = e.body as Body<"/userfsm/happened">;
       return { observed_ms:b.observed_ms, userfsm:{ trigger:b.trigger, ...(b.evidence ? {evidence:b.evidence} : {}), happened:b.happened, state:b.state,
-        ...(b.timer_end_ms !== undefined ? {timer_end_ms:b.timer_end_ms} : {}) }, message:b.trigger };
+        ...(b.activities ? {activities:b.activities} : {}), ...(b.timer_end_ms !== undefined ? {timer_end_ms:b.timer_end_ms} : {}) }, message:b.trigger };
     }
     case "/device/command": {
       const b = e.body as Body<"/device/command">;
