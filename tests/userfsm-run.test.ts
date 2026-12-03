@@ -342,6 +342,21 @@ describe("여러 활동을 함께 켜 둔다", () => {
     expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
   });
 
+  it("「시간 다 됨」 기다림은 말한 활동의 타이머가 돌 때만이다(Ruling 5): 음수 타이머가 돌면 「drinking done」 두 번에도 기다리고, 시청 타이머만 돌면 맞춘다", () => {
+    const waits = drinkingThenTv();
+    waits.camera(cam(6, "left seat(sofa)"));
+    waits.camera(cam(8, "none", "drinking done"));
+    expect(waits.camera(cam(10, "none", "drinking done"))).toEqual([]);
+    expect(waits.activities.get("drinking")).toBe("drinking ongoing");
+    const fsm = both();
+    fsm.states[2]!.next.push({ on: ["left seat(chair)"], action: "Start_Timer", to: "watching_tv ongoing" });
+    const aligns = drinkingThenTv(fsm);
+    expect(aligns.camera(cam(6, "left seat(chair)", "drinking done"))).toEqual([{ t: s(6), kind: "timer_start", trigger: "left seat(chair)", activity: "watching_tv" }]);
+    expect(aligns.camera(cam(8, "none", "drinking done"))).toEqual([
+      { t: s(8), kind: "move", trigger: "align", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+    ]);
+  });
+
   it("활동의 지금 상태가 켠 상태가 아니면(타이머 중 컵을 싱크대에) 켠 상태의 Stop_Timer 트리거로 멈추고, 끝나면 켠 상태의 Timeout 행동만 한다", () => {
     const start = () => {
       const r = new UserFsmRunner(both());

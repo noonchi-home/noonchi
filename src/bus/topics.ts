@@ -304,7 +304,7 @@ const directiveResult = z.discriminatedUnion("outcome",[
 ]);
 /** 사용자 FSM 판단 한 번(src/contract/userfsm.ts UserFsmJudgment). */
 const userFsmEvent = z.strictObject({ t: at, kind: z.enum(["move", "align", "unknown_state", "ignore", "action", "skip", "timer_start", "timer_stop"]), trigger: z.string(),
-  from: z.string().optional(), to: z.string().optional(), action: z.string().optional() });
+  from: z.string().optional(), to: z.string().optional(), action: z.string().optional(), activity: z.string().optional() });
 const userFsmJudgment = z.strictObject({ observed_ms: at, trigger: z.string(), evidence: z.record(z.string(), z.string()).optional(), said: z.string().optional(),
   rejected: z.array(z.string()), happened: z.array(userFsmEvent), state: z.string(), timer_end_ms: at.optional() });
 export type TopicBodiesSame = [

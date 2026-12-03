@@ -220,7 +220,8 @@ export class UserFsmRunner {
     if (edge.action === START_TIMER) {
       const state = this.stateOf(from);
       if (this.timers.has(a)) got.push({ t: x.t, kind: "skip", trigger: x.trigger, action: START_TIMER });
-      else if (state?.timerSec !== undefined) {
+      // 0초 타이머는 켜지 않는다: Timeout 화살표가 다시 켜도 timeout()이 끝나게
+      else if (state?.timerSec !== undefined && state.timerSec > 0) {
         this.timers.set(a, { owner: from, edge: state.next.find((e) => e.on.includes(TIMEOUT)), left: state.timerSec * 1000, since: x.t });
         got.push({ t: x.t, kind: "timer_start", trigger: x.trigger });
       }
