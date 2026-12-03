@@ -3503,6 +3503,23 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     expect(s.docks().map((c) => c.target?.id ?? null).at(-1) ?? null).toBe(target);
   });
 
+  // 09(resident-run-U1203t/takes/09-2): 녹화 원본 프레임은 카메라 자세가 없어 발 자리 자취가 없다. 사용자는 48.4초 사진에서 거실에 혼자 보였고,
+  // 치우기가 78.2초에 끝난 뒤(대본 H-6) 3초 보고 거실 대기 자리로 간다
+  it("발 자리 자취가 없으면 혼자 보인 사진의 장면 그래프가 말한 사람 장소(32.8초 전 거실)로 그 방 대기 자리로 간다", async () => {
+    const w = world([cup("present")]);
+    const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[7.59,6.53] as [number,number],look_at:[7,6] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
+    let now = () => 0;
+    const s = dockSetup(() => ({...w,person:{...w.person,count:0,visible:false,position:null,position_ms:null,room:null,room_label:null},
+      person_said_room:{room:"living",at_ms:now()-32_800}}), {
+      offsetMinutes:540, batteryLow:()=>false, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
+        target:id=>({id,label:station.name,position:[7.59,0,6.53],look:null}),result:()=>{}},
+    });
+    now = () => s.clock.t;
+    await finishCup(s);
+    s.at(1,1,DOCK.lookMs);
+    expect(s.docks().map((c) => c.target?.id ?? null).at(-1) ?? null).toBe("living_standby");
+  });
+
   it("밤(21시 뒤)이어도 실제 저전력이 아니면 충전 자리로 가지 않고 사용자 방 대기 자리로 간다", async () => {
     const w = world([cup("present")]);
     const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};

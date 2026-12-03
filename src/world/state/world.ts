@@ -41,7 +41,7 @@ import { CHANGE_TEXT, HEARD_MAX } from "../labels.js";
 import { inView, type PlaneSurface } from "../place.js";
 import { relatedDeviceIds } from "../relations.js";
 import { cameraKindOf } from "../../devices/kinds.js";
-import { FRESH_MS, FURNITURE, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, ROOMS, STATES, sameDrinkware } from "../vocab.js";
+import { FRESH_MS, FURNITURE, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, ROOMS, STATES, sameDrinkware, type RoomKey } from "../vocab.js";
 /** 시청 자리(소파 등 앉는 자리)에 있는 사람의 자리 사실. */
 const SEAT_PLACES = Object.values(FURNITURE).flatMap(f => "seat" in f && "person" in f ? [f.person] : []);
 /** 사람이 놓이는 가구 낱말 → 자세 관계 대상 낱말(couch → sofa, chair → chair). */
@@ -64,6 +64,8 @@ export interface WorldStateOptions {
   floorAt: (p: Plan2) => number;
   /** 평면 위 점이 있는 방(id와 이름). 집 밖이면 null. */
   roomAt: (p: Plan2) => { id: string; label: string } | null;
+  /** 방 이름(장면 그래프 답의 「거실」 등)의 방(id와 이름). 없거나 모르면 null. 없으면 답이 말한 사람 장소를 사용자 방으로 남기지 않는다. */
+  roomNamed?: (name: string) => { id: string; label: string } | null;
   /** 가전 목록. room은 방 id(가전 설비를 같은 방 가전에 붙인다), twinAttrs는 트윈 속성(카메라로 넘길 속성이 있는지). */
   devices: () => readonly { id: string; kind: string; label: string; room?: string; twinAttrs?: Readonly<Record<string, readonly unknown[]>> }[];
   /** 가전 평면 자리 [x, y](사람 가까이). 모르면 null. */
@@ -499,6 +501,10 @@ export class WorldState {
     const said = new Set(own.filter(r => room(r.relation)).map(r => r.relation));
     const rooms = said.size ? said : new Set(own.flatMap(r => room(r.place) ? [r.place] : []));
     if (rooms.size === 1) photo.person_room = [...rooms][0]!;
+    // 혼자 보이는 사용자 사진(match)이 말한 방은 사용자 방이다: 발 자리를 모를 때 쓴다(녹화 원본 프레임은 카메라 자세가 없다, src/world/user-room.ts).
+    // 사용자 감지가 없는 사진의 「사람」(폰을 든 시연자)은 남기지 않는다
+    const saidRoom = match && photo.person_room ? this.core.o.roomNamed?.(ROOMS[photo.person_room as RoomKey].label) : null;
+    if (saidRoom) this.core.people.said = { room: saidRoom.id, at_ms: at };
     // Carry the previous capture across one capacity skip, even if a STATE subscriber misses that update.
     if (capped && old?.proof && old.id !== id) photo.cap_from_ms = old.at_ms;
     this.householdPhoto = photo;
@@ -607,6 +613,7 @@ export class WorldState {
       ...(this.householdPhoto ? {household_photo:this.householdPhoto} : {}),
       ...(this.seenSurfaces.size ? { surfaces_seen: [...this.seenSurfaces.values()].map((s) => ({ ...s })) } : {}),
       ...(core.people.trail.length ? {person_trail:core.people.trail} : {}),
+      ...(core.people.said ? {person_said_room:{ ...core.people.said }} : {}),
       devices: core.sight.deviceViews(nowMs),
       eye: this.eye, frame_ms: core.frameAt, vlm_missing: this.vlmMissing, yolo_missing: this.yoloMissing,
     };

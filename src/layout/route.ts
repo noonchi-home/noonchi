@@ -2,6 +2,7 @@
 // 실제 로봇 경로가 아니라 「어디로 갈지」를 보여 주는 선이다. task planner가 경로를 보내면 그것을 쓴다.
 import type { XZ } from "../contract/plan.js";
 import { floorPlanFrom, type FloorPlan } from "./floor.js";
+import { resolveRoom } from "./rooms.js";
 
 export { floorPlanFrom };
 
@@ -26,6 +27,14 @@ export function roomNamedAt(fp: FloorPlan, rooms: readonly { id: string; label: 
   return (p) => {
     const id = roomAt(fp, p);
     return id ? { id, label: names.get(id) ?? id } : null;
+  };
+}
+
+/** 방 이름(장면 그래프 답의 「거실」 등) → 트윈 방(id와 이름). 이름 변형·별칭으로 하나만 찾히면 그 방, 아니면 null(src/layout/rooms.ts resolveRoom). */
+export function roomByName(rooms: readonly { id: string; label: string }[]): (name: string) => { id: string; label: string } | null {
+  return (name) => {
+    const r = resolveRoom(name, [...rooms]);
+    return r ? { id: r.id, label: r.label } : null;
   };
 }
 
