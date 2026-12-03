@@ -10,7 +10,7 @@ import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
 import { UserFsmAct, WAIT_TEXT, type FsmCancel, type FsmJudgment } from "../src/brain/userfsm/exec.js";
 import { WATCH_EDGE } from "../src/brain/manual/reflection.js";
-import { fsmCupOnTable, oldManualCup } from "../src/server/home/act.js";
+import { fsmCupOnTable, fsmPlanWorld, oldManualCup } from "../src/server/home/act.js";
 
 // Trigger 이름: src/brain/keyword/triggers.ts TRIGGER_DEFS
 const LEAVE = "left seat(chair)", SIT = "sat down(chair)", SOFA = "sat down(sofa)", APPEAR = "person appeared", HOLD = "picked up cup", DRINK = "drinking started", SINK = "put cup in sink";
@@ -312,6 +312,26 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(planned.facts.place?.value).toBe("on_table");
     expect(planned.surface).toBe("dining_table_978b20c7");
     expect(planned.surface_label).toBe("거실·복도 식탁");
+  });
+
+  it("04(U1203u 04-6): 미리 계획 입력에서 식탁 위로 둔 컵은 사람이 든 물건에서도 빠진다(사람 줄 「든 물건 cup_1」 때문에 계획 모드가 집기를 빼 버림). 다른 든 물건은 그대로", () => {
+    const r = rig("idle", { now: [cup({ surface: "dining_table_978b20c7", surface_label: "거실·복도 식탁" } as Partial<WorldObject>)] }, V2_LOOP);
+    r.act.onWorld();
+    const held = cup({ surface: null, surface_label: null, facts: place("in_hand") } as Partial<WorldObject>);
+    r.objects.now = [held];
+    r.act.onWorld();
+    r.judge(31_200, DRINK);
+    const d = r.prepared[0]![0];
+    const holdingFact = { value: "holding_object", certainty: "confirmed" as const, at_ms: 35_000, since_ms: 31_700 };
+    const person = (holding: string[]) => ({ visible: true, count: 1, holding, facts: { holding: holdingFact } });
+    const world = { ...worldOf([held]), person: person(["cup_1"]) } as unknown as WorldView;
+    const planned = fsmPlanWorld(d, world, 35_400, (id) => r.act.placedSurface(id));
+    expect(planned.objects[0]!.facts.place?.value).toBe("on_table");
+    expect(planned.person.holding).toEqual([]);
+    expect(planned.person.facts.holding).toBeUndefined();
+    const two = fsmPlanWorld(d, { ...world, person: person(["cup_1", "bottle_1"]) } as unknown as WorldView, 35_400, (id) => r.act.placedSurface(id));
+    expect(two.person.holding).toEqual(["bottle_1"]);
+    expect(two.person.facts.holding).toEqual(holdingFact);
   });
 });
 

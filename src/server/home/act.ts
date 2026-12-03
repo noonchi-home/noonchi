@@ -139,6 +139,21 @@ export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number, 
     facts: { ...o.facts, place: { value: "on_table", certainty: "confirmed", at_ms: nowMs, since_ms: nowMs } } };
 }
 
+/** 사용자 FSM 컵 치우기의 계획 입력 World State: 대상 컵을 놓였던 식탁 위로 두고(fsmCupOnTable), 그렇게 둔 컵은 사람이 든 물건에서도 뺀다
+ *  (실제 U1203u 04-6: 컵만 식탁 위로 두고 사람 줄이 「든 물건 cup_1」이라 계획 모드가 집기를 빼 버렸다). 든 물건이 더 없으면 들고 있음 사실도 뺀다. */
+export function fsmPlanWorld(d: DecisionRecord, world: WorldView, nowMs: number, placed: (id: string) => PlacedSurface | null): WorldView {
+  const moved = new Set<string>();
+  const objects = world.objects.map((o) => {
+    const on = fsmCupOnTable(d, o, nowMs, placed(o.id));
+    if (on !== o) moved.add(o.id);
+    return on;
+  });
+  if (!moved.size) return { ...world, objects };
+  const holding = world.person.holding.filter((id) => !moved.has(id));
+  const facts = holding.length ? world.person.facts : Object.fromEntries(Object.entries(world.person.facts).filter(([k]) => k !== "holding"));
+  return { ...world, objects, person: { ...world.person, holding, facts } };
+}
+
 export function startAct(core: HomeCore): (event: BrainLog) => void {
   const { ctx, twin, signals, policy, approvals, planner, plans, placeNames, layout } = core;
   const { env, history } = ctx;
@@ -257,8 +272,9 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     const cue = beer ? core.beer?.available(action) : null;
     if (beer && !cue) return { ok: false, error: "현재 맥주를 도울 근거가 없어요." };
     const current = brainView();
-    const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target))
-      .map(o => fsmCupOnTable(decision, o, now(), core.userFsmAct?.placedSurface(o.id))) }
+    const planningWorld = decision.manualCup
+      ? fsmPlanWorld(decision, { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target)) },
+        now(), (id) => core.userFsmAct?.placedSurface(id) ?? null)
       : cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
     const basins = cue?.object ? (core.beer?.basinIds() ?? []) : [];
     if (cue?.object && !basins.length) return { ok: false, error: "놓을 싱크볼을 확인할 수 없어요." };
