@@ -43,8 +43,8 @@ describe("영상 다시 돌리기", () => {
       { t: s(104), text: "21:01:43 tv on" },
     ]);
     expect(day2.happened.filter((h) => h.kind === "action" || h.kind === "move")).toEqual([
-      { t: s(103), kind: "action", trigger: "tv on", action: "clear cup" },
-      { t: s(103), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing" },
+      { t: s(103), kind: "action", trigger: "tv on", action: "clear cup", activity: "watching_tv" },
+      { t: s(103), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
     ]);
     expect(day2.picked.map((p) => p.text)).toEqual(["21:01:40 사람 마시는 중", "21:01:40 사람 마시는 중", "21:01:43 tv on"]);
   });
