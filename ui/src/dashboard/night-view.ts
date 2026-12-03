@@ -3,11 +3,11 @@
 // 바뀜 표시는 전날 판본과 견준다: 오늘 판본에만 있으면 new(빨강), 어제 판본에만 있으면 gone(어제 그림에서 빨간 점선).
 // 기록 칸은 정답 표(같은 문서 4절)의 사건을 그 촬영 기록에서 차례로 찾아 시각을 붙인다(없으면 그 줄을 뺀다).
 // 화면 글은 사용자가 고른 시안(바탕화면 「자기반성 화면 시안.html」, 사용자 OK 2026-12-03)을 따른다: Timeout·Start_Timer·Stop_Timer는 슬라이드 이름 그대로.
-import { triggerText, userStateText } from "../../../src/brain/userfsm/labels";
+import { triggerText, USER_FSM_ACTION_NOTATION, userStateText } from "../../../src/brain/userfsm/labels";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
 
 /** 저장된 FSM 판본(userfsm_versions 한 줄, src/brain/userfsm/fsm.ts UserFsm과 같은 꼴). */
-export interface UserFsm { states: { id: string; timerSec?: number; next: { on: string[]; action?: string; to: string }[] }[] }
+export interface UserFsm { states: { id: string; timerSec?: number; next: { on: string[]; when?: string[]; action?: string; to: string }[] }[] }
 export interface FsmVersion { version: number; day: number; fsm: UserFsm }
 /** 촬영 한 편의 기록(record-userfsm-take.mts evidence.json에서 쓰는 칸만). 시각은 원본 영상 시각(ms). */
 export interface TakeRecord {
@@ -17,7 +17,7 @@ export interface TakeRecord {
 }
 export interface SessionRecord { versions: FsmVersion[]; takes: TakeRecord[] }
 
-export type EdgeKind = "straight" | "top" | "back" | "loopTop" | "loopLeft";
+export type EdgeKind = "straight" | "top" | "back" | "loopTop" | "loopLeft" | "rise";
 export type Mark = "new" | "gone";
 export interface ViewEdge { from: string; to: string; kind: EdgeKind; label: string[]; mark?: Mark }
 export interface ViewFsm { version: number; states: string[]; edges: ViewEdge[]; timer?: { state: string; text: string } }
@@ -38,8 +38,9 @@ export const NIGHT_WORDS = {
 
 const TV_ON = "watching_tv ongoing", TV_DONE = "watching_tv done", DRINK = "drinking ongoing", DRUNK = "drinking done";
 
-/** 그리는 전이(기대 FSM) 와 자리 꼴. on은 그 화살표 Trigger 가운데 그리는 것(실제 화살표 on이 이것을 모두 가져야 그린다). */
-interface Shown { from: string; to: string; on: string[]; action?: string; kind: EdgeKind; lines?: 2 }
+/** 그리는 전이(기대 FSM) 와 자리 꼴. on은 그 화살표 Trigger 가운데 그리는 것(실제 화살표 on이 이것을 모두 가져야 그린다).
+ *  notation: 행동을 슬라이드 10번 표기(치우기(컵))로 쓴다. */
+interface Shown { from: string; to: string; on: string[]; action?: string; kind: EdgeKind; lines?: 2; notation?: true }
 const SHOWN: readonly Shown[] = [
   { from: TV_ON, to: TV_DONE, on: ["left seat(sofa)"], action: "turn off tv", kind: "straight" },
   { from: DRINK, to: DRINK, on: ["left seat(chair)"], action: "Start_Timer", kind: "loopTop" },
@@ -48,6 +49,8 @@ const SHOWN: readonly Shown[] = [
   { from: DRINK, to: DRUNK, on: ["Timeout"], action: "clear cup", kind: "top" },
   { from: DRINK, to: DRUNK, on: ["put cup in sink"], kind: "straight" },
   { from: DRUNK, to: DRINK, on: ["drinking started", "picked up cup"], kind: "back" },
+  // 시청 중 파악(시연 기준 8절): 밤 반성이 V3에 넣는다(src/brain/manual/reflection.ts WATCH_EDGE)
+  { from: DRINK, to: TV_ON, on: ["tv on", "sat down(sofa)"], action: "clear cup", kind: "rise", notation: true },
 ];
 
 /** 화면 이름: Timeout은 슬라이드 이름 그대로(시안), 그 밖은 사용자 FSM 공용 표. */
@@ -57,6 +60,7 @@ const actionName = (a: string) => (Object.hasOwn(ACTION_TASKS, a) ? ACTION_TASKS
 function labelOf(s: Shown): string[] {
   const on = s.on.map(triggerName).join(" · ");
   if (!s.action) return [on];
+  if (s.notation) return [`${on} / ${USER_FSM_ACTION_NOTATION[s.action] ?? actionName(s.action)}`];
   return s.lines === 2 ? [on, `/ ${actionName(s.action)}`] : [`${on} / ${actionName(s.action)}`];
 }
 
