@@ -57,6 +57,18 @@ describe("NightReflection", () => {
     expect(within(after.querySelector<HTMLElement>('[data-state-label="음수 중"]')!).getByText("타이머 16초")).toBeInTheDocument();
   });
 
+  it("V2 → V3 오늘 그림: 시청 중 화살표(음수 중 → TV 시청 중)는 빨강 선과 빨강 글 「TV 켜짐 · 앉음(소파) / 치우기(컵)」로 더해지고 다른 전이 수는 그대로다", () => {
+    const watch = { on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" };
+    const versions = record.versions.map((v) => (v.version !== 3 ? v : { ...v, fsm: { states: v.fsm.states.map((x) => (x.id === "drinking ongoing" ? { ...x, next: [...x.next, watch] } : x)) } }));
+    const after = box(render(<NightReflection view={nightView({ ...record, versions }, 3)!} />).container, "after");
+    const edges = Array.from(after.querySelectorAll<HTMLElement>("[data-edge]"));
+    expect(edges).toHaveLength(7);
+    const rise = edges.at(-1)!;
+    expect([rise.dataset.kind, rise.dataset.mark, pathOf(rise).getAttribute("stroke") === MARK, pathOf(rise).getAttribute("stroke-width")]).toEqual(["rise", "new", true, "2.5"]);
+    const chip = after.querySelectorAll<HTMLElement>("[data-chips]")[6]!;
+    expect(Array.from(chip.querySelectorAll<HTMLElement>("[data-slot=status]"), (x) => [x.textContent, x.dataset.variant])).toEqual([["TV 켜짐 · 앉음(소파) / 치우기(컵)", "brand"]]);
+  });
+
   it("V2 → V3 어제 그림: 빠진 자리 떠남 / 컵 치우기는 빨간 점선", () => {
     const before = box(draw(3), "before");
     const gone = before.querySelectorAll<HTMLElement>('[data-mark="gone"]');
