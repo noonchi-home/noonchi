@@ -214,6 +214,24 @@ describe("사용자 FSM 판단 노드", () => {
       vi.useRealTimers();
     }
   });
+
+  it("여러 활동: 활동마다 말한 상태로 맞추고, 켜진 활동·말한 상태들·활동마다 타이머 끝을 내며, 다음 판단의 [Current state]에 켜진 상태들을 적는다", async () => {
+    const two = JSON.stringify({ observation: "-", reasoning: "-", state: ["drinking ongoing", "watching_tv ongoing"], trigger: "none" });
+    const llm = scripted([two, two, say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" })]);
+    const out: Body<"/userfsm/happened">[] = [];
+    const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", clock: new VirtualClock(T(0)), publish: (b) => out.push(b) });
+    for (const v of [drinking(0), drinking(2), left(4)]) { judge.photo(v); await judge.idle(); }
+    expect(out[1]).toMatchObject({ said_states: ["drinking ongoing", "watching_tv ongoing"], state: "watching_tv ongoing",
+      activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } });
+    expect(out[1]!.said).toBeUndefined();
+    expect(out[1]!.happened).toEqual([
+      { t: T(2), kind: "align", trigger: "align", from: "idle", to: "drinking ongoing" },
+      { t: T(2), kind: "move", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
+    ]);
+    expect(userText(llm.seen[2]!)).toContain("[Current state] drinking ongoing, watching_tv ongoing");
+    expect(out[2]!.happened).toContainEqual({ t: T(4), kind: "timer_start", trigger: "person disappeared", activity: "drinking" });
+    expect(out[2]).toMatchObject({ timer_end_ms: T(14), timer_ends: { drinking: T(14) } });
+  });
 });
 
 describe("가전 Trigger", () => {

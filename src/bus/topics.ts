@@ -306,7 +306,8 @@ const directiveResult = z.discriminatedUnion("outcome",[
 const userFsmEvent = z.strictObject({ t: at, kind: z.enum(["move", "align", "unknown_state", "ignore", "action", "skip", "timer_start", "timer_stop"]), trigger: z.string(),
   from: z.string().optional(), to: z.string().optional(), action: z.string().optional(), activity: z.string().optional() });
 const userFsmJudgment = z.strictObject({ observed_ms: at, trigger: z.string(), evidence: z.record(z.string(), z.string()).optional(), said: z.string().optional(),
-  rejected: z.array(z.string()), happened: z.array(userFsmEvent), state: z.string(), timer_end_ms: at.optional() });
+  said_states: z.array(z.string()).optional(), rejected: z.array(z.string()), happened: z.array(userFsmEvent), state: z.string(),
+  activities: z.record(z.string(), z.string()).optional(), timer_end_ms: at.optional(), timer_ends: z.record(z.string(), at).optional() });
 export type TopicBodiesSame = [
   Assert<Same<z.infer<typeof userFsmJudgment>, import("../contract/userfsm.js").UserFsmJudgment>>,
   Assert<Same<z.infer<typeof goalIntent>, import("../contract/machines.js").GoalIntent>>,

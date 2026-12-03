@@ -26,7 +26,7 @@ export async function replayDay(llm: Pick<PamLlm, "complete">, lists: ReplayList
       day.push({ t: x.t, trigger: x.appliance });
       continue;
     }
-    const p = await picker.pick(x.text, x.t, runner.state, fsm);
+    const p = await picker.pick(x.text, x.t, runner.fromStates(), fsm);
     picked.push({ ...p, text: x.text });
     day.push(p.result);
     happened.push(...runner.camera(p.result));

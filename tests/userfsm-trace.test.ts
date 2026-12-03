@@ -76,3 +76,14 @@ it("02: 소파에 앉음 근거는 Agent Trace 입력과 장면 그래프 카드
 it("Trigger가 없는 판단(없음)은 줄을 남기지 않는다", () => {
   expect(rows([judgment({ happened: [], state: "drinking ongoing" })])).toEqual([]);
 });
+
+it("여러 활동: 한 Trigger로 두 활동의 타이머가 켜지면 타이머 시작 줄마다 그 활동 타이머의 초(timer_ends)를 쓴다", () => {
+  const fsmRows = rows([judgment({ observed_ms: T(30), trigger: "left seat(chair)", happened: [
+    { t: T(30), kind: "timer_start", trigger: "left seat(chair)", activity: "drinking" },
+    { t: T(30), kind: "timer_start", trigger: "left seat(chair)", activity: "watching_tv" },
+  ], state: "watching_tv ongoing", timer_end_ms: T(40), timer_ends: { drinking: T(46), watching_tv: T(40) } })]).filter((r) => r[1] === "사용자 FSM 판단");
+  expect(fsmRows).toEqual([
+    ["AGENT", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 16초"],
+    ["AGENT", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 10초"],
+  ]);
+});

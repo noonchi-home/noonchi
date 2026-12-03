@@ -23,8 +23,8 @@ export interface NodeDelivery {
   scene_kind?: SceneInput["kind"];
   /** 장면 답(scene·closer_scene)의 관계: 주어·대상은 종류 낱말(src/world/state/scene-graph.ts). 대시보드 장면 그래프 카드가 읽는다. */
   relations?: SceneRelation[];
-  /** 사용자 FSM 판단 한 번(/userfsm/happened): 고른 Trigger·근거·FSM이 한 일·판단 뒤 상태·타이머 끝 시각. 대시보드 사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드가 읽는다. */
-  userfsm?: Pick<UserFsmJudgment, "trigger" | "evidence" | "happened" | "state" | "timer_end_ms">;
+  /** 사용자 FSM 판단 한 번(/userfsm/happened): 고른 Trigger·근거·FSM이 한 일·판단 뒤 상태·켜진 활동·타이머 끝 시각. 대시보드 사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드가 읽는다. */
+  userfsm?: Pick<UserFsmJudgment, "trigger" | "evidence" | "happened" | "state" | "activities" | "timer_end_ms">;
   /** When the received message identifies a camera frame, null records that its source clip was unavailable. */
   recording?: Pick<ManualEvidence,"ref"|"offsetMs"> | null;
   camera?: EyePose | null;

@@ -147,14 +147,21 @@ export class UserFsmJudge {
     }
     this.photoMs = job.at;
     let picked;
-    try { picked = await this.picker.pick(job.text, job.at, this.runner.state, fsm); } finally { this.photoMs = null; }
+    try { picked = await this.picker.pick(job.text, job.at, this.runner.fromStates(), fsm); } finally { this.photoMs = null; }
     const happened = this.runner.camera(picked.result);
     const evidence = picked.result.trigger !== "none" ? evidenceOf(picked.result) : undefined;
-    const timerEnd = this.runner.timerEnd();
     this.o.publish({
       observed_ms: job.at, trigger: picked.result.trigger, ...(evidence ? { evidence } : {}), ...(picked.result.state ? { said: picked.result.state } : {}),
-      rejected: picked.rejected, happened, state: this.runner.state, ...(timerEnd !== null ? { timer_end_ms: timerEnd } : {}),
+      ...(picked.result.states ? { said_states: [...picked.result.states] } : {}), rejected: picked.rejected, happened, ...this.after(),
     });
+  }
+
+  /** 판단 뒤 사용자 FSM 칸: 마지막 상태·켜진 활동·가장 이른 타이머 끝·활동마다 타이머 끝(명세). */
+  private after(): Pick<UserFsmJudgment, "state" | "activities" | "timer_end_ms" | "timer_ends"> {
+    const timerEnd = this.runner.timerEnd();
+    const timerEnds = this.runner.timerEnds();
+    return { state: this.runner.state, activities: Object.fromEntries(this.runner.activities), ...(timerEnd !== null ? { timer_end_ms: timerEnd } : {}),
+      ...(Object.keys(timerEnds).length ? { timer_ends: timerEnds } : {}) };
   }
 
   /** 세는 중인 타이머의 끝 시각에 알람을 건다. 타이머가 멈췄거나 없으면 걸어 둔 알람을 거둔다. */
@@ -175,10 +182,7 @@ export class UserFsmJudge {
     if (this.abort.signal.aborted) return;
     if ([this.judging, this.waiting?.at].some((at) => at != null && at <= end)) return;
     const happened = this.runner.clock(end);
-    if (happened.length) {
-      const timerEnd = this.runner.timerEnd();
-      this.o.publish({ observed_ms: end, trigger: TIMEOUT, rejected: [], happened, state: this.runner.state, ...(timerEnd !== null ? { timer_end_ms: timerEnd } : {}) });
-    }
+    if (happened.length) this.o.publish({ observed_ms: end, trigger: TIMEOUT, rejected: [], happened, ...this.after() });
     this.arm();
   }
 }

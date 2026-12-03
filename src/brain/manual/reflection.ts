@@ -246,7 +246,7 @@ export async function reflectUserFsm(llm: Pick<PamLlm, "complete">, versions: Us
     for (const h of j.happened)
       if (h.trigger !== j.trigger && h.trigger !== TIMEOUT && !seen.has(h.t + h.trigger)) { seen.add(h.t + h.trigger); day.push({ t: h.t, trigger: h.trigger }); }
     // 타이머 끝 알람의 판단(trigger Timeout)은 카메라 결과가 아니다: 한 일(happened)만 남긴다
-    if (j.trigger !== TIMEOUT) day.push({ t: j.observed_ms, trigger: j.trigger, ...(j.said ? { state: j.said } : {}) });
+    if (j.trigger !== TIMEOUT) day.push({ t: j.observed_ms, trigger: j.trigger, ...(j.said_states ? { states: j.said_states } : j.said ? { state: j.said } : {}) });
   }
   const built = await buildFsm(llm, { day, happened: rows.flatMap((j) => j.happened), previous: versions.latest().fsm, lists },
     { ...(o.offsetMinutes !== undefined ? { offsetMinutes: o.offsetMinutes } : {}), ...(o.lang ? { lang: o.lang } : {}), ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) });

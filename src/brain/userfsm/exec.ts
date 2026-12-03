@@ -17,8 +17,9 @@ import type { Happened } from "./run.js";
 const CLEAR_CUP = "컵 치우기";
 const TV_OFF = "turn off tv";
 
-/** 판단 한 번(/userfsm/happened 몸에서 쓰는 칸, node.ts). said: LLM이 말한 지금 상태, state: 판단 뒤 사용자 FSM 상태. */
-export interface FsmJudgment { observed_ms: number; trigger: string; said?: string; happened: readonly Happened[]; state: string }
+/** 판단 한 번(/userfsm/happened 몸에서 쓰는 칸, node.ts). said: LLM이 말한 지금 상태, said_states: 활동마다 말한 상태들(둘 이상일 때),
+ *  state: 판단 뒤 사용자 FSM 상태(마지막으로 들어간 상태). */
+export interface FsmJudgment { observed_ms: number; trigger: string; said?: string; said_states?: readonly string[]; happened: readonly Happened[]; state: string }
 /** 실행 중 취소: sat_down 앉음(의자), picked_up (사람, 들고 있다, 그 컵) 시작. */
 export type FsmCancel = { kind: "sat_down" } | { kind: "picked_up" };
 /** 실행 중 취소 Trigger(이름은 src/brain/keyword/triggers.ts TRIGGER_DEFS). */
