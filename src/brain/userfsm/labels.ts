@@ -87,6 +87,9 @@ export function evidenceLine(e: TriggerEvidence): string {
 /** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts).
  *  상태 이동·타이머·행동 줄 이름은 PPT 06 슬라이드 말 「사용자 FSM 판단」이다(2026-12-03 대시보드 오른쪽 열 시안). */
 export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "사용자 FSM 판단" } as const;
+/** 미리 계획 줄: 서버가 쓰는 「목표 준비」 줄(src/record/trace.ts LABELS.goal) 가운데 계획이 준비된 줄을 사용자 FSM 흐름 대시보드는
+ *  시안 글 「계획 준비 | 컵 치우기 | 준비됨」으로 낸다(대시보드 오른쪽 열 시안 2026-12-03). 사용자 FSM의 미리 계획은 컵 치우기 하나다(src/brain/userfsm/exec.ts). */
+export const USER_FSM_PLAN_ROW = { goal: "목표 준비", prepared: "미리 만든 계획 준비됨", name: "계획 준비", task: "컵 치우기", ready: "준비됨" } as const;
 /** 앞서 찍은 기록(세션 Agent Trace 판)에 남은 옛 줄 이름 → 지금 이름. 대시보드가 다시 볼 때 바꿔 보인다. */
 export const USER_FSM_TRACE_OLD: Readonly<Record<string, string>> = { "FSM 이동": USER_FSM_TRACE_ROWS.move };
 

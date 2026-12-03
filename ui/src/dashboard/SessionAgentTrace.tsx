@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { TraceRow } from "../../../src/contract/trace";
 import type { WorldChangeKind } from "../../../src/contract/world";
 import { CLASSES, STATES } from "../../../src/world/vocab";
@@ -48,18 +48,33 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
 export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[] }) {
   const recent = recentSessionTraceRows(rows, targets);
   const title = WORDS.manual.traceTitle;
-  // 카드 높이는 고정이다(2026-12-01 사용자 결정: 카드가 커졌다 줄어들지 않는다). 칸 글은 한 줄이다(시안, monitor-mascot.css).
-  // 카드를 넘치면 가장 오래된 줄부터 한 줄씩 뺀다. 최신 줄은 남긴다. 줄이 바뀌면 TRACE_ROWS 줄부터 다시 잰다
+  // 카드는 열의 남는 높이를 받는다(확정 시안, control 12-03). 칸 글은 한 줄이다(monitor-mascot.css).
+  // 보일 줄을 모두 그린 뒤 카드를 넘치면 넘친 높이만큼 가장 오래된 줄부터 한 번에 뺀다. 최신 줄은 남긴다. 줄이나 카드 높이가 바뀌면 다시 잰다
   const card = useRef<HTMLElement>(null);
-  const key = recent.map(row => `${row.id}:${row.rev}`).join("|");
+  const [size, setSize] = useState(0);
+  const key = recent.map(row => `${row.id}:${row.rev}`).join("|") + "#" + size;
   const [fit, setFit] = useState({ key, drop: 0 });
   const drop = fit.key === key ? fit.drop : 0;
   useLayoutEffect(() => {
     const el = card.current;
-    if (el && el.scrollHeight > el.clientHeight && drop < recent.length - 1) setFit({ key, drop: drop + 1 });
+    if (!el || el.scrollHeight <= el.clientHeight || drop >= recent.length - 1) return;
+    const lines = [...el.querySelectorAll("tbody > tr")];
+    let over = el.scrollHeight - el.clientHeight, more = 0;
+    while (more < lines.length - 1 && over > 0) over -= lines[more++]!.getBoundingClientRect().height;
+    setFit({ key, drop: Math.min(drop + Math.max(more, 1), recent.length - 1) });
   });
+  useEffect(() => {
+    const el = card.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let height = el.clientHeight;
+    const watch = new ResizeObserver(() => {
+      if (el.clientHeight !== height) { height = el.clientHeight; setSize(n => n + 1); }
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   const shown = recent.slice(drop);
-  // 카드 높이는 TRACE_ROWS 칩 줄에 맞춘 고정 값이다(monitor-mascot.css --trace-rows)
+  // 카드 최소 높이는 TRACE_ROWS 칩 줄이다(monitor-mascot.css --trace-rows)
   return <Item asChild variant="monitor" aria-label={title} className="monitor-agent-trace"
     style={{ "--trace-rows": TRACE_ROWS } as CSSProperties}>
     <section ref={card}>
