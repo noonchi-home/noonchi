@@ -82,7 +82,7 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain("사람이 물건을 놓는 것과 그 물건이 간 곳이 같은 때 함께 보이면(holding 끝과 inside·placed_on 시작) 간 곳을 고른다.");
     // 실제 03: 싱크대 앞에 선 것만으로 설거지 중이라 했고, 한 모금 사이 컵을 내려놓자 음수 끝이라 해서 밤이 설거지 상태와 음수 끝의 자리 떠남 화살표를 만들었다
     expect(systemText(m)).toContain("사람이 선 곳(standing_at)은 거기서 무엇을 하는지 보여 주지 않는다: 싱크대 앞에 서 있다고 설거지하는 것은 아니다.");
-    expect(systemText(m)).toContain("활동은 그 안의 짧은 멈춤에도 이어진다: 한 모금 사이에 컵을 내려놓고 자리에 그대로 있으면 아직 마시는 중이다. 사람이 그 활동에서 넘어가면(자리를 뜸, 물건을 치움, 다른 활동을 시작함) 끝난다.");
+    expect(systemText(m)).toContain("활동은 그 안의 짧은 멈춤에도 이어진다: 한 모금 사이에 컵을 내려놓고 자리에 그대로 있으면 아직 마시는 중이다. 다른 활동을 시작해도 앞 활동은 done이 될 때까지 이어진다.");
     expect(systemText(m)).not.toContain("clear cup");
   });
 
@@ -99,7 +99,7 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain("  · sat down(sofa) ({person}{sitting_on}{sofa} starts)");
     expect(systemText(m)).toContain("When the person lets go of an object and the same moment shows where it went (holding ends and inside or placed_on starts), pick where it went.");
     expect(systemText(m)).toContain("Where the person stands (standing_at) does not show what they do there: standing at the sink is not washing dishes.");
-    expect(systemText(m)).toContain("An activity goes on through short pauses within it: putting the cup down between sips while staying in the seat is still drinking. It is done when the person moves on from it: leaves the seat, puts the object away, or starts another activity.");
+    expect(systemText(m)).toContain("An activity goes on through short pauses within it: putting the cup down between sips while staying in the seat is still drinking. Starting another activity does not end it; it goes on until it is done.");
     // 한국어는 들은 말 줄 모양(「사람이 말함」)에만 남는다
     expect(systemText(m).replace("사람이 말함: 「…」", "")).not.toMatch(/[가-힣]/u);
     expect(systemText(m)).not.toContain("clear cup");
@@ -225,5 +225,38 @@ describe("카메라 Trigger의 시각은 그 변화가 난 시각이다(판단 �
     const p = new TriggerPicker(fakeLlm([say("drinking ongoing", "none"), say("drinking ongoing", "none")]), chairLists, { offsetMinutes: 540 });
     expect((await p.pick(leftChair, s(3.1), "drinking ongoing")).result).toMatchObject({ t: s(0), trigger: "left seat(chair)" });
     expect((await p.pick(leftChair, s(5), "drinking ongoing")).result).toEqual({ t: s(5), trigger: "none", state: "drinking ongoing" });
+  });
+});
+
+describe("활동마다 상태 답(명세 6·7·9)", () => {
+  it("지시문: [지금 상태]에 켜진 상태들을 적고, 활동마다 목록으로 답하라 하고, done 뜻과 다시 보일 때를 적는다(한국어판·영어판)", async () => {
+    const ko = fakeLlm([say("unknown", "none")]);
+    await new TriggerPicker(ko, lists).pick(sitting, s(2), ["drinking ongoing", "watching_tv ongoing"]);
+    expect(userText(ko.seen[0]!).split("\n")[0]).toBe("[지금 상태] drinking ongoing, watching_tv ongoing");
+    expect(systemText(ko.seen[0]!)).toContain("- 「<활동> done」: 그 활동이 남긴 것이 정리됨(컵을 치움·버림, TV 끔, 그릇 치움). 남기는 게 없는 활동(using_phone, reading, resting 등)은 멈춤.");
+    expect(systemText(ko.seen[0]!)).toContain("- 잠깐 내려놓거나 한 모금 쉬는 것은 done이 아니다(예: TV를 보며 가끔 마시는 동안 put down cup·drinking stopped만으로 drinking done이라 하지 않는다).");
+    expect(systemText(ko.seen[0]!)).toContain("- 사람이 다시 보이면 지금 보이는 대로 활동마다 다시 답한다.");
+    expect(systemText(ko.seen[0]!)).toContain('"state": ["<활동마다 상태 하나>", "..."]');
+    const en = fakeLlm([say("unknown", "none")]);
+    await new TriggerPicker(en, lists, { lang: "en" }).pick(sitting, s(2), ["drinking ongoing", "watching_tv ongoing"]);
+    expect(userText(en.seen[0]!).split("\n")[0]).toBe("[Current state] drinking ongoing, watching_tv ongoing");
+    expect(systemText(en.seen[0]!)).toContain("- \"<activity> done\": what the activity left behind has been cleared away (the cup taken away or thrown out, the TV turned off, the dishes cleared).");
+    expect(systemText(en.seen[0]!)).toContain('"state": ["<one state per activity>", "..."]');
+  });
+
+  it("답의 state가 목록이면 활동마다 받는다: 둘 이상은 states, 하나는 state, 빈 목록은 상태 없음. 목록 밖·같은 활동의 둘째는 버리고 unknown은 뺀다", async () => {
+    const ans = (state: unknown) => JSON.stringify({ state, trigger: "none" });
+    const p = new TriggerPicker(fakeLlm([
+      ans(["drinking done", "watching_tv ongoing"]), ans(["drinking ongoing"]), ans([]),
+      ans(["reading ongoing", "drinking ongoing", "drinking done", "unknown"]),
+    ]), lists);
+    expect(await p.pick("", s(0), "idle")).toEqual({ result: { t: s(0), trigger: "none", states: ["drinking done", "watching_tv ongoing"] }, raw: ans(["drinking done", "watching_tv ongoing"]), rejected: [] });
+    expect((await p.pick("", s(2), "idle")).result).toEqual({ t: s(2), trigger: "none", state: "drinking ongoing" });
+    const empty = await p.pick("", s(4), "idle");
+    expect(empty.result).toEqual({ t: s(4), trigger: "none" });
+    expect(empty.rejected).toEqual([]);
+    const mixed = await p.pick("", s(6), "idle");
+    expect(mixed.result).toEqual({ t: s(6), trigger: "none", state: "drinking ongoing" });
+    expect(mixed.rejected).toEqual(["목록에 없는 상태: reading ongoing", "한 활동에 상태가 둘: drinking done"]);
   });
 });
