@@ -78,7 +78,7 @@ it("대시보드: 사용자 FSM 판단이 있으면 현재 판단 카드는 그 
   const session = (through: StoredNodeDelivery[]) => ({
     latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(40) },
     through, stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
+    live: false, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
     clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   }) as unknown as SessionController;
   const view = render(<ManualSessionPane session={session([left, quiet])} />);
@@ -146,7 +146,7 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
     started_ms: null, ended_ms: null, state: "done" };
   const session = { latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(51) },
     through: [left, quiet, timeout, bottle, seatedAfter], stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [fsmRow, step("cancelled", "중단"), cancelRow], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
+    live: false, playing: false, error: "", traceRows: [fsmRow, step("cancelled", "중단"), cancelRow], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
     clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as unknown as SessionController;
   render(<ManualSessionPane session={session} />);

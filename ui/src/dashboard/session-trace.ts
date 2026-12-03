@@ -85,10 +85,16 @@ function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[])
   return out;
 }
 
+/** 사용자 FSM 기록: 기록된 trace 판 어디에든 사용자 FSM 줄이 있다. */
+export function userFsmRecord(revisions: readonly SessionTraceRevision[]) {
+  return revisions.some(revision => FSM_ROWS.has(revision.row.name));
+}
+
 /** 보일 줄(오래된 것부터). 카드는 높이에 드는 최근 줄만 그린다(SessionAgentTrace). targets는 지금 판단·실행 중 판단의 대상 id다.
- *  사용자 FSM 줄이 있는 기록은 Trigger 인식·사용자 FSM 판단(Trigger 하나에 한 줄)·계획 준비·실행 단계 줄만 보인다. */
-export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = [], causes: readonly CancelCause[] = []) {
-  if (rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows, causes).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind));
+ *  사용자 FSM 기록(fsmRecord)이거나 줄에 사용자 FSM 줄이 있으면 Trigger 인식·사용자 FSM 판단(Trigger 하나에 한 줄)·계획 준비·실행 단계 줄만 보인다
+ *. 사용자 FSM 기록은 첫 Trigger 인식 줄 전의 관찰 줄도 보이지 않는다. */
+export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = [], causes: readonly CancelCause[] = [], fsmRecord = false) {
+  if (fsmRecord || rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows, causes).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind));
   const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));
   return rows.filter(row => shownRow(row, kinds));
 }

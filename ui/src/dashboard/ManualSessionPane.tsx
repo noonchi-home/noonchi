@@ -119,7 +119,7 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
-    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} />
+    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} userFsmRecord={session.userFsmRecord} />
     <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
       lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}

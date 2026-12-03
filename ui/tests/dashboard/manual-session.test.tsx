@@ -153,6 +153,20 @@ function captured(id:number, seq:number, observedMs:number, receivedMs:number, o
     observed_ms:observedMs,received_ms:receivedMs,recording:{ref:original,offsetMs}};
 }
 
+it("세션의 trace 판 어디에든 사용자 FSM 줄이 있으면 사용자 FSM 기록이다(Agent Trace는 기록 처음부터 사용자 FSM 흐름 줄만)", async () => {
+  const trace = (id: number, kind: TraceRow["kind"], name: string): SessionTraceRevision => ({ id, atMs: 1000 + id, seq: 1, session: "resident",
+    row: { id: "r" + id, activity_id: "a" + id, rev: 1, refs: {}, kind, name, input: "", output: "", started_ms: null, ended_ms: null, state: "done" } });
+  let revisions = [trace(1, "OBSERVATION", "사용자 상태 변화")];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    new Response(JSON.stringify(url.includes("/bus?") ? { events: [], trace: revisions.filter(r => r.id > Number(/traceAfterId=(\d+)/.exec(url)?.[1] ?? 0)) } : current))));
+  const hook = renderHook(({ connection }) => useManualSession(true, connection), { initialProps: { connection: 0 } });
+  await waitFor(() => expect(hook.result.current.latest?.seq).toBe(1));
+  expect(hook.result.current.userFsmRecord).toBe(false);
+  revisions = [...revisions, trace(2, "AGENT", "Trigger 인식")];
+  hook.rerender({ connection: 1 });
+  await waitFor(() => expect(hook.result.current.userFsmRecord).toBe(true));
+});
+
 it("keeps seat occupancy in the observations and shows only the person's activity in the state card", async () => {
   const entries = [observed(1, 1000, 1000, "viewing_area_empty"), observed(2, 2000, 2000, "tv_off")];
   const returned = observed(3, 3000, 3000, "viewer_present");

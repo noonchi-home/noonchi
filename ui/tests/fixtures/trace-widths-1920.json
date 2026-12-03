@@ -1,37 +1,113 @@
 {
-  "made": "2026-12-03: 네 기록(resident-run-U1203a 02-7·04-12·08-4·09-3)의 모든 trace 줄을 SessionAgentTrace로 그려 1920 폭(오른쪽 열 711px, 표 668.3px) 대시보드 CSS로 Chrome에서 잰 값. kinds는 그 줄들의 KIND 낱말 너비(px, 굵게 포함 가장 넓은 값), columns.width는 지금 열 너비, over는 줄을 바꾸지 않을 때 칸보다 긴 글",
-  "table": 668.3,
-  "kinds": {
-    "AGENT": 43.3,
-    "EXECUTION": 74.23,
-    "GUARDRAIL": 74.09,
-    "TOOL": 35.2
-  },
+  "made": "2026-12-03: 렌더 기록(resident-run-U1203t 04-4·08-3·09-5, resident-run-U1203t30 08-1)의 trace 판을 차례로 쌓으며 카드가 그린 표 전부(사용자 FSM 기록, INPUT 칩 caption 글)를 1920 폭(오른쪽 열 711px, 표 668.3px) 대시보드 CSS로 Chrome에서 잰 글 너비(px, 굵게 그린 때 포함 가장 넓은 값). words: KIND·NAME은 칸 글, OUTPUT은 낱말 하나씩(머리 글 포함). input.text는 칩 없는 INPUT 글, input.chips는 칩 셋 너비(칩 사이 6px 포함)",
+  "table": 668.34,
   "padding": 20,
-  "columns": {
+  "words": {
     "KIND": {
-      "width": 95,
-      "over": []
+      "EXECUTION": 74.23,
+      "GUARDRAIL": 74.09,
+      "AGENT": 43.3,
+      "KIND": 39.67,
+      "TOOL": 35.2
     },
     "NAME": {
-      "width": 149.3,
-      "over": []
-    },
-    "INPUT": {
-      "width": 317.0,
-      "over": []
+      "activity_result": 114.19,
+      "Plan ready": 84.55,
+      "tv_off_run": 82.92,
+      "User FSM": 72.88,
+      "Trigger": 55.98,
+      "Cancel": 52.42,
+      "check": 46.08,
+      "NAME": 45.73,
+      "move": 43.52,
+      "place": 41.97,
+      "pick": 33.27
     },
     "OUTPUT": {
-      "width": 107.1,
-      "over": [
-        "자리 떠남(소파)",
-        "자리 떠남(의자)",
-        "컵을 내려놓음",
-        "같은 컵 · 아무도 안 듦 · 통과",
-        "컵을 싱크대에 넣음",
-        "타이머 시작 · 16초",
-        "냉장고 앞에 섬"
-      ]
+      "command_received": 154.47,
+      "check_passed": 110.03,
+      "disappeared": 98.19,
+      "watching_tv": 97.3,
+      "down(chair)": 96.25,
+      "Start_Timer": 94.52,
+      "move_done": 92.45,
+      "Stop_Timer": 91.72,
+      "place_done": 90.92,
+      "down(sofa)": 89,
+      "seat(chair)": 84.77,
+      "step_done": 82.36,
+      "seat(sofa)": 77.52,
+      "appeared": 74.81,
+      "cancelled": 74.72,
+      "OUTPUT": 66.94,
+      "drinking": 66.77,
+      "Timeout": 66.53,
+      "pending": 64.84,
+      "ongoing": 64.13,
+      "became": 61.94,
+      "started": 56.13,
+      "person": 54.56,
+      "picked": 52.33,
+      "empty": 50.42,
+      "fridge": 46.56,
+      "ready": 44.64,
+      "down": 44.17,
+      "stood": 44.14,
+      "same": 42.11,
+      "done": 39.89,
+      "clear": 38.89,
+      "sink": 32.72,
+      "free": 31.27,
+      "rest": 30.22,
+      "cup": 28.95,
+      "put": 27.23,
+      "left": 26.88,
+      "16s": 26.81,
+      "30s": 26.81,
+      "sat": 23.72,
+      "up": 20.52,
+      "on": 20.3,
+      "tv": 15.95,
+      "at": 15.81,
+      "in": 15.14,
+      "·": 5.23
+    }
+  },
+  "input": {
+    "text": {
+      "person.place → living_room": 221.75,
+      "person.place → not_visible": 213.77,
+      "cup_1.contents → empty": 196.45,
+      "person.place → kitchen": 185.8,
+      "cup_1 · dining_table": 161.16,
+      "clear cup · cup_1": 133.92,
+      "person appeared": 133.86,
+      "left seat(chair)": 116.11,
+      "stood at fridge": 115.45,
+      "picked up cup": 110.7,
+      "left seat(sofa)": 108.86,
+      "cup_1 · sink": 94.33,
+      "appliance": 76.86,
+      "clear cup": 72.31,
+      "Timeout": 66.53,
+      "INPUT": 49.91,
+      "cup_1": 47.45,
+      "timer": 43.31,
+      "tv on": 40.72,
+      "tv": 15.95,
+      "—": 14.53
+    },
+    "chips": {
+      "personstanding_atfridgestart": 300,
+      "personmouth_oncup_1start": 291,
+      "personholdingbottle_1start": 289,
+      "personsitting_onchairstart": 284,
+      "personsitting_onchairend": 278,
+      "personsitting_onsofastart": 278,
+      "personholdingcup_1start": 274,
+      "personsitting_onsofaend": 272,
+      "personholdingcup_1end": 268,
+      "cup_1insidesinkstart": 246
     }
   }
 }
