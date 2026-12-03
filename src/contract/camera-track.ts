@@ -19,6 +19,17 @@ export interface CameraTrack {
   points: CameraTrackPoint[];
 }
 
+/** 녹화 재생 · 렌더가 카메라 길을 쓰는 법(영상별, 영상 폴더 placements.json 촬영 칸의 track, 없으면 pose).
+ *  pose: 자리 · 방향 모두 기록(걷기 격자 맞춤). yaw: 자리는 명령대로 걷기 길, 방향만 기록. video: 자리는 walks 시각대로 걷기 길, 방향만 기록. */
+export type CameraTrackUse = "pose" | "yaw" | "video";
+
+/** 영상 시각 걷기 한 번(placements.json 촬영 칸 walks): fromMs~toMs 동안 to 자리(식탁 앞 · 싱크대 앞 · room 방 대기 자리)로 고르게 걸어 toMs에 닿는다.
+ *  walks는 fromMs 차례이고 겹치지 않는다. 그 밖의 때는 서 있다. */
+export interface CameraTrackWalk { fromMs: number; toMs: number; to: "table" | "sink" | "standby"; room?: string }
+
+/** 영상 하나의 재생 설정(GET /api/phone/camera-track/<sha>의 replay). */
+export interface CameraTrackReplay { use: CameraTrackUse; walks: CameraTrackWalk[] }
+
 /** 보정 화면의 영상 하나(GET /api/phone/camera-track). start: 그 영상을 찍은 자리·방향(placements.json), 모르면 null. points: 기록 점 수. */
 export interface CameraTrackVideo {
   sha: string;

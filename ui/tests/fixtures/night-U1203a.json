@@ -1,0 +1,1079 @@
+{
+ "session": "resident-run-U1203a",
+ "versions": [
+  {
+   "version": 1,
+   "day": 1,
+   "fsm": {
+    "states": [
+     {
+      "id": "watching_tv ongoing",
+      "next": [
+       {
+        "on": [
+         "left seat(sofa)"
+        ],
+        "to": "watching_tv done",
+        "action": "turn off tv"
+       },
+       {
+        "on": [
+         "tv off"
+        ],
+        "to": "watching_tv done"
+       }
+      ]
+     },
+     {
+      "id": "watching_tv done",
+      "next": [
+       {
+        "on": [
+         "sat down(sofa)"
+        ],
+        "to": "watching_tv ongoing",
+        "action": "turn on tv"
+       },
+       {
+        "on": [
+         "tv on"
+        ],
+        "to": "watching_tv ongoing"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "version": 2,
+   "day": 2,
+   "fsm": {
+    "states": [
+     {
+      "id": "watching_tv ongoing",
+      "next": [
+       {
+        "on": [
+         "left seat(sofa)"
+        ],
+        "to": "watching_tv done",
+        "action": "turn off tv"
+       },
+       {
+        "on": [
+         "tv off"
+        ],
+        "to": "watching_tv done"
+       }
+      ]
+     },
+     {
+      "id": "watching_tv done",
+      "next": [
+       {
+        "on": [
+         "sat down(sofa)"
+        ],
+        "to": "watching_tv ongoing",
+        "action": "turn on tv"
+       },
+       {
+        "on": [
+         "tv on"
+        ],
+        "to": "watching_tv ongoing"
+       }
+      ]
+     },
+     {
+      "id": "drinking ongoing",
+      "next": [
+       {
+        "on": [
+         "picked up cup",
+         "drinking started",
+         "drinking stopped",
+         "put down cup"
+        ],
+        "to": "drinking ongoing"
+       },
+       {
+        "on": [
+         "left seat(chair)"
+        ],
+        "to": "drinking done",
+        "action": "clear cup"
+       },
+       {
+        "on": [
+         "put cup in sink"
+        ],
+        "to": "drinking done"
+       }
+      ]
+     },
+     {
+      "id": "drinking done",
+      "next": [
+       {
+        "on": [
+         "sat down(chair)",
+         "picked up cup",
+         "drinking started"
+        ],
+        "to": "drinking ongoing"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "version": 3,
+   "day": 3,
+   "fsm": {
+    "states": [
+     {
+      "id": "watching_tv ongoing",
+      "next": [
+       {
+        "on": [
+         "left seat(sofa)"
+        ],
+        "to": "watching_tv done",
+        "action": "turn off tv"
+       },
+       {
+        "on": [
+         "tv off"
+        ],
+        "to": "watching_tv done"
+       }
+      ]
+     },
+     {
+      "id": "watching_tv done",
+      "next": [
+       {
+        "on": [
+         "sat down(sofa)"
+        ],
+        "to": "watching_tv ongoing",
+        "action": "turn on tv"
+       },
+       {
+        "on": [
+         "tv on"
+        ],
+        "to": "watching_tv ongoing"
+       }
+      ]
+     },
+     {
+      "id": "drinking ongoing",
+      "timerSec": 16,
+      "next": [
+       {
+        "on": [
+         "left seat(chair)"
+        ],
+        "to": "drinking ongoing",
+        "action": "Start_Timer"
+       },
+       {
+        "on": [
+         "picked up cup",
+         "drinking started",
+         "sat down(chair)",
+         "stood at fridge",
+         "person appeared"
+        ],
+        "to": "drinking ongoing",
+        "action": "Stop_Timer"
+       },
+       {
+        "on": [
+         "drinking stopped",
+         "put down cup",
+         "cup became empty"
+        ],
+        "to": "drinking ongoing"
+       },
+       {
+        "on": [
+         "put cup in sink"
+        ],
+        "to": "drinking done"
+       },
+       {
+        "on": [
+         "Timeout"
+        ],
+        "to": "drinking done",
+        "action": "clear cup"
+       }
+      ]
+     },
+     {
+      "id": "drinking done",
+      "next": [
+       {
+        "on": [
+         "sat down(chair)",
+         "picked up cup",
+         "drinking started",
+         "stood at fridge"
+        ],
+        "to": "drinking ongoing"
+       },
+       {
+        "on": [
+         "put cup in sink",
+         "put down cup",
+         "cup became empty",
+         "person disappeared",
+         "person appeared",
+         "left seat(chair)"
+        ],
+        "to": "drinking done"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "judgments": [
+    {
+     "trigger": "person disappeared",
+     "video_ms": -10,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 5991,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "sat down(sofa)",
+     "video_ms": 11984,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "left seat(sofa)",
+     "video_ms": 37226,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    }
+   ],
+   "history": [
+    {
+     "kind": "device",
+     "subject": "tv_62442cb3",
+     "text": "거실·복도 TV 꺼짐 · 카메라로 봄",
+     "video_ms": 5655,
+     "data": {
+      "attr": "power",
+      "from": null,
+      "to": "off"
+     }
+    },
+    {
+     "kind": "device",
+     "subject": "tv_62442cb3",
+     "text": "거실·복도 TV 켜짐",
+     "video_ms": 14472,
+     "data": {
+      "attr": "power",
+      "from": "off",
+      "to": "on"
+     }
+    },
+    {
+     "kind": "device",
+     "subject": "tv_62442cb3",
+     "text": "거실·복도 TV 꺼짐",
+     "video_ms": 36371,
+     "data": {
+      "attr": "power",
+      "from": "on",
+      "to": "off"
+     }
+    }
+   ]
+  },
+  {
+   "take": 3,
+   "judgments": [
+    {
+     "trigger": "person disappeared",
+     "video_ms": 34,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 5224,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "put cup in sink",
+     "video_ms": 7890,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "sat down(chair)",
+     "video_ms": 18000,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 20392,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 22765,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "unknown_state"
+      }
+     ]
+    },
+    {
+     "trigger": "drinking started",
+     "video_ms": 29212,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "unknown_state"
+      }
+     ]
+    },
+    {
+     "trigger": "drinking stopped",
+     "video_ms": 32744,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "unknown_state"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 34740,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "unknown_state"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 35814,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "unknown_state"
+      }
+     ]
+    },
+    {
+     "trigger": "left seat(chair)",
+     "video_ms": 37897,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 41366,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "stood at fridge",
+     "video_ms": 42666,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "put cup in sink",
+     "video_ms": 50425,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    }
+   ],
+   "history": []
+  },
+  {
+   "take": 5,
+   "judgments": [
+    {
+     "trigger": "person disappeared",
+     "video_ms": -3,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 4357,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "stood at fridge",
+     "video_ms": 5999,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "align"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 7998,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 9995,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 12553,
+     "happened": []
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 14563,
+     "happened": []
+    },
+    {
+     "trigger": "cup became empty",
+     "video_ms": 16561,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "sat down(chair)",
+     "video_ms": 18559,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "drinking started",
+     "video_ms": 21600,
+     "happened": []
+    },
+    {
+     "trigger": "drinking stopped",
+     "video_ms": 24453,
+     "happened": []
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 26326,
+     "happened": []
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 28318,
+     "happened": []
+    },
+    {
+     "trigger": "left seat(chair)",
+     "video_ms": 30315,
+     "happened": [
+      {
+       "kind": "action",
+       "action": "clear cup"
+      },
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "cup became empty",
+     "video_ms": 34306,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person disappeared",
+     "video_ms": 38400,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "put cup in sink",
+     "video_ms": 57093,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 74344,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 76598,
+     "happened": [
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 78601,
+     "happened": []
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 80291,
+     "happened": []
+    },
+    {
+     "trigger": "sat down(chair)",
+     "video_ms": 82720,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "drinking started",
+     "video_ms": 89918,
+     "happened": []
+    },
+    {
+     "trigger": "drinking stopped",
+     "video_ms": 92286,
+     "happened": []
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 93537,
+     "happened": []
+    }
+   ],
+   "history": [
+    {
+     "kind": "decision",
+     "subject": "userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기",
+     "video_ms": 35230
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기 계획됨",
+     "video_ms": 35266,
+     "data": {
+      "status": "planned"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기 진행 중",
+     "video_ms": 35278,
+     "data": {
+      "status": "running"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기 진행 중",
+     "video_ms": 45978,
+     "data": {
+      "status": "running"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기 진행 중",
+     "video_ms": 49239,
+     "data": {
+      "status": "running"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기 진행 중",
+     "video_ms": 54680,
+     "data": {
+      "status": "running"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-fsncOIC8218ge3kSRvSjd6cXnJr6bJf9TfMJIeK79a4",
+     "text": "컵 치우기 끝남",
+     "video_ms": 57405,
+     "data": {
+      "status": "done"
+     }
+    }
+   ]
+  },
+  {
+   "take": 6,
+   "judgments": [
+    {
+     "trigger": "person disappeared",
+     "video_ms": 8,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "cup became empty",
+     "video_ms": 4812,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 18793,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 24687,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 32688,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 40632,
+     "happened": []
+    },
+    {
+     "trigger": "sat down(chair)",
+     "video_ms": 42635,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 44631,
+     "happened": []
+    },
+    {
+     "trigger": "drinking started",
+     "video_ms": 46640,
+     "happened": []
+    },
+    {
+     "trigger": "drinking stopped",
+     "video_ms": 49495,
+     "happened": []
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 51399,
+     "happened": []
+    }
+   ],
+   "history": []
+  },
+  {
+   "take": 7,
+   "judgments": [
+    {
+     "trigger": "person disappeared",
+     "video_ms": -4,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 1164,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 2365,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "stood at fridge",
+     "video_ms": 5992,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 7189,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 10765,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 13205,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "sat down(chair)",
+     "video_ms": 15576,
+     "happened": [
+      {
+       "kind": "ignore"
+      },
+      {
+       "kind": "align"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 18802,
+     "happened": []
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 22158,
+     "happened": []
+    },
+    {
+     "trigger": "drinking started",
+     "video_ms": 22779,
+     "happened": []
+    },
+    {
+     "trigger": "drinking stopped",
+     "video_ms": 27368,
+     "happened": []
+    },
+    {
+     "trigger": "left seat(chair)",
+     "video_ms": 30225,
+     "happened": [
+      {
+       "kind": "action",
+       "action": "clear cup"
+      },
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 32221,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person disappeared",
+     "video_ms": 39461,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person appeared",
+     "video_ms": 51680,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 61060,
+     "happened": [
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "sat down(chair)",
+     "video_ms": 62561,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "drinking started",
+     "video_ms": 68759,
+     "happened": []
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 69495,
+     "happened": []
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 70663,
+     "happened": []
+    },
+    {
+     "trigger": "drinking stopped",
+     "video_ms": 73652,
+     "happened": []
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 76752,
+     "happened": []
+    },
+    {
+     "trigger": "left seat(chair)",
+     "video_ms": 79064,
+     "happened": [
+      {
+       "kind": "action",
+       "action": "clear cup"
+      },
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "picked up cup",
+     "video_ms": 80239,
+     "happened": [
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "put cup in sink",
+     "video_ms": 87469,
+     "happened": [
+      {
+       "kind": "move"
+      }
+     ]
+    },
+    {
+     "trigger": "put down cup",
+     "video_ms": 88801,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    },
+    {
+     "trigger": "person disappeared",
+     "video_ms": 92349,
+     "happened": [
+      {
+       "kind": "ignore"
+      }
+     ]
+    }
+   ],
+   "history": [
+    {
+     "kind": "decision",
+     "subject": "userfsm-YLOS5Ul1FevoakU3fqU7PzR4wBRKzVC1zUfdMModrrQ",
+     "text": "컵 치우기",
+     "video_ms": 34768
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-YLOS5Ul1FevoakU3fqU7PzR4wBRKzVC1zUfdMModrrQ",
+     "text": "컵 치우기 계획됨",
+     "video_ms": 38655,
+     "data": {
+      "status": "planned"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-YLOS5Ul1FevoakU3fqU7PzR4wBRKzVC1zUfdMModrrQ",
+     "text": "컵 치우기 진행 중",
+     "video_ms": 38667,
+     "data": {
+      "status": "running"
+     }
+    },
+    {
+     "kind": "plan",
+     "subject": "plan:userfsm-YLOS5Ul1FevoakU3fqU7PzR4wBRKzVC1zUfdMModrrQ",
+     "text": "컵 치우기 취소됨",
+     "video_ms": 62555,
+     "data": {
+      "status": "cancelled"
+     }
+    }
+   ]
+  }
+ ]
+}

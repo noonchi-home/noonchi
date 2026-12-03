@@ -3,7 +3,9 @@
 // 이동 단계(STEP_LABEL.goTable·goSink)가 시작되면 지금 자리에서 대상 가구 앞자리(stations.json surface_fronts)까지
 // 격자 길(src/layout/walk-grid.ts gridRoute)을 따라 CLOID.walk_mps로 걷고, 닿으면 그 앞자리의 look_at을 본다.
 // 다음 로봇 상태 변경이 먼저 오면 그 시각에 앞자리로 옮긴다. 그 순간까지 받은 전달만 쓴다(앞날의 변경은 모른다).
+// 영상 시각 걷기(cloidTimed): 명령 대신 영상 속 카메라가 움직인 때(placements.json walks)에만 같은 앞자리 · 방 대기 자리로 걷는다.
 // 평면 규칙: x 오른쪽, y 아래, 방향 0 = +x, 90 = +y.
+import type { CameraTrackWalk } from "../../../src/contract/camera-track.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { SceneJson } from "../../../src/contract/layout.ts";
 import type { StationMap } from "../../../src/contract/stations.ts";
@@ -24,6 +26,8 @@ export interface CloidWay {
   place(target: CloidMove["target"], near: XZ): CloidPlace | null;
   /** from → to 격자 길(양 끝 포함). 못 찾으면 null이고 그때는 곧은 선으로 걷는다. */
   route(from: XZ, to: XZ): XZ[] | null;
+  /** 그 방 대기 자리(stations.json roles standby, 계획 선과 같은 moveStop). 모르면 null. */
+  standby?(room: string): XZ | null;
 }
 export interface CloidPose { position: XZ; yaw_deg: number; height_m: number; pitch_deg: number }
 /** 그 시각의 자세. 걷는 중이면 지금 자리부터 앞자리까지 남은 길(route)과 그 이동 길 전체(leg, 처음 ~ 앞자리: 걷는 동안 바뀌지 않는다), 아니면 둘 다 null. */
@@ -45,6 +49,7 @@ export function cloidWay(scene: SceneJson & { stations?: StationMap }, ids: Reco
       return stop && look ? { stop: [stop[0], stop[1]], look: [look[0], look[1]] } : null;
     },
     route: (from, to) => gridRoute(way.grid, way.geometry, from, to)?.map((p) => [p[0], p[1]] as XZ) ?? null,
+    standby: (room) => { const p = way.standby.get(room); return p ? [p[0], p[1]] : null; },
   };
 }
 
@@ -112,6 +117,29 @@ export function cloidAt(start: { position: XZ; yaw_deg: number }, moves: readonl
       continue;
     }
     const step = along(path, walked);
+    return { eye: pose(step.at, step.yaw), route: [step.at, ...step.rest], leg: path };
+  }
+  return { eye: pose(at, yaw), route: null, leg: null };
+}
+
+/** 영상 시각 ms의 클로이드 자세(영상 시각 걷기): walks(fromMs 차례)의 fromMs~toMs 동안만 앞자리 · 대기 자리까지 격자 길을 고르게 걸어 toMs에 닿는다.
+ *  그 밖의 때는 서 있다. 방향은 걷는 방향(닿은 뒤에는 마지막 걸음 방향). 자리를 모르는 걷기는 건너뛴다. */
+export function cloidTimed(start: { position: XZ; yaw_deg: number }, walks: readonly CameraTrackWalk[], way: CloidWay, ms: number): CloidAt {
+  let at: XZ = start.position;
+  let yaw = start.yaw_deg;
+  for (const w of walks) {
+    if (w.fromMs > ms) break;
+    const stop = w.to === "standby" ? (w.room ? way.standby?.(w.room) ?? null : null) : way.place(w.to, at)?.stop ?? null;
+    if (!stop) continue;
+    const path = clean(way.route(at, stop) ?? [at, stop]);
+    if (path.length < 2) { at = stop; continue; }
+    const total = path.slice(1).reduce((sum, q, i) => sum + gap(path[i]!, q), 0);
+    if (ms >= w.toMs) {
+      at = stop;
+      yaw = yawOf(path[path.length - 2]!, stop);
+      continue;
+    }
+    const step = along(path, (total * (ms - w.fromMs)) / (w.toMs - w.fromMs));
     return { eye: pose(step.at, step.yaw), route: [step.at, ...step.rest], leg: path };
   }
   return { eye: pose(at, yaw), route: null, leg: null };

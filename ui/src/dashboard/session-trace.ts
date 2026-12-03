@@ -1,6 +1,6 @@
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace";
 import { TRACE_KEPT } from "../../../src/shared/trace";
-import { USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
+import { USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
 import { CLASSES, STATES } from "../../../src/world/vocab";
 import type { SessionPoint } from "./manual-timeline";
 
@@ -33,12 +33,13 @@ function shownRow(row: TraceRow, targets: ReadonlySet<string>) {
 /** Agent Trace 줄 수(2026-12-02 사용자 확정: 장면 그래프 카드를 더하고 세 줄). */
 export const TRACE_ROWS = 3;
 
-const FSM_ROWS: ReadonlySet<string> = new Set(Object.values(USER_FSM_TRACE_ROWS));
+/** 앞서 찍은 기록의 옛 줄 이름(FSM 이동)도 사용자 FSM 줄이다. */
+const FSM_ROWS: ReadonlySet<string> = new Set([...Object.values(USER_FSM_TRACE_ROWS), ...Object.keys(USER_FSM_TRACE_OLD)]);
 /** 실행 단계 줄: 실행 안내·활동 종료(EXECUTION), 가전·근접 도구(TOOL), 실행 전 검사·보류(GUARDRAIL). */
 const RUN_KINDS: ReadonlySet<TraceRow["kind"]> = new Set(["EXECUTION", "TOOL", "GUARDRAIL"]);
 
 /** 거른 뒤 최근 TRACE_ROWS 줄. targets는 지금 판단·실행 중 판단의 대상 id다.
- *  사용자 FSM 판단 줄이 있는 기록은 Trigger 인식·FSM 이동·실행 단계 줄만 보인다(plans/2026-12-03-switch-to-userfsm.md W2-4). */
+ *  사용자 FSM 줄이 있는 기록은 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(plans/2026-12-03-switch-to-userfsm.md W2-4). */
 export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = []) {
   if (rows.some(row => FSM_ROWS.has(row.name))) return rows.filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind)).slice(-TRACE_ROWS);
   const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));

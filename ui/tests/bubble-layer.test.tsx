@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { DeviceView } from "../../src/contract/events.ts";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BubbleLayer } from "../src/dashboard/bubbles/BubbleLayer";
+import { Status } from "../src/components/ui/status";
 import type { Check } from "../src/dashboard/checks/checks";
 
 const dev = (id: string, label: string, power: string): [string, DeviceView] => [id, {
@@ -86,11 +90,31 @@ describe("BubbleLayer", () => {
     expect(bubble.style.top).toBe("20px");
   });
 
-  it("꼬리는 21st.dev Tooltip 화살표: 판 색 심에 숯색 테두리(twin-edge)라 밝은 바닥·어두운 바닥 모두에서 보인다", () => {
-    render(<BubbleLayer checks={[checked("a", 1)]} devices={new Map([dev("a", "거실 조명", "on")])} points={at(["a"])} />);
-    const arrow = bubbleOf("거실 조명").querySelector("[data-tone=twin] svg");
-    expect(arrow).toHaveClass("fill-popover");
-    expect(arrow?.getAttribute("class")).toContain("var(--twin-edge)");
+  it("트윈 칩 색은 칩 토큰에서만 온다: 기본 칩 paper 바탕·neutral 테두리·ink 글, 방금 다룬 기기는 tint 바탕·brand 테두리·글, 모서리 0·그림자 없음. 꼬리는 그 칩 색", () => {
+    const devices = new Map([dev("a", "거실 조명", "off"), dev("b", "안방 조명", "off")]);
+    render(<BubbleLayer checks={[checked("a", 1), checked("b", 2)]} devices={devices} points={at(["a", "b"])} focusId="b" />);
+    const chip = (label: string) => bubbleOf(label).querySelector<HTMLElement>("[data-tone=twin]")!;
+    const colors = (el: Element) => [...el.classList].filter(c => /^(bg|border|text|fill|shadow|rounded)-/.test(c) && !/^text-(xs|sm)$/.test(c) && c !== "border-2").sort();
+    expect(colors(chip("거실 조명"))).toEqual(["bg-chip", "border-chip-edge", "rounded-none", "shadow-none", "text-chip-ink"]);
+    expect(colors(chip("안방 조명"))).toEqual(["bg-chip-accent", "border-chip-accent-edge", "rounded-none", "shadow-none", "text-chip-accent-ink"]);
+    // 짧은 꼬리(Tooltip 화살표)는 칩 바탕으로 채우고 칩 테두리 색 선을 단다
+    const arrow = (label: string) => chip(label).querySelector("svg")!.getAttribute("class")!;
+    expect(arrow("거실 조명")).toContain("fill-chip ");
+    expect(arrow("거실 조명")).toContain("var(--chip-edge)");
+    expect(arrow("안방 조명")).toContain("fill-chip-accent");
+    expect(arrow("안방 조명")).toContain("var(--chip-accent-edge)");
+    // 트윈 위 이름표(방 이름·줄 이름표, Status)도 같은 칩 토큰이다
+    render(<><Status>거실</Status><Status variant="brand">컵 치우기</Status></>);
+    expect(colors(screen.getByText("거실"))).toEqual(["bg-chip", "border-chip-edge", "rounded-none", "text-chip-ink"]);
+    expect(colors(screen.getByText("컵 치우기"))).toEqual(["bg-chip-accent", "border-chip-accent-edge", "rounded-none", "text-chip-accent-ink"]);
+    // 칩 토큰 값은 PPT 토큰 역할 색이다(src/design/tokens.json → ui/src/tokens.css 한 곳)
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/tokens.css"), "utf8");
+    const vars = new Map<string, string>();
+    for (const m of css.matchAll(/(--[\w-]+):\s*([^;]+);/g)) if (!vars.has(m[1]!)) vars.set(m[1]!, m[2]!.trim());
+    const hex = (name: string): string => { const v = vars.get(name)!; const ref = /^var\((--[\w-]+)\)$/.exec(v); return ref ? hex(ref[1]!) : v; };
+    expect(Object.fromEntries(["chip", "chip-edge", "chip-ink", "chip-accent", "chip-accent-edge", "chip-accent-ink"].map(n => [n, hex("--color-" + n)]))).toEqual({
+      chip: "#ffffff", "chip-edge": "#b9c0c4", "chip-ink": "#2a2627", "chip-accent": "#f4e5ea", "chip-accent-edge": "#a1143e", "chip-accent-ink": "#a1143e",
+    });
   });
 
   it("경고 번호 옆에는 TriangleAlert, 모름 번호 옆에는 CircleHelp를 둔다(색만으로 말하지 않는다)", () => {

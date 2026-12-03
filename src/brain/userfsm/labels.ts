@@ -2,7 +2,7 @@
 // 대시보드(사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드, ui/src/dashboard/user-fsm.ts)가 같이 쓴다(scripts/lint-domains.ts TABLES).
 // 목록 이름은 영어다(결정 4-3, src/brain/keyword/lists.ts). 카메라 Trigger 이름은 Trigger 정의 표 label(triggers.ts)에서만 온다.
 import { TRIGGER_DEFS } from "../keyword/triggers.js";
-import { ATTRIBUTES, CLASSES, FURNITURE, graphRelationWord, graphWord } from "../../world/vocab.js";
+import { ATTRIBUTES, CLASSES, FURNITURE, graphRelationWord, graphWord, RELATIONS } from "../../world/vocab.js";
 
 /** run.ts IDLE과 같은 낱말. */
 const IDLE = "idle";
@@ -49,6 +49,13 @@ function word(w: string): string {
   return kind && Object.hasOwn(CLASSES, kind) ? graphWord(kind) : w;
 }
 
+/** 관계 근거의 노드 글: 종류 이름 뒤에 물건 번호를 붙인다(「cup_2」 → 「컵2」, 「person」 → 「사람」). 장면 그래프 칩과 같은 꼴(대시보드 오른쪽 열 시안 2026-12-03). */
+function nodeWord(w: string): string {
+  const name = word(w);
+  const n = /^[a-z_]+?_(\d+)$/.exec(w)?.[1];
+  return n && name !== w ? name + n : name;
+}
+
 /** 근거 한 줄: 관계의 시작·끝(주어 관계 대상 + 시작·끝), 또는 속성 값의 바뀜(종류 속성 + 앞 값 → 뒤 값). */
 export type TriggerEvidence =
   | { kind: "relation"; what: string; change: string }
@@ -58,7 +65,7 @@ export type TriggerEvidence =
 export function evidenceText(e: Record<string, string> | undefined): TriggerEvidence | null {
   if (!e) return null;
   if (e.subject && e.relation && e.object && (e.change === "start" || e.change === "end"))
-    return { kind: "relation", what: [word(e.subject), graphRelationWord(e.relation), word(e.object)].join(" "), change: CHANGE_TEXT[e.change] };
+    return { kind: "relation", what: [nodeWord(e.subject), graphRelationWord(e.relation), nodeWord(e.object)].join(" "), change: CHANGE_TEXT[e.change] };
   if (e.class && e.attribute && e.to) return { kind: "attribute", what: `${word(e.class)} ${word(e.attribute)}`, from: e.from ? word(e.from) : null, to: word(e.to) };
   return null;
 }
@@ -68,8 +75,26 @@ export function evidenceLine(e: TriggerEvidence): string {
   return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} ${e.from !== null ? e.from + " → " : ""}${e.to}`;
 }
 
-/** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger·FSM 이동·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts). */
-export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "FSM 이동" } as const;
+/** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts).
+ *  상태 이동·타이머·행동 줄 이름은 PPT 06 슬라이드 말 「사용자 FSM 판단」이다(2026-12-03 대시보드 오른쪽 열 시안). */
+export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "사용자 FSM 판단" } as const;
+/** 앞서 찍은 기록(세션 Agent Trace 판)에 남은 옛 줄 이름 → 지금 이름. 대시보드가 다시 볼 때 바꿔 보인다. */
+export const USER_FSM_TRACE_OLD: Readonly<Record<string, string>> = { "FSM 이동": USER_FSM_TRACE_ROWS.move };
+
+/** 관계 근거 한 줄(evidenceLine 꼴 「주어 관계 대상 시작|끝」)을 노드 칩 · 관계 칩 · 노드 칩 · 시작/끝으로 다시 나눈다(Agent Trace INPUT 칩).
+ *  관계 근거 줄이 아니면(속성 바뀜·가전 신호·타이머) null. 앞서 찍은 기록의 줄도 같은 꼴이라 읽는다. */
+export function evidenceParts(line: string): { subject: string; relation: string; object: string; change: string } | null {
+  const ends: readonly string[] = Object.values(CHANGE_TEXT);
+  for (const relation of Object.values(RELATIONS).map((r) => r.label as string).sort((a, b) => b.length - a.length)) {
+    const [subject, rest, ...more] = line.split(` ${relation} `);
+    if (!subject || rest === undefined || more.length) continue;
+    const words = rest.split(" ");
+    const change = words.pop()!;
+    if (!words.length || !ends.includes(change)) continue;
+    return { subject, relation, object: words.join(" "), change };
+  }
+  return null;
+}
 
 /** Agent Trace 사용자 FSM 줄 글(src/server/home/trace.ts): Trigger 인식 줄 입력(근거가 없을 때), FSM 이동 줄 출력. */
 export const USER_FSM_TRACE_TEXT = {
