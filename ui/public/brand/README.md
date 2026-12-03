@@ -1,6 +1,6 @@
 # NOONCHI 브랜드 그림
 
-- 출처: noonchi-home/wiki 저장소 `site/public/brand/` (팀 브랜드 그림)
+- 출처: noonchi-home/blog 저장소 `site/public/brand/` (팀 브랜드 그림)
   - `mascot.png` ← `mascot.png` (마스코트 전신, 1254×1254 RGBA, 그대로)
   - `face.png` ← `header-icon.png` (마스코트 얼굴, 1254×1254 RGBA, 그대로)
 - 원본에서 만든 것(색 바꾸기·필터·뒤집기 없이 자르고 줄이기만)
