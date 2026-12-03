@@ -1,4 +1,4 @@
-// 하루 마치기·밤 반성 화면 글. 사용자 할 일과 지금 상태만 쓴다. 「PAM」을 쓰지 않는다(우리 부품 이름은 FSM 판단 · 밤 반성).
+// 하루 마치기·밤 반성 화면 글. 사용자 할 일과 지금 상태만 쓴다. 부품 이름은 FSM 판단 · 밤 반성으로 쓴다.
 import { FSM_STATE_SHORT } from "../../../src/world/labels.ts";
 
 export const RW = {

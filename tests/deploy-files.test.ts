@@ -82,17 +82,15 @@ describe("배포 파일", () => {
       expect(s.volumes).toContain("model-cache:/root/.cache/huggingface");
     }
     expect(c.services["vllm-pam"].command.join(" ")).toContain("--max-model-len ${PAM_MAX_MODEL_LEN:-32768}");
-    // live PAM LLM: Qwen3.5-27B 4비트. 생각 글은 reasoning_content로 빼서 content에는 답만 남긴다
+    // 판단 LLM: Qwen3.5-27B 4비트. 생각 글은 reasoning_content로 빼서 content에는 답만 남긴다
     expect(c.services["vllm-pam"].command.join(" ")).toContain("--model ${PAM_LIVE_MODEL:-Qwen/Qwen3.5-27B-GPTQ-Int4}");
     expect(c.services["vllm-pam"].command.join(" ")).toContain("--reasoning-parser qwen3");
     expect(c.services["vllm-pam"].depends_on).toEqual({ "vllm-vlm": { condition: "service_healthy" } });
     expect(Object.keys(c.volumes)).toEqual(expect.arrayContaining(["noonchi-data", "model-cache"]));
   });
 
-  it("compose: PAM 서비스가 없고(판단·반성은 noonchi 안), noonchi가 PAM LLM 설정을 받으며, check 프로필 가짜 서버가 있다", () => {
+  it("compose: noonchi가 판단 LLM 설정을 받고, check 프로필 가짜 서버가 있다", () => {
     const c = parse(read("deploy/compose.yaml"), { merge: true }) as { services: Record<string, any> };
-    expect(c.services.pam).toBeUndefined();
-    expect(c.services.noonchi.depends_on?.pam).toBeUndefined();
     const env = Object.keys(c.services.noonchi.environment ?? {});
     for (const k of ["INFERENCE_MODE", "PAM_LLM_BASE_URL", "PAM_LLM_MODEL", "PAM_LLM_API_KEY", "PAM_LLM_TIMEOUT_S", "PAM_MAX_MODEL_LEN", "VLLM_API_KEY", "OPENAI_API_KEY"]) expect(env, k).toContain(k);
     for (const k of ["PAM_URL", "PAM_LLM_PROVIDER", "OPENROUTER_API_KEY"]) expect(env, k).not.toContain(k);
@@ -160,9 +158,6 @@ describe("배포 파일", () => {
     expect(d.services.redis.command.slice(0, 5)).toEqual(["redis-server", "--appendonly", "no", "--save", ""]);
   });
 
-  it("저장소에 Python PAM이 없다(services/pam)", () => {
-    expect(existsSync("services/pam")).toBe(false);
-  });
 
   it("배포 파일은 deploy/에만 있고, compose는 저장소 뿌리를 문맥으로 deploy/Dockerfile을 빌드한다", () => {
     for (const f of ["Dockerfile", "compose.yaml", "compose.dev.yaml", ".dockerignore"]) expect(existsSync(join(ROOT, f)), `${f}는 deploy/에 둔다`).toBe(false);
@@ -200,7 +195,7 @@ describe("배포 파일", () => {
     for (const s of ["g6e.2xlarge", "MagicDNS", "HTTPS Certificates", "tailscale serve --bg --https=443 http://127.0.0.1:8200", "tailscale serve --bg --https=8443 http://127.0.0.1:8210",
       "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`", "curl -s http://127.0.0.1:8410/v1/models", "curl -s http://127.0.0.1:8420/v1/models", "`ENGINE_FRAME_MS` (default 100)", "`VLM_FRAME_MS` (default 2000)", "1,800", "vllm/vllm-openai:v0.17.0",
       "`PAM_LLM_BASE_URL`", "fake-openai"]) expect(d).toContain(s);
-    expect(d).not.toMatch(/PAM_URL|PAM_HOST_PORT|:8300|services\/pam|OPENROUTER/);
+    expect(d).not.toMatch(/PAM_URL|PAM_HOST_PORT|:8300|OPENROUTER/);
     // VLM 프레임 기본 간격 2초(src/observe/pipeline.ts loadObserveConfig)와 같은 값·호출량
     expect(d).not.toContain("3,600");
     expect(read("docs/reference.md")).toContain("| `ENGINE_FRAME_MS` | `100` |");
@@ -224,10 +219,10 @@ describe("배포 파일", () => {
     expect(s).toContain("NOONCHI_PORT: String(PORTS.hub)");
     expect(s).toContain("NOONCHI_PHONE_PORT: String(PORTS.phone)");
     expect(s).toContain('"down", "-v"');
-    expect(s).not.toMatch(/PAM_HOST_PORT|PORTS\.pam|CHECK_PAM_PORT/);
+    expect(s).not.toMatch(/PAM_HOST_PORT|CHECK_PAM_PORT/);
   });
 
-  it("키 없는 컨테이너 확인: 모델·PAM LLM·에이전트를 모두 가짜 서버에 붙이고 ready.ok와 에이전트 답을 본다", () => {
+  it("키 없는 컨테이너 확인: 모델·판단 LLM·에이전트를 모두 가짜 서버에 붙이고 ready.ok와 에이전트 답을 본다", () => {
     const s = read("scripts/container-smoke.ts");
     expect(s).toContain('"--profile", "check"');
     for (const k of ["VLM_BASE_URL", "PAM_LLM_BASE_URL", "OPENAI_BASE_URL"]) expect(s).toContain(`${k}: "http://fake-openai:8500/v1"`);
@@ -259,8 +254,6 @@ describe("배포 파일", () => {
     expect(s).toContain('BRAIN: "1"');
     expect(s).toContain('kind: "engine"');
     expect(s).toContain("/api/history?kinds=vlm");
-    // 서버 안 PAM 판단(가짜 PAM LLM 대기)을 기록 DB decision 줄로 본다
-    expect(s).toContain("/api/history?kinds=decision");
   });
 
   it("키 없는 컨테이너 확인: 이미지 안 YOLO26s·관절 모델이 떠서 분석했는지, 호스트에서 보낸 계획이 토큰으로만 들어가는지 본다", () => {
@@ -276,7 +269,7 @@ describe("배포 파일", () => {
     expect(s).toContain("DeveloperTools");
   });
 
-  it(".env.example에 PAM LLM 설정 자리가 있고 없어진 이름이 없다", () => {
+  it(".env.example에 판단 LLM 설정 자리가 있고 없어진 이름이 없다", () => {
     const keys = read(".env.example").split(/\r?\n/).map((l) => /^#?\s*([A-Z0-9_]+)=/.exec(l)?.[1]).filter(Boolean);
     for (const k of ["INFERENCE_MODE", "PAM_LLM_BASE_URL", "PAM_LLM_MODEL", "PAM_LLM_API_KEY", "PAM_LLM_TIMEOUT_S", "PAM_MAX_MODEL_LEN"]) expect(keys, k).toContain(k);
     for (const k of ["PAM_URL", "PAM_HOST_PORT", "PAM_LLM_PROVIDER", "OPENROUTER_API_KEY"]) expect(keys, k).not.toContain(k);

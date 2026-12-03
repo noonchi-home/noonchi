@@ -1,5 +1,5 @@
-// startServer(BRAIN=1) + 폰: 엔진 프레임 → 관찰 흐름 → 대시보드 observe 기록·World State → PAM 판단, /api/brain·/api/world.
-// VLM은 가짜 OpenAI 호환 서버, PAM 서비스는 시험용 PAM 자리(tests/helpers/pam.ts).
+// startServer(BRAIN=1) + 폰: 엔진 프레임 → 관찰 흐름 → 대시보드 observe 기록·World State → 사용자 FSM 판단, /api/brain·/api/world.
+// VLM은 가짜 OpenAI 호환 서버, FSM LLM은 시험용 자리(tests/helpers/fake-llm.ts).
 import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -14,20 +14,20 @@ import { MemoryBus, type Deliver, type NodeName, type Subscription, type TopicNa
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { HEARD_MARK } from "../src/world/labels.js";
 import { ScriptedDetector, det } from "./helpers/detectors.js";
-import { startFakePamLlm, type FakePamLlm, pamLlmEnv } from "./helpers/pam.js";
+import { startFakeFsmLlm, type FakeFsmLlm, fsmLlmEnv } from "./helpers/fake-llm.js";
 import { openPhone, openWebSocket } from "./helpers/ws.js";
 
 type Msg = Record<string, any>;
 let srv: RunningServer | undefined;
 let fake: FakeServer | undefined;
-let pam: FakePamLlm | undefined;
+let fakeLlm: FakeFsmLlm | undefined;
 afterEach(async () => {
   await srv?.close();
   srv = undefined;
   await fake?.close();
   fake = undefined;
-  await pam?.close();
-  pam = undefined;
+  await fakeLlm?.close();
+  fakeLlm = undefined;
 });
 
 const env = (extra: Record<string, string> = {}) => ({ HUB: "memory", PORT: "0", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), ...extra });
@@ -48,20 +48,20 @@ async function until(list: Msg[], pred: (m: Msg) => boolean, ms = 5000): Promise
 const cup: Detection = det("cup", 0.9, [1, 1, 2, 1], 41);
 
 describe("startServer(BRAIN=1) + 관찰 흐름", () => {
-  it("서버를 끄면 집의 새 일(나가 있는 판단 요청)을 먼저 끊고, 그다음 진행 중인 반성 요청을 끊는다", async () => {
+  it("서버를 끄면 나가 있는 사용자 FSM 판단 요청을 끊는다", async () => {
     fake = await startFakeOpenAI();
-    const seen = { predict: 0, pick: 0, reflect: 0 };
+    const seen = { pick: 0, other: 0 };
     const aborted: string[] = [];
-    /** PAM 판단·사용자 FSM 판단(Trigger Perception, 판단 글이 「[Current state]」로 시작)·반성 요청 가르기. */
-    const kindOf = (raw: string) => raw.includes("task inference module") ? "predict" : raw.includes("[Current state]") ? "pick" : "reflect";
-    // 답하지 않는 PAM LLM
+    /** 사용자 FSM 판단(Trigger Perception, 판단 글이 「[Current state]」로 시작)과 그 밖의 요청 가르기. */
+    const kindOf = (raw: string) => raw.includes("[Current state]") ? "pick" : "other";
+    // 답하지 않는 FSM LLM
     const hang = createServer(async (req) => {
       let raw = "";
       for await (const c of req) raw += c;
       seen[kindOf(raw)]++;
     });
     const { port } = await listenRetry(hang, 0, "127.0.0.1");
-    // 서버 안에서 PAM LLM으로 나가는 요청이 끊기는 차례(부른 쪽 신호가 끊기는 순간)를 적는다
+    // 서버 안에서 FSM LLM으로 나가는 요청이 끊기는 차례(부른 쪽 신호가 끊기는 순간)를 적는다
     const realFetch = globalThis.fetch;
     globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -74,7 +74,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     try {
       srv = await startServer({
         env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500",
-          PAM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`, PAM_LLM_API_KEY: "fake-key", PAM_TIMEOUT_MS: "60000" }),
+          PAM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`, PAM_LLM_API_KEY: "fake-key" }),
         log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
       });
       const phoneUrl = new URL(srv.phoneUrls[0]!);
@@ -89,21 +89,10 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
           await new Promise((r) => setTimeout(r, 20));
         }
       };
-      await wait(() => seen.predict > 0, "판단 요청");
       await wait(() => seen.pick > 0, "사용자 FSM 판단 요청");
-      await srv.historyWriter.add("detection", Date.now(), "사람 보임");
-      const day = srv.history.dayOf(Date.now());
-      const running = fetchRetry(`${srv.url}/api/reflection/run`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ day }) }).catch(() => null);
-      await wait(() => seen.reflect > 0, "반성 요청");
       await srv.close();
       srv = undefined;
-      expect(aborted).toContain("predict");
-      expect(aborted).toContain("reflect");
-      expect(aborted.indexOf("predict")).toBeLessThan(aborted.indexOf("reflect"));
-      // 사용자 FSM 판단 노드의 판단 요청도 새 일로 반성보다 먼저 끊는다
       expect(aborted).toContain("pick");
-      expect(aborted.indexOf("pick")).toBeLessThan(aborted.indexOf("reflect"));
-      await running;
       phone.close();
     } finally {
       globalThis.fetch = realFetch;
@@ -120,12 +109,12 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     expect((await fetchRetry(`${srv.url}/api/world`)).status).toBe(404);
   });
 
-  it("엔진 프레임마다 YOLO·VLM 기록이 대시보드로 가고 World State가 바뀌면 보내고, 프레임이 오는 동안 PAM을 5초마다 부른다. 표시 프레임은 관찰 흐름에 들어가지 않는다", async () => {
+  it("엔진 프레임마다 YOLO·VLM 기록이 대시보드로 가고 World State가 바뀌면 보내고, 사진마다 사용자 FSM 판단을 묻는다. 표시 프레임은 관찰 흐름에 들어가지 않는다", async () => {
     fake = await startFakeOpenAI();
     // 사용자 FSM 판단은 말 Trigger를 고른다(정의가 없는 말 Trigger는 근거 없이 받는다)
-    pam = await startFakePamLlm({ pick: () => ({ observation: "-", reasoning: "-", state: "unknown", trigger: "called the robot", evidence: null }) });
+    fakeLlm = await startFakeFsmLlm({ pick: () => ({ observation: "-", reasoning: "-", state: "unknown", trigger: "called the robot", evidence: null }) });
     srv = await startServer({
-      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
+      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...fsmLlmEnv(fakeLlm) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
     });
     const phoneUrl = new URL(srv.phoneUrls[0]!);
@@ -149,16 +138,10 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
       const world = await until(dashBox, (m) => m.type === "world" && m.world.objects.length === 1);
       expect(world.world.objects[0]).toMatchObject({ id: "cup_1", cls: "cup", status: "present" });
       await until(dashBox, (m) => m.type === "brain" && m.event.type === "world_change" && m.event.kind === "appeared");
-      // 첫 판단은 첫 프레임 직후(컵을 인정하기 전일 수 있다), 다음 판단은 5초 뒤
-      const decision = await until(dashBox, (m) => m.type === "brain" && m.event.type === "decision" && m.event.world.objects.some((o: Msg) => o.id === "cup_1"), 8000);
-      expect(decision.event).toMatchObject({ status: "valid", action: null, memory_version: 1, world: { objects: [{ id: "cup_1" }] } });
-      expect(decision.event.text_sent).toContain("컵 cup_1 보임");
-      expect(pam.bodies.map((b) => b.observation_text)).toContain(decision.event.text_sent);
-      // 기록 DB 한 시간축: VLM 답, 등장, PAM에 보낸 텍스트, 판단. YOLO 결과 줄은 적지 않는다
+      // 기록 DB 한 시간축: VLM 답, 등장. YOLO 결과 줄은 적지 않는다
       const kinds = new Set(srv.history.list({}).map((r) => r.kind));
-      expect([...kinds]).toEqual(expect.arrayContaining(["vlm", "detection", "pam_text", "decision"]));
+      expect([...kinds]).toEqual(expect.arrayContaining(["vlm", "detection"]));
       expect(srv.history.list({ kinds: ["vlm"] })[0]).toMatchObject({ text: "컵 내용물: 안 보임" });
-      expect(srv.history.list({ kinds: ["pam_text"] }).map((r) => r.text)).toContain(decision.event.text_sent);
       // 사용자 FSM 판단마다 Agent Trace에 「Trigger 인식」 줄이 생긴다
       await until(dashBox, (m) => m.type === "trace" && m.rows.some((r: Msg) => r.name === "Trigger 인식" && r.output === "로봇을 부름"), 8000);
       const status = (await (await fetchRetry(`${srv.url}/api/brain`)).json()) as Msg;
@@ -181,12 +164,12 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     }
   }, 30_000);
 
-  it("시연(수동 학습 세션)에서는 판단 길이 사용자 FSM 판단 하나다: 사진마다 사용자 FSM 판단을 묻고, 옛 PAM 판단은 부르지 않는다", async () => {
+  it("시연(수동 학습 세션)에서는 판단 길이 사용자 FSM 판단 하나다: 사진마다 사용자 FSM 판단을 묻고, 그 밖의 판단 요청·판단 기록은 없다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     srv = await startServer({
       env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500",
-        NOONCHI_LEARNING_SESSION: "demo", ...pamLlmEnv(pam) }),
+        NOONCHI_LEARNING_SESSION: "demo", ...fsmLlmEnv(fakeLlm) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
     });
     const phoneUrl = new URL(srv.phoneUrls[0]!);
@@ -202,11 +185,10 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
         await new Promise((r) => setTimeout(r, 30));
       }
       await until(dashBox, (m) => m.type === "world" && m.world.objects.length === 1);
-      for (const start = Date.now(); pam.picks.length < 2 && Date.now() - start < 8000;) await new Promise((r) => setTimeout(r, 50));
-      expect(pam.picks.length).toBeGreaterThanOrEqual(2);
-      // PAM 판단을 부르는 틈(첫 프레임 직후·5초마다)을 지나도 옛 판단 요청·판단 기록이 없다
+      for (const start = Date.now(); fakeLlm.picks.length < 2 && Date.now() - start < 8000;) await new Promise((r) => setTimeout(r, 50));
+      expect(fakeLlm.picks.length).toBeGreaterThanOrEqual(2);
       await new Promise((r) => setTimeout(r, 1500));
-      expect(pam.bodies).toEqual([]);
+      expect(fakeLlm.requests).toEqual([]);
       expect(dashBox.some((m) => m.type === "brain" && m.event.type === "decision")).toBe(false);
       expect(srv.history.list({ kinds: ["pam_text", "decision"] })).toEqual([]);
     } finally {
@@ -233,7 +215,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
 
   it("집을 닫으면 인식 → 집 상태 → 거울 차례로 노드를 끝낸다. 들은 말은 판단으로 가고 기록에는 표시만 남는다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     /** 구독을 끊은 노드 차례를 적는 통로. */
     class StopOrder extends MemoryBus {
       readonly stops: NodeName[] = [];
@@ -244,7 +226,7 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
     }
     const bus = new StopOrder({ warn: () => {} });
     srv = await startServer({
-      env: env({ VOICE_REQUESTS: "1", PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
+      env: env({ VOICE_REQUESTS: "1", PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...fsmLlmEnv(fakeLlm) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) }, openBus: async () => bus,
     });
     const phoneUrl = new URL(srv.phoneUrls[0]!);
@@ -268,9 +250,9 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
 
   it("집을 바꾸기 바로 전에 바뀐 가전 상태도 발행 줄 → 집 상태 → 거울 차례로 비운 뒤 멈춰 기록에 남는다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     srv = await startServer({
-      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
+      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...fsmLlmEnv(fakeLlm) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
     });
     const light = srv.signals.list().find((d) => d.kind === "light")!;
@@ -285,9 +267,9 @@ describe("startServer(BRAIN=1) + 관찰 흐름", () => {
 
   it("settle은 닫지 않고 닫기와 같은 차례(발행 줄 → 집 상태 → 거울)로 비운다: 가전을 바꾼 바로 뒤 settle하면 그 집 상태 줄이 기록에 있고 서버는 계속 돈다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     srv = await startServer({
-      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...pamLlmEnv(pam) }),
+      env: env({ PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "500", ...fsmLlmEnv(fakeLlm) }),
       log: () => {}, brain: { detector: new ScriptedDetector(() => [cup]) },
     });
     const light = srv.signals.list().find((d) => d.kind === "light")!;

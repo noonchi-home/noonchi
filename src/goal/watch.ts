@@ -25,7 +25,7 @@ import { GOAL_LOG, GOAL_TEXT } from "../act/labels.js";
 import { carriesTarget, followedId, planObjectsOf, putAway, TASK_NAMES, TASK_SAY, targetOf, taskOf } from "../act/tasks.js";
 import type { ExecState } from "../contract/events.js";
 import type { PlanAhead } from "../agent/index.js";
-import type { PamMemory } from "../brain/index.js";
+import type { DecisionMemory } from "../brain/index.js";
 import type { Placed } from "../act/tasks.js";
 
 import type { MealEvidence } from "./triggers.js";
@@ -41,7 +41,7 @@ export interface GoalPorts {
   placed(): Placed;
   holding(): { cls: string; id: string | null }[];
   planner(d: DecisionRecord, signal: AbortSignal, ahead?: PlanAhead): PlanResult | Promise<PlanResult>;
-  habit?(): { memory: PamMemory; kind: "list" | "fsm"; state: string | null; version: number;
+  habit?(): { memory: DecisionMemory; kind: "list" | "fsm"; state: string | null; version: number;
     allows?: NonNullable<Parameters<typeof goalAhead>[0]["allows"]> } | null;
   reuse?(d: DecisionRecord, plan: AgentPlan, rename?: Readonly<Record<string, string>>): PlanResult;
   surfaces?(): PlaneSurface[];
@@ -55,7 +55,7 @@ export interface GoalPorts {
   learning?(): boolean;
 }
 
-/** 목표를 세워 둘 수 있는 시간(ms)과, 사람이 떠난 뒤 PAM이 그 행동을 고르기를 기다리는 시간(ms),
+/** 목표를 세워 둘 수 있는 시간(ms)과, 사람이 떠난 뒤 FSM 판단이 그 행동을 고르기를 기다리는 시간(ms),
  *  사람 곁 면으로 볼 거리(m, 사람 자리에서 면 가장자리까지: 면 가운데 거리 − 반지름),
  *  떠나기 직전 이 시간(ms) 안에 본 컵이면 떠난 뒤 사진을 기다리지 않고 바로 시작한다. */
 export const GOAL_DEFAULTS = { armMs: 30 * 60_000, fireWaitMs: 15_000, spotM: 1.5, leaveSeenMs: 2500 } as const;
@@ -163,7 +163,7 @@ export class GoalWatch {
     }
   }
 
-  /** 계획 모드에 넘기는 목표 기록(판단 기록 모양, PAM 판단이 아니라 prediction이 없다). 계획 id는 plan:goal-n이고, 쓸 때 PAM 판단 id로 다시 낸다(resubmit). */
+  /** 계획 모드에 넘기는 목표 기록(판단 기록 모양, FSM 판단이 아니라 prediction이 없다). 계획 id는 plan:goal-n이고, 쓸 때 FSM 판단 id로 다시 낸다(resubmit). */
   private record(g: Goal, world: WorldView, now: number): DecisionRecord {
     const habit = this.o.habit?.();
     return {
@@ -271,13 +271,13 @@ export class GoalWatch {
     return ids.length > 0 && ids.every((id) => followedId(world, id) === goal);
   }
 
-  /** 목표가 아직 맞는지 보고, 사람이 떠났으면 fired로 바꾼다. 맞지 않으면 버리고 지금 길(PAM 판단 → 계획 모드)로 돌아간다:
+  /** 목표가 아직 맞는지 보고, 사람이 떠났으면 fired로 바꾼다. 맞지 않으면 버리고 지금 길(FSM 판단 → 계획 모드)로 돌아간다:
    *  충전 자리 복귀 중(dock) → 다른 계획이 실제로 시작함(replaced) → 세운 지 armMs(expired).
    *  대상이 사라져도 그 면에 같은 종류 물건이 있으면 그 물건으로 이어 간다(objectOf, 같은 컵을 VLM이 두 id로 잡았다).
    *  - 사람이 보이는 동안: 다른 등장이면 back, 대상이 이어진 물건 없이 사라지거나 치워지면 moved.
    *  - 사람이 떠남: 대상이 없으면 took(들고 나감). 손에 있음으로 남아 있으면 떠난 때부터 fireWaitMs 기다린 뒤 took. 그대로 있으면 떠난 때를 실어 fired로 바꾸고
    *    판단을 바로 부르게 한다(한 번). 미리 만들기(prep)는 따로 이어진다.
-   *  - fired 뒤: 사람이 다시 보이면 back, 대상이 사라지고 그 면에 같은 종류 물건이 없으면 took, fireWaitMs 안에 PAM이 그 행동을 고르지 않으면 pam. */
+   *  - fired 뒤: 사람이 다시 보이면 back, 대상이 사라지고 그 면에 같은 종류 물건이 없으면 took, fireWaitMs 안에 FSM 판단이 그 행동을 고르지 않으면 fsm. */
   private watch(g: Goal): void {
     const world = this.o.world();
     const now = this.o.now();
@@ -298,7 +298,7 @@ export class GoalWatch {
     if (v.status === "fired") {
       if (p.visible) return this.drop("back");
       if (!o || o.status === "gone") return this.drop("took");
-      if (now - (v.fired_ms ?? now) > GOAL_DEFAULTS.fireWaitMs) return this.drop("pam");
+      if (now - (v.fired_ms ?? now) > GOAL_DEFAULTS.fireWaitMs) return this.drop("fsm");
       return;
     }
     if (p.visible) {
@@ -323,9 +323,9 @@ export class GoalWatch {
 
   /** 목표와 같은 행동인데 사람이 떠난 뒤의 판단이 아닌가(아직 쓰는 중이거나, 떠난 것이 집 상태에 반영되기 전에 보낸 판단): 판단 받기는 그 판단으로 계획을 만들지 않고 기록만 한다.
    *  쓰는 동안 만든 계획은 쓰는 중 기다림 한도(30초)를 넘으면 닫히므로 목표가 맡고, 사람이 떠나면 목표가 판단을 다시 부른다. */
-  /** 화살표 없는 PAM 답(next_index −1, from null)의 목표 트리거: 사람이 떠난 목표(fired)이고 떠난 것이 반영된 뒤 보낸 판단(afterLeave)이며, 그 답의 사람 상태가
+  /** 화살표 없는 판단 답(next_index −1, from null)의 목표 트리거: 사람이 떠난 목표(fired)이고 떠난 것이 반영된 뒤 보낸 판단(afterLeave)이며, 그 답의 사람 상태가
    *  목표를 세운 화살표의 출발 상태가 아니고 도착(to, '*'면 다른 상태 아무것)이면 목표 행동. 화살표에 when이 있으면 서버가 그 조건을 볼 수 없어 null.
-   *  상태는 PAM 답 그대로이고 목표 화살표 하나만 본다(다른 화살표를 고르지 않는다). PAM이 다른 화살표 번호를 냈으면(행동 없는 화살표도) 그 답을 따른다(Codex b5da6c36 P2). 그 밖은 null.
+   *  상태는 판단 답 그대로이고 목표 화살표 하나만 본다(다른 화살표를 고르지 않는다). FSM 판단이 다른 화살표 번호를 냈으면(행동 없는 화살표도) 그 답을 따른다(Codex b5da6c36 P2). 그 밖은 null.
    *  판단(src/brain/decide.ts goalTrigger)이 판단 기록을 내기 전에 물어 판단 기록·실행 추적이 같은 행동을 받는다. */
   private watchMeal(g: Goal, world: WorldView, cup: WorldObject | undefined, now: number): void {
     const v = g.view, meal = v.meal!;
@@ -376,7 +376,7 @@ export class GoalWatch {
     if (!g || !v || d.status !== "valid" || !d.fsm || g.pick.when !== null) return null;
     const unselected = !d.action && d.fsm.next_index === -1 && d.fsm.from === null;
     const selected = d.action === v.action && d.fsm.from === g.pick.state && d.fsm.next_index === g.pick.index;
-    // PAM has already checked this transition. It can confirm the new activity
+    // The FSM judgment has already checked this transition. It can confirm the new activity
     // without assigning a competing robot action, including after an away interval.
     const activityEdge = !d.action && d.fsm.action === null && d.fsm.next_index >= 0 &&
       (d.fsm.from === "away" || d.fsm.from === g.pick.state || d.fsm.from === g.pick.use) &&

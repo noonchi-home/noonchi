@@ -49,8 +49,6 @@ const WILL_END: readonly [string, string][] = [
 export const SAY_TEXT = {
   watching: "지켜보고 있어요.",
   /** 반성 뒤: 새로 배운 습관 수, 새로 배운 것이 없으면 쓰고 있는 습관 수. */
-  learned: (n: number) => `어제 기록으로 새 습관 ${n}개를 배웠어요.`,
-  using: (n: number) => `배운 습관 ${n}개를 쓰고 있어요.`,
   looking: (surface: string) => `${josa(surface, "을/를")} 보고 있어요.`,
   closer: (place: string) => `${josa(place, "을/를")} 가까이 보고 있어요.`,
   decided: (goal: string, surface: string | null = null) =>
@@ -142,7 +140,7 @@ export const GOAL_LOG = {
   dropPlan: (why: string) => `준비한 계획 버림 · ${why}`,
   why: {
     took: "들고 나감", back: "다시 나타남", moved: "컵이 옮겨지거나 사라짐", replaced: "다른 일이 맡음", dock: "충전 자리로 가는 중",
-    expired: "30분 지남", pam: "FSM 판단이 고르지 않음", stale: "준비한 계획이 지금과 안 맞음", stop: "그만", learning: "관찰 학습 중", resumed: "컵 사용 계속",
+    expired: "30분 지남", fsm: "FSM 판단이 고르지 않음", stale: "준비한 계획이 지금과 안 맞음", stop: "그만", learning: "관찰 학습 중", resumed: "컵 사용 계속",
   },
   /** 계획 검사 글이 없는 까닭: 받은 계획이 목표 물건이 아닌 같은 종류 물건을 다룸, 목표 물건이 미리 만든 때와 다른 면에 있음, 미리 만든 계획이 없음. */
   error: { notMine: "목표 물건이 아닌 물건을 다루는 계획", surface: "목표 물건이 다른 면으로 옮겨짐", none: "미리 만든 계획 없음" },
@@ -327,7 +325,7 @@ export const TRACE_TEXT = {
     replaced: () => "다른 판단이 맡음",
     dock: () => "충전 자리로 가는 중",
     expired: () => "준비 시간 지남",
-    pam: () => "떠난 뒤 판단이 고르지 않음",
+    fsm: () => "떠난 뒤 판단이 고르지 않음",
     stale: () => "준비한 계획을 쓸 수 없음",
     stop: () => "그만하라고 함",
     learning: () => "관찰 학습 중",

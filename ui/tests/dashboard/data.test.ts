@@ -1,12 +1,12 @@
 
-// 메시지 상자는 서버가 보낸 짧은 메시지(thought)와 말풍선 카드 말(say)을 받은 차례로 쌓아 최근 두 줄을 보인다. PAM 원래 생각(reasoning)은 싣지 않는다.
+// 메시지 상자는 서버가 보낸 짧은 메시지(thought)와 말풍선 카드 말(say)을 받은 차례로 쌓아 최근 두 줄을 보인다. 판단 LLM의 원래 생각(reasoning)은 싣지 않는다.
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../../src/contract/events.ts";
 import type { PendingGoal } from "../../../src/contract/goal.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { EMPTY_DASH, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
 import { currentStatusRowsOf } from "../../src/dashboard/timeline";
-import type { FsmStep } from "../../../src/contract/pam.ts";
+import type { FsmStep } from "../../../src/contract/fsm-memory.ts";
 import { STATE_TEXT } from "../../../src/world/labels.ts";
 import { BRANCHES, LEFT_SAY, MESSAGES, PLAN, REASON, branchDecision, type Branch } from "./fixtures";
 import { planAt as testPlanAt } from "./fixtures";
@@ -113,21 +113,21 @@ describe("대시보드 자료", () => {
   });
   it("메시지 상자 줄: 생각 메시지와 말풍선 카드 말을 받은 차례로 쌓고 최근 TALK_SHOWN(3)줄을 보인다. 같은 id·같은 말은 한 번만이고 원래 생각은 싣지 않는다", () => {
     expect(TALK_SHOWN).toBe(3);
-    const s = feed([said("pam-1", 10, "사람이 컵을 두고 떠났어요", "컵이 비어 보여요"), { type: "say", text: "컵을 치울게요." }, { type: "say", text: "컵을 치울게요." }]);
+    const s = feed([said("fsm-1", 10, "사람이 컵을 두고 떠났어요", "컵이 비어 보여요"), { type: "say", text: "컵을 치울게요." }, { type: "say", text: "컵을 치울게요." }]);
     expect(textsOf(s)).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
-    expect(textsOf(reduceDash(s, said("pam-1", 10, "사람이 컵을 두고 떠났어요"), 0))).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
-    expect(textsOf(reduceDash(s, said("pam-2", 1, "컵을 찾았어요"), 0))).toEqual(["컵이 비어 보여요", "컵을 치울게요.", "컵을 찾았어요"]);
-    expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), said("pam-1", 10, "컵을 두고 자리를 뜨면 치워도 된다고 하셨어요")]))!)).not.toContain(REASON);
+    expect(textsOf(reduceDash(s, said("fsm-1", 10, "사람이 컵을 두고 떠났어요"), 0))).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
+    expect(textsOf(reduceDash(s, said("fsm-2", 1, "컵을 찾았어요"), 0))).toEqual(["컵이 비어 보여요", "컵을 치울게요.", "컵을 찾았어요"]);
+    expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), said("fsm-1", 10, "컵을 두고 자리를 뜨면 치워도 된다고 하셨어요")]))!)).not.toContain(REASON);
   });
   it("메시지 상자 자료는 줄만이다: 알약(상태·트리거·액션)·목표 알약이 없다(사람 상태·목표·단계의 때는 시간 줄 카드, timeline.ts)", () => {
-    const one = said("pam-1", 10, "컵을 살피고 있어요");
-    expect(talkOf(feed([branchDecision(BRANCHES.clear, 1), one]))).toEqual({ lines: [{ id: "pam-1@10:0", text: "컵을 살피고 있어요" }] });
+    const one = said("fsm-1", 10, "컵을 살피고 있어요");
+    expect(talkOf(feed([branchDecision(BRANCHES.clear, 1), one]))).toEqual({ lines: [{ id: "fsm-1@10:0", text: "컵을 살피고 있어요" }] });
     expect(talkOf(feed([branchDecision(BRANCHES.clear, 1)]))).toBeNull();
     expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), one])))).not.toContain("배운 습관");
   });
   // 동시에 나간 판단의 옛 응답이 화면을 덮었다
   it("seq가 더 작은 늦은 판단은 화면에 쓰지 않는다", () => {
-    const one = said("pam-1", 10, "컵을 살피고 있어요");
+    const one = said("fsm-1", 10, "컵을 살피고 있어요");
     const late = feed([branchDecision(BRANCHES.clear, 2), { type: "plan", plan: PLAN }, branchDecision(BRANCHES.water, 1), one]);
     expect(late.decision!.seq).toBe(2);
     expect(late.decision!.action).toBe("컵 치우기");

@@ -21,7 +21,7 @@ const current: ManualSnapshot = {...initial,seq:1,versions:entry.versions,entrie
 const received: StoredNodeDelivery = { id:2, event:"node_delivery",session:"resident",seq:1,from:"act",to:"devices",
   topic:"/device/command",issued_ms:1000,received_ms:1001,message:"TV 끄기 요청",command_id:"one",status:"requested" };
 
-it("shows the latest three records in order, replacing an earlier pending row when its completion arrives", () => {
+it("shows the records in order (the card keeps as many as fit), replacing an earlier pending row when its completion arrives", () => {
   const pending: TraceRow = {id:"a", rev:1, activity_id:"a", refs:{}, kind:"LLM", name:"FSM 판단",
     input:"집 상태 · 습관", output:"결과 대기 중", state:"pending", started_ms:1234, ended_ms:null};
   const kinds: TraceRow["kind"][] = ["AGENT","OBSERVATION","TOOL","EXECUTION","GUARDRAIL"];
@@ -38,15 +38,15 @@ it("shows the latest three records in order, replacing an earlier pending row wh
   expect(screen.getByRole("cell", {name:"기록된 Agent Trace 없음"})).toBeVisible();
   expect(screen.getAllByRole("columnheader").map(c => c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
   for (let count = 1; count <= 6; count++) {
-    const visible = [pending, ...later].slice(0, count).slice(-3);
+    const visible = [pending, ...later].slice(0, count);
     view.rerender(<SessionAgentTrace rows={at(1233+count)} />);
     expect(screen.getAllByRole("cell").map(c => c.textContent))
       .toEqual(visible.flatMap(row => [row.kind, row.name, row.input, row.output]));
   }
   view.rerender(<SessionAgentTrace rows={at(1240)} />);
   expect(screen.getAllByRole("cell").map(c => c.textContent))
-    .toEqual([...later.slice(3), completed].flatMap(row => [row.kind, row.name, row.input, row.output]));
-  expect(screen.getAllByRole("row")).toHaveLength(4);
+    .toEqual([...later, completed].flatMap(row => [row.kind, row.name, row.input, row.output]));
+  expect(screen.getAllByRole("row")).toHaveLength(7);
   expect(screen.queryByText("결과 대기 중")).toBeNull();
   view.rerender(<SessionAgentTrace rows={at(1234)} />);
   expect(screen.getByRole("cell", {name:"결과 대기 중"})).toBeVisible();
@@ -67,11 +67,11 @@ it("재생 시점의 Agent Trace는 장면 그래프·현재 판단 카드와 �
     .map(r => r.output)).toEqual(["앉음(소파)", "자리 떠남(소파)"]);
 });
 
-it("Agent Trace 카드가 넘치면 가장 오래된 줄부터 빼고 최신 줄을 남긴다(카드 높이 고정)", () => {
+it("Agent Trace 카드가 넘치면 넘친 높이만큼 가장 오래된 줄부터 빼고 최신 줄을 남긴다. 카드가 크면 더 많은 줄을 보인다", () => {
   const base: TraceRow = {id:"r0", rev:1, activity_id:"a", refs:{}, kind:"OBSERVATION", name:"물건 상태 변화",
     input:"컵", output:"불투명", state:"done", started_ms:1, ended_ms:1};
   const rows = [0,1,2,3,4].map(i => ({...base, id:"r"+i}));
-  // jsdom에는 배치가 없다: 카드 글 높이는 머리 60px + 줄마다 50px, 카드가 보여 주는 높이는 180px로 둔다
+  // jsdom에는 배치가 없다: 카드 글 높이는 머리 60px + 줄마다 50px(줄 높이 50px), 카드가 보여 주는 높이는 180px로 둔다
   let room = 180;
   const card = (el: Element) => el.classList.contains("monitor-agent-trace");
   const scroll = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
@@ -80,6 +80,9 @@ it("Agent Trace 카드가 넘치면 가장 오래된 줄부터 빼고 최신 줄
   const client = vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
     return card(this) ? room : 0;
   });
+  const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return { height: this.tagName === "TR" ? 50 : 0 } as DOMRect;
+  });
   const shown = () => screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row"));
   try {
     const view = render(<SessionAgentTrace rows={rows} />);
@@ -87,8 +90,8 @@ it("Agent Trace 카드가 넘치면 가장 오래된 줄부터 빼고 최신 줄
     expect(screen.getAllByRole("row").at(-1)).toHaveAttribute("aria-current", "true");
     room = 400;
     view.rerender(<SessionAgentTrace rows={[...rows.slice(1), {...base, id:"r5"}]} />);
-    expect(shown()).toEqual(["r3","r4","r5"]);
-  } finally { scroll.mockRestore(); client.mockRestore(); }
+    expect(shown()).toEqual(["r1","r2","r3","r4","r5"]);
+  } finally { scroll.mockRestore(); client.mockRestore(); box.mockRestore(); }
 });
 
 it("writes each observation's own subject and result inline and preserves legacy and action results", () => {
@@ -108,6 +111,8 @@ it("writes each observation's own subject and result inline and preserves legacy
     within(row).getAllByRole("cell").map(cell => cell.textContent));
   // 컵 번호(물건 id 뒤 숫자)는 Agent Trace에서 말하지 않는다
   expect(cells()).toEqual([
+    ["OBSERVATION","물건 상태 변화","오븐","꺼져 있음"],
+    ["OBSERVATION","물건 상태 변화","컵","손에 있음"],
     ["OBSERVATION","사용자 상태 변화","사람","사람 안 보임"],
     ["OBSERVATION","물건 상태 변화","대상 관찰","상태 변화 확인"],
     ["EXECUTION","TV 끄기","TV 전원 확인","카메라 확인 실패"],

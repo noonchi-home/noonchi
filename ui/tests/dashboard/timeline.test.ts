@@ -27,7 +27,7 @@ function decision(seq: number, at: number, state: string | null, action: string 
   return {
     type: "brain",
     event: {
-      type: "decision", at_ms: at, id: `pam-${seq}`, seq, text_sent: "관찰", status, prediction: null, action,
+      type: "decision", at_ms: at, id: `fsm-${seq}`, seq, text_sent: "관찰", status, prediction: null, action,
       fsm: state === null ? null : { state, from: null, next_index: -1, to: null, on: null, when: null, action, learned: false }, memory_version: 1,
       world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
     },
@@ -80,10 +80,10 @@ describe("시간 줄 자료(timelineOf)", () => {
     ]);
   });
 
-  // 사람 상태 FSM: 서버가 사람 상태가 바뀔 때마다 person 메시지(판단 PAM 답과 판단 사이 World State 하는 일, 이름은 서버가 붙임)를 보낸다
+  // 사람 상태 FSM: 서버가 사람 상태가 바뀔 때마다 person 메시지(판단 판단 답과 판단 사이 World State 하는 일, 이름은 서버가 붙임)를 보낸다
   it("사람 줄: person 메시지를 받으면 그 상태 이름·때(since_ms)로 구간을 잇고, 그 뒤로는 판단 상태로 잇지 않는다(임시 상태도 서버 이름 그대로)", () => {
     const person = (state: string, name: string, at: number, source: "decision" | "world" = "world"): ServerMessage =>
-      ({ type: "person", state, name, since_ms: at, source, decision_id: source === "decision" ? "pam-9" : null });
+      ({ type: "person", state, name, since_ms: at, source, decision_id: source === "decision" ? "fsm-9" : null });
     const t = timelineOf(feed([
       habit, decision(1, s(1), "watching_tv"), person("drinking", "먹거나 마시는 중", s(2)), decision(2, s(3), "watching_tv"),
       person("~reading", "읽는 중", s(9)), person("away", "자리에 없음", s(15.8), "decision"),
@@ -134,8 +134,8 @@ describe("시간 줄 자료(timelineOf)", () => {
   });
 
   it("앞 계획 단계도 남는다: 새 계획이 와도 앞 계획의 시작한 단계 구간을 그대로 둔다", () => {
-    const first: PlanView = { ...running(), id: "plan:pam-1", status: "cancelled", steps: running().steps.map((x, i) => (i === 1 ? { ...x, status: "skipped", ended_ms: s(21) } : x)) };
-    const next: PlanView = { ...planAt(1), id: "plan:pam-2", steps: planAt(1).steps.map((x, i) => (i === 0 ? { ...x, status: "active", started_ms: s(25) } : { ...x, status: "pending" })) };
+    const first: PlanView = { ...running(), id: "plan:fsm-1", status: "cancelled", steps: running().steps.map((x, i) => (i === 1 ? { ...x, status: "skipped", ended_ms: s(21) } : x)) };
+    const next: PlanView = { ...planAt(1), id: "plan:fsm-2", steps: planAt(1).steps.map((x, i) => (i === 0 ? { ...x, status: "active", started_ms: s(25) } : { ...x, status: "pending" })) };
     const t = timelineOf(feed([habit, decision(1, s(3), "drinking"), { type: "plan", plan: first }, { type: "plan", plan: next }]))!;
     expect(t.spans.filter((x) => x.row === "robot").map((x) => [x.from, x.to, x.text])).toEqual([
       [Number.NEGATIVE_INFINITY, s(19.1), "지켜봄"], [s(19.1), s(19.2), "식탁으로 가기"], [s(19.2), s(21), "컵 집기"], [s(21), s(25), "지켜봄"], [s(25), null, "식탁으로 가기"],

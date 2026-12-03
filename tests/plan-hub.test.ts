@@ -99,19 +99,19 @@ describe("PlanHub task planner 계획", () => {
   });
 });
 
-describe("PlanHub PAM 판단 계획", () => {
+describe("PlanHub FSM 판단 계획", () => {
   it("판단 계획을 보내고, 열린 판단 계획이 있으면 그것을 취소로 닫고 새 계획에 supersedes를 단다", () => {
     const { hub, sent } = hubWithLog();
-    hub.onDecision(cupPlan(smallFloor(), "plan:pam-1", "t")!);
-    expect(hub.current()).toMatchObject({ id: "plan:pam-1", source: "brain", status: "planned" });
+    hub.onDecision(cupPlan(smallFloor(), "plan:fsm-1", "t")!);
+    expect(hub.current()).toMatchObject({ id: "plan:fsm-1", source: "brain", status: "planned" });
     expect(hub.current()!.supersedes).toBeUndefined();
-    hub.onDecision(askPlan(smallFloor(), "plan:pam-2", "t"));
-    expect(hub.current()).toMatchObject({ id: "plan:pam-2", supersedes: "plan:pam-1" });
-    expect(sent.map((m) => [(m.plan as PlanView).id, (m.plan as PlanView).status])).toEqual([["plan:pam-1", "planned"], ["plan:pam-1", "cancelled"], ["plan:pam-2", "planned"]]);
+    hub.onDecision(askPlan(smallFloor(), "plan:fsm-2", "t"));
+    expect(hub.current()).toMatchObject({ id: "plan:fsm-2", supersedes: "plan:fsm-1" });
+    expect(sent.map((m) => [(m.plan as PlanView).id, (m.plan as PlanView).status])).toEqual([["plan:fsm-1", "planned"], ["plan:fsm-1", "cancelled"], ["plan:fsm-2", "planned"]]);
   });
   it("close: 지금 열린 계획만 닫는다. 실패면 진행 중 단계만 실패, 나머지는 건너뜀", () => {
     const { hub } = hubWithLog();
-    const p = cupPlan(smallFloor(), "plan:pam-1", "t")!;
+    const p = cupPlan(smallFloor(), "plan:fsm-1", "t")!;
     expect(hub.close(p.id, "done")).toBe(false);
     hub.onDecision(p);
     hub.setStep(p.id, p.steps[0]!.id, "active");
@@ -122,7 +122,7 @@ describe("PlanHub PAM 판단 계획", () => {
   });
   it("setSteps: 여러 단계를 한 번에 바꾸고 한 번만 보낸다. 다른 계획이나 없는 단계가 있으면 바꾸지 않는다", () => {
     const { hub, sent } = hubWithLog();
-    const p = cupPlan(smallFloor(), "plan:pam-1", "t")!;
+    const p = cupPlan(smallFloor(), "plan:fsm-1", "t")!;
     hub.onDecision(p);
     const [s1, s2] = p.steps;
     expect(hub.setSteps(p.id, { [s1!.id]: "active" })).toBe(true);
@@ -131,13 +131,13 @@ describe("PlanHub PAM 판단 계획", () => {
     expect(sent).toHaveLength(n + 1);
     expect(hub.current()).toMatchObject({ status: "running", revision: 3, steps: [{ status: "done" }, { status: "active" }, { status: "pending" }, { status: "pending" }] });
     expect(hub.setSteps("plan:other", { [s1!.id]: "failed" })).toBe(false);
-    expect(hub.setSteps(p.id, { [s2!.id]: "done", "plan:pam-1:9": "active" })).toBe(false);
+    expect(hub.setSteps(p.id, { [s2!.id]: "done", "plan:fsm-1:9": "active" })).toBe(false);
     expect(hub.setSteps(p.id, {})).toBe(false);
     expect(sent).toHaveLength(n + 1);
   });
   it("단계 시각: 시각(at_ms)을 주면 진행 중이 된 단계에 started_ms, 진행 중에서 끝난(done·failed·skipped) 단계에 ended_ms를 단다. 시작하지 않은 단계에는 없다", () => {
     const { hub } = hubWithLog();
-    const p = cupPlan(smallFloor(), "plan:pam-1", "t")!;
+    const p = cupPlan(smallFloor(), "plan:fsm-1", "t")!;
     hub.onDecision(p);
     const [s1, s2, s3] = p.steps;
     hub.setSteps(p.id, { [s1!.id]: "active" }, 1000);
@@ -152,17 +152,17 @@ describe("PlanHub PAM 판단 계획", () => {
     expect(steps[2]!.started_ms).toBeUndefined();
     expect(steps[2]!.ended_ms).toBeUndefined();
     // 시각을 주지 않으면(task planner의 단계 상태 요청) 시각 칸을 바꾸지 않는다
-    const q = cupPlan(smallFloor(), "plan:pam-2", "t")!;
+    const q = cupPlan(smallFloor(), "plan:fsm-2", "t")!;
     hub.onDecision(q);
     hub.setStep(q.id, q.steps[0]!.id, "active");
     expect(hub.current()!.steps[0]!.started_ms).toBeUndefined();
   });
   it("끝난 판단 계획 다음 계획에는 supersedes가 없다", () => {
     const { hub } = hubWithLog();
-    const first = askPlan(smallFloor(), "plan:pam-1", "t");
+    const first = askPlan(smallFloor(), "plan:fsm-1", "t");
     hub.onDecision(first);
     hub.setStep(first.id, first.steps[0]!.id, "done");
-    hub.onDecision(cupPlan(smallFloor(), "plan:pam-2", "t")!);
+    hub.onDecision(cupPlan(smallFloor(), "plan:fsm-2", "t")!);
     expect(hub.current()!.supersedes).toBeUndefined();
   });
   it("맞춘 눈 자리를 평면도 로봇 자리로 돌려준다", () => {

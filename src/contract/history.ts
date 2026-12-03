@@ -2,7 +2,7 @@
 // 만드는 곳은 src/brain/history/db.ts·summary.ts다.
 
 /** 한 시간축 기록 종류. detection 등장·사라짐(사람 포함), vlm VLM 답·VLM 분석 없음, yolo YOLO 분석 없음(감지 오류·대기열 초과),
- *  world 나머지 World State 변화, pam_text PAM에 보낸 관찰 텍스트, link PAM 연결 끊김·연결됨, trigger 주기 판단 멈춤·다시 시작,
+ *  world 나머지 World State 변화, pam_text 판단에 보낸 관찰 텍스트, link 판단 LLM 연결 끊김·연결됨, trigger 주기 판단 멈춤·다시 시작,
  *  photo 폰 사진 찍기 사진, look 관찰 모드가 고른 것(가까이 보기·사람 부탁·기다리기, src/act/look.ts),
  *  thought 생각 말풍선 두 줄(판단 id·행동·본 것·그래서, src/brain/thought.ts),
  *  service 외부 연락 결과(AS센터 전화의 보냄·거절·연결 없음·실패·확인 불가·취소, src/agent/service.ts),
@@ -27,9 +27,9 @@ export interface HistoryRow {
   data: unknown;
 }
 
-/** GET /api/decisions 한 줄: 판단 기록과 그때 PAM에 보낸 관찰 텍스트. */
+/** GET /api/decisions 한 줄: 판단 기록과 그때 판단에 보낸 관찰 텍스트. */
 export interface DecisionRow {
-  /** 판단 번호(pam-N). 다시 켜면 번호가 처음부터라 시각과 함께 본다. */
+  /** 판단 번호(fsm-N). 다시 켜면 번호가 처음부터라 시각과 함께 본다. */
   id: string;
   at_ms: number;
   day: string;

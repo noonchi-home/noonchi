@@ -20,7 +20,7 @@ const HEALTH: HealthView = {
   ready: {
     ok: true, inference_mode: "openai",
     vlm: { base_url: "http://127.0.0.1:1/v1", model: "vlm", key: true, reachable: true },
-    pam: { base_url: "http://127.0.0.1:2/v1", model: "pam", key: true, reachable: true },
+    llm: { base_url: "http://127.0.0.1:2/v1", model: "fsm", key: true, reachable: true },
     agent: { provider: "openai", base_url: "http://127.0.0.1:3/v1", model: "gpt-5.5", key: true, reachable: true },
     db: true,
   },

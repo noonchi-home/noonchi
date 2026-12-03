@@ -33,7 +33,7 @@ function stubServer(eye: boolean) {
   const health: HealthView = {
     ok: true, devices: 0, hub: "memory", transport: null, provider: "openai", model: "m", twin: true, eye,
     home: { id: "mokryeon_180b", name: "우리 집" }, phone_urls: [PHONE_URL], brain: true, mode: "test",
-    ready: { ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false }, pam: { base_url: "", model: "", key: false, reachable: false },
+    ready: { ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false }, llm: { base_url: "", model: "", key: false, reachable: false },
       agent: { provider: "openai", base_url: "", model: "", key: false, reachable: false }, db: false },
   };
   vi.stubGlobal("fetch", vi.fn(async (path: string) => (

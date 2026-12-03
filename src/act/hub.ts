@@ -1,5 +1,5 @@
 // 지금 클로이드 계획 하나를 보관하고, 바뀔 때마다 /events로 {type:"plan"}을 보낸다.
-// 에이전트 기기 행동, PAM 판단 계획(src/act/), task planner가 보낸 계획(POST /api/plan)이 들어온다. 같은 계획을 고칠 때마다 revision을 올린다.
+// 에이전트 기기 행동, FSM 판단 계획(src/act/), task planner가 보낸 계획(POST /api/plan)이 들어온다. 같은 계획을 고칠 때마다 revision을 올린다.
 import type { AgentEvent, ServerMessage } from "../contract/events.js";
 import type { PlanStatus, PlanStep, PlanView, StepStatus, XZ } from "../contract/plan.js";
 import type { FloorPlan } from "../layout/index.js";
@@ -80,7 +80,7 @@ export class PlanHub {
     this.fp = { ...this.fp, robot: { ...this.fp.robot, position: at, room: roomAt(this.fp, at) } };
   }
 
-  /** PAM 판단으로 만든 계획(src/act/tasks.ts). 열린 판단 계획이 있으면 그것을 취소로 닫고 새 계획이 바꾼다(supersedes). at: 받은 시각(취소한 계획의 진행 중 단계 ended_ms). */
+  /** FSM 판단으로 만든 계획(src/act/tasks.ts). 열린 판단 계획이 있으면 그것을 취소로 닫고 새 계획이 바꾼다(supersedes). at: 받은 시각(취소한 계획의 진행 중 단계 ended_ms). */
   onDecision(plan: PlanView, at?: number): void {
     const cur = this.plan;
     if (isOpen(cur) && cur.source === "brain" && cur.id !== plan.id) {

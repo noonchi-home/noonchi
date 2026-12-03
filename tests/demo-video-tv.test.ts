@@ -7,12 +7,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { ScenarioEvent } from "../scripts/scenario1-judge.js";
 import type { FsmMemory } from "../src/brain/decision.js";
 import { HistoryDb } from "../src/brain/history/db.js";
-import { runNight } from "../src/brain/history/night.js";
 import { reflectionDetail } from "../src/brain/history/reflection-detail.js";
 import type { TraceRow } from "../src/contract/trace.js";
 import type { TvHabitEvent } from "../src/contract/tv-habit.js";
-import { CANDIDATES_ASK_THEN_CLEAR, markLeaveAt, oneChunkPerLine, tmp } from "./helpers/night-fakes.js";
-import { pamClientFor, startFakePamLlm } from "./helpers/pam.js";
 import { replayScenario, replayTraceRows, type ReplayCapture, type ReplayView } from "./helpers/scenario1-replay.js";
 
 const line = (r: TraceRow) => `${r.name} · ${r.input} → ${r.output}`;
@@ -74,37 +71,6 @@ describe("시나리오 2 ① 관찰 학습 · 사용자가 리모컨으로 끔",
     expect(habits[0]!.data).toMatchObject({ event: "tv_habit", observation: { kind: "watch_end", device: habits[0]!.subject, atMs: habits[0]!.at_ms } });
   });
 
-  it("두 번(TV ①×2) 기록한 날의 밤 반성은 TV 습관 검사 2 / 2 통과, 행동 없는 TV 보는 중 → 자리에 없음 화살표, 반성 화면 자료(후보 「TV 끄기」, 사람이 한 일 둘)를 낸다", async () => {
-    const day = "2026-11-29";
-    const db = HistoryDb.open(join(tmp(), "noonchi.db"));
-    const first = remote.history[0]!.at_ms;
-    for (const i of [0, 1]) {
-      const shift = (ms: number) => Date.parse(`${day}T08:00:00+09:00`) + i * 3_600_000 + (ms - first);
-      for (const h of remote.history) {
-        let data = h.data;
-        if (h.kind === "household" && h.text === "TV 시청 관측") {
-          const row = h.data as { event: "tv_habit"; observation: TvHabitEvent };
-          data = { ...row, observation: { ...row.observation, atMs: shift(row.observation.atMs), originId: row.observation.originId + ":" + i } };
-        }
-        db.add(h.kind, shift(h.at_ms), h.text, { subject: h.subject ?? undefined, data });
-      }
-    }
-    const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => CANDIDATES_ASK_THEN_CLEAR, check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
-    try {
-      const r = await runNight(db, pamClientFor(pam), day, { dir: tmp() });
-      if (!r.ok) throw new Error(r.error);
-      const watching = (db.memoryVersion(r.version)!.memory as FsmMemory).states.find((s) => s.id === "watching_tv")!;
-      expect(watching.next.at(-1)).toEqual({ to: "away", on: "사용자가 TV 보기를 끝내고 자리를 뜬다." });
-      expect(JSON.stringify(db.memoryVersion(r.version)!.memory)).not.toContain("TV 끄기");
-      const d = reflectionDetail(db, day);
-      expect(d.checks.find((c) => c.rule === "tv_off_after_watch")).toMatchObject({ state: "watching_tv", to: "away", action: "TV 끄기", today: true });
-      expect(d.checks.find((c) => c.rule === "tv_off_after_watch")!.moments.map((m) => m.verdict)).toEqual(["followed", "followed"]);
-      expect(d.candidates).toContainEqual({ state: "watching_tv", to: "away", action: "TV 끄기" });
-      expect(d.did.filter((x) => x.action === "TV 끄기").map((x) => x.via)).toEqual(["person", "person"]);
-    } finally {
-      await pam.close();
-    }
-  }, 60_000);
 });
 
 describe("시나리오 2 ① 관찰 학습", () => {

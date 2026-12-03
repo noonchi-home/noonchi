@@ -5,7 +5,6 @@ import type { IrPort } from "../src/devices/hub/ir.js";
 import { describeDevice } from "../src/devices/mapping.js";
 import { HistoryDb } from "../src/brain/history/db.js";
 import { deviceRecorder } from "../src/brain/history/recorder.js";
-import { tvCheck } from "../src/brain/history/tv-rules.js";
 import { wireDeviceTrace } from "../src/server/home/devices.js";
 import { HomeTrace } from "../src/server/home/trace.js";
 
@@ -72,21 +71,5 @@ describe("카메라로 본 TV 전원 변화의 바꾼 쪽", () => {
     expect(await done).toMatchObject({ ok: true });
     const off = r.powerRows().at(-1)!;
     expect([off.text, off.data]).toEqual(["거실 TV 꺼짐 · 눈치가 끔", expect.objectContaining({ by: "noonchi", command_id: "tv:1" })]);
-  });
-
-  it("TV 습관 판정은 누름 없이 카메라로 본 사용자 끄기를 따라온 행동으로 본다", () => {
-    const r = rig();
-    r.see("on");
-    r.see("off", true);
-    // 밤 반성(src/brain/history/night.ts)이 TV 꺼짐으로 읽는 줄: 전원 꺼짐이고 바꾼 쪽이 있다
-    const offs = r.powerRows().flatMap((x) => {
-      const d = x.data as { to?: unknown; by?: "resident" | "noonchi" };
-      return d.to === "off" && d.by ? [{ sec: Math.floor(x.at_ms / 1000), by: d.by }] : [];
-    });
-    expect(offs.map((o) => o.by)).toEqual(["resident"]);
-    const end = offs[0]!.sec - 30;
-    const tv = tvCheck([{ day: "D", start: 0, end: offs[0]!.sec + 100, ends: [end], offs }]);
-    expect(tv).toMatchObject({ followed: true });
-    expect(tv!.moments.map((m) => m.verdict)).toEqual(["followed"]);
   });
 });

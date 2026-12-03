@@ -191,17 +191,15 @@ describe("기록 DB 쓰기 작업 스레드: 리뷰 뒤", () => {
     expect(sent().map((r) => (r.data as { step: string }).step)).toEqual(["go", "place"]);
   }, 30_000);
 
-  it("한 일이 쓰다가 던지면 그 일이 쓴 것만 되돌리고(SAVEPOINT) 같은 묶음의 다른 일은 커밋한다", async () => {
+  it("한 일이 쓰다가 던지면 그 일만 실패하고(SAVEPOINT) 같은 묶음의 다른 일은 커밋한다", async () => {
     const { writer, read } = await openWriter();
     const before = writer.add("execution", 1, "앞", { subject: "a" });
-    // 밤 저장은 seed 판본·날 고정·로봇 판본을 쓴 뒤 반성 기록 data(BigInt)를 JSON으로 못 바꿔 던진다
-    const bad = writer.saveNight({ day: "2026-10-01", appliesDay: "2026-10-02", kind: "list", robot: CUP_FSM_MEMORY, candidates: null, atMs: 1, learnedCount: 0, found: { big: 1n }, used: {} });
+    // 기록 data(BigInt)를 JSON으로 못 바꿔 던진다
+    const bad = writer.add("execution", 1, "가운데", { subject: "bad", data: { big: 1n } as never });
     const after = writer.add("execution", 2, "뒤", { subject: "b" });
     await expect(Promise.all([before, after])).resolves.toHaveLength(2);
     await expect(bad).rejects.toThrow(/BigInt/);
     expect(rows(read).map((r) => r.subject)).toEqual(["a", "b"]);
-    expect(read.memoryVersions()).toEqual([]);
-    expect(read.pinnedMemory("2026-10-01")).toBeNull();
   });
 
   it("바깥 COMMIT이 실패하면 묶음 전부 실패로 돌려주고 아무것도 남기지 않으며, 그 연결로 다음 묶음을 쓴다", () => {

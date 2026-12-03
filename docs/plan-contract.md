@@ -24,7 +24,7 @@ Use the floor plane `[x, z]` in meters, as in the active home's `scene.json`. Us
 | `revision` | Starts at 1. Updates to the same ID advance the revision. The server ensures it increases and the dashboard ignores duplicate or older revisions. |
 | `supersedes` | ID of the plan being replaced, if any. |
 | `origin` | `"mock"` for test plans. Defaults to `"live"`. |
-| `source` | `"planner"` for an external planner, `"brain"` for a plan based on a PAM decision, or `"agent"` for an appliance action requested by voice. |
+| `source` | `"planner"` for an external planner, `"brain"` for a plan based on an FSM decision, or `"agent"` for an appliance action requested by voice. |
 | `goal`, `judgment` | The task name and a one-line assessment for the dashboard. |
 | `dryRun` | Marks a simulated plan on the dashboard. |
 | `robot` | `{ position, room }`. If the position is unknown, set it to `null` and use an empty path. |

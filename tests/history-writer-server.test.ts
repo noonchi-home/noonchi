@@ -13,18 +13,18 @@ import type { PlanView } from "../src/contract/plan.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { ScriptedDetector } from "./helpers/detectors.js";
-import { startFakePamLlm, pamLlmEnv, type FakePamLlm } from "./helpers/pam.js";
+import { startFakeFsmLlm, fsmLlmEnv, type FakeFsmLlm } from "./helpers/fake-llm.js";
 
 let srv: RunningServer | undefined;
 let fake: FakeServer | undefined;
-let pam: FakePamLlm | undefined;
+let fakeLlm: FakeFsmLlm | undefined;
 afterEach(async () => {
   await srv?.close();
   srv = undefined;
   await fake?.close();
   fake = undefined;
-  await pam?.close();
-  pam = undefined;
+  await fakeLlm?.close();
+  fakeLlm = undefined;
 });
 
 const docPlan = (): PlanView => {
@@ -35,12 +35,12 @@ const docPlan = (): PlanView => {
 describe("서버와 기록 작업 스레드", () => {
   it("작업 스레드가 연속 3번 죽으면 /api/health db가 false이고, 그 뒤 다른 집으로 바꿔도 집이 열린다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     const workers: Worker[] = [];
     const logs: string[] = [];
     srv = await startServer({
       env: { HUB: "memory", PORT: "0", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), REFLECT_AT: "off", PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
-        VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
+        VLM_BASE_URL: `${fake.url}/v1`, ...fsmLlmEnv(fakeLlm), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
       brain: { detector: new ScriptedDetector(() => []) }, log: (l) => logs.push(l), onHistoryWorker: (w) => workers.push(w),
     });
     for (let k = 0; k < 3; k++) {

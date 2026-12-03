@@ -23,7 +23,7 @@ const live: PhoneView = {
 };
 const notAligned: Partial<PhoneView> = { aligned: false, sync: sync() };
 const done = [{ id: STEP_DONE.id, label: STEP_DONE.label }];
-const step = (k: number, text: string, vision: string, target: string): Command => ({ id: "plan:pam-1", step: `plan:pam-1:${k}`, text, vision, choices: done, target });
+const step = (k: number, text: string, vision: string, target: string): Command => ({ id: "plan:fsm-1", step: `plan:fsm-1:${k}`, text, vision, choices: done, target });
 const cup = `${VISION_TEXT.cup} · 손에 있음`;
 const pickCup = step(2, STEP_COMMAND.pickCup, `${VISION_TEXT.cup} · 식탁 위`, "cup");
 const ring = (id: string, label: string, u: number, v: number): FocusMark => ({ id, label, u, v, off: false, angle: 0 });
@@ -51,7 +51,7 @@ export const SHOTS: Record<ShotName, Shot> = {
   "no-camera": { view: { ...live, settingsOpen: true, cameraOff: true }, marks: [] },
   place: { view: { ...live, setup: "place", hit: true }, marks: [] },
   question: {
-    view: { ...live, command: { id: "plan:pam-2", step: "plan:pam-2:1", text: ASK_PROMPT.text, vision: null, choices: ASK_PROMPT.choices.map(({ id, label }) => ({ id, label })), target: null } },
+    view: { ...live, command: { id: "plan:fsm-2", step: "plan:fsm-2:1", text: ASK_PROMPT.text, vision: null, choices: ASK_PROMPT.choices.map(({ id, label }) => ({ id, label })), target: null } },
     marks: [],
   },
   // 위험 목록 가전 명령: 승인·거절
@@ -64,7 +64,7 @@ export const SHOTS: Record<ShotName, Shot> = {
   aligning: { view: { ...live, ...notAligned, command: pickCup, sync: sync({ state: "estimated", source: "start", started: true }) }, marks: [ring("cup", "컵", 0.5, 0.56)] },
   // 처음 하는 계획: 첫 단계 전에 묻는다
   "approve-task": {
-    view: { ...live, command: { id: "plan:pam-3", step: "plan:pam-3:approve", text: APPROVAL_TEXT.ask("컵 치우기"), vision: null, choices: answers(["approve", "reject"]), target: null } },
+    view: { ...live, command: { id: "plan:fsm-3", step: "plan:fsm-3:approve", text: APPROVAL_TEXT.ask("컵 치우기"), vision: null, choices: answers(["approve", "reject"]), target: null } },
     marks: [],
   },
 };

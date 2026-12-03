@@ -1,11 +1,11 @@
-// 서버가 화면·PAM 관찰 텍스트에 그대로 내보내는 World State 글. 종류·사실 값 글은 낱말 표(src/world/vocab.ts)에서 온다.
+// 서버가 화면·판단 관찰 텍스트에 그대로 내보내는 World State 글. 종류·사실 값 글은 낱말 표(src/world/vocab.ts)에서 온다.
 // npm run lint가 검사한다(60자 아래, 화살표·괄호 없음).
 import { CLASSES, DAY_PARTS, STATES, WEEKDAYS } from "./vocab.js";
 
 /** 종류 → 글(컵). */
 export const OBJECT_NAME: Record<string, string> = Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.label]));
 
-/** PAM FSM 기억의 상태 id → 대시보드 생각 말풍선 「상태」 칩 글. 여기 없는 상태는 칩을 보이지 않는다.
+/** FSM 기억의 상태 id → 대시보드 생각 말풍선 「상태」 칩 글. 여기 없는 상태는 칩을 보이지 않는다.
  *  열쇠는 FSM 상태 id(src/brain/decision.ts CUP_FSM_MEMORY)다. 낱말 표 값과 이름이 같은 것이 있어도 다른 것이라, 낱말 목록 검사(tests/world-vocab.test.ts)와 헷갈리지 않게 따옴표로 쓴다. */
 export const FSM_STATE_TEXT: Record<string, string> = { "drinking": "먹거나 마시는 중", "watching_tv": "TV 보는 중", "cooking": "요리하는 중", "away": "자리에 없음", "studying": "공부하는 중" };
 /** 사람 상태 짧은 이름: 밤 반성 「FSM 바뀜」 칸·트윈 이름표(ui/src/dashboard/reflection-words.ts). */
@@ -90,7 +90,7 @@ export const CHANGE_TEXT = {
 export const HEARD_MAX = 200;
 /** 기록(기록 DB·대시보드·반성 입력)에 남기는 들은 말 표시: 내용은 남기지 않는다. KEEP_HEARD_TEXT=1이면 그대로 남긴다(기본 꺼짐). */
 export const HEARD_MARK = "들은 말 있음";
-/** 다른 글(PAM의 생각 글) 안에 그대로 옮겨진 들은 말을 바꾸는 글. */
+/** 다른 글(판단 LLM의 생각 글) 안에 그대로 옮겨진 들은 말을 바꾸는 글. */
 export const HEARD_WORD = "들은 말";
 const HEARD_LINE = /사람이 말함: 「([^」]*)」/g;
 /** 관찰 텍스트 안의 들은 말들. */
@@ -125,9 +125,3 @@ export const OUT_OF_VIEW_NOW = "지금 시야 밖";
 export const EYE_TEXT = "클로이드 눈:";
 export const ROOM_UNKNOWN = "방 모름";
 
-/** PAM 연결과 주기 판단 멈춤 기록 글. */
-export const LINK_TEXT = { up: "PAM 연결됨", down: "PAM 연결 끊김" } as const;
-export const TRIGGER_TEXT = {
-  idle: "사람이 없어 판단을 멈춤", no_frames: "폰 사진이 오지 않아 판단을 멈춤", acting: "할 일 중 기다리는 동안 판단을 멈춤", resumed: "판단을 다시 시작함",
-  out_of_view: "사용자가 화면 밖이라 판단을 멈춤",
-} as const;

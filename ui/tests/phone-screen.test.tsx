@@ -120,14 +120,14 @@ describe("위: 미어캣과 지금 명령만", () => {
 
   it("그 자리에서 하는 일(do 단계) 명령도 지금 명령 자리에 그대로 뜨고, 비전 상태 줄 아래 「완료」 하나다", async () => {
     const base = SHOTS["pick-cup"].view;
-    const { act, zone } = show({ ...base, command: { ...base.command!, step: "plan:pam-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음" } });
+    const { act, zone } = show({ ...base, command: { ...base.command!, step: "plan:fsm-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음" } });
     expect(zone("top")!.querySelector("[data-phone-text=명령]")).toHaveTextContent(/^컵에 물을 따라 주세요$/);
     const thumb = zone("thumb")!;
     expect(within(thumb).getByText("컵 · 비어 있음")).toBeInTheDocument();
     const buttons = within(thumb).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["완료"]);
     await userEvent.click(buttons[0]!);
-    expect(act.answer).toHaveBeenCalledWith("plan:pam-1", "plan:pam-1:4", "done");
+    expect(act.answer).toHaveBeenCalledWith("plan:fsm-1", "plan:fsm-1:4", "done");
   });
 });
 
@@ -143,7 +143,7 @@ describe("아래: 엄지 자리 카드(비전 상태 바로 아래 「완료」)
     expect(visionBox.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(visionBox).toHaveAttribute("data-variant", "default");
     await userEvent.click(done);
-    expect(act.answer).toHaveBeenCalledWith("plan:pam-1", "plan:pam-1:2", "done");
+    expect(act.answer).toHaveBeenCalledWith("plan:fsm-1", "plan:fsm-1:2", "done");
   });
 
   it("질문: 위에 질문, 아래에 답 단추(비전 상태 줄 없음). 첫 답이 주 단추", async () => {
@@ -156,7 +156,7 @@ describe("아래: 엄지 자리 카드(비전 상태 바로 아래 「완료」)
     expect(words(clear!)).toContain("bg-primary");
     expect(words(keep!)).toContain("border-input");
     await userEvent.click(keep!);
-    expect(act.answer).toHaveBeenCalledWith("plan:pam-2", "plan:pam-2:1", "keep");
+    expect(act.answer).toHaveBeenCalledWith("plan:fsm-2", "plan:fsm-2:1", "keep");
   });
 
   it("승인 대기(가전): 위에 「기기: 까닭」, 아래 답마다 단추 하나. 누르면 그 토큰과 답으로 답한다. 답은 승인·거절 둘", async () => {
@@ -180,7 +180,7 @@ describe("아래: 엄지 자리 카드(비전 상태 바로 아래 「완료」)
     const buttons = within(thumb).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["승인", "거절"]);
     for (const b of buttons) await userEvent.click(b);
-    expect(vi.mocked(act.answer).mock.calls).toEqual([["plan:pam-3", "plan:pam-3:approve", "approve"], ["plan:pam-3", "plan:pam-3:approve", "reject"]]);
+    expect(vi.mocked(act.answer).mock.calls).toEqual([["plan:fsm-3", "plan:fsm-3:approve", "approve"], ["plan:fsm-3", "plan:fsm-3:approve", "reject"]]);
   });
 
   it("추적이 약하면 모달 없이 비전 상태 줄이 「추적이 약해요」(경고)", () => {
@@ -217,7 +217,7 @@ describe("아래: 엄지 자리 카드(비전 상태 바로 아래 「완료」)
 
 describe("명령 단추는 그 명령에만(key = 계획 id:단계 id)", () => {
   const A = SHOTS["pick-cup"].view;
-  const B: PhoneView = { ...A, command: { ...A.command!, step: "plan:pam-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m" } };
+  const B: PhoneView = { ...A, command: { ...A.command!, step: "plan:fsm-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m" } };
   const doneIn = (c: HTMLElement) => within(c.querySelector<HTMLElement>("[data-phone-zone=thumb]")!).getByRole("button", { name: "완료" });
 
   it("A 명령 「완료」를 누르는 중(pointerdown 뒤) B 명령으로 바뀌면 손을 떼도 아무 답도 보내지 않는다", () => {
@@ -233,7 +233,7 @@ describe("명령 단추는 그 명령에만(key = 계획 id:단계 id)", () => {
     const next = doneIn(r.container);
     fireEvent.pointerDown(next);
     fireEvent.click(next);
-    expect(act.answer).toHaveBeenCalledExactlyOnceWith("plan:pam-1", "plan:pam-1:3", "done");
+    expect(act.answer).toHaveBeenCalledExactlyOnceWith("plan:fsm-1", "plan:fsm-1:3", "done");
   });
 
   it("명령이 바뀌면 단추 묶음이 새로 그려진다. 같은 명령의 비전 상태만 바뀌면 그대로다", () => {

@@ -1,13 +1,9 @@
-// 판단 모델(PAM)을 도구로 부르는 자리: 기억 모양·seed·검사(행동 목록·기억·판단 답). 검사 글은 Python PAM(src/brain/pam/PROVENANCE.md)과 같다.
-// decide(관찰 텍스트, 마지막 관찰 시각, 기억, 작업 목록) → {observation, reasoning, task_index}. task_index -1은 대기다. 사진은 넘기지 않는다.
-// 판단 모델은 무엇을 도울지만 정한다. 언제 부를지는 판단 호출 시점(src/world/trigger.ts)이 정한다. 답 글 읽기는 src/brain/pam/answer.ts.
-// 검사 메시지는 PAM 원문(영어)과 같게 두어 두 쪽 기록을 대조하기 쉽게 한다.
+// 사람 상태 FSM 기억: 모양·seed·검사(행동 목록·기억·후보 FSM). 검사 메시지는 영어로 둔다(기록 대조용).
 
-import type { CandidateFsm, Prediction, FsmStep } from "../contract/pam.js";
-import { PAM_TEXT_MAX } from "../world/browser.js";
+import type { CandidateFsm, Prediction, FsmStep } from "../contract/fsm-memory.js";
 import { STATES } from "../world/vocab.js";
 import { TASKS, TASK_NAMES } from "../act/tasks.js";
-import { byCodePoint, isPyBlank, pyList, pyRepr } from "./pam/py.js";
+import { byCodePoint, isPyBlank, pyList, pyRepr } from "../shared/py.js";
 
 export class ContractError extends Error {}
 
@@ -33,13 +29,6 @@ function text(value: Json, path: string): string {
 function array(value: Json, path: string): Json[] {
   if (!Array.isArray(value)) throw new ContractError(`${path}: expected an array`);
   return value;
-}
-
-export function validateTasks(value: Json): string[] {
-  const tasks = array(value, "tasks");
-  if (!tasks.length) throw new ContractError("tasks: at least one available action is required");
-  tasks.forEach((t, i) => text(t, `tasks[${i}]`));
-  return tasks as string[];
 }
 
 function rules(value: Json, path: string): void {
@@ -70,7 +59,7 @@ export interface FsmEdge { to: string; on: string; when?: string; action?: strin
 /** 사람 활동 FSM 상태: 사람이 하는 일 하나. activity는 World State 사람 하는 일 값(away만 빈 목록). */
 export interface FsmState { id: string; description: string; activity: string[]; next: FsmEdge[] }
 export interface FsmMemory { initial_state: string; states: FsmState[] }
-export type PamMemory = ListMemory | FsmMemory;
+export type DecisionMemory = ListMemory | FsmMemory;
 
 /** 칸이 정확히 required(+ optional 가운데 몇)인 객체. */
 function objectWith(value: Json, required: string[], optional: string[], path: string): Record<string, Json> {
@@ -218,7 +207,7 @@ export function validateCandidateFsm(value: Json, seed?: FsmMemory): CandidateFs
 }
 
 /** 기억 모양만 검사한다. 규칙을 실행하거나 상태를 넘기지 않는다. */
-export function validateMemory(value: Json, kind: "list" | "fsm"): PamMemory {
+export function validateMemory(value: Json, kind: "list" | "fsm"): DecisionMemory {
   if (kind === "list") {
     const m = object(value, ["rules"], "memory");
     rules(m.rules, "memory.rules");
@@ -228,101 +217,17 @@ export function validateMemory(value: Json, kind: "list" | "fsm"): PamMemory {
   return validateFsm(value);
 }
 
-/** ~<하는 일 이름표>(빈칸 대신 _도 됨, 예: ~쉬거나_자는_중)면 ~<하는 일 값>(~resting)으로, 아니면 그대로. */
-function tempFromLabel(said: string): string {
-  if (!said.startsWith(TEMP_STATE)) return said;
-  const label = said.slice(TEMP_STATE.length).replace(/_/g, " ").trim();
-  const value = PERSON_ACTIVITIES.find((k) => STATES[k as keyof typeof STATES].label === label);
-  return value ? TEMP_STATE + value : said;
-}
-
 /** 기억에 없는 활동의 임시 상태(~<하는 일 값>): 그 값이 World State 하는 일 값이고 기억의 어느 상태도 갖지 않았다. */
 export const isTempState = (memory: FsmMemory, id: string): boolean =>
   id.startsWith(TEMP_STATE) && PERSON_ACTIVITIES.includes(id.slice(TEMP_STATE.length)) && !memory.states.some((s) => s.activity.includes(id.slice(TEMP_STATE.length)));
-
-/** fsm 기억의 판단 답(pam-predict/3): 지금 사람 상태(state), 일어난 화살표(from·next_index, 없으면 null·-1). 행동(task_index)은 그 화살표 action이
- *  지금 행동 목록에 있으면 그 번호, 아니면 -1(서버가 만든다). "*" 화살표는 출발 상태를 떠나기만 하면 켜지고(임시 상태로 떠나도), 이름 있는 도착 화살표는 state가 그 상태다.
- *  화살표는 직전 상태(요청 last_state, 모르면 처음 상태)에서만 나간다: from이 직전 상태도 null도 아니면 틀린 답이다(Codex 1b07d3e2 P2: TV 보는 중에 마시는 중의 화살표를 내도 받았다). */
-export function validateFsmPrediction(value: Json, memory: FsmMemory, tasks: string[], lastState: string | null): Prediction {
-  validateTasks(tasks);
-  const p = object(value, ["observation", "reasoning", "state", "from", "next_index"], "prediction");
-  text(p.observation, "prediction.observation");
-  text(p.reasoning, "prediction.reasoning");
-  const said = text(p.state, "prediction.state");
-  const byId = (id: string) => memory.states.find((s) => s.id === id);
-  // 기억에 있는 상태 id에 ~를 붙여 오면(~drinking) 그 상태로 읽는다(tall pfsm5). 기억에 없는 활동의 임시 상태(~using_laptop)는 그대로
-  // 관찰 기록은 하는 일을 이름표(사람 쉬거나 자는 중)로 써서 모델이 그 글로 낼 수 있다(~쉬거나_자는_중): 하는 일 값(~resting)으로 읽는다
-  const state = said.startsWith(TEMP_STATE) && byId(said.slice(TEMP_STATE.length)) ? said.slice(TEMP_STATE.length) : tempFromLabel(said);
-  if (!byId(state) && !isTempState(memory, state)) throw new ContractError(`prediction.state: unknown state identifier ${pyRepr(state)}`);
-  const index = p.next_index;
-  if (typeof index !== "number" || !Number.isInteger(index) || index < -1) throw new ContractError("prediction.next_index: expected an integer from -1");
-  const previous = lastState ?? memory.initial_state;
-  if (index === -1) {
-    // 화살표 없음: from은 null이 맞지만 모델이 직전 상태를 적어 오는 일이 잦아(gpt-5.4-mini) 직전 상태면 화살표 없음으로 읽는다(화살표를 고르지 않는다)
-    if (p.from !== null && p.from !== previous) throw new ContractError(`prediction.from: expected null or the previous state ${pyRepr(previous)} when next_index is -1`);
-    return { observation: p.observation as string, reasoning: p.reasoning as string, task_index: -1, state, from: null, next_index: -1 };
-  }
-  const fromId = text(p.from, "prediction.from");
-  const from = byId(fromId);
-  if (!from) throw new ContractError(`prediction.from: unknown state identifier ${pyRepr(fromId)}`);
-  if (fromId !== previous) throw new ContractError(`prediction.from: the transition must leave the previous state ${pyRepr(previous)}, not ${pyRepr(fromId)}`);
-  const edge = from.next[index];
-  if (!edge) throw new ContractError(`prediction.next_index: state ${pyRepr(from.id)} has ${from.next.length} transitions`);
-  if (edge.to === ANY_STATE ? state === from.id : edge.to !== state) throw new ContractError(`prediction.state: transition ${from.id}[${index}] goes to ${pyRepr(edge.to)}`);
-  const task = edge.action ? tasks.indexOf(edge.action) : -1;
-  return { observation: p.observation as string, reasoning: p.reasoning as string, task_index: task, state, from: from.id, next_index: index };
-}
-
-export function validatePrediction(value: Json, tasks: string[]): Prediction {
-  validateTasks(tasks);
-  const p = object(value, ["observation", "reasoning", "task_index"], "prediction");
-  text(p.observation, "prediction.observation");
-  text(p.reasoning, "prediction.reasoning");
-  const index = p.task_index;
-  if (typeof index !== "number" || !Number.isInteger(index) || index < -1 || index >= tasks.length) {
-    throw new ContractError(`prediction.task_index: expected an integer from -1 to ${tasks.length - 1}`);
-  }
-  return p as unknown as Prediction;
-}
-
-const TZ = /(Z|[+-]\d{2}:\d{2})$/;
 
 export { isoWithOffset } from "../shared/time.js";
 
 /** 컵 안: 비어 있음·남음·모름. */
 export type Contents = "empty" | "not_empty" | "unknown";
 
-/** 우리 쪽 관찰 사실. PAM은 관찰 텍스트와 기억만 보고, 시험용 판단 모델과 기록은 이것을 쓴다. */
-export interface DecisionFacts { contents: Contents }
-
-/** PAM 판단 입력(pam-predict/3 칸과 같다). 사진 칸이 없다. */
-export interface DecisionInput {
-  /** World State 관찰 텍스트(src/world/text.ts buildPamText). */
-  text: string;
-  /** 마지막 관찰 시각(시간대 있는 ISO). */
-  finalTime: string;
-  memory: PamMemory;
-  memoryKind: "list" | "fsm";
-  tasks: string[];
-  /** 직전 판단의 사람 상태(pam-predict/3 last_state, 모르면 null: PAM은 처음 상태로 본다). fsm 기억의 화살표는 이 상태에서만 나간다. */
-  lastState: string | null;
-  facts: DecisionFacts;
-}
-
-export interface DecisionModel {
-  readonly name: string;
-  decide(input: DecisionInput): Promise<Prediction>;
-  /** 사진 없이 사실만으로 결과를 미리 볼 수 있으면 준다(요청이 결정을 바꾸는지 따질 때). */
-  whatIf?(facts: DecisionFacts, tasks: string[]): number;
-}
-
 /** 컵 시나리오의 작업 목록(임시). 실제 목록은 박석준과 정한다. */
 export const CUP_TASKS = ["컵 치우기", "사용자에게 물어보기"] as const;
-
-/** 컵 시나리오의 list 기억(임시, 모의 모델 설명용). 실제 기억은 PAM이 만든다. */
-export const CUP_MEMORY: ListMemory = {
-  rules: [{ trigger: "사용자가 컵을 식탁 등에 두고 자리를 비웠고, 아무도 컵을 들거나 만지지 않는다.", action: "컵 치우기" }],
-};
 
 /** seed 마시는 중 묻기 화살표의 사건 글(컵 습관이 이 자리를 바꾼다, src/brain/history/cup-rules.ts withCupRule). */
 export const ASK_ON_DRINKING = "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.";
@@ -382,7 +287,7 @@ export function edgeLearned(from: string, edge: Pick<FsmEdge, "on" | "action">):
 export function seedTrigger(from: string, on: string, when: string | null): boolean {
   return !!CUP_FSM_MEMORY.states.find((s) => s.id === from)?.next.some((e) => e.on === on && (e.when ?? null) === when);
 }
-/** PAM 답 → 판단 기록 fsm(답을 그대로, 화살표는 기억에서 그 번호). 거꾸로 찾지 않는다. */
+/** 판단 답 → 판단 기록 fsm(답을 그대로, 화살표는 기억에서 그 번호). 거꾸로 찾지 않는다. */
 export function fsmStep(memory: FsmMemory, p: Prediction): FsmStep {
   const edge = p.from ? memory.states.find((s) => s.id === p.from)?.next[p.next_index ?? -1] ?? null : null;
   return {
@@ -390,20 +295,3 @@ export function fsmStep(memory: FsmMemory, p: Prediction): FsmStep {
     learned: edge ? edgeLearned(p.from!, edge) : false,
   };
 }
-
-/** PAM 판단 관찰 텍스트 상한(글자 수). pam-predict/3과 같다. 관찰 텍스트를 만드는 World State(world/text.ts)와 한 값이다. */
-export const MAX_OBSERVATION_TEXT = PAM_TEXT_MAX;
-
-/** PAM 반성 칸 상한(글자 수). pam-reflect/3과 같다. UTF-8 바이트로 이 안에 맞추면 글자 수도 넘지 않는다. */
-export const MAX_REFLECT_TEXT = { observation: 100_000, action: 50_000, feedback: 8_000 } as const;
-
-/** 보내기 전 검사: 관찰 텍스트, 시간대 있는 마지막 관찰 시각, 작업 목록, 기억 모양. */
-export function checkInput(input: Pick<DecisionInput, "text" | "finalTime" | "memory" | "memoryKind" | "tasks">): void {
-  if (typeof input.text !== "string" || !input.text.trim()) throw new ContractError("관찰 텍스트가 비어 있습니다");
-  if (input.text.length > MAX_OBSERVATION_TEXT) throw new ContractError(`관찰 텍스트는 ${MAX_OBSERVATION_TEXT}자까지입니다(지금 ${input.text.length}자)`);
-  if (!TZ.test(input.finalTime) || Number.isNaN(Date.parse(input.finalTime))) throw new ContractError("finalTime: 시간대가 있는 ISO 시각이어야 합니다");
-  validateTasks(input.tasks);
-  validateMemory(input.memory, input.memoryKind);
-}
-
-// PAM 서비스를 HTTP로 부르는 어댑터는 pam.ts(PamClient·PamDecision)에 있다.

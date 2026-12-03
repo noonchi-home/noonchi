@@ -96,7 +96,7 @@ async function setup(o: { stalled: boolean }) {
 
 /** 컵 치우기 판단(그 시각의 World State 요약). */
 const decisionAt = (world: WorldState, atMs: number): DecisionRecord => ({
-  id: "pam-1", seq: 1, atMs, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 },
+  id: "fsm-1", seq: 1, atMs, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 },
   action: "컵 치우기", memoryVersion: 1, world: decisionWorld(world.view(atMs)),
 });
 
@@ -112,7 +112,7 @@ async function toPlaceStall(t: Awaited<ReturnType<typeof setup>>, cropFrom = 800
     expect(t.tracker.onAnswer(cmd.planId, cmd.stepId, "done")).toBe(true);
   }
   const place = t.tracker.openCommand()!;
-  expect(place).toMatchObject({ stepId: "plan:pam-1:4", text: "컵을 놓아 주세요" });
+  expect(place).toMatchObject({ stepId: "plan:fsm-1:4", text: "컵을 놓아 주세요" });
   const stepAt = t.clock.now();
   t.dets.full = [];
   for (let at = 8000; at <= 14000; at += 2000) {
@@ -132,17 +132,17 @@ describe("가까이 보기 흐름(놓기 단계)", () => {
     const t = await setup({ stalled: true });
     try {
       await toPlaceStall(t);
-      expect(t.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
-      expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "done" });
+      expect(t.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+      expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "done" });
       const moved = t.world.view(t.clock.now()).objects.find((o) => o.id === "cup_2");
       expect(moved).toMatchObject({ status: "present", surface: "sink_1" });
       expect(moved!.facts.place?.value).toBe("in_sink");
       expect(t.looks()).toEqual([expect.objectContaining({
-        trigger: "stalled", tool: "look_closer", target: "sink_1", text: "싱크대 쪽을 가까이 봄 · 컵 보임", plan_id: "plan:pam-1", step_id: "plan:pam-1:4",
+        trigger: "stalled", tool: "look_closer", target: "sink_1", text: "싱크대 쪽을 가까이 봄 · 컵 보임", plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4",
         result: expect.objectContaining({ ok: true, frames: 5, found: [expect.objectContaining({ id: "cup_2", cls: "cup", facts: ["in_sink"] })] }),
       })]);
       // 4단계 「완료」는 누르지 않았다: 실제 폰에 보낸 놓기 명령은 처음 한 번뿐이다
-      expect(t.phone.filter((m) => m.type === "command" && m.step === "plan:pam-1:4" && m.speak)).toHaveLength(1);
+      expect(t.phone.filter((m) => m.type === "command" && m.step === "plan:fsm-1:4" && m.speak)).toHaveLength(1);
     } finally {
       await t.close();
     }
@@ -152,16 +152,16 @@ describe("가까이 보기 흐름(놓기 단계)", () => {
     const t = await setup({ stalled: true });
     try {
       await toPlaceStall(t, 14_000);
-      expect(t.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
-      expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "done" });
+      expect(t.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+      expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "done" });
       const moved = t.world.view(t.clock.now()).objects.find((o) => o.id === "cup_2");
       expect(moved).toMatchObject({ status: "present", surface: "sink_1", first_seen_ms: 14_000, closer_hold: true });
       expect(moved!.facts.place?.value).toBe("in_sink");
       expect(t.looks()).toEqual([expect.objectContaining({
-        trigger: "stalled", tool: "look_closer", target: "sink_1", plan_id: "plan:pam-1", step_id: "plan:pam-1:4",
+        trigger: "stalled", tool: "look_closer", target: "sink_1", plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4",
         result: expect.objectContaining({ ok: true, frames: 5, captured_at_ms: 14_000, found: [expect.objectContaining({ id: "cup_2", cls: "cup", facts: ["in_sink"] })] }),
       })]);
-      expect(t.phone.filter((m) => m.type === "command" && m.step === "plan:pam-1:4" && m.speak)).toHaveLength(1);
+      expect(t.phone.filter((m) => m.type === "command" && m.step === "plan:fsm-1:4" && m.speak)).toHaveLength(1);
     } finally {
       await t.close();
     }

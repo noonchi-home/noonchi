@@ -24,7 +24,7 @@ type Decision = Extract<BrainLog, { type: "decision" }>;
 /** 같은 말인가(빈칸·끝 마침표 차이는 같다). */
 const same = (a: string, b: string) => a.replace(/\s+/g, "").replace(/[.。]+$/, "") === b.replace(/\s+/g, "").replace(/[.。]+$/, "");
 
-/** 판단 기록 → 메시지 상자 문장(사실로만): 판단이 낸 화살표(PAM 답) 하나의 허락 한 줄. 행동을 고른 유효 판단이 아니거나 화살표가 없거나 그 행동이 아니면 빈 목록.
+/** 판단 기록 → 메시지 상자 문장(사실로만): 판단이 낸 화살표(판단 답) 하나의 허락 한 줄. 행동을 고른 유효 판단이 아니거나 화살표가 없거나 그 행동이 아니면 빈 목록.
  *  묻기는 허락 문장이 없다: 로봇 말 「컵을 치울지 여쭤볼게요.」(SAY_TEXT.decided)만 나간다.
  *  배운 화살표라도 seed와 같은 트리거(묻기 자리를 바꾼 컵 치우기)면 사용자가 정한 짧은 꼴(RULE_IF), 새 트리거면 on·when을 줄이지 않는다. */
 export function decisionLines(e: Decision): string[] {

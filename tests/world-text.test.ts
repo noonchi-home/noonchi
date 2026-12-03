@@ -1,9 +1,8 @@
-// PAM 관찰 텍스트: 시각이 붙은 줄(오래된 것부터) + [지속] 오래 이어진 사실 + [눈] 클로이드 눈 위치.
+// 판단 관찰 텍스트: 시각이 붙은 줄(오래된 것부터) + [지속] 오래 이어진 사실 + [눈] 클로이드 눈 위치.
 import { describe, expect, it } from "vitest";
 import type { WorldChange, WorldView } from "../src/contract/world.js";
-import { buildPamText, clock, collapseLines, textFromWorld } from "../src/world/text.js";
+import { WORLD_TEXT_MAX, buildObservationText, clock, collapseLines, textFromWorld } from "../src/world/text.js";
 import { headWithin } from "../src/shared/cut.js";
-import { CUP_FSM_MEMORY, MAX_OBSERVATION_TEXT, checkInput } from "../src/brain/decision.js";
 import { readFileSync } from "node:fs";
 import type { Detection, EngineFrame } from "../src/contract/observe.js";
 import { sha256 } from "../src/observe/ring.js";
@@ -13,16 +12,16 @@ import { see } from "./helpers/vlm-scene.js";
 import { cameraAt } from "./helpers/home-realism.js";
 
 const T = (h: number, m: number, s: number) => Date.UTC(2026, 10, 7, h - 9, m, s);
-describe("PAM 관찰 텍스트", () => {
+describe("판단 관찰 텍스트", () => {
   it("시각이 붙은 줄을 오래된 것부터, 오래 이어진 사실과 눈 위치를 뒤에 둔다", () => {
-    const text = buildPamText({ offsetMinutes: 540, lines: [{ atMs: T(21, 0, 4), text: "사람 안 보임" }, { atMs: T(21, 0, 0), text: "사람 보임" }],
+    const text = buildObservationText({ offsetMinutes: 540, lines: [{ atMs: T(21, 0, 4), text: "사람 안 보임" }, { atMs: T(21, 0, 0), text: "사람 보임" }],
       facts: ["컵 cup_1 식탁 위: 21:00:00부터 8초째"], eye: "클로이드 눈: 거실, 식탁 쪽" });
     expect(text).toBe("21:00:00 사람 보임\n21:00:04 사람 안 보임\n[지속] 컵 cup_1 식탁 위: 21:00:00부터 8초째\n[눈] 클로이드 눈: 거실, 식탁 쪽");
   });
 
   it("줄이 많으면 최근 maxLines줄만 둔다", () => {
     const lines = Array.from({ length: 50 }, (_, i) => ({ atMs: T(21, 0, i), text: `줄${i}` }));
-    expect(buildPamText({ offsetMinutes: 540, lines, facts: [], maxLines: 3 }).split("\n")).toEqual(["21:00:47 줄47", "21:00:48 줄48", "21:00:49 줄49"]);
+    expect(buildObservationText({ offsetMinutes: 540, lines, facts: [], maxLines: 3 }).split("\n")).toEqual(["21:00:47 줄47", "21:00:48 줄48", "21:00:49 줄49"]);
   });
 
   it("이어진 같은 줄은 시각 범위와 횟수로 묶는다", () => {
@@ -33,7 +32,7 @@ describe("PAM 관찰 텍스트", () => {
   it("떨어진 같은 줄은 묶지 않고, 빈 입력은 빈 글이다", () => {
     const lines = [{ atMs: T(21, 0, 0), text: "a" }, { atMs: T(21, 0, 1), text: "b" }, { atMs: T(21, 0, 2), text: "a" }];
     expect(collapseLines(lines, 540)).toEqual(["21:00:00 a", "21:00:01 b", "21:00:02 a"]);
-    expect(buildPamText({ offsetMinutes: 540, lines: [], facts: [] })).toBe("");
+    expect(buildObservationText({ offsetMinutes: 540, lines: [], facts: [] })).toBe("");
   });
 
   it("시각은 그 시간대(분)의 시:분:초", () => {
@@ -128,7 +127,7 @@ describe("PAM 관찰 텍스트", () => {
     ]);
   });
 
-  it("관찰 텍스트는 PAM 상한(20,000자) 안이다: 물건이 많아 넘치면 오래된 시야 밖 물건부터 빼고, 보이는 물건과 사람·때·눈 줄은 남는다", () => {
+  it("관찰 텍스트는 판단 입력 상한(20,000자) 안이다: 물건이 많아 넘치면 오래된 시야 밖 물건부터 빼고, 보이는 물건과 사람·때·눈 줄은 남는다", () => {
     const old = (i: number): WorldView["objects"][number] => ({
       id: `book_${i}`, cls: "book", position: null, surface: null, surface_label: null, room: null, error_m: null, status: "out_of_view",
       first_seen_ms: T(20, 0, 0) + i * 1000, last_seen_ms: T(20, 0, 0) + i * 1000, last_in_view_ms: T(20, 0, 0) + i * 1000,
@@ -145,8 +144,7 @@ describe("PAM 관찰 텍스트", () => {
     };
     const c = (i: number): WorldChange => ({ kind: "vlm", at_ms: T(21, 9, 20) + i * 500, subject: "x", text: `VLM: ${"긴 요약 ".repeat(40)}${i}`, meaningful: false });
     const text = textFromWorld(view, Array.from({ length: 80 }, (_, i) => c(i)), { nowMs: T(21, 10, 0), offsetMinutes: 540 });
-    expect(text.length).toBeLessThanOrEqual(MAX_OBSERVATION_TEXT);
-    expect(() => checkInput({ text, finalTime: "2026-11-07T21:10:00+09:00", memory: CUP_FSM_MEMORY, memoryKind: "fsm", tasks: ["컵 치우기"] })).not.toThrow();
+    expect(text.length).toBeLessThanOrEqual(WORLD_TEXT_MAX);
     const lines = text.split("\n");
     expect(lines).toContain("[지속] 컵 cup_1 비어 있음: 21:09:50부터 10초째");
     expect(lines).toContain("[지속] 사람 안 보임: 21:05:00부터 5분째");
@@ -175,7 +173,7 @@ describe("PAM 관찰 텍스트", () => {
     // 긴 VLM 요약 40줄(줄마다 약 600자): 변화 줄만으로 상한을 넘는다
     const c = (i: number): WorldChange => ({ kind: "vlm", at_ms: T(21, 9, 20) + i * 1000, subject: "x", text: `VLM: ${"사람이 컵을 들고 식탁 옆에 서 있다 ".repeat(30)}${i}`, meaningful: false });
     const text = textFromWorld(view, Array.from({ length: 40 }, (_, i) => c(i)), { nowMs: T(21, 10, 0), offsetMinutes: 540 });
-    expect(text.length).toBeLessThanOrEqual(MAX_OBSERVATION_TEXT);
+    expect(text.length).toBeLessThanOrEqual(WORLD_TEXT_MAX);
     const lines = text.split("\n");
     // 시야 밖 오래된 물건은 빠지고, 오래된 변화 줄을 줄여 보이는 물건·손에 든 컵·사람 줄은 남는다. 가장 새 변화 줄은 남는다
     expect(text).not.toContain("책 book_1 ");
@@ -196,13 +194,12 @@ describe("PAM 관찰 텍스트", () => {
     };
     const long: WorldChange = { kind: "vlm", at_ms: T(21, 9, 59), subject: "x", text: `VLM: ${"끝없이 긴 요약 ".repeat(3000)}`, meaningful: false };
     const text = textFromWorld(view, [long], { nowMs: T(21, 10, 0), offsetMinutes: 540 });
-    expect(text.length).toBeLessThanOrEqual(MAX_OBSERVATION_TEXT);
-    expect(() => checkInput({ text, finalTime: "2026-11-07T21:10:00+09:00", memory: CUP_FSM_MEMORY, memoryKind: "fsm", tasks: ["컵 치우기"] })).not.toThrow();
+    expect(text.length).toBeLessThanOrEqual(WORLD_TEXT_MAX);
     expect(text).toContain("[지속] 사람 안 보임: 21:05:00부터 5분째");
     expect(text.split("\n").at(-1)).toMatch(/^\[때\] /);
   });
 
-  it("줄을 자를 때 이모지 같은 대리쌍 가운데를 자르지 않는다(짝 잃은 서로게이트는 PAM 요청 검증·UTF-8 인코딩에서 실패한다)", () => {
+  it("줄을 자를 때 이모지 같은 대리쌍 가운데를 자르지 않는다(짝 잃은 서로게이트는 판단 요청 검증·UTF-8 인코딩에서 실패한다)", () => {
     const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
     // 앞에 붙이는 글자 수(0~3)를 바꿔 자르는 자리가 대리쌍 앞·가운데에 번갈아 걸리게 한다
     for (const pad of ["", "a", "ab", "abc"]) {
@@ -214,8 +211,8 @@ describe("PAM 관찰 텍스트", () => {
       };
       const long: WorldChange = { kind: "vlm", at_ms: T(21, 9, 59), subject: "x", text: `VLM: ${pad}${"🥤".repeat(12000)}`, meaningful: false };
       const text = textFromWorld(view, [long], { nowMs: T(21, 10, 0), offsetMinutes: 540 });
-      // 길이는 brain 검사(checkInput)와 같은 UTF-16 단위로 센다. PAM은 코드 포인트로 세므로 이보다 짧거나 같다
-      expect(text.length).toBeLessThanOrEqual(MAX_OBSERVATION_TEXT);
+      // 길이는 brain 검사(checkInput)와 같은 UTF-16 단위로 센다. 판단은 코드 포인트로 세므로 이보다 짧거나 같다
+      expect(text.length).toBeLessThanOrEqual(WORLD_TEXT_MAX);
       expect(lone.test(text), `pad ${pad.length}`).toBe(false);
       expect(new TextDecoder().decode(new TextEncoder().encode(text))).toBe(text);
     }
@@ -227,7 +224,7 @@ describe("PAM 관찰 텍스트", () => {
     expect(headWithin("abc", 5)).toBe("abc");
   });
 
-  //  싱크볼 안 컵을 PAM이 「책상 위(짐작)」로 읽고 다시 치우기로 골랐다. 싱크대 컵의 VLM 자리 답은 22장 중 바닥·조리대 16장, 싱크대 안 0장이었다
+  //  싱크볼 안 컵을 FSM 판단이 「책상 위(짐작)」로 읽고 다시 치우기로 골랐다. 싱크대 컵의 VLM 자리 답은 22장 중 바닥·조리대 16장, 싱크대 안 0장이었다
   it("싱크볼 안 물건은 「<싱크대> 안 · 치움」으로 쓰고 VLM 자리 답은 쓰지 않는다. 손에 있으면 그 줄은 둔다", () => {
     const fact = (value: string, since: number, certainty: "inferred" | "confirmed" = "inferred") => ({ value, at_ms: T(23, 48, 49), since_ms: since, certainty });
     const cup = (facts: WorldView["objects"][number]["facts"]): WorldView["objects"][number] => ({
@@ -352,34 +349,4 @@ describe("PAM 관찰 텍스트", () => {
       expect(w.view(T(20, 0, 4)).surfaces_seen).toEqual([{ id: "desk_1", label: "책상", room: "bed_sw", center: [6.24, 11.73], seen_ms: T(20, 0, 3) }]);
     });
   });
-
-  it("docs/pam-interface.md 예시 관찰 텍스트는 World State가 실제로 만드는 글이다", () => {
-    expect(docExample()).toBe(exampleScenario());
-  });
 });
-
-/** 사람이 식탁 앞에서 컵을 두고 떠나는 5장(21:00:00~21:00:04, 맞추기 전, 클로이드 눈은 주방)과 VLM 답 두 개. 21:00:08의 관찰 텍스트. */
-function exampleScenario(): string {
-  const w = new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
-  const person: Detection = det("person", 0.9, [10, 10, 100, 300], 0);
-  const cup: Detection = det("cup", 0.9, [220, 160, 40, 20], 41);
-  const frame = (i: number): EngineFrame => ({ id: `e${i}`, capturedAtMs: T(21, 0, i - 1), latestAtMs: T(21, 0, i - 1), jpeg: Buffer.from(`${i}`), sha256: sha256(Buffer.from(`${i}`)), width: 480, height: 360, eye: null, view: null });
-  const changes: WorldChange[] = [];
-  let ids = new Map<string, string>();
-  for (let i = 1; i <= 5; i++) {
-    w.setEye({ position: [1, 2], height_m: 1.2, yaw_deg: 0, pitch_deg: -20 }, T(21, 0, i - 1));
-    const r = see(w, frame(i), i <= 3 ? [person, cup] : [cup]);
-    changes.push(...r.changes);
-    ids = r.ids;
-    if (i === 3) changes.push(...w.applyScene("e3", T(21, 0, 2), { observations: [{ object_id: "d1", state: "standing" }, { object_id: "d2", state: "on_table" }],
-      relations: [{ subject: "person", relation: "standing_at", object: "dining_table", place: "living_room" }, { subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }] }, ids));
-    if (i === 5) changes.push(...w.applyScene("e5", T(21, 0, 4), { observations: [{ object_id: "d1", state: "on_table" }, { object_id: "d1", state: "empty" }],
-      relations: [{ subject: "cup", relation: "placed_on", object: "dining_table", place: "living_room" }, { subject: "cup", relation: "empty", object: "none", place: "living_room" }] }, ids));
-  }
-  return textFromWorld(w.view(T(21, 0, 8)), changes, { nowMs: T(21, 0, 8), offsetMinutes: 540 });
-}
-
-function docExample(): string {
-  const md = readFileSync(new URL("../docs/pam-interface.md", import.meta.url), "utf8");
-  return JSON.parse(`"${/"observation_text": "((?:[^"\\]|\\.)*)"/.exec(md)![1]!}"`) as string;
-}

@@ -114,22 +114,22 @@ it("장소(방·안 보임)는 노드 속성이다: 「장소: X」 관계 줄�
   expect(screen.getByRole("region", { name: "장면 그래프" })).not.toHaveTextContent("장소:");
 });
 
-it("카드 크기는 고정이다: 관계 수와 상관없이 같은 줄 자리 수와 트리거 줄 하나를 그린다", () => {
+it("카드는 줄 수만큼이다: 빈 줄 자리 없이 Trigger 띠가 마지막 관계 줄 바로 아래에 온다", () => {
   const shape = () => {
     const card = screen.getByRole("region", { name: "장면 그래프" });
-    return [within(card).getAllByRole("listitem").length, card.querySelectorAll("[data-scene-trigger]").length];
+    return [within(card).getAllByRole("listitem").length, card.querySelector("ul")!.nextElementSibling!.hasAttribute("data-scene-trigger")];
   };
   const view = render(<SceneGraphCard rows={null} trigger={null} />);
-  const empty = shape();
-  expect(empty).toEqual([SCENE_MAX, 1]);
+  expect(shape()).toEqual([1, true]);
   expect(screen.getByText("장면 답 없음")).toBeInTheDocument();
-  const many = sceneGraphRows([answer(29972), answer(30005)]);
+  const many = sceneGraphRows([answer(29972), answer(30005)])!;
   view.rerender(<SceneGraphCard rows={many} trigger={DRINK} />);
-  expect(shape()).toEqual(empty);
-  view.rerender(<SceneGraphCard rows={sceneGraphRows([answer(40773)])} trigger={null} />);
-  expect(shape()).toEqual(empty);
+  expect(shape()).toEqual([Math.min(many.length, SCENE_MAX), true]);
+  const few = sceneGraphRows([answer(40773)])!;
+  view.rerender(<SceneGraphCard rows={few} trigger={null} />);
+  expect(shape()).toEqual([Math.min(few.length, SCENE_MAX), true]);
+  expect(few.length).toBeLessThan(SCENE_MAX);
 });
-
 it("줄은 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 = 값」 글)이고 장소는 줄 오른쪽 끝 작은 글, 바뀐 줄에 「바뀜」 표가 붙는다. 맨 아래는 「Trigger <이름>」 띠다", () => {
   render(<SceneGraphCard rows={sceneGraphRows([answer(29972), answer(30005)])} trigger={DRINK} />);
   const card = screen.getByRole("region", { name: "장면 그래프" });
@@ -155,8 +155,8 @@ it("줄은 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 =
   expect([...band.children].map(el => el.textContent)).toEqual(["Trigger", "마시기 시작"]);
 });
 
-it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리를 두고, 넘치면 바뀐 → 사람 → 물건 차례로 남긴다(트리거 줄은 늘 보인다)", () => {
-  // jsdom에는 배치가 없다: 카드 글 높이 = 머리 60px + 줄 자리마다 30px + 트리거 줄 20px, 카드가 보여 주는 높이는 다섯 줄 자리만큼
+it("장면 그래프 카드는 열이 모자라면 들어가는 만큼 줄을 두고, 넘치면 바뀐 → 사람 → 물건 차례로 남긴다(트리거 줄은 늘 보인다)", () => {
+  // jsdom에는 배치가 없다: 카드 글 높이 = 머리 60px + 줄마다 30px + 트리거 줄 20px, 카드가 보여 주는 높이는 다섯 줄만큼
   const room = 60 + 5 * 30 + 20;
   const card = (el: Element) => el.classList.contains("monitor-scene-graph");
   const scroll = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
@@ -177,9 +177,11 @@ it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리�
     // 여섯 관계 중 앞 답에도 있던 물건 관계(컵 놓임)를 뺀다
     expect(subjects()).toEqual(["병1", "사람1", "TV1", "사람1", "폰을 든 사람1"]);
     expect(document.querySelector("[data-scene-trigger]")).toHaveTextContent("마시기 시작");
-    // 관계가 줄어도 줄 자리 수는 그대로다
-    view.rerender(<SceneGraphCard rows={sceneGraphRows([answer(40773)])} trigger={null} />);
-    expect(slots()).toBe(5);
+    // 관계가 줄면 줄 수만큼이다(빈 줄 자리 없음)
+    const few = sceneGraphRows([answer(40773)])!;
+    view.rerender(<SceneGraphCard rows={few} trigger={null} />);
+    expect(few.length).toBeLessThan(5);
+    expect(slots()).toBe(few.length);
   } finally { scroll.mockRestore(); client.mockRestore(); }
 });
 
@@ -319,19 +321,20 @@ function cssValue(selector: string, property: string) {
   return value;
 }
 
-it("Agent Trace 카드는 세 칩 줄에 맞춘 고정 높이이고 칸 글은 시안처럼 한 줄이다(접지 않음). 남는 높이는 장면 그래프 카드가 쓴다", () => {
+it("Agent Trace 카드는 열의 남는 높이를 받고(최소 세 칩 줄) 칸 글은 시안처럼 한 줄이다(접지 않음). 장면 그래프 카드는 줄 수만큼이다", () => {
   expect(TRACE_ROWS).toBe(3);
   render(<SessionAgentTrace rows={[]} />);
   expect(screen.getByRole("region", { name: "Agent Trace" }).style.getPropertyValue("--trace-rows")).toBe(String(TRACE_ROWS));
-  // 카드는 늘지 않고, 표 자리는 머리 한 줄 + 줄 수 × 칩 줄(글 한 줄 + 칸 안쪽 12px + 칩 안쪽 8px + 선 셋) 높이로 고정이다
-  expect(cssValue(".monitor-agent-trace", "flex")).toBe("0 0 auto");
-  expect(cssValue(".monitor-agent-trace > div", "height"))
-    .toBe("calc(var(--text-label--line-height) + 12px + var(--trace-rows) * (var(--text-label--line-height) + 20px + 3 * var(--ppt-table-rule)))");
+  // 카드는 남는 높이를 받는다. 최소 높이 = 강조선 + 위 여백 + 제목 + 사이 + 표 머리 한 줄 + 줄 수 × 칩 줄(글 한 줄 + 칸 안쪽 12px + 칩 안쪽 8px + 선 셋)
+  expect(cssValue(".monitor-agent-trace", "flex")).toBe("1 1 0");
+  expect(cssValue(".monitor-agent-trace", "min-height"))
+    .toBe("calc(var(--ppt-accent-rule) + 14px + var(--text-title-sm--line-height) + 10px + var(--text-label--line-height) + 12px + var(--trace-rows) * (var(--text-label--line-height) + 20px + 3 * var(--ppt-table-rule)))");
+  expect(cssValue(".monitor-agent-trace > div", "height")).toBeUndefined();
   // 칸 글과 INPUT 칩은 한 줄이다
   expect(cssValue(".monitor-trace-table td", "white-space")).toBe("nowrap");
   expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("nowrap");
-  // 장면 그래프 카드가 열의 남는 높이를 받는다
-  expect(cssValue(".monitor-scene-graph", "flex")).toBe("1 1 0");
+  // 장면 그래프 카드는 줄 수만큼이고 늘지 않는다(열이 모자라면 줄어든다)
+  expect(cssValue(".monitor-scene-graph", "flex")).toBe("0 1 auto");
   expect(cssValue(".monitor-scene-graph", "min-height")).toBe("0");
   // 줄 목록은 줄어 안에서 스크롤하지 않는다: 넘침이 카드로 올라와야 줄 자리 수를 맞춘다
   expect(cssValue(".monitor-scene-rows", "flex")).toBe("none");
@@ -362,7 +365,7 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(번�
   expect(input(lines[2]!)).toHaveTextContent(/^사람 장소 안 보임$/);
 });
 
-it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 다음 상태 · 행동이다(02 기록의 「FSM 이동」 두 줄도)", () => {
+it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 새 상태만이다(02 기록의 「FSM 이동」 두 줄도, 행동 글은 빠진다)", () => {
   // 02 기록(resident-run-U1203a, 32.3초) 그대로: Trigger 인식 → FSM 이동(TV 시청 중 → TV 끄기) → FSM 이동(TV 시청 중 → TV 시청 끝) → 끄기 실행
   render(<SessionAgentTrace rows={[
     traceRow("t", "Trigger 인식", "사람 앉아 있다 sofa 끝", "자리 떠남(소파)"),
@@ -373,7 +376,7 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
   expect(lines.map(r => [...r.querySelectorAll("td")].map(td => td.textContent))).toEqual([
     ["AGENT", "Trigger 인식", "사람1앉아 있다소파1끝", "자리 떠남(소파)"],
-    ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기"],
+    ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝"],
     ["TOOL", "끄기 실행", "TV", "명령 수신"],
   ]);
   // 한 판단의 줄은 Trigger 줄 바로 뒤에 붙는다: 사이에 다른 줄이 있는 이동(LLM 상태 맞추기)은 그 Trigger 것이 아니라 INPUT 그대로다
@@ -386,5 +389,13 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
     ["Trigger 인식", "사람1 입에 대고 있다 컵1 시작", "마시기 시작"],
     ["사용자 FSM 판단", "마시기 시작", "음수 중"],
     ["사용자 FSM 판단", "음수 중", "TV 시청 중"],
+  ]);
+  // 행동만 있던 옛 줄(FSM 이동 | 그때 상태 | 행동)은 상태가 그대로라 그때 상태를 낸다. 행동 글은 쓰지 않는다
+  expect(recentSessionTraceRows([
+    traceRow("t1", "Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"),
+    traceRow("k", "FSM 이동", "TV 시청 중", "TV 끄기"),
+  ]).map(r => [r.name, r.input, r.output])).toEqual([
+    ["Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"],
+    ["사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"],
   ]);
 });

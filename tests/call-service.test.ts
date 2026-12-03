@@ -750,7 +750,7 @@ describe("Agent + call_service(가짜 모델·가짜 전화 서비스)", () => {
     expect(r.reply).toBe("데워지지 않음. LG전자 서비스센터에 전화할까요?");
   });
 
-  it("call_service는 서버 안 에이전트에만 있다(MCP 목록에 없음). 받는 이 칸이 없다. PAM 행동 목록(src/act/tasks.ts)에는 넣지 않는다", () => {
+  it("call_service는 서버 안 에이전트에만 있다(MCP 목록에 없음). 받는 이 칸이 없다. 판단 행동 목록(src/act/tasks.ts)에는 넣지 않는다", () => {
     const tool = AGENT_TOOLS.find((t) => t.name === "call_service")!;
     expect(Object.keys(tool.schema.shape).sort()).toEqual(["device_id", "error_code", "kind", "problem"]);
     expect(MCP_TOOLS.map((t) => t.name)).not.toContain("call_service");

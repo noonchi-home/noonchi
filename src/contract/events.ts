@@ -10,7 +10,7 @@ import type { ControlMode } from "./setup.js";
 import type { CameraView, Mask, SceneObservation } from "./observe.js";
 import type { DetLabel } from "../world/vocab.js";
 import type { VlmMissing, WorldChangeKind, WorldView, YoloMissing } from "./world.js";
-import type { Prediction, FsmStep } from "./pam.js";
+import type { Prediction, FsmStep } from "./fsm-memory.js";
 import type { ServiceKind } from "./service.js";
 
 // 좌표
@@ -107,7 +107,7 @@ export interface SeenEvent {
 /** 생각 말풍선 메시지 하나(src/brain/thought.ts): 판단(decision)마다 작은 모델이 쓴 짧은 문장. id는 메시지마다 다르다(판단 id@시각:차례). */
 export interface ThoughtMessage { id: string; text: string; at_ms: number; decision: string }
 /** 생각 말풍선 메시지(/events {type:"thought", messages}): 판단 기록 뒤에 따로 오는 새 메시지(오래된 것부터). 대시보드는 카톡처럼 차례로 쌓는다.
- *  접속 때는 최근 메시지를 replay로 다시 보낸다. 기록 DB에는 메시지마다 thought 줄로 남는다(판단 줄에는 PAM 원래 생각). PAM 원래 생각은 대시보드로 보내지 않는다. */
+ *  접속 때는 최근 메시지를 replay로 다시 보낸다. 기록 DB에는 메시지마다 thought 줄로 남는다(판단 줄에는 판단 LLM의 원래 생각). 판단 LLM의 원래 생각은 대시보드로 보내지 않는다. */
 export interface ThoughtEvent { type: "thought"; messages: ThoughtMessage[] }
 
 /** 관찰 흐름·판단이 대시보드로 보내는 기록(/events {type:"brain", event}). VLM 프레임(VLM_FRAME_MS마다 한 장) 하나는 observe 기록으로 반드시 남는다:
@@ -132,27 +132,26 @@ export type BrainLog =
   | { type: "world_change"; at_ms: number; kind: WorldChangeKind; text: string; observed_ms?: number; /** person_room: 들어간 방 id. */ room?: string }
   | {
     type: "decision"; at_ms: number; id: string; seq: number; text_sent: string; status: "valid" | "failed";
-    /** 이번 판단의 PAM LLM 사용량(답을 받았을 때만, 틀린 답·잘린 답이어도). 예전 기록에는 없다. */
-    usage?: PamUsage;
+    /** 이번 판단의 판단 LLM 사용량(답을 받았을 때만, 틀린 답·잘린 답이어도). 예전 기록에는 없다. */
+    usage?: LlmUsage;
     prediction: Prediction | null; action: string | null;
-    /** PAM 답의 사람 상태와 일어난 화살표(src/brain/decision.ts fsmStep). 실패·list 기억·말 부탁이면 null. 예전 기록에는 없거나 옛 모양이다. */
+    /** 판단 답의 사람 상태와 일어난 화살표(src/brain/decision.ts fsmStep). 실패·list 기억·말 부탁이면 null. 예전 기록에는 없거나 옛 모양이다. */
     fsm?: FsmStep | null;
     /** 판단이 버린 늦은 답(풀린 화살표를 다시 낸 답, src/brain/decide.ts): 행동 없이 기록만 한다. */
     late?: true;
-    /** 화살표 없는 PAM 답을 미리 세운 목표의 트리거로 보고 그 목표 행동을 action에 넣었다(src/goal/watch.ts triggerOf). fsm은 PAM 답 그대로다. */
+    /** 화살표 없는 판단 답을 미리 세운 목표의 트리거로 보고 그 목표 행동을 action에 넣었다(src/goal/watch.ts triggerOf). fsm은 판단 답 그대로다. */
     goal?: true;
-    /** 말 부탁(말 요청 에이전트 request_task·묻기 답)으로 만든 판단: PAM을 부르지 않았다. via answer는 묻기 답에서 온 부탁. 예전 기록·PAM 판단에는 없다. */
+    /** 말 부탁(말 요청 에이전트 request_task·묻기 답)으로 만든 판단: 판단을 부르지 않았다. via answer는 묻기 답에서 온 부탁. 예전 기록·FSM 판단에는 없다. */
     source?: "speech"; via?: "answer";
     error?: string; memory_version: number; world: DecisionWorld;
   }
   /** reason: 그 실행 기록의 까닭(계획 검사에서 버린 계획이면 첫 틀린 단계와 이유). 없으면 칸이 없다. */
   | { type: "execution"; at_ms: number; plan_id: string; state: ExecState; text: string; reason?: string }
-  | { type: "link"; at_ms: number; target: "pam"; up: boolean; text: string }
   | { type: "trigger"; at_ms: number; paused: boolean; text: string }
   | {
     type: "reflection"; at_ms: number; day: string; ok: boolean; version: number | null; applies_day: string | null; text: string;
-    /** 이번 반성의 PAM LLM 사용량(답을 받았을 때만). 예전 기록에는 없다. */
-    usage?: PamUsage;
+    /** 이번 반성의 판단 LLM 사용량(답을 받았을 때만). 예전 기록에는 없다. */
+    usage?: LlmUsage;
     /** 이번 반성이 새로 더한 화살표, 새 로봇 판본에서 seed에 없는 화살표, 반성 뒤 검사가 뺀 후보(src/brain/history/habits.ts). 성공한 fsm 반성에만 있다.
      *  모델이 쓴 글(on·when·conditions·rejected)은 서버 안(기록 DB)에만 있고, 대시보드로 보낸 사건에는 없다(src/brain/history/reflection-wire.ts). */
     learned?: { from: string; to: string; on?: string; when?: string | null; action: string }[];
@@ -162,7 +161,7 @@ export type BrainLog =
     rejected?: string | null;
     /** 반성 후보마다 발생 판정(채택 검사 없음, src/brain/history/night.ts). 후보가 있을 때만. */
     checks?: { state: string; action: string; on?: string; when?: string | null;
-      /** 후보 화살표의 도착("*"는 어느 상태로든)과 후보 발생마다 판정(src/brain/pam/adopt-moments.ts). 예전 기록에는 없다. */
+      /** 후보 화살표의 도착("*"는 어느 상태로든)과 후보 발생마다 판정(src/brain/history/adopt-moments.ts). 예전 기록에는 없다. */
       to?: string; moments?: import("./reflection.js").CheckMoment[] }[];
     /** 덩어리(시각·상태·방, 모델 글 없음)와 그날 사람이 한 일(배우는 행동, 시각, 사람이 함·묻기 답). 성공한 fsm 반성에만 있다. 예전 기록에는 없다. */
     chunks?: { start: string; end: string; state: string | null; room: string | null }[];
@@ -229,8 +228,8 @@ export interface DeviceView extends DeviceSpec {
 
 // 서버 상태
 
-/** PAM LLM 한 번의 사용량: 응답 모델 이름, 입력·출력·캐시 토큰, 비용(달러, 가격표 src/infer/cost.ts에 없는 모델이면 null). */
-export interface PamUsage { model: string; prompt: number; completion: number; cached: number; cost_usd: number | null }
+/** 판단 LLM 한 번의 사용량: 응답 모델 이름, 입력·출력·캐시 토큰, 비용(달러, 가격표 src/infer/cost.ts에 없는 모델이면 null). */
+export interface LlmUsage { model: string; prompt: number; completion: number; cached: number; cost_usd: number | null }
 
 /** GET /api/health. */
 export interface HealthView {
@@ -262,14 +261,14 @@ export interface HealthView {
 
 /** 준비 상태(/api/health ready). 모델은 부르지 않고 주소가 답하는지만 본다. */
 export interface ReadyView {
-  /** VLM·PAM LLM·에이전트·기록 DB가 모두 준비됐는가. */
+  /** VLM·판단 LLM·에이전트·기록 DB가 모두 준비됐는가. */
   ok: boolean;
   /** 추론 모드: openai(개발, OpenAI API) · vllm(AWS 같은 서버 vLLM). 두 모드는 같은 코드 경로다. */
   inference_mode: "openai" | "vllm";
   vlm: { base_url: string; model: string; key: boolean; reachable: boolean };
-  /** PAM LLM(PAM_LLM_BASE_URL) 주소 응답. 판단·반성은 서버 안 함수(src/brain/pam/)가 이 주소를 부른다. */
-  /** reason: 이 주소로는 PAM을 부르지 않는 까닭(OpenRouter 주소). 있으면 주소를 부르지 않고 준비 안 됨이다. */
-  pam: { base_url: string; model: string; key: boolean; reachable: boolean; reason?: string };
+  /** 판단 LLM(PAM_LLM_BASE_URL) 주소 응답. 판단·반성은 서버 안 함수(src/brain/llm/)가 이 주소를 부른다. */
+  /** reason: 이 주소로는 판단을 부르지 않는 까닭(OpenRouter 주소). 있으면 주소를 부르지 않고 준비 안 됨이다. */
+  llm: { base_url: string; model: string; key: boolean; reachable: boolean; reason?: string };
   /** 폰 대화 에이전트(상용 LLM). 키가 있고 주소가 답해야 준비됨이다. 키가 없어도 다른 공급자로 바꾸지 않는다. */
   agent: { provider: "openai" | "anthropic"; base_url: string; model: string; key: boolean; reachable: boolean };
   /** 기록 DB(RUNTIME_DIR/noonchi.db)를 쓸 수 있는가. */
@@ -315,7 +314,7 @@ export interface PhotoRecord {
 
 /** 시간 줄 사람 줄 자료(src/brain/person.ts PersonLane): 사람 상태가 바뀔 때만 하나. state는 사람 상태 FSM 상태 id(임시 상태 ~<값>),
  *  name은 화면 이름(FSM_STATE_TEXT, 임시 상태는 STATE_TEXT), since_ms는 그 상태가 된 때(판단 시각이거나 World State를 받은 때),
- *  source는 정한 곳(판단의 PAM 답·판단 사이 World State 하는 일), decision_id는 판단 id(World State면 null). */
+ *  source는 정한 곳(판단의 판단 답·판단 사이 World State 하는 일), decision_id는 판단 id(World State면 null). */
 export interface PersonMessage { type: "person"; state: string; name: string; since_ms: number; source: "decision" | "world"; decision_id: string | null }
 
 /** /events로 화면이 받는 메시지 전체. 서버의 send·broadcast와 같은 모양이다(src/server/app.ts·home/, src/observe/pipeline.ts, src/phone/feed.ts). */
@@ -345,7 +344,7 @@ export type ServerMessage =
   | { type: "learning"; on: boolean }
   /** 미리 세운 목표(src/goal/watch.ts): 바뀔 때마다, 그리고 접속 때 마지막 것. 대시보드는 세움·떠남인 동안 메시지 상자 알약으로 보인다. */
   | { type: "goal"; goal: PendingGoal }
-  /** 습관 FSM 그림 자료(src/brain/habit.ts): 판단이 PAM에 보낸 기억 판본이 바뀔 때, 그리고 접속 때 마지막 것. 대시보드 메시지 상자 FSM 카드가 그린다. */
+  /** 습관 FSM 그림 자료(src/brain/habit.ts): 판단이 판단에 보낸 기억 판본이 바뀔 때, 그리고 접속 때 마지막 것. 대시보드 메시지 상자 FSM 카드가 그린다. */
   | { type: "habit"; habit: HabitFsm }
   /** 시간 줄 사람 줄: 사람 상태가 바뀔 때, 그리고 접속 때 마지막 것. */
   | PersonMessage
@@ -368,31 +367,31 @@ export interface DecisionRecord {
   id: string;
   seq: number;
   atMs: number;
-  /** PAM에 보낸 관찰 텍스트. 들은 말 줄이 그대로 들어 있다: 그 순간 판단·계획에만 쓰고 기록하지 않는다(기록에는 판단 방송의 text_sent). */
+  /** 판단에 보낸 관찰 텍스트. 들은 말 줄이 그대로 들어 있다: 그 순간 판단·계획에만 쓰고 기록하지 않는다(기록에는 판단 방송의 text_sent). */
   textSent: string;
   finalTime: string;
   status: "valid" | "failed";
   prediction: Prediction | null;
   /** 고른 행동(대기·실패면 null). */
   action: string | null;
-  /** PAM 답의 사람 상태와 일어난 화살표(src/brain/decision.ts fsmStep). 실패·list 기억이면 null. */
+  /** 판단 답의 사람 상태와 일어난 화살표(src/brain/decision.ts fsmStep). 실패·list 기억이면 null. */
   fsm?: FsmStep | null;
   /** 판단이 버린 늦은 답(풀린 화살표를 같은 번호 이하 요청이 다시 낸 답): action은 null이고 실행 추적은 「앞선 판단이라 쓰지 않음」으로 기록만 한다. */
   late?: true;
-  /** 화살표 없는 PAM 답을 미리 세운 목표의 트리거로 보고 그 목표 행동을 action에 넣었다(판단 goalTrigger). fsm은 PAM 답 그대로다. */
+  /** 화살표 없는 판단 답을 미리 세운 목표의 트리거로 보고 그 목표 행동을 action에 넣었다(판단 goalTrigger). fsm은 판단 답 그대로다. */
   goal?: true;
   error?: string;
-  /** 이번 판단의 PAM LLM 사용량(답을 받았을 때만). */
-  usage?: PamUsage;
+  /** 이번 판단의 판단 LLM 사용량(답을 받았을 때만). */
+  usage?: LlmUsage;
   memoryVersion: number;
   /** 이 판단에 보낸 행동 목록(돕는 방식마다 다르다). 계획 전·실행 전 검사가 이 목록으로 본다. */
   tasks?: string[];
   world: DecisionWorld;
-  /** 말 부탁(말 요청 에이전트 request_task·묻기 답)으로 만든 판단(src/act/robot/start.ts request): seq는 0이고 PAM 판단 번호와 섞지 않는다. */
+  /** 말 부탁(말 요청 에이전트 request_task·묻기 답)으로 만든 판단(src/act/robot/start.ts request): seq는 0이고 FSM 판단 번호와 섞지 않는다. */
   source?: "speech";
   /** 묻기 답(「치워 주세요」)에서 온 말 부탁. */
   via?: "answer";
-  /** 말 부탁을 받은 때까지 판단이 보낸 마지막 PAM 요청 번호(src/brain/decide.ts sentSeq): 이 번호 이하 요청의 PAM 판단은 이 부탁의 계획을 바꾸지 않는다. */
+  /** 말 부탁을 받은 때까지 판단이 보낸 마지막 판단 요청 번호(src/brain/decide.ts sentSeq): 이 번호 이하 요청의 FSM 판단은 이 부탁의 계획을 바꾸지 않는다. */
   afterSeq?: number;
   /** Internal replacement plan request for a tracked delivery. */
   assistanceRevision?: { room: string; objectId: string | null; completed: number };

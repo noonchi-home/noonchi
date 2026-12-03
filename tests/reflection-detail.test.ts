@@ -8,11 +8,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ASK_ACTION } from "../src/act/tasks.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { HistoryDb, addDays } from "../src/brain/history/db.js";
-import { nightSave } from "../src/brain/history/night.js";
+import { REFLECT_TEXT } from "../src/brain/history/labels.js";
+import { memoryForDay } from "../src/brain/history/reflect.js";
 import { reflectionDetail } from "../src/brain/history/reflection-detail.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
-import { pamLlmEnv, startFakePamLlm, type FakePamLlm } from "./helpers/pam.js";
+import { fsmLlmEnv, startFakeFsmLlm, type FakeFsmLlm } from "./helpers/fake-llm.js";
 
 const DAY = "2026-11-27";
 const ask = CUP_FSM_MEMORY.states.find((s) => s.id === "drinking")!.next.find((e) => e.action === ASK_ACTION)!;
@@ -21,8 +22,17 @@ const learnedMemory: FsmMemory = { ...CUP_FSM_MEMORY, states: CUP_FSM_MEMORY.sta
 const check = (o: Record<string, unknown>) => ({ state: "drinking", action: "컵 치우기", to: ask.to, on: ask.on, when: null, n: 2, k: 2, unknown: 0, rate: 1, base_rate: 0, p0: 0.01, p_value: 0.0001, passed: true, moments: [], ...o });
 const OLD_NUMBERS = ["\"n\"", "\"k\"", "\"unknown\"", "\"rate\"", "\"passed\"", "\"p0\"", "base_rate", "p_value", "alpha", "window_s", "rate_min", "seen_min"];
 
-function saved(): HistoryDb {
-  const db = HistoryDb.open(":memory:");
+/** 예전 밤 반성이 남긴 기록 한 벌(HistoryDb.saveNight 한 트랜잭션: 그날 판본 고정·로봇·후보 판본·반성 줄). 반성 읽기는 이 기록을 읽는다. */
+function nightSave(db: HistoryDb, a: { day: string; appliesDay: string; robot: unknown; candidates: unknown; atMs: number; learnedCount: number; found: Record<string, unknown>; used: Record<string, unknown> }) {
+  return db.saveNight({
+    day: a.day, appliesDay: a.appliesDay, robot: a.robot, candidates: a.candidates, pin: () => memoryForDay(db, a.day),
+    reflection: (version) => ({ atMs: a.atMs, text: REFLECT_TEXT.done(version, a.appliesDay) + (a.learnedCount ? ` · ${REFLECT_TEXT.learned(a.learnedCount)}` : ""),
+      data: { day: a.day, ok: true, version, applies_day: a.appliesDay, ...a.found, ...a.used } }),
+  });
+}
+
+function saved(path = ":memory:"): HistoryDb {
+  const db = HistoryDb.open(path);
   const at = Date.parse(`${DAY}T15:03:00+09:00`);
   nightSave(db, {
     day: DAY, appliesDay: "2026-11-28", robot: learnedMemory, candidates: { initial_state: "away", states: [] }, atMs: at, learnedCount: 1, used: {},
@@ -101,7 +111,6 @@ describe("반성 하나 읽기", () => {
   });
 });
 
-// 서버를 띄우고 반성 작업 스레드까지 돌아 몇 초 걸린다(무거운 일과 함께 돌면 5초를 넘는다)
 describe("컵·TV 습관 검사", () => {
   it("저장된 습관의 규칙(rule)과 발생 결과(outcome)를 그대로 싣고, 규칙이 다르면 같은 (출발, 도착, 행동)이어도 묶지 않으며, 그날 발생이 있는지(today)를 싣는다", () => {
     const db = HistoryDb.open(":memory:");
@@ -122,21 +131,20 @@ describe("컵·TV 습관 검사", () => {
 
 describe("GET /api/reflection/:day", { timeout: 20_000 }, () => {
   let srv: RunningServer | undefined;
-  let pam: FakePamLlm | undefined;
+  let fakeLlm: FakeFsmLlm | undefined;
   afterEach(async () => {
     await srv?.close(); srv = undefined;
-    await pam?.close(); pam = undefined;
+    await fakeLlm?.close(); fakeLlm = undefined;
   });
 
-  it("하루 마치기 뒤 그날 반성을 읽는다: done, 넘긴 날, FSM 그림. 검사 숫자·기준·모델 글 칸은 없다", async () => {
-    pam = await startFakePamLlm();
-    srv = await startServer({ env: { HUB: "memory", PORT: "0", REFLECT_AT: "off", FINISH_DAY: "1", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), ...pamLlmEnv(pam) }, log: () => {} });
-    await srv.historyWriter.add("detection", Date.now(), "사람 보임");
-    await srv.historyWriter.flush();
-    const get = async (path: string) => (await (await fetchRetry(`${srv!.url}${path}`)).json()) as Record<string, any>;
-    const today = (await get("/api/day")).today as string;
-    const r = await fetchRetry(`${srv.url}/api/day/finish`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ day: today }) });
-    expect(r.status).toBe(200);
+  it("기록 DB의 그날 반성을 읽는다: done, 넘긴 날, FSM 그림. 검사 숫자·기준·모델 글 칸은 없다", async () => {
+    const runtime = mkdtempSync(join(tmpdir(), "rt-"));
+    const db = saved(join(runtime, "noonchi.db"));
+    db.skipDay(Date.parse(`${DAY}T15:04:00+09:00`), DAY);
+    db.close();
+    const today = DAY;
+    fakeLlm = await startFakeFsmLlm();
+    srv = await startServer({ env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, ...fsmLlmEnv(fakeLlm) }, log: () => {} });
     const body = await fetchRetry(`${srv.url}/api/reflection/${today}`);
     const raw = await body.text();
     expect(JSON.parse(raw)).toMatchObject({ ok: true, day: today, state: "done", skipped_to: addDays(today, 1) });

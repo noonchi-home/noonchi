@@ -1,5 +1,5 @@
-// 사람 상태 FSM의 지금 상태를 World State로 본다(판단과 판단 사이, 목표 세우기가 쓴다). 판단 때 상태는 PAM 답(state)이 정한다.
-// 시간 줄 사람 줄 자료(PersonLane): 판단의 PAM 답 상태와 판단 사이 World State 하는 일로 지금 사람 상태를 갖고, 바뀔 때만 대시보드로 보낸다.
+// 사람 상태 FSM의 지금 상태를 World State로 본다(판단과 판단 사이, 목표 세우기가 쓴다). 판단 때 상태는 판단 답(state)이 정한다.
+// 시간 줄 사람 줄 자료(PersonLane): 판단의 판단 답 상태와 판단 사이 World State 하는 일로 지금 사람 상태를 갖고, 바뀔 때만 대시보드로 보낸다.
 import type { DecisionRecord, PersonMessage } from "../contract/events.js";
 import type { WorldView } from "../contract/world.js";
 import { FSM_STATE_TEXT, STATE_TEXT } from "../world/labels.js";
@@ -21,7 +21,7 @@ export function stateOfWorld(memory: FsmMemory, world: Pick<WorldView, "person">
 /** 사람 상태 화면 이름: FSM 상태 이름(FSM_STATE_TEXT), 임시 상태는 그 하는 일 이름(STATE_TEXT), 그 밖은 id. */
 const nameOf = (state: string) => (state.startsWith(TEMP_STATE) ? STATE_TEXT[state.substring(TEMP_STATE.length)] : FSM_STATE_TEXT[state]) ?? state;
 
-/** 시간 줄 사람 줄 자료: 판단 기록의 fsm.state(PAM 답)와 판단 사이 World State 하는 일(stateOfWorld)로 지금 사람 상태를 갖고, 바뀔 때만 emit한다.
+/** 시간 줄 사람 줄 자료: 판단 기록의 fsm.state(판단 답)와 판단 사이 World State 하는 일(stateOfWorld)로 지금 사람 상태를 갖고, 바뀔 때만 emit한다.
  *  늦은 답(late)과 이미 받은 관찰보다 앞선 관찰의 판단(판단 atMs가 받은 가장 새 관찰 시각보다 앞섬)은 쓰지 않는다: 사람 줄은 과거 상태로 돌아가지 않고 since_ms는 앞으로만 간다
  *  (Codex 1b07d3e2 P2). memory는 판단이 쓰는 그날 기억(fsm이 아니거나 판단 전이면 null: World State로는 정하지 않는다). */
 export class PersonLane {

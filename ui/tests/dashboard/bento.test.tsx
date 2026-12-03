@@ -15,7 +15,7 @@ const base = {
   activity_id: "home:a1", rev: 1, refs: {},
   started_ms: 100, ended_ms: 250, state: "done",
 } as const satisfies Omit<TraceRow, "id" | "kind" | "name" | "input" | "output">;
-const attempt = { boot: "boot", homeEpoch: "home", attemptId: "pam-3", gen: 1 };
+const attempt = { boot: "boot", homeEpoch: "home", attemptId: "fsm-3", gen: 1 };
 const picking: TraceRow = {
   ...base, id: "home:2", kind: "EXECUTION", name: "집기 안내", input: "컵 2 · 식탁", output: "시연자 수행 대기",
   refs: { plan_id: "cup", step_id: "cup:2", object_id: "cup", attempt }, state: "pending", started_ms: 300, ended_ms: null,

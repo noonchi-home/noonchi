@@ -12,7 +12,7 @@ import { HISTORY_KINDS, HistoryDb, historyTzMinutes, type HistoryKind } from "..
 import { attachRecorder, type DeviceNote } from "../src/brain/history/recorder.js";
 import { daySummary } from "../src/brain/history/summary.js";
 import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
-import { candidateFsmOf } from "../src/brain/pam/adopt.js";
+import { candidateFsmOf } from "../src/brain/history/adopt.js";
 import { machineWrites } from "../src/record/machines.js";
 import type { CupEvent } from "../src/contract/cup.js";
 import type { TvHabitEvent } from "../src/contract/tv-habit.js";
@@ -145,19 +145,18 @@ describe("기록기", () => {
     subs.brain!({ type: "observe", at_ms: 1, frame_id: "e2", captured_at_ms: 1, yolo: null, yolo_missing: "cap", vlm: null, vlm_missing: "cap" });
     subs.brain!({ type: "world_change", at_ms: 2, kind: "appeared", text: "컵 cup_1 보임" });
     subs.brain!({
-      type: "decision", at_ms: 3, id: "pam-1", seq: 1, text_sent: "21:00:00 사람 보임", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: -1 }, action: null, memory_version: 1,
+      type: "decision", at_ms: 3, id: "fsm-1", seq: 1, text_sent: "21:00:00 사람 보임", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: -1 }, action: null, memory_version: 1,
       world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, usage: { model: "gpt-5.4-mini", prompt: 100, completion: 20, cached: 0, cost_usd: 0.000165 },
     });
-    subs.brain!({ type: "link", at_ms: 4, target: "pam", up: false, text: "PAM 연결 끊김" });
     subs.brain!({ type: "trigger", at_ms: 5, paused: true, text: "사람이 없어 판단을 멈춤" });
     subs.brain!({ type: "reflection", at_ms: 6, day: "2026-11-07", ok: true, version: 2, applies_day: "2026-11-08", text: "반성 완료" }); // 반성은 runReflection이 적는다
     subs.mode!("live");
     subs.device!({ id: "dishwasher_1", online: true, twin: { running: true }, matter: {}, updatedAt: "2026-11-07T12:00:00.000Z" });
-    expect(db.list({}).map((r) => r.kind)).toEqual(["vlm", "yolo", "detection", "pam_text", "decision", "link", "trigger", "mode", "device"]);
+    expect(db.list({}).map((r) => r.kind)).toEqual(["vlm", "yolo", "detection", "pam_text", "decision", "trigger", "mode", "device"]);
     expect(db.list({ kinds: ["yolo"] })[0]).toMatchObject({ subject: "e2", text: "요청이 몰려 YOLO·VLM 분석 없음", data: { yolo_missing: "cap", vlm_missing: "cap" } });
     expect(db.list({ kinds: ["vlm"] })[0]).toMatchObject({ subject: "e1", text: "컵이 식탁 위", data: { captured_at_ms: 1, missing: null } });
-    expect(db.list({ kinds: ["pam_text"] })[0]).toMatchObject({ subject: "pam-1", text: "21:00:00 사람 보임" });
-    expect(db.list({ kinds: ["decision"] })[0]).toMatchObject({ subject: "pam-1", text: "대기", data: { seq: 1, memory_version: 1, status: "valid", prediction: { task_index: -1 }, usage: { model: "gpt-5.4-mini", prompt: 100, completion: 20, cached: 0, cost_usd: 0.000165 } } });
+    expect(db.list({ kinds: ["pam_text"] })[0]).toMatchObject({ subject: "fsm-1", text: "21:00:00 사람 보임" });
+    expect(db.list({ kinds: ["decision"] })[0]).toMatchObject({ subject: "fsm-1", text: "대기", data: { seq: 1, memory_version: 1, status: "valid", prediction: { task_index: -1 }, usage: { model: "gpt-5.4-mini", prompt: 100, completion: 20, cached: 0, cost_usd: 0.000165 } } });
     expect(db.list({ kinds: ["mode"] })[0]).toMatchObject({ at_ms: NOW, text: "실제 모드", data: { mode: "live" } });
     expect(db.list({ kinds: ["device"] })[0]).toMatchObject({ at_ms: Date.UTC(2026, 10, 7, 12), subject: "dishwasher_1", data: { attr: "running", from: null, to: true } });
     expect(JSON.stringify(db.list({}))).not.toMatch(/jpeg|base64/);
@@ -166,10 +165,10 @@ describe("기록기", () => {
   // wide-glass q3: 「계획이 맞지 않아 버림」 줄에 까닭이 없었다({"state":"failed"})
   it("실행 줄은 상태와, 까닭이 있으면 그 까닭(계획 검사의 첫 틀린 단계와 이유)을 data에 적는다", () => {
     const { db, subs } = wired();
-    subs.brain!({ type: "execution", at_ms: 1, plan_id: "plan:pam-1", state: "failed", text: "계획이 맞지 않아 버림", reason: "2번 집기: 집을 물건이 없습니다" });
-    subs.brain!({ type: "execution", at_ms: 2, plan_id: "plan:pam-2", state: "running", text: "실행 중" });
+    subs.brain!({ type: "execution", at_ms: 1, plan_id: "plan:fsm-1", state: "failed", text: "계획이 맞지 않아 버림", reason: "2번 집기: 집을 물건이 없습니다" });
+    subs.brain!({ type: "execution", at_ms: 2, plan_id: "plan:fsm-2", state: "running", text: "실행 중" });
     expect(db.list({ kinds: ["execution"] }).map((r) => [r.subject, r.data])).toEqual([
-      ["plan:pam-1", { state: "failed", reason: "2번 집기: 집을 물건이 없습니다" }], ["plan:pam-2", { state: "running" }],
+      ["plan:fsm-1", { state: "failed", reason: "2번 집기: 집을 물건이 없습니다" }], ["plan:fsm-2", { state: "running" }],
     ]);
   });
 
@@ -178,14 +177,14 @@ describe("기록기", () => {
     const result = { ok: true as const, frame_id: "e3.c1", captured_at_ms: 6, crop: [120, 90, 240, 180] as [number, number, number, number], frames: 3, found: [], summary: null, vlm: "ok" as const };
     subs.brain!({
       type: "look", at_ms: NOW, trigger: "stalled", target: "sink_1", tool: "look_closer", reason: "싱크대 안을 보려고", text: "싱크대 쪽을 가까이 봄 · 컵 보임", result,
-      plan_id: "plan:pam-1", step_id: "plan:pam-1:4",
+      plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4",
     });
     subs.brain!({ type: "look", at_ms: NOW + 1, trigger: "unknown_fact", target: null, tool: "wait", reason: "다음 사진을 보려고", text: "기다림", result: null });
     const rows = db.list({ kinds: ["look"] });
     expect(HISTORY_KINDS).toContain("look");
     expect(rows[0]).toMatchObject({
       kind: "look", subject: "sink_1", text: "싱크대 쪽을 가까이 봄 · 컵 보임",
-      data: { trigger: "stalled", target: "sink_1", tool: "look_closer", reason: "싱크대 안을 보려고", result: { ok: true, frames: 3 }, plan_id: "plan:pam-1", step_id: "plan:pam-1:4" },
+      data: { trigger: "stalled", target: "sink_1", tool: "look_closer", reason: "싱크대 안을 보려고", result: { ok: true, frames: 3 }, plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4" },
     });
     expect(rows[1]).toMatchObject({ subject: null, text: "기다림", data: { trigger: "unknown_fact", target: null, tool: "wait", result: null, plan_id: null, step_id: null } });
     const day = daySummary(db, rows[0]!.day);
@@ -214,9 +213,9 @@ describe("기록기", () => {
   it("판단 실패는 이유와 함께, 고른 행동은 그 이름으로 적는다", () => {
     const { db, subs } = wired();
     const base = { type: "decision" as const, at_ms: 1, seq: 1, text_sent: "t", memory_version: 1, world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 } };
-    subs.brain!({ ...base, id: "pam-1", status: "failed", prediction: null, action: null, error: "PAM 연결 실패" });
-    subs.brain!({ ...base, id: "pam-2", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "컵 치우기" });
-    expect(db.list({ kinds: ["decision"] }).map((r) => r.text)).toEqual(["판단 실패: PAM 연결 실패", "컵 치우기"]);
+    subs.brain!({ ...base, id: "fsm-1", status: "failed", prediction: null, action: null, error: "판단 LLM 연결 실패" });
+    subs.brain!({ ...base, id: "fsm-2", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "컵 치우기" });
+    expect(db.list({ kinds: ["decision"] }).map((r) => r.text)).toEqual(["판단 실패: 판단 LLM 연결 실패", "컵 치우기"]);
   });
 
   it("가전: 처음 알린 상태는 적지 않고, 그 뒤 바뀐 값만 이름과 함께 적는다", () => {

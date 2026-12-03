@@ -1,7 +1,7 @@
 // World State 낱말 표: 하나뿐인 원본. 감지기 거름(src/observe/detector.ts), VLM 스키마·프롬프트(src/observe/scene.ts), World State 면(src/world/state/facts.ts),
 // 화면·관찰 텍스트 글(src/world/labels.ts), 가전 상태·사건(src/world/relations.ts), 계획 조건(src/world/conditions.ts), 문서(docs/world-vocabulary.md)가 여기서 나온다.
 // 손으로 맞춘 다른 목록을 두지 않는다. tests/world-vocab.test.ts가 어긋나면 실패한다. 이 파일은 다른 파일을 import하지 않는다(ui 타입 검사도 읽는다).
-// 글(label)은 화면과 PAM 관찰 텍스트에 그대로 나간다: npm run lint가 60자 아래, 화살표·괄호 없음을 본다. 보는 방법·계기 예는 src/world/vocab-doc.ts.
+// 글(label)은 화면과 판단 관찰 텍스트에 그대로 나간다: npm run lint가 60자 아래, 화살표·괄호 없음을 본다. 보는 방법·계기 예는 src/world/vocab-doc.ts.
 
 /** object: World State가 id·자리·사실을 쌓는 물건. fixture: 자리가 정해진 가전·설비, 보이는 상태만 방마다 하나. scene: 트윈 배치에 이미 있는 가구라 거른다. */
 export type Role = "person" | "object" | "fixture" | "scene";

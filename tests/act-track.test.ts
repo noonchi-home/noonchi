@@ -120,7 +120,7 @@ const world =(objects: WorldObject[], personAction?: string, at = 0): WorldView 
 });
 const pred = { observation: "o", reasoning: "r", task_index: 0 };
 const decision: DecisionRecord = {
-  id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: pred, action: "컵 치우기", memoryVersion: 1,
+  id: "fsm-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: pred, action: "컵 치우기", memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 };
 const ask = (id: string, seq: number): DecisionRecord => ({ ...decision, id, seq, action: "사용자에게 물어보기", prediction: { ...pred, task_index: 1 } });
@@ -149,7 +149,7 @@ function setup(over: Partial<TrackerFixture> & { w?: () => WorldView; check?: ()
   const approvals = over.approvals ?? store({ "task:컵 치우기": "approve" });
   const w = over.w ?? (() => world([cup("present")]));
   const planner = testPlanner(llm);
-  /** 실행 추적에 넘긴 판단(PAM 판단과 말 부탁·묻기 답으로 만든 판단, onSpeech). */
+  /** 실행 추적에 넘긴 판단(FSM 판단과 말 부탁·묻기 답으로 만든 판단, onSpeech). */
   const decided: DecisionRecord[] = [];
   const t = testTracker({
     onSpeech: (d) => decided.push(d),
@@ -197,7 +197,7 @@ describe("컵 치우기: 컵 안을 보지 않는다", () => {
     const s = clearSetup(world([{ ...c, facts: { contents: { value: "has_contents", at_ms: 0, since_ms: 0, certainty: "confirmed" } } }]));
     await s.decide(decision);
     expect(s.plans.current()!.steps.map((x) => x.label)).toEqual(["식탁으로 가기", STEP_LABEL.pickCup, STEP_LABEL.goSink, STEP_LABEL.placeCup]);
-    for (const n of [1, 2, 3]) expect(s.t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done")).toBe(true);
+    for (const n of [1, 2, 3]) expect(s.t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done")).toBe(true);
     expect(s.spoken()).toEqual(["식탁으로 이동해 주세요", "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"]);
     // 명령마다 단추는 「완료」 하나뿐이다(남은 음료 질문의 「치워 주세요 · 그대로 둬요」가 없다)
     expect(s.commands().map((m) => (m.choices ?? []).map((c) => c.id))).toEqual([["done"], ["done"], ["done"], ["done"]]);
@@ -388,19 +388,19 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     await decide(decision);
     // 1 이동: 폰 눈을 아직 모르면 거리 모름
     // 명령 대상(실제 폰 고리)은 식탁 → 컵 → 싱크대 → 싱크대
-    expect(phone).toEqual([{ type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", vision: "식탁까지 거리 모름", choices: DONE, target: TABLE, speak: true, kind: "go" }]);
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "running" });
+    expect(phone).toEqual([{ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요", vision: "식탁까지 거리 모름", choices: DONE, target: TABLE, speak: true, kind: "go" }]);
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "running" });
     expect(steps()).toEqual(["active", "pending", "pending", "pending"]);
     clock.t += 600;
     t.onEye([1, 2]);
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:1", vision: "식탁까지 6.1m", speak: false });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:1", vision: "식탁까지 6.1m", speak: false });
     clock.t += 600;
     t.onEye([6.2, 3]);
     t.tick();
     // 2 집기: 식탁 가까이(1.2m 안)라 다음 명령, 컵 자리는 World State
     expect(last()).toEqual({
-      type: "command", id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: DONE,
+      type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: DONE,
       target: { id: "cup_1", label: "컵", position: [2, 0.75, 1] }, speak: true, kind: "pick",
     });
     expect(steps()).toEqual(["done", "active", "pending", "pending"]);
@@ -408,45 +408,45 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     w = world([cup("present", "in_hand", clock.t)]);
     t.onWorld();
     // 3 이동: 컵이 손에 있음
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", text: "싱크대로 이동해 주세요", vision: "컵 · 손에 있음 · 싱크대까지 2.3m", target: SINK, speak: true, kind: "go" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", text: "싱크대로 이동해 주세요", vision: "컵 · 손에 있음 · 싱크대까지 2.3m", target: SINK, speak: true, kind: "go" });
     expect(steps()).toEqual(["done", "done", "active", "pending"]);
     // 싱크대에서 1.3m면 아직 안 넘긴다(비전 상태만 바뀐다)
     clock.t += 600;
     t.onEye([5, 2.3]);
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", vision: "컵 · 손에 있음 · 싱크대까지 1.3m", speak: false });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", vision: "컵 · 손에 있음 · 싱크대까지 1.3m", speak: false });
     expect(steps()).toEqual(["done", "done", "active", "pending"]);
     clock.t += 600;
     t.onEye([5.3, 1.5]);
     t.tick();
     // 4 내려놓기
-    expect(last()).toMatchObject({ step: "plan:pam-1:4", text: "컵을 놓아 주세요", vision: "컵 · 손에 있음", target: SINK, speak: true, kind: "place" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4", text: "컵을 놓아 주세요", vision: "컵 · 손에 있음", target: SINK, speak: true, kind: "place" });
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     // 컵이 아직 손에 있으면 안 넘긴다. 싱크대 면 위(트윈 위치)여도 손에 있으면 안 넘긴다
     clock.t += 600;
     t.onWorld();
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     clock.t += 600;
     w = world([{ ...cup("present", "in_hand", clock.t), surface: "sink_1", surface_label: "싱크대" }]);
     t.onWorld();
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     clock.t += 600;
     w = world([cup("present", "in_sink", clock.t)]);
     t.onWorld();
     // 싱크대 안이면 명령을 지우고 계획 완료
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(plans.current()).toMatchObject({ status: "done", steps: [{ status: "done" }, { status: "done" }, { status: "done" }, { status: "done" }] });
     expect(exec().map((l) => l.state)).toEqual(["decided", "planned", "running", "done"]);
-    expect(exec().every((l) => l.plan_id === "plan:pam-1")).toBe(true);
+    expect(exec().every((l) => l.plan_id === "plan:fsm-1")).toBe(true);
     expect(spoken()).toEqual(["식탁으로 이동해 주세요", "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"]);
     // 명령은 사람에게 하는 말이다(클로이드가 스스로 하는 말이 아니다). 답 단추는 「완료」 하나(나중에 없음)
     for (const text of Object.values(STEP_COMMAND)) expect(text).toMatch(/주세요$/);
     expect(commands().every((m) => JSON.stringify(m.choices) === JSON.stringify(DONE))).toBe(true);
-    expect(t.current()).toMatchObject({ planId: "plan:pam-1", state: "done" });
+    expect(t.current()).toMatchObject({ planId: "plan:fsm-1", state: "done" });
   });
 
   
@@ -454,20 +454,20 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     let w = world([cup("present")]);
     const { t, decide, clock, last, phone } = setup({ w: () => w });
     await decide(decision);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     clock.t += 600;
     w = world([cup("present", "in_sink", clock.t)]);
     t.onWorld();
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     t.tick();
-    expect(last()).toEqual({ type: "command", id: "done:plan:pam-1", step: "done:plan:pam-1:1", text: "컵을 다 치웠어요.", vision: null, choices: [], target: null, speak: true });
+    expect(last()).toEqual({ type: "command", id: "done:plan:fsm-1", step: "done:plan:fsm-1:1", text: "컵을 다 치웠어요.", vision: null, choices: [], target: null, speak: true });
     const sent = phone.length;
     clock.t += DONE_NOTICE_MS - 1;
     t.tick();
     expect(phone).toHaveLength(sent);
     clock.t += 1;
     t.tick();
-    expect(last()).toEqual({ type: "command_clear", id: "done:plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "done:plan:fsm-1" });
     // 그만으로 닫은 계획은 완료 문장이 없다
     const stop = setup();
     await stop.decide(decision);
@@ -480,35 +480,35 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     let w = world([cup("present")]);
     const { t, decide, last } = setup({ w: () => w });
     await decide(decision);
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:2" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2" });
     w = world([cup("present")], "holding_object", 10_000);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", text: "싱크대로 이동해 주세요" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", text: "싱크대로 이동해 주세요" });
   });
 
   it("놓기: 컵이 싱크볼 안이고 손에 없어도 사람이 그 컵을 들고 있다는 근거(person_holding)가 있으면 넘기지 않는다. 분석한 프레임에 사람이 안 보이면 넘긴다", async () => {
     let w = world([cup("present")]);
     const { t, decide, clock, last, plans } = setup({ w: () => w });
     await decide(decision);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     clock.t += 600;
     const onSink: WorldObject = { ...cup("present", "on_table", clock.t), surface: "sink_1", surface_label: "싱크대", surface_part: "basin" };
     const held = world([onSink], "holding_object", clock.t);
     w = { ...held, frame_ms: clock.t, person: { ...held.person, holding: ["cup_1"] } };
     t.onWorld();
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     // 든 것을 모를 때(관절로 이은 물건 없음)도 그 컵일 수 있어 넘기지 않는다
     w = { ...held, frame_ms: clock.t };
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     expect(plans.current()).toMatchObject({ status: "running" });
     clock.t += 600;
     w = { ...world([{ ...onSink, last_seen_ms: clock.t }]), frame_ms: clock.t };
     t.onWorld();
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(plans.current()).toMatchObject({ status: "done" });
   });
 
@@ -518,42 +518,42 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     let w = world([cup("present"), other]);
     const { t, decide, logs, plans, last, steps } = setup({ w: () => w });
     await decide(decision);
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     // 집기: 손에 든 컵이 cup_2로 보이고 식탁 자리 cup_1은 사라짐
     w = world([{ ...cup("gone"), last_seen_ms: 9_000 }, { ...cup("present", "in_hand", 10_000), id: "cup_2", first_seen_ms: 9_400 }, other]);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
     // 새 판단의 대상이 새 id(cup_2)여도 같은 행동: 1단계부터 다시 하지 않는다
-    await decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:pam-2", text: EXEC_TEXT.same });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "running" });
-    t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:4", vision: "컵 · 손에 있음" });
+    await decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:fsm-2", text: EXEC_TEXT.same });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "running" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4", vision: "컵 · 손에 있음" });
     t.tick();
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     // 내려놓기: 싱크대 안 컵이 또 새 id(cup_3)
     w = world([{ ...cup("gone"), last_seen_ms: 9_000 }, { ...cup("gone", "in_hand", 9_500), id: "cup_2", first_seen_ms: 9_400 }, { ...cup("present", "in_sink", 10_000), id: "cup_3", first_seen_ms: 9_800 }, other]);
     t.onWorld();
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "done" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "done" });
   });
 
   it("완료 단추와 말(완료·다 했어)은 지금 단계 하나만 넘긴다. 지난 단계·다른 계획·없는 답은 무시한다", async () => {
     const { t, heard, decide, spoken, steps, last } = setup();
     await decide(decision);
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:1", "done")).toBe(true);
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:1", "done")).toBe(false);
-    expect(t.onAnswer("plan:other", "plan:pam-1:2", "done")).toBe(false);
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:2", "later")).toBe(false);
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done")).toBe(true);
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done")).toBe(false);
+    expect(t.onAnswer("plan:other", "plan:fsm-1:2", "done")).toBe(false);
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:2", "later")).toBe(false);
     expect(steps()).toEqual(["done", "active", "pending", "pending"]);
     expect(heard("완료")).toMatchObject({ id: "done", reply: "" });
     expect(steps()).toEqual(["done", "done", "active", "pending"]);
     expect(heard("응 다 했어")).toMatchObject({ id: "done" });
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     expect(heard("불 꺼 줘")).toBeNull();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:4", "done")).toBe(true);
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:4", "done")).toBe(true);
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(spoken()).toEqual(["식탁으로 이동해 주세요", "컵을 들어 주세요", "싱크대로 이동해 주세요", "컵을 놓아 주세요"]);
     expect(heard("완료")).toBeNull();
   });
@@ -562,7 +562,7 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     let w = world([cup("present")]);
     const { t, decide, steps } = setup({ w: () => w });
     await decide(decision);
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     w = world([cup("present", "in_hand", 10_000)]);
     t.onEye([5, 1.5]);
     t.tick();
@@ -574,9 +574,9 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
   it("말로 「그만」이면 명령을 지우고 계획을 취소한다. 실행 기록은 실패(그만둠)", async () => {
     const { t, heard, decide, plans, exec, last } = setup();
     await decide(decision);
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     expect(heard("이제 그만")).toMatchObject({ id: "stop", reply: "" });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(plans.current()).toMatchObject({ status: "cancelled", steps: [{ status: "done" }, { status: "skipped" }, { status: "skipped" }, { status: "skipped" }] });
     expect(exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.stopped });
     expect(t.openCommand()).toBeNull();
@@ -593,11 +593,11 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     clock.t += 1;
     t.tick();
     expect(spoken()).toEqual(["식탁으로 이동해 주세요", "식탁으로 이동해 주세요"]);
-    expect(last()).toMatchObject({ step: "plan:pam-1:1", speak: true });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:1", speak: true });
     clock.t += 30_000;
     t.tick();
     expect(spoken()).toHaveLength(3);
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     for (let i = 0; i < 4; i++) {
       clock.t += 30_000;
       t.tick();
@@ -607,7 +607,7 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     clock.t += 1;
     t.tick();
     expect(exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.timeout });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(plans.current()).toMatchObject({ status: "failed", steps: [{ status: "done" }, { status: "failed" }, { status: "skipped" }, { status: "skipped" }] });
   });
 
@@ -636,25 +636,25 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
 
   it("물어보기는 같은 자리에 질문과 답 단추를 띄우고, 답(단추·말)을 받으면 명령을 지우고 완료. 「완료」 단추는 없다", async () => {
     const a = setup();
-    await a.decide(ask("pam-1", 1));
+    await a.decide(ask("fsm-1", 1));
     expect(a.phone).toEqual([{
-      type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "컵을 치울까요?", vision: null,
+      type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "컵을 치울까요?", vision: null,
       choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], target: null, speak: true, grade: "question",
     }]);
     expect(a.steps()).toEqual(["active"]);
-    expect(a.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done")).toBe(false);
+    expect(a.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done")).toBe(false);
     expect(a.heard("완료")).toBeNull();
     expect(a.heard("그냥 그대로 둬")).toMatchObject({ id: "keep", reply: "알겠어요. 그대로 둘게요" });
     expect(a.exec().at(-1)).toMatchObject({ state: "done", text: "완료: 그대로 둬요" });
-    expect(a.last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(a.last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(a.plans.current()).toMatchObject({ status: "done", steps: [{ status: "done" }] });
     const b = setup();
-    await b.decide(ask("pam-1", 1));
-    expect(b.t.onAnswer("plan:pam-1", "plan:pam-1:1", "clear")).toBe(true);
+    await b.decide(ask("fsm-1", 1));
+    expect(b.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "clear")).toBe(true);
     // 「치워 주세요」는 묻기 계획을 닫고 컵 치우기를 말 부탁 길로 시작한다(아래 「말 부탁 → 계획 모드」)
-    expect(b.exec()).toContainEqual(expect.objectContaining({ plan_id: "plan:pam-1", state: "done", text: "완료: 치워 주세요" }));
+    expect(b.exec()).toContainEqual(expect.objectContaining({ plan_id: "plan:fsm-1", state: "done", text: "완료: 치워 주세요" }));
     const c = setup();
-    await c.decide(ask("pam-1", 1));
+    await c.decide(ask("fsm-1", 1));
     c.clock.t += 120_001;
     c.t.tick();
     expect(c.exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.noAnswer });
@@ -663,10 +663,10 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
   it("다른 행동을 고른 새 판단은 진행 중 계획을 바꾸고, 실제 폰의 앞 명령을 지운 뒤 새 명령을 보낸다", async () => {
     const { t, decide, phone, plans, exec } = setup();
     await decide(decision);
-    await decide(ask("pam-2", 2));
-    expect(exec().find((l) => l.plan_id === "plan:pam-1" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.superseded });
-    expect(phone.map((m) => [m.type, m.id])).toEqual([["command", "plan:pam-1"], ["command_clear", "plan:pam-1"], ["command", "plan:pam-2"]]);
-    expect(plans.current()).toMatchObject({ id: "plan:pam-2", supersedes: "plan:pam-1", status: "running" });
+    await decide(ask("fsm-2", 2));
+    expect(exec().find((l) => l.plan_id === "plan:fsm-1" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.superseded });
+    expect(phone.map((m) => [m.type, m.id])).toEqual([["command", "plan:fsm-1"], ["command_clear", "plan:fsm-1"], ["command", "plan:fsm-2"]]);
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-2", supersedes: "plan:fsm-1", status: "running" });
   });
 });
 
@@ -695,7 +695,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     const pre = fillSetup({ w, precheck: (d) => checkDecision({ decision: d, tasks: [WATER], world: w() }) });
     await pre.decide(water);
     expect(pre.commands()).toEqual([]);
-    expect(pre.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.contents_mismatch });
+    expect(pre.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.contents_mismatch });
     const run = fillSetup({ w, check: () => checkPlan({ decision: water, tasks: [WATER], plan: run.plans.current()!, world: w(), nowMs: run.clock.t, staleMs: 600_000, mode: "test" }) });
     await run.decide(water);
     expect(run.commands()).toEqual([]);
@@ -703,7 +703,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     run.t.onWorld();
     for (let i = 0; i < 20; i++) { run.clock.t += 250; run.t.tick(); }
     expect(run.commands()).toEqual([]);
-    expect(run.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.contents_mismatch });
+    expect(run.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.contents_mismatch });
   });
 
   // 채우기 계획의 첫 act 대상(냉장고·병)으로 보호를 검사해 쓰는 중인 컵을 지나쳐 첫 명령이 나갔다
@@ -715,54 +715,54 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     const s = fillSetup({ w });
     await s.decide(water);
     expect(s.commands()).toEqual([]);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "planned", text: EXEC_TEXT.inUse });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "planned", text: EXEC_TEXT.inUse });
   });
 
   it("물 채워 주기는 네 명령을 차례로 보내고 kind는 go·pick·go·do다. 병 집기는 병이 손에 있음일 때, 따르기는 컵이 내용물 있음일 때만 넘어간다. 답 단추는 「완료」 하나다", async () => {
     let w = world([tableCup(["empty", 9_000])]);
     const { t, decide, clock, plans, exec, commands, spoken, last, steps } = fillSetup({ w: () => w });
     await decide(water);
-    expect(last()).toEqual({ type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "냉장고로 이동해 주세요", vision: "냉장고까지 거리 모름", choices: DONE, target: FRIDGE, speak: true, kind: "go" });
+    expect(last()).toEqual({ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "냉장고로 이동해 주세요", vision: "냉장고까지 거리 모름", choices: DONE, target: FRIDGE, speak: true, kind: "go" });
     expect(plans.current()).toMatchObject({ goal: WATER, status: "running" });
     clock.t += 600;
     t.onEye([7.2, 1]);
     t.tick();
     // 2 병 집기: 병은 냉장고 안이라 안 보인다. 대상(고리)은 냉장고, 비전 상태 줄은 없다
-    expect(last()).toEqual({ type: "command", id: "plan:pam-1", step: "plan:pam-1:2", text: "물병을 꺼내 주세요", vision: null, choices: DONE, target: FRIDGE, speak: true, kind: "pick" });
+    expect(last()).toEqual({ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "물병을 꺼내 주세요", vision: null, choices: DONE, target: FRIDGE, speak: true, kind: "pick" });
     // 사람이 무엇인가 들고 있어도(든 것을 모름) 병이 손에 있다고 보이지 않으면 넘기지 않는다
     clock.t += 600;
     w = world([tableCup(["empty", 9_000])], "holding_object", clock.t);
     t.onWorld();
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:2" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2" });
     // 병이 보여도 냉장고 안이면 넘기지 않는다
     clock.t += 600;
     w = world([tableCup(["empty", 9_000]), bottle("in_fridge", clock.t)]);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:2" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2" });
     clock.t += 600;
     w = world([tableCup(["empty", 9_000]), bottle("in_hand", clock.t)], "holding_object", clock.t);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", text: "식탁으로 이동해 주세요", vision: "식탁까지 2.0m", target: TABLE, speak: true, kind: "go" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", text: "식탁으로 이동해 주세요", vision: "식탁까지 2.0m", target: TABLE, speak: true, kind: "go" });
     expect(steps()).toEqual(["done", "done", "active", "pending"]);
     clock.t += 600;
     t.onEye([6.5, 3]);
     t.tick();
     // 4 따르기: 대상은 그 컵, 비전 상태 줄은 컵 안의 지금 값
     expect(last()).toEqual({
-      type: "command", id: "plan:pam-1", step: "plan:pam-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음", choices: DONE,
+      type: "command", id: "plan:fsm-1", step: "plan:fsm-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음", choices: DONE,
       target: { id: "cup_1", label: "컵", position: [2, 0.75, 1] }, speak: true, kind: "do",
     });
     clock.t += 600;
     t.onWorld();
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     // 따른 뒤: 컵이 내용물 있음이면 「완료」 없이 끝난다
     clock.t += 600;
     w = world([tableCup(["has_contents", clock.t], clock.t), bottle("on_table", clock.t)]);
     t.onWorld();
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     expect(plans.current()).toMatchObject({ status: "done" });
     expect(exec().map((l) => l.state)).toEqual(["decided", "planned", "running", "done"]);
     expect(spoken()).toEqual(["냉장고로 이동해 주세요", "물병을 꺼내 주세요", "식탁으로 이동해 주세요", "컵에 물을 따라 주세요"]);
@@ -776,22 +776,22 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     let w = world([tableCup(["has_contents", 9_000])]);
     const { t, decide, clock, plans, last } = fillSetup({ w: () => w });
     await decide(water);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:4", vision: "컵 · 내용물 있음", kind: "do" });
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4", vision: "컵 · 내용물 있음", kind: "do" });
     clock.t += 600;
     t.onWorld();
     t.tick();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     clock.t += 600;
     w = world([tableCup(["empty", clock.t], clock.t)]);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4", vision: "컵 · 비어 있음", speak: false });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4", vision: "컵 · 비어 있음", speak: false });
     // 컵 안을 모르면 그 컵 자리를 쓴다
     clock.t += 600;
     w = world([tableCup(undefined, clock.t)]);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:4", vision: "컵 · 식탁 위", speak: false });
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:4", "done")).toBe(true);
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4", vision: "컵 · 식탁 위", speak: false });
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:4", "done")).toBe(true);
     expect(plans.current()).toMatchObject({ status: "done" });
   });
 
@@ -799,7 +799,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     const stalls: Stall[] = [];
     const { t, decide, clock } = fillSetup({ w: () => world([tableCup(["empty", 9_000])]), stalled: (s) => { stalls.push(s); return true; } });
     await decide(water);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     clock.t += 7_999;
     t.tick();
     expect(stalls).toEqual([]);
@@ -807,7 +807,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     t.tick();
     expect(stalls).toHaveLength(1);
     expect(stalls[0]).toMatchObject({
-      planId: "plan:pam-1", stepId: "plan:pam-1:4", kind: "do", command: "컵에 물을 따라 주세요", until: { object: "cup_1", follow: true, facts: { contents: "has_contents" } },
+      planId: "plan:fsm-1", stepId: "plan:fsm-1:4", kind: "do", command: "컵에 물을 따라 주세요", until: { object: "cup_1", follow: true, facts: { contents: "has_contents" } },
       stuckMs: 8000, looks: 0, spots: [{ id: "cup_1", label: "컵", position: [2, 0.75, 1] }],
     });
   });
@@ -824,13 +824,13 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     llm.scripts[WATER] = () => [planCalls([steps[0]!, { ...steps[1]!, target: "bottle_1", until: { object: "bottle_1", follow: true, facts: { place: "in_hand" } } }, steps[2]!, steps[3]!,
       { kind: "place", act: "놓기", target: "table_1", object: "bottle_1", timeout_s: 120 }])];
     await s.decide(water);
-    for (const n of [1, 2, 3, 4, 5]) expect(s.t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done"), String(n)).toBe(true);
+    for (const n of [1, 2, 3, 4, 5]) expect(s.t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done"), String(n)).toBe(true);
     expect(s.plans.current()).toMatchObject({ status: "done" });
     expect([...s.t.placed().keys()]).toEqual([]);
     // 다음 채워 주기: 같은 병을 집는 계획이 「이미 치운 물건」으로 버려지지 않는다
     s.clock.t += 20_000;
     w = seen(s.clock.t);
-    const draft = new PlanDraft(planContext({ decision: { ...water, id: "pam-2", seq: 2 }, world: w, floor: plans.floor(), placed: new Map(s.t.placed()) }));
+    const draft = new PlanDraft(planContext({ decision: { ...water, id: "fsm-2", seq: 2 }, world: w, floor: plans.floor(), placed: new Map(s.t.placed()) }));
     expect(draft.add({ step: 1, ...steps[1]!, target: "bottle_1", until: { object: "bottle_1", follow: true, facts: { place: "in_hand" } } })).toMatchObject({ ok: true });
   });
 
@@ -840,8 +840,8 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     llm.scripts[WATER] = () => [planCalls(fillSteps({ fridge: "fridge_1", table: "table_1", cup: "cup_1", drink: "물" }).map((st, i) => (i === 3 ? { ...st, target: "table_1", until: undefined } : st)))];
     await s.decide(water);
     s.t.onEye([6.5, 3]);
-    for (const n of [1, 2, 3]) s.t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
-    expect(s.last()).toMatchObject({ step: "plan:pam-1:4", vision: "식탁까지 0.5m", target: TABLE, kind: "do" });
+    for (const n of [1, 2, 3]) s.t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
+    expect(s.last()).toMatchObject({ step: "plan:fsm-1:4", vision: "식탁까지 0.5m", target: TABLE, kind: "do" });
   });
 
   it("따르기 단계(끝 조건이 그 컵 내용물)가 되면 그 컵의 창을 열고, 단계가 끝나거나 계획이 닫히면 닫는다", async () => {
@@ -849,12 +849,12 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     let w = world([tableCup(["empty", 9_000])]);
     const s = fillSetup({ w: () => w, contentsAction: (id, on) => calls.push([id, on]) });
     await s.decide(water);
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     w = world([tableCup(["empty", 9_000]), bottle("in_hand", s.clock.t)], "holding_object", s.clock.t);
     s.t.onWorld();
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
     expect(calls).toEqual([["cup_1", true]]);
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:4", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:4", "done");
     expect(calls).toEqual([["cup_1", true], ["cup_1", false]]);
   });
 
@@ -863,10 +863,10 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
     let w = world([tableCup(["empty", 9_000])]);
     const s = fillSetup({ w: () => w, contentsAction: (id, on) => calls.push([id, on]) });
     await s.decide(water);
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     w = world([tableCup(["empty", 9_000]), bottle("in_hand", s.clock.t)], "holding_object", s.clock.t);
     s.t.onWorld();
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
     s.clock.t += 1_000;
     // 옛 컵은 사라지고 그 뒤 같은 종류 새 컵(cup_2)이 보인다: 실행 추적이 그 컵으로 잇는다
     w = world([{ ...tableCup(["empty", 9_000]), status: "gone" }, { ...tableCup(["empty", s.clock.t], s.clock.t), id: "cup_2", first_seen_ms: s.clock.t }]);
@@ -922,7 +922,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
       await s.decide(fillDecision);
       s.clock.t += 3_500; s.t.tick(); // recheckMs(3초)가 지나도 닫히지 않는다
       expect(s.exec().map((e) => e.state)).not.toContain("failed");
-      expect(s.looks).toEqual([expect.objectContaining({ planId: "plan:pam-1", objectId: "cup_1" })]);
+      expect(s.looks).toEqual([expect.objectContaining({ planId: "plan:fsm-1", objectId: "cup_1" })]);
       expect(s.commands()).toEqual([]);
       s.looks[0]!.done();
       s.set(confirmed("empty"));
@@ -1017,17 +1017,17 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
       it("불투명 컵: 「컵 가까이 가 주세요」(go, near_m 0.5, 단추 없음) → 0.5m 안이면 「컵 안이 보이게 위에서 비춰 주세요」(do, view above) → 위에서 본 사진이 모이면 명령을 거두고 위에서 보기 → 확인되면 첫 명령", async () => {
         const s = await peeking();
         expect(s.last()).toEqual({
-          type: "command", id: "plan:pam-1", step: "plan:pam-1:peek:cup_1:3:go:1", text: PEEK_TEXT.go("컵"), vision: "컵까지 1.0m", choices: [],
+          type: "command", id: "plan:fsm-1", step: "plan:fsm-1:peek:cup_1:3:go:1", text: PEEK_TEXT.go("컵"), vision: "컵까지 1.0m", choices: [],
           target: { id: "cup_1", label: "컵", position: [2, 0.75, 1] }, speak: true, kind: "go", near_m: PEEK.nearM,
         });
         s.eye([2.6, 1]);
         s.run(1000);
-        expect(s.last()).toMatchObject({ step: "plan:pam-1:peek:cup_1:3:go:1" });
+        expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:go:1" });
         s.eye([2.4, 1]);
         s.tick();
         const aboveAt = s.clock.t;
         expect(s.last()).toEqual({
-          type: "command", id: "plan:pam-1", step: "plan:pam-1:peek:cup_1:3:above:2", text: PEEK_TEXT.above("컵"), vision: "컵 · 안이 안 보임", choices: [],
+          type: "command", id: "plan:fsm-1", step: "plan:fsm-1:peek:cup_1:3:above:2", text: PEEK_TEXT.above("컵"), vision: "컵 · 안이 안 보임", choices: [],
           target: { id: "cup_1", label: "컵", position: [2, 0.75, 1] }, speak: true, kind: "do", view: "above",
         });
         expect(s.guards).toEqual([["cup_1", true]]);
@@ -1035,8 +1035,8 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         expect(s.looks).toEqual([]);
         s.ready(true);
         s.tick();
-        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
-        expect(s.looks).toEqual([expect.objectContaining({ planId: "plan:pam-1", objectId: "cup_1", top: { sinceMs: aboveAt } })]);
+        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+        expect(s.looks).toEqual([expect.objectContaining({ planId: "plan:fsm-1", objectId: "cup_1", top: { sinceMs: aboveAt } })]);
         s.looks[0]!.done();
         s.set(confirmed("empty"));
         s.tick();
@@ -1062,24 +1062,24 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         expect(s.guards.at(-1)).toEqual(["cup_1", false]);
         expect(s.commands().some((c) => c.text.endsWith("?"))).toBe(false);
         const n = s.commands().length;
-        await s.decide({ ...fillDecision, id: "pam-2", seq: 2 });
+        await s.decide({ ...fillDecision, id: "fsm-2", seq: 2 });
         s.run(8000);
         expect(s.commands().slice(n).filter(isPeek)).toEqual([]);
-        expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.unknown_contents });
+        expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.unknown_contents });
       });
 
       it("폰 대화가 시작되면 떠 있는 명령을 거두고(보기 지킴도 풂), 끝나면 새 번호로 다시 보낸다. 승인 대기 중에는 보내지 않는다", async () => {
         const s = await peeking({ eye: [2.3, 1] });
-        expect(s.last()).toMatchObject({ step: "plan:pam-1:peek:cup_1:3:above:1" });
+        expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:above:1" });
         s.talk(true);
         s.tick();
-        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
         expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
         s.run(2000);
-        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
         s.talk(false);
         s.tick();
-        expect(s.last()).toMatchObject({ step: "plan:pam-1:peek:cup_1:3:above:2", speak: true });
+        expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:above:2", speak: true });
         const w = await peeking({ over: { approvalsWaiting: () => true } });
         w.run(2000);
         expect(w.commands().filter(isPeek)).toEqual([]);
@@ -1099,7 +1099,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         s.move([1.8, 0.75, 1]);
         s.tick();
         expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
-        expect(s.last()).toMatchObject({ text: PEEK_TEXT.go("컵"), kind: "go", step: "plan:pam-1:peek:cup_1:3:go:2", target: { position: [1.8, 0.75, 1] } });
+        expect(s.last()).toMatchObject({ text: PEEK_TEXT.go("컵"), kind: "go", step: "plan:fsm-1:peek:cup_1:3:go:2", target: { position: [1.8, 0.75, 1] } });
         expect(s.phone.filter((m) => m.type === "command_clear")).toHaveLength(1);
       });
 
@@ -1171,7 +1171,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         s.extra({ carried: true });
         s.set({ ...OPAQUE(), place: { value: "in_hand", at_ms: s.clock.t, since_ms: s.clock.t, certainty: "confirmed" } });
         s.tick();
-        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
         expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
         s.run(CONTENTS_HOLD.holdMs + 1000);
         expect(s.exec().at(-1)).toMatchObject({ state: "failed", text: CHECK_TEXT.in_hand });
@@ -1204,17 +1204,17 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
 
       it("위치 맞춤을 다시 시작하면(추정 눈) 명령을 거두고, 다시 맞추면 새 번호로 보낸다. 맞춘 눈이 2초 넘게 안 오면 거둔다", async () => {
         const s = await peeking({ eye: [2.3, 1] });
-        expect(s.last()).toMatchObject({ step: "plan:pam-1:peek:cup_1:3:above:1" });
+        expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:above:1" });
         s.eyeOn(false);
         s.t.onEye([2.3, 1], true);
         s.tick();
-        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
         s.eyeOn(true);
         s.tick();
-        expect(s.last()).toMatchObject({ step: "plan:pam-1:peek:cup_1:3:above:2" });
+        expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:above:2" });
         s.eyeOn(false);
         s.run(2500);
-        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+        expect(s.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
       });
 
       it("실행 추적을 멈추면 보류를 풀어 보기 지킴과 부탁 신호를 끝낸다", async () => {
@@ -1255,19 +1255,19 @@ describe("실행 추적: 실제 폰 질문은 모두 말로 답할 수 있다(�
   it("처음 하는 일 승인 질문: 말 「승인」은 그 질문의 답이고, 다른 명령에 온 「승인」은 늦은 답이다", async () => {
     const s = setup({ approvals: store() });
     await s.decide(decision);
-    expect(s.last()).toMatchObject({ text: APPROVAL_TEXT.ask("컵 치우기"), step: "plan:pam-1:approve" });
+    expect(s.last()).toMatchObject({ text: APPROVAL_TEXT.ask("컵 치우기"), step: "plan:fsm-1:approve" });
     expect(s.t.machineFacts()).toMatchObject({ asking: true, step: null });
     const at = heardAtOf(s.phone);
-    expect(s.t.onHeard("승인", { kind: "command", id: "plan:pam-1", step: "plan:pam-1:1", pending: [] })).toEqual({ kind: "stale" });
+    expect(s.t.onHeard("승인", { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", pending: [] })).toEqual({ kind: "stale" });
     expect(s.t.onHeard("응 승인", at)).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "approve" }) });
     expect(s.spoken().at(-1)).toBe("식탁으로 이동해 주세요");
   });
 
   it("물어보기 단계: 말 「그대로 둬요」가 그 질문의 답이고 계획을 끝낸다. 다른 명령에 온 답은 늦은 답이다", async () => {
     const s = setup();
-    await s.decide(ask("pam-1", 1));
+    await s.decide(ask("fsm-1", 1));
     const at = heardAtOf(s.phone);
-    expect(s.t.onHeard("그대로 둬요", { kind: "command", id: "plan:pam-0", step: "plan:pam-0:1", pending: [] })).toEqual({ kind: "stale" });
+    expect(s.t.onHeard("그대로 둬요", { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:1", pending: [] })).toEqual({ kind: "stale" });
     expect(s.t.onHeard("그대로 둬요", at)).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "keep" }) });
     expect(s.plans.current()).toMatchObject({ status: "done" });
   });
@@ -1279,9 +1279,9 @@ describe("실행 추적: 실제 폰 질문은 모두 말로 답할 수 있다(�
       const s = setup();
       await s.decide(decision);
       s.clock.t += 10_001; s.t.tick();
-      expect(s.last()).toMatchObject({ step: "plan:pam-1:1:again" });
+      expect(s.last()).toMatchObject({ step: "plan:fsm-1:1:again" });
       expect(s.t.onHeard("계속", heardAtOf(s.phone))).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "continue" }) });
-      expect(s.last()).toMatchObject({ step: "plan:pam-1:1", text: "식탁으로 이동해 주세요" });
+      expect(s.last()).toMatchObject({ step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요" });
     } finally {
       llm.scripts["컵 치우기"] = before!;
     }
@@ -1289,7 +1289,7 @@ describe("실행 추적: 실제 폰 질문은 모두 말로 답할 수 있다(�
 });
 
 describe("실행 추적: 말 답은 말할 때 떠 있던 명령에만(at)", () => {
-  const P = "plan:pam-1";
+  const P = "plan:fsm-1";
   it("A 명령이 떠 있을 때 말하기 시작해 B 명령으로 바뀐 뒤 「완료」가 도착하면(at = A) B 단계가 넘어가지 않고 버린다. at이 지금 명령이면 받는다", async () => {
     const s = setup();
     await s.decide(decision);
@@ -1324,7 +1324,7 @@ describe("실행 추적: 말 답은 말할 때 떠 있던 명령에만(at)", () 
     const s = setup({ approvals: store() });
     await s.decide(decision);
     expect(s.last()).toMatchObject({ step: `${P}:approve` });
-    expect(s.t.onHeard("승인", { kind: "command", id: "plan:pam-0", step: "plan:pam-0:2", pending: [] })).toEqual({ kind: "stale" });
+    expect(s.t.onHeard("승인", { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:2", pending: [] })).toEqual({ kind: "stale" });
     expect(s.approvals.memory()).toEqual({ always: {} });
     expect(s.last()).toMatchObject({ step: `${P}:approve` });
     expect(s.t.onHeard("승인", heardAtOf(s.phone))).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "approve" }) });
@@ -1333,7 +1333,7 @@ describe("실행 추적: 말 답은 말할 때 떠 있던 명령에만(at)", () 
 });
 
 describe("실행 추적: 판본이 맞는 폰이 없을 때(phoneReady)", () => {
-  const P = "plan:pam-1";
+  const P = "plan:fsm-1";
   it("판본이 맞는 폰이 없으면 사람 단계 계획(컵 치우기)은 시작하지 않고 실행 기록에 한 번 남긴다. 맞는 폰이 붙으면 시작한다", async () => {
     let ready = false;
     const s = setup({ phoneReady: () => ready });
@@ -1419,28 +1419,28 @@ describe("실행 추적: 한 번에 한 계획, 실행 전 검사", () => {
     expect(logs.at(-1)).toMatchObject({ type: "execution", state: "failed", text: "사람이 그 물건을 쓰는 중이라 실행하지 않아요" });
     expect(plans.current()?.status).toBe("failed");
     expect(phone).toEqual([]);
-    await decide({ ...decision, id: "pam-2", seq: 2, action: null, prediction: { ...pred, task_index: -1 } });
-    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:pam-2", state: "decided", text: EXEC_TEXT.wait });
-    await decide({ ...decision, id: "pam-3", seq: 3, status: "failed", action: null, prediction: null, error: "e" });
-    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:pam-3", state: "decided", text: EXEC_TEXT.decisionFailed });
+    await decide({ ...decision, id: "fsm-2", seq: 2, action: null, prediction: { ...pred, task_index: -1 } });
+    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:fsm-2", state: "decided", text: EXEC_TEXT.wait });
+    await decide({ ...decision, id: "fsm-3", seq: 3, status: "failed", action: null, prediction: null, error: "e" });
+    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:fsm-3", state: "decided", text: EXEC_TEXT.decisionFailed });
   });
 
   it("periodic처럼 같은 판단이 연달아 와도 명령은 한 번이고 그 계획이 끝까지 간다", async () => {
     const { t, decide, logs, spoken } = setup();
-    for (let s = 1; s <= 4; s++) await decide({ ...decision, id: `pam-${s}`, seq: s });
+    for (let s = 1; s <= 4; s++) await decide({ ...decision, id: `fsm-${s}`, seq: s });
     expect(spoken()).toEqual(["식탁으로 이동해 주세요"]);
-    expect(t.current()!.planId).toBe("plan:pam-1");
-    expect(logs.filter((l) => l.type === "execution" && l.text === EXEC_TEXT.same).map((l) => l.type === "execution" && l.plan_id)).toEqual(["plan:pam-2", "plan:pam-3", "plan:pam-4"]);
-    for (let s = 1; s <= 4; s++) t.onAnswer("plan:pam-1", `plan:pam-1:${s}`, "done");
-    expect(t.current()).toMatchObject({ planId: "plan:pam-1", state: "done" });
+    expect(t.current()!.planId).toBe("plan:fsm-1");
+    expect(logs.filter((l) => l.type === "execution" && l.text === EXEC_TEXT.same).map((l) => l.type === "execution" && l.plan_id)).toEqual(["plan:fsm-2", "plan:fsm-3", "plan:fsm-4"]);
+    for (let s = 1; s <= 4; s++) t.onAnswer("plan:fsm-1", `plan:fsm-1:${s}`, "done");
+    expect(t.current()).toMatchObject({ planId: "plan:fsm-1", state: "done" });
   });
 
   it("지금 계획보다 먼저 보낸 판단의 답이 늦게 오면 버린다", async () => {
     const { t, decide, logs, spoken } = setup();
-    await decide(ask("pam-5", 5));
-    await decide({ ...decision, id: "pam-4", seq: 4 });
-    expect(t.current()).toMatchObject({ planId: "plan:pam-5", state: "running" });
-    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:pam-4", text: EXEC_TEXT.late });
+    await decide(ask("fsm-5", 5));
+    await decide({ ...decision, id: "fsm-4", seq: 4 });
+    expect(t.current()).toMatchObject({ planId: "plan:fsm-5", state: "running" });
+    expect(logs.at(-1)).toMatchObject({ type: "execution", plan_id: "plan:fsm-4", text: EXEC_TEXT.late });
     expect(spoken()).toEqual(["컵을 치울까요?"]);
   });
 
@@ -1448,11 +1448,11 @@ describe("실행 추적: 한 번에 한 계획, 실행 전 검사", () => {
     const { t, heard, decide, logs, phone, clock } = setup();
     expect(t.openCommand()).toBeNull();
     await decide(decision);
-    expect(t.openCommand()).toEqual({ planId: "plan:pam-1", stepId: "plan:pam-1:1", kind: "command", text: "식탁으로 이동해 주세요", choices: [expect.objectContaining({ id: "done", label: "완료" })] });
+    expect(t.openCommand()).toEqual({ planId: "plan:fsm-1", stepId: "plan:fsm-1:1", kind: "command", text: "식탁으로 이동해 주세요", choices: [expect.objectContaining({ id: "done", label: "완료" })] });
     t.stop();
     const n = logs.length;
     const m = phone.length;
-    await decide({ ...decision, id: "pam-2", seq: 2, action: "사용자에게 물어보기" });
+    await decide({ ...decision, id: "fsm-2", seq: 2, action: "사용자에게 물어보기" });
     clock.t += 60_000;
     t.tick();
     expect(heard("완료")).toBeNull();
@@ -1497,7 +1497,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
   /** 식탁 가기를 「완료」로 넘겨 집기 단계(시작 10초)로. */
   async function toPick(s: ReturnType<typeof stallSetup>) {
     await s.decide(decision);
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     expect(s.steps()).toEqual(["done", "active", "pending", "pending"]);
   }
 
@@ -1512,7 +1512,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
     s.t.tick();
     expect(s.stalls).toHaveLength(1);
     expect(s.stalls[0]).toMatchObject({
-      planId: "plan:pam-1", stepId: "plan:pam-1:2", kind: "pick", label: STEP_LABEL.pickCup, command: STEP_COMMAND.pickCup, until: PICK_UNTIL,
+      planId: "plan:fsm-1", stepId: "plan:fsm-1:2", kind: "pick", label: STEP_LABEL.pickCup, command: STEP_COMMAND.pickCup, until: PICK_UNTIL,
       stuckMs: 8000, looks: 0, spots: [{ id: "cup_1", label: "컵", position: [2, 0.75, 1] }],
     });
     expect(s.stalls[0]!.gen).toEqual(expect.any(Number));
@@ -1524,7 +1524,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
       s.clock.t = 10_000 + since;
       s.t.tick();
     }
-    expect(s.stalls.map((x) => [x.stepId, x.stuckMs, x.looks])).toEqual([["plan:pam-1:2", 8000, 0], ["plan:pam-1:2", 16_000, 1], ["plan:pam-1:2", 24_000, 2]]);
+    expect(s.stalls.map((x) => [x.stepId, x.stuckMs, x.looks])).toEqual([["plan:fsm-1:2", 8000, 0], ["plan:fsm-1:2", 16_000, 1], ["plan:fsm-1:2", 24_000, 2]]);
     expect(s.t.current()).toMatchObject({ state: "running" });
     expect(s.stalls.some((x) => x.signal.aborted)).toBe(false);
   });
@@ -1542,7 +1542,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
     await go.decide(decision);
     await quiet(go, "이동");
     const q = stallSetup();
-    await q.decide(ask("pam-1", 1));
+    await q.decide(ask("fsm-1", 1));
     await quiet(q, "물어보기");
     const never = () => new Promise<never>(() => {});
     const kinds: [string, (st: AgentStep) => AgentStep, Parameters<typeof setup>[0]?][] = [
@@ -1600,17 +1600,17 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
     s.stalls.at(-1)!.settle(false);
     s.clock.t += 8000;
     s.t.tick();
-    expect(s.stalls.at(-1)).toMatchObject({ stepId: "plan:pam-1:2", looks: 1 });
+    expect(s.stalls.at(-1)).toMatchObject({ stepId: "plan:fsm-1:2", looks: 1 });
     const old = s.stalls.at(-1)!;   // 정하지 않은 부름은 센다
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:2", "done");
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:2", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
     s.clock.t += 8000;
     s.t.tick();
-    expect(s.stalls.at(-1)).toMatchObject({ stepId: "plan:pam-1:4", looks: 0 });
+    expect(s.stalls.at(-1)).toMatchObject({ stepId: "plan:fsm-1:4", looks: 0 });
     old.settle(false);
     s.clock.t += 8000;
     s.t.tick();
-    expect(s.stalls.at(-1)).toMatchObject({ stepId: "plan:pam-1:4", looks: 1 });
+    expect(s.stalls.at(-1)).toMatchObject({ stepId: "plan:fsm-1:4", looks: 1 });
   });
 
   it("다음 단계로 가면 셈과 기준 시각을 다시 잡는다. 놓기 단계는 컵과 싱크대를 보고, 끝난 단계 알림의 신호는 끊긴다", async () => {
@@ -1622,10 +1622,10 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
     }
     expect(s.stalls).toHaveLength(3);
     s.clock.t += 1000;
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:2", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:2", "done");
     expect(s.stalls.every((x) => x.signal.aborted)).toBe(true);
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
-    expect(s.last()).toMatchObject({ step: "plan:pam-1:4" });
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
+    expect(s.last()).toMatchObject({ step: "plan:fsm-1:4" });
     s.clock.t += 7_999;
     s.t.tick();
     expect(s.stalls).toHaveLength(3);
@@ -1634,7 +1634,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
     expect(s.stalls).toHaveLength(4);
     const place = s.stalls[3]!;
     expect(place).toMatchObject({
-      planId: "plan:pam-1", stepId: "plan:pam-1:4", kind: "place", label: STEP_LABEL.placeCup, command: STEP_COMMAND.placeCup,
+      planId: "plan:fsm-1", stepId: "plan:fsm-1:4", kind: "place", label: STEP_LABEL.placeCup, command: STEP_COMMAND.placeCup,
       until: PLACE_UNTIL, stuckMs: 8000, looks: 0,
       spots: [{ id: "cup_1", label: "컵", position: [2, 0.75, 1] }, SINK],
     });
@@ -1647,9 +1647,9 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
       ["시간 초과", (s) => { s.clock.t += 120_001; s.t.tick(); }],
       ["그만", (s) => { s.heard("그만"); }],
       // 손대는 단계(집기)라 다른 행동 판단은 말로 한 부탁일 때만 계획을 바꾼다
-      ["새 계획", (s) => s.decide({ ...ask("pam-2", 2), textSent: "사람이 말함: 「어떻게 할지 물어봐 줘」" })],
+      ["새 계획", (s) => s.decide({ ...ask("fsm-2", 2), textSent: "사람이 말함: 「어떻게 할지 물어봐 줘」" })],
       ["멈춤", (s) => { s.t.stop(); }],
-      ["계획 완료", (s) => { s.t.onAnswer("plan:pam-1", "plan:pam-1:2", "done"); s.t.onAnswer("plan:pam-1", "plan:pam-1:3", "done"); s.clock.t += 8000; s.t.tick(); s.t.onAnswer("plan:pam-1", "plan:pam-1:4", "done"); }],
+      ["계획 완료", (s) => { s.t.onAnswer("plan:fsm-1", "plan:fsm-1:2", "done"); s.t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done"); s.clock.t += 8000; s.t.tick(); s.t.onAnswer("plan:fsm-1", "plan:fsm-1:4", "done"); }],
     ];
     for (const [name, end] of ends) {
       const s = stallSetup();
@@ -1667,17 +1667,17 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
       let w = world([cup("present")]);
       const s = setup({ w: () => w });
       await s.decide(decision);
-      for (const step of ["plan:pam-1:1", "plan:pam-1:2", "plan:pam-1:3"]) s.t.onAnswer("plan:pam-1", step, "done");
-      expect(s.last()).toMatchObject({ step: "plan:pam-1:4" });
+      for (const step of ["plan:fsm-1:1", "plan:fsm-1:2", "plan:fsm-1:3"]) s.t.onAnswer("plan:fsm-1", step, "done");
+      expect(s.last()).toMatchObject({ step: "plan:fsm-1:4" });
       s.clock.t += 600;
       const old: WorldObject = { ...cup("present", "in_hand", 9_000), closer_hold: hold };
       w = world([old, { ...cup("present", "in_sink", s.clock.t), id: "cup_2", position: [5, 0.9, 1], first_seen_ms: s.clock.t - 200 }]);
       s.t.onWorld();
       if (hold) {
-        expect(s.last(), "지킴").toEqual({ type: "command_clear", id: "plan:pam-1" });
+        expect(s.last(), "지킴").toEqual({ type: "command_clear", id: "plan:fsm-1" });
         expect(s.t.current(), "지킴").toMatchObject({ state: "done" });
       } else {
-        expect(s.last(), "지킴 없음").toMatchObject({ step: "plan:pam-1:4", vision: "컵 · 손에 있음" });
+        expect(s.last(), "지킴 없음").toMatchObject({ step: "plan:fsm-1:4", vision: "컵 · 손에 있음" });
         expect(s.t.current(), "지킴 없음").toMatchObject({ state: "running" });
       }
     }
@@ -1688,7 +1688,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
       let w = world([cup("present")]);
       const s = setup({ w: () => w });
       await s.decide(decision);
-      for (const step of ["plan:pam-1:1", "plan:pam-1:2", "plan:pam-1:3"]) s.t.onAnswer("plan:pam-1", step, "done");
+      for (const step of ["plan:fsm-1:1", "plan:fsm-1:2", "plan:fsm-1:3"]) s.t.onAnswer("plan:fsm-1", step, "done");
       s.clock.t += 600;
       const old: WorldObject = { ...cup("present", "in_hand", 9_000), followed_by: "cup_2" };
       const fresh = (id: string, x: number): WorldObject => ({ ...cup("present", "in_sink", s.clock.t), id, position: [x, 0.9, 1], first_seen_ms: s.clock.t - 200 });
@@ -1696,13 +1696,13 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
       s.t.onWorld();
       if (many) {
         expect(s.t.current(), "여럿").toMatchObject({ state: "running" });
-        expect(s.last(), "여럿").toMatchObject({ step: "plan:pam-1:4" });
+        expect(s.last(), "여럿").toMatchObject({ step: "plan:fsm-1:4" });
       } else expect(s.t.current(), "하나").toMatchObject({ state: "done" });
     }
   });
 });
 
-describe("실행 추적: 판단 뒤 가까이 본 사실(B와 PAM)", () => {
+describe("실행 추적: 판단 뒤 가까이 본 사실(B와 판단)", () => {
   // 이 묶음은 볼 면(TaskSpec.look)이 있는 행동의 다시 판단을 본다. 컵 치우기는 습관으로 내용물을 보지 않으니 시험 동안만 볼 면을 붙인다
   const clear = TASKS["컵 치우기"]! as { look?: readonly string[] };
   beforeEach(() => {
@@ -1718,7 +1718,7 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 PAM)", () => {
     const a = setup({ w: () => changed });
     await a.decide(decision);
     expect(a.exec().map((e) => e.text)).not.toContain(EXEC_TEXT.closerNewer);
-    expect(a.commands()[0]).toMatchObject({ step: "plan:pam-1:1" });
+    expect(a.commands()[0]).toMatchObject({ step: "plan:fsm-1:1" });
   });
 
   /** 컵 안 사실. closer: 가까이 보기가 그 값을 넣은 촬영 시각(World State closer_ms). */
@@ -1746,25 +1746,25 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 PAM)", () => {
     // 판단 때 이미 같은 횟수였으면(가까이 보기가 판단 전에 바꿈) 그 뒤 전체 사진이 바꾼 값은 막지 않는다
     const b = setup({ w: () => now });
     await b.decide(seen({ contents: "empty" }, { contents: 1 }));
-    expect(b.commands()[0]).toMatchObject({ step: "plan:pam-1:1" });
+    expect(b.commands()[0]).toMatchObject({ step: "plan:fsm-1:1" });
   });
 
   it("판단 때 본 값과 다르게 가까이 보기가 행동 대상 종류 물건의 볼 면(컵 안)을 바꿨으면 계획하지 않고 「가까이 본 뒤 다시 판단」만 남긴다", async () => {
     const changed = withFacts(contents("has_contents", 9_500), { contents: 1 });
     const a = setup({ w: () => changed });
     await a.decide(seen({ contents: "contents_unknown" }));
-    expect(a.exec().map((e) => [e.plan_id, e.state, e.text])).toEqual([["plan:pam-1", "decided", EXEC_TEXT.closerNewer]]);
+    expect(a.exec().map((e) => [e.plan_id, e.state, e.text])).toEqual([["plan:fsm-1", "decided", EXEC_TEXT.closerNewer]]);
     expect(a.phone).toEqual([]);
     expect(EXEC_TEXT.closerNewer).toBe("가까이 본 뒤 다시 판단");
 
     // 판단 때 본 값과 같으면 그대로 계획한다
     const b = setup({ w: () => changed });
     await b.decide(seen({ contents: "has_contents" }));
-    expect(b.commands()[0]).toMatchObject({ step: "plan:pam-1:1" });
+    expect(b.commands()[0]).toMatchObject({ step: "plan:fsm-1:1" });
     // 전체 사진이 바꾼 값(가까이 보기 횟수가 판단 때와 같음)은 막지 않는다
     const c = setup({ w: () => withFacts(contents("has_contents")) });
     await c.decide(seen({ contents: "contents_unknown" }));
-    expect(c.commands()[0]).toMatchObject({ step: "plan:pam-1:1" });
+    expect(c.commands()[0]).toMatchObject({ step: "plan:fsm-1:1" });
     // 판단 때 없던 컵(가까이 보기로 새로 생김)도 다시 판단한다
     const d = setup({ w: () => changed });
     await d.decide(decision);
@@ -1793,13 +1793,13 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 PAM)", () => {
     let w = withFacts(contents("empty"));
     const a = setup({ w: () => w, approvals: store() });
     await a.decide(seen({ contents: "empty" }));
-    expect(a.last()).toMatchObject({ step: "plan:pam-1:approve" });
+    expect(a.last()).toMatchObject({ step: "plan:fsm-1:approve" });
     w = withFacts(contents("has_contents", 9_500), { contents: 1 });
-    expect(a.t.onAnswer("plan:pam-1", "plan:pam-1:approve", "approve")).toBe(true);
-    expect(a.commands().map((c) => c.step)).toEqual(["plan:pam-1:approve"]);
-    expect(a.last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
-    expect(a.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.closerNewer });
-    expect(a.plans.current()).toMatchObject({ id: "plan:pam-1", status: "cancelled" });
+    expect(a.t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", "approve")).toBe(true);
+    expect(a.commands().map((c) => c.step)).toEqual(["plan:fsm-1:approve"]);
+    expect(a.last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+    expect(a.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.closerNewer });
+    expect(a.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "cancelled" });
     expect(a.t.current()).toMatchObject({ state: "failed" });
   });
 
@@ -1833,10 +1833,10 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 PAM)", () => {
     w = withFacts(contents("empty", 9_500), { contents: 1 });
     release();
     await a.t.idle();
-    expect(a.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.closerNewer });
+    expect(a.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.closerNewer });
     a.clock.t += 5_000;
-    await a.decide({ ...seen({ contents: "empty" }, { contents: 1 }), id: "pam-2", seq: 2 });
-    expect(a.commands()[0]).toMatchObject({ id: "plan:pam-2", step: "plan:pam-2:1" });
+    await a.decide({ ...seen({ contents: "empty" }, { contents: 1 }), id: "fsm-2", seq: 2 });
+    expect(a.commands()[0]).toMatchObject({ id: "plan:fsm-2", step: "plan:fsm-2:1" });
 
     // 첫 명령 전(실행 전 검사를 다시 보는 사이) 가까이 보기가 컵 안을 바꿈
     let v = withFacts(contents("empty"));
@@ -1846,39 +1846,39 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 PAM)", () => {
     v = withFacts(contents("has_contents", 9_500), { contents: 1 });
     ready = true;
     b.t.tick();
-    expect(b.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.closerNewer });
+    expect(b.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.closerNewer });
     b.clock.t += 5_000;
-    await b.decide({ ...seen({ contents: "has_contents" }, { contents: 1 }), id: "pam-2", seq: 2 });
-    expect(b.commands()[0]).toMatchObject({ id: "plan:pam-2", step: "plan:pam-2:1" });
+    await b.decide({ ...seen({ contents: "has_contents" }, { contents: 1 }), id: "fsm-2", seq: 2 });
+    expect(b.commands()[0]).toMatchObject({ id: "plan:fsm-2", step: "plan:fsm-2:1" });
 
     // 「그만」으로 닫은 계획은 15초 안의 같은 행동 판단을 「잠시 뒤 다시 봄」으로 남기고, 15초 뒤에 다시 세운다
     const c = setup(gap);
     await c.decide(decision);
     c.heard("그만");
-    expect(c.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.stopped });
+    expect(c.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.stopped });
     c.clock.t += 5_000;
-    await c.decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(c.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "decided", text: EXEC_TEXT.held });
+    await c.decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(c.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "decided", text: EXEC_TEXT.held });
     c.clock.t += 10_000;
-    await c.decide({ ...decision, id: "pam-3", seq: 3 });
-    expect(c.commands().at(-1)).toMatchObject({ id: "plan:pam-3", step: "plan:pam-3:1" });
+    await c.decide({ ...decision, id: "fsm-3", seq: 3 });
+    expect(c.commands().at(-1)).toMatchObject({ id: "plan:fsm-3", step: "plan:fsm-3:1" });
   });
 
   it("첫 명령을 보낸 뒤에는 가까이 보기가 컵 안을 바꿔도 계획을 그대로 이어 간다(단계마다 끝나는 조건을 World State로 본다)", async () => {
     let w = withFacts(contents("empty"));
     const a = setup({ w: () => w });
     await a.decide(seen({ contents: "empty" }));
-    expect(a.last()).toMatchObject({ step: "plan:pam-1:1" });
+    expect(a.last()).toMatchObject({ step: "plan:fsm-1:1" });
     w = withFacts(contents("has_contents", 9_500), { contents: 1 });
     a.clock.t += 600;
     a.t.onWorld();
     a.t.tick();
     expect(a.t.current()).toMatchObject({ state: "running" });
-    expect(a.t.openCommand()).toMatchObject({ stepId: "plan:pam-1:1" });
+    expect(a.t.openCommand()).toMatchObject({ stepId: "plan:fsm-1:1" });
   });
 });
 
-describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
+describe("실행 추적: 승인(처음 하는 판단 계획)", () => {
   const APPROVE = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
 
   
@@ -1894,18 +1894,18 @@ describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
   it("처음 컵 치우기는 실제 폰에 「컵 치우기를 할까요?」와 승인·거절 두 단추를 띄우고, 「승인」이면 기억하고 첫 명령을 보낸다", async () => {
     const { t, heard, decide, phone, plans, approvals, spoken, exec } = setup({ approvals: store() });
     await decide(decision);
-    expect(phone).toEqual([{ type: "command", id: "plan:pam-1", step: "plan:pam-1:approve", text: "컵 치우기를 할까요?", vision: null, choices: APPROVE, target: null, speak: true, grade: "question" }]);
+    expect(phone).toEqual([{ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", vision: null, choices: APPROVE, target: null, speak: true, grade: "question" }]);
     expect(APPROVAL_TEXT.ask("컵 치우기")).toBe("컵 치우기를 할까요?");
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "planned", steps: [{ status: "pending" }, { status: "pending" }, { status: "pending" }, { status: "pending" }] });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "planned", steps: [{ status: "pending" }, { status: "pending" }, { status: "pending" }, { status: "pending" }] });
     expect(t.current()).toMatchObject({ state: "planned" });
-    expect(t.openCommand()).toMatchObject({ planId: "plan:pam-1", stepId: "plan:pam-1:approve", kind: "ask", text: "컵 치우기를 할까요?" });
+    expect(t.openCommand()).toMatchObject({ planId: "plan:fsm-1", stepId: "plan:fsm-1:approve", kind: "ask", text: "컵 치우기를 할까요?" });
     // 「완료」와 예전 답은 승인 답이 아니다
-    for (const old of ["done", "once", "always", "never"]) expect(t.onAnswer("plan:pam-1", "plan:pam-1:approve", old), old).toBe(false);
+    for (const old of ["done", "once", "always", "never"]) expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", old), old).toBe(false);
     expect(heard("완료")).toBeNull();
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:approve", "approve")).toBe(true);
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", "approve")).toBe(true);
     expect(approvals.memory()).toEqual({ always: { "task:컵 치우기": "t" } });
     expect(spoken()).toEqual(["컵 치우기를 할까요?", "식탁으로 이동해 주세요"]);
-    expect(phone.at(-1)).toMatchObject({ step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", choices: [{ id: "done", label: "완료" }] });
+    expect(phone.at(-1)).toMatchObject({ step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요", choices: [{ id: "done", label: "완료" }] });
     expect(plans.current()).toMatchObject({ status: "running" });
     expect(exec().map((l) => l.state)).toEqual(["decided", "planned", "running"]);
   });
@@ -1916,8 +1916,8 @@ describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
     expect(heard("승인할게요")).toMatchObject({ id: "approve", reply: "" });
     expect(approvals.memory()).toEqual({ always: { "task:컵 치우기": "t" } });
     expect(spoken()).toEqual(["컵 치우기를 할까요?", "식탁으로 이동해 주세요"]);
-    for (let s = 1; s <= 4; s++) t.onAnswer("plan:pam-1", `plan:pam-1:${s}`, "done");
-    await decide({ ...decision, id: "pam-2", seq: 2 });
+    for (let s = 1; s <= 4; s++) t.onAnswer("plan:fsm-1", `plan:fsm-1:${s}`, "done");
+    await decide({ ...decision, id: "fsm-2", seq: 2 });
     expect(spoken().at(-1)).toBe("식탁으로 이동해 주세요");
     expect(spoken().filter((s) => s === "컵 치우기를 할까요?")).toHaveLength(1);
   });
@@ -1934,14 +1934,14 @@ describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
     await decide(decision);
     expect(heard("거절")).toMatchObject({ id: "reject" });
     expect(approvals.memory()).toEqual({ always: {} });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "cancelled" });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: APPROVAL_TEXT.refused });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "cancelled" });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: APPROVAL_TEXT.refused });
     expect(APPROVAL_TEXT.refused).toBe("사용자가 거절한 일");
-    await decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(last()).toMatchObject({ type: "command", id: "plan:pam-2", step: "plan:pam-2:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
+    await decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(last()).toMatchObject({ type: "command", id: "plan:fsm-2", step: "plan:fsm-2:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
     expect(spoken()).toEqual(["컵 치우기를 할까요?", "컵 치우기를 할까요?"]);
-    expect(t.onAnswer("plan:pam-2", "plan:pam-2:approve", "reject")).toBe(true);
+    expect(t.onAnswer("plan:fsm-2", "plan:fsm-2:approve", "reject")).toBe(true);
     expect(approvals.memory()).toEqual({ always: {} });
   });
 
@@ -1950,7 +1950,7 @@ describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
     writeFileSync(path, JSON.stringify({ always: {}, never: { "task:컵 치우기": "t0" } }));
     const { t, decide, last } = setup({ approvals: new ApprovalStore(path, () => "t") });
     await decide(decision);
-    expect(last()).toMatchObject({ type: "command", step: "plan:pam-1:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
+    expect(last()).toMatchObject({ type: "command", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
   });
 
   it("승인 질문 중 들은 주변 말에 승인·거절 말이 들어 있어도 답으로 받지 않는다. 말 전체가 답일 때만 받는다", async () => {
@@ -1961,7 +1961,7 @@ describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
     }
     expect(approvals.memory()).toEqual({ always: {} });
     expect(spoken()).toEqual(["컵 치우기를 할까요?"]);
-    expect(t.openCommand()).toMatchObject({ stepId: "plan:pam-1:approve" });
+    expect(t.openCommand()).toMatchObject({ stepId: "plan:fsm-1:approve" });
     expect(heard("응 좋아")).toMatchObject({ id: "approve" });
   });
 
@@ -1974,14 +1974,14 @@ describe("실행 추적: 승인(처음 하는 PAM 계획)", () => {
     clock.t += 90_001;
     t.tick();
     expect(exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.noAnswer });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
   });
 
   it("기억이 비어 있어도 질문 계획(사용자에게 물어보기)은 승인을 묻지 않고 첫 명령이 바로 그 질문이다", async () => {
     const { t, decide, spoken, phone } = setup({ approvals: store() });
-    await decide(ask("pam-1", 1));
+    await decide(ask("fsm-1", 1));
     expect(spoken()).toEqual(["컵을 치울까요?"]);
-    expect(phone[0]).toMatchObject({ step: "plan:pam-1:1", choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }] });
+    expect(phone[0]).toMatchObject({ step: "plan:fsm-1:1", choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }] });
   });
 });
 
@@ -1994,18 +1994,18 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     const { t, decide, clock, exec, plans } = setup({ w: () => w, precheck: (d) => checkDecision({ decision: d, tasks: TASK_LIST, world: w, placed: tracker!.placed() }) });
     tracker = t;
     await decide(decision);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     clock.t += 600;
     const done = clock.t;
     const inBasin: WorldObject = { ...cup("present", "on_table", clock.t), surface: "sink_1", surface_label: "싱크대", surface_part: "basin" };
     w = { ...world([inBasin]), frame_ms: clock.t };
     t.onWorld();
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "done" });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "done" });
     expect([...t.placed()]).toEqual([["cup_1", { target: "sink_1", part: "basin", atMs: done }]]);
     // VLM 자리 사실은 「식탁 위」지만 실행 추적이 싱크대에 넣은 컵이라 같은 행동을 다시 계획하지 않는다
     expect(targetOf(TASKS["컵 치우기"]!, w, t.placed())).toBeNull();
-    await decide({ ...decision, id: "pam-2", seq: 2, atMs: clock.t });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.in_sink });
+    await decide({ ...decision, id: "fsm-2", seq: 2, atMs: clock.t });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.in_sink });
     clock.t += 600;
     w = { ...world([{ ...inBasin, last_seen_ms: clock.t }]), frame_ms: clock.t };
     expect(t.placed().has("cup_1")).toBe(true);
@@ -2024,11 +2024,11 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     clock.t += 600;
     w = { ...world([cup("present", "on_table", clock.t)]), frame_ms: clock.t };
     expect(t.placed().size).toBe(0);
-    await decide({ ...decision, id: "pam-3", seq: 3, atMs: clock.t });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-3", status: "running" });
+    await decide({ ...decision, id: "fsm-3", seq: 3, atMs: clock.t });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-3", status: "running" });
   });
 
-  // 실제 시험: 놓은 컵(cup_11)이 끝낸 뒤 새 id(cup_28)로 다시 잡혀 치운 기억이 없어지고, 서버를 다시 본 뒤 싱크볼 안 새 컵(cup_32)도 치울 컵으로 남아 PAM이 다시 치우기를 골랐다
+  // 실제 시험: 놓은 컵(cup_11)이 끝낸 뒤 새 id(cup_28)로 다시 잡혀 치운 기억이 없어지고, 서버를 다시 본 뒤 싱크볼 안 새 컵(cup_32)도 치울 컵으로 남아 FSM 판단이 다시 치우기를 골랐다
   // 새 id로 넘기며 놓기 기억에서 빠진 옛 id는 다시 집거나 다른 자리에서 보여도 찾기에서 영영 빠졌다
   it("놓기 기억을 새 id로 넘긴 옛 컵이 그 뒤 다시 보이면 찾기에서 빼지 않는다", async () => {
     let w = world([cup("present")]);
@@ -2036,7 +2036,7 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     const { t, decide, clock, exec } = setup({ w: () => w, precheck: (d) => checkDecision({ decision: d, tasks: TASK_LIST, world: w, placed: tracker!.placed() }) });
     tracker = t;
     await decide(decision);
-    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     const done = clock.t;
     clock.t += 1000;
     w = { ...world([cup("gone", undefined, done - 1000)]), frame_ms: clock.t };
@@ -2052,8 +2052,8 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     // 그 뒤 cup_1이 오래 안 보이면 계획 전 검사는 싱크대 컵(cup_28) 때문에 in_sink로 막고, 찾기는 cup_1의 마지막 자리로 간다
     clock.t += 15_000;
     w = { ...world([{ ...cup("out_of_view", "on_table", clock.t - 15_000) }, again]), frame_ms: clock.t };
-    await decide({ ...decision, id: "pam-2", seq: 2, atMs: clock.t });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "decided", text: "컵을 찾으러 가요" });
+    await decide({ ...decision, id: "fsm-2", seq: 2, atMs: clock.t });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "decided", text: "컵을 찾으러 가요" });
   });
 
   it("놓기를 끝낸 컵이 사라지고 같은 종류가 넣은 곳(싱크대 면)에 새 id로 다시 잡히면 그 컵으로 치운 기억을 이어 가 다시 치우지 않는다. 30초가 지나도 안 잡히면 잊는다", async () => {
@@ -2062,7 +2062,7 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     const { t, decide, clock, exec } = setup({ w: () => w, precheck: (d) => checkDecision({ decision: d, tasks: TASK_LIST, world: w, placed: tracker!.placed() }) });
     tracker = t;
     await decide(decision);
-    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     const done = clock.t;
     expect([...t.placed()]).toEqual([["cup_1", { target: "sink_1", atMs: done }]]);
     // 들고 가는 동안(끝내기 전) 마지막으로 본 cup_1이 사라짐: 바로 잊지 않고 기다린다
@@ -2074,13 +2074,13 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     const again: WorldObject = { ...cup("present", "on_counter", clock.t), id: "cup_28", first_seen_ms: clock.t, position: [5, 0.9, 0.6], surface: "sink_1", surface_label: "싱크대" };
     w = { ...world([cup("gone", undefined, done - 1000), again]), frame_ms: clock.t };
     expect([...t.placed()]).toEqual([["cup_28", { target: "sink_1", atMs: done }]]);
-    await decide({ ...decision, id: "pam-2", seq: 2, atMs: clock.t });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.in_sink });
+    await decide({ ...decision, id: "fsm-2", seq: 2, atMs: clock.t });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.in_sink });
     // 다른 종류(병)나 다른 면의 새 물건은 잇지 않고, 30초 넘게 안 잡히면 잊는다
     const t2 = setup({ w: () => w });
     w = world([cup("present")]);
     await t2.decide(decision);
-    for (const n of [1, 2, 3, 4]) t2.t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) t2.t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     t2.clock.t += 1000;
     w = { ...world([cup("gone", undefined, t2.clock.t - 2000), { ...again, id: "bottle_3", cls: "bottle", first_seen_ms: t2.clock.t }, { ...again, id: "cup_40", surface: "t", surface_label: "식탁", first_seen_ms: t2.clock.t }]), frame_ms: t2.clock.t };
     expect([...t2.t.placed().keys()]).toEqual(["cup_1"]);
@@ -2093,7 +2093,7 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     let w = world([cup("present")]);
     const { t, decide, clock } = setup({ w: () => w });
     await decide(decision);
-    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     const done = clock.t;
     const sink = { position: [5, 0.9, 0.6] as [number, number, number], surface: "sink_1", surface_label: "싱크대" };
     clock.t = done + 60_000;
@@ -2113,12 +2113,12 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     tracker = t;
     expect([...t.placed()]).toEqual([["cup_32", { target: "sink_1", part: "basin", atMs: 0 }]]);
     await decide(decision);
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.in_sink });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.in_sink });
     w = world([{ ...basin, facts: { place: { value: "in_hand", at_ms: 9_000, since_ms: 8_000, certainty: "confirmed" } } }]);
     expect(t.placed().size).toBe(0);
     w = world([cup("present"), basin]);
-    await decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-2", status: "running" });
+    await decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-2", status: "running" });
   });
 
   // 끝낸 계획의 대상뿐 아니라 넣은 곳의 같은 종류 무리도 치운 것으로 처리한다.
@@ -2133,7 +2133,7 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     expect(t.placed().has("cup_20")).toBe(false);
     w = world([cup("present")]);
     await decide(decision);
-    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     // 놓은 컵이 사라지고 같은 종류 둘이 넣은 곳에 새 id로 잡힘(어느 것이 그 컵인지 모른다), 병과 식탁 위 컵도 보임
     clock.t += 2000;
     const now = clock.t;
@@ -2159,15 +2159,15 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     expect([...t.placed().keys()]).toEqual(["cup_28"]);
     // 무리만 보이면 새 치우기 계획을 세우지 않는다
     w = { ...world([onSink("cup_28", now)]), frame_ms: clock.t };
-    await decide({ ...decision, id: "pam-2", seq: 2, atMs: clock.t });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.in_sink });
+    await decide({ ...decision, id: "fsm-2", seq: 2, atMs: clock.t });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.in_sink });
   });
 
   it("치운 컵 무리: 싱크볼 안에 넣고 끝냈으면 무리는 그 싱크볼 안이다(옆 조리대에 새로 놓인 컵은 아니다)", async () => {
     let w = world([cup("present")]);
     const { t, decide, clock } = setup({ w: () => w });
     await decide(decision);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     clock.t += 600;
     const inBasin: WorldObject = { ...cup("present", "on_table", clock.t), position: [5, 0.9, 1.1], surface: "sink_1", surface_label: "싱크대", surface_part: "basin" };
     w = { ...world([inBasin]), frame_ms: clock.t };
@@ -2183,7 +2183,7 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     let w = world([cup("present")]);
     const { t, decide, clock } = setup({ w: () => w });
     await decide(decision);
-    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     expect([...t.placed()]).toEqual([["cup_1", { target: "sink_1", atMs: clock.t }]]);
     // 트윈 자리를 모르는 채(맞추기 전) 다시 보인 것은 옮긴 근거가 아니다
     clock.t += 600;
@@ -2198,13 +2198,13 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     let w = world([cup("present")]);
     const { t, decide, clock, plans } = setup({ w: () => w });
     await decide(decision);
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
     clock.t += 600;
     const done = clock.t;
     const inBasin: WorldObject = { ...cup("present", "on_table", clock.t), position: [5, 0.9, 1.1], surface: "sink_1", surface_label: "싱크대", surface_part: "basin" };
     w = { ...world([inBasin]), frame_ms: clock.t };
     t.onWorld();
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "done" });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "done" });
     expect([...t.placed()]).toEqual([["cup_1", { target: "sink_1", part: "basin", atMs: done }]]);
     // 싱크볼 안에서 다시 보이면 남는다
     clock.t += 600;
@@ -2315,19 +2315,19 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const { t, decide, last, clock } = setup({ w: () => ws.view(10_000) });
     clock.t = 3_500;
     await decide({ ...decision, atMs: 0 });
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:2", vision: "컵 · 식탁 위" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2", vision: "컵 · 식탁 위" });
     for (let i = 4; i <= 6; i++) see(i, moved, "in_hand");
     // 장면 VLM이 손에 있음으로 답한 들린 컵은 폰 눈 가까이의 그 컵으로 잇는다(새 id가 생기지 않는다)
     expect(ws.view(6000).objects.map((o) => [o.id, o.status])).toEqual([["cup_1", "present"]]);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
-    t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
     // 물건의 다른 놓인 곳은 VLM 사진 2장이 이어 말할 때 바뀐다(SceneFacts.steady)
     see(7, moved, "in_sink");
     see(8, moved, "in_sink");
     t.onWorld();
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
   });
 
   it("놓기 단계에서 옮긴 컵이 싱크볼 안에 보이면 VLM 자리 사실이 「식탁 위」여도 손에 없으니 「완료」 없이 끝난다. 싱크볼 옆 조리대(같은 싱크대 면)나 「손에 있음」인 동안은 안 끝난다", async () => {
@@ -2349,10 +2349,10 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const { t, decide, last, clock, plans, exec, steps } = setup({ w: () => ws.view(clock.t) });
     clock.t = 3_500;
     await decide({ ...decision, atMs: 0 });
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     for (let i = 4; i <= 6; i++) see(i, moved, "in_hand");
-    expect(last()).toMatchObject({ step: "plan:pam-1:3" });
-    t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
     expect(steps()).toEqual(["done", "done", "done", "active"]);
     // 싱크볼 옆 조리대에 컵(시야 안 같은 무리 하나라 같은 cup_1): 같은 싱크대 면이고 손에 없지만 싱크볼 안이 아니라 넘기지 않는다
     for (let i = 7; i <= 9; i++) see(i, beside, "on_table");
@@ -2369,9 +2369,9 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     see(13, inSink, "on_table");
     see(14, inSink, "on_table");   // 다른 놓인 곳은 VLM 사진 2장 이어서
     expect(ws.view(14_000).objects.at(-1)).toMatchObject({ id: "cup_1", surface: "sink_1", surface_part: "basin", facts: { place: { value: "in_sink" } } });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "done" });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "done" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "done" });
+    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "done" });
     // 놓기를 끝낸 컵은 지금 따라가는 World State id로 남는다(이미 치운 것)
     expect([...t.placed()]).toEqual([["cup_1", { target: "sink_1", part: "basin", atMs: 14_000 }]]);
   });
@@ -2386,8 +2386,8 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const { t, decide, last, clock, plans } = setup({ w: () => ws.view(clock.t) });
     clock.t = 3_500;
     await decide({ ...decision, atMs: 0 });
-    for (const n of [1, 2, 3]) t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    for (const n of [1, 2, 3]) t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     const see = (i: number, dets: Detection[], said: [string, "holding_object" | "in_hand" | "in_sink"][]) => {
       clock.t = i * 1000;
       const { ids } = vlmSee(ws, frame(i), dets);
@@ -2404,7 +2404,7 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     ws.applyScene("e6b", 6100, { observations: [{ object_id: "d1", state: "holding_object" }, { object_id: "d2", state: "in_sink" }]}, ids6);
     t.onWorld();
     expect(ws.view(6100)).toMatchObject({ frame_ms: 6000, person: { visible: true }, objects: [{ id: "cup_1", facts: { place: { value: "in_sink" } } }] });
-    expect(last()).toMatchObject({ step: "plan:pam-1:4" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:4" });
     expect(plans.current()).toMatchObject({ status: "running" });
     // 사람이 화면에서 나간다: 사라짐이 확인되기 전(한 장)에는 아직 들고 있는 사람이 있어 넘기지 않는다
     see(7, [onTable], [["d1", "in_sink"]]);
@@ -2413,8 +2413,8 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     // 사람이 안 보이는 프레임(분석한 프레임이 10초 안)이고 컵은 싱크대 안: 「완료」 없이 끝난다
     see(8, [onTable], [["d1", "in_sink"]]);
     expect(ws.view(8000)).toMatchObject({ frame_ms: 8000, person: { visible: false } });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:pam-1" });
-    expect(plans.current()).toMatchObject({ id: "plan:pam-1", status: "done" });
+    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
+    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "done" });
   });
 
   it("가까이 봐서 찾은 식탁 위 컵을 들어 옮기면(VLM 손에 있음) 지킴 중인 그 컵으로 이어 집기가 비전으로 넘어간다", async () => {
@@ -2435,17 +2435,17 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const { t, decide, last, clock } = setup({ w: () => ws.view(clock.t) });
     clock.t = 3_500;
     await decide({ ...decision, atMs: 0 });
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:2", vision: "컵 · 식탁 위" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2", vision: "컵 · 식탁 위" });
     clock.t = 4000;
     see(4, moved, "in_hand");
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:2" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2" });
     clock.t = 5000;
     see(5, moved, "in_hand");
     expect(ws.view(5000).objects.map((o) => [o.id, o.status, o.closer_hold, o.followed_by])).toEqual([["cup_1", "present", true, null]]);
     t.onWorld();
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
   });
 
   it("관절은 물건을 보지 않는다: 손목이 컵 상자 안이어도 VLM 답이 「식탁 위」면 「컵을 들어 주세요」 단계를 넘기지 않고, VLM이 손에 있음을 2장 이어 답하면 넘긴다", async () => {
@@ -2461,23 +2461,23 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
     const { t, decide, last, clock } = setup({ w: () => ws.view(10_000) });
     clock.t = 3_500;
     await decide({ ...decision, atMs: 0 });
-    t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-    expect(last()).toMatchObject({ step: "plan:pam-1:2", text: STEP_COMMAND.pickCup, vision: "컵 · 식탁 위" });
+    t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2", text: STEP_COMMAND.pickCup, vision: "컵 · 식탁 위" });
     const grab = (i: number, wrist: [number, number], state: "on_table" | "in_hand") => {
       const { ids } = vlmSee(ws, frame(i), [person, onTable], { poses: [standing({ 10: [...wrist, 0.9] }, [150, 40, 160, 300])] });
       ws.applyScene(`e${i}`, i * 1000, { observations: [{ object_id: "d2", state }]}, ids);
       t.onWorld();
     };
     grab(4, [160, 300], "on_table"); // 손목이 컵 상자 [220, 160, 40, 20]에서 멀다
-    expect(last()).toMatchObject({ step: "plan:pam-1:2", vision: "컵 · 식탁 위" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2", vision: "컵 · 식탁 위" });
     grab(5, [235, 170], "on_table"); // 손목이 컵 상자 안이어도 관절은 물건을 보지 않는다
     expect(ws.view(5000).objects[0]!.facts.place?.value).toBe("on_table");
-    expect(last()).toMatchObject({ step: "plan:pam-1:2" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:2" });
     // VLM이 손에 있음을 사진 2장 이어 답하면 넘어간다
     grab(6, [235, 170], "in_hand");
     grab(7, [235, 170], "in_hand");
     expect(ws.view(7000).objects[0]!.facts.place?.value).toBe("in_hand");
-    expect(last()).toMatchObject({ step: "plan:pam-1:3", text: STEP_COMMAND.goSink, vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
+    expect(last()).toMatchObject({ step: "plan:fsm-1:3", text: STEP_COMMAND.goSink, vision: "컵 · 손에 있음 · 싱크대까지 거리 모름" });
   });
 });
 
@@ -2582,7 +2582,7 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
   it("컵 치우기 판단에 확인된 컵이 없고 식탁 위 후보 자리가 있으면 실패 없이 「컵을 찾으러 가요」와 「식탁으로 이동해 주세요」(go 1.0m, 대상 = 그 자리, 단추 없음)", async () => {
     const s = findSetup();
     await s.decide(decision);
-    expect(s.exec().map((l) => [l.plan_id, l.state, l.text])).toEqual([["plan:pam-1", "decided", "컵을 찾으러 가요"]]);
+    expect(s.exec().map((l) => [l.plan_id, l.state, l.text])).toEqual([["plan:fsm-1", "decided", "컵을 찾으러 가요"]]);
     expect(s.last()).toMatchObject({
       type: "command", id: "find:1", step: "find:1:go:1", text: "식탁으로 이동해 주세요", kind: "go", near_m: 1, choices: [], speak: true,
       target: { id: "find_cup", label: "식탁", position: SPOT },
@@ -2603,9 +2603,9 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     s.sightings(null);
     s.objects([{ ...found("bottle_2", [2.05, 0.75, 1], s.clock.t), cls: "bottle" }]);
     s.tick();
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.no_target });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.no_target });
     s.sightings([sighting(s.clock.t)]);
-    await s.decide({ ...decision, id: "pam-2", seq: 2, atMs: s.clock.t });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2, atMs: s.clock.t });
     expect(s.commands().filter((c) => c.id.startsWith("find:")).map((c) => c.id)).not.toContain("find:2");
   });
 
@@ -2622,51 +2622,51 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
       const refused: string[] = [];
       const s = findSetup({ ...o, over: { onRefused: (id) => refused.push(id) } });
       if (first) await s.decide(first);
-      await s.decide({ ...decision, id: "pam-2", seq: 2 });
+      await s.decide({ ...decision, id: "fsm-2", seq: 2 });
       return { s, refused };
     };
     const sink = await refusedOf({ objects: [inSink], sightings: null });
-    expect(sink.s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.in_sink });
-    expect(sink.refused).toEqual(["plan:pam-2"]);
+    expect(sink.s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.in_sink });
+    expect(sink.refused).toEqual(["plan:fsm-2"]);
     // 찾을 후보 자리가 남았는데 다른 계획이 열려 있어 찾기를 시작하지 못한 싱크대 안: 아직 모름
-    const candidate = await refusedOf({ objects: [inSink] }, ask("pam-1", 1));
-    expect(candidate.s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.in_sink });
+    const candidate = await refusedOf({ objects: [inSink] }, ask("fsm-1", 1));
+    expect(candidate.s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.in_sink });
     expect(candidate.refused).toEqual([]);
     const unseen = await refusedOf({ objects: [], sightings: null });
-    expect(unseen.s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.no_target });
+    expect(unseen.s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.no_target });
     expect(unseen.refused).toEqual([]);
     const full: WorldObject = { ...cup("present", "on_table", 9_000), facts: { place: { value: "on_table", at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" }, contents: { value: "has_contents", at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" } } };
     const refill: string[] = [];
     const f = findSetup({ objects: [full], sightings: null, over: { onRefused: (id) => refill.push(id) } });
-    await f.decide({ ...decision, id: "pam-3", seq: 3, action: "컵에 물 채워 주기" });
-    expect(f.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-3", state: "failed", text: CHECK_TEXT.contents_mismatch });
-    expect(refill).toEqual(["plan:pam-3"]);
+    await f.decide({ ...decision, id: "fsm-3", seq: 3, action: "컵에 물 채워 주기" });
+    expect(f.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-3", state: "failed", text: CHECK_TEXT.contents_mismatch });
+    expect(refill).toEqual(["plan:fsm-3"]);
   });
 
-  // 말 부탁이 계획 전 찾기 중이면 보호 대상에서 빠져, 부탁 전에 보낸 요청의 PAM 답이 찾기를 다른 계획으로 갈아 치웠다
-  it("말 부탁이 계획 전 찾기 중이어도 그 부탁 전에 보낸 요청의 PAM 판단은 늦은 답으로 기록만 하고 찾기를 바꾸지 않는다. 뒤에 보낸 요청의 판단은 받는다", async () => {
+  // 말 부탁이 계획 전 찾기 중이면 보호 대상에서 빠져, 부탁 전에 보낸 요청의 판단 답이 찾기를 다른 계획으로 갈아 치웠다
+  it("말 부탁이 계획 전 찾기 중이어도 그 부탁 전에 보낸 요청의 FSM 판단은 늦은 답으로 기록만 하고 찾기를 바꾸지 않는다. 뒤에 보낸 요청의 판단은 받는다", async () => {
     const s = findSetup();
     s.t.onRequest({ task: "컵 치우기", heard: "컵 치워 줘", atMs: s.clock.t, afterSeq: 3 });
     await s.t.idle();
     const say = s.decisions().find((d) => d.source === "speech")!;
     expect(s.exec().at(-1)).toMatchObject({ plan_id: `plan:${say.id}`, state: "decided", text: "컵을 찾으러 가요" });
     expect(s.last()).toMatchObject({ id: "find:1", text: "식탁으로 이동해 주세요" });
-    await s.decide({ ...ask("pam-3", 3), atMs: s.clock.t });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-3", text: EXEC_TEXT.late });
+    await s.decide({ ...ask("fsm-3", 3), atMs: s.clock.t });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-3", text: EXEC_TEXT.late });
     expect(s.t.openCommand()).toMatchObject({ planId: "find:1", text: "식탁으로 이동해 주세요" });
     expect(s.plans.current()).toBeNull();
-    await s.decide({ ...decision, id: "pam-4", seq: 4, atMs: s.clock.t });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-4", text: EXEC_TEXT.findingSame("컵") });
+    await s.decide({ ...decision, id: "fsm-4", seq: 4, atMs: s.clock.t });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-4", text: EXEC_TEXT.findingSame("컵") });
   });
 
   // 다른 계획이 진행 중이거나 승인 질문 중이어도 계획 전 찾기를 시작해 그 계획의 폰 줄을 찾기 명령이 덮었다
   it("다른 계획이 열려 있으면(질문 중 포함) 계획 전 찾기를 시작하지 않고 지금처럼 닫는다: 그 계획의 폰 줄을 덮지 않는다", async () => {
     const s = findSetup();
-    await s.decide(ask("pam-1", 1));
+    await s.decide(ask("fsm-1", 1));
     const shown = s.last();
-    expect(shown).toMatchObject({ id: "plan:pam-1" });
-    await s.decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.no_target });
+    expect(shown).toMatchObject({ id: "plan:fsm-1" });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.no_target });
     expect(s.last()).toEqual(shown);
     s.tick();
     expect(s.commands().some((c) => c.id.startsWith("find:"))).toBe(false);
@@ -2727,20 +2727,20 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     const said: [string, string][] = [];
     const s = findSetup({ over: { thought: (text, id) => said.push([text, id]) } });
     await s.decide(decision);
-    expect(said).toEqual([["컵이 안 보여서 식탁 쪽을 다시 볼게요", "pam-1"]]);
+    expect(said).toEqual([["컵이 안 보여서 식탁 쪽을 다시 볼게요", "fsm-1"]]);
     toLook(s);
     s.objects([found("cup_3", [2.2, 0.75, 1], s.clock.t)]);
     s.tick();
     await s.t.idle();
-    expect(said.at(-1)).toEqual(["컵을 찾았어요", "pam-1"]);
+    expect(said.at(-1)).toEqual(["컵을 찾았어요", "fsm-1"]);
     const lost: [string, string][] = [];
     const l = findSetup({ sightings: [sighting(9_000, null)], over: { thought: (text, id) => lost.push([text, id]) } });
     await l.decide(decision);
-    expect(lost).toEqual([["컵이 안 보여서 컵 있던 곳을 다시 볼게요", "pam-1"]]);
+    expect(lost).toEqual([["컵이 안 보여서 컵 있던 곳을 다시 볼게요", "fsm-1"]]);
     toLook(l);
     l.looks[0]!.done();
     l.tick(4_100);
-    expect(lost.at(-1)).toEqual(["컵을 못 찾았어요", "pam-1"]);
+    expect(lost.at(-1)).toEqual(["컵을 못 찾았어요", "fsm-1"]);
     for (const [text] of [...said, ...lost]) expect(text).not.toMatch(/[.?]$/);
   });
 
@@ -2757,15 +2757,15 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
   it("기다리는 중 그 자리 0.5m 안에 컵이 10초 안에 보이면 사진 기다림 전에 바로, 찾는 동안 받은 같은 행동의 가장 새 판단으로 계획을 만든다", async () => {
     const s = findSetup();
     await s.decide(decision);
-    await s.decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "decided", text: "컵을 찾는 중이에요" });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "decided", text: "컵을 찾는 중이에요" });
     toLook(s);
     s.objects([found("cup_3", [2.2, 0.75, 1], s.clock.t)]);
     s.tick();
     await s.t.idle();
-    expect(s.exec().filter((l) => l.state === "planned").map((l) => l.plan_id)).toContain("plan:pam-2");
+    expect(s.exec().filter((l) => l.state === "planned").map((l) => l.plan_id)).toContain("plan:fsm-2");
     expect(s.exec().some((l) => l.state === "failed")).toBe(false);
-    expect(s.commands().at(-1)).toMatchObject({ id: "plan:pam-2" });
+    expect(s.commands().at(-1)).toMatchObject({ id: "plan:fsm-2" });
   });
 
   // 계획 전 찾기에서 찾은 뒤 만든 계획은 findHeld가 없어, 폰 대화·승인 대기가 남아도 첫 명령을 바로 보냈다
@@ -2778,14 +2778,14 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     s.objects([found("cup_3", [2.2, 0.75, 1], s.clock.t)]);
     s.tick();
     await s.t.idle();
-    expect(s.exec().some((l) => l.plan_id === "plan:pam-1" && l.state === "planned")).toBe(true);
+    expect(s.exec().some((l) => l.plan_id === "plan:fsm-1" && l.state === "planned")).toBe(true);
     s.objects([found("cup_3", [2.2, 0.75, 1], s.clock.t + 250)]);
     s.tick();
-    expect(s.commands().some((c) => c.id === "plan:pam-1")).toBe(false);
+    expect(s.commands().some((c) => c.id === "plan:fsm-1")).toBe(false);
     talking = false;
     s.objects([found("cup_3", [2.2, 0.75, 1], s.clock.t + 250)]);
     s.tick();
-    expect(s.commands().at(-1)).toMatchObject({ id: "plan:pam-1" });
+    expect(s.commands().at(-1)).toMatchObject({ id: "plan:fsm-1" });
   });
 
   it("0.5m 안 컵 둘이 0.1m 안으로 붙어 있으면 아직 찾은 것이 아니다", async () => {
@@ -2810,14 +2810,14 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     expect(s.looks).toHaveLength(2);
     s.looks[1]!.done(ABSENT);
     s.tick();
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.no_target });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.no_target });
     const n = s.commands().length;
-    await s.decide({ ...decision, id: "pam-3", seq: 3 });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-3", state: "failed", text: CHECK_TEXT.no_target });
+    await s.decide({ ...decision, id: "fsm-3", seq: 3 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-3", state: "failed", text: CHECK_TEXT.no_target });
     expect(s.commands().length).toBe(n);
     s.clock.t += FIND.retryMs;
-    await s.decide({ ...decision, id: "pam-4", seq: 4 });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-4", state: "decided", text: "컵을 찾으러 가요" });
+    await s.decide({ ...decision, id: "fsm-4", seq: 4 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-4", state: "decided", text: "컵을 찾으러 가요" });
   });
 
   it("비춘 사진에 그 자리가 30초 안에 들어오지 않으면(영상 모드에서 자리가 영상 화면 밖일 때) 비추기 한도로 닫고 그 자리를 쉰다", async () => {
@@ -2829,7 +2829,7 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     for (let i = 0; i < 29; i++) s.tick(1000);
     expect(s.exec().some((l) => l.state === "failed")).toBe(false);
     s.tick(1_250);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.no_target });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.no_target });
     expect(s.last()).toEqual({ type: "command_clear", id: "find:1" });
     expect(s.looks).toEqual([]);
   });
@@ -2893,12 +2893,12 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
   it("다른 행동의 계획을 받으면 찾기를 거둔다(지우기 뒤 계획 명령)", async () => {
     const s = findSetup();
     await s.decide(decision);
-    await s.decide(ask("pam-2", 2));
+    await s.decide(ask("fsm-2", 2));
     const clearAt = s.phone.findIndex((m) => m.type === "command_clear" && m.id === "find:1");
-    const planAt = s.phone.findIndex((m) => m.type === "command" && m.id === "plan:pam-2");
+    const planAt = s.phone.findIndex((m) => m.type === "command" && m.id === "plan:fsm-2");
     expect(clearAt).toBeGreaterThan(-1);
     expect(planAt).toBeGreaterThan(clearAt);
-    expect(s.exec().find((l) => l.plan_id === "plan:pam-1" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.superseded });
+    expect(s.exec().find((l) => l.plan_id === "plan:fsm-1" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.superseded });
     s.tick();
     expect(s.commands().filter((c) => c.id === "find:1")).toHaveLength(1);
   });
@@ -2916,7 +2916,7 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     talking = true;
     s.tick();
     for (let i = 0; i < 31; i++) s.tick(1000);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: CHECK_TEXT.no_target });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: CHECK_TEXT.no_target });
   });
 
   it("「그만」이면 거두고 그 자리를 60초 쉰다", async () => {
@@ -2924,9 +2924,9 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     await s.decide(decision);
     expect(s.heard("그만")).toMatchObject({ id: "stop" });
     expect(s.last()).toEqual({ type: "command_clear", id: "find:1" });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.stopped });
-    await s.decide({ ...decision, id: "pam-2", seq: 2 });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: CHECK_TEXT.no_target });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.stopped });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.no_target });
   });
 
   it("후보 자리가 없으면 지금처럼 바로 닫는다", async () => {
@@ -2957,7 +2957,7 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     }
     expect(reaims).toBeGreaterThanOrEqual(3);
     const closed = s.exec().find((l) => l.state === "failed")!;
-    expect(closed).toMatchObject({ plan_id: "plan:pam-1", text: CHECK_TEXT.no_target });
+    expect(closed).toMatchObject({ plan_id: "plan:fsm-1", text: CHECK_TEXT.no_target });
     expect(closed.at_ms - started).toBeGreaterThan(FIND.totalMs);
     expect(closed.at_ms - started).toBeLessThanOrEqual(FIND.totalMs + 9_250);
   });
@@ -3012,10 +3012,10 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     await blocked(s);
     expect(s.exec().some((l) => l.state === "failed")).toBe(false);
     expect(s.last()).toMatchObject({
-      type: "command", id: "plan:pam-1", step: "plan:pam-1:find:cup_1:go:1", text: "식탁으로 이동해 주세요", kind: "go", near_m: FIND.nearM, choices: [],
+      type: "command", id: "plan:fsm-1", step: "plan:fsm-1:find:cup_1:go:1", text: "식탁으로 이동해 주세요", kind: "go", near_m: FIND.nearM, choices: [],
       target: { id: "cup_1", label: "식탁", position: AT },
     });
-    expect(s.t.openCommand()).toMatchObject({ planId: "plan:pam-1", kind: "command", text: "식탁으로 이동해 주세요", choices: [] });
+    expect(s.t.openCommand()).toMatchObject({ planId: "plan:fsm-1", kind: "command", text: "식탁으로 이동해 주세요", choices: [] });
     expect(s.guards).toEqual([["cup_1", true]]);
     for (let i = 0; i < 20; i++) s.tick();   // 다시 보기 기한(3초)을 세지 않는다
     expect(s.exec().some((l) => l.state === "failed")).toBe(false);
@@ -3025,21 +3025,21 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
   it("판단 바로 전에 본 컵(3초 안이지만 판단 뒤 다시 못 봄)도 3초 동안 다시 못 보면 찾는다", async () => {
     const s = runSetup({ objects: [seenAt(7_500)] });
     await blocked(s);
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", step: "plan:pam-1:find:cup_1:go:1", text: "식탁으로 이동해 주세요" });
+    expect(s.last()).toMatchObject({ id: "plan:fsm-1", step: "plan:fsm-1:find:cup_1:go:1", text: "식탁으로 이동해 주세요" });
   });
 
   it("생각 말풍선에 찾기 상태를 쌓는다(계획 판단 id): 시작·못 찾음", async () => {
     const said: [string, string][] = [];
     const s = runSetup({ objects: [seenAt(5_000)], over: { thought: (text, id) => said.push([text, id]) } });
     await blocked(s);
-    expect(said).toEqual([["컵이 안 보여서 식탁 쪽을 다시 볼게요", "pam-1"]]);
+    expect(said).toEqual([["컵이 안 보여서 식탁 쪽을 다시 볼게요", "fsm-1"]]);
     s.eye([2.6, 1]);
     s.tick();
     s.ready(true);
     s.tick();
     s.looks[0]!.done();
     s.tick(4_100);
-    expect(said.at(-1)).toEqual(["컵을 못 찾았어요", "pam-1"]);
+    expect(said.at(-1)).toEqual(["컵을 못 찾았어요", "fsm-1"]);
   });
 
   // 실행 전 찾기 중 폰 대화·승인 대기가 생기고 컵이 다시 보이면 내용물 보류와 달리 첫 명령을 바로 보냈다
@@ -3047,15 +3047,15 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     let talking = false;
     const s = runSetup({ objects: [seenAt(5_000)], over: { talking: () => talking } });
     await blocked(s);
-    expect(s.last()).toMatchObject({ step: "plan:pam-1:find:cup_1:go:1" });
+    expect(s.last()).toMatchObject({ step: "plan:fsm-1:find:cup_1:go:1" });
     talking = true;
     s.objects([seenAt(s.clock.t + 250)]);
     s.tick();
-    expect(s.commands().some((c) => c.step === "plan:pam-1:1")).toBe(false);
+    expect(s.commands().some((c) => c.step === "plan:fsm-1:1")).toBe(false);
     talking = false;
     s.objects([seenAt(s.clock.t + 250)]);
     s.tick();
-    expect(s.last()).toMatchObject({ step: "plan:pam-1:1" });
+    expect(s.last()).toMatchObject({ step: "plan:fsm-1:1" });
     const b = runSetup({ objects: [seenAt(5_000)], over: { talking: () => true } });
     await blocked(b);
     for (let i = 0; i < 32; i++) {
@@ -3063,7 +3063,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
       b.tick(1000);
     }
     expect(b.exec().find((l) => l.state === "failed")).toMatchObject({ text: EXEC_TEXT.phoneBusy });
-    expect(b.commands().some((c) => c.step === "plan:pam-1:1")).toBe(false);
+    expect(b.commands().some((c) => c.step === "plan:fsm-1:1")).toBe(false);
   });
 
   it("막은 그 컵이 다시 보이면 첫 단계를 보낸다(지킴 풂)", async () => {
@@ -3071,7 +3071,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     await blocked(s);
     s.objects([seenAt(s.clock.t + 250)]);
     s.tick();
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", step: "plan:pam-1:1" });
+    expect(s.last()).toMatchObject({ id: "plan:fsm-1", step: "plan:fsm-1:1" });
     expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
   });
 
@@ -3085,19 +3085,19 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     s.tick(4_000);
     s.ready(true);
     s.tick();
-    expect(s.looks).toEqual([expect.objectContaining({ planId: "plan:pam-1", objectId: "cup_1", force: true })]);
+    expect(s.looks).toEqual([expect.objectContaining({ planId: "plan:fsm-1", objectId: "cup_1", force: true })]);
     // 가까이 보기가 비추기 뒤(판단 뒤) 사진에서 컵을 찾았지만 그 사진이 3초 넘게 옛것
     s.objects([seenAt(aimAt + 500)]);
     s.looks[0]!.done();
     s.ready(false);
     s.tick();
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", text: "식탁 위를 비춰 주세요" });
+    expect(s.last()).toMatchObject({ id: "plan:fsm-1", text: "식탁 위를 비춰 주세요" });
     s.ready(true);
     s.tick();
     expect(s.looks).toHaveLength(2);
     s.objects([seenAt(s.clock.t)]);
     s.tick();
-    expect(s.last()).toMatchObject({ step: "plan:pam-1:1" });
+    expect(s.last()).toMatchObject({ step: "plan:fsm-1:1" });
   });
 
   // 가로 키 큰 컵 r4·r5: 계획 대상 id가 유령이었고 겨눈 자리에 다른 id의 같은 컵이 보였는데 「찾은 뒤 다시 판단」으로 계획이 취소됐다
@@ -3116,7 +3116,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     expect(links).toEqual([["cup_7", "cup_1"]]);
     s.tick();
     expect(s.exec().some((l) => l.state === "failed")).toBe(false);
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", step: "plan:pam-1:1" });
+    expect(s.last()).toMatchObject({ id: "plan:fsm-1", step: "plan:fsm-1:1" });
     // 마시는 그릇 무리의 다른 종류(병)도 0.5m 안이면 잇는다. 0.5m 밖은 잇지 않는다
     const b: [string, string][] = [];
     const t = runSetup({ objects: [seenAt(5_000)], over: { linkObject: (from, to) => { b.push([from, to]); return false; } } });
@@ -3141,7 +3141,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
       s.objects([{ ...seenAt(5_000), status: "out_of_view" }, neighbor(s)]);
       s.tick();
       expect(links, before).toEqual([]);
-      expect(s.exec().find((l) => l.state === "failed"), before).toMatchObject({ plan_id: "plan:pam-1", text: EXEC_TEXT.foundNew });
+      expect(s.exec().find((l) => l.state === "failed"), before).toMatchObject({ plan_id: "plan:fsm-1", text: EXEC_TEXT.foundNew });
     }
   });
 
@@ -3150,10 +3150,10 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     await blocked(s);
     s.objects([{ ...seenAt(5_000), status: "out_of_view" }, seenAt(s.clock.t, "cup_7", [2.2, 0.75, 1])]);
     s.tick();
-    expect(s.exec().find((l) => l.state === "failed")).toMatchObject({ plan_id: "plan:pam-1", text: EXEC_TEXT.foundNew });
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-1", status: "cancelled" });
-    await s.decide({ ...decision, id: "pam-2", seq: 2, atMs: s.clock.t });
-    expect(s.exec().filter((l) => l.plan_id === "plan:pam-2").map((l) => l.text)).not.toContain(EXEC_TEXT.held);
+    expect(s.exec().find((l) => l.state === "failed")).toMatchObject({ plan_id: "plan:fsm-1", text: EXEC_TEXT.foundNew });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "cancelled" });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2, atMs: s.clock.t });
+    expect(s.exec().filter((l) => l.plan_id === "plan:fsm-2").map((l) => l.text)).not.toContain(EXEC_TEXT.held);
   });
 
   // 가로 유리컵 실제 판 r2: 가까이 본 VLM이 그 자리 유리컵을 병으로 답해 bottle_2가 생겼고, 찾기가 컵만 찾아 「대상 물건이 보이지 않아」로 끝났다
@@ -3166,7 +3166,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     expect(s.exec().some((l) => l.state === "failed")).toBe(false);
     s.objects([{ ...seenAt(5_000), status: "gone" }, bottle("bottle_2", [2.3, 0.75, 1])]);
     s.tick();
-    expect(s.exec().find((l) => l.state === "failed")).toMatchObject({ plan_id: "plan:pam-1", text: EXEC_TEXT.foundNew });
+    expect(s.exec().find((l) => l.state === "failed")).toMatchObject({ plan_id: "plan:fsm-1", text: EXEC_TEXT.foundNew });
   });
 
   // 가로 유리컵 실제 판 r6: 찾던 cup_9가 겨눈 자리에서 다시 보였는데 같은 자리의 다른 id를 찾아 「찾은 뒤 다시 판단」으로 계획을 버렸다
@@ -3187,7 +3187,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     s.tick();
     s.looks[0]!.done();
     s.tick(4_100);
-    expect(s.exec().find((l) => l.state === "failed")).toMatchObject({ plan_id: "plan:pam-1", text: CHECK_TEXT.stale });
+    expect(s.exec().find((l) => l.state === "failed")).toMatchObject({ plan_id: "plan:fsm-1", text: CHECK_TEXT.stale });
     expect(s.guards.at(-1)).toEqual(["cup_1", false]);
     const carried = runSetup({ objects: [{ ...seenAt(5_000), carried: true }] });
     await carried.decide(decision);
@@ -3243,14 +3243,14 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
     s.tick();
     await s.decide(decision);
     expect(s.commands()).toEqual([]);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "planned", text: EXEC_TEXT.inUse });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "planned", text: EXEC_TEXT.inUse });
     s.who({});
     for (let i = 0; i < 40; i++) s.tick();
     expect(s.commands()).toEqual([]);
     expect(s.exec().filter((l) => l.text === EXEC_TEXT.inUse)).toHaveLength(1);
     s.who(null);
     s.tick();
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", text: "식탁으로 이동해 주세요", speak: true });
+    expect(s.last()).toMatchObject({ id: "plan:fsm-1", text: "식탁으로 이동해 주세요", speak: true });
   });
 
   it("사람이 holdMs 넘게 계속 있으면 그 계획을 「사람이 쓰는 중이라 실행하지 않아요」로 닫는다", async () => {
@@ -3259,7 +3259,7 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
     s.tick();
     await s.decide(decision);
     for (let i = 0; i * 1000 <= CONTENTS_HOLD.holdMs + 1000; i++) s.tick(1000);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.inUseLong });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.inUseLong });
     expect(s.commands()).toEqual([]);
   });
 
@@ -3277,7 +3277,7 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
     expect(s.commands()).toEqual([]);
     talking = false;
     s.tick();
-    expect(s.last()).toMatchObject({ id: "plan:pam-1", text: "식탁으로 이동해 주세요" });
+    expect(s.last()).toMatchObject({ id: "plan:fsm-1", text: "식탁으로 이동해 주세요" });
   });
 });
 
@@ -3297,25 +3297,25 @@ describe("실행 추적: 계획 검사에서 버린 계획", () => {
         : real.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal)),
     });
     await s.decide(decision);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.badPlan, reason: "2번 집기: 집을 물건(cup_9)이 World State에 없습니다" });
-    expect(logged.some((l) => l.includes("plan:pam-1") && l.includes("2번 집기: 집을 물건(cup_9)이 World State에 없습니다"))).toBe(true);
-    await s.decide({ ...decision, id: "pam-2", seq: 2 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.badPlan, reason: "2번 집기: 집을 물건(cup_9)이 World State에 없습니다" });
+    expect(logged.some((l) => l.includes("plan:fsm-1") && l.includes("2번 집기: 집을 물건(cup_9)이 World State에 없습니다"))).toBe(true);
+    await s.decide({ ...decision, id: "fsm-2", seq: 2 });
     expect(s.exec().some((e) => e.text === EXEC_TEXT.held)).toBe(false);
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-2", status: "running" });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-2", status: "running" });
   });
 });
 
-// wide-mug q3: 「컵을 들어 주세요」 중에 폰 든 사람이 보여 PAM이 「컵에 콜라 따라 주기」를 골랐고, 「새 판단으로 바뀜」으로 컵 치우기가 취소됐다
+// wide-mug q3: 「컵을 들어 주세요」 중에 폰 든 사람이 보여 FSM 판단이 「컵에 콜라 따라 주기」를 골랐고, 「새 판단으로 바뀜」으로 컵 치우기가 취소됐다
 describe("실행 추적: 손대는 단계 중 다른 행동 판단", () => {
   it("집기 중 직접 받은 말 부탁은 집기가 끝나면 한 번만 계획 모드로 보낸다", async () => {
     const s = setup();
     await s.decide(decision);
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     s.t.onRequest({ task: "사용자에게 물어보기", heard: "어떻게 할지 물어봐 줘", atMs: s.clock.t, afterSeq: 1 });
     s.t.tick();
     await s.t.idle();
-    expect(s.plans.current()?.id).toBe("plan:pam-1");
-    s.t.onAnswer("plan:pam-1", "plan:pam-1:2", "done");
+    expect(s.plans.current()?.id).toBe("plan:fsm-1");
+    s.t.onAnswer("plan:fsm-1", "plan:fsm-1:2", "done");
     s.t.tick();
     await s.t.idle();
     expect(s.plans.current()?.id).toBe("plan:say-1");
@@ -3327,30 +3327,30 @@ describe("실행 추적: 손대는 단계 중 다른 행동 판단", () => {
     s.t.onEye([1, 2]);
     await s.decide(decision);
     // 1 가기 단계: 다른 행동 판단은 지금처럼 계획을 바꾼다
-    await s.decide(ask("pam-2", 2));
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-2" });
+    await s.decide(ask("fsm-2", 2));
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-2" });
     const t = setup();
     await t.decide(decision);
-    t.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-    expect(t.last()).toMatchObject({ step: "plan:pam-1:2", text: "컵을 들어 주세요" });
+    t.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+    expect(t.last()).toMatchObject({ step: "plan:fsm-1:2", text: "컵을 들어 주세요" });
     // 2 집기 단계: 다른 행동 판단은 기록만 한다
-    await t.decide(ask("pam-2", 2));
-    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", text: EXEC_TEXT.handling });
-    expect(t.plans.current()).toMatchObject({ id: "plan:pam-1", status: "running" });
+    await t.decide(ask("fsm-2", 2));
+    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", text: EXEC_TEXT.handling });
+    expect(t.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "running" });
     // 3 들고 싱크대로 가는 동안도
-    t.t.onAnswer("plan:pam-1", "plan:pam-1:2", "done");
-    await t.decide(ask("pam-3", 3));
-    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-3", text: EXEC_TEXT.handling });
-    expect(t.plans.current()).toMatchObject({ id: "plan:pam-1", status: "running" });
+    t.t.onAnswer("plan:fsm-1", "plan:fsm-1:2", "done");
+    await t.decide(ask("fsm-3", 3));
+    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-3", text: EXEC_TEXT.handling });
+    expect(t.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "running" });
   });
 
   it("손대는 단계 중이어도 사람이 말로 한 부탁(들은 말이 든 판단)은 계획을 바꾼다", async () => {
     const w = world([cup("present")]);
     const t = setup({ w: () => w });
     await t.decide(decision);
-    t.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-    await t.decide({ ...ask("pam-2", 2), textSent: "사람이 말함: 「어떻게 할지 물어봐 줘」" });
-    expect(t.plans.current()).toMatchObject({ id: "plan:pam-2" });
+    t.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+    await t.decide({ ...ask("fsm-2", 2), textSent: "사람이 말함: 「어떻게 할지 물어봐 줘」" });
+    expect(t.plans.current()).toMatchObject({ id: "plan:fsm-2" });
   });
 
   // 가기 단계 중에 요청한 다른 계획이 집기·운반 중에 도착하면 기존 계획을 취소했다
@@ -3364,24 +3364,24 @@ describe("실행 추적: 손대는 단계 중 다른 행동 판단", () => {
         plans, w,
         planner: (d, signal) => {
           const made = real.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal);
-          return d.id === "pam-2" ? new Promise((done) => { release = () => done(made); }) : made;
+          return d.id === "fsm-2" ? new Promise((done) => { release = () => done(made); }) : made;
         },
       });
       await s.decide(decision);
-      expect(s.last()).toMatchObject({ step: "plan:pam-1:1" });
+      expect(s.last()).toMatchObject({ step: "plan:fsm-1:1" });
       // 1 가기 단계에서 다른 행동 판단: 계획을 만들기 시작한다(아직 손대는 단계가 아니다)
-      s.t.onDecision({ ...ask("pam-2", 2), ...(spoken ? { textSent: "사람이 말함: 「어떻게 할지 물어봐 줘」" } : {}) });
+      s.t.onDecision({ ...ask("fsm-2", 2), ...(spoken ? { textSent: "사람이 말함: 「어떻게 할지 물어봐 줘」" } : {}) });
       // 2 그 사이 집기 단계로 넘어간다
-      s.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
-      expect(s.last()).toMatchObject({ step: "plan:pam-1:2" });
+      s.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
+      expect(s.last()).toMatchObject({ step: "plan:fsm-1:2" });
       // 3 새 계획이 도착한다
       release();
       await s.t.idle();
       if (spoken) {
-        expect(s.plans.current(), "말로 한 부탁").toMatchObject({ id: "plan:pam-2" });
+        expect(s.plans.current(), "말로 한 부탁").toMatchObject({ id: "plan:fsm-2" });
       } else {
-        expect(s.plans.current()).toMatchObject({ id: "plan:pam-1", status: "running" });
-        expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", state: "failed", text: EXEC_TEXT.handling });
+        expect(s.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "running" });
+        expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: EXEC_TEXT.handling });
       }
     }
   });
@@ -3391,7 +3391,7 @@ describe("실행 추적: 손대는 단계 중 다른 행동 판단", () => {
     const said: string[] = [];
     const t = setup({ w: () => w, thought: (text) => said.push(text) });
     await t.decide(decision);
-    t.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    t.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     w = world([cup("present", "in_hand", 9_500)], "holding_object", 9_500);
     w = { ...w, person: { ...w.person, visible: true, since_ms: 9_500, holding: ["cup_1"] } };
     t.t.tick();
@@ -3413,7 +3413,7 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
   }
   const finishCup = async (s: ReturnType<typeof setup>) => {
     await s.decide(decision);
-    for (const n of [1, 2, 3, 4]) s.t.onAnswer("plan:pam-1", `plan:pam-1:${n}`, "done");
+    for (const n of [1, 2, 3, 4]) s.t.onAnswer("plan:fsm-1", `plan:fsm-1:${n}`, "done");
   };
 
   it("계획이 끝나면 걷지 않고 지금 아는 사실로 사용자 위치를 확인한 뒤(지금 자리에서 보기 lookMs) 「충전 자리로 가 주세요」 하나를 보내고, 폰 눈이 충전 자리 1.2m 안에 들면 지우고 지켜본다", async () => {
@@ -3556,19 +3556,19 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     await finishCup(s);
     s.at(5, 1, DOCK.lookMs);
     expect(s.last()).toMatchObject({ id: "dock:1" });
-    await s.decide({ ...decision, id: "pam-2", seq: 2, atMs: s.clock.t });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", text: EXEC_TEXT.docking });
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-1", status: "done" });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2, atMs: s.clock.t });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", text: EXEC_TEXT.docking });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "done" });
     s.at(10.5, 10.5);
-    await s.decide({ ...decision, id: "pam-3", seq: 3, atMs: s.clock.t });
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-3", status: "running" });
+    await s.decide({ ...decision, id: "fsm-3", seq: 3, atMs: s.clock.t });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-3", status: "running" });
     // 사용자가 중단한 뒤에는 자동 복귀도 시작하지 않는다.
     expect(s.heard("그만")).toMatchObject({ id: "stop" });
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-3", status: "cancelled" });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-3", status: "cancelled" });
     s.at(5, 1, DOCK.lookMs);
     expect(s.docks().some(c => c.id === "dock:2")).toBe(false);
-    await s.decide({ ...decision, id: "pam-4", seq: 4, atMs: s.clock.t });
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-4", status: "running" });
+    await s.decide({ ...decision, id: "fsm-4", seq: 4, atMs: s.clock.t });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-4", status: "running" });
   });
 
   it("폰 눈을 모르면(맞추기 전) 거리 모름으로 보내고, 「완료」 단추나 그 명령에 한 말 「다 했어」로 닿은 것으로 받는다. 다른 명령에 한 말은 버린다", async () => {
@@ -3584,13 +3584,13 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
         expect(s.t.onAnswer("dock:1", "dock:1:9", "done")).toBe(false);
         expect(s.t.onAnswer("dock:1", "dock:1:1", "done")).toBe(true);
       } else {
-        expect(s.t.onHeard("다 했어", { kind: "command", id: "plan:pam-1", step: "plan:pam-1:4", pending: [] })).toEqual({ kind: "stale" });
+        expect(s.t.onHeard("다 했어", { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:4", pending: [] })).toEqual({ kind: "stale" });
         expect(s.heard("다 했어")).toMatchObject({ id: "done" });
       }
       expect(s.last()).toEqual({ type: "command_clear", id: "dock:1" });
       expect(s.said.at(-1), how).toBe(DOCK_TEXT.docked);
-      await s.decide({ ...decision, id: "pam-2", seq: 2, atMs: s.clock.t });
-      expect(s.plans.current(), how).toMatchObject({ id: "plan:pam-2", status: "running" });
+      await s.decide({ ...decision, id: "fsm-2", seq: 2, atMs: s.clock.t });
+      expect(s.plans.current(), how).toMatchObject({ id: "plan:fsm-2", status: "running" });
     }
   });
 
@@ -3602,11 +3602,11 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     await finishCup(s);
     s.at(5, 1, DOCK.lookMs);
     expect(s.last()).toMatchObject({ id: "dock:1" });
-    await s.decide({ ...decision, id: "pam-2", seq: 2, atMs: s.clock.t, textSent: "[지금] 컵 cup_1 보임" });
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", text: EXEC_TEXT.docking });
-    await s.decide({ ...decision, id: "pam-3", seq: 3, atMs: s.clock.t, textSent: "[지금] 컵 cup_1 보임\n사람이 말함: 「컵 좀 치워 줘」" });
+    await s.decide({ ...decision, id: "fsm-2", seq: 2, atMs: s.clock.t, textSent: "[지금] 컵 cup_1 보임" });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", text: EXEC_TEXT.docking });
+    await s.decide({ ...decision, id: "fsm-3", seq: 3, atMs: s.clock.t, textSent: "[지금] 컵 cup_1 보임\n사람이 말함: 「컵 좀 치워 줘」" });
     expect(s.phone.some((m) => m.type === "command_clear" && m.id === "dock:1")).toBe(true);
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-3", status: "running" });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-3", status: "running" });
   });
 
   it("명령을 낸 적 없이 닫힌 계획(실행 전 검사에서 멈춤)과 충전 자리를 모르는 집에서는 충전 자리로 가지 않는다", async () => {
@@ -3643,35 +3643,35 @@ describe("실행 추적: 계획 검사에서 버린 계획", () => {
         : real.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal)),
     });
     await s.decide(decision);
-    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-1", state: "failed", text: EXEC_TEXT.badPlan, reason: "2번 집기: 집을 물건(cup_9)이 World State에 없습니다" });
-    expect(logged.some((l) => l.includes("plan:pam-1") && l.includes("2번 집기: 집을 물건(cup_9)이 World State에 없습니다"))).toBe(true);
-    await s.decide({ ...decision, id: "pam-2", seq: 2 });
+    expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.badPlan, reason: "2번 집기: 집을 물건(cup_9)이 World State에 없습니다" });
+    expect(logged.some((l) => l.includes("plan:fsm-1") && l.includes("2번 집기: 집을 물건(cup_9)이 World State에 없습니다"))).toBe(true);
+    await s.decide({ ...decision, id: "fsm-2", seq: 2 });
     expect(s.exec().some((e) => e.text === EXEC_TEXT.held)).toBe(false);
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-2", status: "running" });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-2", status: "running" });
   });
 });
 
 describe("말 부탁 → 계획 모드(request_task, 묻기 답)", () => {
-  it("말 부탁은 PAM 판단 번호와 섞이지 않는다: PAM seq가 높아도 첫 말 부탁을 받고, 말 부탁보다 먼저 보낸 PAM 판단은 그 계획을 바꾸지 않으며, 뒤의 PAM 판단(다음 seq)은 그대로 받는다", async () => {
+  it("말 부탁은 FSM 판단 번호와 섞이지 않는다: 판단 seq가 높아도 첫 말 부탁을 받고, 말 부탁보다 먼저 보낸 FSM 판단은 그 계획을 바꾸지 않으며, 뒤의 FSM 판단(다음 seq)은 그대로 받는다", async () => {
     const plans = new PlanHub(smallFloor(), () => {}, () => "t");
     const w = () => world([cup("present")]);
     const real = testPlanner(llm);
     const t = setup({ plans, w, planner: (d, signal) => real.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal) });
-    const pam = (id: string, seq: number, atMs: number, action: string): DecisionRecord => ({ ...decision, id, seq, atMs, action });
-    await t.decide(pam("pam-9", 9, 9_000, "사용자에게 물어보기"));            // PAM seq 9까지 받음
-    t.t.onRequest({ task: "컵 치우기", heard: "컵 치워 줘", atMs: 10_000, afterSeq: 10 });   // pam-10은 이미 보냈고 답 전
+    const judged = (id: string, seq: number, atMs: number, action: string): DecisionRecord => ({ ...decision, id, seq, atMs, action });
+    await t.decide(judged("fsm-9", 9, 9_000, "사용자에게 물어보기"));            // 판단 seq 9까지 받음
+    t.t.onRequest({ task: "컵 치우기", heard: "컵 치워 줘", atMs: 10_000, afterSeq: 10 });   // fsm-10은 이미 보냈고 답 전
     await t.t.idle();
     expect(t.exec().find((e) => /^plan:say-/.test(e.plan_id))).toMatchObject({ state: "decided" });
     expect(t.plans.current()).toMatchObject({ id: expect.stringMatching(/^plan:say-/), goal: "컵 치우기" });
-    await t.decide(pam("pam-10", 10, 10_000, "사용자에게 물어보기"));          // 말 부탁 전에 보낸 요청의 답(같은 밀리초여도 번호로 가른다)
-    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-10", text: EXEC_TEXT.late });
-    await t.decide(pam("pam-11", 11, 10_000, "컵 치우기"));                   // 뒤에 보낸 요청: 같은 행동이면 진행 중 기록
-    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-11", text: EXEC_TEXT.same });
-    // 말 부탁 판단은 들은 말이 든 판단 기록 꼴이다(계획 전 검사·계획 모드·승인·실행이 PAM 판단과 같다)
+    await t.decide(judged("fsm-10", 10, 10_000, "사용자에게 물어보기"));          // 말 부탁 전에 보낸 요청의 답(같은 밀리초여도 번호로 가른다)
+    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-10", text: EXEC_TEXT.late });
+    await t.decide(judged("fsm-11", 11, 10_000, "컵 치우기"));                   // 뒤에 보낸 요청: 같은 행동이면 진행 중 기록
+    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-11", text: EXEC_TEXT.same });
+    // 말 부탁 판단은 들은 말이 든 판단 기록 꼴이다(계획 전 검사·계획 모드·승인·실행이 FSM 판단과 같다)
     expect(t.decisions().find((d) => d.source === "speech")).toMatchObject({ id: expect.stringMatching(/^say-/), seq: 0, afterSeq: 10, action: "컵 치우기", textSent: "사람이 말함: 「컵 치워 줘」", status: "valid" });
   });
 
-  it("말 부탁 계획을 아직 만드는 중에 그보다 먼저 본 관찰의 PAM 판단이 와도 그 계획을 끊지 않는다", async () => {
+  it("말 부탁 계획을 아직 만드는 중에 그보다 먼저 본 관찰의 FSM 판단이 와도 그 계획을 끊지 않는다", async () => {
     let release: (r: PlanResult) => void = () => {};
     const plans = new PlanHub(smallFloor(), () => {}, () => "t");
     const w = () => world([cup("present")]);
@@ -3679,8 +3679,8 @@ describe("말 부탁 → 계획 모드(request_task, 묻기 답)", () => {
     const t = setup({ plans, w, planner: (d, signal) => (d.source === "speech" ? new Promise<PlanResult>((r) => { release = r; }) : real.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal)) });
     t.t.onRequest({ task: "컵 치우기", heard: "컵 치워 줘", atMs: 10_000, afterSeq: 3 });
     // 말 부탁 전에 보낸 요청의 답(만드는 중인 계획을 기다리지 않고 바로 본다)
-    t.t.onDecision({ ...decision, id: "pam-3", seq: 3, atMs: 10_000, action: "사용자에게 물어보기" });
-    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-3", text: EXEC_TEXT.late });
+    t.t.onDecision({ ...decision, id: "fsm-3", seq: 3, atMs: 10_000, action: "사용자에게 물어보기" });
+    expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-3", text: EXEC_TEXT.late });
     const say = t.decisions().find((d) => d.source === "speech")!;
     release(await real.plan(planContext({ decision: say, world: w(), floor: plans.floor() })));
     await t.t.idle();
@@ -3689,16 +3689,16 @@ describe("말 부탁 → 계획 모드(request_task, 묻기 답)", () => {
 
   it("묻기 계획에 「치워 주세요」로 답하면 그 계획을 닫고 컵 치우기를 말 부탁 길로 시작한다. 「그대로 둬요」면 시작하지 않는다", async () => {
     const t = setup({ sentSeq: () => 4 });
-    await t.decide({ ...ask("pam-4", 4), atMs: 10_000 });
-    await t.answer("plan:pam-4", "clear");
-    expect(t.exec()).toContainEqual(expect.objectContaining({ plan_id: "plan:pam-4", state: "done" }));
+    await t.decide({ ...ask("fsm-4", 4), atMs: 10_000 });
+    await t.answer("plan:fsm-4", "clear");
+    expect(t.exec()).toContainEqual(expect.objectContaining({ plan_id: "plan:fsm-4", state: "done" }));
     expect(t.decisions().at(-1)).toMatchObject({ source: "speech", via: "answer", action: "컵 치우기", afterSeq: 4 });
     await t.t.idle();
     expect(t.exec().at(-1)).toMatchObject({ plan_id: expect.stringMatching(/^plan:say-/) });
     expect(t.plans.current()).toMatchObject({ id: expect.stringMatching(/^plan:say-/), goal: "컵 치우기" });
     const k = setup({ sentSeq: () => 5 });
-    await k.decide({ ...ask("pam-5", 5), atMs: 10_000 });
-    await k.answer("plan:pam-5", "keep");
+    await k.decide({ ...ask("fsm-5", 5), atMs: 10_000 });
+    await k.answer("plan:fsm-5", "keep");
     expect(k.decisions().filter((d) => d.source === "speech")).toEqual([]);
   });
 });
@@ -3959,11 +3959,11 @@ describe("사용자 FSM 컵 치우기: 미리 계획 · 실행 · 취소", () =>
     s.t.stop();
   });
 
-  it("사용자 FSM에서 오지 않은 계획(옛 수동 컵·PAM 판단)은 이 취소로 멈추지 않는다", async () => {
+  it("사용자 FSM에서 오지 않은 계획(옛 수동 컵·FSM 판단)은 이 취소로 멈추지 않는다", async () => {
     const s = fsmSetup(onTable);
-    await s.decide({ ...decision, id: "pam-9", seq: 9 });
+    await s.decide({ ...decision, id: "fsm-9", seq: 9 });
     s.t.cancelFsmCup("sat_down");
-    expect(s.plans.current()).toMatchObject({ id: "plan:pam-9", status: "running" });
+    expect(s.plans.current()).toMatchObject({ id: "plan:fsm-9", status: "running" });
     s.t.stop();
   });
 });

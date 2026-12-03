@@ -34,7 +34,7 @@ export interface DashData {
   goal: PendingGoal | null;
   /** 마지막으로 받은 습관 FSM 그림 자료(habit 메시지, src/brain/habit.ts). 시간 줄 사람 줄의 상태 이름이 쓴다. 받기 전이면 null. */
   habit: HabitFsm | null;
-  /** 사람 상태가 바뀐 때들(오래된 것부터 최근 PEOPLE_KEPT개). 시간 줄 사람 줄이 쓴다. 서버 사람 상태(person 메시지: 판단 PAM 답과 판단 사이 World State 하는 일,
+  /** 사람 상태가 바뀐 때들(오래된 것부터 최근 PEOPLE_KEPT개). 시간 줄 사람 줄이 쓴다. 서버 사람 상태(person 메시지: 판단 판단 답과 판단 사이 World State 하는 일,
    *  이름은 서버가 붙임)를 받으면 그것만 쓰고, 받기 전에는 유효한 판단의 fsm.state와 그 판단 시각으로 잇는다. 상태를 모르는 판단(null)은 더하지 않는다. */
   people: PersonAt[];
   robots: RobotMessage[];
@@ -207,7 +207,7 @@ export function currentStep(p: PlanView | null): PlanStep | null {
   return n > 0 ? p!.steps[n - 1]! : null;
 }
 
-/** 메시지 상자에 보이는 것: 최근 줄(오래된 것부터 TALK_SHOWN개, 다듬은 생각 메시지와 말풍선 카드 말을 받은 차례로). PAM의 원래 생각(reasoning)은 싣지 않는다.
+/** 메시지 상자에 보이는 것: 최근 줄(오래된 것부터 TALK_SHOWN개, 다듬은 생각 메시지와 말풍선 카드 말을 받은 차례로). 판단 LLM의 원래 생각(reasoning)은 싣지 않는다.
  *  사람 상태·목표·계획 단계의 때는 상자 왼쪽 시간 줄 카드가 보인다(timeline.ts). */
 export interface Talk {
   lines: { id: string; text: string }[];

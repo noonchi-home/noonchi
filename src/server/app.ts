@@ -17,7 +17,6 @@ import type { CameraTrack, CameraTrackPhone, CameraTrackRecord, CameraTrackRepla
 import type { ControlMode } from "../contract/setup.js";
 import type { DeviceHub, RoomSpec } from "../contract/devices.js";
 import type { HistoryDb } from "../brain/index.js";
-import type { ReflectResult } from "../brain/index.js";
 import type { LayoutEditor } from "../layout/index.js";
 import type { PhoneServer, SyncState } from "../phone/index.js";
 import type { StartPose } from "../phone/index.js";
@@ -129,12 +128,8 @@ export interface AppOptions {
   userFsm?: { now: () => unknown; night: () => Promise<unknown> };
   nodeDeliveries?: (q: import("./home/node-deliveries.js").DeliveryQuery) => import("../contract/node-delivery.js").StoredNodeDelivery[];
   sessionTrace?: (q: import("./home/node-deliveries.js").DeliveryQuery) => import("../contract/trace.js").SessionTraceRevision[];
-  /** 그날 반성(src/brain/history/reflect.ts). 있으면 POST /api/reflection/run. */
-  reflect?: (day: string) => Promise<ReflectResult>;
   /** 시스템 날짜 상태(GET /api/day, 접속 때 {type:"day"}). */
   day?: () => import("../contract/reflection.js").DayView;
-  /** 하루 마치기(POST /api/day/finish). 없으면 404. */
-  finishDay?: (day: string) => Promise<import("../contract/reflection.js").FinishResult>;
 }
 
 export interface TwinHomeApp {
@@ -161,7 +156,7 @@ const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 /** 준비 상태를 모를 때(앱만 따로 띄운 시험). */
 const NOT_READY: ReadyView = {
   ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false },
-  pam: { base_url: "", model: "", key: false, reachable: false }, agent: { provider: "openai", base_url: "", model: "", key: false, reachable: false }, db: false,
+  llm: { base_url: "", model: "", key: false, reachable: false }, agent: { provider: "openai", base_url: "", model: "", key: false, reachable: false }, db: false,
 };
 
 /** 기본 허용 출처: 이 PC(localhost·127.0.0.1·[::1])의 모든 포트. */

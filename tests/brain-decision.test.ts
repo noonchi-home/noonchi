@@ -1,25 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  CUP_FSM_MEMORY, CUP_MEMORY, CUP_TASKS, PERSON_ACTIVITIES, checkInput, isoWithOffset,
-  validateCandidateFsm, validateMemory, validatePrediction, validateTasks, type DecisionInput, type FsmMemory,
+  CUP_FSM_MEMORY, PERSON_ACTIVITIES, isoWithOffset,
+  validateCandidateFsm, validateMemory, type FsmMemory,
 } from "../src/brain/decision.js";
-import { candidateFsmOf } from "../src/brain/pam/adopt.js";
-import { MEMORY_CHECK_PROMPT } from "../src/brain/pam/memoryCheck.js";
+import { candidateFsmOf } from "../src/brain/history/adopt.js";
 import { FSM_STATE_TEXT } from "../src/world/labels.js";
 import { LEARNED_ACTIONS } from "../src/act/tasks.js";
 import { LEARNED_FSM_MEMORY, learnedFsm } from "../scripts/learned-memory.js";
 
-const input = (over: Partial<DecisionInput> = {}): DecisionInput => ({
-  text: "12:00:00 사람 보임", finalTime: "2026-11-04T12:00:08.000+09:00", memory: CUP_MEMORY, memoryKind: "list", tasks: [...CUP_TASKS], lastState: null,
-  facts: { contents: "empty" }, ...over,
-});
-
-describe("PAM 계약 검사(Python PAM과 같은 규칙, 검사 글도 같다)", () => {
-  it("작업 목록은 비어 있지 않은 글 목록", () => {
-    expect(validateTasks(["컵 치우기"])).toEqual(["컵 치우기"]);
-    expect(() => validateTasks([])).toThrow(/at least one/);
-    expect(() => validateTasks(["  "])).toThrow();
-  });
+describe("기억 계약 검사(검사 글은 영어)", () => {
 
   it("list 기억은 rules만, 규칙은 trigger·action만", () => {
     expect(validateMemory({ rules: [{ trigger: "a", action: "b" }] }, "list")).toBeTruthy();
@@ -38,32 +27,10 @@ describe("PAM 계약 검사(Python PAM과 같은 규칙, 검사 글도 같다)",
     expect(() => validateMemory(ok, "tree" as "fsm")).toThrow();
   });
 
-  it("예측은 observation·reasoning·task_index만, 번호는 -1..n-1 정수", () => {
-    const tasks = ["a", "b"];
-    expect(validatePrediction({ observation: "o", reasoning: "r", task_index: -1 }, tasks).task_index).toBe(-1);
-    expect(() => validatePrediction({ observation: "o", reasoning: "r", task_index: 2 }, tasks)).toThrow(/-1 to 1/);
-    expect(() => validatePrediction({ observation: "o", reasoning: "r", task_index: 1.5 }, tasks)).toThrow();
-    expect(() => validatePrediction({ observation: "o", reasoning: "r", task_index: true }, tasks)).toThrow();
-    expect(() => validatePrediction({ observation: "o", reasoning: "r", task_index: 0, extra: 1 }, tasks)).toThrow();
-  });
 });
 
 describe("판단 입력(텍스트)", () => {
-  it("관찰 텍스트·시간대 있는 최종 시각·작업 목록·기억 모양을 검사한다", () => {
-    expect(() => checkInput(input())).not.toThrow();
-    expect(() => checkInput(input({ text: "  " }))).toThrow(/관찰 텍스트/);
-    expect(() => checkInput(input({ text: "가".repeat(20_001) }))).toThrow(/20000/);
-    expect(() => checkInput(input({ finalTime: "2026-11-04T12:00:08" }))).toThrow(/시간대/);
-    expect(() => checkInput(input({ finalTime: "어제" }))).toThrow(/시간대/);
-    expect(() => checkInput(input({ tasks: [] }))).toThrow(/at least one/);
-    expect(() => checkInput(input({ memoryKind: "fsm" }))).toThrow(/incorrect fields/);
-  });
 
-  it("판단 입력 타입에 사진 칸이 없다", () => {
-    // @ts-expect-error 판단 입력에는 사진 칸이 없다
-    const bad: DecisionInput = { ...input(), frames: [] };
-    expect(bad).toBeTruthy();
-  });
 
   it("시각은 그 시간대의 ISO", () => {
     expect(isoWithOffset(Date.parse("2026-11-04T03:00:01Z"), 540)).toBe("2026-11-04T12:00:01.000+09:00");
@@ -152,9 +119,8 @@ describe("seed 물 채우기 화살표 조건", () => {
     expect(water(CUP_FSM_MEMORY)).toEqual({ to: "drinking", on: "사용자가 마시던 것을 다 마시고 계속 먹는다.", when: "식탁에 앉아 있다.", action: "컵에 물 채워 주기" });
     expect(water(LEARNED_FSM_MEMORY)).toEqual(water(CUP_FSM_MEMORY));
   });
-  it("코드 검사(기억·후보 FSM)가 받고, 뜻 검사 지시문은 사람 자세를 사람 쪽 조건으로 받는다", () => {
+  it("코드 검사(기억·후보 FSM)가 받는다", () => {
     expect(validateMemory(structuredClone(CUP_FSM_MEMORY), "fsm")).toEqual(CUP_FSM_MEMORY);
     expect(() => validateCandidateFsm(structuredClone(candidateFsmOf(CUP_FSM_MEMORY)) as never, CUP_FSM_MEMORY)).not.toThrow();
-    expect(MEMORY_CHECK_PROMPT).toMatch(/posture/);
   });
 });

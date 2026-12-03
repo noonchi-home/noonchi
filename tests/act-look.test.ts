@@ -36,12 +36,12 @@ const worldOf = (objects: WorldObject[]): WorldView => ({
 });
 const fact = (value: string) => ({ value, at_ms: 0, since_ms: 0, certainty: "confirmed" as const });
 
-/** A: 멈춘 놓기 단계 plan:pam-1:4. settled는 settle로 받은 값(받은 순서), ac를 끊으면 단계가 끝난 것이다. */
+/** A: 멈춘 놓기 단계 plan:fsm-1:4. settled는 settle로 받은 값(받은 순서), ac를 끊으면 단계가 끝난 것이다. */
 function stall(over: Partial<Stall> = {}) {
   const ac = new AbortController();
   const settled: boolean[] = [];
   const s: Stall = {
-    planId: "plan:pam-1", stepId: "plan:pam-1:4", kind: "place", label: "컵 내려놓기", command: "컵을 놓아 주세요",
+    planId: "plan:fsm-1", stepId: "plan:fsm-1:4", kind: "place", label: "컵 내려놓기", command: "컵을 놓아 주세요",
     until: { object: "cup_1", follow: true, facts: { place: "in_sink" } }, stuckMs: 8000, looks: 0, spots: [CUP, SINK], gen: 4, signal: ac.signal,
     settle: (c) => settled.push(c), ...over,
   };
@@ -148,12 +148,12 @@ describe("보기 담당: 내용물 보류의 가까이 보기(contents)", () => 
   it("다른 일이 없으면 관찰 모드 없이 그 컵을 가까이 보고 look 기록(계기 unknown_fact, 그 계획 id, 단계 id 없음)과 done 한 번. 30초 안에 본 컵은 보지 않고 done만", async () => {
     const t = await setup({ script: () => [["wait", { reason: "x" }]] });
     let done = 0;
-    const h = { planId: "plan:pam-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; } };
+    const h = { planId: "plan:fsm-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; } };
     expect(t.looker.contents(h)).toBe(true);
     await t.looker.idle();
     expect(t.llm.bodies()).toHaveLength(0);
     expect(t.looked).toEqual([CUP]);
-    expect(t.looks()).toEqual([expect.objectContaining({ trigger: "unknown_fact", tool: "look_closer", target: "cup_1", plan_id: "plan:pam-1" })]);
+    expect(t.looks()).toEqual([expect.objectContaining({ trigger: "unknown_fact", tool: "look_closer", target: "cup_1", plan_id: "plan:fsm-1" })]);
     expect(t.looks()[0]).not.toHaveProperty("step_id");
     expect(done).toBe(1);
     expect(t.looker.contents(h)).toBe(true);
@@ -186,7 +186,7 @@ describe("보기 담당: 내용물 보류의 가까이 보기(contents)", () => 
     const top: CloserResult = { ...(CLOSER_FOUND as Extract<CloserResult, { ok: true }>), frames: 2, found: [{ id: "cup_1", cls: "cup", score: 1, facts: ["empty", "empty"] }], top: [{ frame_id: "e8.t1", kept: true }, { frame_id: "e9.t2", kept: false, why: "no_vessel" }] };
     const t = await setup({ script: () => [["wait", { reason: "x" }]], options: { topLook: async (spot, since, signal) => { calls.push([spot, since, signal]); return top; } } });
     let done = 0;
-    const h = { planId: "plan:pam-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; } };
+    const h = { planId: "plan:fsm-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; } };
     expect(t.looker.contents(h)).toBe(true);
     await t.looker.idle();
     expect(t.looker.contents({ ...h, top: { sinceMs: 99_000 } })).toBe(true);
@@ -194,7 +194,7 @@ describe("보기 담당: 내용물 보류의 가까이 보기(contents)", () => 
     expect(calls).toEqual([[CUP, 99_000, expect.any(AbortSignal)]]);
     expect(t.llm.bodies()).toHaveLength(0);
     expect(t.looks()).toHaveLength(2);
-    expect(t.looks()[1]).toMatchObject({ trigger: "unknown_fact", tool: "look_closer", target: "cup_1", plan_id: "plan:pam-1", reason: LOOK_TEXT.above("컵"), result: top });
+    expect(t.looks()[1]).toMatchObject({ trigger: "unknown_fact", tool: "look_closer", target: "cup_1", plan_id: "plan:fsm-1", reason: LOOK_TEXT.above("컵"), result: top });
     expect(t.looks()[1]!.text).toContain(LOOK_TEXT.topDrop.no_vessel);
     expect(done).toBe(2);
   });
@@ -210,7 +210,7 @@ describe("보기 담당: 내용물 보류의 가까이 보기(contents)", () => 
       t.looker.tick();
       await vi.waitFor(() => expect(t.llm.bodies()).toHaveLength(1));
       let done = 0;
-      expect(t.looker.contents({ planId: "plan:pam-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; }, top: { sinceMs: 5 } })).toBe(true);
+      expect(t.looker.contents({ planId: "plan:fsm-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; }, top: { sinceMs: 5 } })).toBe(true);
       await t.looker.idle();
       expect(tops).toEqual([5]);
       expect(t.looks()).toEqual([expect.objectContaining({ reason: LOOK_TEXT.above("컵") })]);
@@ -220,7 +220,7 @@ describe("보기 담당: 내용물 보류의 가까이 보기(contents)", () => 
     }
     const none = await setup({ script: () => [["wait", { reason: "x" }]] });
     let done = 0;
-    expect(none.looker.contents({ planId: "plan:pam-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; }, top: { sinceMs: 5 } })).toBe(true);
+    expect(none.looker.contents({ planId: "plan:fsm-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; }, top: { sinceMs: 5 } })).toBe(true);
     await none.looker.idle();
     expect(done).toBe(1);
     expect(none.looks()).toEqual([]);
@@ -232,7 +232,7 @@ describe("보기 담당: 내용물 보류의 가까이 보기(contents)", () => 
     expect(t.looker.stalled(stall().s)).toBe(true);
     await vi.waitFor(() => expect(t.llm.bodies()).toHaveLength(1));
     let done = 0;
-    expect(t.looker.contents({ planId: "plan:pam-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; } })).toBe(false);
+    expect(t.looker.contents({ planId: "plan:fsm-1", objectId: "cup_1", spot: CUP, signal: new AbortController().signal, done: () => { done++; } })).toBe(false);
     releaseA();
     await t.looker.idle();
     expect(done).toBe(0);
@@ -258,7 +258,7 @@ describe("보기 담당: 멈춘 단계(A)가 먼저", () => {
       const a = t.llm.bodies().find((b) => isA(String(b.input[0].content)))!;
       expect(a.tools.map((x: { name: string }) => x.name)).toEqual(["look_closer", "wait"]);
       expect(t.looks()).toHaveLength(1);
-      expect(t.looks()[0]).toMatchObject({ trigger: "stalled", tool: "wait", plan_id: "plan:pam-1", step_id: "plan:pam-1:4" });
+      expect(t.looks()[0]).toMatchObject({ trigger: "stalled", tool: "wait", plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4" });
       expect(settled).toEqual([true]);
     } finally {
       releaseB();
@@ -311,7 +311,7 @@ describe("보기 담당: 가까이 보기 실행", () => {
     expect(t.looked).toEqual([{ id: "sink_1", label: "싱크대", position: SINK_TOP }]);
     expect(t.looks()).toEqual([{
       type: "look", at_ms: 100_000, trigger: "stalled", target: "sink_1", tool: "look_closer", reason: "싱크대 안 컵을 더 잘 보려고",
-      text: "싱크대 쪽을 가까이 봄 · 컵 보임", result: CLOSER_FOUND, plan_id: "plan:pam-1", step_id: "plan:pam-1:4",
+      text: "싱크대 쪽을 가까이 봄 · 컵 보임", result: CLOSER_FOUND, plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4",
     }]);
     expect(a.settled).toEqual([true]);
     expect(t.looker.status()).toMatchObject({ calls: 1, looks: 1, waits: 0 });
@@ -441,7 +441,7 @@ describe("보기 담당: 한 시간 상한", () => {
     expect(a.settled).toEqual([true]);
     expect(t.looks().at(-1)).toEqual({
       type: "look", at_ms: 102_000, trigger: "stalled", target: "cup_1", tool: "wait", reason: LOOK_TEXT.capped, text: "컵 쪽은 기다림", result: null,
-      plan_id: "plan:pam-1", step_id: "plan:pam-1:4",
+      plan_id: "plan:fsm-1", step_id: "plan:fsm-1:4",
     });
 
     t.clock.t = 100_000 + 3_600_000;

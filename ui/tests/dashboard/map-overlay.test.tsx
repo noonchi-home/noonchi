@@ -387,7 +387,7 @@ describe("트윈 위 트레이스 표시", () => {
   });
 
   it("행동 선택·VLM 장면 해석 줄만 있으면 트윈에 트레이스 표시가 없다", () => {
-    const rows = traceRows("t5", (t) => { t.finish(t.start("vlm"), "done", "scene_objects"); t.start("pam", { decision_id: "pam-1" }); });
+    const rows = traceRows("t5", (t) => { t.finish(t.start("vlm"), "done", "scene_objects"); t.start("action", { decision_id: "fsm-1" }); });
     const { container } = render(traced(3, rows));
     expect(container.querySelector("[data-trace-mark], [data-trace-line], [data-trace-dot]")).toBeNull();
   });
@@ -407,7 +407,7 @@ class FakeSocket {
 const HEALTH: HealthView = {
   ok: true, devices: 0, hub: "memory", transport: null, provider: "openai", model: "m", twin: true, eye: false,
   home: { id: "mokryeon_180b", name: "한양목련 180B" }, phone_urls: [], brain: false, mode: "test",
-  ready: { ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false }, pam: { base_url: "", model: "", key: false, reachable: false },
+  ready: { ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false }, llm: { base_url: "", model: "", key: false, reachable: false },
     agent: { provider: "openai", base_url: "", model: "", key: false, reachable: false }, db: false },
 };
 

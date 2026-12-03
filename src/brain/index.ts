@@ -1,7 +1,7 @@
-// PAM(판단·반성, src/brain/pam/)·기록·반성(구현명세서 6.12·6.13)
+// FSM 판단·야간 반성의 LLM 연결(src/brain/llm/)·기록·반성(구현명세서 6.12·6.13)
 // 다른 도메인은 이 입구로만 가져온다.
-export { Decider, decisionWorld, goalEdgeOf } from "./decide.js";
-export { TEMP_STATE, type FsmMemory, type PamMemory, edgeLearned, isoWithOffset, seedTrigger } from "./decision.js";
+export { decisionWorld, goalEdgeOf, traceDecision } from "./decide.js";
+export { TEMP_STATE, type FsmMemory, type DecisionMemory, edgeLearned, isoWithOffset, seedTrigger } from "./decision.js";
 export { PersonLane, stateOfWorld } from "./person.js";
 export { type GoalPick, goalAhead } from "./goal.js";
 export { habitView } from "./habit.js";
@@ -13,15 +13,13 @@ export { DAY_TEXT, FEEDBACK_TEXT, LEARNING_TEXT, MODE_TEXT, PHOTO_TEXT, REFLECT_
 export { publicReflection } from "./history/reflection-wire.js";
 export { reflectionDetail } from "./history/reflection-detail.js";
 export { type DeviceNote, attachRecorder, deviceRecorder, recordBrainLog, recordPlan, recordFeedback, topic } from "./history/recorder.js";
-export { type ReflectResult, memoryForDay, previewDayMemory, loadReflectAt, runReflection, scheduleReflection } from "./history/reflect.js";
-export { nightSave, type NightSave, type NightStore } from "./history/night.js";
-export { prepareReflectionThread, reflectInThread, type NightHooks, type NightJob } from "./history/night-host.js";
+export { memoryForDay, previewDayMemory } from "./history/reflect.js";
 export { datasetWriter, loadRetention, sweep } from "./history/retention.js";
 export { daySummary, isDay } from "./history/summary.js";
-export { PamClient, PamLlm, pamSettings } from "./pam/index.js";
+export { FsmLlm, fsmLlmSettings } from "./llm/index.js";
 export { type ThoughtFeed, decisionLines, lastStoredThoughts, storeThought, thoughtFeed } from "./thought.js";
 
-export { BrainPlans, NightReflection, dailyMemory, planningRoutes, type MakePlan } from "./node.js";
+export { BrainPlans, dailyMemory, planningRoutes, type MakePlan } from "./node.js";
 export { decisionLog } from "./decide.js";
 export { findRoutines, minuteOfDay, routineAllows, routineEdge, withRoutines, ROUTINE_WINDOW_MIN, STUDY_STATE, type HelpRoutine } from "./history/routines.js";
 export { readDayMemory } from "./history/reflect.js";

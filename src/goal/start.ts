@@ -45,8 +45,6 @@ export async function startGoalNode(o: {
   offsetMinutes?: number;
   /** ms → 시스템 날짜(HistoryDb.dayOf): 습관 방문 「하루 한 번」의 하루. */
   dayOf: (ms: number) => string;
-  /** 하루 마치기 중: 습관 방문을 미룬다. */
-  hold: () => boolean;
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
   learning: () => boolean;
   manualLearning?: () => boolean;
@@ -135,7 +133,7 @@ export async function startGoalNode(o: {
             cup.last_seen_ms >= checking.since && !cup.carried && cup.facts.place?.certainty === "confirmed" && cup.facts.place.value !== "in_hand"),
           cupCarried: cupCarried(view.person, goalFacts.meal, view.objects, now) });
         // 배운 도움 습관의 시각이면 확인하러 간다(확인 중인 목표·실행 중이면 미룬다)
-        habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.hold() || o.learning() || !!o.manualLearning?.(), dayOf: o.dayOf });
+        habits.tick({ now, rev, map, routines: o.routines?.() ?? [], offsetMinutes: o.offsetMinutes ?? 540, busy: rooms.isBusy() || !!checking || o.learning() || !!o.manualLearning?.(), dayOf: o.dayOf });
         o.afterTick?.();
       });
     },

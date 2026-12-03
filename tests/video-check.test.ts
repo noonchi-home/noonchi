@@ -260,7 +260,7 @@ describe("video-check", () => {
     });
     // pfsm10: --expect-after(36.3초)에서 재 첫 명령이 그보다 앞인 판에 12.3초 같은 엉뚱한 값이 나왔다
     it("반응 줄: 사람이 떠난 때(기록의 「사람 사라짐」, 서버 시각)에서 그 뒤 첫 명령까지를 서버 시각으로 센다. 빠르기 0.75로 튼 판도 1로 튼 판과 같은 초다", () => {
-      const cmd = (ms: number, step = "plan:pam-1:1"): VideoCommand => ({ video_ms: ms, id: "plan:pam-1", step, text: "식탁으로 가 주세요" });
+      const cmd = (ms: number, step = "plan:fsm-1:1"): VideoCommand => ({ video_ms: ms, id: "plan:fsm-1", step, text: "식탁으로 가 주세요" });
       const gone = (at: number, id = 1): HistoryRow => ({ id, at_ms: at, day: "2026-11-20", kind: "detection", subject: null, text: "사람 안 보임", data: { kind: "person_gone" } } as HistoryRow);
       const seen = (at: number): HistoryRow => ({ id: 9, at_ms: at, day: "2026-11-20", kind: "detection", subject: null, text: "사람 보임", data: { kind: "person_appeared" } } as HistoryRow);
       // 빠르기 1: 서버 7 000(영상 6초)에 떠남, 영상 9초(서버 10 000)에 첫 명령
@@ -268,15 +268,15 @@ describe("video-check", () => {
       // 빠르기 0.75: 같은 서버 반응 3초는 영상 시각으로 2.25초다
       expect(reactionLine([gone(9000)], [cmd(8250)], 1000, [[1000, 0], [13_000, 9_000]], 0.75)).toBe("반응: 00:06.0에 사람이 떠난 뒤 첫 명령까지 서버 시각 3.0초");
       // 떠나기 전 명령은 세지 않고, 첫 명령 앞에 여러 번 떠났으면 그 명령 바로 앞에 떠난 때부터, 첫 명령 뒤에 다시 떠난 것은 보지 않는다
-      expect(reactionLine([gone(5000, 1), gone(7000, 2), gone(11_500, 3)], [cmd(2000), cmd(9000, "plan:pam-1:2")], 1000, [[1000, 0], [13_000, 12_000]], 1)).toBe("반응: 00:06.0에 사람이 떠난 뒤 첫 명령까지 서버 시각 3.0초");
+      expect(reactionLine([gone(5000, 1), gone(7000, 2), gone(11_500, 3)], [cmd(2000), cmd(9000, "plan:fsm-1:2")], 1000, [[1000, 0], [13_000, 12_000]], 1)).toBe("반응: 00:06.0에 사람이 떠난 뒤 첫 명령까지 서버 시각 3.0초");
       expect(reactionLine([], [cmd(9000)], 1000, [[1000, 0], [13_000, 12_000]], 1)).toBeNull();
       expect(reactionLine([gone(12_000)], [cmd(9000)], 1000, [[1000, 0], [13_000, 12_000]], 1)).toBeNull();
     });
     it("시각표의 서버 기록·트윈 줄은 그 짝으로 옮겨 폰 명령(영상 시각)과 한 시계에 선다", () => {
       // 영상 시각 7 600ms만큼 멈칫한 뒤: 폰 명령 28 000(영상 시각)은 서버 시각 1 035 600 무렵에 받았고 그때 계획이 생겼다
       const clockOf = videoClock(1_000_000, [[1_000_000, 0], [1_004_000, 4_000], [1_011_600, 4_000]]);
-      const plan: HistoryRow = { id: 1, at_ms: 1_035_600, day: "2026-11-17", kind: "plan", subject: "plan:pam-1", text: "컵 치우기 계획됨", data: { status: "planned", steps: [] } };
-      const rows = timeline(clockOf, [plan], [{ video_ms: 28_000, id: "plan:pam-1", step: "s1", text: "식탁으로 가 주세요" }], null, { twin: [{ ms: clockOf(1_035_600), kind: "트윈", text: "눈 거실 (8.5, 3.9)", n: 1 }] });
+      const plan: HistoryRow = { id: 1, at_ms: 1_035_600, day: "2026-11-17", kind: "plan", subject: "plan:fsm-1", text: "컵 치우기 계획됨", data: { status: "planned", steps: [] } };
+      const rows = timeline(clockOf, [plan], [{ video_ms: 28_000, id: "plan:fsm-1", step: "s1", text: "식탁으로 가 주세요" }], null, { twin: [{ ms: clockOf(1_035_600), kind: "트윈", text: "눈 거실 (8.5, 3.9)", n: 1 }] });
       expect(Object.fromEntries(rows.map((r) => [r.kind, clock(r.ms)]))).toEqual({ 명령: "00:28.0", 계획: "00:28.0", 트윈: "00:28.0" });
     });
   });
@@ -286,7 +286,7 @@ describe("video-check", () => {
     // 영상 시각 4초에서 7.6초 멈칫: 서버 시각 1 011 600 뒤부터는 7.6초를 뺀다
     const sync: [number, number][] = [[1_000_000, 0], [1_004_000, 4_000], [1_011_600, 4_000]];
     const rows = runTimeline({
-      t0: 1_000_000, sync, history: [], commands: [{ video_ms: 28_000, id: "plan:pam-1", step: "s1", text: "식탁으로 가 주세요" }], endMs: null, clips: [],
+      t0: 1_000_000, sync, history: [], commands: [{ video_ms: 28_000, id: "plan:fsm-1", step: "s1", text: "식탁으로 가 주세요" }], endMs: null, clips: [],
       twin: [{ ms: 1_035_600, kind: "트윈", text: "눈 거실 (8.5, 3.9)", n: 1 }],
       says: [{ at: 1_035_600, text: "아 덥다" }], clicks: [{ at: 1_039_600, label: "완료", text: "식탁으로 가 주세요" }],
     });
@@ -410,45 +410,45 @@ describe("video-check", () => {
 
   it("비용 줄: /api/brain이 없으면 모름, 가까이 보기·관찰 모드가 없으면 앞 글 그대로, 있으면 횟수와 비용(모르면 비용 모름)", () => {
     expect(costLine(null)).toBe("VLM 비용 모름(/api/brain 없음)");
-    expect(costLine({ frames: 54, vlm: { sent: 54, costUsd: 0.0301 } })).toBe("VLM 54장 · $0.0301 · 엔진 프레임 54장 · PAM·계획 비용 빠짐");
+    expect(costLine({ frames: 54, vlm: { sent: 54, costUsd: 0.0301 } })).toBe("VLM 54장 · $0.0301 · 엔진 프레임 54장 · 판단·계획 비용 빠짐");
     expect(costLine({ frames: 54, vlm: { sent: 54, costUsd: 0.0301 }, closer: { looks: 1 }, look: { calls: 2, costUsd: 0.0016 } }))
-      .toBe("VLM 54장 · $0.0301 · 가까이 보기 1번 · 관찰 모드 2번 $0.0016 · 엔진 프레임 54장 · PAM·계획 비용 빠짐");
+      .toBe("VLM 54장 · $0.0301 · 가까이 보기 1번 · 관찰 모드 2번 $0.0016 · 엔진 프레임 54장 · 판단·계획 비용 빠짐");
     expect(costLine({ frames: 54, vlm: { sent: 54, costUsd: 0.0301 }, closer: { looks: 0 }, look: { calls: 2, costUsd: null } }))
-      .toBe("VLM 54장 · $0.0301 · 가까이 보기 0번 · 관찰 모드 2번 · 관찰 모드 비용 모름 · 엔진 프레임 54장 · PAM·계획 비용 빠짐");
+      .toBe("VLM 54장 · $0.0301 · 가까이 보기 0번 · 관찰 모드 2번 · 관찰 모드 비용 모름 · 엔진 프레임 54장 · 판단·계획 비용 빠짐");
   });
 
   it("비용 줄: 가까이 보기 모델 이름이 있으면 「가까이 보기 n번」 뒤에 붙인다", () => {
     expect(costLine({ frames: 54, vlm: { sent: 54, costUsd: 0.0301 }, closer: { looks: 2, model: "gpt-5.4-mini" }, look: { calls: 2, costUsd: 0.0016 } }))
-      .toBe("VLM 54장 · $0.0301 · 가까이 보기 2번 gpt-5.4-mini · 관찰 모드 2번 $0.0016 · 엔진 프레임 54장 · PAM·계획 비용 빠짐");
+      .toBe("VLM 54장 · $0.0301 · 가까이 보기 2번 gpt-5.4-mini · 관찰 모드 2번 $0.0016 · 엔진 프레임 54장 · 판단·계획 비용 빠짐");
   });
 
   // wide-glass q2 거짓 실패: 첫 명령이 찾기(「식탁 위를 비춰 주세요」, find:1)라 컵 치우기 계획이 끝나고 컵이 싱크대 안인데 「계획 안 끝남 · 단계 0/0개」였다
   describe("판정 기준 계획(mainPlan): 찾기·충전 자리·다른 계획이 끼어도 컵 치우기 계획 하나", () => {
-    const steps4 = (done: number) => ["식탁으로 가기", "컵 집기", "싱크대로 가기", "컵 내려놓기"].map((label, i) => ({ id: `plan:pam-2:${i + 1}`, label, status: i < done ? "done" : "active" }));
+    const steps4 = (done: number) => ["식탁으로 가기", "컵 집기", "싱크대로 가기", "컵 내려놓기"].map((label, i) => ({ id: `plan:fsm-2:${i + 1}`, label, status: i < done ? "done" : "active" }));
     const row = (id: number, subject: string, text: string, status: string, done: number): HistoryRow =>
       ({ id, at_ms: id * 1000, day: "2026-11-18", kind: "plan", subject, text, data: { status, steps: steps4(done) } });
-    const history = [row(1, "plan:pam-1", "사용자에게 물어보기 계획됨", "done", 0), row(2, "plan:pam-2", "컵 치우기 계획됨", "running", 0), row(3, "plan:pam-2", "컵 치우기 끝남", "done", 4)];
+    const history = [row(1, "plan:fsm-1", "사용자에게 물어보기 계획됨", "done", 0), row(2, "plan:fsm-2", "컵 치우기 계획됨", "running", 0), row(3, "plan:fsm-2", "컵 치우기 끝남", "done", 4)];
     const commands: VideoCommand[] = [
       { video_ms: 17_600, id: "find:1", step: "find:1:aim:1", text: "식탁 위를 비춰 주세요" },
-      { video_ms: 20_000, id: "plan:pam-1", step: "plan:pam-1:1", text: "어떻게 할까요?" },
-      { video_ms: 29_200, id: "plan:pam-2", step: "plan:pam-2:1", text: "식탁으로 가 주세요" },
+      { video_ms: 20_000, id: "plan:fsm-1", step: "plan:fsm-1:1", text: "어떻게 할까요?" },
+      { video_ms: 29_200, id: "plan:fsm-2", step: "plan:fsm-2:1", text: "식탁으로 가 주세요" },
       { video_ms: 75_000, id: "dock:1", step: "dock:1:1", text: "충전 자리로 가 주세요" },
     ];
     it("찾기(find:)·충전 자리(dock:)는 계획이 아니고, 계획이 여럿이면 컵 치우기 계획이다", () => {
-      expect(mainPlan(commands, history)).toBe("plan:pam-2");
-      expect(mainPlan(commands.filter((c) => c.id !== "plan:pam-2"), history)).toBe("plan:pam-1");
+      expect(mainPlan(commands, history)).toBe("plan:fsm-2");
+      expect(mainPlan(commands.filter((c) => c.id !== "plan:fsm-2"), history)).toBe("plan:fsm-1");
       expect(mainPlan(commands.filter((c) => c.id.startsWith("find") || c.id.startsWith("dock")), [])).toBeNull();
       // 계획 명령이 하나도 없으면 기록의 마지막 컵 치우기 계획(명령 없이 실패한 판도 판정한다)
-      expect(mainPlan([], history)).toBe("plan:pam-2");
-      expect(planState("plan:pam-2", history)).toBe("done");
+      expect(mainPlan([], history)).toBe("plan:fsm-2");
+      expect(planState("plan:fsm-2", history)).toBe("done");
       expect(planState(null, history)).toBeNull();
       // wide-glass c1: 「컵 치우기 계획됨」→ 실행 실패(대상 물건이 보이지 않아 실행하지 않아요) → 「컵 치우기 실패」, 명령 0개
       const exec = (id: number, subject: string, state: string): HistoryRow => ({ id, at_ms: id * 1000, day: "2026-11-18", kind: "execution", subject, text: "대상 물건이 보이지 않아 실행하지 않아요", data: { state } });
-      const c1 = [row(32, "plan:pam-4", "컵 치우기 계획됨", "planned", 0), exec(35, "plan:pam-4", "failed"), row(36, "plan:pam-4", "컵 치우기 실패", "failed", 0)];
-      expect(mainPlan([], c1)).toBe("plan:pam-4");
-      expect(planState("plan:pam-4", c1)).toBe("failed");
+      const c1 = [row(32, "plan:fsm-4", "컵 치우기 계획됨", "planned", 0), exec(35, "plan:fsm-4", "failed"), row(36, "plan:fsm-4", "컵 치우기 실패", "failed", 0)];
+      expect(mainPlan([], c1)).toBe("plan:fsm-4");
+      expect(planState("plan:fsm-4", c1)).toBe("failed");
       // wide-tall m1: 「컵 치우기 계획됨」뒤 명령 없이 영상이 끝남
-      const m1 = [row(34, "plan:pam-6", "컵 치우기 계획됨", "planned", 0)];
+      const m1 = [row(34, "plan:fsm-6", "컵 치우기 계획됨", "planned", 0)];
       expect(planState(mainPlan([], m1), m1)).toBe("planned");
       expect(mainPlan([], [])).toBeNull();
     });
@@ -463,7 +463,7 @@ describe("video-check", () => {
   // tall q1 거짓 통과: 첫 명령이 「세탁기로 가 주세요」(발코니 유령 컵)였는데 단계 영상이 차례로 돌아 「계획 끝남 · 4/4」였다
   describe("단계 자리 판정(stepPlaces)", () => {
     const STEPS = ["go:table:go-table.mp4", "pick:cup:pick-cup.mp4", "go:sink:go-sink.mp4", "place:sink:place-cup.mp4"];
-    const command = (n: number, kind: string, id: string, label: string, plan = "plan:pam-3"): VideoCommand =>
+    const command = (n: number, kind: string, id: string, label: string, plan = "plan:fsm-3"): VideoCommand =>
       ({ video_ms: n * 1000, id: plan, step: `${plan}:${n}`, text: `${label} 명령`, kind, target: { id, label } });
     const RIGHT = [
       command(1, "go", "dining_table_978b20c7", "거실·복도 식탁"), command(2, "pick", "cup_3", "컵"),
@@ -471,7 +471,7 @@ describe("video-check", () => {
     ];
     const sunk = world(9000, null, [cup("cup_3", "in_sink", { surface: "sink_counter_kitchen", surface_label: "싱크대", surface_part: "basin" })]);
     /** 그 계획의 사람 단계(기록의 계획 단계, 명령 단계 id와 같다). */
-    const PLAN_STEPS = [["move", "식탁으로 가기"], ["act", "컵 집기"], ["move", "싱크대로 가기"], ["act", "컵 내려놓기"]].map(([kind, label], i) => ({ id: `plan:pam-3:${i + 1}`, kind: kind!, label: label! }));
+    const PLAN_STEPS = [["move", "식탁으로 가기"], ["act", "컵 집기"], ["move", "싱크대로 가기"], ["act", "컵 내려놓기"]].map(([kind, label], i) => ({ id: `plan:fsm-3:${i + 1}`, kind: kind!, label: label! }));
     it("각 --step의 자리(go:table 식탁, pick:cup 컵, go:sink·place:sink 싱크대)와 실제로 나간 명령의 대상이 맞고 치운 컵이 싱크대 안이면 통과다", () => {
       expect(stepPlaces(STEPS, RIGHT, sunk, { cupClear: true })).toEqual({ ok: true, text: "단계 자리: 4/4 맞음 · 치운 컵 싱크대 안", problems: [] });
     });
@@ -495,7 +495,7 @@ describe("video-check", () => {
     // 먹어 「단계 자리 2/5 · 주방·식당 싱크대 ≠ 컵 · pick:cup 명령 없음」으로 실패했다. 계획 단계와 명령을 차례로 맞추고, 계획에 없는 --step은 선택이다
     it("wide-tall q3: 계획 단계 넷과 명령이 차례로 맞으면 통과다. 찾기에만 쓰는 --step(go:cup)은 선택이라 세지 않는다", () => {
       const steps = ["go:table:wide-tall-go-table.mp4", "go:cup:wide-tall-go-cup.mp4", "pick:cup:wide-tall-pick-cup.mp4", "go:sink:wide-tall-go-sink.mp4", "place:sink:wide-tall-place-sink.mp4"];
-      const P = "plan:pam-9";
+      const P = "plan:fsm-9";
       const planSteps = PLAN_STEPS.map((x, i) => ({ ...x, id: `${P}:${i + 1}` }));
       const commands: VideoCommand[] = [
         { video_ms: 29_400, id: P, step: `${P}:1`, text: "식탁으로 가 주세요", kind: "go", target: { id: "dining_table_978b20c7", label: "거실·복도 식탁" } },
@@ -517,7 +517,7 @@ describe("video-check", () => {
     // 같은 단계 명령(식탁으로 가 주세요)이 두 번 나가 「단계 자리 2/3 · 거실·복도 식탁 ≠ 싱크대」였다. 마지막 컵 치우기 계획의 단계마다 마지막 명령으로 맞추고 계획 밖 명령은 뺀다
     it("wide-mug g1: 계획 밖 명령(내용물 보기 peek:, 계획 줄의 찾기 :find:, 충전 자리)은 빼고 단계마다 마지막 명령으로 맞춘다", () => {
       const steps = ["go:table:wide-mug-go-table.mp4", "pick:cup:wide-mug-pick-cup.mp4", "go:sink:wide-mug-go-sink.mp4", "place:sink:wide-mug-place-sink.mp4"];
-      const P = "plan:pam-7";
+      const P = "plan:fsm-7";
       const TABLE = { id: "dining_table_978b20c7", label: "거실·복도 식탁" };
       const SINK = { id: "sink_counter_kitchen", label: "주방·식당 싱크대" };
       const commands: VideoCommand[] = [
@@ -543,7 +543,7 @@ describe("video-check", () => {
     it("컵 치우기 계획이 여럿이면 마지막으로 실행된 것을 본다", () => {
       const cmd = (plan: string, n: number): VideoCommand => ({ video_ms: n, id: plan, step: `${plan}:1`, text: "식탁으로 가 주세요" });
       const row = (subject: string): HistoryRow => ({ id: 1, at_ms: 1, day: "2026-11-18", kind: "plan", subject, text: "컵 치우기 계획됨", data: { status: "planned", steps: [] } });
-      expect(mainPlan([cmd("plan:pam-2", 1), cmd("plan:pam-5", 2)], [row("plan:pam-2"), row("plan:pam-5")])).toBe("plan:pam-5");
+      expect(mainPlan([cmd("plan:fsm-2", 1), cmd("plan:fsm-5", 2)], [row("plan:fsm-2"), row("plan:fsm-5")])).toBe("plan:fsm-5");
     });
 
     // wide-glass c1·wide-tall m1 거짓 통과: 컵 치우기 계획이 명령 없이 실패하거나(c1) 계획만 되고 명령이 없었는데(m1) 「판정 통과 · 단계 자리: 0/0 맞음」이었다
@@ -551,11 +551,11 @@ describe("video-check", () => {
       const steps = ["go:table:a.mp4", "pick:cup:b.mp4", "go:sink:c.mp4", "place:sink:d.mp4"];
       const end = world(35_500, null, [cup("bottle_1", "on_table", { cls: "bottle" })]);
       // c1: 「대상 물건이 보이지 않아 실행하지 않아요 · 컵 치우기 실패」, 명령 0개
-      const c1 = stepPlaces(steps, [], end, { plan: "plan:pam-4", cupClear: true, planStatus: "failed" });
+      const c1 = stepPlaces(steps, [], end, { plan: "plan:fsm-4", cupClear: true, planStatus: "failed" });
       expect(c1.ok).toBe(false);
       expect(c1.text).toBe("계획 실패 · 단계 자리: 0/0 맞음 · 단계 명령 없음 · 치운 컵이 싱크대 안이 아님: 컵 모름");
       // m1: 「컵 치우기 계획됨」뒤 명령 없이 영상이 끝남
-      const m1 = stepPlaces(steps, [], end, { plan: "plan:pam-6", cupClear: true, planStatus: "planned" });
+      const m1 = stepPlaces(steps, [], end, { plan: "plan:fsm-6", cupClear: true, planStatus: "planned" });
       expect(m1.problems.slice(0, 2)).toEqual(["계획 안 끝남", "단계 명령 없음"]);
       // 계획이 아예 없음
       expect(stepPlaces(steps, [], end, { plan: null, planStatus: null }).problems).toEqual(["계획 없음", "단계 명령 없음"]);
@@ -591,8 +591,8 @@ describe("video-check", () => {
   it("단계 판정 줄: 첫 명령의 계획 단계 중 끝난 수, 누른 단추 수, 마지막 트윈 눈 방과 컵 놓인 곳", () => {
     const steps = (done: number) => ["식탁으로 가기", "컵 집기", "싱크대로 가기", "컵 내려놓기"].map((label, i) => ({ id: `s${i + 1}`, label, status: i < done ? "done" : i === done ? "active" : "pending" }));
     const plan = (id: number, at_ms: number, subject: string, done: number, status = "running"): HistoryRow => ({ id, at_ms, day: "2026-11-11", kind: "plan", subject, text: "컵 치우기", data: { status, steps: steps(done) } });
-    const history = [plan(1, 1000, "plan:pam-1", 0), plan(2, 2000, "plan:pam-2", 4, "done"), plan(3, 3000, "plan:pam-1", 3)];
-    const commands = [{ video_ms: 34_500, id: "plan:pam-1", step: "s1", text: "식탁으로 가 주세요" }];
+    const history = [plan(1, 1000, "plan:fsm-1", 0), plan(2, 2000, "plan:fsm-2", 4, "done"), plan(3, 3000, "plan:fsm-1", 3)];
+    const commands = [{ video_ms: 34_500, id: "plan:fsm-1", step: "s1", text: "식탁으로 가 주세요" }];
     const last = world(9000, eye("kitchen", "주방", 11, 2), [
       cup("cup_1", "in_hand", { status: "gone", last_seen_ms: 8000 }),
       cup("cup_9", "in_sink", { surface_label: "싱크대", room: "kitchen", last_seen_ms: 7000 }),
@@ -718,12 +718,12 @@ describe("video-check", () => {
 
   describe("골라서 답하기(plannedClicks·clickChoice)", () => {
     const rule = (o: Partial<ClickRule> = {}): ClickRule => ({ approveAfterMs: 0, doneOn: [], doneAfterMs: 0, answers: [], ...o });
-    const cmd = (step: string, text: string, id = "plan:pam-3"): VideoCommand => ({ video_ms: 0, id, step, text });
+    const cmd = (step: string, text: string, id = "plan:fsm-3"): VideoCommand => ({ video_ms: 0, id, step, text });
     it("--approve 2면 :hand·:approve 질문에만 2초 뒤 「승인」, 전자레인지 문 명령에는 없음", () => {
-      expect(plannedClicks(cmd("plan:pam-3:5:hand", "그릇이 뜨거워져요. 전자레인지를 켤까요?"), rule({ approveAfterMs: 2000 }), 100))
-        .toEqual([{ at: 2100, label: "승인", id: "plan:pam-3", step: "plan:pam-3:5:hand", text: "그릇이 뜨거워져요. 전자레인지를 켤까요?" }]);
-      expect(plannedClicks(cmd("plan:pam-3:approve", "라면 끓이기 알려 주기를 할까요?"), rule({ approveAfterMs: 2000 }), 0)).toHaveLength(1);
-      expect(plannedClicks(cmd("plan:pam-3:2", "전자레인지 문을 열어 주세요"), rule({ approveAfterMs: 2000 }), 0)).toEqual([]);
+      expect(plannedClicks(cmd("plan:fsm-3:5:hand", "그릇이 뜨거워져요. 전자레인지를 켤까요?"), rule({ approveAfterMs: 2000 }), 100))
+        .toEqual([{ at: 2100, label: "승인", id: "plan:fsm-3", step: "plan:fsm-3:5:hand", text: "그릇이 뜨거워져요. 전자레인지를 켤까요?" }]);
+      expect(plannedClicks(cmd("plan:fsm-3:approve", "라면 끓이기 알려 주기를 할까요?"), rule({ approveAfterMs: 2000 }), 0)).toHaveLength(1);
+      expect(plannedClicks(cmd("plan:fsm-3:2", "전자레인지 문을 열어 주세요"), rule({ approveAfterMs: 2000 }), 0)).toEqual([]);
     });
     //  머그는 컵 안에 음료가 남아 「남은 음료를 버리고 치울까요?」가 나온다. 영상 시험은 「치워 주세요」로 답해 끝까지 간다
     it("--answer 2:치워 주세요면 질문(「?」로 끝나는 글, 승인·켜기 질문은 --approve)에만 2초 뒤 그 답 단추를 누른다. 있으면 --done-after 기본은 0이다", () => {
@@ -732,17 +732,17 @@ describe("video-check", () => {
       expect(a.answers).toEqual([{ afterMs: 2000, label: "치워 주세요" }]);
       expect(a.doneAfterMs).toBe(0);
       const r = rule({ answers: a.answers });
-      expect(plannedClicks(cmd("plan:pam-3:2:leftover", "남은 음료를 버리고 치울까요?"), r, 100)).toEqual([{ at: 2100, label: "치워 주세요", id: "plan:pam-3", step: "plan:pam-3:2:leftover", text: "남은 음료를 버리고 치울까요?" }]);
-      expect(plannedClicks(cmd("plan:pam-3:2", "컵 안이 보이게 위에서 비춰 주세요"), r, 0)).toEqual([]);
-      expect(plannedClicks(cmd("plan:pam-3:approve", "컵 치우기를 할까요?"), r, 0)).toEqual([]);
+      expect(plannedClicks(cmd("plan:fsm-3:2:leftover", "남은 음료를 버리고 치울까요?"), r, 100)).toEqual([{ at: 2100, label: "치워 주세요", id: "plan:fsm-3", step: "plan:fsm-3:2:leftover", text: "남은 음료를 버리고 치울까요?" }]);
+      expect(plannedClicks(cmd("plan:fsm-3:2", "컵 안이 보이게 위에서 비춰 주세요"), r, 0)).toEqual([]);
+      expect(plannedClicks(cmd("plan:fsm-3:approve", "컵 치우기를 할까요?"), r, 0)).toEqual([]);
       expect(parseArgs(["--clip", "a.mp4", "--answer", "치워 주세요"])).toMatch(/--answer는 <초>:<답 단추 글>/);
       expect(parseArgs(["--clip", "a.mp4"])).toMatchObject({ answers: [] });
     });
     it("계획을 마친 완료 문장(done:<계획 id>)에는 --done-after가 있어도 누르기를 예약하지 않는다", () => {
-      expect(doneId("plan:pam-1")).toBe("done:plan:pam-1");
-      expect(isDoneStep("done:plan:pam-1:1")).toBe(true);
-      expect(isDoneStep("plan:pam-1:1")).toBe(false);
-      expect(plannedClicks(cmd("done:plan:pam-1:1", "컵을 다 치웠어요.", "done:plan:pam-1"), rule({ doneAfterMs: 3000 }), 0)).toEqual([]);
+      expect(doneId("plan:fsm-1")).toBe("done:plan:fsm-1");
+      expect(isDoneStep("done:plan:fsm-1:1")).toBe(true);
+      expect(isDoneStep("plan:fsm-1:1")).toBe(false);
+      expect(plannedClicks(cmd("done:plan:fsm-1:1", "컵을 다 치웠어요.", "done:plan:fsm-1"), rule({ doneAfterMs: 3000 }), 0)).toEqual([]);
     });
     it("단계 영상 없이 --approve나 --done-on만 주면 --done-after 기본은 0이다: :again 같은 다른 질문에는 예약이 없다", () => {
       for (const flags of [["--approve", "2"], ["--done-on", "8:그릇을 꺼내 주세요"]]) {
@@ -750,7 +750,7 @@ describe("video-check", () => {
         if (typeof a === "string") throw new Error(a);
         expect(a.doneAfterMs, flags.join(" ")).toBe(0);
         const r = { approveAfterMs: a.approveAfterMs, doneOn: a.doneOn, doneAfterMs: a.doneAfterMs, answers: a.answers };
-        expect(plannedClicks(cmd("plan:pam-3:4:again", "물 받기를 계속할까요?"), r, 0), flags.join(" ")).toEqual([]);
+        expect(plannedClicks(cmd("plan:fsm-3:4:again", "물 받기를 계속할까요?"), r, 0), flags.join(" ")).toEqual([]);
       }
       const given = parseArgs(["--clip", "a.mp4", "--approve", "2", "--done-after", "3"]);
       if (typeof given === "string") throw new Error(given);
@@ -762,9 +762,9 @@ describe("video-check", () => {
 
     it("--done-on 8:그릇을 전자레인지에 넣어 주세요면 그 글 명령에만 8초 뒤 「완료」. --step이 있고 --done-after가 없으면 그 밖 명령에는 없다", () => {
       const r = rule({ doneOn: [{ afterMs: 8000, text: "그릇을 전자레인지에 넣어 주세요" }] });
-      expect(plannedClicks(cmd("plan:pam-3:3", "그릇을 전자레인지에 넣어 주세요"), r, 0)).toEqual([{ at: 8000, label: "완료", id: "plan:pam-3", step: "plan:pam-3:3", text: "그릇을 전자레인지에 넣어 주세요" }]);
-      expect(plannedClicks(cmd("plan:pam-3:9", "그릇을 꺼내 주세요"), r, 0)).toEqual([]);
-      expect(plannedClicks(cmd("plan:pam-3:9", "그릇을 꺼내 주세요"), rule({ doneAfterMs: 3000 }), 0)).toEqual([{ at: 3000, label: null, id: "plan:pam-3", step: "plan:pam-3:9", text: "그릇을 꺼내 주세요" }]);
+      expect(plannedClicks(cmd("plan:fsm-3:3", "그릇을 전자레인지에 넣어 주세요"), r, 0)).toEqual([{ at: 8000, label: "완료", id: "plan:fsm-3", step: "plan:fsm-3:3", text: "그릇을 전자레인지에 넣어 주세요" }]);
+      expect(plannedClicks(cmd("plan:fsm-3:9", "그릇을 꺼내 주세요"), r, 0)).toEqual([]);
+      expect(plannedClicks(cmd("plan:fsm-3:9", "그릇을 꺼내 주세요"), rule({ doneAfterMs: 3000 }), 0)).toEqual([{ at: 3000, label: null, id: "plan:fsm-3", step: "plan:fsm-3:9", text: "그릇을 꺼내 주세요" }]);
     });
 
     //  계획이 끝나면 서버가 「충전 자리로 가 주세요」(명령 id dock:<번호>)를 보낸다. 판정은 계획이 끝나면 끝내고, 그 명령에는 단추를 누르지 않는다
@@ -792,7 +792,7 @@ describe("video-check", () => {
       };
       return { run, clicked };
     }
-    const planned = { id: "plan:pam-3", step: "plan:pam-3:3", text: "그릇을 전자레인지에 넣어 주세요", label: "완료" };
+    const planned = { id: "plan:fsm-3", step: "plan:fsm-3:3", text: "그릇을 전자레인지에 넣어 주세요", label: "완료" };
 
     it("--say의 at은 페이지가 화면에 맞춰 남긴 at 기록(__noonchiVideo.at) 그대로다. 마지막 명령·따로 남은 대기 목록으로 만들지 않는다. 기록이 없으면 none", () => {
       const sent: string[] = [];
@@ -801,18 +801,18 @@ describe("video-check", () => {
       const keep = g.window;
       try {
         const send = (0, eval)(`(${SEND_SAY})`) as (this: unknown[], text: string) => boolean;
-        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:pam-1", step: "plan:pam-1:1", text: "a" }, { video_ms: 1, id: "plan:pam-1", step: "plan:pam-1:2", text: "b" }], at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } } };
+        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:fsm-1", step: "plan:fsm-1:1", text: "a" }, { video_ms: 1, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "b" }], at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } } };
         expect(send.call(sockets, "완료")).toBe(true);
         // 기록의 at이 마지막 명령과 달라도 그 기록 그대로다: 따로 남은 승인 token은 기록에 없어 싣지 않는다
-        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:pam-1", step: "plan:pam-1:2", text: "b" }], at: { kind: "command", id: "plan:pam-0", step: "plan:pam-0:3", pending: [] }, pending: ["t1"] } };
+        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "b" }], at: { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:3", pending: [] }, pending: ["t1"] } };
         expect(send.call(sockets, "승인")).toBe(true);
         g.window = {};
         expect(send.call(sockets, "불 꺼 줘")).toBe(true);
         expect(send.call([], "완료")).toBe(false);
       } finally { g.window = keep; }
       expect(sent.map((s) => JSON.parse(s))).toEqual([
-        { type: "say", text: "완료", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } },
-        { type: "say", text: "승인", at: { kind: "command", id: "plan:pam-0", step: "plan:pam-0:3", pending: [] } },
+        { type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } },
+        { type: "say", text: "승인", at: { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:3", pending: [] } },
         { type: "say", text: "불 꺼 줘", at: { kind: "none", pending: [] } },
       ]);
     });
@@ -828,18 +828,18 @@ describe("video-check", () => {
       expect(p.clicked).toEqual([]);
     });
     it("예약한 단계가 취소되고 같은 글의 새 단계(다른 계획 id)가 떠 있으면 누르지 않는다", () => {
-      const p = page({ last: { ...planned, id: "plan:pam-4", step: "plan:pam-4:3" }, top: planned.text, buttons: ["완료"] });
+      const p = page({ last: { ...planned, id: "plan:fsm-4", step: "plan:fsm-4:3" }, top: planned.text, buttons: ["완료"] });
       expect(p.run(clickChoice(planned))).toBeNull();
     });
     it("같은 계획에서 같은 글이 다른 단계 id로 다시 나오면 앞 예약은 누르지 않고 새 명령의 예약만 누른다", () => {
-      const again = { ...planned, step: "plan:pam-3:5" };
+      const again = { ...planned, step: "plan:fsm-3:5" };
       const p = page({ last: again, top: planned.text, buttons: ["완료"] });
       expect(p.run(clickChoice(planned))).toBeNull();
       expect(p.run(clickChoice(again))).toBe("완료");
     });
     it("취소 뒤 새 승인 질문(다른 계획 id, 같은 글)은 앞 「승인」 예약이 누르지 않는다", () => {
-      const ask = { id: "plan:pam-3", step: "plan:pam-3:approve", text: "전자레인지로 데우기 알려 주기를 할까요?", label: "승인" };
-      const p = page({ last: { ...ask, id: "plan:pam-5", step: "plan:pam-5:approve" }, top: ask.text, buttons: ["승인", "거절"] });
+      const ask = { id: "plan:fsm-3", step: "plan:fsm-3:approve", text: "전자레인지로 데우기 알려 주기를 할까요?", label: "승인" };
+      const p = page({ last: { ...ask, id: "plan:fsm-5", step: "plan:fsm-5:approve" }, top: ask.text, buttons: ["승인", "거절"] });
       expect(p.run(clickChoice(ask))).toBeNull();
       expect(p.clicked).toEqual([]);
     });

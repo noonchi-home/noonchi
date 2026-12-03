@@ -163,7 +163,7 @@ function make(over: Partial<ControllerDeps> = {}, given = "?clip=cup-demo.mp4", 
 const START = { label: "식탁 옆", facing: "식탁" };
 const sync = (over: Record<string, unknown> = {}) => ({ state: "none", source: null, start: START, started: false, anchors: 0, wall_points: 0, residual_m: null, ...over });
 const command = (over: Record<string, unknown> = {}) => ({
-  type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 가 주세요", vision: "식탁까지 2.1m", choices: [{ id: "done", label: "완료" }], target: null, speak: true, ...over,
+  type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 가 주세요", vision: "식탁까지 2.1m", choices: [{ id: "done", label: "완료" }], target: null, speak: true, ...over,
 });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const phoneNow = () => performance.timeOrigin + performance.now();
@@ -646,10 +646,10 @@ describe("영상 입력 모드: 명령 시각 기록·화면", () => {
     ws.push(command());
     ws.push(command({ vision: "식탁까지 1.0m", speak: false }));
     video.advance(3);
-    ws.push(command({ step: "plan:pam-1:2", text: "컵을 들어 주세요" }));
+    ws.push(command({ step: "plan:fsm-1:2", text: "컵을 들어 주세요" }));
     expect(window.__noonchiVideo!.commands).toEqual([
-      { video_ms: 41200, id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 가 주세요" },
-      { video_ms: 44200, id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요" },
+      { video_ms: 41200, id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 가 주세요" },
+      { video_ms: 44200, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요" },
     ]);
     expect(info.mock.calls.some((a) => String(a[0]).startsWith("[video]"))).toBe(true);
     expect((c as unknown as { view(): unknown }).view()).toBeTruthy();
@@ -673,10 +673,10 @@ describe("영상 입력 모드: 명령 시각 기록·화면", () => {
     const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
     ws.push({ type: "reply", text: "", pending: [DOOR] });
     expect(window.__noonchiVideo!.at).toEqual({ kind: "none", pending: ["t1"] });
-    ws.push(command({ id: "plan:pam-0", step: "plan:pam-0:1", text: "컵을 들어 주세요" }));
+    ws.push(command({ id: "plan:fsm-0", step: "plan:fsm-0:1", text: "컵을 들어 주세요" }));
     expect(window.__noonchiVideo!.at).toEqual({ kind: "none", pending: ["t1"] });
     ws.push({ type: "reply", text: "", pending: [] });
-    expect(window.__noonchiVideo!.at).toEqual({ kind: "command", id: "plan:pam-0", step: "plan:pam-0:1", pending: [] });
+    expect(window.__noonchiVideo!.at).toEqual({ kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:1", pending: [] });
   });
 
   it("t0: 시계를 맞추기 전에는 폰 시계의 재생 시작 시각, 맞춘 뒤 첫 프레임에서 서버 시계(오프셋 1000 ms)로 고친다", async () => {
@@ -887,7 +887,7 @@ describe("영상 입력 모드: 명령 시각 기록·화면", () => {
     expect(side[0]!.v).toBeCloseTo(0.5 + (0.3 - 0.5) * sy, 5);
     expect(side[0]!.off).toBe(false);
     // 영상 v 0.05 → 화면 v −0.048: 잘려 보이지 않는다
-    ws.push(command({ step: "plan:pam-1:2", text: "컵을 들어 주세요", speak: false, target: { id: "sink", label: "싱크대", ar: atVideoV(0.05) } }));
+    ws.push(command({ step: "plan:fsm-1:2", text: "컵을 들어 주세요", speak: false, target: { id: "sink", label: "싱크대", ar: atVideoV(0.05) } }));
     video.advance(0.5);
     const cut = marks.at(-1)!;
     expect(cut.map((x) => x.id)).toEqual(["sink"]);
@@ -906,7 +906,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
   const SINK = { id: "sink_1", label: "싱크대", ar: [1.2, 0.9, -1.6] };
   const goTable = (over: Record<string, unknown> = {}) => command({ kind: "go", target: TABLE, speak: false, ...over });
   const pickCup = (over: Record<string, unknown> = {}) =>
-    command({ step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", kind: "pick", target: CUP, speak: false, ...over });
+    command({ step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", kind: "pick", target: CUP, speak: false, ...over });
   // 반응 시간(setTimeout)과 자세 타이머(100ms setInterval)를 시험이 옮긴다
   const fakeTimers = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   const after = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -950,13 +950,13 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       const { ws, urls, videos, startAr } = makeEnded({}, ORDER);
       await startAr();
       ws.push(ALIGNED);
-      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"));
       await after(1500);
-      ws.push({ ...doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"), vision: "전자레인지 문 열림" });
+      ws.push({ ...doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"), vision: "전자레인지 문 열림" });
       await after(1500);
       expect(urls.slice(1)).toEqual(["/phone/videos/a.mp4"]);
-      ws.push(doMw("plan:pam-1:4", "전자레인지 문을 닫아 주세요"));
-      ws.push(doMw("plan:pam-1:5", "전자레인지를 켜 주세요"));
+      ws.push(doMw("plan:fsm-1:4", "전자레인지 문을 닫아 주세요"));
+      ws.push(doMw("plan:fsm-1:5", "전자레인지를 켜 주세요"));
       // 앞 조각이 끝나야 다음 조각을 튼다(차례대로 끝까지)
       videos[1]!.end();
       await after(0);
@@ -964,7 +964,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       await after(0);
       expect(urls.slice(1)).toEqual(["/phone/videos/a.mp4", "/phone/videos/b.mp4", "/phone/videos/c.mp4"]);
       // 칸이 다 떨어지면 지금 영상을 둔다
-      ws.push(doMw("plan:pam-1:8", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:8", "전자레인지 문을 열어 주세요"));
       await after(1500);
       expect(urls).toHaveLength(4);
     });
@@ -975,10 +975,10 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       const { ws, urls, videos, startAr } = makeEnded({}, "?clip=mw-start.mp4&step=do:microwave:a.mp4");
       await startAr();
       ws.push(ALIGNED);
-      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"));
       await after(1500);
       videos[1]!.end();
-      ws.push(doMw("plan:pam-1:4", "전자레인지 문을 닫아 주세요"));
+      ws.push(doMw("plan:fsm-1:4", "전자레인지 문을 닫아 주세요"));
       await after(1500);
       expect(urls.slice(1)).toEqual(["/phone/videos/a.mp4"]);
     });
@@ -988,7 +988,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       const { ws, videos, startAr } = makeEnded({}, ORDER, { later: { duration: 12 } as never });
       await startAr();
       ws.push({ ...ALIGNED, engine_ms: 500 });
-      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"));
       await after(1500);
       const a = videos[1]!;
       expect(rec().clips.at(-1)).toMatchObject({ clip: "a.mp4", duration_ms: 12_000 });
@@ -1008,7 +1008,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       expect(engines.slice(engineBefore).every((h) => h.held === true)).toBe(true);
       expect(engines.slice(playingFrom, engineBefore).some((h) => "held" in h)).toBe(false);
       expect(a.drawTo.mock.calls.length).toBeGreaterThan(drawsBefore);
-      ws.push(doMw("plan:pam-1:4", "전자레인지 문을 닫아 주세요"));
+      ws.push(doMw("plan:fsm-1:4", "전자레인지 문을 닫아 주세요"));
       await after(1500);
       expect(rec().hold).toBeNull();
       expect(rec().clips.map((c) => c.clip)).toEqual(["a.mp4", "b.mp4"]);
@@ -1032,7 +1032,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       expect(engines.slice(engineBefore).every((h) => h.held === true)).toBe(true);
       expect(video.drawTo.mock.calls.length).toBeGreaterThan(drawsBefore);
       expect(video.played).toBe(1);
-      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"));
       await after(1500);
       expect(rec().hold).toBeNull();
       expect(rec().clips.map((c) => c.clip)).toEqual(["a.mp4"]);
@@ -1054,7 +1054,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       expect(video.element.isConnected).toBe(true);
       expect(window.__noonchiVideo?.ended).toBe(true);
       expect(rec().hold).toEqual({ clip: "mw-start.mp4", since: 32500 });
-      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"));
       await after(1500);
       expect(rec().clips.map(c => c.clip)).toEqual(["a.mp4"]);
       expect(rec().hold).toBeNull();
@@ -1065,7 +1065,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       const { ws, videos, startAr } = makeEnded({}, ORDER);
       await startAr();
       ws.push({ ...ALIGNED, engine_ms: 500 });
-      ws.push(doMw("plan:pam-1:2", "전자레인지 문을 열어 주세요"));
+      ws.push(doMw("plan:fsm-1:2", "전자레인지 문을 열어 주세요"));
       await after(1500);
       const a = videos[1]!;
       a.advance(1);
@@ -1082,8 +1082,8 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
 
   
   describe("단계 영상 차례: 건너뛰지 않고 자르지 않는다", () => {
-    const SINK_GO = (over: Record<string, unknown> = {}) => command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false, ...over });
-    const placeSink = () => command({ step: "plan:pam-1:4", text: "컵을 싱크대에 넣어 주세요", vision: "컵 · 손에 있음", kind: "place", target: SINK, speak: false });
+    const SINK_GO = (over: Record<string, unknown> = {}) => command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false, ...over });
+    const placeSink = () => command({ step: "plan:fsm-1:4", text: "컵을 싱크대에 넣어 주세요", vision: "컵 · 손에 있음", kind: "place", target: SINK, speak: false });
 
     it("첫 영상이 끝나기 전에 온 단계 명령은 첫 영상이 끝난 뒤에 튼다(첫 영상을 자르지 않는다). 끝난 뒤에는 기다리지 않고 바로", async () => {
       fakeTimers();
@@ -1127,7 +1127,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       await after(1500);
       expect(urls.at(-1)).toBe("/phone/videos/go-sink.mp4");
       ws.push(placeSink());
-      ws.push({ type: "command_clear", id: "plan:pam-1" });
+      ws.push({ type: "command_clear", id: "plan:fsm-1" });
       await after(5000);
       expect(urls.at(-1)).toBe("/phone/videos/go-sink.mp4");
       expect(videos[1]!.closed).toBe(0);
@@ -1144,8 +1144,8 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       await startAr();
       ws.push(ALIGNED);
       // 첫 영상이 도는 동안 두 명령이 같이 온다
-      ws.push(command({ id: "plan:pam-4", step: "plan:pam-4:peek:cup_3:1", text: "컵 가까이 가 주세요", kind: "go", target: CUP, near_m: 0.8, speak: true }));
-      ws.push(goTable({ id: "plan:pam-5", step: "plan:pam-5:1" }));
+      ws.push(command({ id: "plan:fsm-4", step: "plan:fsm-4:peek:cup_3:1", text: "컵 가까이 가 주세요", kind: "go", target: CUP, near_m: 0.8, speak: true }));
+      ws.push(goTable({ id: "plan:fsm-5", step: "plan:fsm-5:1" }));
       video.end();
       await after(0);
       expect(urls.slice(1)).toEqual(["/phone/videos/go-table.mp4"]);
@@ -1156,7 +1156,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       await after(3000);
       expect(urls.slice(1)).toEqual(["/phone/videos/go-table.mp4"]);
       // 다음 계획의 식탁으로 가기도 이미 튼 조각이라 다시 틀지 않는다
-      ws.push(goTable({ id: "plan:pam-6", step: "plan:pam-6:1" }));
+      ws.push(goTable({ id: "plan:fsm-6", step: "plan:fsm-6:1" }));
       await after(3000);
       expect(urls.slice(1)).toEqual(["/phone/videos/go-table.mp4"]);
       expect((window as unknown as { __noonchiVideo: { clips: { clip: string }[] } }).__noonchiVideo.clips.map((c) => c.clip)).toEqual(["go-table.mp4"]);
@@ -1173,16 +1173,16 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(goTable());
       await after(1500);
       expect(urls.slice(1)).toEqual(["/phone/videos/go-table.mp4"]);
-      ws.push(command({ step: "plan:pam-1:2", text: "컵 안이 보이게 위에서 비춰 주세요", vision: "컵", kind: "do", view: "above", target: CUP, choices: [], speak: true }));
+      ws.push(command({ step: "plan:fsm-1:2", text: "컵 안이 보이게 위에서 비춰 주세요", vision: "컵", kind: "do", view: "above", target: CUP, choices: [], speak: true }));
       const center = { ...CUP, ar: [CUP.ar[0]! + 0.42, CUP.ar[1]!, CUP.ar[2]!] };
-      ws.push(command({ step: "plan:pam-1:2", text: "컵 안이 보이게 위에서 비춰 주세요", vision: "컵", kind: "do", view: "above", target: center, choices: [], speak: false }));
+      ws.push(command({ step: "plan:fsm-1:2", text: "컵 안이 보이게 위에서 비춰 주세요", vision: "컵", kind: "do", view: "above", target: center, choices: [], speak: false }));
       videos[1]!.end();
       await after(200);
       expect(urls.slice(1)).toEqual(["/phone/videos/go-table.mp4", "/phone/videos/pick-cup.mp4"]);
       // 컵 입구 바로 위 0.4m
       expect(lastPose(sent).position[1]).toBeCloseTo(CUP.ar[1]! + 0.4, 5);
       expect(Math.abs(lastPose(sent).position[0] - center.ar[0]!)).toBeLessThan(0.021);
-      ws.push(pickCup({ step: "plan:pam-1:3" }));
+      ws.push(pickCup({ step: "plan:fsm-1:3" }));
       await after(3000);
       videos[2]!.end();
       await after(3000);
@@ -1219,7 +1219,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       // 1.4m를 4초에: 2초 뒤 절반
       await after(2000);
       expect(Math.hypot(lastPose(sent).position[0], lastPose(sent).position[2])).toBeCloseTo(0.7, 1);
-      ws.push({ type: "command_clear", id: "plan:pam-1" });
+      ws.push({ type: "command_clear", id: "plan:fsm-1" });
       ws.push(placeSink());
       await after(2000);
       closeTo(lastPose(sent).position, [0.84, 1.4, -1.12]);
@@ -1369,7 +1369,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
     const { ws, sent, videos, marks, startAr } = makeEnded({}, STEPS);
     await startAr();
     ws.push(ALIGNED);
-    ws.push(command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false }));
+    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false }));
     await after(1500 + 3000);
     // 거리 2m에서 1.4m 걸어 [0.84, 1.4, −1.12]
     closeTo(lastPose(sent).position, [0.84, 1.4, -1.12]);
@@ -1413,7 +1413,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
     const { ws, sent, urls, videos, marks, startAr } = makeEnded({}, `${STEPS}&step=do:cup:pour-water.mp4`);
     await startAr();
     ws.push({ ...ALIGNED, engine_ms: 500 });
-    ws.push(command({ step: "plan:pam-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음", kind: "do", target: CUP, speak: false }));
+    ws.push(command({ step: "plan:fsm-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음", kind: "do", target: CUP, speak: false }));
     await after(1400);
     expect(urls).toEqual(["/phone/videos/cup-empty.mp4"]);
     await after(100);
@@ -1435,9 +1435,9 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
   describe("가까이 가서 보기(near_m·view above)", () => {
     const PEEK_STEPS = "?clip=cup-empty.mp4&step=go:cup:go-cup.mp4&step=do:cup:above-cup.mp4";
     const goCup = (over: Record<string, unknown> = {}) =>
-      command({ step: "plan:pam-1:peek:cup_3:2:go:1", text: "컵 가까이 가 주세요", vision: "컵까지 1.4m", choices: [], kind: "go", near_m: 0.5, target: CUP, speak: true, ...over });
+      command({ step: "plan:fsm-1:peek:cup_3:2:go:1", text: "컵 가까이 가 주세요", vision: "컵까지 1.4m", choices: [], kind: "go", near_m: 0.5, target: CUP, speak: true, ...over });
     const aboveCup = (over: Record<string, unknown> = {}) =>
-      command({ step: "plan:pam-1:peek:cup_3:2:above:2", text: "컵 안이 보이게 위에서 비춰 주세요", vision: "컵 · 안이 안 보임", choices: [], kind: "do", view: "above", target: CUP, speak: true, ...over });
+      command({ step: "plan:fsm-1:peek:cup_3:2:above:2", text: "컵 안이 보이게 위에서 비춰 주세요", vision: "컵 · 안이 안 보임", choices: [], kind: "do", view: "above", target: CUP, speak: true, ...over });
     const flatTo = (p: number[], t: number[]) => Math.hypot(p[0]! - t[0]!, p[2]! - t[2]!);
 
     it("go 명령에 near_m 0.5가 있으면 go-cup.mp4로 바꾸고 컵 0.4m 앞까지 걷는다(없으면 0.6m)", async () => {
@@ -1479,7 +1479,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(ALIGNED);
       ws.push(goCup());
       await after(1000);
-      ws.push({ type: "command_clear", id: "plan:pam-1" });
+      ws.push({ type: "command_clear", id: "plan:fsm-1" });
       await after(3000);
       expect(urls).toEqual(["/phone/videos/cup-empty.mp4"]);
       for (const p of sent().filter((m) => m.type === "pose")) expect(p.position).toEqual([0, 1.4, 0]);
@@ -1488,7 +1488,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       w.ws.push(ALIGNED);
       w.ws.push(goCup());
       await after(2000);
-      w.ws.push({ type: "command_clear", id: "plan:pam-1" });
+      w.ws.push({ type: "command_clear", id: "plan:fsm-1" });
       await after(100);
       const stop = lastPose(w.sent).position;
       await after(2000);
@@ -1516,7 +1516,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(ALIGNED);
       ws.push(goCup());
       await after(1000);
-      ws.push(command({ step: "plan:pam-1:approve", text: "물 채우기를 할까요?", vision: null, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null }));
+      ws.push(command({ step: "plan:fsm-1:approve", text: "물 채우기를 할까요?", vision: null, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null }));
       await after(3000);
       expect(urls).toEqual(["/phone/videos/cup-empty.mp4", "/phone/videos/go-cup.mp4"]);
       const w = makeEnded({}, PEEK_STEPS);
@@ -1527,7 +1527,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       w.ws.push(goCup({ vision: "컵까지 1.0m", speak: false }));
       await after(200);
       const mid = lastPose(w.sent).position;
-      w.ws.push(command({ step: "plan:pam-1:approve", text: "물 채우기를 할까요?", vision: null, choices: [], target: null }));
+      w.ws.push(command({ step: "plan:fsm-1:approve", text: "물 채우기를 할까요?", vision: null, choices: [], target: null }));
       await after(2000);
       expect(flatTo(mid, CUP.ar)).toBeLessThan(flatTo([0, 1.4, 0], CUP.ar));
       closeTo(lastPose(w.sent).position, lastPose(w.sent).position);
@@ -1544,7 +1544,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(ALIGNED);
       ws.push(goCup());
       await after(1000);
-      ws.push({ type: "command_clear", id: "plan:pam-1" });
+      ws.push({ type: "command_clear", id: "plan:fsm-1" });
       ws.push(goCup());
       await after(2000);
       expect(urls).toEqual(["/phone/videos/cup-empty.mp4", "/phone/videos/go-cup.mp4"]);
@@ -1570,7 +1570,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(ALIGNED);
       ws.push(goCup());
       await after(2000);
-      ws.push(command({ step: "plan:pam-1:peek:cup_3:2:go:1:again", text: "계속할까요?", vision: null, choices: [], target: null }));
+      ws.push(command({ step: "plan:fsm-1:peek:cup_3:2:go:1:again", text: "계속할까요?", vision: null, choices: [], target: null }));
       await after(1000);
       const stopped = lastPose(sent).position;
       expect(flatTo(stopped, CUP.ar)).toBeGreaterThan(0.45);
@@ -1587,11 +1587,11 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(ALIGNED);
       ws.push(aboveCup());
       await after(1000);
-      ws.push({ type: "command_clear", id: "plan:pam-1" });
-      ws.push(aboveCup({ step: "plan:pam-1:peek:cup_3:2:above:3" }));
+      ws.push({ type: "command_clear", id: "plan:fsm-1" });
+      ws.push(aboveCup({ step: "plan:fsm-1:peek:cup_3:2:above:3" }));
       await after(2000);
       expect(urls).toEqual(["/phone/videos/cup-empty.mp4", "/phone/videos/above-a.mp4"]);
-      ws.push(aboveCup({ step: "plan:pam-1:peek:cup_3:2:above:4" }));
+      ws.push(aboveCup({ step: "plan:fsm-1:peek:cup_3:2:above:4" }));
       videos[1]!.end();
       await after(2000);
       expect(urls).toEqual(["/phone/videos/cup-empty.mp4", "/phone/videos/above-a.mp4", "/phone/videos/above-b.mp4"]);
@@ -1606,7 +1606,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       ws.push(goCup());
       await after(1500);
       expect(videos).toHaveLength(2);
-      ws.push({ type: "command_clear", id: "plan:pam-1" });
+      ws.push({ type: "command_clear", id: "plan:fsm-1" });
       g.release();
       await after(2000);
       expect(videos[1]!.closed).toBe(0);
@@ -1620,7 +1620,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
     const { ws, urls, startAr } = make({}, STEPS);
     await startAr();
     ws.push(ALIGNED);
-    ws.push(command({ step: "plan:pam-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음", kind: "do", target: CUP, speak: false }));
+    ws.push(command({ step: "plan:fsm-1:4", text: "컵에 물을 따라 주세요", vision: "컵 · 비어 있음", kind: "do", target: CUP, speak: false }));
     await after(3000);
     expect(urls).toEqual(["/phone/videos/cup-empty.mp4"]);
   });
@@ -1632,14 +1632,14 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
     ws.push(ALIGNED);
     ws.push(pickCup());
     await after(1500);
-    ws.push(command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false }));
+    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false }));
     // 집기 조각이 끝나면 싱크대로 가기 조각을 바로 튼다
     videos[1]!.end();
     await after(3000);
     const yaw = Math.atan2(-1.2, 1.6);
     closeTo(lastPose(sent).position, [0.84, 1.4, -1.12]);
     closeTo(lastPose(sent).orientation, yawPitchQuat(yaw, -25));
-    ws.push(command({ step: "plan:pam-1:4", text: "컵을 싱크대에 넣어 주세요", vision: "컵 · 손에 있음", kind: "place", target: SINK, speak: false }));
+    ws.push(command({ step: "plan:fsm-1:4", text: "컵을 싱크대에 넣어 주세요", vision: "컵 · 손에 있음", kind: "place", target: SINK, speak: false }));
     videos[2]!.end();
     // 바꾼 자세는 다음 pose(100ms마다)에 실린다
     await after(200);
@@ -1855,7 +1855,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
     await after(0);
     expect(ws.packets.length).toBeGreaterThan(before);
     ws.push(pickCup());
-    expect(window.__noonchiVideo!.commands.at(-1)).toMatchObject({ video_ms: at + 2000, step: "plan:pam-1:2" });
+    expect(window.__noonchiVideo!.commands.at(-1)).toMatchObject({ video_ms: at + 2000, step: "plan:fsm-1:2" });
     await after(1500);
     // go-table 조각이 아직 돈다: 끝난 바로 뒤에 pick-cup
     expect(window.__noonchiVideo!.clips.at(-1)!.clip).toBe("go-table.mp4");
@@ -1963,7 +1963,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       await after(3000);
       ws.push(aimSpot({ step: "find:1:aim:3", view: "above" }));
       await after(3000);
-      ws.push(command({ id: "plan:pam-1", step: "plan:pam-1:4", text: "컵을 싱크대에 넣어 주세요", kind: "place", target: SPOT, speak: false }));
+      ws.push(command({ id: "plan:fsm-1", step: "plan:fsm-1:4", text: "컵을 싱크대에 넣어 주세요", kind: "place", target: SPOT, speak: false }));
       await after(3000);
       for (const p of sent().filter((m) => m.type === "pose")) {
         expect(p.position).toEqual([0, 1.4, 0]);
@@ -2019,11 +2019,11 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       const { ws, sent, startAr } = make({}, NO_STEPS);
       await startAr();
       ws.push(ALIGNED);
-      const go = command({ id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 가 주세요", choices: [], kind: "go", near_m: 1, target: SPOT, speak: true });
+      const go = command({ id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 가 주세요", choices: [], kind: "go", near_m: 1, target: SPOT, speak: true });
       ws.push(go);
       await after(2000);
       const mid = lastPose(sent).position;
-      ws.push(command({ id: "plan:pam-1", step: "plan:pam-1:1:again", text: "계속할까요?", choices: [{ id: "continue", label: "계속" }, { id: "stop", label: "그만" }], target: null, speak: true }));
+      ws.push(command({ id: "plan:fsm-1", step: "plan:fsm-1:1:again", text: "계속할까요?", choices: [{ id: "continue", label: "계속" }, { id: "stop", label: "그만" }], target: null, speak: true }));
       await after(1000);
       expect(lastPose(sent).position).toEqual(mid);
       ws.push(go);
@@ -2036,7 +2036,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       const { ws, sent, startAr } = make({}, NO_STEPS);
       await startAr();
       ws.push(ALIGNED);
-      ws.push(command({ id: "plan:pam-1", step: "plan:pam-1:approve", text: "컵 치우기를 할까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null, speak: true }));
+      ws.push(command({ id: "plan:fsm-1", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null, speak: true }));
       await after(3000);
       expect(lastPose(sent).position).toEqual([0, 1.4, 0]);
       expect(lastPose(sent).orientation).toEqual(pitchQuat(-25));

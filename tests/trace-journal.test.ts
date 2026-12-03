@@ -7,11 +7,11 @@ describe("home trace journal", () => {
     const publish = vi.fn();
     const trace = new TraceJournal("boot/home#1", () => now, publish);
     const goal = trace.event("goal", { goal_id: "g1" }, "goal_armed")!;
-    const row = trace.start("pam", { decision_id: "pam-1" });
+    const row = trace.start("action", { decision_id: "speech-1" });
     expect(trace.snapshot().rows.map(r => r.activity_id)).toEqual([goal.activity_id, expect.not.stringMatching(goal.activity_id)]);
     now = 337;
     trace.finish(row, "done", "model_answer");
-    trace.link({ decision_id: "pam-1" }, { goal_id: "g1" });
+    trace.link({ decision_id: "speech-1" }, { goal_id: "g1" });
     trace.finish(row, "cancelled", "stopped");
     const saved = trace.snapshot().rows.find(r => r.id === row)!;
     expect(saved).toMatchObject({ activity_id: goal.activity_id, rev: 3, started_ms: 100, ended_ms: 337, state: "done" });

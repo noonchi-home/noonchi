@@ -5,10 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CUP_LEAVE_ON, CUP_NEXT_ON, cupChecks, cupRuleOf, withCupRule, type CupDay } from "../src/brain/history/cup-rules.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { HistoryDb } from "../src/brain/history/db.js";
-import { runNight } from "../src/brain/history/night.js";
 import type { CupEvent } from "../src/contract/cup.js";
-import { pamClientFor, startFakePamLlm } from "./helpers/pam.js";
-import { CANDIDATES_ASK_THEN_CLEAR, markLeaveAt, oneChunkPerLine, tmp } from "./helpers/night-fakes.js";
 
 const ev = (sec: number, kind: CupEvent["kind"], by?: "resident" | "assistance") =>
   ({ home: "h", cup: "cup_1", surface: "table_1", atMs: sec * 1000, originId: `${kind}:${sec}`, sec, kind, ...(by ? { by } : {}) }) as CupEvent & { sec: number };
@@ -78,82 +75,3 @@ describe("컵 습관 화살표", () => {
   });
 });
 
-describe("밤 반성의 컵 습관", () => {
-  const at = (d: string, hms: string) => Date.parse(`${d}T${hms}+09:00`);
-  /** 그날 기록 줄 하나(마시는 중)와 컵 사건들. */
-  function cupDay(db: HistoryDb, d: string, events: [string, CupEvent["kind"], ("resident" | "assistance")?][]) {
-    db.add("world", at(d, "07:59:00"), "사람 먹거나 마시는 중", {});
-    for (const [hms, kind, by] of events)
-      db.add("household", at(d, hms), "컵 사용 관측", { subject: "cup_1", data: { event: "cup_observation", observation: { home: "h", cup: "cup_1", surface: "table_1", atMs: at(d, hms), originId: `${d}${hms}`, kind, ...(by ? { by } : {}) } } });
-  }
-  const twice: [string, CupEvent["kind"], "resident"?][] = [["08:00:00", "cup_left"], ["08:00:40", "put_away", "resident"], ["09:00:00", "cup_left"], ["09:00:40", "put_away", "resident"]];
-  const drinkingEdge = (db: HistoryDb, version: number) => (db.memoryVersion(version)!.memory as FsmMemory).states.find((s) => s.id === "drinking")!.next[0];
-
-  it("컵 사건이 있으면 LLM 컵 후보 대신 컵 셈으로 화살표를 쓰고, 반례가 없는 밤은 바로 정리 검사만 싣는다", async () => {
-    const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => CANDIDATES_ASK_THEN_CLEAR, check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
-    try {
-      const db = HistoryDb.open(join(tmp(), "noonchi.db"));
-      cupDay(db, "2026-11-10", twice);
-      const r = await runNight(db, pamClientFor(pam), "2026-11-10", { dir: tmp() });
-      expect(r.ok).toBe(true);
-      if (!r.ok) throw new Error(r.error);
-      expect(drinkingEdge(db, r.version)).toMatchObject({ on: CUP_LEAVE_ON, action: "컵 치우기" });
-      expect(r.checks.filter((c) => c.action === "컵 치우기").map((c) => c.rule ?? null)).toEqual(["cup_leave_clear"]);
-      const night = (db.list({ kinds: ["reflection"], limit: 5 }).at(-1)!.data as { did?: { action: string; at: string; via: string }[] }).did;
-      expect(night).toEqual([{ action: "컵 치우기", at: "08:00:40", via: "person" }, { action: "컵 치우기", at: "09:00:40", via: "person" }]);
-      db.close();
-    } finally {
-      await pam.close();
-    }
-  });
-
-  it("반례(돌아와 다시 마심)가 있는 밤은 두 검사를 싣고 다음 활동 관찰 화살표를 쓴다", async () => {
-    const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => CANDIDATES_ASK_THEN_CLEAR, check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
-    try {
-      const db = HistoryDb.open(join(tmp(), "noonchi.db"));
-      cupDay(db, "2026-11-10", twice);
-      cupDay(db, "2026-11-11", [["08:00:00", "cup_left"], ["08:01:10", "reused"]]);
-      const r = await runNight(db, pamClientFor(pam), "2026-11-11", { dir: tmp() });
-      if (!r.ok) throw new Error(r.error);
-      expect(r.checks.filter((c) => c.action === "컵 치우기").map((c) => c.rule ?? null)).toEqual(["cup_leave_clear", "cup_after_next"]);
-      expect(drinkingEdge(db, r.version)).toEqual({ to: "away", on: CUP_LEAVE_ON });
-      db.close();
-    } finally {
-      await pam.close();
-    }
-  });
-
-  it("반성 답이 두 번 다 거절이어도 컵 사건이 있으면 코드 습관만으로 저장하고, 그날 반성 기록에 거절을 남긴다", async () => {
-    const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => ({ nonsense: true }), check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
-    try {
-      const db = HistoryDb.open(join(tmp(), "noonchi.db"));
-      cupDay(db, "2026-11-10", twice);
-      const r = await runNight(db, pamClientFor(pam), "2026-11-10", { dir: tmp() });
-      if (!r.ok) throw new Error(r.error);
-      expect(drinkingEdge(db, r.version)).toMatchObject({ on: CUP_LEAVE_ON, action: "컵 치우기" });
-      const row = db.list({ kinds: ["reflection"], limit: 5 }).at(-1)!;
-      expect(row.data).toMatchObject({ ok: true, rejected: expect.any(String) });
-      db.close();
-    } finally {
-      await pam.close();
-    }
-  });
-
-  it("바로 정리 기억으로 산 날의 반성도 거절이면 그 기억에서 다시 쓰고, 마시는 중의 떠남 화살표는 하나다", async () => {
-    const pam = await startFakePamLlm({ chunk: oneChunkPerLine, reflect: () => ({ nonsense: true }), check: () => ({ ok: true, items: [] }), mark: markLeaveAt("08:00:00") });
-    try {
-      const db = HistoryDb.open(join(tmp(), "noonchi.db"));
-      cupDay(db, "2026-11-10", twice);
-      const first = await runNight(db, pamClientFor(pam), "2026-11-10", { dir: tmp() });
-      if (!first.ok) throw new Error(first.error);
-      cupDay(db, "2026-11-11", twice);
-      const r = await runNight(db, pamClientFor(pam), "2026-11-11", { dir: tmp() });
-      if (!r.ok) throw new Error(r.error);
-      const drinking = (db.memoryVersion(r.version)!.memory as FsmMemory).states.find((s) => s.id === "drinking")!;
-      expect(drinking.next.filter((e) => e.on === CUP_LEAVE_ON)).toEqual([{ to: "*", on: CUP_LEAVE_ON, action: "컵 치우기" }]);
-      db.close();
-    } finally {
-      await pam.close();
-    }
-  });
-});

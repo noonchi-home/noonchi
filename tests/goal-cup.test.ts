@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { CupObservation, CUP_WINDOW_MS } from "../src/goal/cup.js";
 import type { CupEvent } from "../src/contract/cup.js";
-import { cupChecks, secOfDay, type CupDay } from "../src/brain/history/cup-rules.js";
+import { cupChecks, type CupDay } from "../src/brain/history/cup-rules.js";
 import type { MealEvidence } from "../src/goal/triggers.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 
@@ -89,14 +89,6 @@ describe("컵 사건", () => {
   it("300초 동안 아무 일 없이 컵이 식탁에 남음: stayed", () => {
     const end = 5000 + CUP_WINDOW_MS + 1;
     expect(run([drinking(1000), ...left(5000), away(end)])).toEqual(["cup_left", "stayed"]);
-  });
-  it("300초 창이 지난 뒤 본 stayed도 창 끝 시각으로 나서 밤 셈에서 「따라오지 않음」이다(떠난 뒤 300.4초에 봄)", () => {
-    const out: CupEvent[] = [];
-    const w = new CupObservation("h", (e) => out.push(e));
-    for (const [at, v, meal, assisting] of [drinking(1000), ...left(5600), away(5600 + 300_400)]) w.observe(v, meal, assisting, at);
-    expect(out.map((e) => [e.kind, e.atMs])).toEqual([["cup_left", 5600], ["stayed", 5600 + CUP_WINDOW_MS]]);
-    const day: CupDay = { day: "2026-11-10", start: 0, end: 400, robot: [], events: out.map((e) => ({ ...e, sec: secOfDay(e.atMs, 0) })) };
-    expect(cupChecks([day]).leave.moments.map((m) => [m.outcome, m.verdict])).toEqual([["stayed", "not_followed"]]);
   });
   it("떠남이 1초를 넘지 않고 돌아오거나, 사진 사이에 구역 없는(zone null) 프레임이 끼면 사건이 없다", () => {
     expect(run([drinking(1000), away(5000), drinking(5600)])).toEqual([]);

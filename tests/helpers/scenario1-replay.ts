@@ -21,7 +21,6 @@ import { LOOK_HEIGHT_M, locateZone } from "../../src/layout/stations.js";
 import { WORLD_TICK_MS, WorldState } from "../../src/world/index.js";
 import { fsmStep } from "../../src/brain/decision.js";
 import { goalEdgeOf, traceDecision } from "../../src/brain/decide.js";
-import { parsePrediction } from "../../src/brain/pam/answer.js";
 import { AFTER_NEXT_FSM_MEMORY } from "../../scripts/learned-memory.js";
 import type { FsmMemory } from "../../src/brain/decision.js";
 import type { DecisionRecord } from "../../src/contract/events.js";
@@ -55,7 +54,7 @@ import type { HistoryRow } from "../../src/contract/history.js";
 export interface ReplayCapture { personStates: { at: number; state: string }[]; commands: PlannedCommand[]; cupEvents: CupEvent[]; keywords: ReturnType<typeof personKeywords>[]; history: HistoryRow[]; trace: ScenarioEvent[] }
 import { tracedRun } from "../../src/server/home/device-trace.js";
 
-export type Variant = "normal" | "back" | "brief" | "manual" | "remote_off" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "pam_seated"
+export type Variant = "normal" | "back" | "brief" | "manual" | "remote_off" | "cadence_wrong" | "lag_missing" | "lag_zero" | "arrive_early" | "fsm_seated"
   | "carry" | "direct" | "early_back" | "resume" | "resume_learn";
 /** at: 촬영(또는 사건) 시각. 사진 줄(fridge·table·away·tv)은 lag가 반드시 있고, VLM 답이 at + lag에 도착한다(집 상태가 그때 바뀐다).
  *  사진 줄의 position은 사용자의 실제 바닥 좌표다. 없으면 장면 구역 가운데에 있다.
@@ -336,15 +335,15 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
       put("/phone/pose", "phone", { quality: "usable", position: pos, pose_gen: 1, observed_ms: at }, at);
       continue;
     }
-    if (r.kind === "pam") {
-      const parsed = parsePrediction(JSON.stringify(r.response), tasks, {
-        memory,
-        lastState: "drinking",
-      });
-      if (!parsed.prediction) throw Error(parsed.errors.join(" "));
-      // 한 재생에 PAM 줄이 여럿일 수 있다(변형 pam_seated): 줄 시각으로 판단마다 다른 id·차례 번호
+    if (r.kind === "fsm") {
+      // 합성 FSM 판단 답: 화살표(from·next_index)의 행동이 행동 목록에 있으면 그 행동을 고른다
+      const answer = r.response as { observation: string; reasoning: string; state: string; from: string | null; next_index: number };
+      const edge = answer.from ? memory.states.find((s) => s.id === answer.from)?.next[answer.next_index] ?? null : null;
+      const task = edge?.action ? tasks.indexOf(edge.action) : -1;
+      const prediction = { ...answer, task_index: task };
+      // 한 재생에 FSM 판단 줄이 여럿일 수 있다(변형 fsm_seated): 줄 시각으로 판단마다 다른 id·차례 번호
       const d: DecisionRecord = {
-        id: `pam:${r.at}`,
+        id: `fsm:${r.at}`,
         seq: r.at,
         atMs: at,
         request_rev: rev,
@@ -352,9 +351,9 @@ function makeBag(bag: Bag, variant: Variant, memory: FsmMemory = AFTER_NEXT_FSM_
         textSent: "",
         tasks,
         status: "valid",
-        action: parsed.selected_action,
-        prediction: parsed.prediction,
-        fsm: fsmStep(memory, parsed.prediction),
+        action: task >= 0 ? tasks[task]! : null,
+        prediction,
+        fsm: fsmStep(memory, prediction),
         memoryVersion: 1,
         // 판단에 보낸 관찰의 사람 보임: 그 줄 시각의 집 상태(떠난 뒤 판단은 안 보임)
         world: { objects: [], person_visible: world.person.visible, yolo_missing: 0, vlm_missing: 0 },
@@ -654,7 +653,6 @@ export async function replayScenario(
           triggers,
           portals: floor.portals,
           dayOf: (ms) => calendarDay(ms, 540),
-          hold: () => false,
           map: () => map,
           viewers: () => [tvId],
           learning: () => o.learning ?? false,
