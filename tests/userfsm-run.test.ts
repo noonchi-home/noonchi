@@ -212,6 +212,32 @@ describe("타이머는 켠 상태를 떠나면 멈춘다", () => {
     ]);
   });
 
+  it("09(U1203t 09-1): 25.6초 떠남 → 36.6초 소파에 앉음 → 40.6초 TV 켜짐 신호가 대기 중일 때 41.6초 Timeout 알람이 울리면, 그보다 앞선 TV 켜짐을 먼저 처리해 시청 중으로 간다(Timeout 없음)", () => {
+    const r = new UserFsmRunner(v3());
+    r.camera(cam(20, "drinking started", "drinking ongoing"));
+    r.camera(cam(22, "none", "drinking ongoing"));
+    r.camera(cam(25.6, "left seat(chair)"));
+    expect(r.camera(cam(36.6, "sat down(sofa)"))).toEqual([{ t: s(36.6), kind: "ignore", trigger: "sat down(sofa)", from: "drinking ongoing" }]);
+    r.appliance({ t: s(40.6), trigger: "tv on" });
+    expect(r.timerEnd()).toBe(s(41.6));
+    expect(r.clock(s(41.6))).toEqual([
+      { t: s(40.6), kind: "action", trigger: "tv on", action: "clear cup" },
+      { t: s(40.6), kind: "timer_stop", trigger: "tv on" },
+      { t: s(40.6), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing" },
+    ]);
+    expect(r.camera(cam(43.2, "none", "watching_tv ongoing"))).toEqual([]);
+  });
+
+  it("Timeout 알람 때 그 뒤 시각의 가전 Trigger는 그대로 카메라 시각을 기다린다", () => {
+    const r = drinking();
+    r.appliance({ t: s(44), trigger: "tv on" });
+    expect(r.clock(s(43))).toEqual([
+      { t: s(43), kind: "action", trigger: "Timeout", action: "clear cup" },
+      { t: s(43), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done" },
+    ]);
+    expect(r.camera(cam(45, "none"))).toEqual([{ t: s(44), kind: "ignore", trigger: "tv on", from: "drinking done" }]);
+  });
+
   it("TV가 먼저 켜져 있고 소파에 앉아도 탄다. TV 켜짐만(소파를 떠난 뒤)으로는 안 탄다", () => {
     const r = drinking();
     r.appliance({ t: s(30), trigger: "tv on" });
