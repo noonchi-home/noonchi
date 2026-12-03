@@ -212,7 +212,7 @@ describe("카메라로 TV 맞추기(마곡 아파트 거실)", () => {
     const worldNode = await startWorldNode({bus, epoch, clock, world});
     const goal = await startGoalNode({bus,epoch,clock,triggers:new GoalTriggers(() => null, () => 0, 1800),
       portals:[], map:() => null, viewers:() => ["tv_living"], checking:() => null, dayOf:() => "day",
-      hold:() => false, learning:() => false, manualLearning:() => true, manualCameraSource:() => "recording",
+      learning:() => false, manualLearning:() => true, manualCameraSource:() => "recording",
       onTvOffer:() => {}, home:"apartment", onTvHabit:() => {}});
     const perception = new BusNode({name:"perception",bus,epoch,clock});
     const brain = new BusNode({name:"brain",bus,epoch,clock});

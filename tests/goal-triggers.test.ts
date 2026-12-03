@@ -134,7 +134,7 @@ describe("관찰 계기",()=>{
     expect(meal(4,"unknown",true,true,3)).toBe(true);
     expect(meal(5,"yes",true,true)).toBe(false);
   });
-  it("PAM 요청 당시 rev에서 새로 들어간 상태만 받는다",()=>{
+  it("판단 요청 당시 rev에서 새로 들어간 상태만 받는다",()=>{
     const r=rig();
     const answer=(seq:number,state:string,rev:number,extra:Partial<DecisionRecord>={})=>({seq,request_rev:rev,status:"valid",atMs:seq*100,fsm:{state},...extra} as DecisionRecord);
     r.triggers.decision(answer(2,"away",0));r.triggers.decision(answer(3,"watching_tv",1));r.photo(400);

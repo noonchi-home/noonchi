@@ -129,14 +129,14 @@ it("사용자 FSM 판단 줄이 있으면 Agent Trace는 Trigger 인식·FSM 이
   const agent = (id: string, name: string): TraceRow => ({ ...row(id, undefined, "AGENT"), name });
   const fsm = [agent("trigger", USER_FSM_TRACE_ROWS.trigger), agent("fsm", USER_FSM_TRACE_ROWS.move)];
   const others = [row("cup-table", { kind: "state", subject: "cup_1", state: "on_table" }), row("person-in", { kind: "person_appeared", subject: "person" }),
-    { ...row("pam", undefined, "LLM"), name: "FSM 판단" }, agent("wait", "대기 판단")];
+    { ...row("fsm", undefined, "LLM"), name: "FSM 판단" }, agent("wait", "대기 판단")];
   const run = [{ ...row("move", undefined, "EXECUTION"), name: "이동 안내" }, { ...row("tool", undefined, "TOOL"), name: "끄기 실행" },
     { ...row("guard", undefined, "GUARDRAIL"), name: "실행 보류" }];
   expect(ids([...fsm, ...others])).toEqual(["trigger", "fsm"]);
   expect(ids([...fsm, ...others, ...run])).toEqual(["move", "tool", "guard"]);
   expect(ids([fsm[0]!, ...others, run[0]!, fsm[1]!])).toEqual(["trigger", "move", "fsm"]);
   // 사용자 FSM 줄이 없는 옛 기록은 예전처럼 거른다
-  expect(ids(others)).toEqual(["person-in", "pam", "wait"]);
+  expect(ids(others)).toEqual(["person-in", "fsm", "wait"]);
 });
 
 it("Agent Trace 카드는 판단 대상을 받아 걸러진 줄만 그린다", () => {

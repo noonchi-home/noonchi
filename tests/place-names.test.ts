@@ -40,7 +40,7 @@ describe("실행 추적은 같은 이름 찾기만 쓴다", () => {
   const PERSON: WorldView["person"] = { visible: false, since_ms: 0, last_seen_ms: null, count: 0, room: null, room_label: null, position: null, near: [], holding: [], position_ms: null, answered_ms: null, facts: {} };
   const WORLD: WorldView = { at_ms: 0, objects: [], person: PERSON, fixtures: [], devices: [], eye: null, frame_ms: null, vlm_missing: 0, yolo_missing: 0 };
   const decision: DecisionRecord = {
-    id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: CALL, memoryVersion: 1,
+    id: "fsm-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: CALL, memoryVersion: 1,
     world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
   };
   const catalog: PlaceNames = { typeLabel: (t) => (t === "bookcase" ? "책장" : undefined) };
@@ -64,7 +64,7 @@ describe("실행 추적은 같은 이름 찾기만 쓴다", () => {
 
   it("비전 상태 줄은 계획 명령과 같은 이름(책장)이다", () => {
     const { t, phone, clock } = run(catalog);
-    expect(phone.at(-1)).toMatchObject({ step: "plan:pam-1:1", text: "책장으로 이동해 주세요", vision: "책장까지 거리 모름" });
+    expect(phone.at(-1)).toMatchObject({ step: "plan:fsm-1:1", text: "책장으로 이동해 주세요", vision: "책장까지 거리 모름" });
     clock.t += 600;
     t.onEye([1, 0.5]);
     t.tick();
@@ -73,7 +73,7 @@ describe("실행 추적은 같은 이름 찾기만 쓴다", () => {
 
   it("부를 이름을 모르면 비전 상태 줄에 id를 내지 않는다", () => {
     const { t, phone, clock } = run();
-    expect(phone.at(-1)).toMatchObject({ step: "plan:pam-1:1", text: "책장으로 이동해 주세요", vision: "거리 모름" });
+    expect(phone.at(-1)).toMatchObject({ step: "plan:fsm-1:1", text: "책장으로 이동해 주세요", vision: "거리 모름" });
     clock.t += 600;
     t.onEye([1, 0.5]);
     t.tick();

@@ -7,7 +7,7 @@
 //   가까이 보기가 자원 사정(CloserWait: 새 사진 모자람·VLM 자리 없음)으로 못 보거나, 감지는 합쳤지만 VLM 답이 왔을 때 사진이 끊겨 넣지 않았으면(vlm no_fresh_frames)
 //   Stall.settle(false)로 시도에서 빼고, 그 밖(wait 포함)은 settle(true).
 // B 판단 전 보기(판단 타이머 tick): 행동 대상 종류 물건이 사진 안에 있는데 볼 면(TaskSpec.look)이 확인되지 않음(없음·짐작·모름 값) → look_closer·wait.
-//   불투명이 확인된 컵의 내용물은 옆에서 가까이 봐도 모르므로 보지 않는다(실행 추적이 가까이 가서 위에서 본다). PAM 판단을 막지 않는다.
+//   불투명이 확인된 컵의 내용물은 옆에서 가까이 봐도 모르므로 보지 않는다(실행 추적이 가까이 가서 위에서 본다). FSM 판단을 막지 않는다.
 //   물건마다 objectGapMs, B 전체로 gapMs에 한 번. 이미 싱크대 안·시야 밖 물건, frameFreshMs 넘게 낡은 프레임, 카메라 없는 프레임은 보지 않는다.
 // E 내용물 보류(실행 추적 src/act/robot/contents.ts contents): 실행 전 검사가 컵 안을 몰라 붙잡은 계획의 그 컵을 관찰 모드 없이 바로 가까이 본다.
 //   다른 일이 돌면 받지 않는다(실행 추적이 다음 tick에 다시 부른다). objectGapMs 안에 본 컵은 보지 않고 done만(찾기의 다시 보기 force는 그래도 본다).
@@ -16,7 +16,7 @@
 //   topLook이 없으면 done만.
 // A가 먼저다: B가 관찰 모드를 부르는 중이면 끊고(B 기록 없음) A를 돌린다. B가 잘라 보는 중이거나 다른 A가 도는 중이면 A를 받지 않는다(실행 추적이 다음 tick에 다시 부른다).
 // 관찰 모드는 한 시간(주입 시계)에 hourMax번(A·B 합)까지만 부른다. 넘으면 부르지 않고 기다리기 기록을 남긴다(A면 settle(true)).
-// 고를 때마다 look 기록 하나. look_closer 결과는 관찰 흐름이 World State에 넣는다(다음 PAM 판단과 단계 조건이 그것을 본다).
+// 고를 때마다 look 기록 하나. look_closer 결과는 관찰 흐름이 World State에 넣는다(다음 FSM 판단과 단계 조건이 그것을 본다).
 import type { BrainLog, CloserMiss, CloserResult, CloserVlm, CloserWait, LookResult, LookTool, LookTrigger } from "../contract/events.js";
 import type { Facet, ObjClass, WorldView } from "../contract/world.js";
 import type { EvidenceChoice, EvidenceQuestion, EvidenceRef } from "../contract/assistance.js";

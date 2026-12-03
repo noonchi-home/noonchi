@@ -1,5 +1,5 @@
-// 행동 목록(PAM에 보내는 작업 목록과 그 설명). PAM이 고른 행동(task_index → 행동 이름)은 에이전트가 계획 모드로 계획을 만든다(src/agent/planner.ts).
-// 목록은 src/brain/pam/scenarios/noonchi/tasks.json과 같다(tests/agent-planner.test.ts). 최종 목록은 FSM 담당(박석준·김준형)이 정한다.
+// 행동 목록(판단에 보내는 작업 목록과 그 설명). FSM 판단이 고른 행동(task_index → 행동 이름)은 에이전트가 계획 모드로 계획을 만든다(src/agent/planner.ts).
+// 최종 목록은 FSM 담당(박석준·김준형)이 정한다.
 // 여기에는 계획 모양이 없다: 무엇을 어떤 순서로 할지는 에이전트가 정한다. target은 계획 전 검사(LLM을 부르기 전)에만 쓴다.
 import type { PlanView } from "../contract/plan.js";
 import type { Facet, ObjClass, WorldFact, WorldObject, WorldView } from "../contract/world.js";
@@ -97,7 +97,7 @@ export const TASKS: Record<string, TaskSpec> = {
   },
 };
 
-/** 모든 행동 이름(검사·tasks.json 견주기). PAM에 보내는 목록은 지금 모드를 따른다(src/act/mode.ts pamTasks). */
+/** 모든 행동 이름(검사·tasks.json 견주기). 판단에 보내는 목록은 지금 모드를 따른다(src/act/mode.ts pamTasks). */
 export const TASK_NAMES: readonly string[] = Object.keys(TASKS);
 
 /** 판단(FSM 화살표)이 고를 수 있는 행동: 행동 없음(다음 활동 관찰 등)과 컵 치우기뿐이다. 배우지 않은 seed 화살표(물 채우기·콜라·에어컨·떠날 때 묻기)는
@@ -106,7 +106,7 @@ export const scenarioEdge = (action: string | null | undefined): boolean => !act
 
 /** 등록한 리모컨 단추를 말로 부탁하면 누르는 할 일(말로만 받는 새 할 일). */
 export const REMOTE_ACTION = "리모컨 단추 누르기";
-/** 말 부탁(request_task)으로만 시작하는 할 일. PAM에 보내는 행동 목록(TASKS·TASK_NAMES·tasks.json)에는 넣지 않아 PAM 입력과 task_index가 그대로다. */
+/** 말 부탁(request_task)으로만 시작하는 할 일. 판단에 보내는 행동 목록(TASKS·TASK_NAMES)에는 넣지 않아 판단 입력과 task_index가 그대로다. */
 export const SPEECH_TASKS: Record<string, TaskSpec> = {
   [REMOTE_ACTION]: {
     name: REMOTE_ACTION,

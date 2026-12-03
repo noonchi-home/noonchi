@@ -1,9 +1,9 @@
 // 반성 뒤 검사(src/brain/history/reflect.ts runReflection이 저장 전에 부른다).
 // 1) settingsGuard: 반성이 낸 후보 FSM에서 배우는 행동(컵 치우기·에어컨 켜기, src/act/tasks.ts LEARNED_ACTIONS)이 아닌 후보를 빼고 기록한다.
-//    사용자가 정한 습관 화살표(물 채우기·콜라·에어컨)는 로봇 FSM을 만들 때(src/brain/pam/adopt.ts adoptedFsm) seed에서 가져와 지킨다.
+//    사용자가 정한 습관 화살표(물 채우기·콜라·에어컨)는 로봇 FSM을 만들 때(src/brain/history/adopt.ts adoptedFsm) seed에서 가져와 지킨다.
 // 2) HabitFilter: 습관 거르기 자리. 로봇 FSM에 들 배운 화살표를 뺄 수만 있다(정한 습관 화살표는 바꾸지 못한다). 기본은 모두 두는 keepAll.
 import { LEARNED_ACTIONS } from "../../act/tasks.js";
-import type { CandidateFsm } from "../../contract/pam.js";
+import type { CandidateFsm } from "../../contract/fsm-memory.js";
 import type { FsmMemory } from "../decision.js";
 import type { HistoryRow } from "../../contract/history.js";
 export { learnBeerRules, matchesBeerRule } from "./beer-rules.js";

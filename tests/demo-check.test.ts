@@ -33,11 +33,11 @@ describe("촬영 전 확인 명령", () => {
     expect(tvLines({ ok: true, day: "2026-11-29", rows: [
       { at_ms: at("2026-11-29", "21:00:00"), device: "tv_1", power: "on", by: "resident", command_id: null },
       { at_ms: at("2026-11-29", "21:10:00"), device: "tv_1", power: "off", by: "tv_rule", command_id: "tv:3" },
-      { at_ms: at("2026-11-29", "21:30:00"), device: "tv_1", power: "off", by: "plan", command_id: "plan:pam-9" },
+      { at_ms: at("2026-11-29", "21:30:00"), device: "tv_1", power: "off", by: "plan", command_id: "plan:fsm-9" },
     ] })).toEqual([
       "2026-11-29 21:00:00 · tv_1 켜짐 · 사용자 리모컨",
       "2026-11-29 21:10:00 · tv_1 꺼짐 · TV 규칙(빈 자리 규칙) · tv:3",
-      "2026-11-29 21:30:00 · tv_1 꺼짐 · FSM 판단 계획 · plan:pam-9",
+      "2026-11-29 21:30:00 · tv_1 꺼짐 · FSM 판단 계획 · plan:fsm-9",
     ]);
     expect(tvLines({ ok: true, day: "2026-11-29", rows: [] })).toEqual(["2026-11-29: TV 전원 기록 없음"]);
   });

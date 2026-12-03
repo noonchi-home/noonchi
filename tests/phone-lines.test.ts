@@ -36,7 +36,7 @@ const DO_TASK = "물 한 잔 가져다주기";
 const NOTICE_TASK = "세탁물 건조기로 옮기기";
 const ASK_TASK = "사용자에게 물어보기";
 const decision: DecisionRecord = {
-  id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: DO_TASK, memoryVersion: 1,
+  id: "fsm-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 1 }, action: DO_TASK, memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 };
 const ctx = (action = DO_TASK) => planContext({ decision: { ...decision, action }, world: WORLD, floor: floor(), hub: makeHome().hub });

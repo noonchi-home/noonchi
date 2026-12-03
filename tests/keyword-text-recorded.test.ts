@@ -2,14 +2,14 @@
 // 사람 사라짐 = 사람.장소 → 안 보임(슬라이드 v7)이라 판단 글은 사람이 없는 첫 사진 시각에 {person}{not_visible}을 쓰고,
 // 판단 AI가 낸 근거(정의 + 그 줄)를 받는다. 소파에 앉음은 사라짐이 아니다. 시연자(폰을 든 사람)가 든 컵은 사람이 든 것이 아니다.
 import { describe, expect, it } from "vitest";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import { STATES, TRIGGERS } from "../src/brain/keyword/lists.js";
 import type { Evidence } from "../src/brain/keyword/triggers.js";
 import { TriggerPicker } from "../src/brain/userfsm/pick.js";
 import { firstWith, replayRecorded as replay, SLOW } from "./helpers/recorded-text.js";
 
 const picker = (answers: { trigger: string; evidence: Evidence }[]) => new TriggerPicker({
-  complete: async (_m: PamMessage[]) => JSON.stringify({ state: "unknown", ...answers.shift()! }),
+  complete: async (_m: LlmMessage[]) => JSON.stringify({ state: "unknown", ...answers.shift()! }),
 }, { states: [...STATES], triggers: TRIGGERS.map((name) => ({ name, rule: "" })) });
 
 describe("녹화 답 → 판단 글 (B 장면 그래프)", () => {

@@ -1,7 +1,7 @@
 // 가짜 OpenAI 호환 서버: 정해진 답만 내고 밖으로 나가지 않는다. 자동 시험·키 없는 컨테이너 확인에서 모델 주소 자리에 붙인다.
 //   npx tsx scripts/fake-openai.ts --port 8500 [--host 0.0.0.0]    (0이면 빈 포트, 첫 줄 "listening <포트>")
-// 답: 장면 그래프(scene_graph) → VLM이 찾는 물건 감지(vocab VLM_FIND)마다 「안이 안 보임」 관계 하나(읽기 층이 그 감지로 물건을 만든다), 생각 말풍선 메시지(thought_messages) → 정한 메시지 하나, PAM 판단(task inference module) → 대기(-1),
-//     PAM 반성(procedural memory) → 받은 Current memory 그대로, 에이전트(POST /v1/responses) → respond가 정한 도구 호출·글, 없으면 글 답 「가짜 답」.
+// 답: 장면 그래프(scene_graph) → VLM이 찾는 물건 감지(vocab VLM_FIND)마다 「안이 안 보임」 관계 하나(읽기 층이 그 감지로 물건을 만든다), 생각 말풍선 메시지(thought_messages) → 정한 메시지 하나, FSM 판단(task inference module) → 대기(-1),
+//     밤 반성(procedural memory) → 받은 Current memory 그대로, 에이전트(POST /v1/responses) → respond가 정한 도구 호출·글, 없으면 글 답 「가짜 답」.
 //     reply·respond는 Promise도 돌려줄 수 있다(시험에서 답을 붙잡아 두기).
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";

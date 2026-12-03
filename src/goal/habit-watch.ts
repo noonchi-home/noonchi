@@ -1,5 +1,5 @@
 // 배운 도움 습관의 시각 계기(시나리오 2): 습관 시각(가운데 −5분 ~ +폭)이 되면 부르지 않아도 그 자리를 보는 관찰 자리로 확인하러 간다(하루 한 번).
-// 가서 본 관찰(공부 중·마실 물 없음)로 판단(PAM)이 배운 화살표의 행동을 고른다. 방문은 사용자 찾기(RoomWatch)와 같은 /goal/intent offer다.
+// 가서 본 관찰(공부 중·마실 물 없음)로 판단이 배운 화살표의 행동을 고른다. 방문은 사용자 찾기(RoomWatch)와 같은 /goal/intent offer다.
 // 그날은 도착 결과(/act/directive_result arrived)가 와야 마친다. 취소·실패·거둠·기한 넘김이면 습관 창 안에서 RETRY_GAP_MS 뒤 다시 간다.
 import type { DirectiveResult, GoalIntent } from "../contract/machines.js";
 import type { StationMap } from "../contract/stations.js";

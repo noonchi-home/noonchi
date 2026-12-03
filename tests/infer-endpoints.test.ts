@@ -1,4 +1,4 @@
-// 추론 모드(src/infer/endpoints.ts): openai·vllm은 VLM·PAM LLM 주소·모델 이름·키 자리·제공자 칸만 고른다. 코드 경로는 같다.
+// 추론 모드(src/infer/endpoints.ts): openai·vllm은 VLM·판단 LLM 주소·모델 이름·키 자리·제공자 칸만 고른다. 코드 경로는 같다.
 import { describe, expect, it } from "vitest";
 import { loadEndpoints, VLM_PRESETS, vlmTimeoutMs } from "../src/infer/endpoints.js";
 import { createInference } from "../src/infer/inference.js";
@@ -19,12 +19,12 @@ describe("추론 모드", () => {
     expect(Object.keys(m).sort()).toEqual(Object.keys(l).sort());
     expect(Object.keys(m.vlm).sort()).toEqual(Object.keys(l.vlm).sort());
   });
-  it("PAM LLM: 따로 준 주소·모델·키가 앞서고 끝 /를 지운다. 키는 PAM_LLM_API_KEY → 모드 키 → 빈 글", () => {
+  it("판단 LLM: 따로 준 주소·모델·키가 앞서고 끝 /를 지운다. 키는 PAM_LLM_API_KEY → 모드 키 → 빈 글", () => {
     const e = loadEndpoints({ INFERENCE_MODE: "vllm", PAM_LLM_BASE_URL: "http://x:1/v1//", PAM_LLM_MODEL: "m", VLLM_API_KEY: "v" });
-    expect(e.pam).toMatchObject({ baseUrl: "http://x:1/v1", model: "m", apiKey: "v", thinking: "chat_template" });
-    expect(loadEndpoints({ INFERENCE_MODE: "vllm", PAM_LLM_API_KEY: "a", VLLM_API_KEY: "v" }).pam.apiKey).toBe("a");
-    expect(loadEndpoints({}).pam).toMatchObject({ baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "", thinking: "openai" });
-    expect(loadEndpoints({ OPENAI_API_KEY: "k" }).pam).toMatchObject({ baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "k", thinking: "openai" });
+    expect(e.llm).toMatchObject({ baseUrl: "http://x:1/v1", model: "m", apiKey: "v", thinking: "chat_template" });
+    expect(loadEndpoints({ INFERENCE_MODE: "vllm", PAM_LLM_API_KEY: "a", VLLM_API_KEY: "v" }).llm.apiKey).toBe("a");
+    expect(loadEndpoints({}).llm).toMatchObject({ baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "", thinking: "openai" });
+    expect(loadEndpoints({ OPENAI_API_KEY: "k" }).llm).toMatchObject({ baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "k", thinking: "openai" });
   });
   it("따로 준 VLM 주소·모델이 앞선다", () => {
     const e = loadEndpoints({ INFERENCE_MODE: "vllm", VLM_BASE_URL: "http://127.0.0.1:8500/v1/", VLM_MODEL: "m" });
@@ -58,12 +58,12 @@ describe("추론 모드", () => {
     expect(e.vlm).toEqual(loadEndpoints({ INFERENCE_MODE: "vllm" }).vlm);
     expect(e.warnings).toEqual(["[경고] INFERENCE_MODE=live는 vllm으로 읽어요"]);
   });
-  it("PAM_LLM_BASE_URL이 OpenRouter 주소면 경고 한 줄을 남기고 PAM을 막힘(blocked)으로 둔다(OpenRouter는 더 쓰지 않는다)", () => {
+  it("PAM_LLM_BASE_URL이 OpenRouter 주소면 경고 한 줄을 남기고 판단을 막힘(blocked)으로 둔다(OpenRouter는 더 쓰지 않는다)", () => {
     const e = loadEndpoints({ PAM_LLM_BASE_URL: "https://openrouter.ai/api/v1" });
     expect(e.warnings).toEqual(["[경고] OpenRouter는 더 쓰지 않아요, PAM_LLM_BASE_URL을 지우세요"]);
-    expect(e.pam.blocked).toBe("OpenRouter는 더 쓰지 않아요, PAM_LLM_BASE_URL을 지우세요");
-    expect(loadEndpoints({ PAM_LLM_BASE_URL: "http://vllm-pam:8000/v1" }).pam.blocked).toBeUndefined();
-    expect(loadEndpoints({}).pam.blocked).toBeUndefined();
+    expect(e.llm.blocked).toBe("OpenRouter는 더 쓰지 않아요, PAM_LLM_BASE_URL을 지우세요");
+    expect(loadEndpoints({ PAM_LLM_BASE_URL: "http://vllm-pam:8000/v1" }).llm.blocked).toBeUndefined();
+    expect(loadEndpoints({}).llm.blocked).toBeUndefined();
   });
   it("옛 이름 mock은 openai로 읽고 경고 한 줄을 남긴다(지금 .env들이 mock이다). 새 이름이면 경고가 없다", () => {
     const e = loadEndpoints({ INFERENCE_MODE: "mock" });

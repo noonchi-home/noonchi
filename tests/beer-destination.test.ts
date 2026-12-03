@@ -38,7 +38,7 @@ it("rejects a plan that takes beer to a surface outside the verified viewer room
     beer.see(world);
     const candidate = beer.available(action);
     expect(candidate?.surface).toBe("viewer-table");
-    const decision = { id: "pam-1", action } as DecisionRecord;
+    const decision = { id: "fsm-1", action } as DecisionRecord;
     const plan = { task: action, steps: [
       { id: "pick", kind: "pick", target: "fridge", object: null },
       { id: "place", kind: "place", target: "other-room-table", object: null },

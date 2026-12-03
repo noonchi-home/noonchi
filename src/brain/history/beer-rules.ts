@@ -1,25 +1,9 @@
-import { FOLLOW_SECONDS } from "../pam/adopt.js";
+import { FOLLOW_SECONDS } from "./adopt.js";
 
 import type { BeerContext, BeerEvent, BeerRule } from "../../contract/beer.js";
 import type { FsmMemory } from "../decision.js";
 
 export type { BeerEvent, BeerRule } from "../../contract/beer.js";
-
-export function withBeerRules(memory: FsmMemory, rules: readonly BeerRule[]): FsmMemory {
-  const deliver = rules.some(rule => rule.trigger === "tv_on");
-  const clear = rules.some(rule => rule.trigger === "tv_off");
-  if (!deliver && !clear) return memory;
-  const next = structuredClone(memory);
-  const watching = next.states.find(state => state.id === "watching_tv");
-  if (!watching) return next;
-  if (deliver && !watching.next.some(edge => edge.action === "맥주 가져다주기")) watching.next.push({
-    to: "watching_tv", on: "TV가 켜지고 사용자가 소파에 앉아 시청한다.", when: "배운 맥주 시청 시간이고 맥주가 없다.", action: "맥주 가져다주기",
-  });
-  if (clear && !watching.next.some(edge => edge.action === "맥주 캔 치우기")) watching.next.push({
-    to: "*", on: "TV를 끈 사용자가 다른 방으로 이동한다.", when: "배운 맥주 시청 시간이고 같은 맥주 캔이 탁자에 남아 있다.", action: "맥주 캔 치우기",
-  });
-  return next;
-}
 
 const WINDOW_MS = FOLLOW_SECONDS * 1000;
 

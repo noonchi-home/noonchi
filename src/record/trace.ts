@@ -8,7 +8,6 @@ const LABELS = {
   action: ["AGENT", "행동 선택", "집 상태 · 행동 목록"],
   wait: ["AGENT", "대기 판단", "집 상태 · 행동 목록"],
   replan: ["AGENT", "계획 변경", "실행 중 달라진 조건"],
-  pam: ["LLM", "FSM 판단", "집 상태 · 습관"],
   vlm: ["LLM", "VLM 장면 해석", "카메라 프레임"],
   closer_vlm: ["LLM", "VLM 근접 해석", "근접 프레임"],
   observer: ["LLM", "관찰 방법 선택", "미확인 조건"],

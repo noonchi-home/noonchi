@@ -5,7 +5,6 @@ import { inProcessModel } from "./in-process-model.js";
 import { BusNode, MemoryBus, VirtualClock, type Body, type Deliver, type Envelope, type NodeName, type ReadMode, type TopicName } from "../../src/bus/index.js";
 import { settle } from "../../src/record/replay.js";
 import { startServer } from "../../src/server/start.js";
-import { prepareReflectionThread } from "../../src/brain/index.js";
 
 class TraceBus extends MemoryBus {
   readonly sent: Envelope<TopicName>[] = [];
@@ -48,7 +47,6 @@ export async function assistanceReplay(options: {
   home?: string;
   studioDir?: string;
   runtimeDir?: string;
-  reflectAt?: string;
   askFirst?: boolean;
   manualSession?: string;
   model?: Parameters<typeof inProcessModel>[0];
@@ -63,13 +61,11 @@ export async function assistanceReplay(options: {
   const fetcher = globalThis.fetch;
   const startupDiagnostics: string[] = [];
   globalThis.fetch = model.fetch;
-  // 밤 반성을 쓰면 반성 작업 스레드를 미리 띄워 둔다(처음 반성이 모듈을 불러오느라 2초쯤 늦지 않게)
-  if (options.reflectAt && options.reflectAt !== "off") await prepareReflectionThread();
   const server = await drive(clock, startServer({
     // 도움 학습 재생(맥주 배달 · 치우기 포함)은 시연 각본 밖 화살표 행동도 고른다(SCENARIO_EDGES=0, src/act/tasks.ts scenarioEdge)
     env: { VOICE_REQUESTS: "1", SCENARIO_EDGES: "0", NOONCHI_LEARNING_SESSION: options.manualSession, RUNTIME_DIR: runtimeDir, TWIN_STUDIO_DIR: options.studioDir ?? resolve("twin"), HOME_ID: options.home, HOST: "127.0.0.1", PORT: "0",
-      HUB: "memory", PHONE_HOST: "127.0.0.1", PHONE_PORT: "0", PHONE_VIDEO_DIR: options.manualSession ? runtimeDir : undefined, BRAIN: "1", REFLECT_AT: options.reflectAt ?? "off",
-      PAM_TRIGGER: "periodic", PAM_PERIOD_MS: "1000", STALE_MS: "10000",
+      HUB: "memory", PHONE_HOST: "127.0.0.1", PHONE_PORT: "0", PHONE_VIDEO_DIR: options.manualSession ? runtimeDir : undefined, BRAIN: "1",
+      STALE_MS: "10000",
       OPENAI_API_KEY: "replay-fixture", OPENAI_BASE_URL: model.base, VLM_BASE_URL: model.base,
       PAM_LLM_BASE_URL: model.base, VLM_API_KEY: "replay-fixture" },
     brain: { clock, detector: null }, clock, askFirst: options.askFirst,

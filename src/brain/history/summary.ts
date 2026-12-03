@@ -1,7 +1,7 @@
 // 하루 요약(출처: docs/provenance.md): 관찰 텍스트(등장·사라짐, World State 변화, 가전 변화, 하루 분석 수)와
 // 행동 요약(판단·실행·사용자 말)을 시각 순으로. 프레임마다 쓰는 vlm·yolo 줄은 세기만 한다. 이어진 같은 줄은 묶는다.
 // maxBytes(UTF-8)를 넘으면 오래된 줄부터 빼고 첫 줄에 「앞선 기록 N줄 생략」을 둔다. 관찰 텍스트가 70%, 행동 요약이 30%를 쓰고, 한쪽이 덜 쓰면 남는 몫을 다른 쪽이 쓴다.
-// caps는 칸마다의 상한(바이트, PAM 반성 칸 상한)이다.
+// caps는 칸마다의 상한(바이트, 밤 반성 칸 상한)이다.
 import type { DaySummary, HistoryKind } from "../../contract/history.js";
 import { collapseLines } from "../../world/index.js";
 import type { HistoryDb } from "./db.js";
@@ -12,9 +12,6 @@ const ACTED: HistoryKind[] = ["decision", "execution", "feedback"];
 const PREFIX: Partial<Record<HistoryKind, string>> = { decision: SUMMARY_TEXT.decision, execution: SUMMARY_TEXT.execution, feedback: SUMMARY_TEXT.feedback };
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 const joinedBytes = (lines: string[]) => lines.reduce((a, l) => a + bytes(l) + 1, 0);
-
-/** 줄을 budget 바이트 안으로(넘으면 최근 줄부터 담고 첫 줄에 「앞선 기록 N줄 생략」): 밤 흐름 덩어리 기록이 쓴다. */
-export const fitLines = (lines: string[], budget: number): string => fit(lines, budget).text;
 
 /** 다 들어가면 그대로. 아니면 최근 줄부터 budget 바이트까지 담고 뺀 줄 수를 첫 줄에 적는다. tail은 늘 끝에 둔다. */
 function fit(lines: string[], budget: number, tail: string[] = []): { text: string; dropped: number } {

@@ -11,7 +11,7 @@ export const KEY_OWNERS: Record<string, readonly string[]> = {
   TV_RELAY_TOKEN: ["noonchi"],
   PLAN_TOKEN: ["noonchi"],
   PAM_LLM_API_KEY: ["noonchi"],
-  // vLLM 서버 키: 서버(vllm-*)가 요구하고, noonchi(vllm 모드 VLM·PAM LLM)가 붙인다
+  // vLLM 서버 키: 서버(vllm-*)가 요구하고, noonchi(vllm 모드 VLM·판단 LLM)가 붙인다
   VLLM_API_KEY: ["noonchi", "vllm-pam", "vllm-vlm"],
   HF_TOKEN: ["vllm-pam", "vllm-vlm"],
 };

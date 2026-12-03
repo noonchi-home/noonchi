@@ -3,8 +3,8 @@
 // 시험·오프라인 도구는 directWriter가 만든 HistoryWriter를 쓴다: 같은 일 표를 부르는 즉시 그 연결에서 돈다.
 // 일마다 넘기는 값은 구조 복제(structured clone)가 되는 값이어야 한다(함수를 넘기지 않는다).
 import {
-  MODE_TEXT, datasetWriter, deviceRecorder, findRoutines, memoryForDay, nightSave, readDayMemory, recordBrainLog, recordPlan, routineEdge, sweep,
-  type DeviceNote, type HelpRoutine, type HistoryDb, type HistoryKind, type InterventionPreference, type NightSave, type StoredPhoto,
+  MODE_TEXT, datasetWriter, deviceRecorder, findRoutines, memoryForDay, readDayMemory, recordBrainLog, recordPlan, routineEdge, sweep,
+  type DeviceNote, type HelpRoutine, type HistoryDb, type HistoryKind, type InterventionPreference, type StoredPhoto,
 } from "../brain/index.js";
 import type { BrainLog } from "../contract/events.js";
 import type { DeviceState } from "../contract/devices.js";
@@ -84,10 +84,6 @@ export const WRITE_OPS = {
   /** 그날 판본을 고정한다(없으면 seed 저장, src/brain/history/reflect.ts memoryForDay). 고정한 판본 번호. */
   dayMemory(ctx: WriteCtx, day: string): number {
     return memoryForDay(ctx.db, day).version;
-  },
-  /** 밤 반성 저장 한 트랜잭션(src/brain/history/night.ts nightSave). */
-  saveNight(ctx: WriteCtx, a: NightSave): { robot: number; candidates: number } {
-    return nightSave(ctx.db, a);
   },
   /** 하루 마치기(src/server/finish-day.ts): from을 마치고 다음 날로 넘긴 뒤, 넘긴 날을 그날 쓸 판본에 바로 고정한다(다음 판단을 기다리지 않는다). */
   finishDay(ctx: WriteCtx, a: { atMs: number; from: string }): { from: string; to: string; atMs: number; version: number } {

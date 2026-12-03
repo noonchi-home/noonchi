@@ -10,12 +10,12 @@ const obj = (over: Partial<WorldObject> = {}): WorldObject => ({
 });
 const base = (over: Partial<CheckInput> = {}): CheckInput => ({
   decision: {
-    id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "컵 치우기", memoryVersion: 1,
+    id: "fsm-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "컵 치우기", memoryVersion: 1,
     world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
   },
   tasks: ["컵 치우기", "사용자에게 물어보기"],
   plan: {
-    id: "plan:pam-1", revision: 1, source: "brain", goal: "g", judgment: "r", dryRun: true, robot: { position: [0, 0], room: "living" }, path: [[0, 0], [2, 0]], legs: [{ stepId: "s1", end: 1 }],
+    id: "plan:fsm-1", revision: 1, source: "brain", goal: "g", judgment: "r", dryRun: true, robot: { position: [0, 0], room: "living" }, path: [[0, 0], [2, 0]], legs: [{ stepId: "s1", end: 1 }],
     steps: [{ id: "s1", kind: "move", label: "l", target: { objectId: "table_1" }, status: "pending" }, { id: "s2", kind: "act", label: "l", target: { objectId: "cup_1" }, status: "pending" }],
     status: "planned", updatedAt: "",
   },

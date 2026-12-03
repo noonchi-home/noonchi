@@ -1,6 +1,6 @@
-// 말 부탁 → 계획 모드 → 실행(가짜 서버): PAM은 기억 화살표의 행동만 고르므로, 기억에 그 행동 화살표가 없는 상태에서 한 부탁은
-// 말 요청 에이전트의 할 일 부탁 도구(request_task)가 실행 추적의 말 부탁 길(onRequest)로 넘긴다. 계획 전 검사·계획 모드·승인·실행은 PAM 판단과 같다.
-// 한양목련 집(수납장·싱크대·인덕션). 말 요청 에이전트·계획 모드·VLM은 같은 가짜 OpenAI 호환 서버, PAM은 늘 화살표 없음.
+// 말 부탁 → 계획 모드 → 실행(가짜 서버): 판단은 기억 화살표의 행동만 고르므로, 기억에 그 행동 화살표가 없는 상태에서 한 부탁은
+// 말 요청 에이전트의 할 일 부탁 도구(request_task)가 실행 추적의 말 부탁 길(onRequest)로 넘긴다. 계획 전 검사·계획 모드·승인·실행은 FSM 판단과 같다.
+// 한양목련 집(수납장·싱크대·인덕션). 말 요청 에이전트·계획 모드·VLM은 같은 가짜 OpenAI 호환 서버, 판단은 늘 화살표 없음.
 import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ import { startServer, type RunningServer } from "../src/server/start.js";
 import { ScriptedDetector, det } from "./helpers/detectors.js";
 import { toolOutputs, turnOf } from "./helpers/llm.js";
 import { isObserving } from "./helpers/observer.js";
-import { startFakePamLlm, type FakePamLlm, type PredictView, pamLlmEnv } from "./helpers/pam.js";
+import { startFakeFsmLlm, type FakeFsmLlm, fsmLlmEnv } from "./helpers/fake-llm.js";
 import { scenarioEdge } from "../src/act/tasks.js";
 import { SCENARIO2_SCRIPTS, planCalls, plannerRespond, type PlanScript } from "./helpers/planner.js";
 import { heardAtOf, openPhone, openWebSocket } from "./helpers/ws.js";
@@ -25,7 +25,7 @@ import { heardAtOf, openPhone, openWebSocket } from "./helpers/ws.js";
 type Msg = Record<string, any>;
 let srv: RunningServer | undefined;
 let fake: FakeServer | undefined;
-let pam: FakePamLlm | undefined;
+let fakeLlm: FakeFsmLlm | undefined;
 const sockets: WebSocket[] = [];
 afterEach(async () => {
   for (const s of sockets.splice(0)) s.close();
@@ -33,15 +33,15 @@ afterEach(async () => {
   srv = undefined;
   await fake?.close();
   fake = undefined;
-  await pam?.close();
-  pam = undefined;
+  await fakeLlm?.close();
+  fakeLlm = undefined;
 });
 
 const inbox = (list: Msg[]) => (ws: WebSocket) => ws.on("message", (d, bin) => { if (!bin) list.push(JSON.parse(String(d)) as Msg); });
 const PERSON = det("person", 0.9, [40, 40, 120, 280]);
 
-/** 말 부탁 서버: 사람은 personState(VLM 사실)로 보이고, PAM은 늘 화살표 없음, 말 요청 에이전트는 첫 차례에 agentCalls를 부르고 다음 차례에 짧게 답한다. */
-async function speechSetup(o: { personState?: string; agentCalls: { name: string; args: Record<string, unknown> }[]; home?: string; scripts?: Record<string, PlanScript>; runtimeDir?: string; predict?: (v: PredictView) => Record<string, unknown> }) {
+/** 말 부탁 서버: 사람은 personState(VLM 사실)로 보이고, 말 요청 에이전트는 첫 차례에 agentCalls를 부르고 다음 차례에 짧게 답한다. */
+async function speechSetup(o: { personState?: string; agentCalls: { name: string; args: Record<string, unknown> }[]; home?: string; scripts?: Record<string, PlanScript>; runtimeDir?: string}) {
   const planning = plannerRespond(o.scripts ?? SCENARIO2_SCRIPTS);
   const facts: Record<string, string[]> = { person: ["standing", o.personState ?? "watching_tv"] };
   const dets: Detection[] = [PERSON];
@@ -62,11 +62,10 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
       return t.round === 0 ? { calls: o.agentCalls.map((c) => ({ name: c.name, args: { reason: "할 일을 부탁해서", ...c.args } })) } : { text: "네." };
     },
   });
-  // PAM은 늘 화살표 없음(지금 상태 그대로): 기억에 없는 부탁은 PAM으로는 막힌다
-  pam = await startFakePamLlm({ predict: (v) => (o.predict?.(v) ?? { observation: "o", reasoning: "r", state: v.last_state ?? "watching_tv", from: null, next_index: -1 }) as never });
+  fakeLlm = await startFakeFsmLlm();
   srv = await startServer({
-    env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", HOME_ID: o.home ?? "mokryeon_180b", RUNTIME_DIR: o.runtimeDir ?? mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", PAM_PERIOD_MS: "1500", PAM_MIN_GAP_MS: "1000",
-      BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
+    env: { VOICE_REQUESTS: "1", HUB: "memory", PORT: "0", HOME_ID: o.home ?? "mokryeon_180b", RUNTIME_DIR: o.runtimeDir ?? mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
+      BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, ...fsmLlmEnv(fakeLlm), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
     brain: { detector: new ScriptedDetector(() => dets) }, log: () => {},
   });
   const dash: Msg[] = [];
@@ -90,8 +89,8 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
   const decisions = () => dash.filter((m) => m.type === "brain" && m.event.type === "decision").map((m) => m.event as Msg);
   const agentBodies = () => fake!.requests.filter((r) => r.method === "POST" && r.path.endsWith("/responses") && !isObserving(r.body) && !planning(r.body)).map((r) => r.body);
   const toolResults = () => agentBodies().flatMap((b) => toolOutputs(b));
-  // 사람이 보이고 판단이 한 번 돈 뒤에 말한다
-  await until(() => decisions().length > 0);
+  // 사람이 보인 뒤에 말한다
+  await until(() => dash.some((m) => m.type === "world" && m.world.person.visible));
   // 말한 뒤 에이전트 답(reply)을 기다린다(붙을 때 오는 승인 대기 목록 답은 세지 않는다)
   const say = async (text: string) => {
     const before = phone.filter((m) => m.type === "reply").length;
@@ -102,7 +101,7 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
 }
 
 describe("말 부탁 → 계획 모드 → 실행", () => {
-  it("기억에 그 행동 화살표가 없는 상태(TV 보는 중)에서 「이리 와 줘」는 말 요청 에이전트의 request_task로 계획 모드에 가고 부름에 응하기 계획이 시작된다(PAM은 화살표 없음)", async () => {
+  it("기억에 그 행동 화살표가 없는 상태(TV 보는 중)에서 「이리 와 줘」는 말 요청 에이전트의 request_task로 계획 모드에 가고 부름에 응하기 계획이 시작된다(판단은 화살표 없음)", async () => {
     const s = await speechSetup({ personState: "watching_tv", agentCalls: [{ name: "request_task", args: { task: "부름에 응하기" } }] });
     await s.say("이리 와 줘");
     await s.until(() => s.plans().some((p) => p.goal === "부름에 응하기" && p.status === "running"));
@@ -136,12 +135,4 @@ describe("각본 밖 seed 화살표(시나리오 우선)", () => {
   it("판단이 고를 수 있는 화살표 행동은 행동 없음과 컵 치우기뿐이다", () => {
     expect([null, "컵 치우기", "컵에 물 채워 주기", "에어컨 켜기", "사용자에게 물어보기", "컵에 콜라 따라 주기"].map((a) => scenarioEdge(a))).toEqual([true, true, false, false, false, false]);
   });
-  it("식탁에서 마시는 중 seed 「컵에 물 채워 주기」 화살표를 답해도 행동 없이 기록하고 계획을 만들지 않는다", async () => {
-    const water = { observation: "o", reasoning: "r", state: "drinking", from: "drinking", next_index: 1 };
-    const s = await speechSetup({ personState: "drinking", agentCalls: [], predict: (v) => (v.last_state === "drinking" ? water : { observation: "o", reasoning: "r", state: "drinking", from: null, next_index: -1 }) });
-    await s.until(() => s.decisions().some((d) => d.fsm?.action === "컵에 물 채워 주기"));
-    expect(s.decisions().filter((d) => d.fsm?.action === "컵에 물 채워 주기").map((d) => d.action)).toEqual(expect.arrayContaining([null]));
-    expect(s.decisions().some((d) => d.action === "컵에 물 채워 주기")).toBe(false);
-    expect(s.plans()).toEqual([]);
-  }, 60_000);
 });

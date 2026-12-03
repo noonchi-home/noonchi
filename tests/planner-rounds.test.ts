@@ -20,7 +20,7 @@ const CUP: WorldObject = {
 };
 const WORLD: WorldView = { at_ms: 0, objects: [CUP], person: PERSON, fixtures: [], devices: [], eye: null, frame_ms: 9_000, vlm_missing: 0, yolo_missing: 0 };
 const DECISION: DecisionRecord = {
-  id: "pam-5", seq: 5, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "관찰", reasoning: "이유", task_index: 0 }, action: "컵 치우기", memoryVersion: 1,
+  id: "fsm-5", seq: 5, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "관찰", reasoning: "이유", task_index: 0 }, action: "컵 치우기", memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 };
 const ctx = () => planContext({ decision: DECISION, world: WORLD, floor: smallFloor(), nowIso: "t" });
@@ -210,8 +210,8 @@ describe("컵 안 보기 단계(서버가 넣음)", () => {
     const r = new PlanDraft(top).submit({ steps: cupSteps(IDS) });
     if (!r.ok) throw new Error(r.error);
     expect(r.plan.steps.map((x) => [x.id, x.kind, x.label, x.look ?? null])).toEqual([
-      ["plan:pam-5:1", "go", "식탁으로 가기", null], ["plan:pam-5:2", "do", "컵 안 보기", "top"], ["plan:pam-5:3", "pick", "컵 집기", null],
-      ["plan:pam-5:4", "go", "싱크대로 가기", null], ["plan:pam-5:5", "place", "컵 내려놓기", null],
+      ["plan:fsm-5:1", "go", "식탁으로 가기", null], ["plan:fsm-5:2", "do", "컵 안 보기", "top"], ["plan:fsm-5:3", "pick", "컵 집기", null],
+      ["plan:fsm-5:4", "go", "싱크대로 가기", null], ["plan:fsm-5:5", "place", "컵 내려놓기", null],
     ]);
     expect(r.plan.steps[1]).toMatchObject({ target: "cup_1", object: null, command: "컵 안이 보이게 위에서 비춰 주세요", until: null, onTimeout: "fail" });
     expect(r.plan.view.steps.map((x) => [x.id, x.label])).toEqual(r.plan.steps.map((x) => [x.id, x.label]));
@@ -256,7 +256,7 @@ describe("계획 모드 차례 기록(onRound)", () => {
     });
     expect(r.ok).toBe(true);
     expect(rounds).toHaveLength(2);
-    expect(rounds[0]).toMatchObject({ plan: "plan:pam-5", task: "컵 치우기", n: 1, rounds: 3, last: false, usage: { input: 10, output: 5 } });
+    expect(rounds[0]).toMatchObject({ plan: "plan:fsm-5", task: "컵 치우기", n: 1, rounds: 3, last: false, usage: { input: 10, output: 5 } });
     expect(rounds[0]!.error).toMatch(/^2번 단계: pick에는 act 넣기를 쓰지 않습니다/);
     expect(rounds[0]!.error).not.toContain("submit_plan");
     expect((rounds[0]!.steps as { act?: string }[]).map((s) => s.act)).toEqual(["가기", "넣기", "가기", "넣기"]);

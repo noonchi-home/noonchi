@@ -20,10 +20,9 @@ const cupKey = (label: string | undefined, text: string) =>
   (Object.keys(STEP_COMMAND) as (keyof typeof STEP_COMMAND)[]).find((k) => STEP_LABEL[k] === label || STEP_COMMAND[k] === text) ?? null;
 
 /** look: 마지막으로 가까이 보기를 시작한 자리 이름과 그 시각.
- *  reflected: 마지막 반성 시각과 새로 배운 규칙 수·쓰고 있는 습관 수(20초 동안 말한다). service: 마지막 외부 연락 결과 글과 그 시각(20초 동안 말한다). */
+ *  service: 마지막 외부 연락 결과 글과 그 시각(20초 동안 말한다). */
 export interface SayInput {
   plan: PlanView | null; command: PlannedCommandMessage | null; world: WorldView | null; nowMs: number; look?: { place: string; atMs: number } | null;
-  reflected?: { atMs: number; learned: number; active: number } | null;
   service?: { text: string; atMs: number } | null;
   /** 마지막 도움 기록 글과 그 시각(src/act/help-record.ts, 20초 동안 말한다). */
   help?: { text: string; atMs: number } | null;
@@ -37,7 +36,7 @@ export function sayLine(i: SayInput): string {
 }
 
 /** 가까이 보기 다음 차례의 말. */
-function restLine({ plan, command, world, nowMs, reflected = null, service = null, help = null }: SayInput): string {
+function restLine({ plan, command, world, nowMs, service = null, help = null }: SayInput): string {
   if (service && nowMs - service.atMs <= SAY_DONE_MS) return service.text;
   // 가져다준 일을 마친 뒤 20초: 도움 기록 한 줄(새 계획이 열리면 그 계획 말이 먼저다)
   if (help && nowMs - help.atMs <= SAY_DONE_MS && !(plan && OPEN.has(plan.status))) return help.text;
@@ -56,10 +55,6 @@ function restLine({ plan, command, world, nowMs, reflected = null, service = nul
     const cupId = planTargetId(plan);
     const surface = cupId ? world?.objects.find((o) => o.id === cupId)?.surface_label ?? null : null;
     return SAY_TEXT.decided(plan.goal, surface);
-  }
-  if (reflected && nowMs - reflected.atMs <= SAY_DONE_MS) {
-    if (reflected.learned > 0) return SAY_TEXT.learned(reflected.learned);
-    if (reflected.active > 0) return SAY_TEXT.using(reflected.active);
   }
   if (plan && nowMs - Date.parse(plan.updatedAt) <= SAY_DONE_MS) return plan.status === "done" ? SAY_TEXT.done(plan.goal) : SAY_TEXT.stopped(plan.goal);
   const seen = world?.objects.filter((o) => o.status !== "gone" && o.surface_label).sort((a, b) => b.last_seen_ms - a.last_seen_ms)[0];

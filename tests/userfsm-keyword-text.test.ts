@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { WorldFact, WorldObject, WorldPerson, WorldView } from "../src/contract/world.js";
 import { CAMERA_TRIGGERS, STATES } from "../src/brain/keyword/lists.js";
 import { KeywordGraph } from "../src/brain/keyword/text.js";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import { TriggerPicker, type PickLists } from "../src/brain/userfsm/pick.js";
 
 const T = (sec: number) => Date.parse("2026-12-02T21:00:00+09:00") + sec * 1000;
@@ -24,8 +24,8 @@ const lists: PickLists = { states: [...STATES], triggers: Object.entries(CAMERA_
 const answer = (trigger: string, evidence?: object) => JSON.stringify({ state: "unknown", trigger, ...(evidence ? { evidence } : {}) });
 const posture = (relation: string, object: string) => ({ subject: "person", relation, object, change: "start" });
 const llm = (answers: string[]) => {
-  const seen: PamMessage[][] = [];
-  return { seen, complete: async (m: PamMessage[]) => { seen.push(m); return answers.shift() ?? answer("none"); } };
+  const seen: LlmMessage[][] = [];
+  return { seen, complete: async (m: LlmMessage[]) => { seen.push(m); return answers.shift() ?? answer("none"); } };
 };
 
 describe("판단 글(keyword) → 낮 판단(userfsm)", () => {

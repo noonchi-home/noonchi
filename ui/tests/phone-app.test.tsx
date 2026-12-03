@@ -97,7 +97,7 @@ function arApp() {
 }
 const START = { label: "거실·복도 테이블 앞", facing: "거실·복도 TV수납장" };
 const status = { type: "status", aligned: true, sync: { state: "aligned", source: "walls", start: START, started: true, anchors: 0, wall_points: 60, residual_m: 0.05 } };
-const command = { type: "command", id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }], speak: false };
+const command = { type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }], speak: false };
 /** 화면 가운데(조준점 자리) 고리. */
 const centerArcs = (ops: { op: string; [k: string]: unknown }[]) => ops.filter((o) => o.op === "arc" && o.x === innerWidth / 2 && o.y === innerHeight / 2);
 

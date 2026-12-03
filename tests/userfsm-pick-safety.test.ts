@@ -3,14 +3,14 @@
 // 자리 Trigger는 대상 가구·가전 클래스를 붙인 값이다(「left seat(chair)」).
 // 실제 판단 글 꼴: 09·04·08·07 녹화 답(읽기 층 → World State → 판단 글)과 기록의 줄 꼴.
 import { describe, expect, it } from "vitest";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import { STATES, TRIGGERS } from "../src/brain/keyword/lists.js";
 import type { Evidence } from "../src/brain/keyword/triggers.js";
 import { TriggerPicker } from "../src/brain/userfsm/pick.js";
 import { firstWith, replayRecorded, SLOW, type RecordedText } from "./helpers/recorded-text.js";
 
 const LISTS = { states: [...STATES], triggers: TRIGGERS.map((name) => ({ name, rule: "" })) };
-type Llm = (m: PamMessage[]) => Promise<string>;
+type Llm = (m: LlmMessage[]) => Promise<string>;
 const picker = (llm: Llm) => new TriggerPicker({ complete: llm }, LISTS);
 const say = (x: { trigger: string; evidence?: Evidence | null }) => async () => JSON.stringify({ observation: "", reasoning: "", state: "unknown", evidence: null, ...x });
 

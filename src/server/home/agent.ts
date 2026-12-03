@@ -1,5 +1,5 @@
 // 집 실행 묶음의 에이전트 잇기(src/agent): 승인 기억·정책(가전 명령)·공급자·배치 보정·외부 연락·말 요청 에이전트·계획 모드·관찰 모드, 에이전트가 다룬 물건 초점.
-// 승인 기억(runtime/homes/<집>/approvals.json, src/agent/approval.ts)은 집마다 하나이고 정책(가전 명령)과 실행 추적(PAM 계획)이 같이 쓴다.
+// 승인 기억(runtime/homes/<집>/approvals.json, src/agent/approval.ts)은 집마다 하나이고 정책(가전 명령)과 실행 추적(판단 계획)이 같이 쓴다.
 // 외부 연락(call_service)은 받는 이 등록부·다시 보내기 id 파일과 함께 에이전트에 붙고, 결과는 기록 DB service 줄과 말풍선 카드(serviceSaid)에 남는다.
 import { Agent, ApprovalStore, Observer, Planner, Policy, approvalsPath, createProvider, planRoundLine, planRoundText, type LlmProvider } from "../../agent/index.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -59,15 +59,15 @@ export function startAgent(core: HomeCore): void {
   const retries = new ServiceRetryStore(serviceRetryPath(runtimeDir, home.id));
   const retriesProblem = retries.problem();
   if (retriesProblem) log(`[경고] ${retriesProblem}. 고칠 때까지 외부 연락을 하지 않습니다.`);
-  // 할 일 부탁(request_task): 말 요청 에이전트가 받은 부탁을 실행 추적의 말 부탁 길로 넘긴다(afterSeq는 그때까지 보낸 마지막 PAM 요청 번호)
+  // 할 일 부탁(request_task): 말 요청 에이전트가 받은 부탁을 실행 추적의 말 부탁 길로 넘긴다(afterSeq는 그때까지 보낸 마지막 판단 요청 번호)
   const onRequest = (task: string, heard: string) => {
     const tracker = core.tracker;
     if (!tracker) return { ok: false, error: "판단·실행을 켜지 않아 할 일 부탁을 받지 못해요." };
-    tracker.onRequest({ task, heard, atMs: core.nowMs(), afterSeq: core.decider?.sentSeq() ?? 0 });
+    tracker.onRequest({ task, heard, atMs: core.nowMs(), afterSeq: 0 });
     return { ok: true, message: "부탁을 받았어요. 짧게 답하세요." };
   };
   const agent = new Agent({ hub: signals, policy, rooms: twin.rooms, provider: traceProvider(core, provider, "dialog"), layout, keepHeard, service, onService, contacts, retries, onRequest });
-  // 에이전트 계획 모드(src/agent/planner.ts): PAM이 고른 행동 하나를 단계 계획으로. 말 요청 에이전트와 같은 공급자.
+  // 에이전트 계획 모드(src/agent/planner.ts): FSM 판단이 고른 행동 하나를 단계 계획으로. 말 요청 에이전트와 같은 공급자.
   // 차례마다(모델 호출 하나) 시간·토큰·낸 단계·계획 검사가 버린 까닭을 서버 로그와 기록 DB(planner)에 남긴다
   const planner = new Planner({
     provider: traceProvider(core, provider, "planner"),

@@ -119,7 +119,7 @@ afterAll(async () => { await llm?.close(); });
 
 const AC_TASK = "에어컨 켜기";
 const decision: DecisionRecord = {
-  id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: AC_TASK, memoryVersion: 1,
+  id: "fsm-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: AC_TASK, memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 };
 /** 트윈 에어컨 전원을 World State 가전 줄로 보인다(계획 단계 until이 본다). */
@@ -170,7 +170,7 @@ async function askAgent(hub: SignalHub) {
   return { tools: tools[0]!, requested, action: r.actions[0] };
 }
 
-it("리모컨 단추 누르기는 말 부탁으로만 받는다: PAM 목록에 없고, 말 요청 에이전트는 press_remote 없이 이 할 일로 넘기며, 리모컨이 없는 집은 받지 않는다", async () => {
+it("리모컨 단추 누르기는 말 부탁으로만 받는다: 판단 행동 목록에 없고, 말 요청 에이전트는 press_remote 없이 이 할 일로 넘기며, 리모컨이 없는 집은 받지 않는다", async () => {
   expect(TASK_NAMES).not.toContain(REMOTE_TASK);
   const withRemote = await askAgent(setup(true).hub);
   expect(withRemote.tools).toContain("request_task");

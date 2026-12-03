@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { replayDay, type ReplayLists } from "../src/brain/userfsm/replay.js";
 
@@ -23,7 +23,7 @@ const s = (sec: number) => Date.parse("2026-12-01T21:00:00+09:00") + sec * 1000;
 
 /** 낮 판단은 정해 둔 답을, 밤(reflector)은 정해 둔 FSM을 돌려주는 가짜 LLM. */
 const fakeLlm = (day: string[], fsm: UserFsm) => ({
-  complete: async (_m: PamMessage[], _g: unknown, role: string) => (role === "reflector" ? JSON.stringify(fsm) : day.shift() ?? '{"state":"unknown","trigger":"none"}'),
+  complete: async (_m: LlmMessage[], _g: unknown, role: string) => (role === "reflector" ? JSON.stringify(fsm) : day.shift() ?? '{"state":"unknown","trigger":"none"}'),
 });
 const say = (state: string, trigger: string) => JSON.stringify({ state, trigger });
 

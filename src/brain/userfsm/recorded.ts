@@ -6,15 +6,15 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { JudgmentStore, SavedJudgment } from "../../contract/userfsm.js";
-import type { PamLlm } from "../pam/llm.js";
-import type { PamMessage } from "../pam/prompt.js";
+import type { FsmLlm } from "../llm/index.js";
+import type { LlmMessage } from "../llm/index.js";
 
 const DAY_S = 86_400;
 /** 판단 글의 HH:MM:SS. JSON 글에서는 줄바꿈이 「\n」 두 글자라 시각 바로 앞이 글자 n이어도 잡는다. */
 const CLOCK = /(?<!\d)(\d{2}):(\d{2}):(\d{2})(?!\d)/g;
 
 /** 녹화 자리와 지시문으로 만든 열쇠. atMs는 판단한 사진의 촬영 시각, offsetMinutes는 판단 글 시각의 시간대(분). */
-export function judgmentKey(messages: readonly PamMessage[], at: { offsetMs: number; atMs: number }, offsetMinutes: number, extra: unknown = null): string {
+export function judgmentKey(messages: readonly LlmMessage[], at: { offsetMs: number; atMs: number }, offsetMinutes: number, extra: unknown = null): string {
   const photo = Math.floor((at.atMs + offsetMinutes * 60_000) / 1000) % DAY_S;
   const relative = JSON.stringify(messages).replace(CLOCK, (_m, h: string, m: string, s: string) => {
     let d = (Number(h) * 3600 + Number(m) * 60 + Number(s) - photo) % DAY_S;
@@ -56,7 +56,7 @@ export class JudgmentFiles implements JudgmentStore {
   }
 }
 
-type Complete = Pick<PamLlm, "complete">["complete"];
+type Complete = Pick<FsmLlm, "complete">["complete"];
 /** 녹화 자리가 있으면 저장한 답을 쓰고 없으면 불러 저장하는 LLM. 녹화 자리가 없으면(실시간) 그대로 부른다. */
 export function recordedComplete(complete: Complete, store: JudgmentStore, at: () => { ref: string; offsetMs: number; atMs: number } | null, offsetMinutes: number): Complete {
   return async (messages, g, role, timeoutMs, call) => {

@@ -1,4 +1,4 @@
-// 집 실행 묶음의 판단·검사·실행 잇기(src/act·src/brain 판단 호출): 클로이드 계획(PlanHub), 실행 설정, 생각 메시지·판단 호출(PAM)·실행 추적, 보기 담당(관찰 모드).
+// 집 실행 묶음의 판단·검사·실행 잇기(src/act·src/brain 판단 호출): 클로이드 계획(PlanHub), 실행 설정, 생각 메시지·판단 호출·실행 추적, 보기 담당(관찰 모드).
 // 판단 → 계획(에이전트 계획 모드) → 실행 전 검사 → 실행 추적이 실제 폰에 명령을 낸다. 생각 메시지는 판단 기록 뒤에 따로 만들어 대시보드로 보내고 기록 DB(thought)에 남긴다.
 import { viewerAt } from "../../goal/index.js";
 import { ExecutionTracker, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, loadActConfig } from "../../act/index.js";
@@ -7,7 +7,7 @@ import { assistanceContext, assistanceOutcome } from "../../shared/assistance-ou
 import type { Intervention } from "../../brain/index.js";
 import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
-import { Decider, PamClient, PersonLane, dailyMemory, goalEdgeOf, routineAllows, habitView, lastStoredThoughts, previewDayMemory, pamSettings, thoughtFeed, type FsmMemory } from "../../brain/index.js";
+import { PersonLane, decisionLog, goalEdgeOf, lastStoredThoughts, thoughtFeed, traceDecision } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { HabitFsm } from "../../contract/habit.js";
@@ -18,8 +18,7 @@ import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { PlanView } from "../../contract/plan.js";
 import type { TraceRefs } from "../../contract/trace.js";
 import { floorLookup, floorPlanFrom, loadScene, LOOK_HEIGHT_M, type LayoutEditor, type PlaceNames } from "../../layout/index.js";
-import { Trigger, canRelink, deviceStateKeys, deviceStatus, loadTriggerConfig, type PlaneSurface, type TriggerConfig } from "../../world/index.js";
-import { loadEndpoints } from "../../infer/endpoints.js";
+import { canRelink, deviceStateKeys, deviceStatus, type PlaneSurface } from "../../world/index.js";
 import { DEVICE_STATES } from "../../world/vocab.js";
 import { type HomeCore } from "./core.js";
 import { sendAgain } from "./history-writes.js";
@@ -75,11 +74,6 @@ function worldInput(core: HomeCore, i: WorldInput): void {
   core.out.act?.push("/world/input", i);   // 차례대로, 실패하면 같은 봉투로 다시(src/bus/outbox.ts)
 }
 
-/** 판단 호출 시점 설정: 주기 기본은 PAM_LLM_MODEL을 반영한 최종 PAM 모델(loadEndpoints)로 고른다(nano·mini면 1초, src/world/trigger.ts). */
-export function triggerConfigOf(env: Record<string, string | undefined>): TriggerConfig {
-  return loadTriggerConfig(env, { pamModel: loadEndpoints(env).pam.model });
-}
-
 /** 미리 세운 목표(src/goal/watch.ts)를 보낸다: 전환은 /brain/goal_changes(RELIABLE, 녹화·재생에 하나하나), 최신 보기는 /brain/goal(STATE, 늦게 붙은 노드),
  *  대시보드에는 {type:"goal"}. 접속한 대시보드에 다시 보내려고 마지막 것을 둔다. 거울 노드(act)의 차례대로 보내기 줄로 낸다(src/bus/outbox.ts). */
 export function publishGoal(core: Pick<HomeCore, "out" | "app" | "goal">, g: PendingGoal): void {
@@ -87,13 +81,6 @@ export function publishGoal(core: Pick<HomeCore, "out" | "app" | "goal">, g: Pen
   core.out.goal?.push("/brain/goal_changes", { goal: g });
   core.out.goal?.push("/brain/goal", { goal: g });
   core.app?.broadcast({ type: "goal", goal: g });
-}
-
-/** 습관 FSM 그림 자료(src/brain/habit.ts)를 보낸다: 판본이 바뀔 때만 대시보드로 {type:"habit"}을 보내고, 접속한 대시보드에 다시 보내려고 마지막 것을 둔다. */
-export function publishHabit(core: { app?: { broadcast(m: unknown): void } | null; habit: HabitFsm | null }, h: HabitFsm): void {
-  if (core.habit?.version === h.version) return;
-  core.habit = h;
-  core.app?.broadcast({ type: "habit", habit: h });
 }
 
 /** 클로이드 계획(src/act/hub.ts): 장면·평면도·부르는 이름과 계획 묶음(PlanHub). 계획 방송은 대시보드·기록·말풍선 카드로 간다. */
@@ -133,7 +120,7 @@ export function prepareAct(core: HomeCore): void {
   core.act = loadActConfig(core.ctx.env);
 }
 
-/** 생각 메시지·판단 호출(PAM)·실행 추적을 잇는다(관찰 흐름이 있을 때). 판단·실행 기록을 보내는 emit을 돌려준다. */
+/** 생각 메시지·판단 호출·실행 추적을 잇는다(관찰 흐름이 있을 때). 판단·실행 기록을 보내는 emit을 돌려준다. */
 /** 옛 수동 세션 컵 판단(src/server/home/manual-cup.ts)인가: 집기 전에 컵 안을 보고, 실행 전에 그 세션 회차·폰 수동 행동을 다시 본다.
  *  사용자 FSM 컵 치우기(src/brain/userfsm/exec.ts)는 둘 다 하지 않는다. */
 export const oldManualCup = (d: DecisionRecord): d is DecisionRecord & { manualCup: NonNullable<DecisionRecord["manualCup"]> } =>
@@ -166,78 +153,20 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   const emit = (event: BrainLog) => {
     if (event.type === "execution") core.manual?.receipt({kind:"execution",planId:event.plan_id,state:event.state,text:event.text}, event.at_ms, JSON.stringify([event.at_ms,event.state,event.text]));
     if (event.type === "decision") core.lastDecision = event;
-    // 판단이 PAM에 보낸 기억(판본)의 습관 FSM 그림: 판단 기록보다 먼저, 판본이 바뀔 때만
-    const habit = event.type === "decision" ? core.decider?.habit() : null;
-    if (habit && habit.kind === "fsm" && "states" in habit.memory) publishHabit(core, habitView(habit.memory, habit.version));
-    if (event.type === "link" && core.out.brain) {
-      core.out.brain.push("/brain/link", event);
-      core.out.brain.push("/brain/link_changes", event);
-      return;
-    }
     core.app?.broadcast({ type: "brain", event });
     if (event.type === "execution" && core.out.act) core.out.act.push("/act/log", event);
     else if (!(event.type === "decision" && !event.source && core.out.brain)) history.brain(event);
     if (event.type === "decision") feed.decision(event);
-    // 실행 기록: 기다리던 화살표의 행동이 시작되면 판단의 직전 상태를 넘긴다(src/brain/decide.ts onExecution)
-    if (event.type === "execution") core.decider?.onExecution(event.plan_id, event.state);
   };
-  // 판단 호출(src/brain/decide.ts): World State 관찰 텍스트 + 기억 + 행동 목록으로 PAM(src/brain/pam/)을 부른다.
-  // 기억은 그날 처음 정한 판본(src/brain/history/reflect.ts). 관찰 텍스트 시각은 기록 DB와 같은 시간대
-  const pamTimeout = Number(env.PAM_TIMEOUT_MS);
   const brainView = () => core.brainMirror!.view()!;
-  // 판단은 기억을 동기로 읽는다: 읽기 연결로 그날 판본을 미리 보고, 날 고정·seed 저장은 기록 작업 스레드가 같은 골라내기로 한다.
-  // 작업 스레드가 다른 판본을 고정했으면(그사이 다른 판본이 저장됨) 캐시를 비워 다음 판단이 고정한 판본을 읽는다
-  const memory = dailyMemory((day) => {
-    const seen = previewDayMemory(history.db, day, { log: ctx.log });
-    if (seen.write) {
-      sendAgain(() => history.write.dayMemory(day), () => history.write.writable()).then((version) => { if (version !== seen.memory.version) memory.invalidate(); },
-        (e: Error) => ctx.log(`[경고] 그날 기억 판본을 고정하지 못했어요: ${e.message}`));
-    }
-    return seen.memory;
-  });
-  core.invalidateMemory = memory.invalidate;
-  const decide = new Decider({
-    trace: core.trace,
-    traceEvidence: change => core.trace?.observationOf(change),
-    node: () => core.brainMirror!.node,
-    pam: new PamClient({ settings: pamSettings(env), timeoutMs: Number.isFinite(pamTimeout) && pamTimeout > 0 ? pamTimeout : undefined }),
-    world: { view: brainView, rev: () => core.brainMirror?.rev() ?? null }, trigger: new Trigger(triggerConfigOf(env), now()), tasks: () => [...TASK_NAMES],
-    memory: () => memory.get(history.db.dayOf(now())), emit, offsetMinutes: history.db.offsetMinutes, clock: ctx.brain?.clock,
-    // 행동 중 기다리기·기기 단계 동안은 PAM을 부르지 않는다(실행 추적이 조건을 본다)
-    hold: () => core.finishing || (core.brainStatus?.hold ?? false),
-    keepHeard: () => core.keepHeard,
-    interventionFor: (d, w) => interventionFor(d, w),
-    learning: () => core.ctx.learning(),
-    // 식탁 없는 집의 떠남 목표가 fired인 동안은 사용자가 화면 밖이어도 판단을 쉬지 않는다
-    goalFired: () => { const g = core.tracker?.goal(); return g?.status === "fired" && !g.meal; },
-    // 시연 각본 밖 화살표 행동은 고르지 않는다(SCENARIO_EDGES=0이면 모든 화살표 행동, 옛 장면 시험이 쓴다)
-    edgeAllowed: (edge, atMs) => (env.SCENARIO_EDGES?.trim() === "0" || scenarioEdge(edge.action)) && routineAllows(core.routines(), edge, atMs, history.db.offsetMinutes)
-      && (!isBeerAction(edge.action) || !!core.beer?.available(edge.action)),
-    // 판단 → 시간 줄 사람 줄 → 계획 → 실행 전 검사 → 실행 추적(src/act/)
-    onDecision: (d) => {
-      core.person?.onDecision(d);
-      const check = d.status === "valid" && d.action ? checkDecision({
-        decision: d, tasks: d.tasks ?? [...TASK_NAMES], world: brainView(), nowMs: now(), placed: new Map(core.brainStatus?.placed),
-      }) : { ok: true as const };
-      core.out.brain?.push("/brain/decision", { decision: d, rev: core.brainMirror?.rev() ?? 0, check, at_ms: core.lastDecision?.at_ms ?? now() });
-    },
-    // 화살표 없는 답의 미리 세운 목표 트리거(src/goal/watch.ts triggerOf): 판단 기록에도 그 목표 행동이 남는다
-    goalTrigger: (d) => core.tracker?.goalTrigger(d) ?? null,
-    // 목표가 고른 판단의 행동 선택 줄: 그 목표 화살표(컵 습관 규칙의 까닭 글, 배운 전이)
-    goalEdge: () => goalEdgeOf(core.tracker?.goal()),
-  });
-  core.decider = core.manual ? null : decide;
-  // 시간 줄 사람 줄(src/brain/person.ts): 판단의 PAM 답 상태와 판단 사이 World State 하는 일(판단이 쓰는 기억으로)로 지금 사람 상태를 갖고 바뀔 때만 대시보드로 보낸다
+  // 시간 줄 사람 줄(src/brain/person.ts): World State 하는 일로 지금 사람 상태를 갖고 바뀔 때만 대시보드로 보낸다
   core.person = new PersonLane({
     emit: (m) => {
       core.out.brain?.push("/brain/person", m);
       core.out.brain?.push("/brain/person_changes", m);
       core.app?.broadcast(m);
     },
-    memory: () => {
-      const h = decide.habit();
-      return h && h.kind === "fsm" && "states" in h.memory ? (h.memory as FsmMemory) : null;
-    },
+    memory: () => null,
   });
   // 실행 전 검사(src/act/check.ts): 시험 모드에서는 짝지은 실제 가전 단계를 막는다
   const deviceSteps = (p: PlanView) => p.steps.flatMap((s) => (s.target?.deviceId
@@ -267,8 +196,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   const preferenceScope = () => {
     const world = view();
     const user = observedResident(world);
-    const state = decide.habit()?.state ?? null;
-    const context = assistanceContext({ fsm: { from: state } }, world);
+    const context = assistanceContext({ fsm: { from: null } }, world);
     return user && context ? { user, context, since: world.person.since_ms } : null;
   };
   type Scope = NonNullable<ReturnType<typeof preferenceScope>>;
@@ -519,19 +447,14 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       talking: () => core.phoneOwner?.kind === "dialog",
     },
     brain: {
-      // 말 부탁(request_task·묻기 답): 그때까지 보낸 마지막 PAM 요청 번호로 앞선 PAM 판단을 가르고, 만든 판단은 판단 기록으로 남긴다
-      sentSeq: () => decide.sentSeq(),
-      onSpeech: (d) => decide.logSpeech(d),
-      onRefused: (planId) => decide.onRefused(planId),
-      // 미리 세운 목표(src/goal/watch.ts): PAM이 쓰는 습관 기억(마지막 판단 때 판본)과 마지막으로 맞은 상태로 목표를 세우고, 미리 만든 계획은 PAM 판단으로 다시 검사해 쓴다.
-      // 목표는 /brain/goal_changes·/brain/goal과 대시보드로 보내고, 사람이 떠나면 판단을 다음 타이머(250ms)에 바로 부른다
-      habit: () => {
-        const h = decide.habit();
-        if (!h || !("states" in h.memory)) return h;
-        const w = view();
-        return { ...h, allows: (state: string, edge: { action?: string }) =>
-          interventionFor({ action: edge.action ?? null, fsm: { from: state } }, w) !== "defer_proactive" };
+      // 말 부탁(request_task·묻기 답)으로 만든 판단은 판단 기록과 Agent Trace 줄로만 남긴다
+      sentSeq: () => 0,
+      onSpeech: (d) => {
+        if (core.trace) traceDecision(core.trace, d, () => goalEdgeOf(core.tracker?.goal()));
+        emit(decisionLog(d, now(), !!core.keepHeard));
       },
+      onRefused: () => {},
+      habit: () => null,
       nudge: () => core.out.goal?.push("/brain/nudge", { rev: core.goalMirror!.rev() ?? 0 }),
       // 지금 모드의 행동 목록(쓰는 중 지킴·내용물 보류가 볼 행동)
       tasks: () => [...TASK_NAMES],

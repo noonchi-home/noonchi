@@ -24,7 +24,7 @@ const decision = (id: string, prediction: DecisionRecord["prediction"] = { obser
   id, seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction, action: "컵 치우기", memoryVersion: 1, world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 });
 const AHEAD = { trigger: "t", on: "사용자가 컵을 두고 자리를 떠나 보이지 않는다.", object: "cup_1" };
-/** 목표 기록(goal-1, PAM 판단이 아니라 prediction 없음)으로 만든 계획. */
+/** 목표 기록(goal-1, FSM 판단이 아니라 prediction 없음)으로 만든 계획. */
 async function prepared(world: WorldView): Promise<AgentPlan> {
   const r = await testPlanner(llm).plan({ ...planContext({ decision: decision("goal-1", null), world, floor: smallFloor() }), ahead: AHEAD });
   if (!r.ok) throw new Error(r.error);
@@ -36,11 +36,11 @@ describe("미리 만든 계획 다시 내기", () => {
     const w = view([cupAt("cup_1")]);
     const pre = await prepared(w);
     const calls = llm.bodies().length;
-    const r = resubmit(pre, planContext({ decision: decision("pam-7"), world: w, floor: smallFloor() }));
+    const r = resubmit(pre, planContext({ decision: decision("fsm-7"), world: w, floor: smallFloor() }));
     expect(llm.bodies()).toHaveLength(calls);
     if (!r.ok) throw new Error(r.error);
-    expect(r.plan.view.id).toBe("plan:pam-7");
-    expect(r.plan.steps.map((s) => s.id)).toEqual(pre.steps.map((_, i) => `plan:pam-7:${i + 1}`));
+    expect(r.plan.view.id).toBe("plan:fsm-7");
+    expect(r.plan.steps.map((s) => s.id)).toEqual(pre.steps.map((_, i) => `plan:fsm-7:${i + 1}`));
     expect(r.plan.steps.map((s) => [s.kind, s.command, s.until])).toEqual(pre.steps.map((s) => [s.kind, s.command, s.until]));
     expect(r.plan.view.judgment).toBe("습관대로 치운다");
   });
@@ -48,7 +48,7 @@ describe("미리 만든 계획 다시 내기", () => {
   it("컵이 옮겨져 새 id가 붙으면(followed_by cup_1 → cup_2) 계획의 물건 id를 cup_2로 바꿔 낸다", async () => {
     const pre = await prepared(view([cupAt("cup_1")]));
     const moved = view([cupAt("cup_1", { status: "gone", followed_by: "cup_2" }), cupAt("cup_2", { position: [7.3, 0.75, 3] })]);
-    const r = resubmit(pre, planContext({ decision: decision("pam-8"), world: moved, floor: smallFloor() }));
+    const r = resubmit(pre, planContext({ decision: decision("fsm-8"), world: moved, floor: smallFloor() }));
     if (!r.ok) throw new Error(r.error);
     expect(JSON.stringify(r.plan.steps)).not.toContain("cup_1");
     expect(r.plan.steps.find((s) => s.kind === "pick")!.object).toBe("cup_2");
@@ -57,10 +57,10 @@ describe("미리 만든 계획 다시 내기", () => {
   it("컵이 이어진 물건 없이 사라졌거나, 이미 치운 물건(placed)이거나, submit_plan 인자가 없거나, 다른 할 일의 계획이면 내지 않는다", async () => {
     const pre = await prepared(view([cupAt("cup_1")]));
     const fp = smallFloor();
-    expect(resubmit(pre, planContext({ decision: decision("pam-9"), world: view([cupAt("cup_1", { status: "gone" })]), floor: fp })).ok).toBe(false);
-    expect(resubmit(pre, planContext({ decision: decision("pam-9"), world: view([cupAt("cup_1")]), floor: fp, placed: new Map([["cup_1", { target: "sink_1", atMs: 1 }]]) })).ok).toBe(false);
-    expect(resubmit({ ...pre, submitted: undefined }, planContext({ decision: decision("pam-9"), world: view([cupAt("cup_1")]), floor: fp })).ok).toBe(false);
-    expect(resubmit({ ...pre, task: "사용자에게 물어보기" }, planContext({ decision: decision("pam-9"), world: view([cupAt("cup_1")]), floor: fp })).ok).toBe(false);
+    expect(resubmit(pre, planContext({ decision: decision("fsm-9"), world: view([cupAt("cup_1", { status: "gone" })]), floor: fp })).ok).toBe(false);
+    expect(resubmit(pre, planContext({ decision: decision("fsm-9"), world: view([cupAt("cup_1")]), floor: fp, placed: new Map([["cup_1", { target: "sink_1", atMs: 1 }]]) })).ok).toBe(false);
+    expect(resubmit({ ...pre, submitted: undefined }, planContext({ decision: decision("fsm-9"), world: view([cupAt("cup_1")]), floor: fp })).ok).toBe(false);
+    expect(resubmit({ ...pre, task: "사용자에게 물어보기" }, planContext({ decision: decision("fsm-9"), world: view([cupAt("cup_1")]), floor: fp })).ok).toBe(false);
   });
 
   it("미리 세운 목표의 계획은 목표 물건만 쓴다: 컵이 둘이면 다른 컵을 집는 계획은 그 까닭으로 버린다(Codex 26bff0f Task 4:910)", () => {
@@ -100,10 +100,10 @@ describe("미리 만든 계획 다시 내기: 대신 물건", () => {
     const pre = await testPlanner(llm).plan({ ...planContext({ decision: decision("goal-1", null), world: view([]), floor: smallFloor() }), ahead: { ...AHEAD, object: "cup_0", stand } });
     if (!pre.ok) throw new Error(pre.error);
     const w = view([cupAt("cup_4")]);
-    const r = resubmit(pre.plan, planContext({ decision: decision("pam-9"), world: w, floor: smallFloor() }), { cup_0: "cup_4" });
+    const r = resubmit(pre.plan, planContext({ decision: decision("fsm-9"), world: w, floor: smallFloor() }), { cup_0: "cup_4" });
     if (!r.ok) throw new Error(r.error);
     expect(JSON.stringify(r.plan.steps)).not.toContain("cup_0");
     expect(r.plan.steps.find((s) => s.kind === "pick")!.object).toBe("cup_4");
-    expect(resubmit(pre.plan, planContext({ decision: decision("pam-10"), world: w, floor: smallFloor() })).ok).toBe(false);
+    expect(resubmit(pre.plan, planContext({ decision: decision("fsm-10"), world: w, floor: smallFloor() })).ok).toBe(false);
   });
 });

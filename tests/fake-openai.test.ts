@@ -22,7 +22,7 @@ describe("가짜 OpenAI 호환 서버", () => {
     expect(JSON.parse(r.choices[0].message.content)).toEqual({ relations: ["d1", "d3"].map((subject) => ({ subject, relation: "contents_unknown", object: "none", place: "unknown" })) });
   });
 
-  it("PAM 판단이면 대기, 반성이면 받은 기억을 그대로 낸다", async () => {
+  it("FSM 판단이면 대기, 반성이면 받은 기억을 그대로 낸다", async () => {
     f = await startFakeOpenAI();
     const p = await chat({ model: "q", messages: [{ role: "system", content: "You are a task inference module ..." }, { role: "user", content: "x" }] });
     expect(JSON.parse(p.choices[0].message.content).task_index).toBe(-1);

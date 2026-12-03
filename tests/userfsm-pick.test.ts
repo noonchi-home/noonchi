@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { TriggerPicker, type PickLists } from "../src/brain/userfsm/pick.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
@@ -20,10 +20,10 @@ const lists: PickLists = {
 
 /** 정해 둔 답을 차례로 돌려주는 가짜 LLM. 받은 글도 모아 둔다. */
 const fakeLlm = (answers: (string | Error)[]) => {
-  const seen: PamMessage[][] = [];
+  const seen: LlmMessage[][] = [];
   return {
     seen,
-    complete: async (messages: PamMessage[]) => {
+    complete: async (messages: LlmMessage[]) => {
       seen.push(messages);
       const a = answers.shift();
       if (a === undefined) throw new Error("답이 더 없다");
@@ -32,8 +32,8 @@ const fakeLlm = (answers: (string | Error)[]) => {
     },
   };
 };
-const userText = (m: PamMessage[]) => (m[1] as { content: { text: string }[] }).content[0]!.text;
-const systemText = (m: PamMessage[]) => (m[0] as { content: string }).content;
+const userText = (m: LlmMessage[]) => (m[1] as { content: { text: string }[] }).content[0]!.text;
+const systemText = (m: LlmMessage[]) => (m[0] as { content: string }).content;
 const s = (sec: number) => Date.parse("2026-12-01T21:04:00+09:00") + sec * 1000;
 const say = (state: string, trigger: string, evidence?: Evidence) => JSON.stringify({ state, trigger, ...(evidence ? { evidence } : {}) });
 const SAT: Evidence = { subject: "person", relation: "sitting_on", object: "sofa", change: "start" };

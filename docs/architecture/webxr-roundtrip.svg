@@ -19,7 +19,7 @@
 <line x1="690" y1="347" x2="690" y2="862" stroke="#a5b6be" stroke-width="2" stroke-dasharray="5 7"/>
 <rect x="972" y="250" width="440" height="91" rx="13" fill="#ffffff" stroke="#cfdae0" stroke-width="1"/>
 <text x="1192" y="286" text-anchor="middle" font-size="27" font-weight="700" fill="#1b2a37">Perception and action</text>
-<text x="1192" y="320" text-anchor="middle" font-size="18" font-weight="400" fill="#475a65">YOLO / VLM · World State · PAM · Act</text>
+<text x="1192" y="320" text-anchor="middle" font-size="18" font-weight="400" fill="#475a65">YOLO / VLM · World State · FSM decision · Act</text>
 <line x1="1192" y1="347" x2="1192" y2="862" stroke="#a5b6be" stroke-width="2" stroke-dasharray="5 7"/>
 <rect x="1501" y="250" width="336" height="91" rx="13" fill="#f1f3f5" stroke="#cfdae0" stroke-width="1"/>
 <text x="1669" y="286" text-anchor="middle" font-size="27" font-weight="700" fill="#1b2a37">Dashboard</text>

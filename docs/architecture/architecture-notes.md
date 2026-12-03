@@ -131,9 +131,8 @@ The diagrams show the target. At `d5aeab53`, the code differs in these places.
 |---|---|
 | A frame every 0.1 seconds | [Observation](../../README.md#b-observation-yolo26-and-the-vlm) |
 | Qwen3-VL every 2 seconds with up to five frames | [Observation](../../README.md#b-observation-yolo26-and-the-vlm) |
-| PAM every 5 seconds (1 second for nano models) | [Behavior Prediction](../../README.md#d-behavior-prediction-person-state-fsm-and-pam) |
+| FSM decision on each trigger that Trigger Perception detects | [Behavior Prediction](../../README.md#d-behavior-prediction-person-state-fsm-and-decision-policy) |
 | Nightly reflection at 23:30 | [`REFLECT_AT` default](../reference.md#runtime-settings) |
-| Finish the day early from the dashboard | [`FINISH_DAY`](../reference.md#runtime-settings) |
 | EC2 g6e.2xlarge | [Deployment guide](../deploy.md) |
 
 ## November 24 Guides

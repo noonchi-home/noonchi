@@ -3,7 +3,7 @@ import { TaskManager, type WorkContext } from "../src/manage/index.js";
 
 const freely: WorkContext = { activeAction: "컵 치우기", handling: null, docking: false };
 const request = { action: "에어컨 켜기", seq: 0, source: "speech" as const, id: "say-1" };
-const goal = { action: "물 채우기", seq: 8, id: "pam-8" };
+const goal = { action: "물 채우기", seq: 8, id: "fsm-8" };
 
 describe("일의 우선순위", () => {
   it("폰 방문과 기기 작업은 따로 허용하고 말 부탁은 둘보다 먼저다",()=>{

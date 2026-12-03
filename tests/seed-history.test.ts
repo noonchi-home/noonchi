@@ -1,5 +1,5 @@
 // 합성 기록(scripts/seed-history.ts): 한 사람이 사는 한양목련 180B의 지난 7일을 기록 DB API(HistoryDb.add·saveMemory)로만 쓰고,
-// 줄마다 data.synthetic, 기억 판본마다 source synthetic을 단다. --clear는 그것만 지우고 실제 기록·판본·고정은 그대로 둔다. PAM·OpenAI를 부르지 않는다.
+// 줄마다 data.synthetic, 기억 판본마다 source synthetic을 단다. --clear는 그것만 지우고 실제 기록·판본·고정은 그대로 둔다. 판단·OpenAI를 부르지 않는다.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +9,8 @@ import { TASK_NAMES } from "../src/act/tasks.js";
 import { HistoryDb, type HistoryRow } from "../src/brain/history/db.js";
 import { memoryForDay } from "../src/brain/history/reflect.js";
 import { daySummary } from "../src/brain/history/summary.js";
-import { candidateMoments } from "../src/brain/pam/adopt-moments.js";
-import type { FsmStep } from "../src/contract/pam.js";
+import { candidateMoments } from "../src/brain/history/adopt-moments.js";
+import type { FsmStep } from "../src/contract/fsm-memory.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { SYNTH_CANDIDATES, TV_START_ON, main, memoryAfter, seedHistory, weekMarks } from "../scripts/seed-history.js";
 
@@ -65,7 +65,7 @@ describe("합성 기록 넣기", () => {
     // 판단은 행동 목록 안에서 고르고, 보낸 관찰 텍스트는 World State 모양(시각 줄 + [지속] + [눈])
     const decisions = db.decisions(500);
     expect(new Set(decisions.map((d) => d.text))).toEqual(new Set(["대기", "컵 치우기", "사용자에게 물어보기", "에어컨 켜기"]));
-    // PAM 판단(말 부탁 판단은 들은 말 한 줄)
+    // FSM 판단(말 부탁 판단은 들은 말 한 줄)
     const cleared = decisions.find((d) => d.text === "컵 치우기" && !(d.text_sent ?? "").startsWith("사람이 말함"))!;
     expect(cleared.text_sent).toMatch(/^\d\d:\d\d:\d\d 사람 안 보임$/m);
     // 물건 [지속]은 면 줄 하나와 사실마다 한 줄(그 값이 처음 보인 시각부터, 짐작이면 (짐작))
@@ -172,9 +172,9 @@ describe("합성 기록 넣기", () => {
     expect(versions(db)[0]!.memory).toEqual(CUP_FSM_MEMORY);
     expect(db.list({ kinds: ["reflection"] })).toEqual([]);
     for (const day of DAYS.slice(1)) expect(pins(db)[day], day).toBeUndefined();
-    // 말 부탁 판단(묻기 답)은 PAM을 부르지 않아 기억 판본이 없다(0)
-    const pamRows = db.list({ kinds: ["decision"], limit: 100_000 }).filter((x) => (x.data as { source?: string }).source !== "speech");
-    expect(new Set(pamRows.map((x) => (x.data as { memory_version: number }).memory_version))).toEqual(new Set([1]));
+    // 말 부탁 판단(묻기 답)은 판단을 부르지 않아 기억 판본이 없다(0)
+    const judgeRows = db.list({ kinds: ["decision"], limit: 100_000 }).filter((x) => (x.data as { source?: string }).source !== "speech");
+    expect(new Set(judgeRows.map((x) => (x.data as { memory_version: number }).memory_version))).toEqual(new Set([1]));
     expect(r.versions).toEqual([1]);
     expect(r.latest).toBeNull();
   });

@@ -1,4 +1,4 @@
-# NOONCHI 한 서버: noonchi(CPU, 서버·YOLO26n 감지·관절·PAM 판단·반성, 노드 통로는 프로세스 안 메모리 버스). --profile gpu면 vLLM 두 개(VLM, PAM LLM)를 더한다.
+# NOONCHI 한 서버: noonchi(CPU, 서버·YOLO26n 감지·관절·사용자 FSM 판단·밤 반성, 노드 통로는 프로세스 안 메모리 버스). --profile gpu면 vLLM 두 개(VLM, 판단 LLM)를 더한다.
 # --profile check는 키 없는 확인용 가짜 OpenAI 호환 서버(fake-openai)를 더한다. 포트는 호스트 127.0.0.1에만 연다.
 # 저장소 뿌리에서 띄운다: docker compose --env-file .env -f deploy/compose.yaml up -d --build. 이 파일의 상대 경로는 deploy/ 기준이다.
 # 설정·키는 --env-file로 준 저장소 뿌리 .env(다른 파일도 --env-file)에서 오고, 서비스마다 environment에 적은 이름만 받는다.
@@ -74,7 +74,7 @@ services:
       LOCALIZE_MAP:
       LOCALIZE_BUCKET:
       LOCALIZE_PYTHON:
-      # 추론(VLM·PAM 호출)
+      # 추론(VLM·판단 LLM 호출)
       INFERENCE_MODE:
       VLM_BASE_URL:
       VLM_MODEL:
@@ -89,15 +89,8 @@ services:
       PAM_LLM_API_KEY:
       PAM_LLM_TIMEOUT_S:
       PAM_MAX_MODEL_LEN:
-      PAM_TIMEOUT_MS:
-      PAM_TRIGGER:
       SCENARIO_EDGES:
       VOICE_REQUESTS:
-      PAM_MIN_GAP_MS:
-      PAM_PERIOD_MS:
-      PAM_LIVE_MS:
-      PAM_IDLE_STOP_MS:
-      PAM_MAX_INFLIGHT:
       STALE_MS:
       KEEP_HEARD_TEXT:
       # 데이터·서버
@@ -178,7 +171,7 @@ services:
   vllm-pam:
     <<: *vllm
     # 한 GPU에서 둘이 동시에 메모리를 잡지 않게 VLM이 뜬 뒤에 뜬다.
-    # PAM LLM은 Qwen3.5-27B 4비트. 반성(생각 켬)의 생각 글은 reasoning_content로 빼고 content에는 답만 남긴다.
+    # 판단 LLM은 Qwen3.5-27B 4비트. 반성(생각 켬)의 생각 글은 reasoning_content로 빼고 content에는 답만 남긴다.
     depends_on: { vllm-vlm: { condition: service_healthy } }
     command: ["--model", "${PAM_LIVE_MODEL:-Qwen/Qwen3.5-27B-GPTQ-Int4}", "--served-model-name", "pam", "--gpu-memory-utilization", "${VLLM_PAM_GPU_SHARE:-0.60}",
               "--max-model-len", "${PAM_MAX_MODEL_LEN:-32768}", "--reasoning-parser", "qwen3"]

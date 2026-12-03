@@ -60,7 +60,7 @@ Each observation in a manual session has a source, actor, object and time. An an
 |---|---|---|
 | Home videos of cup clearing | Three videos, filmed with a glass mug, a tall glass, and a white mug. Each has five clips from leaving the table through placing the cup in the sink. | Whether the server issues commands in order and completes the clearing plan. |
 | Synthetic household records | One resident’s week of daily-life records. Each entry is marked as synthetic. | Whether nightly reflection finds where the FSM’s actions and the outcomes diverged and saves a next-day user FSM. |
-| PAM routine videos | A study routine and an evening routine, each filmed across two days. | How FSM memory affects action selection on the same videos. |
+| Routine videos | A study routine and an evening routine, each filmed across two days. | How FSM memory affects action selection on the same videos. |
 
 The planned end-to-end evaluation separates **learning occasions from assistance occasions**. The learning recordings show the resident clearing their own cup. The evaluation recordings start with the resident leaving it behind. One ending shows the resident continuing another activity. In the other, they return and pick up the cup again.
 
@@ -95,11 +95,11 @@ For cup clearing, the system must identify **the cup the resident used**, verify
 
 Appliances keep the visual state from the camera and the signal state from Matter or ThinQ separately. The daily workflow also turns observations into timestamped text for the decision model. [World State vocabulary](src/world/vocab.ts) · [Observation text](src/world/text.ts) · [Manual observation contract](src/contract/manual-learning.ts)
 
-<a id="d-behavior-prediction-person-state-fsm-and-pam"></a>
+<a id="d-behavior-prediction-person-state-fsm-and-decision-policy"></a>
 
 ### D. Behavior Prediction: Person-State FSM and Decision Policy
 
-The dashboard calls this step **FSM decision (FSM 판단)**. The agent reads the scene graph and compares it with the transition conditions. When condition 1, `person → chair = sitting on`, and condition 2, `person → cup = holding to mouth`, both hold, it reads the transition *drinking started* and sets the user FSM to **drinking**. Keeping the activity FSM as memory that the model reads at each decision follows Procedural Assistance Memory (PAM). NOONCHI attaches each robot task to a transition rather than to a rule inside a state.
+The dashboard calls this step **FSM decision (FSM 판단)**. The agent reads the scene graph and compares it with the transition conditions. When condition 1, `person → chair = sitting on`, and condition 2, `person → cup = holding to mouth`, both hold, it reads the transition *drinking started* and sets the user FSM to **drinking**. Keeping the activity FSM as memory that the model reads at each decision follows Lee et al. (2026). NOONCHI attaches each robot task to a transition rather than to a rule inside a state.
 
 **The agent is called at a user FSM transition.** When the resident leaves the seat, the user FSM starts a timer and stays in drinking. When the TV turns on and the resident’s location is confirmed, it moves to watching TV and calls the agent with the task *clear cup*. [User FSM and validation rules](src/brain/decision.ts)
 
@@ -128,11 +128,11 @@ Each night, self-reflection takes three inputs: the current user FSM, the day’
 
 Reflection first splits the day’s record into episodes of activity. It then finds where the actions the FSM produced and the actual outcomes diverged, and drafts revisions to transition conditions or timer lengths using the ontology’s attributes and relations. The new version of the user FSM applies from the next day, and that day’s results become the next record.
 
-**Format check.** A revision passes only if it uses no word or combination outside the ontology lists and keeps one arrow per signal. Revisions that pass go into the new version. [Nightly reflection](src/brain/history/reflect.ts) · [Robot FSM from revisions](src/brain/pam/adopt.ts) · [Assistance outcomes](src/contract/assistance-outcome.ts)
+**Format check.** A revision passes only if it uses no word or combination outside the ontology lists and keeps one arrow per signal. Revisions that pass go into the new version. [Nightly reflection](src/brain/userfsm/night.ts) · [Assistance outcomes](src/contract/assistance-outcome.ts)
 
 **Planned reinforcement learning.** The learning decision is which FSM edit to make during nightly reflection: keep a rule, refine its conditions, or change a timer. Later records reveal the value of the revision. For example, a revised rule should earn a higher reward if it still clears cups left behind and stops clearing when the resident comes back for the cup. The reward design and the evaluation of this learning process are future work.
 
-**How long does learning take?** In the original PAM experiment, the first night’s reflection produced an empty-bowl storage rule that was available for decisions on day 2. After day 3, the rule also recognized putting down the spoon as a cue, in addition to opening the laptop. For NOONCHI, the number of observations and nights before the cup-clearing rule enters the user FSM is an evaluation target. [Original PAM day-by-day FSM records](https://github.com/DAVIAN-Robotics/PAM/blob/main/docs/static/data/pam-fsm.json)
+**How long does learning take?** In the experiment of Lee et al., the first night’s reflection produced an empty-bowl storage rule that was available for decisions on day 2. After day 3, the rule also recognized putting down the spoon as a cue, in addition to opening the laptop. For NOONCHI, the number of observations and nights before the cup-clearing rule enters the user FSM is an evaluation target. [Day-by-day FSM records from that experiment](https://github.com/DAVIAN-Robotics/PAM/blob/main/docs/static/data/pam-fsm.json)
 
 ### G. Screens People See
 
@@ -157,7 +157,7 @@ The cup demonstration is designed to expose the point where the two runs diverge
 | Tall glass | Pass | 3.2 s |
 | White mug | Pass | 1.9 s |
 
-**PAM routine experiment.** The team measured action-choice F1 on the same videos with and without FSM memory.
+**Routine experiment.** The team measured action-choice F1 on the same videos with and without FSM memory.
 
 | Routine | With FSM memory | Without memory |
 |---|---:|---:|
@@ -223,7 +223,7 @@ So far a phone and a person have stood in for the robot’s eyes and body, in on
 
 ## License
 
-The code is licensed under AGPL-3.0. The YOLO26 models in `models/` are distributed under AGPL-3.0 by Ultralytics. The seven PAM prompts in `src/brain/pam/prompts/paper/` are quoted from Lee et al., arXiv:2610.21211, under CC BY 4.0. [License](LICENSE) · [Third-party notices](THIRD_PARTY.md)
+The code is licensed under AGPL-3.0. The YOLO26 models in `models/` are distributed under AGPL-3.0 by Ultralytics. The day and night prompts in `src/brain/userfsm/pick.ts` and `src/brain/userfsm/night.ts` are translated into Korean and modified from the PAM paper prompts: D. Lee, M. Park et al., [An Agentic Framework for Proactive Robots with Procedural Assistance Memory](https://arxiv.org/abs/2610.21211), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [License](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
 ## Getting Started
 

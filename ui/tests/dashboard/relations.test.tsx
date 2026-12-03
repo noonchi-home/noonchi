@@ -8,14 +8,14 @@ import { relationsOf } from "../../src/dashboard/relations";
 import { RelationGraph } from "../../src/dashboard/RelationGraph";
 
 const now = 61_000;
-const plan = { ...planAt(3), id: "plan:pam-4" };
+const plan = { ...planAt(3), id: "plan:fsm-4" };
 const goal: PendingGoal = {
   id: "goal-1", object: "cup_2", cls: "cup", action: "컵 치우기", state: "away", trigger: "개인 발화",
   status: "armed", prep: "ready", reason: null, text: null, armed_ms: 40_000,
   ready_ms: 41_000, gone_ms: null, fired_ms: null, plan: { ...plan, id: "plan:goal-1" },
 };
 const decision: NonNullable<DashData["decision"]> = {
-  type: "decision", at_ms: now - 500, id: "pam-4", seq: 4, status: "valid", text_sent: "사용자 개인 발화",
+  type: "decision", at_ms: now - 500, id: "fsm-4", seq: 4, status: "valid", text_sent: "사용자 개인 발화",
   action: "컵 치우기", prediction: null, memory_version: 1,
   world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 },
 };
@@ -43,7 +43,7 @@ describe("판단 관계", () => {
   });
 
   it("같은 행동 이름이라도 다른 판단과 다른 목표의 대상은 현재 계획에 붙이지 않는다", () => {
-    const graph = relationsOf({ ...EMPTY_DASH, plan, goal, decision: { ...decision, id: "pam-3" } }, world, now, names);
+    const graph = relationsOf({ ...EMPTY_DASH, plan, goal, decision: { ...decision, id: "fsm-3" } }, world, now, names);
     expect(graph.nodes.map(n => n.id)).toEqual(["focus", "step", "destination"]);
     expect(graph.anchors.map(a => a.id)).toEqual(["destination"]);
   });

@@ -120,15 +120,15 @@ test("실행 명령: 시스템 node, --env-file, tsx, 저장소 루트. 환경 �
 });
 
 test("serverEnv: 넣은 값이 서버 실행 환경에 들어가 env 파일·실행기 환경보다 앞선다", () => {
-  const c = config({ serverEnv: { PAM_LLM_MODEL: "gpt-5.4-mini", PAM_PERIOD_MS: "1000" } });
+  const c = config({ serverEnv: { PAM_LLM_MODEL: "gpt-5.4-mini", VLM_FRAME_MS: "1000" } });
   assert.equal(hub.configProblem(c), null);
   const env = hub.serverLaunch(c, { PAM_LLM_MODEL: "gpt-5.4-nano", PATH: "p" }).env;
   assert.equal(env.PAM_LLM_MODEL, "gpt-5.4-mini");
-  assert.equal(env.PAM_PERIOD_MS, "1000");
+  assert.equal(env.VLM_FRAME_MS, "1000");
   assert.equal(env.PATH, "p");
   // 넣지 않으면 더하는 값이 없다
   assert.deepEqual(config().serverEnv, {});
-  assert.equal("PAM_PERIOD_MS" in hub.serverLaunch(config(), {}).env, false);
+  assert.equal("VLM_FRAME_MS" in hub.serverLaunch(config(), {}).env, false);
 });
 
 test("serverEnv: 비밀(이름이 KEY·TOKEN·SECRET·PASSWORD로 끝남)은 받지 않는다(env 파일에만)", () => {
@@ -154,7 +154,7 @@ test("serverEnv: 앱이 정하는 값(PORT·HOST·PHONE_HOST·PHONE_PORT·REDIS_
 });
 
 test("serverEnv: 표가 아니거나 이름·값 모양이 틀리면 시작 전에 막는다", () => {
-  for (const bad of [["PAM_LLM_MODEL=gpt-5.4-mini"], "PAM_LLM_MODEL=x", { PAM_PERIOD_MS: 1000 }, { PAM_LLM_MODEL: null }, { "BAD NAME": "x" }, { "": "x" }]) {
+  for (const bad of [["PAM_LLM_MODEL=gpt-5.4-mini"], "PAM_LLM_MODEL=x", { VLM_FRAME_MS: 1000 }, { PAM_LLM_MODEL: null }, { "BAD NAME": "x" }, { "": "x" }]) {
     assert.match(hub.configProblem(config({ serverEnv: bad })) ?? "", /serverEnv/, JSON.stringify(bad));
   }
   assert.equal(hub.configProblem(config({ serverEnv: {} })), null);

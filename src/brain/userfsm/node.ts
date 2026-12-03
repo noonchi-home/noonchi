@@ -17,7 +17,7 @@ import { cameraSource } from "../../shared/manual-learning.js";
 import { startWorldMirror, type WorldMirror } from "../../world/index.js";
 import { CAMERA_TRIGGERS, SPEECH_TRIGGERS, STATES } from "../keyword/lists.js";
 import { KeywordGraph } from "../keyword/text.js";
-import type { PamLlm } from "../pam/llm.js";
+import type { FsmLlm } from "../llm/index.js";
 import { TIMEOUT, type Lang, type UserFsm } from "./fsm.js";
 import { TriggerPicker, type PickLists } from "./pick.js";
 import { recordedComplete } from "./recorded.js";
@@ -28,13 +28,13 @@ export const PICK_LISTS: PickLists = {
   states: [...STATES], triggers: Object.entries({ ...CAMERA_TRIGGERS, ...SPEECH_TRIGGERS }).map(([name, rule]) => ({ name, rule })),
 };
 
-type Complete = Pick<PamLlm, "complete">["complete"];
+type Complete = Pick<FsmLlm, "complete">["complete"];
 
 /** 들은 말 줄을 판단 글에 남기는 시간(KeywordGraph 기본 창과 같다). */
 const HEARD_MS = 10_000;
 
 export interface JudgeOptions {
-  llm: Pick<PamLlm, "complete">;
+  llm: Pick<FsmLlm, "complete">;
   lists: PickLists;
   /** 지금 쓰는 사용자 FSM(판본이 바뀌면 다른 객체). */
   fsm: () => UserFsm;
@@ -81,7 +81,7 @@ export class UserFsmJudge {
     // 모든 판단 요청에 멈춤 신호를 단다(끊긴 답은 녹화 답으로 저장하지 않는다)
     const base: Complete = (messages, g, role, timeoutMs, call = {}) => o.llm.complete(messages, g, role, timeoutMs,
       { ...call, signal: call.signal ? AbortSignal.any([call.signal, this.abort.signal]) : this.abort.signal });
-    const llm: Pick<PamLlm, "complete"> = { complete: rec
+    const llm: Pick<FsmLlm, "complete"> = { complete: rec
       ? recordedComplete(base, rec.store, () => {
         const at = this.photoMs;
         const where = at === null ? null : rec.at(at);

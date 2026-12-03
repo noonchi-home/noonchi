@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Generation, PamMessage } from "../src/brain/pam/prompt.js";
+import type { Generation, LlmMessage } from "../src/brain/llm/index.js";
 import type { Lists, UserFsm } from "../src/brain/userfsm/fsm.js";
 import { buildFsm, dayLines, happenedLines, nightMessages, parseFsm } from "../src/brain/userfsm/night.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
@@ -20,12 +20,12 @@ const good: UserFsm = { states: [
 const s = (sec: number) => Date.parse("2026-12-01T21:00:00+09:00") + sec * 1000;
 
 const fakeLlm = (answers: (string | Error)[]) => {
-  const seen: PamMessage[][] = [];
+  const seen: LlmMessage[][] = [];
   const generations: Generation[] = [];
   return {
     seen, generations,
-    complete: async (messages: PamMessage[], generation: Generation) => {
-      seen.push(messages.map((m) => ({ ...m })) as PamMessage[]);
+    complete: async (messages: LlmMessage[], generation: Generation) => {
+      seen.push(messages.map((m) => ({ ...m })) as LlmMessage[]);
       generations.push(generation);
       const a = answers.shift();
       if (a === undefined) throw new Error("답이 더 없다");
@@ -34,7 +34,7 @@ const fakeLlm = (answers: (string | Error)[]) => {
     },
   };
 };
-const texts = (m: PamMessage[]) => m.map((x) => (typeof x.content === "string" ? x.content : x.content.map((c) => c.text).join("\n"))).join("\n");
+const texts = (m: LlmMessage[]) => m.map((x) => (typeof x.content === "string" ? x.content : x.content.map((c) => c.text).join("\n"))).join("\n");
 
 // 첫날: 빈 FSM이라 관찰만 하고, 그 기록으로 밤에 만든다
 const firstDay = () => {
