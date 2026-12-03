@@ -1,11 +1,12 @@
 // 5단계: 밤에 그날 낮 기록으로 LLM이 사용자 FSM을 만든다(첫날은 빈 FSM에서, 둘째 날부터는 전날 FSM을 고친다).
 // 규칙은 fsm.ts 한 곳(rulesPrompt로 지시문, checkFsm으로 확인). 밤 LLM은 온도 0으로 한 번 부르고 나온 판본을 그대로 쓴다(결정 4-4, 사용자 12-03).
+// 명세 6(2026-12-03 여러 활동): 밤 지시문은 done의 뜻과 여러 활동이 켜질 수 있음만 준다(규칙 10은 fsm.ts). 어느 트리거로 done에 가는지는 오늘 기록을 보고 AI가 정한다.
 // 어긴 곳은 errors에 남긴다. 답이 FSM 모양이 아니거나 LLM이 실패하면 전날 FSM을 그대로 쓴다.
 // 지시문에는 행동 이름만 넣는다(행동 설명의 「언제 하는지」는 정답 힌트라 넣지 않는다). LLM은 정오 쪽 PamLlm을 빌려 쓴다(생각하기 켬, PAM 논문 반성과 같음).
 import type { PamLlm } from "../pam/llm.js";
 import type { Generation, PamMessage } from "../pam/prompt.js";
 import { checkFsm, rulesPrompt, START_TIMER, STOP_TIMER, TIMEOUT, type Edge, type Lang, type Lists, type State, type UserFsm } from "./fsm.js";
-import { IDLE, NOTHING, type CameraResult, type Happened } from "./run.js";
+import { IDLE, NOTHING, saidStates, type CameraResult, type Happened } from "./run.js";
 import { UNKNOWN_STATE } from "./pick.js";
 
 export interface NightInput {
@@ -36,9 +37,10 @@ export function dayLines(day: readonly CameraResult[], offsetMinutes = 540, lang
   const out: string[] = [];
   let lastState: string | undefined;
   for (const d of [...day].sort((a, b) => a.t - b.t)) {
-    if (d.state === lastState && d.trigger === NOTHING) continue;
-    lastState = d.state;
-    out.push(lang === "en" ? `${clock(d.t)} | state ${d.state ?? UNKNOWN_STATE} | trigger ${d.trigger}` : `${clock(d.t)} | 상태 ${d.state ?? UNKNOWN_STATE} | 트리거 ${d.trigger}`);
+    const said = saidStates(d).join(", ") || undefined; // 활동이 여럿이면 상태를 「, 」로 잇는다
+    if (said === lastState && d.trigger === NOTHING) continue;
+    lastState = said;
+    out.push(lang === "en" ? `${clock(d.t)} | state ${said ?? UNKNOWN_STATE} | trigger ${d.trigger}` : `${clock(d.t)} | 상태 ${said ?? UNKNOWN_STATE} | 트리거 ${d.trigger}`);
   }
   return out;
 }
@@ -71,7 +73,7 @@ export function happenedLines(happened: readonly Happened[], offsetMinutes = 540
     }
   };
   const text = lang === "en" ? en : ko;
-  return happened.flatMap((h) => { const x = text(h); return x ? [`${clock(h.t)} | ${x}`] : []; });
+  return happened.flatMap((h) => { const x = text(h); return x ? [`${clock(h.t)} | ${h.activity ? `[${h.activity}] ` : ""}${x}`] : []; });
 }
 
 // 밤 지시문은 PAM 논문 반성 지시문(src/brain/pam/prompts/paper/reflector_fsm_build.txt·reflector_fsm_update.txt)을 한국어로 옮겨 뼈대로 쓰고,
@@ -93,6 +95,8 @@ const COMMON_HEAD = [
 const MEMORY_STRUCTURE = [
   "# 기억의 모양 (사용자 FSM)",
   "- 사람의 하루를 활동 단위로 나눈다. 활동마다 상태가 두 개다: 「<활동> ongoing」(그 일을 하는 동안)과 「<활동> done」(그 일을 마치고 다음 일을 기다리는 동안). 상태 하나는 뚜렷이 다른 활동이어야 하고, 스치듯 지나간 순간이면 안 된다.",
+  "- 여러 활동이 함께 켜져 있을 수 있다(예: TV를 보며 마심). 화살표는 갈 상태의 활동만 바꾸고 출발 상태의 활동은 그대로 둔다. 활동은 그 활동의 「<활동> done」으로 갈 때만 끝난다. [오늘 로봇 기록]에서 줄 앞 «[활동]»은 그 줄이 바꾼 활동이다(활동이 둘 이상 켜졌을 때만 붙는다).",
+  "- 「<활동> done」은 그 활동이 남긴 것이 정리됨이다(컵을 치움·버림, TV 끔, 그릇 치움). 남기는 게 없는 활동(using_phone, reading, resting 등)은 멈춤이다. 잠깐 내려놓거나 한 모금 쉬는 것은 done이 아니다(예: TV를 보며 가끔 마시는 동안 put down cup·drinking stopped로 done에 가면 안 된다). 어느 트리거로 done에 가는지는 오늘 기록을 보고 정한다.",
   "- 상태에서 나가는 화살표는 「트리거 / 행동 → 갈 상태」다. 낮에 그 상태에서 트리거가 오면 로봇이 그 행동을 하고 갈 상태로 옮긴다. 행동은 비워도 된다(상태만 옮김).",
   "- 같은 상태로 돌아오는 화살표(제자리 화살표)는 그 활동을 하는 동안 로봇이 할 일이다.",
   "- 한 상태에서 같은 트리거로 탈 수 있는 화살표는 하나뿐이다. 다른 트리거로 같은 행동이 필요하면 「또는」으로 트리거를 묶는다(on 목록에 여러 개).",
@@ -178,6 +182,8 @@ const COMMON_HEAD_EN = [
 const MEMORY_STRUCTURE_EN = [
   "# Memory structure (user FSM)",
   "- Split the person's day into activities. Each activity has two states: \"<activity> ongoing\" (while doing it) and \"<activity> done\" (after finishing it, waiting for the next thing). Each state must be a clearly distinct activity, not a passing moment.",
+  "- Several activities can be on at once (e.g. drinking while watching TV). An arrow changes only the activity of its next state; the activity of the state it leaves stays on. An activity ends only by going to its own \"<activity> done\". In [Today's robot record], \"[<activity>]\" in front of a line is the activity that line changed (shown only while two or more activities are on).",
+  "- \"<activity> done\" means what the activity left behind has been cleared away (the cup taken away or thrown out, the TV turned off, the dishes cleared). For an activity that leaves nothing behind (using_phone, reading, resting, ...), it means the activity stopped. Briefly putting something down or pausing between sips is not done (e.g. while drinking now and then during TV, do not go to done on put down cup or drinking stopped). Decide from today's record which trigger leads to done.",
   "- An arrow leaving a state is \"trigger / action → next state\". During the day, when the trigger comes in that state, the robot does the action and moves to the next state. The action may be empty (just move).",
   "- An arrow back to the same state (a self-loop) is what the robot does while that activity goes on.",
   "- In one state, at most one arrow may fire on the same trigger. If another trigger needs the same action, list both triggers on that arrow (several in on).",
