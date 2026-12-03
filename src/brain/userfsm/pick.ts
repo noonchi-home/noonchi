@@ -1,4 +1,4 @@
-// 4단계: 2초마다 판단 글(최근 10초, keyword 쪽 src/brain/keyword/text.ts KeywordGraph가 만든다)을 받아 LLM에게 「지금 상태 + 트리거」를 묻는다.
+// 4단계: 2초마다 판단 글(최근 10초, keyword 쪽 src/brain/keyword/text.ts KeywordGraph가 만든다)을 받아 LLM에게 「켜진 활동마다 상태 + 트리거」를 묻는다.
 // 판단 글 줄 하나는 B 장면그래프 온톨로지 요소 하나다(2026-12-03 슬라이드 v7, keyword 쪽 text.ts): 사람 줄 {person}{방 또는 not_visible}, 물건·가전 줄 {물건}{내용물·비전 상태}{방},
 // 관계 줄 {주어}{관계}{대상}(holding·mouth_on·sitting_on·lying_on·standing_at·placed_on·inside). 장소는 사람·물건 모두 방이다. 낱말은 영어.
 // 답은 run.ts(UserFsmRunner.camera)에 넘긴다. LLM은 정오 쪽 PamLlm을 고치지 않고 빌려 쓴다(생각하기 끔).
@@ -8,9 +8,10 @@
 // Trigger 안전망(plans/2026-12-03-demo-expectations.md 2절): 「(새로)」 줄이 Trigger 정의와 딱 맞으면 코드가 그 Trigger를 낸다(cameraChanges).
 // LLM은 근거를 쓰고, 맞는 변화가 둘 이상일 때만 고른다(LLM이 못 고르면 이른 줄부터). 고르지 않은 변화는 「(새로)」로 남겨 다음 판단에서 낸다.
 // 정의와 다르거나 이미 낸 변화로 고른 LLM Trigger는 버린다.
+// 답의 state는 활동마다 하나씩 적은 목록이다(명세 6·7). 옛 꼴 답(글 하나)도 받는다: 가짜 LLM·녹화 답이 옛 꼴이다. 지시문이 바뀌어 녹화 답 열쇠(지시문 해시)는 모두 바뀐다(계획 Ruling 8).
 import type { PamLlm } from "../pam/llm.js";
 import type { Generation, PamMessage } from "../pam/prompt.js";
-import type { Lang, UserFsm } from "./fsm.js";
+import { activityOf, type Lang, type UserFsm } from "./fsm.js";
 import { IDLE, NOTHING, type CameraResult } from "./run.js";
 import { cameraChanges, evidenceProblem, sameChange, TRIGGER_DEFS, type CameraChange, type Evidence } from "../keyword/triggers.js";
 
@@ -45,14 +46,14 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
   const { states, triggers } = lists;
   const rules = triggers.map((x) => (x.rule ? `  · ${x.name} (${x.rule})` : `  · ${x.name}`));
   if (lang === "en") return [
-    "You are the situation-understanding part of a household robot that helps a person at home. Every 2 seconds you pick the person's current state and the one change (trigger) that just happened.",
+    "You are the situation-understanding part of a household robot that helps a person at home. Every 2 seconds you pick the person's current state for each activity and the one change (trigger) that just happened.",
     "You do not decide what the robot does. The robot's memory (the user FSM) decides that from the state and trigger you pick. So do not ask whether to help; only report accurately what is going on now.",
     "",
     "# Environment",
     "- One person lives in the home. A photo AI writes what the robot's camera sees as a scene graph with fixed words, one photo at a time. You do not see photos; you only read this text.",
     "",
     "# Inputs",
-    `- [Current state]: the person's state as the robot knows it now. It starts as "${IDLE}".`,
+    `- [Current state]: the person's states as the robot knows them now: one per activity that is on, plus the last state entered, separated by commas. It starts as "${IDLE}".`,
     "- [User FSM]: the robot's memory: states and \"trigger / action → next state\" arrows. It is a reference (see \"Memory is a reference\").",
     "- [Observation]: the scene graph of about the last 10 seconds. It only holds what each photo showed; it never names the activity. Line shapes:",
     "  · Person line {person}{room}: the room the person is in, e.g. {person}{kitchen}. When the person is not visible: {person}{not_visible}.",
@@ -68,14 +69,18 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "  · \"HH:MM:SS 사람이 말함: 「…」\": words the person said (Korean).",
     "",
     "# Task 1: pick the current state",
-    `- One state from this list, or "${UNKNOWN_STATE}": ${states.join(", ")}`,
+    `- States only from this list: ${states.join(", ")}`,
+    `- A person can do several activities at once (e.g. drinking while watching TV). For each activity in [Current state] (except ${IDLE}), answer its current state: "<activity> ongoing" or "<activity> done". One state per activity.`,
+    '- If the observation shows the person doing an activity that is not in [Current state], add its "<activity> ongoing".',
     "- Read the whole observation (with or without \"(new)\"). The observation never names the activity, so judge it from the relation lines (posture, what the person holds or puts to the lips, where objects are), the person and object lines (which room, contents, on/off) and how they change.",
     "- \"<activity> ongoing\": the observation now shows the person doing that activity.",
-    "- \"<activity> done\": the person was doing that activity just before (the current state was its \"ongoing\"), has stopped now, and no other activity has started yet.",
+    "- \"<activity> done\": what the activity left behind has been cleared away (the cup taken away or thrown out, the TV turned off, the dishes cleared). For an activity that leaves nothing behind (using_phone, reading, resting, ...), it means the activity stopped.",
+    "- Briefly putting something down or pausing between sips is not done (e.g. while drinking now and then during TV, put down cup or drinking stopped alone is not drinking done).",
     "- Where the person stands (standing_at) does not show what they do there: standing at the sink is not washing dishes.",
-    "- An activity goes on through short pauses within it: putting the cup down between sips while staying in the seat is still drinking. It is done when the person moves on from it: leaves the seat, puts the object away, or starts another activity.",
+    "- An activity goes on through short pauses within it: putting the cup down between sips while staying in the seat is still drinking. Starting another activity does not end it; it goes on until it is done.",
+    "- When the person is visible again, answer again for each activity as it looks now. Also read the lines that ended while the person was away (\"end <line>\"): e.g. if the cup is gone, drinking done.",
     `- If the person is visible and the activity is clear from the observation, pick that state rather than "${UNKNOWN_STATE}".`,
-    `- If the person is not visible, or is visible but the observation cannot tell the activity, answer "${UNKNOWN_STATE}".`,
+    "- If the person is not visible, or the observation cannot tell an activity's state, leave that activity out. If no activity can be answered, answer an empty list [].",
     "",
     "# Task 2: pick the trigger",
     `- One trigger from this list, or "${NOTHING}". The text in brackets is how to recognise it in the observation.`,
@@ -99,17 +104,17 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "- observation: the current scene in one sentence (the person, the objects they handle, what changed).",
     "- reasoning: one sentence on why you picked this state and trigger (which lines).",
     "- Answer with one JSON object only (no explanation, no markdown):",
-    `{"observation": "<one sentence>", "reasoning": "<one sentence>", "state": "<state or ${UNKNOWN_STATE}>", "trigger": "<trigger or ${NOTHING}>", "evidence": <evidence or null>}`,
+    `{"observation": "<one sentence>", "reasoning": "<one sentence>", "state": ["<one state per activity>", "..."], "trigger": "<trigger or ${NOTHING}>", "evidence": <evidence or null>}`,
   ].join("\n");
   return [
-    "너는 집 안 생활을 돕는 가사 로봇의 «상황 판단» 부분이다. 2초마다 사람의 지금 상태 하나와, 방금 새로 일어난 변화(트리거) 하나를 고른다.",
+    "너는 집 안 생활을 돕는 가사 로봇의 «상황 판단» 부분이다. 2초마다 사람이 하는 활동마다 지금 상태와, 방금 새로 일어난 변화(트리거) 하나를 고른다.",
     "로봇이 무엇을 할지는 네가 정하지 않는다. 네가 고른 상태와 트리거를 보고 로봇의 기억(사용자 FSM)이 정한다. 그러니 «도와야 하나»가 아니라 «지금 무슨 일이 있나»만 정확히 고른다.",
     "",
     "# 환경",
     "- 한 사람이 사는 집이다. 로봇 카메라가 본 것을 사진 AI가 사진 한 장마다 정해진 낱말의 장면그래프로 적어 준다. 너는 사진을 보지 않고 이 글만 본다. 낱말은 영어 그대로다.",
     "",
     "# 입력",
-    `- [지금 상태]: 로봇이 지금 알고 있는 사람의 상태. 맨 처음은 «${IDLE}»다.`,
+    `- [지금 상태]: 로봇이 지금 알고 있는 사람의 상태. 켜진 활동마다 하나와 마지막으로 들어간 상태를 쉼표로 적는다. 맨 처음은 «${IDLE}»다.`,
     "- [사용자 FSM]: 로봇의 기억. 상태와 «트리거 / 행동 → 갈 상태» 화살표. 참고용이다(아래 «기억은 참고»).",
     "- [관찰]: 최근 약 10초의 장면그래프. 사진마다 보인 것만 적혀 있다(무슨 활동을 하는지는 적혀 있지 않다). 줄 모양은 이렇다.",
     "  · 사람 줄 {person}{방}: 사람이 있는 방. 예: {person}{kitchen}. 사람이 안 보이면 {person}{not_visible}.",
@@ -125,14 +130,18 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "  · «HH:MM:SS 사람이 말함: 「…」»: 들은 말.",
     "",
     "# 할 일 1: 지금 상태 고르기",
-    `- 상태 목록에서 하나, 또는 «${UNKNOWN_STATE}»: ${states.join(", ")}`,
+    `- 상태는 이 목록에서만 고른다: ${states.join(", ")}`,
+    `- 사람은 여러 활동을 함께 할 수 있다(예: TV를 보며 마심). [지금 상태]의 활동마다(${IDLE} 빼고) 지금 상태를 하나씩 답한다: «<활동> ongoing» 또는 «<활동> done». 한 활동에는 상태 하나만 답한다.`,
+    "- [지금 상태]에 없는 활동이라도 사람이 지금 그 활동을 하는 것이 관찰로 보이면 그 «<활동> ongoing»을 더해 답한다.",
     "- 관찰 전체를 본다(«(새로)»와 상관없이). 관찰에는 활동 이름이 없으니, 관계 줄(자세, 무엇을 들거나 입에 대는지, 물건이 어디 놓였는지)과 사람·물건 줄(어느 방인지, 내용물, 켜짐·꺼짐), 그리고 그 변화를 보고 지금 무슨 활동을 하는지 판단한다.",
     "- 「<활동> ongoing」: 그 활동을 하고 있는 것이 지금 관찰로 보인다.",
-    "- 「<활동> done」: 바로 앞까지 그 활동을 했는데(지금 상태가 그 활동의 ongoing이었다) 지금은 멈췄고, 아직 다른 활동이 시작되지 않았다.",
+    "- 「<활동> done」: 그 활동이 남긴 것이 정리됨(컵을 치움·버림, TV 끔, 그릇 치움). 남기는 게 없는 활동(using_phone, reading, resting 등)은 멈춤.",
+    "- 잠깐 내려놓거나 한 모금 쉬는 것은 done이 아니다(예: TV를 보며 가끔 마시는 동안 put down cup·drinking stopped만으로 drinking done이라 하지 않는다).",
     "- 사람이 선 곳(standing_at)은 거기서 무엇을 하는지 보여 주지 않는다: 싱크대 앞에 서 있다고 설거지하는 것은 아니다.",
-    "- 활동은 그 안의 짧은 멈춤에도 이어진다: 한 모금 사이에 컵을 내려놓고 자리에 그대로 있으면 아직 마시는 중이다. 사람이 그 활동에서 넘어가면(자리를 뜸, 물건을 치움, 다른 활동을 시작함) 끝난다.",
+    "- 활동은 그 안의 짧은 멈춤에도 이어진다: 한 모금 사이에 컵을 내려놓고 자리에 그대로 있으면 아직 마시는 중이다. 다른 활동을 시작해도 앞 활동은 done이 될 때까지 이어진다.",
+    "- 사람이 다시 보이면 지금 보이는 대로 활동마다 다시 답한다. 안 보이던 동안 없어진 줄(«end <줄>»)도 본다: 예를 들어 컵이 없어졌으면 drinking done이다.",
     `- 사람이 보이고 무슨 활동인지 관찰로 분명하면 «${UNKNOWN_STATE}»이라고 하지 말고 그 상태를 고른다.`,
-    `- 사람이 안 보이거나, 사람은 보이는데 무슨 활동인지 관찰로 가릴 수 없으면 «${UNKNOWN_STATE}»다.`,
+    "- 사람이 안 보이거나 어떤 활동의 상태를 관찰로 가릴 수 없으면 그 활동은 답하지 않는다. 답할 활동이 하나도 없으면 빈 목록 []이다.",
     "",
     "# 할 일 2: 트리거 고르기",
     `- 트리거 목록에서 하나, 또는 «${NOTHING}». 괄호는 관찰 글로 알아내는 기준이다.`,
@@ -156,7 +165,7 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "- observation: 지금 장면을 한 문장으로(사람, 사람이 다루는 물건, 바뀐 것 중심).",
     "- reasoning: 상태와 트리거를 고른 까닭을 한 문장으로(어느 줄 때문인지).",
     "- JSON 하나로만 답한다(설명·마크다운 없이):",
-    `{"observation": "<한 문장>", "reasoning": "<한 문장>", "state": "<상태 또는 ${UNKNOWN_STATE}>", "trigger": "<트리거 또는 ${NOTHING}>", "evidence": <근거 또는 null>}`,
+    `{"observation": "<한 문장>", "reasoning": "<한 문장>", "state": ["<활동마다 상태 하나>", "..."], "trigger": "<트리거 또는 ${NOTHING}>", "evidence": <근거 또는 null>}`,
   ].join("\n");
 }
 
@@ -183,9 +192,10 @@ export class TriggerPicker {
     return text.trim().split(/\r?\n/).map((l) => (TriggerPicker.watched(l) && !this.seen.has(l) ? `${tag} ${l}` : l)).join("\n");
   }
 
-  messages(text: string, currentState: string, fsm?: UserFsm): PamMessage[] {
+  messages(text: string, current: string | readonly string[], fsm?: UserFsm): PamMessage[] {
     const lang = this.o.lang ?? "ko";
     const has = fsm && fsm.states.length;
+    const currentState = typeof current === "string" ? current : current.join(", ");
     const user = lang === "en"
       ? [`[Current state] ${currentState}`, `[User FSM] ${has ? fsmText(fsm, lang) : "(none yet)"}`, "[Observation] (\"(new)\" marks lines that arrived after your previous judgment)", this.marked(text) || "(none)"]
       : [`[지금 상태] ${currentState}`, `[사용자 FSM] ${has ? fsmText(fsm, lang) : "(아직 없음)"}`, "[관찰] («(새로)»는 직전 판단 뒤에 새로 들어온 줄)", this.marked(text) || "(없음)"];
@@ -193,15 +203,16 @@ export class TriggerPicker {
   }
 
   /** t 시각의 판단 글을 받아 LLM에게 묻고, run.ts에 넘길 카메라 결과를 돌려준다. LLM이 실패하면 상태는 unknown이고, 트리거는 코드가 찾은 변화 또는 none. */
-  async pick(text: string, t: number, currentState: string, fsm?: UserFsm): Promise<Picked> {
+  async pick(text: string, t: number, current: string | readonly string[], fsm?: UserFsm): Promise<Picked> {
     const rejected: string[] = [];
     let raw: string | null = null;
     let state = UNKNOWN_STATE;
+    const states: string[] = [];
     const watched = text.trim().split(/\r?\n/).filter(TriggerPicker.watched);
     // 코드가 내는 Trigger도 이 판단의 목록 안에서만이다
     const listed = new Set(this.lists.triggers.map((x) => x.name));
     const found = cameraChanges(watched.filter((l) => !this.seen.has(l)), text).filter((c) => listed.has(c.def.name));
-    const messages = this.messages(text, currentState, fsm);
+    const messages = this.messages(text, current, fsm);
     let answer: { state?: unknown; trigger?: unknown; evidence?: unknown } | null = null;
     try {
       raw = await this.llm.complete(messages, GENERATION, "predictor", this.o.timeoutMs ?? 10_000);
@@ -214,7 +225,15 @@ export class TriggerPicker {
     // LLM이 고른 것: 코드가 찾은 변화 하나, 또는 정의가 없는 말·가전 Trigger
     let said: CameraChange | string | null = null;
     if (answer) {
-      if (answer.state === UNKNOWN_STATE || (typeof answer.state === "string" && this.lists.states.includes(answer.state))) state = answer.state;
+      if (Array.isArray(answer.state)) {
+        // 활동마다 하나(명세 6·7): unknown은 말없이 빼고, 목록 밖·같은 활동의 둘째는 버린다
+        for (const x of answer.state as unknown[]) {
+          if (x === UNKNOWN_STATE) continue;
+          if (typeof x !== "string" || !this.lists.states.includes(x)) rejected.push(`목록에 없는 상태: ${String(x)}`);
+          else if (states.some((y) => activityOf(y) === activityOf(x))) rejected.push(`한 활동에 상태가 둘: ${x}`);
+          else states.push(x);
+        }
+      } else if (answer.state === UNKNOWN_STATE || (typeof answer.state === "string" && this.lists.states.includes(answer.state))) state = answer.state;
       else rejected.push(`목록에 없는 상태: ${String(answer.state)}`);
       const names = [NOTHING, ...this.lists.triggers.map((x) => x.name)];
       const def = typeof answer.trigger === "string" ? DEFS.get(answer.trigger) : undefined;
@@ -236,6 +255,6 @@ export class TriggerPicker {
     // 남아 있던 옛 변화를 뒤 판단에서 골랐으면(실제 04-4 34.7초에 고른 29.6초 줄) 앞서 고른 변화 시각이다
     const at = change && this.o.offsetMinutes !== undefined ? Math.min(t, Math.max(this.lastAt, lineMs(change.sec, t, this.o.offsetMinutes))) : t;
     if (trigger !== NOTHING) this.lastAt = Math.max(this.lastAt, at);
-    return { result: { t: at, trigger, ...(evidence ? { evidence } : {}), ...(state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
+    return { result: { t: at, trigger, ...(evidence ? { evidence } : {}), ...(states.length === 1 ? { state: states[0] } : states.length > 1 ? { states } : state === UNKNOWN_STATE ? {} : { state }) }, raw, rejected };
   }
 }
