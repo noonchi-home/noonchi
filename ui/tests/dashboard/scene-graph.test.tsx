@@ -351,7 +351,7 @@ it("Agent Trace 카드는 열의 남는 높이를 받고(최소 세 칩 줄) 칸
 const traceRow = (id: string, name: string, input: string, output: string, kind: TraceRow["kind"] = "AGENT"): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind,
   name, input, output, started_ms: 1, ended_ms: 2, state: "done" });
 
-it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(받은 키 person_1·chair) + start/end 표이고, 앞서 찍은 기록의 영어 종류·번호 없는 이름도 같은 칩 글이다", () => {
+it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(판단 근거의 원래 낱말 person·cup_1·chair) + start/end 표이고, 앞서 찍은 기록의 영어 종류·번호 없는 이름도 같은 칩 글이다", () => {
   render(<SessionAgentTrace rows={[
     traceRow("t1", "Trigger 인식", "사람1 입에 대고 있다 컵1 시작", "마시기 시작"),
     // 02 기록(resident-run-U1203a)에 저장된 글 그대로: 사람은 번호 없이, 소파는 영어 종류
@@ -366,14 +366,14 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(받�
   const lines = within(table).getAllByRole("row").slice(1);
   const input = (r: Element) => r.querySelectorAll("td")[2]!;
   const chips = (r: Element) => [...input(r).querySelectorAll("[data-graph-node], [data-graph-relation], [data-graph-change]")].map(el => [el.textContent, el.getAttribute("data-variant")]);
-  // 관계 근거: [person_1][mouth_on][cup_1][start] — 관계 칩은 강조 칩, start/end는 brand 바탕 표. 가구 낱말은 장면 답처럼 번호가 없다
-  expect(chips(lines[0]!)).toEqual([["person_1", "default"], ["mouth_on", "brand"], ["cup_1", "default"], ["start", "delivery"]]);
-  expect(chips(lines[1]!)).toEqual([["person_1", "default"], ["sitting_on", "brand"], ["sofa", "default"], ["end", "delivery"]]);
+  // 관계 근거: [person][mouth_on][cup_1][start] — 관계 칩은 강조 칩, start/end는 brand 바탕 표. 사람·가구 낱말은 판단 근거처럼 번호가 없다
+  expect(chips(lines[0]!)).toEqual([["person", "default"], ["mouth_on", "brand"], ["cup_1", "default"], ["start", "delivery"]]);
+  expect(chips(lines[1]!)).toEqual([["person", "default"], ["sitting_on", "brand"], ["sofa", "default"], ["end", "delivery"]]);
   // 속성 근거는 칩이 아니라 슬라이드 10 표기 글 「노드.속성 → 값」이다. 앞서 찍은 기록의 「사람 장소 안 보임(→ 거실)」도 같은 글
   expect(input(lines[2]!).querySelector("[data-graph-chips]")).toBeNull();
-  expect(input(lines[2]!)).toHaveTextContent(/^person_1\.place → not_visible$/);
-  expect(input(lines[3]!)).toHaveTextContent(/^person_1\.place → living_room$/);
-  expect(input(lines[4]!)).toHaveTextContent(/^person_1\.place → kitchen$/);
+  expect(input(lines[2]!)).toHaveTextContent(/^person\.place → not_visible$/);
+  expect(input(lines[3]!)).toHaveTextContent(/^person\.place → living_room$/);
+  expect(input(lines[4]!)).toHaveTextContent(/^person\.place → kitchen$/);
 });
 
 it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 새 상태만이다(02 기록의 「FSM 이동」 두 줄도, 행동 글은 빠진다)", () => {
@@ -386,7 +386,7 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   ]} />);
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
   expect(lines.map(r => [...r.querySelectorAll("td")].map(td => td.textContent))).toEqual([
-    ["AGENT", "Trigger", "person_1sitting_onsofaend", "left seat(sofa)"],
+    ["AGENT", "Trigger", "personsitting_onsofaend", "left seat(sofa)"],
     ["AGENT", "User FSM", "left seat(sofa)", "watching_tv done"],
     ["TOOL", "tv_off_run", "tv", "command_received"],
   ]);

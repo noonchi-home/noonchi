@@ -62,14 +62,15 @@ const ATTRIBUTE = invert(labelsOf(ATTRIBUTES));
 const ROOM = invert(labelsOf(ROOMS));
 const CHANGE: Readonly<Record<string, string>> = { 시작: "start", 끝: "end" };
 
-/** 가구 낱말(chair·sofa·dining_table): 장면 답·판단 근거 모두 번호 없이 온다. 저장 글의 「1」은 번호 없는 낱말에 붙인 것(nodeWord)이다. */
-const FURNITURE_WORDS: ReadonlySet<string> = new Set([...Object.keys(FURNITURE), ...SEATS.map(([, w]) => w)]);
-/** 「사람1」 → 「person_1」, 「컵 2」 → 「cup_2」, 「의자1」 → 「chair」(장면 그래프 칩과 같은 낱말). 모르는 글은 그대로. */
+/** 번호 없이 오는 낱말: 판단 근거의 사람(person)·폰을 든 사람, 가구(chair·sofa·dining_table). 저장 글의 「1」은 번호 없는 낱말에 붙인 것(nodeWord)이다. */
+const PERSON: keyof typeof CLASSES = "person";
+const UNNUMBERED: ReadonlySet<string> = new Set([PERSON, GRAPH_ACTOR.id, ...Object.keys(FURNITURE), ...SEATS.map(([, w]) => w)]);
+/** 「사람1」 → 「person」, 「컵 2」 → 「cup_2」, 「의자1」 → 「chair」(판단 근거의 원래 낱말). 모르는 글은 그대로. */
 export function nodeKey(text: string): string {
   const [, name, number] = /^(.+?)\s?(\d+)?$/.exec(text) ?? [];
   const key = name !== undefined ? NODE.get(name) : undefined;
   if (!key) return text;
-  return number && !(FURNITURE_WORDS.has(key) && number === "1") ? `${key}_${number}` : key;
+  return number && !(UNNUMBERED.has(key) && number === "1") ? `${key}_${number}` : key;
 }
 /** 속성 값 글 → 낱말: 그 속성의 값 표(안 보임 → not_visible·contents_unknown·vision_unknown), 장소면 방 표도. */
 function valueKey(attribute: string | undefined, text: string): string {
