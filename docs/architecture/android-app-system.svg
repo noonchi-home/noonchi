@@ -44,7 +44,7 @@
   <rect x="832" y="456" width="572" height="193" rx="13" fill="white" stroke="#d9e1e6" stroke-width="1.8" id="core" />
   <text x="856" y="501" font-size="28" font-weight="700" fill="#192633" text-anchor="start" data-region="core">Perception and action selection</text>
   <text x="856" y="539" font-size="21" font-weight="400" fill="#192633" text-anchor="start" data-region="core">VLM scene → World State (people, objects, devices)</text>
-  <text x="856" y="574" font-size="21" font-weight="400" fill="#192633" text-anchor="start" data-region="core">PAM + habit FSM → goals, plans → checks, execution</text>
+  <text x="856" y="574" font-size="21" font-weight="400" fill="#192633" text-anchor="start" data-region="core">Trigger Perception + user FSM → plans → checks, execution</text>
   <path d="M856 594 H1379" fill="none" stroke="#d9e1e6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
   <text x="856" y="628" font-size="20" font-weight="600" fill="#425565" text-anchor="start" data-region="core">Internal bus  ·  MemoryBus by default / Redis optional</text>
   <path d="M1118 653 V677" fill="none" stroke="#526778" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#arrow-wire)" marker-end="url(#arrow-wire)" id="core-gateway" />
@@ -69,7 +69,7 @@
   <path d="M1409 481 H1475 V337 H1539" fill="none" stroke="#526778" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-wire)" id="dashboard-stream" />
   <rect x="1544" y="460" width="312" height="149" rx="13" fill="white" stroke="#d9e1e6" stroke-width="1.8" id="models" />
   <text x="1566" y="509" font-size="28" font-weight="700" fill="#192633" text-anchor="start" data-region="models">Model services</text>
-  <text x="1566" y="548" font-size="21" font-weight="400" fill="#192633" text-anchor="start" data-region="models">Scene and PAM inference</text>
+  <text x="1566" y="548" font-size="21" font-weight="400" fill="#192633" text-anchor="start" data-region="models">Scene and FSM decision inference</text>
   <text x="1566" y="580" font-size="20" font-weight="400" fill="#425565" text-anchor="start" data-region="models">OpenAI API or vLLM</text>
   <path d="M1409 552 H1539" fill="none" stroke="#526778" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#arrow-wire)" marker-end="url(#arrow-wire)" id="inference" />
   <rect x="1544" y="657" width="312" height="152" rx="13" fill="white" stroke="#d9e1e6" stroke-width="1.8" id="devices" />
@@ -84,5 +84,5 @@
   <rect x="923" y="874" width="933" height="155" rx="14" fill="#f7f9fa" stroke="#d9e1e6" stroke-width="1.8" id="history" />
   <text x="949" y="918" font-size="26" font-weight="700" fill="#192633" text-anchor="start" data-region="history">Action history and habit learning</text>
   <text x="949" y="967" font-size="23" font-weight="500" fill="#192633" text-anchor="start" data-region="history">Server → SQLite observation and action history → nightly reflection and adoption</text>
-  <text x="949" y="1002" font-size="19" font-weight="400" fill="#425565" text-anchor="start" data-region="history">Adopted habits feed the next day’s PAM decisions.</text>
+  <text x="949" y="1002" font-size="19" font-weight="400" fill="#425565" text-anchor="start" data-region="history">Night reflection updates the next day’s user FSM.</text>
 </svg>

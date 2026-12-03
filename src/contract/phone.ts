@@ -39,7 +39,7 @@ export type PhoneSpeechId = { boot: string; homeEpoch: string; publisher: string
 export interface PhoneCommand {
   guide?: WalkGuide<{ar:[number,number,number]}> | null;
   type: "command";
-  /** 계획 id(plan:pam-N). */
+  /** 계획 id(plan:fsm-N). */
   id: string;
   /** 지금 단계 id. 답(answer)에 그대로 돌려준다. */
   step: string;

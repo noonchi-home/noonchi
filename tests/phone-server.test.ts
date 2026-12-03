@@ -426,7 +426,7 @@ describe("폰 판본(hello)과 옛 탭", () => {
   const REFRESH = { type: "command", id: "refresh", step: "refresh", text: "화면을 새로 고쳐 주세요", choices: [], vision: null, target: null, speak: true };
   const PENDING = [{ token: "tok1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: BOTH }];
   const CMD: PlannedCommand = {
-    type: "command", id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }],
+    type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }],
     target: { id: "cup_1", label: "컵", position: [1, 0.9, 3.7] }, speak: true, kind: "pick",
   };
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -498,8 +498,8 @@ describe("폰 판본(hello)과 옛 탭", () => {
   });
 
   const answers = (ws: WebSocket) => {
-    ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", step: "plan:pam-1:2", choice: "done" }));
-    ws.send(JSON.stringify({ type: "say", text: "완료", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } }));
+    ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: "done" }));
+    ws.send(JSON.stringify({ type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } }));
     ws.send(JSON.stringify({ type: "confirm", token: "tok1", choice: "approve" }));
     ws.send(JSON.stringify({ type: "cancel", token: "tok1" }));
   };
@@ -515,7 +515,7 @@ describe("폰 판본(hello)과 옛 탭", () => {
     expect(old.box.slice(1)).toEqual([REFRESH]);
     answers(old.ws);
     old.ws.send(encodeFramePacket({ kind: "engine", width: 4, height: 3 }, JPEG));
-    phone.command({ ...CMD, step: "plan:pam-1:3", text: "싱크대로 이동해 주세요" });
+    phone.command({ ...CMD, step: "plan:fsm-1:3", text: "싱크대로 이동해 주세요" });
     await wait(300);
     expect(got).toMatchObject({ choices: [], said: [], confirmed: [], cancelled: [], answered: [], engine: 1 });
     expect(old.box.slice(1)).toEqual([REFRESH]);
@@ -560,12 +560,12 @@ describe("폰 판본(hello)과 옛 탭", () => {
       { type: "reply", text: "", pending: PENDING },
     ]);
     expect(phone.ready()).toBe(true);
-    late.ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", step: "plan:pam-1:2", choice: "done" }));
+    late.ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: "done" }));
     for (const end = Date.now() + 2000; !got.choices.length && Date.now() < end; ) await wait(20);
-    expect(got.choices).toEqual([["plan:pam-1", "plan:pam-1:2", "done"]]);
+    expect(got.choices).toEqual([["plan:fsm-1", "plan:fsm-1:2", "done"]]);
     // 그 뒤 계획 명령도 받는다
-    const more = next(late.ws, (m) => m.type === "command" && m.step === "plan:pam-1:3");
-    phone.command({ ...CMD, step: "plan:pam-1:3" });
+    const more = next(late.ws, (m) => m.type === "command" && m.step === "plan:fsm-1:3");
+    phone.command({ ...CMD, step: "plan:fsm-1:3" });
     await more;
   });
 
@@ -583,7 +583,7 @@ describe("폰 판본(hello)과 옛 탭", () => {
     const { got, base } = await protoSetup();
     const ws = await openPhone(`${base.replace(/^http/, "ws")}/phone/events`, { options: { origin: base } });
     cleanups.push(() => ws.close());
-    const at = { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: ["tok1"] };
+    const at = { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: ["tok1"] };
     ws.send(JSON.stringify({ type: "say", text: "완료", at }));
     ws.send(JSON.stringify({ type: "say", text: "다 했어", at: { kind: "none", pending: [] } }));
     ws.send(JSON.stringify({ type: "say", text: "승인" }));
@@ -620,14 +620,14 @@ describe("폰 대화·승인·초점", () => {
   it("answer(답 단추)는 id·step·choice를 onChoice로 넘기고, 모양이 틀리거나 너무 길면 버린다", async () => {
     const { phoneBase, picked } = await talkSetup();
     const ws = await alignedPhone(phoneBase);
-    ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", step: "plan:pam-1:2", choice: "done" }));
-    ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", choice: "done" }));
-    ws.send(JSON.stringify({ type: "answer", id: "x".repeat(65), step: "plan:pam-1:2", choice: "done" }));
-    ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", step: "plan:pam-1:2", choice: 1 }));
-    ws.send(JSON.stringify({ type: "brain_reply", id: "plan:pam-1", choice: "done" }));
-    ws.send(JSON.stringify({ type: "answer", id: "plan:pam-1", step: "plan:pam-1:3", choice: "done" }));
+    ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: "done" }));
+    ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", choice: "done" }));
+    ws.send(JSON.stringify({ type: "answer", id: "x".repeat(65), step: "plan:fsm-1:2", choice: "done" }));
+    ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: 1 }));
+    ws.send(JSON.stringify({ type: "brain_reply", id: "plan:fsm-1", choice: "done" }));
+    ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:3", choice: "done" }));
     for (const end = Date.now() + 2000; picked.length < 2 && Date.now() < end; ) await new Promise((r) => setTimeout(r, 20));
-    expect(picked).toEqual([["plan:pam-1", "plan:pam-1:2", "done"], ["plan:pam-1", "plan:pam-1:3", "done"]]);
+    expect(picked).toEqual([["plan:fsm-1", "plan:fsm-1:2", "done"], ["plan:fsm-1", "plan:fsm-1:3", "done"]]);
   });
 
   it("say는 에이전트 답과 승인 대기를 reply로 돌려주고, confirm·cancel은 그대로 넘긴다", async () => {
@@ -717,7 +717,7 @@ describe("폰 대화·승인·초점", () => {
     const { phone, phoneBase } = await talkSetup();
     const first = await connect(phoneBase, 2);
     expect(first.box).toEqual([expect.objectContaining({ type: "status" }), { type: "command_clear" }]);
-    const cmd: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", vision: "식탁까지 2.4m", choices: [{ id: "done", label: "완료" }], target: null, speak: true };
+    const cmd: PlannedCommand = { type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요", vision: "식탁까지 2.4m", choices: [{ id: "done", label: "완료" }], target: null, speak: true };
     let got = next(first.ws, (m) => m.type === "command");
     phone.command(cmd);
     expect(await got).toEqual(cmd);
@@ -728,11 +728,11 @@ describe("폰 대화·승인·초점", () => {
     expect(later.box).toEqual([expect.objectContaining({ type: "status" }), { ...cmd, vision: "식탁까지 1.8m", speak: false }]);
     // 다른 명령을 지우는 말은 지금 명령을 그대로 둔다
     got = next(first.ws, (m) => m.type === "command_clear");
-    phone.command({ type: "command_clear", id: "plan:pam-0" });
-    expect(await got).toEqual({ type: "command_clear", id: "plan:pam-0" });
-    expect((await connect(phoneBase, 2)).box[1]).toMatchObject({ type: "command", id: "plan:pam-1" });
-    got = next(first.ws, (m) => m.type === "command_clear" && m.id === "plan:pam-1");
-    phone.command({ type: "command_clear", id: "plan:pam-1" });
+    phone.command({ type: "command_clear", id: "plan:fsm-0" });
+    expect(await got).toEqual({ type: "command_clear", id: "plan:fsm-0" });
+    expect((await connect(phoneBase, 2)).box[1]).toMatchObject({ type: "command", id: "plan:fsm-1" });
+    got = next(first.ws, (m) => m.type === "command_clear" && m.id === "plan:fsm-1");
+    phone.command({ type: "command_clear", id: "plan:fsm-1" });
     await got;
     expect((await connect(phoneBase, 2)).box[1]).toEqual({ type: "command_clear" });
   });
@@ -741,7 +741,7 @@ describe("폰 대화·승인·초점", () => {
     const { phone, phoneBase } = await talkSetup();
     const first = await connect(phoneBase, 2);
     const cmd: PlannedCommand = {
-      type: "command", id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }],
+      type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }],
       target: { id: "cup_1", label: "컵", position: [1, 0.9, 3.7] }, speak: true,
     };
     let got = next(first.ws, (m) => m.type === "command");
@@ -774,9 +774,9 @@ describe("폰 대화·승인·초점", () => {
   it("소리 등급(grade): 실행 추적이 붙인 등급을 그대로 보내고, 없는 명령에는 칸을 만들지 않는다", async () => {
     const { phone, phoneBase } = await talkSetup();
     const first = await connect(phoneBase, 2);
-    const base: PlannedCommand = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 이동해 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
+    const base: PlannedCommand = { type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
     const cases: PlannedCommand[] = [
-      { ...base, step: "plan:pam-1:7:hand", text: "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" },
+      { ...base, step: "plan:fsm-1:7:hand", text: "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" },
       base,
     ];
     for (const cmd of cases) {

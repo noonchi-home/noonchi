@@ -57,7 +57,7 @@ export interface ObserveConfig {
   keyword?: boolean;
 }
 
-/** VLM 창 기본 크기: PAM 원래 입력처럼 2초 간격 5장. */
+/** VLM 창 기본 크기: 원 논문 입력처럼 2초 간격 5장. */
 export const VLM_WINDOW_DEFAULT = 5;
 const VLM_WINDOW_MAX = 10;
 

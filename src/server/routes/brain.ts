@@ -50,17 +50,6 @@ export function brainRoutes({ route, opts, hub }: RouteKit): void {
     if (!isDay(day!)) throw new HttpError(400, `없는 날짜입니다: ${day}`);
     return { ok: true, ...daySummary(db, day!) };
   });
-  // 반성 바로 하기: day(기본 오늘). 그날 기록이 없거나 이미 반성 중이면 409, PAM 실패는 502
-  route("POST", /^\/api\/reflection\/run$/, async (req) => {
-    const db = requireHistory();
-    if (!opts.reflect) throw new HttpError(404, "반성을 쓸 수 없습니다.");
-    const body = await readJson(req);
-    const day = body.day ?? db.dayOf(Date.now());
-    if (typeof day !== "string" || !isDay(day)) throw new HttpError(400, "day는 YYYY-MM-DD 날짜여야 합니다.");
-    const r = await opts.reflect(day);
-    if (!r.ok) throw new HttpError(r.empty ? 409 : 502, r.error);
-    return { ok: true, day, version: r.version, appliesDay: r.appliesDay };
-  });
   // 반성 하나(읽기만): 밤 반성 화면이 단계마다 쓴다. 모델이 쓴 글은 싣지 않는다
   route("GET", /^\/api\/reflection\/(\d{4}-\d{2}-\d{2})$/, async (_req, _url, [day]) => {
     const db = requireHistory();
@@ -71,13 +60,6 @@ export function brainRoutes({ route, opts, hub }: RouteKit): void {
   route("GET", /^\/api\/day$/, async () => {
     if (!opts.day) throw new HttpError(404, "기록 DB가 없습니다.");
     return { ok: true, ...opts.day() };
-  });
-  // 하루 마치기: day는 화면이 본 오늘. 막히면 404·409, 반성 실패는 502(넘기지 않는다)
-  route("POST", /^\/api\/day\/finish$/, async (req) => {
-    if (!opts.finishDay) throw new HttpError(404, DAY_TEXT.off);
-    const body = await readJson(req);
-    if (typeof body.day !== "string" || !isDay(body.day)) throw new HttpError(400, "day는 YYYY-MM-DD 날짜여야 합니다.");
-    return await opts.finishDay(body.day);
   });
   // 그날 기억 고정 상태(읽기만, 고정하지 않는다): 그날 판단이 고정한 판본, 지금 판단이 부르면 쓸 판본(고정 판본, 없으면 그날 쓸 수 있는 가장 새 판본)과 그 기억 JSON, 가장 새 판본
   route("GET", /^\/api\/memory\/day\/(\d{4}-\d{2}-\d{2})$/, async (_req, _url, [day]) => {

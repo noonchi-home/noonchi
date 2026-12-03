@@ -34,7 +34,7 @@ const cup: WorldObject = {
 };
 const world: WorldView = { at_ms: 0, objects: [cup], person: PERSON, fixtures: [], devices: [], eye: null, frame_ms: 9_000, vlm_missing: 0, yolo_missing: 0 };
 const decision: DecisionRecord = {
-  id: "pam-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "관찰", reasoning: "이유", task_index: 0 }, action: "컵 치우기", memoryVersion: 1,
+  id: "fsm-1", seq: 1, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "관찰", reasoning: "이유", task_index: 0 }, action: "컵 치우기", memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 };
 

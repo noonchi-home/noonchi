@@ -1,7 +1,7 @@
 // 대시보드 가짜 단계 자료(ui/src/dashboard/fake-run.json)를 만든다. 실행: npx tsx scripts/twin3d/fake-run.ts
 // 한양목련 실제 장면·평면도(loadScene·floorPlanFrom)로 컵 치우기 계획(에이전트 컵 계획이 맞춰야 할 모양 tests/helpers/cup-plan.ts, 로봇 [10.6, 8.6])을 짜고, 다섯 순간(0 지켜보기, 1~4 계획 단계)마다
 // 서버가 대시보드 /events로 보내는 메시지 묶음(plan·eye·brain decision·생각 메시지 thought·brain observe·seen·say·world·습관 FSM 그림 habit·목표 goal)을 적는다.
-// 지켜보기(0)는 사람이 식탁에서 컵으로 마시는 중이고 목표 「컵을 두고 자리를 뜨면 컵 치우기」가 서 있다(목표 줄이 메시지 상자에 있다). 계획 순간(1~4)은 사람이 떠난 뒤다(사람 안 보임, 목표 씀). 생각 메시지는 계획 순간의 컵 치우기 판단 규칙 줄(src/brain/thought.ts decisionLines, 지켜보기 판단은 줄 없음)이다. 판단(decision)은 생각 한 문장(reasoning)과 PAM 답의 사람 상태·화살표(fsm, src/brain/decision.ts fsmStep: 지켜보기는 마시는 중 화살표 없음, 계획 순간은 배운 뒤 기억의 떠남 화살표)를 싣는다. 말은 sayLine에 그 단계 명령을 넣은 글이고, 계획 순간에는 그 앞 계획 순간의 말이 차례로 쌓여 있다.
+// 지켜보기(0)는 사람이 식탁에서 컵으로 마시는 중이고 목표 「컵을 두고 자리를 뜨면 컵 치우기」가 서 있다(목표 줄이 메시지 상자에 있다). 계획 순간(1~4)은 사람이 떠난 뒤다(사람 안 보임, 목표 씀). 생각 메시지는 계획 순간의 컵 치우기 판단 규칙 줄(src/brain/thought.ts decisionLines, 지켜보기 판단은 줄 없음)이다. 판단(decision)은 생각 한 문장(reasoning)과 판단 답의 사람 상태·화살표(fsm, src/brain/decision.ts fsmStep: 지켜보기는 마시는 중 화살표 없음, 계획 순간은 배운 뒤 기억의 떠남 화살표)를 싣는다. 말은 sayLine에 그 단계 명령을 넣은 글이고, 계획 순간에는 그 앞 계획 순간의 말이 차례로 쌓여 있다.
 // 대시보드 폰 칸 그림은 시안 가로 그림(1280×720)에서 405×228을 잘라 낸 눈 그림(ui/public/debug-eye/)이고, 컵 모양(seen 마스크)은 시안 가로 그림 상자를 잘라 낸 자리만큼 옮긴 상자 안에 컵꼴로 채운 것이다.
 // 시각을 고정해서 다시 만들어도 같은 파일이 나온다.
 import { writeFileSync } from "node:fs";
@@ -120,7 +120,7 @@ function build(): { moments: Moment[] } {
   const way = walkWay(scene, (type) => catalog.get(type)?.footprint);
   const base = floorPlanFrom(scene);
   const fp = { ...base, robot: { ...base.robot, position: START, room: roomAt(base, START) } };
-  const decisionId = "pam-1";
+  const decisionId = "fsm-1";
   const plan = cupPlan(fp, planIdOf(decisionId), iso(T0 + STEP_MS), null, way);
   if (!plan || plan.steps.length !== 4 || plan.legs.length !== 2) throw new Error("컵 치우기 계획이 네 단계·두 이동 구간이 아니에요");
   const table = [...fp.objects.values()].find((o) => o.type === "dining_table")!;
@@ -173,7 +173,7 @@ function build(): { moments: Moment[] } {
     const pose = poses[n]!;
     const eyeEvent: EyeEvent = { position: pose.at, height_m: EYE_HEIGHT_M, yaw_deg: pose.yaw, pitch_deg: -10, tracking: "ok", at: iso(now) };
     const decision: Extract<BrainLog, { type: "decision" }> = {
-      type: "decision", at_ms: n === 0 ? T0 : T0 + STEP_MS, id: n === 0 ? "pam-0" : decisionId, seq: n === 0 ? 1 : 2,
+      type: "decision", at_ms: n === 0 ? T0 : T0 + STEP_MS, id: n === 0 ? "fsm-0" : decisionId, seq: n === 0 ? 1 : 2,
       text_sent: "컵 1개가 식탁 위에 있어요. 사람이 안 보여요.", status: "valid",
       prediction: { observation: OBSERVATION, reasoning: n === 0 ? "자리를 비운 지 얼마 안 됐어요." : "사람이 자리를 비운 뒤에도 컵이 식탁에 남아 있어요.", task_index: n === 0 ? -1 : 0 },
       // 지켜보기는 마시는 중 화살표 없음, 계획 순간은 배운 뒤 기억의 마시는 중 → 떠남(컵 치우기, learned)

@@ -1,5 +1,5 @@
 // 계획 모드 입력: 고정 시스템 프롬프트(바뀌는 값 없음, 프롬프트 캐시가 깨지지 않게)와 계획마다 쓰는 사용자 말 한 개.
-// 사용자 말에는 PAM 행동·판단, World State(실행 추적이 이미 치운 물건 표시 포함), 평면도, 가전, 손(폰) 자리, 승인 규칙, 조건 낱말 키를 글로 넣는다.
+// 사용자 말에는 FSM 판단이 고른 행동·판단, World State(실행 추적이 이미 치운 물건 표시 포함), 평면도, 가전, 손(폰) 자리, 승인 규칙, 조건 낱말 키를 글로 넣는다.
 import type { Placed } from "../act/tasks.js";
 import type { WorldView } from "../contract/world.js";
 import { CONDITION_KINDS } from "../world/index.js";
@@ -9,7 +9,7 @@ import { saidIn } from "../world/labels.js";
 import { RISKY_LIST } from "./policy.js";
 import { KIND_LABELS } from "../devices/index.js";
 
-export const PLANNER_PROMPT = `너는 이 집 스마트홈 에이전트의 계획 모드다. PAM이 고른 할 일 하나를 지금 집 상태에서 실제로 할 수 있는 단계 계획으로 바꾼다.
+export const PLANNER_PROMPT = `너는 이 집 스마트홈 에이전트의 계획 모드다. FSM 판단이 고른 할 일 하나를 지금 집 상태에서 실제로 할 수 있는 단계 계획으로 바꾼다.
 
 손
 - 로봇이 없다. 사람이 든 실제 폰이 손이다. 사람이 할 일은 go·pick·place·do 단계로 만든다.
@@ -26,7 +26,7 @@ export const PLANNER_PROMPT = `너는 이 집 스마트홈 에이전트의 계�
 - do: 그 자리에서 사람이 하는 일(따르기·물 받기·넣기·젓기). target은 그 일을 받는 World State 물건 id(없으면 평면도 id). 비전으로 볼 수 있으면 until을 쓴다(컵에 따르기: {"object": id, "follow": true, "facts": {"contents": "has_contents"}}). 못 보면 until 없이 두면 사람이 「완료」로 넘긴다.
 - 안 보이는 물건 집기(냉장고 안 병): pick target은 그 자리(평면도 id), until은 그 종류 물건이 손에 있음({"object": 종류, "facts": {"place": "in_hand"}}). {"person_holding": 종류}는 든 것을 모를 때도 참이라 다른 물건을 들어도 넘어가니 쓰지 않는다. World State에 없는 물건(아직 안 보인 컵 등)을 다루는 다른 단계(따르기·들기·놓기)도 같다: target은 그 물건이 있거나 놓일 자리(평면도 id), pick·place에는 item(물건 이름)을 꼭 쓰고, until에는 종류 이름을 follow 없이 쓴다.
 - device: 가전 조작. tool은 기기를 바꾸는 도구 이름(turn_on·turn_off·set_level·set_climate·set_covering·lock·unlock·start·stop·set_valve), target은 가전 id, args는 그 도구의 나머지 인자(device_id 없이). 실행할 때 승인 규칙을 거친다. until은 그 가전 상태(예: {"device": id, "state": "on"}).
-- wait: 행동 중에 기다리기(예: 세탁이 멈추기). notice는 기다리는 까닭 열쇠(물 끓기·익기·다 되기·세탁)이고 화면 이름이 된다. until은 World State 조건(예: {"device": 세탁기 id, "state": "stopped"}, 이미 멈췄으면 바로 넘어간다) 또는 {"elapsed_s": 초}. 폰에는 아무것도 보내지 않는다. 행동을 시작하기 전 기다림은 PAM이 맡으니 넣지 않는다.
+- wait: 행동 중에 기다리기(예: 세탁이 멈추기). notice는 기다리는 까닭 열쇠(물 끓기·익기·다 되기·세탁)이고 화면 이름이 된다. until은 World State 조건(예: {"device": 세탁기 id, "state": "stopped"}, 이미 멈췄으면 바로 넘어간다) 또는 {"elapsed_s": 초}. 폰에는 아무것도 보내지 않는다. 행동을 시작하기 전 기다림은 FSM 판단이 맡으니 넣지 않는다.
 - ask: 사람에게 묻기. question은 「?」로 끝나는 짧은 질문이다(「주세요」 없이). choices는 답 묶음 이름(clear_keep 치워 주세요·그대로 둬요, yes_no 네·아니요, help 물 한 잔·괜찮아요)이다. 답으로 갈라지지 않게 마지막 단계에만 둔다.
 - say: 폰으로 알릴 한 줄. notice를 열쇠(물 끓기·익기·다 되기·세탁·끝)에서 고르면 서버가 글을 만든다. 끝은 item(물건 이름)을 넣으면 「그 물건이 다 됐어요」가 된다.
 
@@ -125,7 +125,7 @@ export function planInput(ctx: PlanContext): string {
     `[할 일] ${task.name}: ${task.description}`,
     `- 쓸 수 있는 단계: ${allow}`,
     `- 단계 한도: ${Math.min(task.maxSteps ?? PLAN_LIMITS.maxSteps, PLAN_LIMITS.hardMaxSteps)}개`,
-    `[PAM 판단] 관찰: ${d.prediction?.observation ?? "없음"} / 이유: ${d.prediction?.reasoning ?? "없음"}`,
+    `[FSM 판단] 관찰: ${d.prediction?.observation ?? "없음"} / 이유: ${d.prediction?.reasoning ?? "없음"}`,
     ...(remote ? [`[들은 말] ${saidIn(d.textSent).join(" / ") || "없음"}`] : []),
     ...(d.assistanceRevision ? [`[같은 전달 목표의 새 목적지] 확인된 사용자 방은 ${d.assistanceRevision.room}입니다. 마지막 놓기와 그 이동은 이 방의 면을 고르세요. 지정된 물건은 ${d.assistanceRevision.objectId ?? "아직 없음"}입니다. 전체 형태로 제출하되 끝낸 앞 ${d.assistanceRevision.completed}단계는 바꾸지 마세요. 실행기는 그 단계들을 다시 보내지 않습니다.`] : []),
     ...(ctx.ahead

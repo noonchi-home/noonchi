@@ -14,7 +14,7 @@ describe("goalAhead (사람 상태 FSM)", () => {
       .toMatchObject({ state: "away", index: away.next.length - 1, action: "컵 치우기", check: true, use: "drinking" });
     expect(goalAhead({ memory: CUP_FSM_MEMORY, kind: "fsm", state: "drinking", tasks, cls: "cup" })).toBeNull();
   });
-  it("keeps the surviving transition's original PAM index when policy excludes the first", () => {
+  it("keeps the surviving transition's original judgment index when policy excludes the first", () => {
     const action = "컵 치우기";
     const memory = {
       initial_state: "drinking",

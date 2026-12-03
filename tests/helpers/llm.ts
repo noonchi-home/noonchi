@@ -1,6 +1,6 @@
 // 에이전트 시험의 LLM 자리: 가짜 OpenAI 호환 서버(scripts/fake-openai.ts)를 에이전트 주소(OPENAI_BASE_URL)에 붙인다.
 // 공급자는 서버와 같은 createProvider(OpenAI Responses API)다. 사용자 말마다 정한 차례(도구 호출 → 글)를 내고, 정하지 않은 말에는 「가짜 답」.
-// 계획 모드 요청(PAM 행동 → 계획)에는 tests/helpers/planner.ts 대본(기본: 지금 서버와 같은 컵 치우기·물어보기)을 낸다.
+// 계획 모드 요청(판단 행동 → 계획)에는 tests/helpers/planner.ts 대본(기본: 지금 서버와 같은 컵 치우기·물어보기)을 낸다.
 import { startFakeOpenAI, type FakeResponse } from "../../scripts/fake-openai.js";
 import type { LlmProvider } from "../../src/agent/agent.js";
 import { createProvider } from "../../src/agent/providers/index.js";

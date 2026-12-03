@@ -116,7 +116,7 @@ const sync = (over: Record<string, unknown> = {}) => ({ state: "none", source: n
 /** 보통 상태: 시작 위치에서 이미 시작했다(시작 위치 맞추기가 저절로 열리지 않는다). */
 const status = (over: Record<string, unknown> = {}) => ({ type: "status", aligned: false, sync: sync({ state: "estimated", source: "start", started: true }), ...over });
 const done = [{ id: "done", label: "완료" }];
-const command = (over: Record<string, unknown> = {}) => ({ type: "command", id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: done, target: null, speak: true, ...over });
+const command = (over: Record<string, unknown> = {}) => ({ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: done, target: null, speak: true, ...over });
 const CUP = { id: "cup_1", label: "컵", ar: [0, 0, -0.5] };
 
 describe("연결·지원", () => {
@@ -278,12 +278,12 @@ describe("늘 듣기", () => {
     const { c, ws, dones, startAr } = make();
     await startAr();
     ws.push(command());
-    ws.push(command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요" }));
+    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요" }));
     dones[0]!();
     expect(c.view().listening).toBe("paused");
     dones[1]!();
     expect(c.view().listening).toBe("on");
-    ws.push(command({ step: "plan:pam-1:4", text: "컵을 싱크대에 넣어 주세요" }));
+    ws.push(command({ step: "plan:fsm-1:4", text: "컵을 싱크대에 넣어 주세요" }));
     expect(c.view().listening).toBe("paused");
     vi.advanceTimersByTime(2000 + "컵을 싱크대에 넣어 주세요".length * 300);
     expect(c.view().listening).toBe("on");
@@ -319,11 +319,11 @@ describe("말의 at: 말할 때 떠 있던 명령과 승인 대기", () => {
     await startAr();
     ws.push(command({ speak: false }));
     rec().speechStart();
-    ws.push(command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요", speak: false }));
+    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요", speak: false }));
     rec().hear("완료");
-    expect(sent().filter((m) => m.type === "say")).toEqual([{ type: "say", text: "완료", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } }]);
+    expect(sent().filter((m) => m.type === "say")).toEqual([{ type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } }]);
     rec().hear("다 했어");
-    expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "다 했어", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:3", pending: [] } });
+    expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:3", pending: [] } });
     ws.push({ type: "command_clear" });
     rec().hear("불 꺼 줘");
     expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "불 꺼 줘", at: { kind: "none", pending: [] } });
@@ -375,7 +375,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     again.push(command(speech(3)));
     again.push(command(speech(3)));
     dones[1]!();
-    again.push(command({ ...speech(4), step: "plan:pam-1:3", text: "싱크대로 가 주세요" }));
+    again.push(command({ ...speech(4), step: "plan:fsm-1:3", text: "싱크대로 가 주세요" }));
     expect(spoken).toEqual(["컵을 들어 주세요", "컵을 들어 주세요", "싱크대로 가 주세요"]);
   });
 
@@ -403,16 +403,16 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     const { c, ws, spoken, dones, startAr } = make({ hush });
     await startAr();
     ws.push(command());
-    ws.push(command({step: "plan:pam-1:3", text: "싱크대로 가 주세요"}));
+    ws.push(command({step: "plan:fsm-1:3", text: "싱크대로 가 주세요"}));
     expect(spoken).toEqual(["컵을 들어 주세요", "싱크대로 가 주세요"]);
     expect(hush).toHaveBeenCalledTimes(1);
     dones[0]!();
     expect(c.view().listening).toBe("paused");
-    ws.push({type:"command_clear", id:"plan:pam-1"});
+    ws.push({type:"command_clear", id:"plan:fsm-1"});
     expect(hush).toHaveBeenCalledTimes(2);
     expect(c.view().listening).toBe("on");
     dones[1]!();
-    ws.push(command({step: "plan:pam-1:4", text: "컵을 놓아 주세요"}));
+    ws.push(command({step: "plan:fsm-1:4", text: "컵을 놓아 주세요"}));
     c.stopAr();
     expect(hush).toHaveBeenCalledTimes(3);
     expect(c.view().listening).toBe("off");
@@ -433,7 +433,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     old.hear("승인");
     rec().hear("다 했어");
     expect(sent().filter(m => m.type === "say")).toEqual([
-      { type: "say", text: "다 했어", at: { kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] } },
+      { type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } },
     ]);
   });
 
@@ -468,7 +468,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     dones[2]!();
     dones[3]!();
     expect(spoken).toEqual([ASK, NEED, DOOR_ASK, WARN, DOOR_ASK]);
-    ws.push(command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요" }));
+    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요" }));
     dones[4]!();
     expect(spoken).toHaveLength(5);
     c.actions.confirm("t1", "approve");
@@ -510,8 +510,8 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     ws.push(command());
     dones[0]!();
     ws.push({ type: "reply", text: WARN });
-    ws.push(command({ step: "plan:pam-1:3", text: "싱크대로 가 주세요" }));
-    ws.push(command({ step: "plan:pam-1:4", text: "컵을 싱크대에 넣어 주세요" }));
+    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요" }));
+    ws.push(command({ step: "plan:fsm-1:4", text: "컵을 싱크대에 넣어 주세요" }));
     expect(spoken).toEqual(["컵을 들어 주세요", WARN]);
     dones[1]!();
     expect(spoken).toEqual(["컵을 들어 주세요", WARN, "컵을 싱크대에 넣어 주세요"]);
@@ -523,12 +523,12 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     const { ws, spoken, dones } = make();
     ws.push({ type: "reply", text: WARN });
     ws.push(command({ text: "인덕션이 보이게 폰을 가까이 대 주세요", choices: [] }));
-    ws.push({ type: "command_clear", id: "plan:pam-1" });
+    ws.push({ type: "command_clear", id: "plan:fsm-1" });
     dones[0]!();
     expect(spoken).toEqual([WARN]);
-    ws.push(command({ step: "plan:pam-1:5" }));
+    ws.push(command({ step: "plan:fsm-1:5" }));
     ws.push({ type: "reply", text: WARN });
-    ws.push(command({ step: "plan:pam-1:6", text: "다른 단계", speak: false }));
+    ws.push(command({ step: "plan:fsm-1:6", text: "다른 단계", speak: false }));
     ws.push({ type: "command_clear" });
     dones[1]!();
     expect(spoken).toEqual([WARN, "컵을 들어 주세요", WARN]);
@@ -623,22 +623,22 @@ describe("명령·질문·승인", () => {
   it("명령: 지금 명령으로 두고, 답은 받은 id·step 그대로. 연결이 끊기면 잠깐 알릴 말", () => {
     const { c, ws, sent } = make();
     ws.push(command());
-    expect(c.view().command).toEqual({ id: "plan:pam-1", step: "plan:pam-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: done, target: null });
-    c.actions.answer("plan:pam-1", "plan:pam-1:2", "done");
-    expect(sent()).toEqual([{ type: "answer", id: "plan:pam-1", step: "plan:pam-1:2", choice: "done" }]);
+    expect(c.view().command).toEqual({ id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: done, target: null });
+    c.actions.answer("plan:fsm-1", "plan:fsm-1:2", "done");
+    expect(sent()).toEqual([{ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: "done" }]);
     ws.readyState = 3;
-    c.actions.answer("plan:pam-1", "plan:pam-1:2", "done");
+    c.actions.answer("plan:fsm-1", "plan:fsm-1:2", "done");
     expect(c.view().note).toBe("서버와 연결이 끊겨 답을 보내지 못했어요");
   });
 
   it("지우기는 그 명령일 때만, id가 없으면 무엇이든", () => {
     const { c, ws } = make();
     ws.push(command());
-    ws.push({ type: "command_clear", id: "plan:pam-0" });
+    ws.push({ type: "command_clear", id: "plan:fsm-0" });
     expect(c.view().command).not.toBeNull();
-    ws.push({ type: "command_clear", id: "plan:pam-1" });
+    ws.push({ type: "command_clear", id: "plan:fsm-1" });
     expect(c.view().command).toBeNull();
-    ws.push(command({ id: "plan:pam-2" }));
+    ws.push(command({ id: "plan:fsm-2" }));
     ws.push({ type: "command_clear" });
     expect(c.view().command).toBeNull();
   });
@@ -718,7 +718,7 @@ describe("AR 화면 그림", () => {
     session.step(400, frame());
     expect(marks.at(-1)).toEqual([]);
     ws.push(command({ speak: false, target: CUP }));
-    ws.push({ type: "command_clear", id: "plan:pam-1" });
+    ws.push({ type: "command_clear", id: "plan:fsm-1" });
     ws.push({ type: "focus", targets: [{ id: "tv", label: "TV", ar: [0.2, 0, -0.5] }], ttl_ms: 8000 });
     session.step(500, frame());
     expect(marks.at(-1)).toEqual([]);

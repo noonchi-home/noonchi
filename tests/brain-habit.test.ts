@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { habitView } from "../src/brain/habit.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
-import { publishHabit } from "../src/server/home/act.js";
+
 import type { HabitFsm } from "../src/contract/habit.js";
 import { FSM_STATE_TEXT, NEXT_ON, RULE_IF } from "../src/world/labels.js";
 
@@ -50,16 +50,3 @@ describe("습관 FSM 그림 자료(habitView)", () => {
   });
 });
 
-describe("습관 FSM 그림 보내기(publishHabit)", () => {
-  it("판본이 바뀔 때만 대시보드로 {type:\"habit\"}을 보내고 마지막 것을 둔다(같은 판본은 다시 보내지 않는다)", () => {
-    const sent: unknown[] = [];
-    const core = { app: { broadcast: (m: unknown) => sent.push(m) }, habit: null as HabitFsm | null };
-    const a = habitView(CUP_FSM_MEMORY, 1);
-    publishHabit(core, a);
-    publishHabit(core, habitView(CUP_FSM_MEMORY, 1));
-    const b = habitView(CUP_FSM_MEMORY, 2);
-    publishHabit(core, b);
-    expect(sent).toEqual([{ type: "habit", habit: a }, { type: "habit", habit: b }]);
-    expect(core.habit).toEqual(b);
-  });
-});

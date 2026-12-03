@@ -15,18 +15,18 @@ const withoutMigration = (text: string): string => text.replace(/\r/g, "")
 const DIRS = ["src", "scripts", "tests", "ui/src", "ui/tests", "web", "deploy"];
 const FILES = [
   "package.json", "ui/package.json", "vitest.config.ts", "ui/vite.config.ts", "tsconfig.json",
-  ".env.example", "README.md", "docs/reference.md", "docs/deploy.md", "docs/pam-interface.md", "docs/plan.md", "docs/plan-contract.md",
+  ".env.example", "README.md", "docs/reference.md", "docs/deploy.md", "docs/plan.md", "docs/plan-contract.md",
 ];
 const SKIP = new Set(["node_modules", ".venv", "dist", "__pycache__", ".pytest_cache"]);
 const TEXT = /\.(ts|tsx|mts|mjs|js|cjs|json|py|toml|ya?ml|md|txt|html|css|sh|ps1|cmd)$|(^|[\\/])(Dockerfile|\.env\.example)$|\.dockerignore$/;
 
 export const RULES = [
-  { re: /(?:\.\.[\\/])+ai(?=[\\/"'`\s)]|$)/, use: "src/brain/pam/" },
+  { re: /(?:\.\.[\\/])+ai(?=[\\/"'`\s)]|$)/, use: "src/brain/llm/" },
   { re: /(?:\.\.[\\/])+twin-studio[\w-]*/, use: "twin/ (TWIN_STUDIO_DIR 기본값)" },
   { re: /noonchi[-_]server/, use: "src/ (TypeScript로 옮긴 모듈)" },
   { re: /소웨공[\\/]/, use: "이 저장소 안의 폴더" },
   // join(ROOT, "..", "ai")처럼 경로 조각으로 쓴 옆 저장소
-  { re: /["'`]\.\.["'`]\s*,\s*(?:["'`]\.\.["'`]\s*,\s*)*["'`](?:ai|twin-studio[\w-]*)["'`]/, use: "src/brain/pam/·twin/" },
+  { re: /["'`]\.\.["'`]\s*,\s*(?:["'`]\.\.["'`]\s*,\s*)*["'`](?:ai|twin-studio[\w-]*)["'`]/, use: "src/brain/llm/·twin/" },
 ];
 
 /** 줄 맨 앞 compose build·context 값. */
@@ -83,21 +83,18 @@ describe("한 저장소", () => {
     expect(scan(files())).toEqual([]);
   });
 
-  it("코드·설정에 옛 PAM 서비스 자리(services/pam·PAM_URL·PAM_HOST_PORT·PAM 이미지)가 없다", () => {
-    const old = /services\/pam|\bPAM_URL\b|\bPAM_HOST_PORT\b|\bCHECK_PAM_PORT\b|noonchi-pam/;
+  it("코드·설정에 옛 판단 서비스 환경 변수(PAM_URL·PAM_HOST_PORT·CHECK_PAM_PORT)가 없다", () => {
+    const old = /\bPAM_URL\b|\bPAM_HOST_PORT\b|\bCHECK_PAM_PORT\b/;
     const hits = files().filter((f) => !f.endsWith(".md") && !f.endsWith("deploy-files.test.ts"))
       .filter((f) => old.test(withoutMigration(readFileSync(f, "utf8")))).map((f) => relative(ROOT, f)).sort();
     expect(hits).toEqual([]);
   });
 
-  it("문서에 옛 PAM 서비스 자리·예전 추론 모드·OpenRouter 길이 없고, src/brain/pam에 안내가 있다", () => {
-    for (const f of ["docs/reference.md", "docs/deploy.md", "docs/pam-interface.md", "README.md", "src/brain/pam/README.md"]) {
+  it("문서에 옛 판단 서비스 자리·예전 추론 모드·OpenRouter 길이 없다", () => {
+    for (const f of ["docs/reference.md", "docs/deploy.md", "README.md"]) {
       const text = withoutMigration(readFileSync(join(ROOT, f), "utf8"));
-      expect(text, f).not.toMatch(/services\/pam|\bPAM_URL\b|\bPAM_HOST_PORT\b|:8300|PAM_LLM_PROVIDER|OPENROUTER_API_KEY|qwen\/qwen3\.5-27b|INFERENCE_MODE=(mock|live)\b|`(mock|live)`\(/);
+      expect(text, f).not.toMatch(/\bPAM_URL\b|\bPAM_HOST_PORT\b|:8300|PAM_LLM_PROVIDER|OPENROUTER_API_KEY|qwen\/qwen3\.5-27b|INFERENCE_MODE=(mock|live)\b|`(mock|live)`\(/);
     }
-    const guide = readFileSync(join(ROOT, "src/brain/pam/README.md"), "utf8");
-    for (const s of ["prompts/paper", "source_map.json", "scenario.json", "prompt.ts", "answer.ts", "decide.ts", "decision.ts", "history/reflect.ts", "habits.ts",
-      "src/world/text.ts", "src/act/tasks.ts", "npm test", "pam-golden", "-u", "OpenRouter 길은 2026-11-17에 뺐"]) expect(guide, s).toContain(s);
   });
 
   it("옛 이름은 「main 합친 뒤 바꿀 것」 표 안에만 둘 수 있다: 표 밖의 옛 이름은 그대로 잡는다", () => {
@@ -108,11 +105,11 @@ describe("한 저장소", () => {
   });
 
   it("규칙이 옆 저장소 경로만 잡는다", () => {
-    for (const s of ["../ai/pam", "..\\twin-studio\\homes.json", "../twin-studio-3d", "noonchi-server", "C:/Users/x/Desktop/소웨공/ai",
-      'const AI = join(ROOT, "..", "ai", "pam");', 'TWIN_STUDIO_DIR: resolve(ROOT, "..", "twin-studio")', "join(here, '..', '..', 'twin-studio-3d')"]) {
+    for (const s of ["../ai/llm", "..\\twin-studio\\homes.json", "../twin-studio-3d", "noonchi-server", "C:/Users/x/Desktop/소웨공/ai",
+      'const AI = join(ROOT, "..", "ai", "llm");', 'TWIN_STUDIO_DIR: resolve(ROOT, "..", "twin-studio")', "join(here, '..', '..', 'twin-studio-3d')"]) {
       expect(RULES.some((r) => r.re.test(s)), s).toBe(true);
     }
-    for (const s of ["src/brain/pam/", "twin/homes.json", "my-ai", "twin-studio 저장소에서 빌드", 'join(ROOT, "..", "src")', 'join(ROOT, "ui")', "    build: ."]) {
+    for (const s of ["src/brain/llm/", "twin/homes.json", "my-ai", "twin-studio 저장소에서 빌드", 'join(ROOT, "..", "src")', 'join(ROOT, "ui")', "    build: ."]) {
       expect(RULES.some((r) => r.re.test(s)), s).toBe(false);
     }
   });

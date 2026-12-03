@@ -1,5 +1,5 @@
 // 합성 기록 넣기: 한 사람이 사는 집(기본 한양목련 180B)의 지난 며칠(기본 7일, 어제까지)을 기록 DB(RUNTIME_DIR/noonchi.db)에 넣는다.
-// 실시험 판단이 기댈 지난 기록(하루 요약·판단 기록·반성·기억 판본)을 만든다. PAM·OpenAI를 부르지 않는다.
+// 실시험 판단이 기댈 지난 기록(하루 요약·판단 기록·반성·기억 판본)을 만든다. 판단·OpenAI를 부르지 않는다.
 // 서버와 같은 길로 쓴다: 관찰(World State 글)·판단·계획(PlanHub, 에이전트가 낼 도구 호출 대본을 같은 계획 검사 PlanDraft에 넣음)·실행 추적(ExecutionTracker: 실제 폰 명령·승인)을 기록기(attachRecorder)가 적고,
 // 피드백·반성 줄은 서버와 같은 글로 HistoryDb.add, 판단 기억은 memoryForDay, 기억 판본은 saveMemory로 쓴다. 관찰 텍스트는 textFromWorld가 만든다.
 // 방·면·가전 이름은 집 자료(twin/)에서 가져온다. VLM 요약은 지금 VLM 답처럼 영어 한 문장이다.
@@ -19,9 +19,9 @@ import { PlanDraft, type PlanResult } from "../src/agent/planTools.js";
 import { ExecutionTracker } from "../src/act/track/tracker.js";
 import { memoryApprovals } from "../src/agent/approval.js";
 import { ANY_STATE, CUP_FSM_MEMORY, CUP_TASKS, fsmStep, isoWithOffset, validateMemory, type FsmMemory } from "../src/brain/decision.js";
-import { adoptedFsm, type CheckDay } from "../src/brain/pam/adopt.js";
+import { adoptedFsm, type CheckDay } from "../src/brain/history/adopt.js";
 import type { BrainLog, DecisionRecord } from "../src/contract/events.js";
-import type { CandidateFsm } from "../src/contract/pam.js";
+import type { CandidateFsm } from "../src/contract/fsm-memory.js";
 import type { PlanView, XZ } from "../src/contract/plan.js";
 import type { ControlMode } from "../src/contract/setup.js";
 import type { Facet, ObjClass, WorldChange, WorldChangeKind, WorldEye, WorldFact, WorldObject, WorldPerson, WorldView } from "../src/contract/world.js";
@@ -337,7 +337,7 @@ class Week {
     this.brain.emit({ type: "observe", at_ms: this.t, frame_id: `e${++this.frame}`, captured_at_ms: this.t - 1200, yolo: null, vlm: null, vlm_missing: reason });
   }
 
-  /** PAM 판단 하나: 지금 World State 관찰 텍스트 + 그날 기억 판본 + 행동 목록. 답(사람 상태 state·일어난 화살표 edge·observation·reasoning)은 시나리오가 정하고,
+  /** FSM 판단 하나: 지금 World State 관찰 텍스트 + 그날 기억 판본 + 행동 목록. 답(사람 상태 state·일어난 화살표 edge·observation·reasoning)은 시나리오가 정하고,
    *  행동은 그 화살표의 행동이어야 한다(그날 기억을 따른다). track false: 실행 추적에 넘기지 않는다(컵 대본이 아닌 판단, 그 결과는 부른 쪽이 기록한다). */
   decide(action: string | null, observation: string, reasoning: string, o: { state: string; edge?: { from: string; next: number }; track?: boolean }): string {
     this.wait(0.25);
@@ -352,7 +352,7 @@ class Week {
     const fsm = fsmStep(this.story, prediction);
     if (fsm.action !== action) throw new Error(`${this.stamp()}: 판단 ${action ?? "대기"}가 그날 기억의 화살표 행동(${fsm.action ?? "없음"})과 달라요`);
     const d: DecisionRecord = {
-      id: `pam-${seq}`, seq, atMs, textSent, finalTime: isoWithOffset(atMs, this.db.offsetMinutes), status: "valid", prediction, action,
+      id: `fsm-${seq}`, seq, atMs, textSent, finalTime: isoWithOffset(atMs, this.db.offsetMinutes), status: "valid", prediction, action,
       memoryVersion: mem.version, world: decisionWorld(view), fsm,
     };
     this.wait(1.9);
@@ -514,7 +514,7 @@ export function weekMarks(n: number, which: "clear" | "aircon" = "clear", days: 
   });
 }
 
-/** i번째 날(0부터) 밤 반성이 남기는 로봇 FSM. 상태는 seed 넷 그대로이고 배우는 화살표는 그 밤까지 낸 후보다(src/brain/pam/adopt.ts):
+/** i번째 날(0부터) 밤 반성이 남기는 로봇 FSM. 상태는 seed 넷 그대로이고 배우는 화살표는 그 밤까지 낸 후보다(src/brain/history/adopt.ts):
  *  컵 치우기는 둘째 밤(i = 1)에 내 3일째부터, 말없이 에어컨은 셋째 밤(i = 2)에 내 4일째부터.
  *  시간 습관(평일 7시 커피, 밤에는 묻지 않기)은 설명에만 적는다. */
 export function memoryAfter(i: number, h: { table: { label: string } }): FsmMemory {
@@ -658,7 +658,7 @@ export interface SeedResult {
   cleared: ReturnType<HistoryDb["removeSynthetic"]>;
 }
 
-/** 앞서 넣은 합성 기록을 지우고 새로 넣는다. PAM·OpenAI를 부르지 않는다. */
+/** 앞서 넣은 합성 기록을 지우고 새로 넣는다. 판단·OpenAI를 부르지 않는다. */
 export function seedHistory(db: HistoryDb, o: SeedOptions): SeedResult {
   const n = o.days ?? 7;
   if (!isDay(o.end)) throw new Error(`없는 날짜예요: ${o.end}`);

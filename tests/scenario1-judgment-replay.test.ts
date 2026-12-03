@@ -380,16 +380,16 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     // 촬영 순간 도착하는 답(lag 0)도 지연 조건을 건너뛴다
     await expect(replayScenario("lag_zero")).rejects.toThrow("lag");
   });
-  // 2026-11-25 예시 녹화 꼴: 컵을 내려놓고 앉아 쉬는 사람(VLM 「쉬거나 자는 중」)을 보고 PAM이 마시는 중을 떠나는 화살표(배운 「사용이 끝난 뒤 정리」의 자리에 없음으로)를 냈다.
+  // 2026-11-25 예시 녹화 꼴: 컵을 내려놓고 앉아 쉬는 사람(VLM 「쉬거나 자는 중」)을 보고 FSM 판단이 마시는 중을 떠나는 화살표(배운 「사용이 끝난 뒤 정리」의 자리에 없음으로)를 냈다.
   // 사람이 식탁에 있는 동안 계획·명령이 나가지 않고, 떠난 뒤에는 정상 판과 같이 확인한 뒤 치우는지 본다
   it("식탁에 앉아 있는 동안 온 떠남 판단은 떠난 뒤로 미루고, 떠나기 전에는 컵 명령을 내지 않는다", async () => {
-    const trace = await replayScenario("pam_seated");
+    const trace = await replayScenario("fsm_seated");
     // 사람이 식탁을 떠난 것을 아는 때: 기록에서 식탁을 떠난 첫 사진(away/table)의 VLM 답 도착(촬영 시각 + 지연)
-    const lines = variantLines("pam_seated");
+    const lines = variantLines("fsm_seated");
     const leave = lines.filter((l) => l.kind === "away" && l.value === "table").sort((a, b) => a.at - b.at)[0]!;
     const leftTable = leave.at + leave.lag!;
-    // 앉아 있는 동안 온 PAM 판단(이 변형의 「쉬는 중」 답)이 검사 범위 안에 든다
-    expect(lines.filter((l) => l.kind === "pam" && l.value === "~resting").map((l) => l.at < leftTable)).toEqual([true]);
+    // 앉아 있는 동안 온 FSM 판단(이 변형의 「쉬는 중」 답)이 검사 범위 안에 든다
+    expect(lines.filter((l) => l.kind === "fsm" && l.value === "~resting").map((l) => l.at < leftTable)).toEqual([true]);
     expect(trace.filter((e) => ["table_go", "pick", "find_cup", "unexpected"].includes(e.kind) && e.at < leftTable)).toEqual([]);
     // 떠난 뒤에는 정상 판과 같이 확인 → 식탁으로 → 치우기 끝
     const normal = await replayScenario("normal");

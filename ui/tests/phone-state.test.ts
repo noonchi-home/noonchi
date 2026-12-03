@@ -12,7 +12,7 @@ import {
 const start = { label: "거실·복도 테이블 앞", facing: "거실·복도 TV수납장" };
 const sync = (over: Partial<SyncView> = {}): SyncView => ({ state: "aligned", source: "walls", start, started: true, anchors: 0, wallPoints: 60, residualM: 0.06, ...over });
 const done = [{ id: STEP_DONE.id, label: STEP_DONE.label }];
-const cmd = (over: Partial<Command> = {}): Command => ({ id: "plan:pam-1", step: "plan:pam-1:2", text: STEP_COMMAND.pickCup, vision: "컵 · 식탁 위", choices: done, target: "cup_1", ...over });
+const cmd = (over: Partial<Command> = {}): Command => ({ id: "plan:fsm-1", step: "plan:fsm-1:2", text: STEP_COMMAND.pickCup, vision: "컵 · 식탁 위", choices: done, target: "cup_1", ...over });
 const ar = (over: Partial<PhoneView> = {}): PhoneView => ({ ...initialView(), ar: true, connected: true, listening: "on", aligned: true, sync: sync(), ...over });
 
 describe("관찰 학습 위 줄", () => {
@@ -86,12 +86,12 @@ describe("엄지 자리와 위 한 줄(handOf)", () => {
 describe("말의 at(heardAtOf): 화면에 실제로 보이는 것만", () => {
   const door = { token: "t-door", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: done };
   it("AR에서 승인 대기가 명령을 가리면 at은 그 대기 token 하나이고 명령은 싣지 않는다(뒤에 숨은 명령 승인으로 가지 않게)", () => {
-    const v = ar({ command: cmd({ step: "plan:pam-1:5:hand" }), pending: [door, { ...door, token: "t-2" }] });
+    const v = ar({ command: cmd({ step: "plan:fsm-1:5:hand" }), pending: [door, { ...door, token: "t-2" }] });
     expect(handOf(v).thumb).toMatchObject({ kind: "pending", item: { token: "t-door" } });
     expect(heardAtOf(v)).toEqual({ kind: "none", pending: ["t-door"] });
   });
   it("AR에서 명령이 보이면 그 명령만 싣는다. 시작 위치·물건 자리 맞추기가 엄지 자리를 차지하면 둘 다 싣지 않는다", () => {
-    expect(heardAtOf(ar({ command: cmd() }))).toEqual({ kind: "command", id: "plan:pam-1", step: "plan:pam-1:2", pending: [] });
+    expect(heardAtOf(ar({ command: cmd() }))).toEqual({ kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] });
     expect(heardAtOf(ar({ command: cmd(), setup: "place" }))).toEqual({ kind: "none", pending: [] });
   });
   it("처음 화면(AR 전)은 명령 줄이 없어 명령을 싣지 않고, 목록에 보인 승인 대기 token을 모두 싣는다", () => {

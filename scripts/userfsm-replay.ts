@@ -3,14 +3,14 @@
 //  - --lang: 낮·밤 지시문 말(기본 ko). 2026-12-02 사용자 결정으로 두 판을 같은 기록으로 견준다.
 //  - --lists: { states, cameraTriggers: [{name, rule}], applianceTriggers, actions }. 없으면 src/brain/keyword/lists.ts 값을 그대로 쓴다.
 //  - N일차.jsonl: 한 줄에 {"t":"2026-12-01T21:04:06+09:00","text":"판단 글"} 또는 {"t":"…","appliance":"tv on"}. scripts/keyword-video.ts가 쓰는 .keywords.jsonl이 이 모양이다.
-//  - LLM 주소·모델·키는 PAM과 같은 설정(PAM_* 환경변수, src/brain/pam/settings.ts)을 쓴다.
+//  - LLM 주소·모델·키는 판단과 같은 설정(PAM_* 환경변수, src/brain/llm/settings.ts)을 쓴다.
 // 날마다 결과폴더/dayN.json(판단·로봇 기록·밤에 만든 FSM)을 쓰고, 다음 날은 전날 FSM으로 돈다.
 import "dotenv/config";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACTIONS, APPLIANCE_TRIGGERS, CAMERA_TRIGGERS, SPEECH_TRIGGERS, STATES } from "../src/brain/keyword/lists.js";
-import { PamLlm } from "../src/brain/pam/llm.js";
-import { pamSettings } from "../src/brain/pam/settings.js";
+import { FsmLlm } from "../src/brain/llm/index.js";
+import { fsmLlmSettings } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { replayDay, type DayInput, type ReplayLists } from "../src/brain/userfsm/replay.js";
 
@@ -37,7 +37,7 @@ const readDay = (path: string): DayInput[] => readFileSync(path, "utf8").split(/
   throw new Error(`${path} ${i + 1}줄: text나 appliance가 있어야 한다`);
 });
 
-const llm = new PamLlm(pamSettings(process.env));
+const llm = new FsmLlm(fsmLlmSettings(process.env));
 mkdirSync(out, { recursive: true });
 let fsm: UserFsm = { states: [] };
 for (const [i, path] of args.entries()) {

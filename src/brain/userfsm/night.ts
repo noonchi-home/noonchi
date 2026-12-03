@@ -1,9 +1,9 @@
 // 5단계: 밤에 그날 낮 기록으로 LLM이 사용자 FSM을 만든다(첫날은 빈 FSM에서, 둘째 날부터는 전날 FSM을 고친다).
 // 규칙은 fsm.ts 한 곳(rulesPrompt로 지시문, checkFsm으로 확인). 밤 LLM은 온도 0으로 한 번 부르고 나온 판본을 그대로 쓴다(결정 4-4, 사용자 12-03).
 // 어긴 곳은 errors에 남긴다. 답이 FSM 모양이 아니거나 LLM이 실패하면 전날 FSM을 그대로 쓴다.
-// 지시문에는 행동 이름만 넣는다(행동 설명의 「언제 하는지」는 정답 힌트라 넣지 않는다). LLM은 정오 쪽 PamLlm을 빌려 쓴다(생각하기 켬, PAM 논문 반성과 같음).
-import type { PamLlm } from "../pam/llm.js";
-import type { Generation, PamMessage } from "../pam/prompt.js";
+// 지시문에는 행동 이름만 넣는다(행동 설명의 「언제 하는지」는 정답 힌트라 넣지 않는다). LLM은 정오 쪽 FsmLlm을 빌려 쓴다(생각하기 켬, 원 논문 반성과 같음).
+import type { FsmLlm } from "../llm/index.js";
+import type { Generation, LlmMessage } from "../llm/index.js";
 import { checkFsm, rulesPrompt, START_TIMER, STOP_TIMER, TIMEOUT, type Edge, type Lang, type Lists, type State, type UserFsm } from "./fsm.js";
 import { IDLE, NOTHING, type CameraResult, type Happened } from "./run.js";
 import { UNKNOWN_STATE } from "./pick.js";
@@ -74,7 +74,7 @@ export function happenedLines(happened: readonly Happened[], offsetMinutes = 540
   return happened.flatMap((h) => { const x = text(h); return x ? [`${clock(h.t)} | ${x}`] : []; });
 }
 
-// 밤 지시문은 PAM 논문 반성 지시문(src/brain/pam/prompts/paper/reflector_fsm_build.txt·reflector_fsm_update.txt)을 한국어로 옮겨 뼈대로 쓰고,
+// 밤 지시문은 원 논문 반성 지시문(reflector_fsm_build·reflector_fsm_update, 출처는 README 라이선스 절)을 한국어로 옮겨 뼈대로 쓰고,
 // 우리 FSM 모양(목록에서만 고르기, 「<활동> ongoing」·「<활동> done」, 화살표에 붙는 행동, 타이머 세 화살표)만 바꿔 끼웠다. 첫날은 만들기, 둘째 날부터는 고치기.
 const COMMON_HEAD = [
   "너는 한 사람의 하루 생활 기록을 보고, 집 안 로봇이 언제 어떻게 그 사람을 도와야 하는지를 적은 기억(사용자 FSM)을 만든다.",
@@ -160,7 +160,7 @@ const OUTPUT = [
 ];
 
 
-// 영어판(2026-12-02 사용자 결정: 한국어판과 같은 기록으로 견준다). PAM 논문 반성 지시문 원문 말투에 가깝게, 줄 수와 자리는 한국어판과 같다(slice로 자른다).
+// 영어판(2026-12-02 사용자 결정: 한국어판과 같은 기록으로 견준다). 원 논문 반성 지시문 원문 말투에 가깝게, 줄 수와 자리는 한국어판과 같다(slice로 자른다).
 const COMMON_HEAD_EN = [
   "You read one person's daily record and build the memory (the user FSM) that tells a household robot when and how to help that person.",
   "",
@@ -244,7 +244,7 @@ const OUTPUT_EN = [
   '{"states": [{"id": "<state>", "timerSec": <number, leave out if none>, "next": [{"on": ["<trigger>", "..."], "action": "<action, leave out if none>", "to": "<state>"}]}]}',
 ];
 
-export function nightMessages(i: NightInput, offsetMinutes = 540, lang: Lang = "ko"): PamMessage[] {
+export function nightMessages(i: NightInput, offsetMinutes = 540, lang: Lang = "ko"): LlmMessage[] {
   const first = i.previous.states.length === 0;
   const en = lang === "en";
   const build = en ? BUILD_EN : BUILD, update = en ? UPDATE_EN : UPDATE;
@@ -312,7 +312,7 @@ export function parseFsm(raw: string): UserFsm | string[] {
 }
 
 /** 밤에 FSM을 만든다: 한 번 묻고 나온 FSM을 그대로 쓴다(어긴 곳은 errors). FSM 모양이 아니거나 LLM이 실패하면 전날 FSM을 그대로 쓴다. */
-export async function buildFsm(llm: Pick<PamLlm, "complete">, i: NightInput, o: { offsetMinutes?: number; timeoutMs?: number; lang?: Lang } = {}): Promise<Built> {
+export async function buildFsm(llm: Pick<FsmLlm, "complete">, i: NightInput, o: { offsetMinutes?: number; timeoutMs?: number; lang?: Lang } = {}): Promise<Built> {
   const messages = nightMessages(i, o.offsetMinutes ?? 540, o.lang ?? "ko");
   let raw: string;
   try {

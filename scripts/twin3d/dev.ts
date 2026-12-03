@@ -41,7 +41,7 @@ async function servedHome(): Promise<{ home: string | null } | null> {
 /** 닫힌 이 PC 포트(discard): 준비 검사(/api/health)가 모델 주소에 GET을 보내도 밖으로 나가지 않는다. */
 const CLOSED = "http://127.0.0.1:9";
 
-/** 3D 작업 서버 환경. 폰 서버·두뇌는 빈 값, VLM·PAM·에이전트 주소는 닫힌 포트, 모델 키는 빈 값으로 넣는다(지우면 서버의 dotenv가 .env 값으로 다시 채운다). */
+/** 3D 작업 서버 환경. 폰 서버·두뇌는 빈 값, VLM·판단·에이전트 주소는 닫힌 포트, 모델 키는 빈 값으로 넣는다(지우면 서버의 dotenv가 .env 값으로 다시 채운다). */
 export function serverEnv(home: string, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return {
     ...base, PORT: String(SERVER_PORT), HUB: "memory", HOME_ID: home,

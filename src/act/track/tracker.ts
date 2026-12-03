@@ -12,7 +12,7 @@
 //   명령마다 대상 하나(목표 자리·그 물건, 트윈 자리)를 같이 보내 실제 폰이 그것에만 고리를 그린다. 비전 상태는 바뀔 때만, visionMs에 한 번까지.
 // - 질문(ask): 같은 자리에 질문과 답 단추. 답을 받으면 다음 단계(마지막이거나 끝내는 답이면 완료). 알림(say): 한 줄을 읽고 조건(기본 몇 초)이 되면 다음.
 // - 기기(device): 그 단계가 되면 기기 도구를 정책(승인 규칙)을 거쳐 부른다. 위험 목록이면 실제 폰에 승인 질문, 승인이면 실행, 거절이면 취소로 닫는다.
-// - 기다리기(wait): 실제 폰 명령을 지우고 아무것도 보내지 않는다. 조건이 참이면 다음. PAM에 다시 묻지 않는다(대시보드 진행도에만 보인다).
+// - 기다리기(wait): 실제 폰 명령을 지우고 아무것도 보내지 않는다. 조건이 참이면 다음. 판단에 다시 묻지 않는다(대시보드 진행도에만 보인다).
 // 한 번 볼 때(tick·World State 변화·답) 한 단계만 넘긴다. 단계마다 시간 한도가 있고, 넘으면 on_timeout대로 한 번 다시 묻거나(계속·그만) 실패로 닫는다.
 // 「그만」(말)은 계획을 그만둔다. 실행 전 검사는 통과할 때까지 tick마다 다시 보고, recheckMs가 지나도 안 되면 그 이유로 실패한다.
 // 검사를 막은 대상 물건의 손에 있음이 들고 감 보호(carried)에서만 왔으면 보호가 풀릴 때까지 그 기한을 세지 않는다.
@@ -27,7 +27,7 @@
 // 알림마다 그 단계 세대와 신호가 있고, 단계가 끝나면(다음 단계·완료·실패·그만·새 계획·멈춤) 신호를 끊는다. 지난 세대의 settle은 아무것도 하지 않는다.
 // 같은 물건 따라가기에서 가까이 봐서 지키는 중이거나 옮김 표시(World State followed_by)가 있는 물건은 「아직 있음」으로 세지 않는다.
 // 계획이 도는 동안 폰은 그 단계 명령의 것이다: 관찰 모드가 폰으로 사람에게 부탁하는 길은 없다(src/act/look.ts A는 look_closer·wait).
-// 판단 뒤 가까이 본 사실(관찰 모드 B는 PAM을 막지 않는다): 그 행동 대상 종류 물건의 볼 면(TaskSpec.look)을 판단 뒤에 가까이 보기가 바꿨고
+// 판단 뒤 가까이 본 사실(관찰 모드 B는 판단을 막지 않는다): 그 행동 대상 종류 물건의 볼 면(TaskSpec.look)을 판단 뒤에 가까이 보기가 바꿨고
 // (World State closer_rev가 판단 기록의 횟수와 다름) 지금 값이 판단 때 본 값과 다르면, 판단을 받을 때와 계획을 받을 때 실행하지 않고
 // 「가까이 본 뒤 다시 판단」만 남긴다. 계획을 받은 뒤 첫 명령 전(승인 답·실행 전 검사를 기다리는 사이)이면 시작하지 않고 그 기록으로 계획을 취소로 닫는다.
 // 다음 판단이 새 사실로 다시 고른다. 첫 명령을 보낸 뒤에는 멈추지 않는다: 단계마다 끝나는 조건을 World State로 보고, 멈춘 단계의 가까이 보기(A)가
@@ -81,7 +81,7 @@ export interface DeviceRunner {
   cancel(token: string): void;
 }
 
-/** 말 부탁(말 요청 에이전트 request_task·묻기 답): 행동 이름, 들은 말, 받은 때, 그때까지 보낸 마지막 PAM 요청 번호. */
+/** 말 부탁(말 요청 에이전트 request_task·묻기 답): 행동 이름, 들은 말, 받은 때, 그때까지 보낸 마지막 판단 요청 번호. */
 export interface SpeechRequest { task: string; heard: string; atMs: number; afterSeq: number; via?: "answer" }
 
 export interface TrackerOptions {
@@ -185,7 +185,7 @@ export interface TrackerOptions {
     talking?: () => boolean;
   };
   brain: {
-    /** 지금까지 보낸 마지막 PAM 요청 번호(src/brain/decide.ts sentSeq). 묻기 답 → 말 부탁이 afterSeq로 쓴다. 없으면 0. */
+    /** 지금까지 보낸 마지막 판단 요청 번호(src/brain/decide.ts sentSeq). 묻기 답 → 말 부탁이 afterSeq로 쓴다. 없으면 0. */
     sentSeq?: () => number;
     /** 말 부탁으로 만든 판단(source speech)을 받는다: 서버가 판단 기록으로 남긴다(src/brain/decide.ts logSpeech). */
     onSpeech?: (d: DecisionRecord) => void;
@@ -307,7 +307,7 @@ export class ExecutionTracker {
 
   robotLast() { return this.core.robot.last(); }
 
-  /** 화살표 없는 PAM 답이 미리 세운 목표의 트리거면 그 목표 행동(goal.ts triggerOf), 아니면 null. 판단(Decider goalTrigger)이 기록을 내기 전에 묻는다. */
+  /** 화살표 없는 판단 답이 미리 세운 목표의 트리거면 그 목표 행동(goal.ts triggerOf), 아니면 null. 판단(Decider goalTrigger)이 기록을 내기 전에 묻는다. */
   goalTrigger(d: DecisionRecord): string | null {
     return this.core.goal.triggerOf(d);
   }
@@ -365,7 +365,7 @@ export class ExecutionTracker {
     }
   }
 
-  /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 PAM 판단과 같다). */
+  /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 FSM 판단과 같다). */
   onRequest(r: SpeechRequest): void {
     this.core.directives.cancel();
     if (this.core.goal.current()?.meal) this.core.goal.drop("replaced");
@@ -499,7 +499,7 @@ export class ExecutionTracker {
     core.robot.commands.close();
   }
 
-  /** 행동 중 기다리기·기기 단계인가: 그동안 판단(PAM)을 멈추고 다른 행동으로 바꾸지 않는다(src/brain/decide.ts hold). */
+  /** 행동 중 기다리기·기기 단계인가: 그동안 판단을 멈추고 다른 행동으로 바꾸지 않는다(src/brain/decide.ts hold). */
   waiting(): boolean {
     return this.core.waiting();
   }

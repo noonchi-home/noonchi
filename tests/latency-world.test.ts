@@ -16,7 +16,7 @@ import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { encodeFramePacket } from "../src/phone/packet.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { ScriptedDetector, det } from "./helpers/detectors.js";
-import { startFakePamLlm, type FakePamLlm, pamLlmEnv } from "./helpers/pam.js";
+import { startFakeFsmLlm, type FakeFsmLlm, fsmLlmEnv } from "./helpers/fake-llm.js";
 import { openPhone, openWebSocket } from "./helpers/ws.js";
 
 type Msg = Record<string, any>;
@@ -26,7 +26,7 @@ const GAP_MS = 150;
 
 let srv: RunningServer | undefined;
 let fake: FakeServer | undefined;
-let pam: FakePamLlm | undefined;
+let fakeLlm: FakeFsmLlm | undefined;
 const sockets: WebSocket[] = [];
 afterEach(async () => {
   for (const s of sockets.splice(0)) s.close();
@@ -34,8 +34,8 @@ afterEach(async () => {
   srv = undefined;
   await fake?.close();
   fake = undefined;
-  await pam?.close();
-  pam = undefined;
+  await fakeLlm?.close();
+  fakeLlm = undefined;
 });
 
 const pct = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]!; };
@@ -46,10 +46,10 @@ const report = (what: string, v: unknown) => { if (process.env.LATENCY_OUT) appe
 describe("지연 예산", () => {
   it("엔진 프레임 → 집 상태 발행(대시보드 world) 지연 p95가 기준 한도 안이다", async () => {
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     srv = await startServer({
       env: { HUB: "memory", PORT: "0", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
-        VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "100", VLM_FRAME_MS: "100", ...pamLlmEnv(pam) },
+        VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "100", VLM_FRAME_MS: "100", ...fsmLlmEnv(fakeLlm) },
       log: () => {}, brain: { detector: new ScriptedDetector(() => { throw new Error("감지 실패(지연 시험)"); }) },
     });
     const arrived = new Map<number, number>();
@@ -96,56 +96,5 @@ describe("지연 예산", () => {
     const got = first.p95_ms <= limit ? first : await once();
     report("프레임 → world 지연", { first, got, want, limit });
     expect(got.p95_ms, `p95 ${got.p95_ms}ms (첫 판 ${first.p95_ms}ms, 기준 ${want.p95_ms}ms, 한도 ${limit}ms)`).toBeLessThanOrEqual(limit);
-  }, 90_000);
-
-  // 재기만 한다(LATENCY_DECIDE=1): 의미 있는 변화(사람 보임·안 보임)가 발행된 뒤 판단 요청(PAM LLM)이 나가기까지. event 계기 모드.
-  it.runIf(process.env.LATENCY_DECIDE === "1")("변화 발행 → 판단 시작 지연(event 모드, 재기만)", async () => {
-    fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
-    let person = false;
-    srv = await startServer({
-      env: { HUB: "memory", PORT: "0", RUNTIME_DIR: mkdtempSync(join(tmpdir(), "rt-")), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
-        VLM_BASE_URL: `${fake.url}/v1`, VLM_MODEL: "fake-vlm", ENGINE_FRAME_MS: "100", PAM_TRIGGER: "event", ...pamLlmEnv(pam) },
-      log: () => {},
-      brain: { detector: new ScriptedDetector(() => [det("cup", 0.9, [1, 1, 2, 1], 41), ...(person ? [det("person", 0.9, [0, 0, 3, 3])] : [])]) },
-    });
-    const changed: { kind: string; at: number }[] = [];
-    const dash = await openWebSocket(`${srv.url.replace(/^http/, "ws")}/events`, {
-      setup: (ws) => ws.on("message", (d) => {
-        const m = JSON.parse(String(d)) as Msg;
-        if (m.type === "brain" && m.event.type === "world_change" && /^person_(appeared|gone)$/.test(m.event.kind)) changed.push({ kind: m.event.kind, at: performance.now() });
-      }),
-    });
-    sockets.push(dash);
-    const calls: number[] = [];
-    let seen = 0;
-    const watch = setInterval(() => { while (pam!.calls.length > seen) { seen++; calls.push(performance.now()); } }, 1);
-    const phoneUrl = new URL(srv.phoneUrls[0]!);
-    const phone = await openPhone(`ws://${phoneUrl.host}/phone/events`, { options: { origin: phoneUrl.origin } });
-    sockets.push(phone);
-    const lat: number[] = [];
-    let captured = Date.now() - 120_000;
-    let i = 0;
-    const frames = async (ms: number) => {
-      const end = captured + ms;
-      while (captured < end) {
-        captured += GAP_MS;
-        i++;
-        phone.send(encodeFramePacket({ kind: "engine", width: 4, height: 3, captured_at: captured, time_err_ms: 2 }, Buffer.from([0xff, 0xd8, i & 0xff, (i >> 8) & 0xff])));
-        await new Promise((r) => setTimeout(r, GAP_MS));
-      }
-    };
-    await frames(6000);
-    for (let k = 0; k < 4; k++) {
-      person = !person;
-      const before = changed.length;
-      await frames(person ? 3000 : 5000);
-      const c = changed.slice(before).find((x) => x.kind === (person ? "person_appeared" : "person_gone"));
-      const call = c && calls.find((t) => t >= c.at);
-      if (c && call !== undefined) lat.push(call - c.at);
-    }
-    clearInterval(watch);
-    report("변화 → 판단 시작(ms)", { samples: lat.map(round), p50: round(pct(lat, 50)), max: round(Math.max(...lat)) });
-    expect(lat.length).toBeGreaterThan(0);
   }, 90_000);
 });

@@ -9,11 +9,8 @@ import { startServer, type RunningServer } from "../src/server/start.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { openWebSocket } from "./helpers/ws.js";
 import { Learning, learningBody } from "../src/server/learning.js";
-import { Decider } from "../src/brain/decide.js";
-import { Trigger } from "../src/world/trigger.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { TASK_NAMES } from "../src/act/tasks.js";
-import { pamClientFor, startFakePamLlm } from "./helpers/pam.js";
 import { TvWatch } from "../src/goal/tv-watch.js";
 import type { GoalIntent } from "../src/contract/machines.js";
 import type { DecisionRecord } from "../src/contract/events.js";
@@ -41,32 +38,6 @@ describe("관찰 학습", () => {
     for (const bad of [{}, { on: "true" }, null, { on: 1 }]) expect(() => learningBody(bad)).toThrow("on은 true나 false여야 해요.");
   });
 
-  it("FSM 판단은 부르고 상태·화살표는 남기되 행동은 비운다", async () => {
-    const pam = await startFakePamLlm({ predict: (v) => (v.last_state === "drinking" ? { observation: "o", reasoning: "r", state: "away", from: "drinking", next_index: 0 }
-      : { observation: "o", reasoning: "r", state: "drinking", from: null, next_index: -1 }) });
-    try {
-      let on = true;
-      const got: DecisionRecord[] = [];
-      const clock = { t: 10_000, now() { return this.t; } };
-      const d = new Decider({
-        pam: pamClientFor(pam), world: { view: () => awayView(clock.t) }, trigger: new Trigger({ mode: "periodic", minGapMs: 0, periodMs: 1000, idleStopMs: 1_800_000, liveMs: 10_000, maxInflight: 1 }, 0),
-        tasks: () => NOONCHI, memory: () => ({ memory: LEARNED_FSM_MEMORY, kind: "fsm", version: 1 }), emit: () => {}, offsetMinutes: 540, clock,
-        onDecision: (r) => got.push(r), learning: () => on,
-      });
-      // 마시는 중 → (떠남 화살표) 자리에 없음을 두 번: 관찰 학습 중이면 행동 없음, 끝나면 컵 치우기
-      const step = async () => { d.onFrame(); clock.t += 1000; d.tick(); await d.idle(); };
-      await step();
-      await step();
-      expect(got.at(-1)).toMatchObject({ status: "valid", action: null, fsm: { state: "away", from: "drinking", action: "컵 치우기" } });
-      on = false;
-      await step();
-      await step();
-      expect(got.at(-1)).toMatchObject({ action: "컵 치우기" });
-      d.stop();
-    } finally {
-      await pam.close();
-    }
-  });
 
   it("관찰 학습 중에는 TV 규칙이 끄기를 내지 않지만 시청 자리를 보는 동안은 지켜보고(VLM 1초 간격), 끝나면 끄기를 낸다", () => {
     let held = true;

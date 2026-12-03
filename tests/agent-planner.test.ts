@@ -27,13 +27,10 @@ import { loadScene } from "../src/layout/scene.js";
 import { PlanHub } from "../src/act/hub.js";
 import { AGAIN_TEXT, APPROVAL_TEXT, EXEC_TEXT, SAY_TEXT, STEP_COMMAND } from "../src/act/labels.js";
 import { floorPlanFrom } from "../src/layout/route.js";
-import { Decider } from "../src/brain/decide.js";
 import { WorldState } from "../src/world/state/world.js";
-import { Trigger } from "../src/world/trigger.js";
 import { DEVICE_STATES } from "../src/world/vocab.js";
 import { cupPlan } from "./helpers/cup-plan.js";
 import { smallFloor } from "./helpers/floor.js";
-import { startFakePamLlm, pamClientFor } from "./helpers/pam.js";
 import { CUP_SCRIPTS, FILL_SCRIPTS, cupSteps, fillSteps, waterSteps, idsFrom, planCalls, planContext, startFakePlanner, testPlanner, type FakePlanner, type PlanScript } from "./helpers/planner.js";
 import { heardAtOf } from "./helpers/ws.js";
 
@@ -88,7 +85,7 @@ function devicesOf(hub: MemoryHub, history: Record<string, WorldDevice["history"
 const view = (objects: WorldObject[], devices: WorldDevice[] = []): WorldView => ({
   at_ms: 0, objects, person: PERSON, fixtures: [], devices, eye: null, frame_ms: objects.length ? Math.max(...objects.map((o) => o.last_seen_ms)) : null, vlm_missing: 0, yolo_missing: 0,
 });
-const decision = (action: string, id = "pam-1", seq = 1): DecisionRecord => ({
+const decision = (action: string, id = "fsm-1", seq = 1): DecisionRecord => ({
   id, seq, atMs: 8_000, textSent: "t", finalTime: "x", status: "valid", prediction: { observation: "관찰", reasoning: "이유", task_index: 0 }, action, memoryVersion: 1,
   world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
 });
@@ -160,7 +157,7 @@ describe("계획 모드: 컵 치우기", () => {
     const r = await testPlanner(llm).plan(planContext({ decision: d, world: view([cup()]), floor: smallFloor(), nowIso: "t" }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.plan.view).toEqual({ ...cupPlan(smallFloor(), "plan:pam-1", "t", { id: "cup_1", position: [7, 0.75, 3] })!, judgment: "이유" });
+    expect(r.plan.view).toEqual({ ...cupPlan(smallFloor(), "plan:fsm-1", "t", { id: "cup_1", position: [7, 0.75, 3] })!, judgment: "이유" });
     expect(r.plan.steps.map((s) => [s.kind, s.command])).toEqual([
       ["go", STEP_COMMAND.goTable], ["pick", STEP_COMMAND.pickCup], ["go", STEP_COMMAND.goSink], ["place", STEP_COMMAND.placeCup],
     ]);
@@ -188,7 +185,7 @@ describe("계획 모드: 컵 치우기", () => {
     expect(bodies[0].instructions).toBe(PLANNER_PROMPT);
     const input = bodies[0].input[0].content as string;
     for (const part of [
-      "[할 일] 컵 치우기:", "[PAM 판단] 관찰: 관찰 / 이유: 이유", "- 물건 cup_1 컵 · present", "- table_1 식탁 [dining_table]", "- sink_1 싱크대 [sink_counter] · 방 kitchen · 자리 [5, 1] · 싱크볼 [5, 1.2]",
+      "[할 일] 컵 치우기:", "[FSM 판단] 관찰: 관찰 / 이유: 이유", "- 물건 cup_1 컵 · present", "- table_1 식탁 [dining_table]", "- sink_1 싱크대 [sink_counter] · 방 kitchen · 자리 [5, 1] · 싱크볼 [5, 1.2]",
       "[손] 폰 자리 [1, 2] · 방 hall", "[승인]", "person_holding",
     ]) {
       expect(input, part).toContain(part);
@@ -360,9 +357,9 @@ describe("계획 모드: 기기 단계와 승인", () => {
     const { t, decide, settle, phone, hub, plans, exec } = rig({ approvals, over: { askFirst: true } });
     await decide(decision("에어컨 켜기"));
     expect(plans.current()).toMatchObject({ goal: "에어컨 켜기", dryRun: false, steps: [{ kind: "device", label: "거실 에어컨 켜기", target: { deviceId: "ac_living" } }] });
-    expect(phone).toEqual([{ type: "command", id: "plan:pam-1", step: "plan:pam-1:approve", text: APPROVAL_TEXT.ask("에어컨 켜기"), vision: null, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null, speak: true, grade: "question" }]);
+    expect(phone).toEqual([{ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:approve", text: APPROVAL_TEXT.ask("에어컨 켜기"), vision: null, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null, speak: true, grade: "question" }]);
     expect(hub.get("ac_living")!.twin.power).toBe("off");
-    expect(t.onAnswer("plan:pam-1", "plan:pam-1:approve", "approve")).toBe(true);
+    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", "approve")).toBe(true);
     await settle();
     expect(hub.get("ac_living")!.twin.power).toBe("on");
     t.tick();
@@ -370,8 +367,8 @@ describe("계획 모드: 기기 단계와 승인", () => {
     expect(exec().map((l) => l.state)).toEqual(["decided", "planned", "running", "done"]);
     // 기기 단계는 폰 명령이 없고, 계획을 마치면 실제 폰 명령 줄에 완료 문장이 온다(phone-line.ts noticeTick)
     expect(phone.slice(1)).toEqual([
-      { type: "command_clear", id: "plan:pam-1" },
-      { type: "command", id: "done:plan:pam-1", step: "done:plan:pam-1:1", text: SAY_TEXT.done("에어컨 켜기"), vision: null, choices: [], target: null, speak: true },
+      { type: "command_clear", id: "plan:fsm-1" },
+      { type: "command", id: "done:plan:fsm-1", step: "done:plan:fsm-1:1", text: SAY_TEXT.done("에어컨 켜기"), vision: null, choices: [], target: null, speak: true },
     ]);
     expect(approvals.memory()).toEqual({ always: { "task:에어컨 켜기": "t" } });
   });
@@ -381,9 +378,9 @@ describe("계획 모드: 기기 단계와 승인", () => {
     const a = rig({ approvals, task: COOKTOP_TASK });
     await a.decide(decision("인덕션 켜기"));
     await a.settle();
-    expect(a.phone.at(-1)).toMatchObject({ type: "command", step: "plan:pam-1:1:approve", text: "인덕션 켜기를 할까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] });
+    expect(a.phone.at(-1)).toMatchObject({ type: "command", step: "plan:fsm-1:1:approve", text: "인덕션 켜기를 할까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] });
     expect(a.hub.get("induction_1")!.twin.power).toBe("off");
-    expect(a.t.onAnswer("plan:pam-1", "plan:pam-1:1:approve", "approve")).toBe(true);
+    expect(a.t.onAnswer("plan:fsm-1", "plan:fsm-1:1:approve", "approve")).toBe(true);
     await a.settle();
     expect(a.hub.get("induction_1")!.twin.power).toBe("on");
     expect(a.plans.current()).toMatchObject({ status: "done" });
@@ -413,9 +410,9 @@ describe("계획 모드: 행동 중 기다리기", () => {
     expect(sayLine({ plan: r.plans.current(), command: null, world: null, nowMs: 0 })).toBe("세탁 멈춤을 기다리고 있어요.");
     // 기다리는 동안 다른 행동 판단은 쓰지 않는다
     r.clock.t += 5_000;
-    await r.decide({ ...decision("컵 치우기", "pam-2", 2), atMs: r.clock.t });
-    expect(r.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", text: EXEC_TEXT.busy });
-    expect(r.planned.map((d) => d.id)).toEqual(["pam-1"]);
+    await r.decide({ ...decision("컵 치우기", "fsm-2", 2), atMs: r.clock.t });
+    expect(r.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", text: EXEC_TEXT.busy });
+    expect(r.planned.map((d) => d.id)).toEqual(["fsm-1"]);
     for (let i = 0; i < 4; i++) { r.clock.t += 60_000; r.t.tick(); }
     expect(r.phone).toEqual([]);
     expect((await r.hub.command("washer_1", { type: "stop" })).ok).toBe(true);
@@ -423,11 +420,11 @@ describe("계획 모드: 행동 중 기다리기", () => {
     expect(r.spoken()).toEqual(["세탁기로 이동해 주세요"]);
     expect(r.t.waiting()).toBe(false);
     for (const [i, text] of [[2, "세탁물을 꺼내 주세요"], [3, "건조기로 이동해 주세요"], [4, "세탁물을 건조기에 넣어 주세요"]] as const) {
-      r.t.onAnswer("plan:pam-1", `plan:pam-1:${i}`, "done");
+      r.t.onAnswer("plan:fsm-1", `plan:fsm-1:${i}`, "done");
       expect(r.spoken().at(-1)).toBe(text);
     }
-    r.t.onAnswer("plan:pam-1", "plan:pam-1:5", "done");
-    expect(r.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+    r.t.onAnswer("plan:fsm-1", "plan:fsm-1:5", "done");
+    expect(r.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
     await r.settle();
     expect(r.hub.get("dryer_1")!.twin.running).toBe(true);
     r.t.onWorld();
@@ -442,12 +439,12 @@ describe("계획 모드: 행동 중 기다리기", () => {
       a.clock.t += 60_001;
       a.t.tick();
       expect(a.phone).toEqual([{
-        type: "command", id: "plan:pam-1", step: "plan:pam-1:1:again", text: AGAIN_TEXT.ask("세탁 멈춤"), vision: null,
+        type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1:again", text: AGAIN_TEXT.ask("세탁 멈춤"), vision: null,
         choices: [{ id: "continue", label: "계속" }, { id: "stop", label: "그만" }], target: null, speak: true, grade: "question",
       }]);
       expect(AGAIN_TEXT.ask("세탁 멈춤")).toBe("세탁 멈춤을 계속할까요?");
-      expect(a.t.onAnswer("plan:pam-1", "plan:pam-1:1:again", "continue")).toBe(true);
-      expect(a.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:pam-1" });
+      expect(a.t.onAnswer("plan:fsm-1", "plan:fsm-1:1:again", "continue")).toBe(true);
+      expect(a.phone.at(-1)).toEqual({ type: "command_clear", id: "plan:fsm-1" });
       a.clock.t += 59_000;
       a.t.tick();
       expect(a.plans.current()).toMatchObject({ status: "running" });
@@ -475,31 +472,6 @@ describe("계획 모드: 행동 중 기다리기", () => {
     expect(r.t.waiting()).toBe(false);
   });
 
-  it("행동 중 기다리는 동안 판단 호출은 PAM을 부르지 않고 한 번 기록한다", async () => {
-    const pam = await startFakePamLlm();
-    try {
-      const logs: BrainLog[] = [];
-      let hold = true;
-      const d = new Decider({
-        pam: pamClientFor(pam), world: new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }),
-        trigger: new Trigger({ mode: "event", minGapMs: 0, periodMs: 1000, idleStopMs: 1e9, liveMs: 10_000, maxInflight: 1 }, 0),
-        tasks: () => [...CUP_TASKS], memory: () => ({ memory: CUP_FSM_MEMORY, kind: "fsm" as const, version: 0 }), emit: (l) => logs.push(l), offsetMinutes: 540,
-        clock: { now: () => 10_000 }, hold: () => hold,
-      });
-      d.onChanges([{ kind: "person_gone", at_ms: 9000, subject: "person", text: "사람 안 보임", meaningful: true }]);
-      d.tick();
-      d.tick();
-      await d.idle();
-      expect(pam.bodies).toEqual([]);
-      expect(logs.filter((l) => l.type === "trigger").map((l) => l.type === "trigger" && l.text)).toEqual(["할 일 중 기다리는 동안 판단을 멈춤"]);
-      hold = false;
-      d.tick();
-      await d.idle();
-      expect(pam.bodies).toHaveLength(1);
-    } finally {
-      await pam.close();
-    }
-  });
 });
 
 describe("계획 모드: 계획 검사", () => {
@@ -737,21 +709,21 @@ describe("계획 모드: 판단마다 한 번", () => {
     const objects = [cup()];
     const r = rig({ objects: () => objects, approvals: store({ "task:컵 치우기": "approve" }), over: { planGapMs: 15_000 } });
     for (let s = 1; s <= 5; s++) {
-      r.t.onDecision(decision("컵 치우기", `pam-${s}`, s));
+      r.t.onDecision(decision("컵 치우기", `fsm-${s}`, s));
       r.t.tick();
     }
     await r.t.idle();
-    expect(r.planned.map((d) => d.id)).toEqual(["pam-1"]);
+    expect(r.planned.map((d) => d.id)).toEqual(["fsm-1"]);
     expect(llm.bodies().length - before).toBe(1);
-    expect(r.exec().filter((l) => l.text === EXEC_TEXT.same).map((l) => l.plan_id)).toEqual(["plan:pam-2", "plan:pam-3", "plan:pam-4", "plan:pam-5"]);
+    expect(r.exec().filter((l) => l.text === EXEC_TEXT.same).map((l) => l.plan_id)).toEqual(["plan:fsm-2", "plan:fsm-3", "plan:fsm-4", "plan:fsm-5"]);
     for (let s = 1; s <= 20; s++) { r.clock.t += 250; r.t.tick(); }
-    for (let s = 1; s <= 4; s++) r.t.onAnswer("plan:pam-1", `plan:pam-1:${s}`, "done");
+    for (let s = 1; s <= 4; s++) r.t.onAnswer("plan:fsm-1", `plan:fsm-1:${s}`, "done");
     expect(r.plans.current()).toMatchObject({ status: "done" });
-    await r.decide(decision("컵 치우기", "pam-6", 6));
-    expect(r.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-6", text: EXEC_TEXT.held });
+    await r.decide(decision("컵 치우기", "fsm-6", 6));
+    expect(r.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-6", text: EXEC_TEXT.held });
     r.clock.t += 15_000;
-    await r.decide(decision("컵 치우기", "pam-7", 7));
-    expect(r.planned.map((d) => d.id)).toEqual(["pam-1", "pam-7"]);
+    await r.decide(decision("컵 치우기", "fsm-7", 7));
+    expect(r.planned.map((d) => d.id)).toEqual(["fsm-1", "fsm-7"]);
     expect(llm.bodies().length - before).toBe(2);
   });
 
@@ -764,12 +736,12 @@ describe("계획 모드: 판단마다 한 번", () => {
       planner: (_d, signal) => { signals.push(signal); return new Promise(() => {}); },
     });
     t.onDecision(decision("컵 치우기"));
-    t.onDecision(decision("사용자에게 물어보기", "pam-2", 2));
+    t.onDecision(decision("사용자에게 물어보기", "fsm-2", 2));
     expect(signals.map((s) => s.aborted)).toEqual([true, false]);
     expect(t.onHeard("그만해")).toMatchObject({ kind: "answer", choice: { id: "stop" } });
     expect(signals[1]!.aborted).toBe(true);
     expect(logs.filter((l) => l.type === "execution" && l.state === "failed").map((l) => l.type === "execution" && [l.plan_id, l.text])).toEqual([
-      ["plan:pam-1", EXEC_TEXT.superseded], ["plan:pam-2", EXEC_TEXT.stopped],
+      ["plan:fsm-1", EXEC_TEXT.superseded], ["plan:fsm-2", EXEC_TEXT.stopped],
     ]);
     expect(t.onHeard("그만해")).toBeNull();
   });
@@ -795,12 +767,12 @@ describe("계획 모드: 경합·시간 한도", () => {
       await r.decide(decision("세탁물 건조기로 옮기기"));
       expect(r.spoken()).toEqual(["세탁기로 이동해 주세요"]);
       llm.scripts["에어컨 켜기"] = () => [planCalls([{ kind: "device", label: "거실 에어컨 켜기", target: "ac_living", tool: "turn_on", timeout_s: 60 }])];
-      r.t.onDecision({ ...decision("에어컨 켜기", "pam-2", 2), atMs: r.clock.t });
-      r.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+      r.t.onDecision({ ...decision("에어컨 켜기", "fsm-2", 2), atMs: r.clock.t });
+      r.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
       expect(r.t.waiting()).toBe(true);
       await r.t.idle();
-      expect(r.exec().find((l) => l.plan_id === "plan:pam-2" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.busy });
-      expect(r.plans.current()).toMatchObject({ id: "plan:pam-1", status: "running" });
+      expect(r.exec().find((l) => l.plan_id === "plan:fsm-2" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.busy });
+      expect(r.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "running" });
       expect(r.hub.get("ac_living")!.twin.power).toBe("off");
     } finally {
       llm.scripts["세탁물 건조기로 옮기기"] = laundry();
@@ -810,11 +782,11 @@ describe("계획 모드: 경합·시간 한도", () => {
 
   it("기록만 한 새 판단보다 먼저 보낸 다른 행동 판단이 늦게 오면 쓰지 않는다", async () => {
     const r = rig({ objects: () => [cup()], approvals: store({ "task:컵 치우기": "approve" }) });
-    await r.decide(decision("컵 치우기", "pam-1", 1));
-    await r.decide(decision("컵 치우기", "pam-3", 3));
-    await r.decide(decision("에어컨 켜기", "pam-2", 2));
-    expect(r.exec().at(-1)).toMatchObject({ plan_id: "plan:pam-2", text: EXEC_TEXT.late });
-    expect(r.planned.map((d) => d.id)).toEqual(["pam-1"]);
+    await r.decide(decision("컵 치우기", "fsm-1", 1));
+    await r.decide(decision("컵 치우기", "fsm-3", 3));
+    await r.decide(decision("에어컨 켜기", "fsm-2", 2));
+    expect(r.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", text: EXEC_TEXT.late });
+    expect(r.planned.map((d) => d.id)).toEqual(["fsm-1"]);
   });
 
   it("시간 한도가 지난 뒤 온 관찰로는 넘기지 않고 시간 초과로 닫는다. 위험 가전 승인을 기다린 시간은 단계 시간에 넣지 않는다", async () => {
@@ -829,7 +801,7 @@ describe("계획 모드: 경합·시간 한도", () => {
     await b.settle();
     b.clock.t += 90_000;
     b.t.tick();
-    expect(b.t.onAnswer("plan:pam-1", "plan:pam-1:1:approve", "approve")).toBe(true);
+    expect(b.t.onAnswer("plan:fsm-1", "plan:fsm-1:1:approve", "approve")).toBe(true);
     b.t.tick();
     await b.settle();
     expect(b.plans.current()).toMatchObject({ status: "done" });
@@ -910,13 +882,13 @@ describe("계획 모드: 코드 리뷰 2회차 고침", () => {
     const a = rig({ objects: () => [cup()], approvals: store({ "task:컵 치우기": "approve" }) });
     await a.decide(decision("컵 치우기"));
     a.clock.t += 120_001;
-    expect(a.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done")).toBe(false);
+    expect(a.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done")).toBe(false);
     expect(a.exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.timeout });
     const approvals = store();
     const b = rig({ objects: () => [cup()], approvals, over: { askFirst: true } });
     await b.decide(decision("컵 치우기"));
     b.clock.t += 120_001;
-    expect(b.t.onAnswer("plan:pam-1", "plan:pam-1:approve", "approve")).toBe(false);
+    expect(b.t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", "approve")).toBe(false);
     expect(b.exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.noAnswer });
     expect(approvals.memory()).toEqual({ always: {} });
   });
@@ -926,10 +898,10 @@ describe("계획 모드: 코드 리뷰 2회차 고침", () => {
     const r = rig({ objects: () => objects, approvals: store({ "task:컵 치우기": "approve" }) });
     await r.decide(decision("컵 치우기"));
     const at = (t: number) => ({ value: "in_hand", at_ms: t, since_ms: t, certainty: "confirmed" as const });
-    r.t.onAnswer("plan:pam-1", "plan:pam-1:1", "done");
+    r.t.onAnswer("plan:fsm-1", "plan:fsm-1:1", "done");
     objects = [cup({ facts: { place: at(r.clock.t) } })];
     r.t.onWorld();
-    r.t.onAnswer("plan:pam-1", "plan:pam-1:3", "done");
+    r.t.onAnswer("plan:fsm-1", "plan:fsm-1:3", "done");
     expect(r.steps()).toEqual(["done", "done", "done", "active"]);
     const sink = (t: number) => ({ place: { value: "in_sink", at_ms: t, since_ms: t, certainty: "confirmed" as const } });
     // 식탁 자리(싱크대에서 2.8m)에 새로 보인 컵은 잇지 않는다

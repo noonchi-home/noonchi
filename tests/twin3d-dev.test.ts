@@ -12,7 +12,7 @@ describe("dev3d 서버 환경", () => {
 });
 
 describe("dev3d 서버 환경: 실제 모델 주소 막기", () => {
-  it("VLM·PAM·에이전트 주소는 닫힌 이 PC 포트, 키는 빈 값으로 넣어 준비 검사가 밖으로 나가지 않고 .env가 다시 채우지 못한다", () => {
+  it("VLM·판단·에이전트 주소는 닫힌 이 PC 포트, 키는 빈 값으로 넣어 준비 검사가 밖으로 나가지 않고 .env가 다시 채우지 못한다", () => {
     const real = { OPENAI_BASE_URL: "https://api.openai.com/v1", OPENAI_API_KEY: "k1", ANTHROPIC_API_KEY: "k2", VLM_BASE_URL: "https://vlm.example/v1", VLM_API_KEY: "k3", PAM_LLM_BASE_URL: "https://api.openai.com/v1", PAM_LLM_API_KEY: "k4", INFERENCE_MODE: "vllm", AGENT_PROVIDER: "anthropic" };
     const env = serverEnv("mokryeon_180b", { PATH: "x", ...real });
     expect(env).toMatchObject({

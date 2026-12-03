@@ -289,12 +289,6 @@ export class HomeTrace extends TraceJournal {
         : [target.personState ? userStateText(target.personState) : undefined, task].filter(Boolean).join(" · ") || undefined;
       return { ...(target.personFrom ? { input: userStateText(target.personFrom) } : {}), ...(output ? { output } : {}) };
     }
-    // FSM 판단: 화살표 출발 상태 → 지금 상태(상태 id의 고정 글만, 모르는 상태는 고정 글 그대로)
-    if (event === "pam") {
-      const now = target?.personState ? FSM_STATE_TEXT[target.personState] : undefined;
-      const from = target?.personFrom ? FSM_STATE_TEXT[target.personFrom] : undefined;
-      return { ...(from ? { input: from } : {}), ...(now ? { output: now } : {}) };
-    }
     // 가전 상태 변화: 바뀐 상태 글, 사람이 리모컨으로 바꾼 것은 고정 출력(사용자가 끔·켬)
     if (event === "device" && target?.device) {
       return { input: kindEntry(target.device)?.label, ...(target.deviceState ? { output: deviceText(target.device, target.deviceState).label } : {}) };

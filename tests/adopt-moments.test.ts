@@ -1,7 +1,7 @@
-// 후보 발생마다 판정(src/brain/pam/adopt-moments.ts, 반성 화면 「날마다 셈」). 채택 검사는 없다: 판정은 보이기만 하고 판본을 정하지 않는다.
+// 후보 발생마다 판정(src/brain/history/adopt-moments.ts, 반성 화면 「날마다 셈」). 채택 검사는 없다: 판정은 보이기만 하고 판본을 정하지 않는다.
 import { describe, expect, it } from "vitest";
-import type { CheckDay } from "../src/brain/pam/adopt.js";
-import { candidateMoments } from "../src/brain/pam/adopt-moments.js";
+import type { CheckDay } from "../src/brain/history/adopt.js";
+import { candidateMoments } from "../src/brain/history/adopt-moments.js";
 
 const DAYS: (CheckDay & { asked?: number[] })[] = [
   { start: 0, end: 86_400, candidate: [100, 1000, 1100], action: [170, 1200], unseen: [], asked: [1200] },

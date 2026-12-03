@@ -1,7 +1,6 @@
 import type { SceneObservation } from "../src/contract/observe.js";
 import { describe, expect, it } from "vitest";
 import * as goals from "../src/goal/index.js";
-import { recordBeerHistory } from "./helpers/beer-history.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 import { WorldState } from "../src/world/index.js";
 import { LOOK_SIZE, LOOK_VIEW } from "./helpers/camera.js";
@@ -130,10 +129,4 @@ describe("beer observations from confirmed TV power and camera evidence", () => 
     expect(events).toEqual(["tv_on", "beer_taken", "tv_off", "can_put_away"]);
   });
 
-  it("learns the four-week window from live observation events that reach the recorder and night save", async () => {
-    const { result, rules, counts } = await recordBeerHistory(":memory:", { home: "home", user: "alice", device: "tv" });
-    expect(counts).toMatchObject({ tvOn: 32, beer: 4, cleanup: 4 });
-    expect(result.ok).toBe(true);
-    expect(rules).toMatchObject([{ weekday: null, hour: null }, { weekday: null, hour: null }]);
-  });
 });

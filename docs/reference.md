@@ -6,7 +6,7 @@ For the demonstration, search for Hanyang Mokryeon in Gunpo, confirm the 180B fl
 
 ## Components and state
 
-The phone provides camera frames, pose and voice input. The server projects observations into a home layout, combines them with appliance signals, and supplies timestamped text to PAM. Execution validates a task against the current home before sending step instructions. Without a plan the phone is never sent closer to a cup (no 「컵 가까이 가 주세요」); close looks run only inside a plan's contents hold. See the [World State vocabulary](world-vocabulary.md), [PAM interface](pam-interface.md), [plan contract](plan-contract.md), [device and layout interfaces](plan.md) and [3D twin guide](twin3d.md).
+The phone provides camera frames, pose and voice input. The server projects observations into a home layout, combines them with appliance signals, and supplies timestamped text to the FSM decision. Execution validates a task against the current home before sending step instructions. Without a plan the phone is never sent closer to a cup (no 「컵 가까이 가 주세요」); close looks run only inside a plan's contents hold. See the [World State vocabulary](world-vocabulary.md), [plan contract](plan-contract.md), [device and layout interfaces](plan.md) and [3D twin guide](twin3d.md).
 
 ### Dashboard and Agent Trace
 
@@ -29,10 +29,7 @@ The Agent Trace lists activities oldest first, so the newest activity is at the 
 | `VLM_FRAME_MS` | `2000` | Normal scene sampling interval. Search and inspection can request faster sampling. |
 | `VLM_WINDOW_FRAMES` | `5` | Maximum number of images in a scene request. |
 | `BRAIN_YOLO_PATH`, `BRAIN_POSE_PATH` | Segmentation and pose ONNX files under `models/` | Local perception models. `BRAIN_POSE_EVERY` controls pose sampling. |
-| `PAM_TRIGGER` | `periodic` | Select periodic or event-driven decisions. `PAM_PERIOD_MS` overrides the periodic interval. |
-| `SCENARIO_EDGES` | on | Decisions pick only action-less edges and `컵 치우기` (the demo video script). `0` lets every FSM edge action through. |
 | `HISTORY_TZ_MINUTES`, `REFLECT_AT` | `540`, `23:30` | Local day boundary and scheduled reflection time. |
-| `FINISH_DAY` | Off | `1` adds a finish-day button to the dashboard settings dialog. It reflects on today and moves the system day forward by one; the clock time stays (`day_skips`). Works in test and live mode. No undo: start a new demo folder. |
 | `KEEP_HEARD_TEXT` | Off | Controls retention of speech text. |
 | `VOICE_REQUESTS` | Off | `1` sends phone speech that is not an answer to the shown command, question or approval to the decision input and the dialog agent. Off drops that speech with an empty reply. |
 | `PHONE_VIDEO_DIR` | Repository `runtime/videos` | Source directory for phone video mode. Compose sets it to `/data/videos`. |

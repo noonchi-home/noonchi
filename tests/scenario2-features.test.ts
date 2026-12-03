@@ -7,8 +7,6 @@ import { CALL_ACTION, TASK_NAMES, WATER_ACTION, matchChoice } from "../src/act/t
 import { CUP_FSM_MEMORY, validateMemory, type FsmMemory } from "../src/brain/decision.js";
 import { habitView } from "../src/brain/habit.js";
 import { findRoutines, hourText, routineAllows, routineEdge, withRoutines, STUDY_STATE, type HelpRoutine } from "../src/brain/history/routines.js";
-import { Decider } from "../src/brain/decide.js";
-import { Trigger } from "../src/world/trigger.js";
 import { WorldState } from "../src/world/state/world.js";
 import type { HelpRecord, HistoryRow } from "../src/contract/history.js";
 import type { DecisionRecord } from "../src/contract/events.js";
@@ -29,10 +27,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HistoryDb, calendarDay } from "../src/brain/history/db.js";
-import { runNight } from "../src/brain/history/night.js";
 import { memoryForDay } from "../src/brain/history/reflect.js";
-import { candidateFsmOf } from "../src/brain/pam/adopt.js";
-import { pamClientFor, startFakePamLlm, type ChunkView, type MarkView } from "./helpers/pam.js";
 import { BusNode, MemoryBus, realClock } from "../src/bus/index.js";
 import { settle } from "../src/record/replay.js";
 import { managerRoutes } from "../src/manage/node.js";
@@ -62,7 +57,7 @@ const sinkCup: WorldObject = {
   first_seen_ms: 0, last_seen_ms: 0, last_in_view_ms: 0, facts: { contents: { value: "empty", at_ms: 0, since_ms: 0, certainty: "confirmed" } }, answered_ms: null, devices: [], closer_hold: false, followed_by: null,
 };
 const decisionFor = (action: string, source?: "speech"): DecisionRecord => ({
-  id: source ? "say-1" : "pam-1", seq: source ? 0 : 1, atMs: 1, textSent: "t", finalTime: "x", status: "valid", action, memoryVersion: 1,
+  id: source ? "say-1" : "fsm-1", seq: source ? 0 : 1, atMs: 1, textSent: "t", finalTime: "x", status: "valid", action, memoryVersion: 1,
   prediction: { observation: "o", reasoning: "r", task_index: TASK_NAMES.indexOf(action) },
   world: { objects: [], person_visible: true, vlm_missing: 0, yolo_missing: 0 }, ...(source ? { source } : {}),
 });
@@ -207,48 +202,6 @@ describe("시나리오 2 판단 기능", () => {
     expect(findRoutines([...rows, helpRow(5, "2026-11-24", "22:30")], 540)).toHaveLength(1);
   });
 
-  it("습관 화살표 행동은 그 시각 창(가운데 ± 15분) 안에서만 낸다. 판단은 창 밖이면 PAM이 그 화살표를 골라도 행동 없이 기록한다", async () => {
-    const r: HelpRoutine = { action: WATER_ACTION, place: DESK, place_label: "책상", room: "bed_sw", center_min: 20 * 60, window_min: 15, days: ["a", "b", "c"] };
-    const edge = routineEdge(r);
-    expect(routineAllows([r], edge, kst("2026-11-25", "20:14"), 540)).toBe(true);
-    expect(routineAllows([r], edge, kst("2026-11-25", "19:45"), 540)).toBe(true);
-    expect(routineAllows([r], edge, kst("2026-11-25", "20:30"), 540)).toBe(false);
-    expect(routineAllows([r], edge, kst("2026-11-25", "15:00"), 540)).toBe(false);
-    // 습관 화살표가 아니면 막지 않는다. 자정을 넘는 창도 센다
-    expect(routineAllows([r], { on: "다른 화살표", action: WATER_ACTION }, kst("2026-11-25", "15:00"), 540)).toBe(true);
-    const late: HelpRoutine = { ...r, center_min: 23 * 60 + 55 };
-    expect(routineAllows([late], routineEdge(late), kst("2026-11-26", "00:05"), 540)).toBe(true);
-    const memory = withRoutines(CUP_FSM_MEMORY, [r]);
-    // 앉아 공부를 시작하면 자리에 없음 → 공부하는 중(행동 없음), 그다음 판단에서 습관 화살표(공부하는 중 → 공부하는 중)
-    const sit = memory.states.find((st) => st.id === "away")!.next.findIndex((e) => e.to === STUDY_STATE);
-    const pam = await startFakePamLlm({ predict: (v) => v.last_state === STUDY_STATE
-      ? { observation: "o", reasoning: "r", state: STUDY_STATE, from: STUDY_STATE, next_index: 0 }
-      : { observation: "o", reasoning: "r", state: STUDY_STATE, from: "away", next_index: sit } });
-    try {
-      const run = async (hm: string, allowed: boolean) => {
-        const world = new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });
-        const clock = { t: kst("2026-11-25", hm), now() { return this.t; } };
-        const out: DecisionRecord[] = [];
-        const d = new Decider({
-          pam: pamClientFor(pam), world, trigger: new Trigger({ mode: "event", minGapMs: 0, periodMs: 1000, idleStopMs: 1e9, liveMs: 10_000, maxInflight: 1 }, 0),
-          tasks: () => [...TASK_NAMES], memory: () => ({ memory, kind: "fsm" as const, version: 0 }), emit: () => {}, offsetMinutes: 540, clock,
-          onDecision: (x) => out.push(x), ...(allowed ? {} : { edgeAllowed: (e: { on: string | null; action: string | null }, at: number) => routineAllows([r], e, at, 540) }),
-        });
-        for (let i = 0; i < 2; i++) {
-          d.onChanges(world.heard(`물 ${i}`, clock.t));
-          d.tick();
-          await d.idle();
-          clock.t += 2000;
-        }
-        return out.at(-1)!;
-      };
-      expect(await run("20:30", true)).toMatchObject({ action: WATER_ACTION });
-      expect(await run("20:30", false)).toMatchObject({ action: null, fsm: { from: STUDY_STATE, action: WATER_ACTION } });
-      expect(await run("20:05", false)).toMatchObject({ action: WATER_ACTION });
-    } finally {
-      await pam.close();
-    }
-  });
 
   it("습관은 로봇 FSM에 「공부하는 중」 상태와 배운 화살표로 들어가 대시보드 FSM에 보인다", () => {
     const r: HelpRoutine = { action: WATER_ACTION, place: DESK, place_label: "책상", room: "bed_sw", center_min: 20 * 60, window_min: 15, days: ["a", "b", "c"] };
@@ -314,34 +267,6 @@ describe("시나리오 2 판단 기능", () => {
     expect(records[0]!.text).toMatch(/^\d\d:\d\d · 책상에서 공부 중 · 물 한 잔 요청 · 전달 완료$/);
   });
 
-  it("하루 끝 반성은 사흘의 도움 기록에서 찾은 습관을 다음 날 로봇 FSM의 「공부하는 중」 화살표로 더한다", async () => {
-    const pam = await startFakePamLlm({
-      chunk: (v: ChunkView) => ({ chunks: v.lines.map((l) => ({ start: l.substring(0, 8), end: l.substring(0, 8), text: l.substring(11) })) }),
-      reflect: () => candidateFsmOf(CUP_FSM_MEMORY), check: () => ({ ok: true, items: [] }),
-      mark: (v: MarkView) => ({ candidates: v.candidates.map(([state, candidate]) => ({ state, candidate, times: [] })), actions: v.actions.map((action) => ({ action, times: [] })), unseen: [] }),
-    });
-    try {
-      const db = HistoryDb.open(":memory:");
-      for (const [day, hm] of [["2026-11-22", "20:02"], ["2026-11-23", "19:58"], ["2026-11-24", "20:04"]] as const) {
-        db.add("detection", kst(day, hm) - 60_000, "사람 보임");
-        const row = helpRow(0, day, hm).data as HelpRecord;
-        db.add("help", row.at_ms, row.text, { subject: WATER_ACTION, data: row });
-      }
-      const r = await runNight(db, pamClientFor(pam), "2026-11-24", { dir: mkdtempSync(join(tmpdir(), "s2-night-")) });
-      expect(r.ok, JSON.stringify(r)).toBe(true);
-      const m = memoryForDay(db, "2026-11-25").memory as FsmMemory;
-      expect(m.states.find((st) => st.id === STUDY_STATE)?.next.find((e) => e.action === WATER_ACTION)).toMatchObject({ on: "사용자가 저녁 8시 2분 전후에 책상에서 공부한다." });
-      // 이틀 기록으로는 더하지 않는다
-      const two = HistoryDb.open(":memory:");
-      for (const [day, hm] of [["2026-11-22", "20:02"], ["2026-11-23", "19:58"]] as const) {
-        two.add("detection", kst(day, hm) - 60_000, "사람 보임");
-        const row = helpRow(0, day, hm).data as HelpRecord;
-        two.add("help", row.at_ms, row.text, { subject: WATER_ACTION, data: row });
-      }
-      await runNight(two, pamClientFor(pam), "2026-11-23", { dir: mkdtempSync(join(tmpdir(), "s2-night-")) });
-      expect((memoryForDay(two, "2026-11-24").memory as FsmMemory).states.some((st) => st.id === STUDY_STATE)).toBe(false);
-    } finally { await pam.close(); }
-  });
 
   it("습관 시각(가운데 −5분부터 +15분까지)이 되면 부르지 않아도 책상을 보는 자리로 하루 한 번 확인하러 간다", () => {
     const r: HelpRoutine = { action: WATER_ACTION, place: DESK, place_label: "책상", room: "bed_sw", center_min: 20 * 60, window_min: 15, days: ["a", "b", "c"] };

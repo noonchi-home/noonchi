@@ -13,7 +13,7 @@ export function startSay(core: HomeCore): void {
     core.machines.sample(core);
     const { tracker } = core;
     const text = sayLine({ plan: plans.current(), command: core.command, world: core.view(), nowMs: Date.now(), look: core.lookSay,
-      reflected: core.reflected, service: core.serviceSaid, help: core.helpSaid });
+      service: core.serviceSaid, help: core.helpSaid });
     const status: Body<"/act/status"> = { hold: !!tracker?.waiting(), text, tasks: [...TASK_NAMES], placed: [...(tracker?.placed() ?? [])] };
     const signature = JSON.stringify(status);
     if (core.statusSent === signature) return;
@@ -41,13 +41,4 @@ export function sayTimer(core: HomeCore): void {
   if (core.brainMirror || core.decideTimer) return;
   core.decideTimer = setInterval(core.speak, 1000);
   core.decideTimer.unref?.();
-}
-
-/** 반성 사건(src/server/start.ts가 넘긴다): 말풍선 카드가 20초 동안 배운 습관을 말한다. */
-export function onReflection(core: HomeCore, event: Extract<BrainLog, { type: "reflection" }>): void {
-  if (!event.ok) return;
-  core.invalidateMemory();
-  core.reflected = { atMs: event.at_ms, learned: event.learned?.length ?? 0, active: event.active?.length ?? 0 };
-  core.speak();
-  setTimeout(() => core.speak(), SAY_DONE_MS + 50).unref?.();
 }

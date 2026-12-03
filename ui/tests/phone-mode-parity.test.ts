@@ -52,8 +52,8 @@ afterEach(() => { while (made.length) made.pop()!.close(); });
 const APPROVE = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
 const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: APPROVE };
 const DOCK = { type: "command", id: "dock:1", step: "dock:1:1", text: "충전 자리로 가 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
-const GO = { type: "command", id: "plan:pam-1", step: "plan:pam-1:1", text: "식탁으로 가 주세요", vision: "식탁까지 2.1m", choices: [{ id: "done", label: "완료" }], target: null, speak: true, kind: "go" };
-const ASK = { type: "command", id: "plan:pam-2", step: "plan:pam-2:1", text: "컵을 치울까요?", vision: null, choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], target: null, speak: true, grade: "question" };
+const GO = { type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 가 주세요", vision: "식탁까지 2.1m", choices: [{ id: "done", label: "완료" }], target: null, speak: true, kind: "go" };
+const ASK = { type: "command", id: "plan:fsm-2", step: "plan:fsm-2:1", text: "컵을 치울까요?", vision: null, choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], target: null, speak: true, grade: "question" };
 
 /** 모드마다 AR 대역: 실제 모드는 가짜 WebXR 세션, 영상 모드는 대역 영상·인코더·그림판. */
 function arDepsFor(video: boolean): Partial<ControllerDeps> {

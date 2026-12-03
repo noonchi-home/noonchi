@@ -3,7 +3,7 @@
 //  - 폰은 명령을 듣고 REACT_MS 뒤 그 명령이 보낸 안내 길(guide)만 WALK_MPS로 걷는다. 안내가 없으면(보류) 서 있는다. 서 있으면 그 명령의 비출 곳·대상을, 걸으면 다음 경유점을 본다.
 //  - VLM은 엔진 프레임(100ms)마다 그때 시스템 간격(빠름 1초·보통 2초, act의 fastVlm)으로 찍고, 답은 촬영 뒤 1.5~1.9초에 온다. 사진에는 그때 폰 카메라 화면 안의 사람·컵·물병만 든다.
 //  - World State는 집 상태 노드처럼 바뀐 것이 있을 때만 rev를 올리고 250ms마다 같은 rev로 다시 내며, 새 집 사진은 /world/household_photo로도 낸다.
-//  - 부르는 말(「클로이드!」)은 에이전트가 request_task로 넘긴 말 부탁, PAM 답은 배운 화살표를 고른 판단으로 넣는다(모델 자리의 합성 입력).
+//  - 부르는 말(「클로이드!」)은 에이전트가 request_task로 넘긴 말 부탁, 판단 답은 배운 화살표를 고른 판단으로 넣는다(모델 자리의 합성 입력).
 import { BusNode, MemoryBus, Outbox, VirtualClock, type Body } from "../../src/bus/index.js";
 import { settle } from "../../src/record/replay.js";
 import { historyRoutes } from "../../src/record/history.js";
@@ -51,7 +51,7 @@ const DESK_SURFACE = { id: DESK, label: "침실 1 책상", room: "bed_sw", cente
 const living = map.stations.find((s) => s.id === "living_standby")!;
 /** VLM 답 지연(ms): 잰 평균 nano 1.6초·mini 1.8초 근처를 돈다. */
 const LAGS = [1600, 1800, 1500, 1900, 1700];
-/** 폰을 든 사람이 집기·놓기·따르기를 마치는 데 드는 때(ms)와 사용자가 질문에 답하기까지(ms), PAM 답 지연(ms). */
+/** 폰을 든 사람이 집기·놓기·따르기를 마치는 데 드는 때(ms)와 사용자가 질문에 답하기까지(ms), 판단 답 지연(ms). */
 const HAND_MS = 3000, POUR_MS = 4000, ANSWER_MS = 2000, PAM_MS = 1500;
 /** 집 시간대(서울)의 그날 HH:MM:SS → ms. */
 export const kstMs = (day: string, hms: string) => Date.parse(`${day}T${hms}+09:00`);
@@ -167,11 +167,11 @@ export async function replayDay(o: {
       photoSeen();
     } });
   };
-  // ── PAM(습관 날): 관찰 글(src/world/text.ts)에 노트북 쓰는 중과 「책상 위 마실 것 없음」이 있으면 배운 화살표로 물 한 잔 가져다주기
-  //    (실제 PAM이 이 두 줄로 그 화살표를 고른다: 2026-11-22 실제 모델 4/4, 마실 것 없음 줄이 없으면 0/4) ──
-  let pamSent = false, decSeq = 0;
+  // ── 판단(습관 날): 관찰 글(src/world/text.ts)에 노트북 쓰는 중과 「책상 위 마실 것 없음」이 있으면 배운 화살표로 물 한 잔 가져다주기
+  //    (실제 FSM 판단이 이 두 줄로 그 화살표를 고른다: 2026-11-22 실제 모델 4/4, 마실 것 없음 줄이 없으면 0/4) ──
+  let judgeSent = false, decSeq = 0;
   const photoSeen = () => {
-    if (o.mode !== "habit" || pamSent) return;
+    if (o.mode !== "habit" || judgeSent) return;
     const textSent = textFromWorld(world, [], { nowMs: clock.now(), offsetMinutes: 540 });
     if (!/\[지속\] 사람 노트북 쓰는 중/.test(textSent) || !/\[지속\] 침실 1 책상 위 마실 것 없음/.test(textSent)) return;
     const st = map.stations.find((s) => s.id === "desk_watch")!;
@@ -179,13 +179,13 @@ export async function replayDay(o: {
     const state = o.memory.states.find((s) => s.id === "studying");
     const next = state?.next.findIndex((e) => e.action === WATER_ACTION) ?? -1;
     if (!state || next < 0) return;
-    pamSent = true;
+    judgeSent = true;
     later(PAM_MS, () => {
       const prediction = { observation: "사용자가 책상에서 노트북으로 공부하고 있고 책상 위에 마실 물이 없다.", reasoning: "평소 이 시간에 물을 찾는다.", task_index: tasks.indexOf(WATER_ACTION), state: "studying", from: "studying", next_index: next };
-      const d: DecisionRecord = { id: `pam-${++decSeq}`, seq: decSeq, atMs: clock.now(), request_rev: rev, finalTime: new Date(clock.now()).toISOString(), textSent, tasks,
+      const d: DecisionRecord = { id: `fsm-${++decSeq}`, seq: decSeq, atMs: clock.now(), request_rev: rev, finalTime: new Date(clock.now()).toISOString(), textSent, tasks,
         status: "valid", action: WATER_ACTION, prediction, fsm: fsmStep(o.memory, prediction), memoryVersion: 2,
         world: { objects: [], person_visible: true, yolo_missing: 0, vlm_missing: 0 } };
-      add("water", { via: "pam", learned: d.fsm?.learned });
+      add("water", { via: "fsm", learned: d.fsm?.learned });
       void brainNode.publish("/brain/decision", { decision: d, at_ms: clock.now(), rev, check: { ok: true } });
     });
   };
@@ -258,7 +258,6 @@ export async function replayDay(o: {
     bus, epoch, clock, log: fail, triggers, portals: floor.portals, map: () => map, viewers: () => [], checking: () => null, learning: () => false, onTvOffer: () => {}, home: "h", onTvHabit: () => {},
     routines: () => o.mode === "habit" ? adoptedRoutines(o.db, o.memory, clock.now()) : [], offsetMinutes: 540,
     dayOf: (ms) => calendarDay(ms, 540),
-    hold: () => false,
     afterTick: () => { if (world.eye) tracker.updateGoal(); },
   });
   let worldSeen: WorldView = world, worldRev = 0;

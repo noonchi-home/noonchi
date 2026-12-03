@@ -38,7 +38,7 @@ export function markTone(m: Pick<TraceMark, "kind" | "state" | "tone">): MarkTon
   return m.kind === "device" && m.state === "done" ? "success" : "default";
 }
 
-/** 줄 종류(kind)·이름(name) → 트윈 표시 종류. 없는 줄(행동 선택·대기 판단·PAM 판단·VLM 장면 해석·사용자 상태 변화 등)은 트윈에 그리지 않는다. */
+/** 줄 종류(kind)·이름(name) → 트윈 표시 종류. 없는 줄(행동 선택·대기 판단·FSM 판단·VLM 장면 해석·사용자 상태 변화 등)은 트윈에 그리지 않는다. */
 const MARK_OF: Record<string, TraceMarkKind> = {
   "EXECUTION 이동 안내": "leg",
   "EXECUTION 집기 안내": "spot",

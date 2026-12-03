@@ -3,7 +3,7 @@
 // 칸은 그 잇기가 채우기 전에는 읽지 않는다. 말풍선 카드 speak는 say.ts가 채우기 전까지 아무것도 하지 않는다.
 import { ProgressReplies, type ExecutionTracker, type Looker, type PlanHub, type loadActConfig } from "../../act/index.js";
 import type { Agent, ApprovalStore, Observer, PlaceInfo, Planner, Policy } from "../../agent/index.js";
-import type { BrainPlans, MakePlan, Decider, HelpRoutine, PersonLane, ThoughtFeed } from "../../brain/index.js";
+import type { BrainPlans, MakePlan, HelpRoutine, PersonLane, ThoughtFeed } from "../../brain/index.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { HabitFsm } from "../../contract/habit.js";
@@ -89,7 +89,6 @@ export class HomeCore {
   plans!: PlanHub;
   act!: ReturnType<typeof loadActConfig>;
   thoughts: ThoughtFeed | null = null;
-  decider: Decider | null = null;
   beer?: import("./beer.js").HomeBeer;
   /** 컵 사건 어댑터(식탁 관찰 자리가 있는 집, src/server/home/cup.ts). */
   cup?: import("./cup.js").HomeCup;
@@ -114,10 +113,8 @@ export class HomeCore {
   goalPlans: BrainPlans | null = null;
   goalPulse: number | null = null;
   roomWatch?: import("../../goal/index.js").RoomWatch;
-  /** 도움 습관 방문(목표 노드). 하루 마치기가 결과를 기다리는 방문이 있는지 본다. */
+  /** 도움 습관 방문(목표 노드). */
   habitWatch?: import("../../goal/index.js").HabitWatch;
-  /** 하루 마치기 중(판단·습관 방문을 멈춘다). */
-  finishing = false;
   tvWatch?: import("../../goal/index.js").TvWatch;
   picturedViewer?: import("../../goal/index.js").GoalNode["picturedViewer"];
   tvPower?: import("./tv-power-wire.js").TvPowerWire;
@@ -140,7 +137,6 @@ export class HomeCore {
   brainPlans: BrainPlans | null = null;
   brainStatus: Body<"/act/status"> | null = null;
   makePlan!: MakePlan;
-  invalidateMemory = () => {};
   mirror: WorldMirror | null = null;
   phoneNode: BusNode | null = null;
   machineRecorder: BusNode | null = null;
@@ -171,7 +167,6 @@ export class HomeCore {
   /** 시간 줄 사람 줄 자료(src/brain/person.ts): 판단·World State로 정한 지금 사람 상태(접속한 대시보드에 마지막 것을 다시 보낸다). */
   person: PersonLane | null = null;
   lookSay: { place: string; atMs: number } | null = null;
-  reflected: { atMs: number; learned: number; active: number } | null = null;
   serviceSaid: { text: string; atMs: number } | null = null;
   /** 마지막 도움 기록 글과 그 시각(메시지 상자, src/act/help-record.ts). */
   helpSaid: { text: string; atMs: number } | null = null;

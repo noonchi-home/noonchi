@@ -4,8 +4,8 @@
 import type { CupEvent } from "../../contract/cup.js";
 import type { CheckMoment } from "../../contract/reflection.js";
 import { ANY_STATE, ASK_ON_DRINKING, validateMemory, type FsmMemory } from "../decision.js";
-import { FOLLOW_SECONDS, type CheckDay } from "../pam/adopt.js";
-import { candidateMoments, type CandidateMoment } from "../pam/adopt-moments.js";
+import { FOLLOW_SECONDS, type CheckDay } from "./adopt.js";
+import { candidateMoments, type CandidateMoment } from "./adopt-moments.js";
 
 export const CUP_LEAVE_ON = "사용자가 컵을 식탁에 내려놓고 자리에서 일어난다.";
 export const CUP_NEXT_ON = "사용자가 쓴 컵을 식탁에 둔 채 다른 활동을 시작한다.";
@@ -18,10 +18,6 @@ export function cupRuleOf(from: string | null, e: { to: string | null; on: strin
   if (from === "away" && e.on === CUP_NEXT_ON && e.action === CLEAR) return "cup_after_next";
   return null;
 }
-
-/** 시각(ms) → 그 시간대의 자정부터 초. */
-export const secOfDay = (atMs: number, offsetMinutes: number) =>
-  Math.floor(((((atMs + offsetMinutes * 60_000) % 86_400_000) + 86_400_000) % 86_400_000) / 1000);
 
 export interface CupDay { day: string; start: number; end: number; events: (CupEvent & { sec: number })[]; robot: [number, number][] }
 type Outcome = NonNullable<CheckMoment["outcome"]>;

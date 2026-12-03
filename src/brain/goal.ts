@@ -4,7 +4,7 @@
 // - 맞는 화살표: 그 행동이 지금 행동 목록에 있고, afterUse이고, 손대는 종류(touchTarget)가 사람이 쓰는 종류다. 배우기 전(seed)의 떠날 때 묻기는 목표가 아니다.
 // - 맞는 행동이 하나일 때만 고른다(둘 이상이면 어느 것이 먼저 올지 FSM으로 정할 수 없어 세우지 않는다).
 import { taskOf, touchTarget } from "../act/tasks.js";
-import { AWAY_STATE, type FsmEdge, type PamMemory } from "./decision.js";
+import { AWAY_STATE, type FsmEdge, type DecisionMemory } from "./decision.js";
 
 /** 고른 목표: 지금 상태, 그 상태 next의 번호, 화살표 도착·사건·조건·행동. */
 export interface GoalPick { state: string; index: number; to: string; on: string; when: string | null; action: string;
@@ -13,7 +13,7 @@ export interface GoalPick { state: string; index: number; to: string; on: string
   /** 떠난 뒤 다음 활동을 확인하고 정리하는가(식사 목표 checking). */
   check: boolean }
 
-export function goalAhead(i: { memory: PamMemory; kind: "list" | "fsm"; state: string | null; tasks: readonly string[]; cls: string;
+export function goalAhead(i: { memory: DecisionMemory; kind: "list" | "fsm"; state: string | null; tasks: readonly string[]; cls: string;
   allows?: (state: string, edge: FsmEdge) => boolean }): GoalPick | null {
   if (i.kind !== "fsm" || !("states" in i.memory) || i.state === null) return null;
   const here = i.memory.states.find((s) => s.id === i.state);

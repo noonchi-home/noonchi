@@ -1,6 +1,6 @@
 import type { ManualComparison, ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualScores, ManualSignal, ManualVersions } from "../../contract/manual-learning.js";
 import { advance, idle, recordingRef, sourceKey, validateManualFsm } from "./runtime.js";
-import type { PamLlm } from "../pam/llm.js";
+import type { FsmLlm } from "../llm/index.js";
 import { TIMEOUT, type Lang, type Lists } from "../userfsm/fsm.js";
 import { buildFsm } from "../userfsm/night.js";
 import type { CameraResult } from "../userfsm/run.js";
@@ -237,7 +237,7 @@ export const TIMER_SEC = 16;
 
 /** 밤 자기반성(슬라이드 「밤 자기반성」, plans/2026-12-03-switch-to-userfsm.md W2-3): 지금 날 판단 기록과 지금 판본으로 night.ts가 새 FSM을 한 번 만들고,
  *  타이머 초만 TIMER_SEC로 맞춰 그날 판본으로 저장한다. 낮 기록 줄은 판단마다 고른 Trigger와 LLM이 말한 상태, 그 판단에 함께 들어온 가전 Trigger다. */
-export async function reflectUserFsm(llm: Pick<PamLlm, "complete">, versions: UserFsmVersions, lists: Lists,
+export async function reflectUserFsm(llm: Pick<FsmLlm, "complete">, versions: UserFsmVersions, lists: Lists,
   o: { atMs: number; offsetMinutes?: number; lang?: Lang; timeoutMs?: number }): Promise<UserFsmVersion> {
   const rows = versions.records(versions.day());
   const day: CameraResult[] = [];
