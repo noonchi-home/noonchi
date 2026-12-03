@@ -3,4 +3,5 @@
 export { approach, floorPlanFrom, roomAt, route } from "./route.js";
 export { insidePolygon } from "./floor.js";
 export { walkingGeometry } from "./walk-guide.js";
-export { WALK_STEP, attach, furnitureBodies, gridParts, gridRoute, moveStop, walkGrid, walkWay, type RouteOptions, type WalkGrid, type WalkWay } from "./walk-grid.js";
+export { WALK_STEP, attach, furnitureBodies, gridParts, gridPoint, gridRoute, moveStop, walkGrid, walkWay, type RouteOptions, type WalkGrid, type WalkWay } from "./walk-grid.js";
+export { CLOID, along, clean, cloidTimed, cloidWay, cloidWayOf, gap, pose, timedGridEye, yawOf, type CloidAt, type CloidPlace, type CloidPose, type CloidTarget, type CloidWay, type XZ } from "./timed-walk.js";

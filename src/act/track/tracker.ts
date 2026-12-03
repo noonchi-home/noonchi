@@ -115,6 +115,9 @@ export interface TrackerOptions {
     choose?(job:Extract<import("../../contract/machines.js").HouseholdOffer,{kind:"choose_station"}>, signal:AbortSignal):Promise<string|null>;
     tvAllowed?(job:import("../../contract/machines.js").HouseholdOffer):boolean;
     result(value:DirectiveResult):void;
+    /** 녹화 재생(영상 시각 걷기)이면 지금 영상 시각의 폰 자리에서 가장 가까운 걷기 격자 점(src/layout/timed-walk.ts timedGridEye), 아니면 null.
+     *  녹화 모드는 폰 자세가 없어 대기 자리 도착을 이 점이 대기 자리 격자 점과 같아지는 때로 본다(src/act/robot/dock.ts). */
+    recordedGridEye?(): [number, number] | null;
   };
   plans: PlanHub;
   /** 계획 전 검사(src/act/check.ts checkDecision). 에이전트를 부르기 전에 본다. 없으면 통과. */
