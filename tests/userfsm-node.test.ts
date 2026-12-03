@@ -203,7 +203,7 @@ describe("사용자 FSM 판단 노드", () => {
       const happened = seen.flatMap((b) => b.happened);
       const observed = observedPower(change())!.observed;
       expect(happened.filter((h) => h.trigger === "tv on")).toEqual([
-        { t: observed, kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing" },
+        { t: observed, kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
       ]);
       expect(seen.at(-1)).toMatchObject({ state: "watching_tv ongoing" });
       // 시작 상태(꺼짐)는 Trigger가 아니다

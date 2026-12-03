@@ -119,17 +119,19 @@ describe("사용자 FSM 움직이기", () => {
     expect(r.camera(cam(6, "none", "drinking done"))).toEqual([{ t: s(6), kind: "align", trigger: "align", from: "drinking ongoing", to: "drinking done" }]);
   });
 
-  it("타이머가 돌아도 다른 활동을 두 번 말하면 바로 돕는 화살표(tv on / clear cup)로 맞추고, 켠 타이머는 계속 돌아 0:14에 켠 상태의 Timeout 행동을 낸다(시연 기준 7절)", () => {
+  it("타이머가 돌아도 다른 활동을 두 번 말하면 바로 돕는 화살표(tv on / clear cup)로 맞추고 음수는 켜진 채다. 음수 타이머는 계속 돌아 0:14에 음수를 그 Timeout 화살표대로 끝낸다(명세 4·5)", () => {
     const r = drinkingThenLeft();
     r.camera(cam(6, "none", "watching_tv ongoing"));
     expect(r.camera(cam(8, "none", "watching_tv ongoing"))).toEqual([
-      { t: s(8), kind: "action", trigger: "align", action: "clear cup" },
-      { t: s(8), kind: "move", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing" },
+      { t: s(8), kind: "action", trigger: "align", action: "clear cup", activity: "watching_tv" },
+      { t: s(8), kind: "move", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
     ]);
     expect(r.camera(cam(20, "none", "watching_tv ongoing"))).toEqual([
-      { t: s(14), kind: "action", trigger: "Timeout", action: "clear cup", from: "drinking ongoing" },
+      { t: s(14), kind: "action", trigger: "Timeout", action: "clear cup", activity: "drinking" },
+      { t: s(14), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
     ]);
-    expect(r.state).toBe("watching_tv ongoing");
+    expect(r.state).toBe("drinking done");
+    expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
   });
 
   it("첫날(빈 FSM)은 관찰만 한다: 상태도 행동도 없다", () => {
@@ -195,18 +197,20 @@ describe("타이머는 켠 상태의 것이다(시연 기준 7절)", () => {
     r.appliance({ t: 37_900, trigger: "tv on" });
     r.camera(cam(38, "none", "watching_tv ongoing"));
     expect(r.camera(cam(40, "none", "watching_tv ongoing"))).toEqual([
-      { t: s(40), kind: "align", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing" },
+      { t: s(40), kind: "align", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
     ]);
     return r;
   };
 
-  it("09: 시청 중으로 옮겨도 음수 중 타이머가 돌아 43초에 음수 중의 Timeout 행동(clear cup)을 내고, 상태는 시청 중 그대로다. 그 뒤 소파를 떠나면 TV를 끈다", () => {
+  it("09: 시청 중으로 옮겨도 음수는 켜진 채이고 음수 타이머가 돌아 43초에 음수를 Timeout 화살표대로 끝낸다(clear cup, 음수 끝). 시청은 그대로이고 소파를 떠나면 TV를 끈다", () => {
     const r = day09();
     expect(r.camera(cam(42, "none", "watching_tv ongoing"))).toEqual([]);
     expect(r.camera(cam(44, "none", "watching_tv ongoing"))).toEqual([
-      { t: s(43), kind: "action", trigger: "Timeout", action: "clear cup", from: "drinking ongoing" },
+      { t: s(43), kind: "action", trigger: "Timeout", action: "clear cup", activity: "drinking" },
+      { t: s(43), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
     ]);
-    expect(r.state).toBe("watching_tv ongoing");
+    expect(r.state).toBe("drinking done");
+    expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
     expect(r.camera(cam(60, "none", "watching_tv ongoing"))).toEqual([]);
     expect(r.camera(cam(101, "left seat(sofa)"))).toEqual([
       { t: s(101), kind: "action", trigger: "left seat(sofa)", action: "turn off tv" },
@@ -216,7 +220,7 @@ describe("타이머는 켠 상태의 것이다(시연 기준 7절)", () => {
 
   it("다른 상태에 있어도 켠 상태의 Stop_Timer 트리거(sat down(chair))가 오면 타이머를 멈춘다", () => {
     const r = day09();
-    expect(r.camera(cam(41, "sat down(chair)", "watching_tv ongoing"))).toEqual([{ t: s(41), kind: "timer_stop", trigger: "sat down(chair)" }]);
+    expect(r.camera(cam(41, "sat down(chair)", "watching_tv ongoing"))).toEqual([{ t: s(41), kind: "timer_stop", trigger: "sat down(chair)", activity: "drinking" }]);
     expect(r.camera(cam(50, "none", "watching_tv ongoing"))).toEqual([]);
     expect(r.state).toBe("watching_tv ongoing");
   });
@@ -233,5 +237,125 @@ describe("타이머는 켠 상태의 것이다(시연 기준 7절)", () => {
     ]);
     expect(r.camera(cam(45, "person appeared"))).toEqual([{ t: s(45), kind: "ignore", trigger: "person appeared", from: "drinking done" }]);
     expect(r.camera(cam(52, "sat down(chair)"))).toEqual([{ t: s(52), kind: "ignore", trigger: "sat down(chair)", from: "drinking done" }]);
+  });
+});
+
+// 여러 활동(명세 2026-12-03): 마시며 TV 보기. Trigger 이름은 src/brain/keyword/triggers.ts
+const both = (): UserFsm => ({ states: [
+  { id: "drinking ongoing", timerSec: 16, next: [
+    { on: ["left seat(sofa)"], action: "Start_Timer", to: "drinking ongoing" },
+    { on: ["sat down(sofa)"], action: "Stop_Timer", to: "drinking ongoing" },
+    { on: ["Timeout"], action: "clear cup", to: "drinking done" },
+    { on: ["put cup in sink"], to: "drinking done" },
+    { on: ["tv on"], to: "watching_tv ongoing" },
+  ] },
+  { id: "drinking done", next: [{ on: ["picked up cup"], to: "drinking ongoing" }] },
+  { id: "watching_tv ongoing", timerSec: 10, next: [
+    { on: ["left seat(sofa)"], action: "Start_Timer", to: "watching_tv ongoing" },
+    { on: ["sat down(sofa)"], action: "Stop_Timer", to: "watching_tv ongoing" },
+    { on: ["Timeout"], action: "turn off tv", to: "watching_tv done" },
+    { on: ["tv off"], to: "watching_tv done" },
+  ] },
+  { id: "watching_tv done", next: [{ on: ["tv on"], action: "turn on tv", to: "watching_tv ongoing" }] },
+] });
+/** 0:02 음수 중으로 맞춤 → 0:03 tv on: 음수는 켜진 채 시청이 더해진다. */
+const drinkingThenTv = (fsm = both()) => {
+  const r = new UserFsmRunner(fsm);
+  r.camera(cam(0, "none", "drinking ongoing"));
+  expect(r.camera(cam(2, "none", "drinking ongoing"))).toEqual([{ t: s(2), kind: "align", trigger: "align", from: "idle", to: "drinking ongoing" }]);
+  r.appliance({ t: s(3), trigger: "tv on" });
+  expect(r.camera(cam(4, "none"))).toEqual([
+    { t: s(3), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
+  ]);
+  expect([...r.activities]).toEqual([["drinking", "drinking ongoing"], ["watching_tv", "watching_tv ongoing"]]);
+  expect(r.state).toBe("watching_tv ongoing");
+  expect(r.fromStates()).toEqual(["drinking ongoing", "watching_tv ongoing"]);
+  return r;
+};
+
+describe("여러 활동을 함께 켜 둔다(명세 2026-12-03)", () => {
+  it("TV를 켜도 음수는 켜진 채이고 음수 신호로 음수만 끝난다. 끝난 활동은 목록에서 빠지고, 다른 상태에 들어간 뒤에는 그 done의 신호도 무시한다", () => {
+    const r = drinkingThenTv();
+    expect(r.camera(cam(6, "put cup in sink"))).toEqual([
+      { t: s(6), kind: "move", trigger: "put cup in sink", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+    ]);
+    expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
+    expect(r.fromStates()).toEqual(["watching_tv ongoing", "drinking done"]);
+    // 마지막으로 들어간 done의 화살표는 산다
+    expect(r.camera(cam(8, "picked up cup"))).toEqual([
+      { t: s(8), kind: "move", trigger: "picked up cup", from: "drinking done", to: "drinking ongoing", activity: "drinking" },
+    ]);
+    expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"], ["drinking", "drinking ongoing"]]);
+    r.camera(cam(10, "put cup in sink"));
+    r.appliance({ t: s(11), trigger: "tv off" });
+    // 켜진 활동이 하나뿐이던 일이라 activity 칸이 없다
+    expect(r.camera(cam(12, "none"))).toEqual([{ t: s(11), kind: "move", trigger: "tv off", from: "watching_tv ongoing", to: "watching_tv done" }]);
+    expect(r.camera(cam(14, "picked up cup"))).toEqual([{ t: s(14), kind: "ignore", trigger: "picked up cup", from: "watching_tv done" }]);
+  });
+
+  it("한 신호로 두 활동의 타이머가 따로 켜지고 따로 끝난다. 자리 안 보임이면 둘 다 멈춘다", () => {
+    const r = drinkingThenTv();
+    expect(r.camera(cam(6, "left seat(sofa)"))).toEqual([
+      { t: s(6), kind: "timer_start", trigger: "left seat(sofa)", activity: "drinking" },
+      { t: s(6), kind: "timer_start", trigger: "left seat(sofa)", activity: "watching_tv" },
+    ]);
+    expect(r.timerEnd()).toBe(s(16));
+    expect(r.timerEnds()).toEqual({ drinking: s(22), watching_tv: s(16) });
+    expect(r.camera(cam(9, "seat out of view"))).toEqual([]);
+    expect(r.timerEnd()).toBeNull();
+    expect(r.camera(cam(11, "none"))).toEqual([]);
+    expect(r.timerEnds()).toEqual({ drinking: s(24), watching_tv: s(18) });
+    expect(r.camera(cam(19, "none"))).toEqual([
+      { t: s(18), kind: "action", trigger: "Timeout", action: "turn off tv", activity: "watching_tv" },
+      { t: s(18), kind: "move", trigger: "Timeout", from: "watching_tv ongoing", to: "watching_tv done", activity: "watching_tv" },
+    ]);
+    expect(r.timerEnd()).toBe(s(24));
+    expect(r.camera(cam(25, "none"))).toEqual([
+      { t: s(24), kind: "action", trigger: "Timeout", action: "clear cup" },
+      { t: s(24), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done" },
+    ]);
+    expect(r.timerEnd()).toBeNull();
+  });
+
+  it("한 신호에 같은 활동으로 가는 화살표가 둘이면 먼저 켜진 활동의 것 하나만 탄다(마지막으로 들어간 상태는 맨 뒤)", () => {
+    const r = drinkingThenTv();
+    r.appliance({ t: s(5), trigger: "tv off" });
+    expect(r.camera(cam(6, "none"))).toEqual([
+      { t: s(5), kind: "move", trigger: "tv off", from: "watching_tv ongoing", to: "watching_tv done", activity: "watching_tv" },
+    ]);
+    r.appliance({ t: s(7), trigger: "tv on" });
+    // watching_tv done의 「tv on / turn on tv」는 타지 않는다
+    expect(r.camera(cam(8, "none"))).toEqual([
+      { t: s(7), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
+    ]);
+  });
+
+  it("켜진 활동을 맞출 때는 그 활동 자기 상태의 화살표만 본다(마지막으로 들어간 다른 활동 상태의 화살표는 안 본다)", () => {
+    const fsm = both();
+    // 규칙 10을 어긴 화살표: 맞추기가 시청 중에서 끌어오면 clear cup이 나온다
+    fsm.states[2]!.next.push({ on: ["asked for water"], action: "clear cup", to: "drinking done" });
+    const r = drinkingThenTv(fsm);
+    r.camera(cam(6, "none", "drinking done"));
+    expect(r.camera(cam(8, "none", "drinking done"))).toEqual([
+      { t: s(8), kind: "move", trigger: "align", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+    ]);
+    expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
+  });
+
+  it("활동의 지금 상태가 켠 상태가 아니면(타이머 중 컵을 싱크대에) 켠 상태의 Stop_Timer 트리거로 멈추고, 끝나면 켠 상태의 Timeout 행동만 한다", () => {
+    const start = () => {
+      const r = new UserFsmRunner(both());
+      r.camera(cam(0, "none", "drinking ongoing"));
+      r.camera(cam(2, "none", "drinking ongoing"));
+      expect(r.camera(cam(4, "left seat(sofa)"))).toEqual([{ t: s(4), kind: "timer_start", trigger: "left seat(sofa)" }]);
+      expect(r.camera(cam(6, "put cup in sink"))).toEqual([{ t: s(6), kind: "move", trigger: "put cup in sink", from: "drinking ongoing", to: "drinking done" }]);
+      return r;
+    };
+    const stopped = start();
+    expect(stopped.camera(cam(8, "sat down(sofa)"))).toEqual([{ t: s(8), kind: "timer_stop", trigger: "sat down(sofa)" }]);
+    expect(stopped.timerEnd()).toBeNull();
+    const ran = start();
+    expect(ran.camera(cam(21, "none"))).toEqual([{ t: s(20), kind: "action", trigger: "Timeout", action: "clear cup", from: "drinking ongoing" }]);
+    expect(ran.state).toBe("drinking done");
   });
 });
