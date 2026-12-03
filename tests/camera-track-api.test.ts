@@ -67,15 +67,15 @@ describe("폰 보정 기록 REST", () => {
     mkdirSync(clips);
     writeFileSync(join(clips, "sources.json"), JSON.stringify([{ source: "시나리오 2_(물컵)/일찍치움_1.MOV", ref: SHA, durationMs: 95447 }]));
     writeFileSync(join(clips, "placements.json"), JSON.stringify({
-      takes: { "take-05": { title: "05 이른 컵 정리", source: "일찍치움_1.MOV", position: [10.77, 2.61], yawDeg: 117 } },
+      takes: { "take-05": { title: "05 이른 컵 정리", source: "일찍치움_1.MOV", position: [10.77, 2.61], yawDeg: 117, track: "yaw" } },
     }));
     srv = await startServer({
       env: { HUB: "memory", PORT: "0", PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", RUNTIME_DIR: rt, HOME_ID: "mokryeon_180b",
         PHONE_VIDEO_DIR: clips, NOONCHI_LEARNING_SESSION: "calib" },
       log: () => {},
     });
-    // 대시보드 녹화 재생은 영상마다 묻는다: 길이 없는 것은 오류가 아니다(404면 렌더 캡처가 오류로 끝난다)
-    expect(await json(`/api/phone/camera-track/${SHA}`)).toMatchObject({ status: 200, json: { ok: true, track: null } });
+    // 대시보드 녹화 재생은 영상마다 묻는다: 길이 없는 것은 오류가 아니다(404면 렌더 캡처가 오류로 끝난다). 재생 설정은 placements.json 촬영 칸
+    expect(await json(`/api/phone/camera-track/${SHA}`)).toMatchObject({ status: 200, json: { ok: true, track: null, replay: { use: "yaw", walks: [] } } });
     expect((await json("/api/phone/camera-track")).json).toEqual({
       ok: true, phone: { connected: false, started: false },
       videos: [{ sha: SHA, title: "05 이른 컵 정리", start: { position: [10.77, 2.61], yaw_deg: 117 }, points: 0 }],
@@ -249,7 +249,7 @@ describe("폰 보정 기록 REST", () => {
     const rt = mkdtempSync(join(tmpdir(), "calib-off-"));
     dirs.push(rt);
     srv = await startServer({ env: { HUB: "memory", PORT: "0", RUNTIME_DIR: rt, HOME_ID: "mokryeon_180b" }, log: () => {} });
-    expect(await json(`/api/phone/camera-track/${SHA}`)).toMatchObject({ status: 200, json: { ok: true, track: null } });
+    expect(await json(`/api/phone/camera-track/${SHA}`)).toMatchObject({ status: 200, json: { ok: true, track: null, replay: { use: "pose", walks: [] } } });
     expect((await json(`/api/phone/camera-track/${SHA}`, { ms: 0, run: "calib-1" })).status).toBe(404);
     expect((await json("/api/phone/camera-track")).status).toBe(404);
     await srv.close();

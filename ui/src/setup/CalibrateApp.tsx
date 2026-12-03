@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackSegment, CameraTrackStart, CameraTrackVideo,
 } from "../../../src/contract/camera-track.ts";
-import { segmentStart } from "../../../src/shared/track-segment.ts";
+import { segmentStart, TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../components/ui/item";
@@ -26,8 +26,8 @@ const TICK_MS = 250;
 const POLL_MS = 1000;
 /** 「여기서 시작」 뒤 재생까지 세는 초. */
 const COUNT_FROM = 3;
-/** 구간 길이(ms): 한 번에 따라 하는 영상 길이. */
-export const SEG_MS = 20000;
+/** 구간 길이(ms): 한 번에 따라 하는 영상 길이(녹화 재생의 칸과 같다). */
+export const SEG_MS = TRACK_SEG_MS;
 /** 구간 끝을 보는 간격(ms). */
 const END_CHECK_MS = 50;
 /** ms가 든 구간의 시작(ms). */

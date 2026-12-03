@@ -6,10 +6,11 @@
 // 폰 쪽에 보낸다(「여기서 시작」과 같은 변환, 받는 자리만 다르다). 그 뒤 기록은 그 점에서 이어진다.
 // 걷기 격자 맞춤(walk): 파일에는 폰 눈 원래 값을 남기고(구간 시작 자리도 원래 값이라 원래 값끼리 이어진다), 길을 내줄 때(walked: 대시보드 녹화 재생 · 렌더 · 보정 화면)는
 // 맞춘 점을 쓴다(src/layout/walk-snap.ts walkPoints, 실시간 눈과 같은 함수). 그래서 맞춤 전에 남긴 점도 읽을 때 맞춰진다.
+// 재생 설정(replay): 녹화 재생 · 렌더가 이 길에서 자리 · 방향 중 무엇을 쓰는지 영상마다 placements.json 촬영 칸(track · walks)에 둔다.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import type { CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackStart, CameraTrackVideo } from "../../contract/camera-track.js";
+import type { CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackReplay, CameraTrackStart, CameraTrackVideo } from "../../contract/camera-track.js";
 import type { EyePose } from "../../contract/events.js";
 import { segmentStart } from "../../shared/track-segment.js";
 
@@ -32,6 +33,16 @@ const SourcesSchema = z.array(z.object({ source: z.string(), ref: z.string().reg
 const PlacementsSchema = z.object({
   takes: z.record(z.string(), z.object({ title: z.string(), source: z.string(), position: z.tuple([num, num]), yawDeg: num }).passthrough()),
 }).passthrough();
+
+// 재생 설정(촬영 칸 track · walks). 걷기는 fromMs < toMs, fromMs 차례로 겹치지 않고, 대기 자리는 방이 있어야 한다.
+const WalkSchema = z.object({
+  fromMs: z.number().int().min(0), toMs: z.number().int().min(0), to: z.enum(["table", "sink", "standby"]), room: z.string().min(1).optional(),
+}).strict().refine((w) => w.fromMs < w.toMs && (w.to !== "standby" || !!w.room));
+const ReplaySchema = z.object({
+  track: z.enum(["pose", "yaw", "video"]).default("pose"),
+  walks: z.array(WalkSchema).default([]).refine((ws) => ws.every((w, i) => i === 0 || ws[i - 1]!.toMs <= w.fromMs)),
+});
+const POSE: CameraTrackReplay = { use: "pose", walks: [] };
 
 /** 파일이 없거나 모양이 틀리면 null. */
 function readJsonFile<T>(path: string, schema: z.ZodType<T>): T | null {
@@ -106,6 +117,21 @@ export class CameraTrackRecorder {
   walked(sha: string): CameraTrack | null {
     const track = this.get(sha);
     return track && { ...track, points: this.walk(track.points) };
+  }
+
+  /** 그 영상의 재생 설정: sources.json에서 sha의 원본 파일 이름 → placements.json 그 촬영 칸의 track · walks. 칸이나 설정이 없으면 pose.
+   *  설정이 틀리면 CameraTrackError(렌더가 다른 자리로 조용히 찍지 않게). */
+  replay(sha: string): CameraTrackReplay {
+    cameraTrackPath(this.dir, sha);
+    const source = (readJsonFile(join(this.dir, "sources.json"), SourcesSchema) ?? []).find((s) => s.ref === sha && !s.excluded);
+    if (!source) return POSE;
+    const file = fileName(source.source).normalize("NFC");
+    const takes = Object.values(readJsonFile(join(this.dir, "placements.json"), PlacementsSchema)?.takes ?? {});
+    const take = takes.find((t) => fileName(t.source).normalize("NFC") === file);
+    if (!take) return POSE;
+    const parsed = ReplaySchema.safeParse(take);
+    if (!parsed.success) throw new CameraTrackError(`placements.json 「${take.title}」 재생 설정(track · walks)이 틀렸습니다`);
+    return { use: parsed.data.track, walks: parsed.data.walks.map((w) => ({ ...w })) };
   }
 
   /** 영상 폴더의 영상 목록: 이름(placements 제목, 없으면 원본 파일 이름)·시작 자리·기록 점 수. 이름 차례. */
