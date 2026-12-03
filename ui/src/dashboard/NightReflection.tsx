@@ -1,6 +1,6 @@
 // 밤 자기반성 화면(1280×848 한 장): 어제 FSM · 오늘 FSM 그림(Card · Status · Line Draw SVG)과 그날 기록(Card · Item).
 // 칸 자리·상태 자리·화살표 꼴은 사용자가 고른 시안과 같다.
-// 바뀐 전이는 빨강(delivery 선, brand 글), 빠진 전이는 어제 그림에서 빨간 점선, 타이머를 가진 상태는 빨간 테두리.
+// 바뀐 전이는 빨강(delivery 선, brand 글), 빠진 전이는 어제 그림에서 빨간 점선, 타이머를 가진 상태는 빨간 테두리. 그 밖의 선 · 원은 회색(roomEdge, 시안 --line).
 import { Card, CardDescription, CardTitle } from "../components/ui/card";
 import { ItemDescription, ItemTitle } from "../components/ui/item";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
@@ -55,7 +55,7 @@ function Graph({ fsm }: { fsm: ViewFsm }) {
       {states.map((id) => {
         const timer = fsm.timer?.state === id ? fsm.timer.text : undefined;
         return <div key={id} data-state={id} data-timer={timer} className="pointer-events-none absolute inset-0">
-          <LineDrawSvg {...svg} path={circle(SPOTS[id]!)} tone={timer ? "delivery" : "bus"} strokeWidth={timer ? 2.5 : 1.5} />
+          <LineDrawSvg {...svg} path={circle(SPOTS[id]!)} tone={timer ? "delivery" : "roomEdge"} strokeWidth={timer ? 2.5 : 1.5} />
         </div>;
       })}
       {states.map((id) => {
@@ -76,7 +76,7 @@ function Graph({ fsm }: { fsm: ViewFsm }) {
 
 function Line({ i, e, s }: { i: number; e: ViewEdge; s: Shape }) {
   return <div data-edge={i} data-kind={e.kind} data-mark={e.mark} className="pointer-events-none absolute inset-0">
-    <LineDrawSvg width={GRAPH.width} height={GRAPH.height} className="absolute inset-0" path={withHead(s)} tone={e.mark ? "delivery" : "bus"}
+    <LineDrawSvg width={GRAPH.width} height={GRAPH.height} className="absolute inset-0" path={withHead(s)} tone={e.mark ? "delivery" : "roomEdge"}
       strokeWidth={e.mark ? 2.5 : 1.5} dashed={e.mark === "gone"} />
   </div>;
 }

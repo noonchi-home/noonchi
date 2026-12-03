@@ -1,7 +1,7 @@
 // 밤 자기반성 화면: 시안의 글 · 칸 비율 · 색을 실제 판본(resident-run-U1203a)으로 그리는지.
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { paint } from "../src/lib/tokens";
+import { paint, TWIN } from "../src/lib/tokens";
 import { NightReflection, SPOTS } from "../src/dashboard/NightReflection";
 import { nightView, type SessionRecord } from "../src/dashboard/night-view";
 import session from "./fixtures/night-U1203a.json";
@@ -9,6 +9,8 @@ import session from "./fixtures/night-U1203a.json";
 const record = session as unknown as SessionRecord;
 /** 바뀐 전이와 빠진 전이의 빨간색: 공통 토큰 brand-portal(Line Draw SVG delivery 선). */
 const MARK = paint({ ref: "brand-portal" }).color;
+/** 그 밖의 선과 상태 원의 회색: 공통 토큰 roomEdge. */
+const PLAIN = paint(TWIN.roomEdge).color;
 const draw = (night: number) => render(<NightReflection view={nightView(record, night)!} />).container;
 const box = (c: HTMLElement, side: string) => c.querySelector<HTMLElement>(`[data-box="${side}"]`)!;
 const pathOf = (el: Element) => el.querySelector("path")!;
@@ -43,8 +45,8 @@ describe("NightReflection", () => {
       ["straight", null], ["loopTop", "new"], ["loopLeft", "new"], ["top", "new"], ["straight", null], ["back", null]]);
     for (const e of edges) {
       const p = pathOf(e);
-      expect([p.getAttribute("stroke") === MARK, p.getAttribute("stroke-width"), p.hasAttribute("stroke-dasharray")])
-        .toEqual(e.dataset.mark ? [true, "2.5", false] : [false, "1.5", false]);
+      expect([p.getAttribute("stroke"), p.getAttribute("stroke-width"), p.hasAttribute("stroke-dasharray")])
+        .toEqual(e.dataset.mark ? [MARK, "2.5", false] : [PLAIN, "1.5", false]);
     }
     expect(chips(after)).toEqual(["자리 떠남(소파) / TV 끄기", "자리 떠남(의자) / Start_Timer", "앉음(의자) · 사람 나타남|/ Stop_Timer",
       "Timeout / 컵 치우기", "컵을 싱크대에 넣음", "마시기 시작 · 컵을 듦"]);
@@ -62,6 +64,7 @@ describe("NightReflection", () => {
     expect([gone[0]!.dataset.kind, pathOf(gone[0]!).getAttribute("stroke") === MARK, pathOf(gone[0]!).hasAttribute("stroke-dasharray")]).toEqual(["top", true, true]);
     expect(before.querySelectorAll('[data-mark="new"]')).toHaveLength(0);
     expect(before.querySelector("[data-timer]")).toBeNull();
+    expect(Array.from(before.querySelectorAll("[data-state] path"), (p) => p.getAttribute("stroke"))).toEqual([PLAIN, PLAIN, PLAIN, PLAIN]);
   });
 
   it("V0 → V1: 어제 칸은 상태 없음, 오늘은 TV 끄기 전이 하나가 빨강", () => {
