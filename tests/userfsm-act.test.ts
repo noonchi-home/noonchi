@@ -105,6 +105,42 @@ describe("사용자 FSM 행동 → 컵 치우기 판단 기록", () => {
   });
 });
 
+describe("컵이 면에 놓이기를 기다리는 컵 치우기", () => {
+  // 실제 07: 판단 답(녹화 재생은 저장한 답이라 곧바로 온다)이 같은 VLM 답의 「컵 식탁 위」 반영보다 0.2초 먼저 와서 컵 치우기가 버려졌다
+  it("컵 치우기 행동 때 컵이 아직 면 위로 안 바뀌었으면 컵이 면에 놓인 첫 집 상태 변화 때 그 회차로 한 번 낸다", () => {
+    const r = rig("drinking done", { now: [inHand()] });
+    r.judge(10_000, DRINK);
+    const episode = r.prepared[0]![0].manualCup?.episode;
+    r.judge(20_000, LEAVE);
+    r.judge(37_000, "none");
+    expect(r.submitted).toEqual([]);
+    r.objects.now = [cup()];
+    r.act.onWorld();
+    expect(r.submitted).toHaveLength(1);
+    expect(r.submitted[0]!.manualCup).toMatchObject({ target: "cup_1", episode, userFsm: true });
+    r.act.onWorld();
+    r.judge(38_000, "none");
+    expect(r.submitted).toHaveLength(1);
+    r.judge(40_000, HOLD);
+    expect(r.cancels).toEqual([{ kind: "picked_up" }]);
+  });
+
+  it("기다리던 컵 치우기는 컵이 면에 놓이기 전에 사람이 다시 앉거나 컵을 들거나 다시 마시면(새 회차) 내지 않는다", () => {
+    for (const back of [SIT, HOLD, DRINK]) {
+      const r = rig("drinking done", { now: [inHand()] });
+      r.judge(10_000, DRINK);
+      r.judge(20_000, LEAVE);
+      r.judge(37_000, "none");
+      r.judge(40_000, back);
+      r.objects.now = [cup()];
+      r.act.onWorld();
+      r.judge(42_000, "none");
+      expect(r.submitted).toEqual([]);
+      expect(r.cancels).toEqual([]);
+    }
+  });
+});
+
 describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () => {
   it("마시기 시작으로 음수 중에 들어가면 손에 든 그 컵의 계획을 놓였던 식탁으로 한 번 미리 만들고, Timeout 행동은 같은 회차라 그 계획을 쓴다", () => {
     const r = rig("drinking done", { now: [inHand()] });
