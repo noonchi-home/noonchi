@@ -1,7 +1,7 @@
 import type { EvidenceRef } from "../contract/assistance.js";
 import type { TraceEvent, TraceKind, TraceMessage, TraceOutput, TracePort, TraceRefs, TraceRow, TraceState, TraceTarget } from "../contract/trace.js";
 import { TRACE_KEPT } from "../shared/trace.js";
-import { USER_FSM_PLAN_ROW, USER_FSM_TRACE_ROWS } from "../brain/userfsm/labels.js";
+import { USER_FSM_CANCEL_ROW, USER_FSM_PLAN_ROW, USER_FSM_TRACE_ROWS } from "../brain/userfsm/labels.js";
 
 const LABELS = {
   goal: ["AGENT", USER_FSM_PLAN_ROW.goal, "확인된 습관 · 대상"],
@@ -21,7 +21,7 @@ const LABELS = {
   pick: ["EXECUTION", "집기 안내", "대상 물건"],
   place: ["EXECUTION", "배치 안내", "물건 · 놓을 위치"],
   work: ["EXECUTION", "수행 안내", "현재 단계"],
-  activity_result: ["EXECUTION", "활동 종료", "도움 시도"],
+  activity_result: ["EXECUTION", USER_FSM_CANCEL_ROW.activity, "도움 시도"],
   person_left: ["OBSERVATION", "사용자 자리 이탈", "사용자 관찰"],
   person_changed: ["OBSERVATION", "사용자 상태 변화", "사용자 관찰"],
   object_changed: ["OBSERVATION", "물건 상태 변화", "대상 관찰"],
@@ -48,7 +48,7 @@ export const OUTPUT = {
   late: "이전 판단 답 보류", replanned: "새 계획으로 이어감", failed: "실패", stopped: "중단",
   found: "대상 확인", unconfirmed: "확인하지 못함", cup_empty: "빈 컵 확인", cup_contents: "컵 내용물 확인", check_passed: "통과",
   step_done: "수행 확인", place_done: "배치 확인", move_done: "도착 확인",
-  activity_done: "활동 완료", activity_cancelled: "활동 취소", activity_failed: "활동 실패",
+  activity_done: "활동 완료", activity_cancelled: USER_FSM_CANCEL_ROW.cancelled, activity_failed: "활동 실패",
   guard_busy: "대상 사용 중", guard_changed: "근거가 달라져 실행 보류",
   guard_target: "대상 미확인", guard_placed: "대상을 이미 치운 것으로 확인", guard_plan: "계획 조건을 충족하지 못함",
   device_ack: "가전 응답 확인", command_received: "명령 수신", approval_needed: "확인 대기",
