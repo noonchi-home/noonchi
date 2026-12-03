@@ -1,10 +1,10 @@
 import type { EvidenceRef } from "../contract/assistance.js";
 import type { TraceEvent, TraceKind, TraceMessage, TraceOutput, TracePort, TraceRefs, TraceRow, TraceState, TraceTarget } from "../contract/trace.js";
 import { TRACE_KEPT } from "../shared/trace.js";
-import { USER_FSM_TRACE_ROWS } from "../brain/userfsm/labels.js";
+import { USER_FSM_PLAN_ROW, USER_FSM_TRACE_ROWS } from "../brain/userfsm/labels.js";
 
 const LABELS = {
-  goal: ["AGENT", "목표 준비", "확인된 습관 · 대상"],
+  goal: ["AGENT", USER_FSM_PLAN_ROW.goal, "확인된 습관 · 대상"],
   action: ["AGENT", "행동 선택", "집 상태 · 행동 목록"],
   wait: ["AGENT", "대기 판단", "집 상태 · 행동 목록"],
   replan: ["AGENT", "계획 변경", "실행 중 달라진 조건"],
@@ -41,7 +41,7 @@ const LABELS = {
 } satisfies Record<TraceEvent, readonly [TraceKind, string, string]>;
 
 export const OUTPUT = {
-  goal_armed: "준비 시작", goal_planning: "미리 계획 작성 중", goal_ready: "미리 만든 계획 준비됨",
+  goal_armed: "준비 시작", goal_planning: "미리 계획 작성 중", goal_ready: USER_FSM_PLAN_ROW.prepared,
   goal_checking: "다음 활동 관찰 중", goal_fired: "자리 이탈 확인", goal_used: "준비한 목표 사용", goal_dropped: "목표 종료",
   model_answer: "응답 받음", scene_people: "사람 관찰", scene_objects: "물건 관찰", scene_people_objects: "사람과 물건 관찰",
   scene_no_target: "사람·물건 미확인", selected: "행동 선택", select_cup: "컵 정리 시작", waiting: "지켜보기",
