@@ -2,7 +2,7 @@
 // 대시보드(사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드, ui/src/dashboard/user-fsm.ts)가 같이 쓴다(scripts/lint-domains.ts TABLES).
 // 목록 이름은 영어다(결정 4-3, src/brain/keyword/lists.ts). 카메라 Trigger 이름은 Trigger 정의 표 label(triggers.ts)에서만 온다.
 import { TRIGGER_DEFS } from "../keyword/triggers.js";
-import { ATTRIBUTES, CLASSES, FURNITURE, graphRelationWord, graphWord, RELATIONS } from "../../world/vocab.js";
+import { ATTRIBUTES, CLASSES, FURNITURE, GRAPH_ACTOR, graphRelationWord, graphWord, RELATIONS } from "../../world/vocab.js";
 
 /** run.ts IDLE과 같은 낱말. */
 const IDLE = "idle";
@@ -49,11 +49,20 @@ function word(w: string): string {
   return kind && Object.hasOwn(CLASSES, kind) ? graphWord(kind) : w;
 }
 
-/** 관계 근거의 노드 글: 종류 이름 뒤에 물건 번호를 붙인다(「cup_2」 → 「컵2」, 「person」 → 「사람」). 장면 그래프 칩과 같은 꼴. */
-function nodeWord(w: string): string {
+/** 장면 그래프 노드 글: 화면 이름 + 개체 번호(「cup_2」 → 「컵2」).
+ *  번호 없는 노드 낱말(person, sofa)은 그 종류 하나뿐인 개체라 1이다(「사람1」 「소파1」). 빈 이름(none)·모르는 낱말은 그대로. 장면 그래프 카드 칩도 이 글이다. */
+export function nodeWord(w: string): string {
   const name = word(w);
-  const n = /^[a-z_]+?_(\d+)$/.exec(w)?.[1];
-  return n && name !== w ? name + n : name;
+  if (!name || name === w) return name;
+  return name + (/^[a-z_]+?_(\d+)$/.exec(w)?.[1] ?? "1");
+}
+
+/** 노드 화면 이름(사람·컵·소파…). 앞서 찍은 기록의 번호 없는 이름에 1을 붙일 때 본다. */
+const NODE_NAMES: ReadonlySet<string> = new Set<string>([GRAPH_ACTOR.label, ...[CLASSES, FURNITURE].flatMap((table) => Object.values(table).map((e) => e.label as string))]);
+/** 저장된 근거 글의 노드 낱말 → 칩 글. 지금 글(「사람1」 「컵2」)은 그대로, 앞서 찍은 기록의 영어 종류(sofa)·번호 없는 이름(사람)은 nodeWord와 같은 꼴(「소파1」 「사람1」). */
+function storedNodeWord(w: string): string {
+  if (/^[a-z][a-z0-9_]*$/.test(w)) return nodeWord(w);
+  return NODE_NAMES.has(w) ? w + "1" : w;
 }
 
 /** 근거 한 줄: 관계의 시작·끝(주어 관계 대상 + 시작·끝), 또는 속성 값의 바뀜(종류 속성 + 앞 값 → 뒤 값). */
@@ -78,11 +87,14 @@ export function evidenceLine(e: TriggerEvidence): string {
 /** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts).
  *  상태 이동·타이머·행동 줄 이름은 PPT 06 슬라이드 말 「사용자 FSM 판단」이다. */
 export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "사용자 FSM 판단" } as const;
+/** 미리 계획 줄: 서버가 쓰는 「목표 준비」 줄(src/record/trace.ts LABELS.goal) 가운데 계획이 준비된 줄을 사용자 FSM 흐름 대시보드는
+ *  시안 글 「계획 준비 | 컵 치우기 | 준비됨」으로 낸다. 사용자 FSM의 미리 계획은 컵 치우기 하나다(src/brain/userfsm/exec.ts). */
+export const USER_FSM_PLAN_ROW = { goal: "목표 준비", prepared: "미리 만든 계획 준비됨", name: "계획 준비", task: "컵 치우기", ready: "준비됨" } as const;
 /** 앞서 찍은 기록(세션 Agent Trace 판)에 남은 옛 줄 이름 → 지금 이름. 대시보드가 다시 볼 때 바꿔 보인다. */
 export const USER_FSM_TRACE_OLD: Readonly<Record<string, string>> = { "FSM 이동": USER_FSM_TRACE_ROWS.move };
 
 /** 관계 근거 한 줄(evidenceLine 꼴 「주어 관계 대상 시작|끝」)을 노드 칩 · 관계 칩 · 노드 칩 · 시작/끝으로 다시 나눈다(Agent Trace INPUT 칩).
- *  관계 근거 줄이 아니면(속성 바뀜·가전 신호·타이머) null. 앞서 찍은 기록의 줄도 같은 꼴이라 읽는다. */
+ *  관계 근거 줄이 아니면(속성 바뀜·가전 신호·타이머) null. 앞서 찍은 기록의 줄도 같은 꼴이라 읽고, 노드 낱말은 장면 그래프 칩 글로 낸다(storedNodeWord). */
 export function evidenceParts(line: string): { subject: string; relation: string; object: string; change: string } | null {
   const ends: readonly string[] = Object.values(CHANGE_TEXT);
   for (const relation of Object.values(RELATIONS).map((r) => r.label as string).sort((a, b) => b.length - a.length)) {
@@ -91,12 +103,12 @@ export function evidenceParts(line: string): { subject: string; relation: string
     const words = rest.split(" ");
     const change = words.pop()!;
     if (!words.length || !ends.includes(change)) continue;
-    return { subject, relation, object: words.join(" "), change };
+    return { subject: storedNodeWord(subject), relation, object: storedNodeWord(words.join(" ")), change };
   }
   return null;
 }
 
-/** Agent Trace 사용자 FSM 줄 글(src/server/home/trace.ts): Trigger 인식 줄 입력(근거가 없을 때), FSM 이동 줄 출력. */
+/** Agent Trace 사용자 FSM 줄 글(src/server/home/trace.ts): Trigger 인식 줄 입력(근거가 없을 때), 사용자 FSM 판단 줄 출력(타이머). */
 export const USER_FSM_TRACE_TEXT = {
   appliance: "가전 신호", timer: "타이머",
   timerStart: (sec: number) => `타이머 시작 · ${sec}초`, timerStop: "타이머 멈춤",

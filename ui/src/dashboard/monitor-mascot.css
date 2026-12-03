@@ -49,25 +49,28 @@
   line-height: var(--text-caption--line-height);
 }
 
-/* Agent Trace 카드는 TRACE_ROWS 줄에 맞춘 고정 높이다: 표 자리 = 머리 한 줄 + 줄 수 × 두 줄(글이 접혀도 들어간다).
-줄은 위에 붙어 원래 줄 높이이고 남는 칸은 빈다. 더 접혀 넘치면 SessionAgentTrace가 오래된 줄부터 뺀다 */
-.monitor-agent-trace { flex: 0 0 auto; overflow: hidden; }
-.monitor-agent-trace > div {
-  overflow: visible;
-  height: calc(var(--text-label--line-height) + 12px + var(--trace-rows) * (2 * var(--text-label--line-height) + 12px + var(--ppt-table-rule)));
+/* Agent Trace 카드는 열의 남는 높이를 받는다(확정 시안).
+최소 높이 = 위 강조선 + 위 여백 + 제목 한 줄 + 사이 + 표 머리 한 줄 + TRACE_ROWS × 칩 줄 높이(칸 글은 한 줄, 접지 않는다).
+열 너비는 시안과 같은 자동 배치(내용대로)다. 줄은 위에 붙어 원래 줄 높이다. 넘치면 SessionAgentTrace가 오래된 줄부터 뺀다 */
+.monitor-agent-trace {
+  flex: 1 1 0;
+  min-height: calc(var(--ppt-accent-rule) + 14px + var(--text-title-sm--line-height) + 10px + var(--text-label--line-height) + 12px + var(--trace-rows) * (var(--text-label--line-height) + 20px + 3 * var(--ppt-table-rule)));
+  overflow: hidden;
 }
+.monitor-agent-trace > div { flex: none; overflow: visible; }
 .monitor-trace-table { border-collapse: collapse; text-align: left; font-size: var(--text-label); line-height: var(--text-label--line-height); }
 .monitor-trace-table thead { height: 1px; }
 .monitor-trace-table tr { border: 0; }
 .monitor-trace-table :is(th, td) { padding: 6px 10px; vertical-align: middle; }
 .monitor-trace-table th { background: var(--brand); color: var(--on-brand); font-weight: 700; white-space: nowrap; }
-.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); overflow-wrap: anywhere; }
+.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); white-space: nowrap; }
+.monitor-trace-table .monitor-graph-chips { flex-wrap: nowrap; }
 .monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); white-space: nowrap; }
 .monitor-trace-table tr[aria-current="true"] td { font-weight: 700; }
 
-/* 장면 그래프 카드는 System Monitor의 남는 높이를 받는다(System Monitor가 넘쳐 스크롤되지 않는다). 줄 자리 수는 그 높이에 들어가는 만큼이고
-   줄은 한 줄 높이로 고정이다. Trigger 띠는 Trigger가 없어도 한 줄을 잡는다 */
-.monitor-scene-graph { flex: 1 1 0; min-height: 0; overflow: hidden; }
+/* 장면 그래프 카드는 줄 수만큼의 높이다: Trigger 띠는 마지막 관계 줄 바로 아래(확정 시안). 열이 모자라면 줄어들고 SceneGraphCard가 줄을 뺀다
+   (System Monitor가 넘쳐 스크롤되지 않는다). 줄은 한 줄 높이로 고정이다. Trigger 띠는 Trigger가 없어도 한 줄을 잡는다 */
+.monitor-scene-graph { flex: 0 1 auto; min-height: 0; overflow: hidden; }
 /* 줄 목록은 줄지 않고 안에서 스크롤하지 않는다: 넘침이 카드까지 올라와 SceneGraphCard가 줄 자리 수를 맞춘다 */
 .monitor-scene-rows { flex: none; overflow: visible; margin: 0; padding: 0; list-style: none; }
 .monitor-scene-rows > li {
