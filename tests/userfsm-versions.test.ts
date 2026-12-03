@@ -10,7 +10,7 @@ import type { Lists, UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
 import type { FsmJudgment } from "../src/brain/userfsm/exec.js";
 import { UserFsmVersions } from "../src/brain/manual/store.js";
-import { reflectUserFsm, TIMER_SEC } from "../src/brain/manual/reflection.js";
+import { reflectUserFsm, TIMER_SEC, WATCH_EDGE } from "../src/brain/manual/reflection.js";
 
 const lists: Lists = {
   states: ["drinking ongoing", "drinking done"],
@@ -123,6 +123,56 @@ ${first}`);
     r.camera({ t: s(204), trigger: "left seat" });
     expect(r.camera({ t: s(219), trigger: "none" })).toEqual([]);
     expect(r.camera({ t: s(221), trigger: "none" })).toContainEqual({ t: s(220), kind: "action", trigger: "Timeout", action: "clear cup" });
+  });
+
+  // 12-03 17:30 사용자 결정(「tv신호 + 사용자 소파에서 티비시청」): 타이머를 쓰는 음수 중(V3)에서 TV 켜짐 신호와 소파에 앉음이 둘 다 되면 바로 컵을 치우고 시청 중으로 간다.
+  it("타이머를 쓰는 음수 중 판본(V3)에는 「음수 중 —tv on · sat down(sofa) [둘 다] / clear cup→ 시청 중」을 넣고, 그 Trigger는 다른 화살표에서 뺀다. 타이머가 없는 판본에는 넣지 않는다", async () => {
+    expect(WATCH_EDGE).toEqual({ on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" });
+    const tv = [
+      { id: "watching_tv ongoing", next: [{ on: ["left seat(sofa)"], action: "turn off tv", to: "watching_tv done" }] },
+      { id: "watching_tv done", next: [{ on: ["tv on"], to: "watching_tv ongoing" }] },
+    ];
+    const V3: UserFsm = { states: [
+      { id: "drinking ongoing", timerSec: 7, next: [
+        { on: ["left seat(chair)"], action: "Start_Timer", to: "drinking ongoing" },
+        { on: ["sat down(chair)", "sat down(sofa)"], action: "Stop_Timer", to: "drinking ongoing" },
+        { on: ["tv on"], to: "drinking ongoing" },
+        { on: ["Timeout"], action: "clear cup", to: "drinking done" },
+      ] },
+      { id: "drinking done", next: [{ on: ["drinking started"], to: "drinking ongoing" }] },
+      ...tv,
+    ] };
+    const { v } = open();
+    for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat(chair)" }])) v.record(j);
+    const saved = await reflectUserFsm(fakeLlm([JSON.stringify(V3)]), v, lists, { atMs: s(100) });
+    expect(saved.fsm.states[0]).toEqual({ id: "drinking ongoing", timerSec: TIMER_SEC, next: [
+      { on: ["left seat(chair)"], action: "Start_Timer", to: "drinking ongoing" },
+      { on: ["sat down(chair)"], action: "Stop_Timer", to: "drinking ongoing" },
+      { on: ["Timeout"], action: "clear cup", to: "drinking done" },
+      WATCH_EDGE,
+    ] });
+    expect(saved.fsm.states.slice(1)).toEqual(V3.states.slice(1));
+    // 다음 날 09: 떠남 → 소파에 앉음 → TV 켜짐이면 타이머를 끄고 바로 컵 치우기
+    const r = new UserFsmRunner(v.latest().fsm);
+    r.camera({ t: s(200), trigger: "none", state: "drinking ongoing" });
+    r.camera({ t: s(202), trigger: "none", state: "drinking ongoing" });
+    r.camera({ t: s(204), trigger: "left seat(chair)" });
+    r.camera({ t: s(206), trigger: "sat down(sofa)" });
+    r.appliance({ t: s(207), trigger: "tv on" });
+    expect(r.camera({ t: s(208), trigger: "none" })).toContainEqual({ t: s(207), kind: "action", trigger: "tv on", action: "clear cup" });
+    expect(r.state).toBe("watching_tv ongoing");
+    // 타이머 없는 판본(V2 꼴)과 시청 중이 없는 판본에는 넣지 않는다
+    const V2tv: UserFsm = { states: [
+      { id: "drinking ongoing", next: [{ on: ["left seat(chair)"], action: "clear cup", to: "drinking done" }] },
+      { id: "drinking done", next: [{ on: ["drinking started"], to: "drinking ongoing" }] },
+      ...tv,
+    ] };
+    const w = open().v;
+    for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat(chair)" }])) w.record(j);
+    expect((await reflectUserFsm(fakeLlm([JSON.stringify(V2tv)]), w, lists, { atMs: s(100) })).fsm).toEqual(V2tv);
+    const x = open().v;
+    for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) x.record(j);
+    expect((await reflectUserFsm(fakeLlm([JSON.stringify(V2)]), x, lists, { atMs: s(100) })).fsm.states[0]!.next).toEqual(V2.states[0]!.next);
   });
 
   // 타이머 끝 알람의 판단(node.ts: trigger Timeout, said 없음)은 LLM이 본 카메라 결과가 아니다(실제 08: Timeout을 끝나는 때 낸다)

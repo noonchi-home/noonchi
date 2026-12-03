@@ -1,7 +1,7 @@
 import type { ManualComparison, ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualScores, ManualSignal, ManualVersions } from "../../contract/manual-learning.js";
 import { advance, idle, recordingRef, sourceKey, validateManualFsm } from "./runtime.js";
 import type { FsmLlm } from "../llm/index.js";
-import { TIMEOUT, type Lang, type Lists } from "../userfsm/fsm.js";
+import { TIMEOUT, type Edge, type Lang, type Lists, type UserFsm } from "../userfsm/fsm.js";
 import { buildFsm } from "../userfsm/night.js";
 import type { CameraResult } from "../userfsm/run.js";
 import type { UserFsmVersion, UserFsmVersions } from "./store.js";
@@ -235,8 +235,22 @@ export function propose(records: ManualEntry[], before: ManualVersions, fsm: Man
 /** 저장하는 판본의 타이머 초. 밤 LLM이 낸 전이는 그대로 두고 타이머 초만 이 값으로 저장한다(plans/2026-12-03-demo-expectations.md 6절). */
 export const TIMER_SEC = 16;
 
+/** 시청 중 파악 화살표(plans/2026-12-03-demo-expectations.md 8절, 12-03 17:30 사용자 결정 「tv신호 + 사용자 소파에서 티비시청」).
+ *  타이머를 쓰는 음수 중 판본(V3)에서 TV 켜짐 신호와 소파에 앉음이 둘 다 되면 Timeout을 기다리지 않고 바로 컵을 치우고 시청 중으로 간다.
+ *  둘 중 하나만으로는 타지 않는다(조건 when). 음수 중을 떠나면 타이머는 멈춘다(src/brain/userfsm/run.ts). */
+export const WATCH_EDGE: Edge = { on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" };
+const DRINKING = "drinking ongoing";
+
+/** 타이머를 쓰는 음수 중과 시청 중이 있으면 음수 중에 WATCH_EDGE를 넣는다. 그 Trigger는 음수 중의 다른 화살표에서 뺀다(한 상태 한 Trigger 한 화살표). */
+function withWatchEdge(fsm: UserFsm): UserFsm {
+  const from = fsm.states.find((x) => x.id === DRINKING);
+  if (from?.timerSec === undefined || !fsm.states.some((x) => x.id === WATCH_EDGE.to)) return fsm;
+  const next = from.next.map((e) => ({ ...e, on: e.on.filter((x) => !WATCH_EDGE.on.includes(x)) })).filter((e) => e.on.length);
+  return { states: fsm.states.map((x) => (x === from ? { ...x, next: [...next, WATCH_EDGE] } : x)) };
+}
+
 /** 밤 자기반성(슬라이드 「밤 자기반성」, plans/2026-12-03-switch-to-userfsm.md W2-3): 지금 날 판단 기록과 지금 판본으로 night.ts가 새 FSM을 한 번 만들고,
- *  타이머 초만 TIMER_SEC로 맞춰 그날 판본으로 저장한다. 낮 기록 줄은 판단마다 고른 Trigger와 LLM이 말한 상태, 그 판단에 함께 들어온 가전 Trigger다. */
+ *  타이머 초만 TIMER_SEC로 맞추고 시청 중 파악 화살표(WATCH_EDGE)를 넣어 그날 판본으로 저장한다. 낮 기록 줄은 판단마다 고른 Trigger와 LLM이 말한 상태, 그 판단에 함께 들어온 가전 Trigger다. */
 export async function reflectUserFsm(llm: Pick<FsmLlm, "complete">, versions: UserFsmVersions, lists: Lists,
   o: { atMs: number; offsetMinutes?: number; lang?: Lang; timeoutMs?: number }): Promise<UserFsmVersion> {
   const rows = versions.records(versions.day());
@@ -250,6 +264,6 @@ export async function reflectUserFsm(llm: Pick<FsmLlm, "complete">, versions: Us
   }
   const built = await buildFsm(llm, { day, happened: rows.flatMap((j) => j.happened), previous: versions.latest().fsm, lists },
     { ...(o.offsetMinutes !== undefined ? { offsetMinutes: o.offsetMinutes } : {}), ...(o.lang ? { lang: o.lang } : {}), ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) });
-  const fsm = { states: built.fsm.states.map((x) => (x.timerSec === undefined ? x : { ...x, timerSec: TIMER_SEC })) };
+  const fsm = withWatchEdge({ states: built.fsm.states.map((x) => (x.timerSec === undefined ? x : { ...x, timerSec: TIMER_SEC })) });
   return versions.save({ ...built, fsm }, o.atMs);
 }
