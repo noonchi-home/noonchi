@@ -14,8 +14,8 @@
 | 1. 사진 보기 | 사진 AI(VLM), 키워드 모드 `VLM_FACTS_ONLY=1` | 최근 사진 최대 5장, YOLO 감지 목록 | 가장 새 사진 한 장의 사실: 물건마다 자리·상태, 사람 자세·자리, 사람 → 물건 관계(그 물건의 사실로) | `src/observe/scene.ts` cropPrompt(keyword) |
 | 2. 모아 두기 | World State(정오님 코드) | 사진 AI 답, YOLO, 관절, 트윈 | 물건 번호 잇기, 같은 값 2번이면 확정, 지금만 맞는 값은 다음 답에 없으면 지움 | `src/world/state/*` |
 | 3. 판단 글 | keyword 쪽 코드 | World State | 장면그래프 줄(아래 3절), 2초마다 | `src/brain/keyword/text.ts` KeywordGraph |
-| 4. 낮 판단 | 판단 AI(LLM) | 판단 글, 지금 상태, 사용자 FSM, 목록 | 지금 상태 하나 + 트리거 하나(목록 안에서) | noonchi-fsm `src/brain/userfsm/pick.ts` |
-| 5. FSM 돌리기 | fsm 코드(LLM 없음) | 트리거, 상태, 가전 트리거 | 상태 이동, 로봇 행동, 타이머 | noonchi-fsm `src/brain/userfsm/run.ts` |
+| 4. 낮 판단 | 판단 AI(LLM) | 판단 글, 지금 상태들(켜진 활동마다 + 마지막 상태), 사용자 FSM, 목록 | 켜진 활동마다 상태 하나(목록) + 트리거 하나(목록 안에서) | noonchi-fsm `src/brain/userfsm/pick.ts` |
+| 5. FSM 돌리기 | fsm 코드(LLM 없음) | 트리거, 활동마다 상태, 가전 트리거 | 활동마다 상태 이동(여러 활동을 함께 켬), 로봇 행동, 활동마다 타이머 | noonchi-fsm `src/brain/userfsm/run.ts` |
 | 6. 밤 FSM | 밤 AI(LLM) | 그날 낮 판단 기록, 로봇 기록, 전날 FSM, 목록 | 사용자 FSM(JSON) | noonchi-fsm `src/brain/userfsm/night.ts` |
 
 모델: 실제로는 사진 AI Qwen3-VL-4B, 판단·밤 AI Qwen3.5-27B(AWS에 올릴 예정). 지금 실험은 사진 AI OpenRouter `openai/gpt-5.4-mini`(생각하기 끔), 판단·밤 AI DeepSeek `deepseek-flash`.
