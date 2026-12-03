@@ -41,7 +41,7 @@ function lineMs(sec: number, t: number, offsetMinutes: number): number {
 }
 
 // 낮 지시문은 원 논문 판단 지시문(predictor_fsm, 출처는 README 라이선스 절)을 뼈대로 쓰고(역할·환경·입력·할 일·기억은 참고·
-// 관찰 한 문장과 까닭 한 문장을 먼저 쓰고 답), 우리 일(할 일 대신 「지금 상태 + 트리거」를 목록에서 고름, 「(새로)」 줄)을 끼웠다. 영어판은 논문 원문 말투에 가깝게 썼다.
+// 관찰 한 문장과 까닭 한 문장을 먼저 쓰고 답), 우리 일(할 일 대신 「켜진 활동마다 상태 + 트리거」를 목록에서 고름, 「(새로)」 줄)을 끼웠다. 영어판은 논문 원문 말투에 가깝게 썼다.
 function systemPrompt(lang: Lang, lists: PickLists): string {
   const { states, triggers } = lists;
   const rules = triggers.map((x) => (x.rule ? `  · ${x.name} (${x.rule})` : `  · ${x.name}`));
@@ -78,8 +78,8 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "- Briefly putting something down or pausing between sips is not done (e.g. while drinking now and then during TV, put down cup or drinking stopped alone is not drinking done).",
     "- Where the person stands (standing_at) does not show what they do there: standing at the sink is not washing dishes.",
     "- An activity goes on through short pauses within it: putting the cup down between sips while staying in the seat is still drinking. Starting another activity does not end it; it goes on until it is done.",
-    "- When the person is visible again, answer again for each activity as it looks now. Also read the lines that ended while the person was away (\"end <line>\"): e.g. if the cup is gone, drinking done.",
-    `- If the person is visible and the activity is clear from the observation, pick that state rather than "${UNKNOWN_STATE}".`,
+    "- When the person is visible again, answer again for each activity as it looks now. Also read the lines that ended while the person was away (\"end <line>\"): e.g. if drinking ongoing is in [Current state] and the cup is gone, drinking done.",
+    "- If the person is visible and the observation shows an activity's state clearly, answer that state rather than leaving the activity out.",
     "- If the person is not visible, or the observation cannot tell an activity's state, leave that activity out. If no activity can be answered, answer an empty list [].",
     "",
     "# Task 2: pick the trigger",
@@ -102,7 +102,7 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "",
     "# Answer",
     "- observation: the current scene in one sentence (the person, the objects they handle, what changed).",
-    "- reasoning: one sentence on why you picked this state and trigger (which lines).",
+    "- reasoning: one sentence on why you picked the state of each activity and the trigger (which lines).",
     "- Answer with one JSON object only (no explanation, no markdown):",
     `{"observation": "<one sentence>", "reasoning": "<one sentence>", "state": ["<one state per activity>", "..."], "trigger": "<trigger or ${NOTHING}>", "evidence": <evidence or null>}`,
   ].join("\n");
@@ -139,8 +139,8 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "- 잠깐 내려놓거나 한 모금 쉬는 것은 done이 아니다(예: TV를 보며 가끔 마시는 동안 put down cup·drinking stopped만으로 drinking done이라 하지 않는다).",
     "- 사람이 선 곳(standing_at)은 거기서 무엇을 하는지 보여 주지 않는다: 싱크대 앞에 서 있다고 설거지하는 것은 아니다.",
     "- 활동은 그 안의 짧은 멈춤에도 이어진다: 한 모금 사이에 컵을 내려놓고 자리에 그대로 있으면 아직 마시는 중이다. 다른 활동을 시작해도 앞 활동은 done이 될 때까지 이어진다.",
-    "- 사람이 다시 보이면 지금 보이는 대로 활동마다 다시 답한다. 안 보이던 동안 없어진 줄(«end <줄>»)도 본다: 예를 들어 컵이 없어졌으면 drinking done이다.",
-    `- 사람이 보이고 무슨 활동인지 관찰로 분명하면 «${UNKNOWN_STATE}»이라고 하지 말고 그 상태를 고른다.`,
+    "- 사람이 다시 보이면 지금 보이는 대로 활동마다 다시 답한다. 안 보이던 동안 없어진 줄(«end <줄>»)도 본다: 예를 들어 [지금 상태]에 drinking ongoing이 있는데 컵이 없어졌으면 drinking done이다.",
+    "- 사람이 보이고 어떤 활동의 상태가 관찰로 분명하면 그 활동을 빼지 말고 그 상태를 답한다.",
     "- 사람이 안 보이거나 어떤 활동의 상태를 관찰로 가릴 수 없으면 그 활동은 답하지 않는다. 답할 활동이 하나도 없으면 빈 목록 []이다.",
     "",
     "# 할 일 2: 트리거 고르기",
@@ -163,7 +163,7 @@ function systemPrompt(lang: Lang, lists: PickLists): string {
     "",
     "# 답",
     "- observation: 지금 장면을 한 문장으로(사람, 사람이 다루는 물건, 바뀐 것 중심).",
-    "- reasoning: 상태와 트리거를 고른 까닭을 한 문장으로(어느 줄 때문인지).",
+    "- reasoning: 활동마다 상태와 트리거를 고른 까닭을 한 문장으로(어느 줄 때문인지).",
     "- JSON 하나로만 답한다(설명·마크다운 없이):",
     `{"observation": "<한 문장>", "reasoning": "<한 문장>", "state": ["<활동마다 상태 하나>", "..."], "trigger": "<트리거 또는 ${NOTHING}>", "evidence": <근거 또는 null>}`,
   ].join("\n");
