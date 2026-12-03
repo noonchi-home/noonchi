@@ -49,6 +49,8 @@ const TASK_TEXT: ReadonlySet<string> = new Set(Object.values(ACTION_TASKS));
 function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[]): TraceRow[] {
   const out: TraceRow[] = [];
   let trigger: TraceRow | undefined;
+  // 마지막 Trigger 인식 줄(다른 줄에 끊기지 않음): 바로 앞 Trigger 줄이 없는 판단 줄(LLM 상태 맞춤)의 입력이다
+  let lastTrigger: TraceRow | undefined;
   let decision = -1;
   let kept: string[] = [];
   const reset = () => { decision = -1; kept = []; };
@@ -68,13 +70,13 @@ function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[])
       out.push({ ...row, name: USER_FSM_PLAN_ROW.name, input: USER_FSM_PLAN_ROW.task, output: USER_FSM_PLAN_ROW.ready });
       continue;
     }
-    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; reset(); out.push(row); continue; }
+    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; lastTrigger = row; reset(); out.push(row); continue; }
     if (!FSM_ROWS.has(row.name)) { trigger = undefined; reset(); out.push(row); continue; }
     const states = row.output.split(" · ").filter(o => o && !TASK_TEXT.has(o));
     // 행동만 있던 옛 줄(이름 FSM 이동, INPUT 그때 상태)은 상태가 그대로다: 그 판단에 다른 상태가 없을 때만 그 상태를 낸다
     const old = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) && !states.length ? row.input : "";
     const named = { ...row, name: USER_FSM_TRACE_ROWS.move, output: states.length ? states.join(" · ") : old || row.output };
-    if (!trigger) { out.push(named); continue; }
+    if (!trigger) { out.push(lastTrigger ? { ...named, input: lastTrigger.output } : named); continue; }
     kept = [...kept, ...states.filter(o => !kept.includes(o))];
     const merged = { ...named, input: trigger.output, output: kept.length ? kept.join(" · ") : named.output };
     if (decision >= 0) out[decision] = merged;

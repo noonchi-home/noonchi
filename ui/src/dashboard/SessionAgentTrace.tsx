@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import type { TraceRow } from "../../../src/contract/trace";
 import type { WorldChangeKind } from "../../../src/contract/world";
 import { CLASSES, STATES } from "../../../src/world/vocab";
-import { evidenceParts } from "../../../src/brain/userfsm/labels";
+import { evidenceParts, storedAttributeLine } from "../../../src/brain/userfsm/labels";
 import { GraphChips } from "./GraphChips";
 import { Item } from "../components/ui/item";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
@@ -41,7 +41,7 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
   const graph = !subject && row.input ? evidenceParts(row.input) : null;
   return <TableRow data-trace-row={row.id} data-trace-state={row.state} aria-current={latest || undefined}>
     <td>{row.kind}</td><td>{row.name}</td>
-    <td>{graph ? <GraphChips {...graph} /> : withoutCupNumber(subject || row.input || "—")}</td>
+    <td>{graph ? <GraphChips {...graph} /> : withoutCupNumber(subject || (row.input && storedAttributeLine(row.input)) || row.input || "—")}</td>
     <td title={statuses[row.state]}>{withoutCupNumber(output)}</td>
   </TableRow>;
 }
