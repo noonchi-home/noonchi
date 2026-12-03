@@ -255,7 +255,7 @@ function controller(seconds: number, through: StoredNodeDelivery[]): SessionCont
     latest: snapshot, shown: snapshot, seq: 39,
     point: { key: "p", seq: 39, atMs: CLIP_START + seconds * 1000, segment: "entry-27", archiveStartSeq: 26, playback: { url, seconds } },
     through, stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: seconds * 1000,
+    live: false, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: seconds * 1000,
     clipStartMs: CLIP_START, clipRange: range, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as SessionController;
 }
@@ -313,13 +313,13 @@ it("Agent Trace 줄은 위에 붙어 원래 줄 높이이고, 남는 카드 높�
   expect(inner.filter(r => stretch.test(r.body)).map(r => r.selector)).toEqual([]);
 });
 
-/** monitor-mascot.css에서 그 선택자(쉼표로 나눈 한 조각)의 마지막 선언 값. */
+/** monitor-mascot.css에서 그 선택자(괄호 밖 쉼표로 나눈 한 조각)의 마지막 선언 값. */
 function cssValue(selector: string, property: string) {
   const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/dashboard/monitor-mascot.css"), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "");
   let value: string | undefined;
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!m[1]!.split(",").some(part => part.trim() === selector)) continue;
+    if (!m[1]!.split(/,(?![^(]*\))/).some(part => part.trim() === selector)) continue;
     for (const d of m[2]!.split(";")) {
       const [name, ...rest] = d.split(":");
       if (name?.trim() === property) value = rest.join(":").trim();
@@ -328,7 +328,7 @@ function cssValue(selector: string, property: string) {
   return value;
 }
 
-it("Agent Trace 카드는 열의 남는 높이를 받고(최소 세 칩 줄) 칸 글은 시안처럼 한 줄이다(접지 않음). 장면 그래프 카드는 줄 수만큼이다", () => {
+it("Agent Trace 카드는 열의 남는 높이를 받고(최소 세 칩 줄) 칸 글은 한 줄이다(OUTPUT 낱말 사이와 칸보다 긴 칩 셋만 접음). 장면 그래프 카드는 줄 수만큼이다", () => {
   expect(TRACE_ROWS).toBe(3);
   render(<SessionAgentTrace rows={[]} />);
   expect(screen.getByRole("region", { name: "Agent Trace" }).style.getPropertyValue("--trace-rows")).toBe(String(TRACE_ROWS));
@@ -337,9 +337,15 @@ it("Agent Trace 카드는 열의 남는 높이를 받고(최소 세 칩 줄) 칸
   expect(cssValue(".monitor-agent-trace", "min-height"))
     .toBe("calc(var(--ppt-accent-rule) + 14px + var(--text-title-sm--line-height) + 10px + var(--text-label--line-height) + 12px + var(--trace-rows) * (var(--text-label--line-height) + 20px + 3 * var(--ppt-table-rule)))");
   expect(cssValue(".monitor-agent-trace > div", "height")).toBeUndefined();
-  // 칸 글과 INPUT 칩은 한 줄이다(대시보드 오른쪽 열 시안: NAME 「사용자 FSM 판단」·OUTPUT 「TV 시청 중」·칩 셋이 접히지 않는다)
+  // 칸 글은 한 줄이다(OUTPUT만 낱말 사이에서 접는다). INPUT 칩 셋은 칸보다 길 때만 칩 사이에서 둘째 줄로 내린다(control 12-03)
   expect(cssValue(".monitor-trace-table td", "white-space")).toBe("nowrap");
-  expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("nowrap");
+  expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("wrap");
+  // Agent Trace INPUT 칩 글만 한 단계 작다(label → caption, 사용자 12-03). 장면 그래프 칩 글·칩 여백은 그대로다
+  const traceChip = ".monitor-trace-table .monitor-graph-chips :is([data-graph-node], [data-graph-relation])";
+  const sceneChip = ".monitor-graph-chips :is([data-graph-node], [data-graph-relation])";
+  expect([cssValue(traceChip, "font-size"), cssValue(traceChip, "line-height")]).toEqual(["var(--text-caption)", "var(--text-caption--line-height)"]);
+  expect([cssValue(sceneChip, "font-size"), cssValue(sceneChip, "line-height"), cssValue(sceneChip, "padding")]).toEqual(["var(--text-label)", "var(--text-label--line-height)", "4px 12px"]);
+  expect(cssValue(traceChip, "padding")).toBeUndefined();
   // 장면 그래프 카드는 줄 수만큼이고 늘지 않는다(열이 모자라면 줄어든다)
   expect(cssValue(".monitor-scene-graph", "flex")).toBe("0 1 auto");
   expect(cssValue(".monitor-scene-graph", "min-height")).toBe("0");

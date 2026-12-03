@@ -82,15 +82,15 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목�
 });
 
 const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
-  { kinds: Record<string, number>; padding: number; columns: Record<"KIND" | "NAME" | "INPUT" | "OUTPUT", { width: number; over: string[] }> };
+  { table: number; padding: number; words: Record<"KIND" | "NAME" | "OUTPUT", Record<string, number>>; input: { text: Record<string, number>; chips: Record<string, number> } };
+/** 칸에 나오는 가장 긴 낱말 + 칸 안쪽 여백(px). */
+const fitted = (name: "KIND" | "NAME" | "OUTPUT") => Math.ceil(Math.max(...Object.values(widths.words[name]))) + widths.padding;
 
-it("Agent Trace 열 너비는 고정이다: NAME·OUTPUT은 시안 비율, KIND는 가장 긴 KIND 낱말 + 칸 여백, INPUT은 남는 너비. 줄 글이 바뀌어도 열 선언이 같다(control 12-03, 영상에서 칸이 흔들림)", () => {
-  // 시안 640px 표를 Chrome으로 그린 열 너비(px): NAME 142.95 · OUTPUT 102.55
+it("Agent Trace 열 너비는 고정이다: KIND·NAME·OUTPUT은 그 칸에 나오는 가장 긴 낱말 + 칸 여백, INPUT은 남는 너비 전부. 줄 글이 바뀌어도 열 선언이 같다(control 12-03)", () => {
   expect(cssValue(".monitor-trace-table", "table-layout")).toBe("fixed");
-  for (const [name, px] of Object.entries({ NAME: 142.95, OUTPUT: 102.55 }))
-    expect(parseFloat(cssValue(`.monitor-trace-table col[data-trace-col="${name}"]`, "width")!)).toBeCloseTo(px / 640 * 100, 1);
-  // KIND: 네 기록의 가장 긴 KIND 낱말(1920 폭에서 잰 너비, 굵게 포함) + 칸 안쪽 여백. 낱말이 칸 안에서 나뉘지 않는다
-  expect(cssValue('.monitor-trace-table col[data-trace-col="KIND"]', "width")).toBe(`${Math.ceil(Math.max(...Object.values(widths.kinds))) + widths.padding}px`);
+  // 1920 폭 렌더 기록에서 잰 가장 긴 낱말: KIND 「EXECUTION」, NAME 「activity_result」, OUTPUT 「command_received」
+  for (const name of ["KIND", "NAME", "OUTPUT"] as const)
+    expect([name, cssValue(`.monitor-trace-table col[data-trace-col="${name}"]`, "width")]).toEqual([name, `${fitted(name)}px`]);
   expect(cssValue('.monitor-trace-table col[data-trace-col="INPUT"]', "width")).toBeUndefined();
   const row = (id: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
     name: "사용자 FSM 판단", input, output, started_ms: null, ended_ms: null, state: "done" });
@@ -102,13 +102,19 @@ it("Agent Trace 열 너비는 고정이다: NAME·OUTPUT은 시안 비율, KIND�
   expect(cols()).toEqual(short);
 });
 
-it("Agent Trace 글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열만 줄을 바꾸고, KIND 낱말은 나뉘지 않으며, 칸을 넘는 글을 숨기거나 줄이지 않는다(control 12-03)", () => {
-  const cell = { KIND: ".monitor-trace-table td:first-child:not([colspan])", NAME: ".monitor-trace-table td", INPUT: ".monitor-trace-table td", OUTPUT: ".monitor-trace-table td:nth-child(4)" };
-  for (const [name, { over }] of Object.entries(widths.columns) as [keyof typeof cell, { over: string[] }][])
-    if (over.length) expect([name, cssValue(cell[name], "white-space")]).toEqual([name, "normal"]);
+it("Agent Trace 글은 낱말 중간에서 끊기지 않고 잘리지 않는다: OUTPUT은 낱말 사이에서만 줄을 바꾸고, INPUT 글은 남는 너비에 들며, 칸보다 긴 칩 셋만 칩 사이에서 둘째 줄로 내린다(control 12-03)", () => {
+  const cell = { KIND: ".monitor-trace-table td:first-child:not([colspan])", td: ".monitor-trace-table td", OUTPUT: ".monitor-trace-table td:nth-child(4)" };
+  // KIND·NAME은 가장 긴 낱말이 드는 칸이라 한 줄이다
   expect([cssValue(cell.KIND, "white-space"), cssValue(cell.KIND, "word-break"), cssValue(cell.KIND, "overflow-wrap")]).toEqual(["nowrap", "keep-all", undefined]);
-  // 줄을 바꾸지 않는 열은 네 기록 글이 다 든다
-  for (const [name, { over }] of Object.entries(widths.columns)) if (name !== "OUTPUT") expect([name, over]).toEqual([name, []]);
+  expect(cssValue(cell.td, "white-space")).toBe("nowrap");
+  // OUTPUT은 낱말 사이에서만 줄을 바꾼다: 낱말 안에서 끊는 선언(overflow-wrap anywhere·break-word, word-break break-all)이 없다
+  expect([cssValue(cell.OUTPUT, "white-space"), cssValue(cell.OUTPUT, "word-break"), cssValue(cell.OUTPUT, "overflow-wrap")]).toEqual(["normal", "keep-all", undefined]);
+  // INPUT 칸 = 표 너비 − 세 칸. 칩 없는 INPUT 글은 한 줄로 든다
+  const room = widths.table - fitted("KIND") - fitted("NAME") - fitted("OUTPUT") - widths.padding;
+  expect(Object.entries(widths.input.text).filter(([, px]) => px > room)).toEqual([]);
+  // 칸보다 긴 칩 셋(1920 폭 관계 근거 줄)은 칩 사이에서 둘째 줄로 내린다. 칩 글은 칩 안에서 나뉘지 않는다(Status whitespace-nowrap)
+  expect(Object.values(widths.input.chips).some(px => px > room)).toBe(true);
+  expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("wrap");
   for (const selector of new Set(Object.values(cell))) {
     expect(cssValue(selector, "overflow")).toBeUndefined();
     expect(cssValue(selector, "text-overflow")).toBeUndefined();

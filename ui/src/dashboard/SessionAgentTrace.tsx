@@ -24,10 +24,10 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
 
 const TRACE_COLUMNS = ["KIND", "NAME", "INPUT", "OUTPUT"] as const;
 
-export function SessionAgentTrace({ rows, targets, causes }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[]; causes?: readonly CancelCause[] }) {
-  const recent = recentSessionTraceRows(rows, targets, causes);
+export function SessionAgentTrace({ rows, targets, causes, userFsmRecord = false }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[]; causes?: readonly CancelCause[]; userFsmRecord?: boolean }) {
+  const recent = recentSessionTraceRows(rows, targets, causes, userFsmRecord);
   const title = WORDS.manual.traceTitle;
-  // 카드는 열의 남는 높이를 받는다(확정 시안, control 12-03). 칸 글은 한 줄이다(monitor-mascot.css).
+  // 카드는 열의 남는 높이를 받는다(확정 시안, control 12-03). 칸 글은 한 줄이고 OUTPUT 낱말 사이와 칸보다 긴 INPUT 칩 셋만 접는다(monitor-mascot.css).
   // 보일 줄을 모두 그린 뒤 카드를 넘치면 넘친 높이만큼 가장 오래된 줄부터 한 번에 뺀다. 최신 줄은 남긴다. 줄이나 카드 높이가 바뀌면 다시 잰다
   const card = useRef<HTMLElement>(null);
   const [size, setSize] = useState(0);
