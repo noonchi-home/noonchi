@@ -27,6 +27,8 @@ export const USER_FSM_TRIGGER_TEXT: Readonly<Record<string, string>> = {
 const CHANGE_TEXT = { start: "시작", end: "끝" } as const;
 
 /** 「drinking ongoing」 → 「음수 중」, 「idle」 → 「대기」. 표에 없는 상태는 받은 이름 그대로. */
+/** 행동의 슬라이드 10번 표기 「행동(대상)」: 밤 자기반성 화면의 시청 중 파악 화살표 글. */
+export const USER_FSM_ACTION_NOTATION: Readonly<Record<string, string>> = { "clear cup": "치우기(컵)" };
 export function userStateText(state: string): string {
   return Object.hasOwn(USER_FSM_STATE_TEXT, state) ? USER_FSM_STATE_TEXT[state]! : state;
 }

@@ -28,6 +28,8 @@ export function shapeOf(kind: EdgeKind, [ax, ay]: P, [bx, by]: P): Shape {
     case "top": return { d: `M ${ax + 26} ${ay - 30} Q ${mx} ${ay - 120} ${bx - 28} ${by - 32}`, end: [bx - 28, by - 32], toward: [mx, ay - 120], at: [mx + 30, ay - 84], anchor: "middle" };
     case "back": return { d: `M ${ax - 26} ${ay + 30} Q ${mx} ${ay + 120} ${bx + 28} ${by + 32}`, end: [bx + 28, by + 32], toward: [mx, ay + 120], at: [mx, ay + 96], anchor: "middle" };
     case "loopTop": return { d: `M ${ax - 16} ${ay - R + 2} C ${ax - 50} ${ay - 120} ${ax + 50} ${ay - 120} ${ax + 16} ${ay - R - 2}`, end: [ax + 16, ay - R - 2], toward: [ax + 50, ay - 120], at: [ax - 60, ay - 112], anchor: "start" };
+    // 음수 중 왼쪽 위 → 왼쪽으로 돌아 TV 시청 중 왼쪽 아래(고리 · 고리 글 왼쪽 빈 자리). 글은 TV 시청 중 오른쪽 아래 빈 띠(TV 선과 Start_Timer 글 사이).
+    case "rise": return { d: `M ${ax - 28} ${ay - 28} C ${ax - 90} ${ay - 55} ${bx - 70} ${by + 90} ${bx - 28} ${by + 28}`, end: [bx - 28, by + 28], toward: [bx - 70, by + 90], at: [bx + 44, by + 42], anchor: "start" };
     case "loopLeft": return { d: `M ${ax - R + 4} ${ay + 18} C ${ax - 120} ${ay + 60} ${ax - 120} ${ay - 40} ${ax - R - 2} ${ay - 8}`, end: [ax - R - 2, ay - 8], toward: [ax - 120, ay - 40], at: [ax - 140, ay + 70], anchor: "start" };
   }
 }
