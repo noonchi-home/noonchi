@@ -83,6 +83,7 @@ import { det } from "../tests/helpers/detectors.js";
 import type { SceneJson } from "../src/contract/layout.js";
 import { isDockStep } from "../src/act/dock-step.js";
 import { isDoneStep } from "../src/act/done-step.js";
+import { isWaitStep } from "../src/act/wait-step.js";
 import { resolveTwinStudioDir } from "../src/layout/twin-files.js";
 import { resolveHome } from "../src/layout/homes.js";
 import { loadScene } from "../src/layout/scene.js";
@@ -573,8 +574,8 @@ export function plannedClicks(cmd: VideoCommand, rule: ClickRule, now: number): 
   const at = (ms: number, label: string | null): PlannedClick => ({ at: now + ms, label, id: cmd.id, step: cmd.step, text: cmd.text });
   const out: PlannedClick[] = [];
   // 계획이 끝난 뒤 충전 자리 명령(src/act/dock-step.ts)도 누르지 않는다: 판정은 계획이 끝나면 끝나고, 폰 페이지는 단계 영상 없이 그쪽으로 걷기만 한다
-  // 계획을 마친 완료 문장(src/act/done-step.ts)에는 단추가 없다
-  if (isDockStep(cmd.step) || isDoneStep(cmd.step)) return out;
+  // 계획을 마친 완료 문장(src/act/done-step.ts) · 사용자 FSM 대기 알림(src/act/wait-step.ts)에는 단추가 없다
+  if (isDockStep(cmd.step) || isDoneStep(cmd.step) || isWaitStep(cmd.step)) return out;
   if (rule.approveAfterMs > 0 && /:(approve|hand)$/.test(cmd.step)) out.push(at(rule.approveAfterMs, "승인"));
   for (const d of rule.doneOn) if (d.text === cmd.text) out.push(at(d.afterMs, "완료"));
   if (/\?$/.test(cmd.text.trim()) && !/:(approve|hand)$/.test(cmd.step)) for (const a of rule.answers) out.push(at(a.afterMs, a.label));

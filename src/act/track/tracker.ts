@@ -64,6 +64,7 @@ import { ManualPlan } from "../robot/manual-plan.js";
 import { UseWatch } from "../../manage/index.js";
 import { GoalWatch, type GoalPorts } from "../../goal/index.js";
 import { noticeTick } from "../robot/phone-line.js";
+import { waitId } from "../wait-step.js";
 import { stationDirectives, visitPhoneBusy } from "../robot/directive.js";
 import type { DirectiveResult, ManagerDirective } from "../../contract/machines.js";
 export { DONE_NOTICE_MS } from "../robot/phone-line.js";
@@ -363,6 +364,12 @@ export class ExecutionTracker {
       core.manualPlan.drop();
       core.start.dropPlanning(reason);
     }
+  }
+
+  /** 사용자 FSM이 타이머를 켠 때의 대기 알림(src/brain/userfsm/exec.ts WAIT_TEXT): 완료 문장과 같은 명령 줄 자리(phone-line.ts noticeTick)에
+   *  명령 id wait:<번호>로 답 단추 없이 띄우고 DONE_NOTICE_MS 뒤 지운다. */
+  fsmNotice(id: string, text: string): void {
+    this.core.notice = { id: waitId(id), text, since: this.core.clock.now(), sent: false };
   }
 
   /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 FSM 판단과 같다). */
