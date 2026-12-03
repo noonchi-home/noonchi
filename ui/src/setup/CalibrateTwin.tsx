@@ -1,8 +1,10 @@
 // 폰 보정 화면 아래 실시간 트윈: 대시보드와 같은 구운 3D 트윈(Twin3D)에 /events의 맞춘 눈(eye)을 그대로 넣어(engine.setEye),
 // 「여기서 시작」 뒤 폰 눈이 그 구간 시작 자리에서 영상처럼 움직이는지 본다. 추정 눈(맞춤 전·풀림)은 넣지 않아 원뿔이 숨는다.
 // 카메라는 눈 주변 FOCUS_M 네모를 담고(눈 자리를 1m 칸으로 반올림해 걸음마다 흔들리지 않게), 눈이 없으면 그림 전체다.
+// frozen(구간 끝 뒤 다음 재생 전)이면 오는 눈을 받지 않아 마지막 눈에 멈추고 「다음 구간 준비」를 보인다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EyeEvent } from "../../../src/contract/events.ts";
+import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
 import { useEvents } from "../lib/use-events";
 import { BAKE_VIEWS, planToPixel, Twin3D, useLayoutBox, type MapCamera, type TwinEngine } from "../twin";
 
@@ -14,13 +16,13 @@ export function fitCamera(box: { width: number; height: number }, cx: number, cy
   return { cx, cy, scale: Math.min(box.width / Math.max(1, w), box.height / Math.max(1, h)) };
 }
 
-export function CalibrateTwin({ home }: { home: string }) {
+export function CalibrateTwin({ home, frozen = false }: { home: string; frozen?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const size = useLayoutBox(box);
   const v = BAKE_VIEWS[home];
   const [engine, setEngine] = useState<TwinEngine | null>(null);
   const [eye, setEye] = useState<EyeEvent | null>(null);
-  useEvents((m) => { if (m.type === "eye") setEye(m.eye.estimated ? null : m.eye); });
+  useEvents((m) => { if (m.type === "eye" && !frozen) setEye(m.eye.estimated ? null : m.eye); });
   useEffect(() => { engine?.setEye(eye); }, [engine, eye]);
   const cx = eye ? Math.round(eye.position[0]) : null;
   const cy = eye ? Math.round(eye.position[1]) : null;
@@ -33,5 +35,6 @@ export function CalibrateTwin({ home }: { home: string }) {
   }, [v, size.width, size.height, cx, cy]);
   return <section ref={box} aria-label="실시간 트윈" className="relative aspect-video w-full overflow-hidden">
     {v && cam && <Twin3D home={home} box={size} view={cam} onEngine={setEngine} />}
+    {frozen && <Status variant="warning" className="absolute left-3 top-3"><StatusIndicator/><StatusLabel>다음 구간 준비</StatusLabel></Status>}
   </section>;
 }
