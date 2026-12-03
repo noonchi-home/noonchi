@@ -105,7 +105,14 @@ The Decision Agent (Qwen3.5-27B) has three parts.
 **1. Trigger Perception.** The agent reads the scene-graph change $\Delta G_t$ between $t-1$ and $t$ and names it as a trigger in ontology words.
 
 ```json
-{ "trigger": { "class": "person", "attribute": "location", "from": "living room", "to": "not visible" } }
+{
+  "trigger": {
+    "class": "person",
+    "attribute": "location",
+    "from": "living room",
+    "to": "not visible"
+  }
+}
 ```
 
 `= person.location → not visible`
