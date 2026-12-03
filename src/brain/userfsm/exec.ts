@@ -94,7 +94,7 @@ export class UserFsmAct {
       const state = j.happened.slice(i + 1).find((x) => x.from !== undefined && x.kind !== "action")?.from ?? j.state;
       if (h.kind === "action" && h.action) this.act(h, state, j);
       else if (h.kind === "timer_start") this.p.notice(this.idOf(["wait", h.t, h.trigger]), WAIT_TEXT);
-      else if ((h.kind === "move" || h.kind === "align") && h.to) this.enter(h.to, h.t);
+      else if ((h.kind === "move" || h.kind === "align") && h.to) this.enter(h.to, h.t, j.happened.some((x) => this.clears(x) && x.t === h.t && x.trigger === h.trigger));
     });
     // 들어간 때를 못 본 상태(처음 본 판단)도 지금 들어간 것으로 본다
     this.enter(j.state, j.observed_ms);
@@ -113,11 +113,14 @@ export class UserFsmAct {
     this.sendLate();
   }
 
-  /** 상태에 들어감: 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 새로 미리 만든다(앞 준비는 ManualPlan.prepare가 버린다). */
-  private enter(state: string, t: number): void {
+  /** 상태에 들어감: 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 새로 미리 만든다(앞 준비는 ManualPlan.prepare가 버린다).
+   *  cleared: 컵 치우기 화살표로 들어왔다. 방금 낸 컵 치우기가 앞 회차의 미리 계획을 써야 해서 새로 만들지 않는다
+   *  (실제 U1203t 04: 음수 끝에도 컵 치우기 화살표가 있어 새로 만들며 그 계획을 버려 첫 명령이 4초 늦었다). */
+  private enter(state: string, t: number, cleared = false): void {
     if (this.at === state) return;
     this.at = state;
     this.unprepared = null;
+    if (cleared) return;
     const clears = this.p.fsm().states.find((s) => s.id === state)?.next.some((e) => !!e.action && this.taskOf(e.action) === CLEAR_CUP);
     if (!clears) return;
     const episode = `${state}@${t}`;
@@ -168,6 +171,10 @@ export class UserFsmAct {
     this.waiting = null;
     this.p.submit(this.record(CLEAR_CUP, cup.id, w.episode, ["act", w.episode, w.t], world, w.text, w.seq));
     this.dispatched = { episode: w.episode, cup: cup.id };
+  }
+
+  private clears(h: Happened): boolean {
+    return h.kind === "action" && !!h.action && this.taskOf(h.action) === CLEAR_CUP;
   }
 
   private taskOf(action: string): string | null {
