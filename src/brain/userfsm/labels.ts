@@ -2,7 +2,7 @@
 // 대시보드(사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드, ui/src/dashboard/user-fsm.ts)가 같이 쓴다(scripts/lint-domains.ts TABLES).
 // 목록 이름은 영어다(결정 4-3, src/brain/keyword/lists.ts). 카메라 Trigger 이름은 Trigger 정의 표 label(triggers.ts)에서만 온다.
 import { TRIGGER_DEFS } from "../keyword/triggers.js";
-import { ATTRIBUTES, CLASSES, graphRelationWord, graphWord } from "../../world/vocab.js";
+import { ATTRIBUTES, CLASSES, FURNITURE, graphRelationWord, graphWord } from "../../world/vocab.js";
 
 /** run.ts IDLE과 같은 낱말. */
 const IDLE = "idle";
@@ -36,11 +36,15 @@ export function triggerText(trigger: string): string {
   return TRIGGER_DEFS.find((d) => d.name === trigger)?.label ?? (Object.hasOwn(USER_FSM_TRIGGER_TEXT, trigger) ? USER_FSM_TRIGGER_TEXT[trigger]! : trigger);
 }
 
-/** 판단 글 낱말(person, cup_2, sink, not_visible, place) → 화면 이름. 「종류_번호」는 종류 낱말로 본다. */
+/** 판단 글 낱말(person, cup_2, sink, not_visible, place) → 화면 이름. 「종류_번호」는 종류 낱말로 본다.
+ *  자세 관계 대상 낱말(sitting_on.sofa의 sofa)은 그 가구의 사람 자리 사실에서 왔다(couch → on_sofa → sofa, src/world/state/world.ts SEAT_WORDS):
+ *  그 가구 이름표(장면 그래프 카드 표와 같은 소파). */
 function word(w: string): string {
   if (Object.hasOwn(ATTRIBUTES, w)) return ATTRIBUTES[w as keyof typeof ATTRIBUTES].label;
   const named = graphWord(w);
   if (named !== w) return named;
+  const seat = Object.values(FURNITURE).find((f) => "person" in f && f.person.replace(/^on_/, "") === w);
+  if (seat) return seat.label;
   const kind = /^([a-z_]+?)_\d+$/.exec(w)?.[1];
   return kind && Object.hasOwn(CLASSES, kind) ? graphWord(kind) : w;
 }

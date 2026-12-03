@@ -2,6 +2,7 @@
 // 상태 이동·타이머·행동은 「FSM 이동」(입력 그때 상태 → 출력 다음 상태·타이머·행동) 줄이다(plans/2026-12-03-switch-to-userfsm.md W2-4 「Agent Trace 3줄: Trigger(근거), FSM 이동, 실행 단계」).
 import { expect, it } from "vitest";
 import type { UserFsmJudgment } from "../src/contract/userfsm.js";
+import { evidenceLine, evidenceText } from "../src/brain/userfsm/labels.js";
 import { HomeTrace } from "../src/server/home/trace.js";
 
 const T = (sec: number) => 1_796_000_000_000 + sec * 1000;
@@ -46,6 +47,17 @@ it("마시기 시작(관계 근거)은 화살표 없이 LLM 상태로 맞춘 이
     ["AGENT", "FSM 이동", "음수 중", "TV 시청 중"],
     ["AGENT", "Trigger 인식", "가전 신호", "TV 꺼짐"],
   ]);
+});
+
+// 02 2배 렌더: 근거 대상 낱말 sofa(자세 관계 sitting_on.sofa)가 영어로 나왔다. 장면 그래프 카드 표처럼 가구 이름표(couch → 소파)로 낸다
+it("02: 소파에 앉음 근거는 Agent Trace 입력과 장면 그래프 카드 Trigger 줄에서 「사람 앉아 있다 소파 시작」이다", () => {
+  const evidence = { subject: "person", relation: "sitting_on", object: "sofa", change: "start" };
+  expect(rows([judgment({ observed_ms: T(37), trigger: "sat down(sofa)", evidence,
+    happened: [{ t: T(37), kind: "ignore", trigger: "sat down(sofa)", from: "watching_tv ongoing" }], state: "watching_tv ongoing" })]))
+    .toEqual([["AGENT", "Trigger 인식", "사람 앉아 있다 소파 시작", "앉음(소파)"]]);
+  expect(evidenceText(evidence)).toEqual({ kind: "relation", what: "사람 앉아 있다 소파", change: "시작" });
+  expect(evidenceLine(evidenceText({ subject: "person", relation: "lying_on", object: "floor", change: "end" })!)).toBe("사람 누워 있다 바닥 끝");
+  expect(evidenceLine(evidenceText({ subject: "person", relation: "sitting_on", object: "bed", change: "start" })!)).toBe("사람 앉아 있다 침대 시작");
 });
 
 it("Trigger가 없는 판단(없음)은 줄을 남기지 않는다", () => {
