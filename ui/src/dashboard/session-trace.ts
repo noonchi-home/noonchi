@@ -60,6 +60,8 @@ function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[])
       out.push({ ...row, name: USER_FSM_CANCEL_ROW.name, input: cancelled.cause?.evidence ?? "", output: USER_FSM_CANCEL_ROW.output });
       continue;
     }
+    // 취소된 실행 단계 줄(… | 중단)은 내지 않는다: 「명령 취소 | … | 남은 단계 취소」 한 줄이 말한다
+    if (RUN_KINDS.has(row.kind) && row.state === "cancelled") continue;
     // 미리 만든 계획이 준비된 목표 준비 줄 → 시안 「계획 준비 | 컵 치우기 | 준비됨」(그 밖의 목표 준비 줄은 사용자 FSM 흐름에서 거른다)
     if (row.name === USER_FSM_PLAN_ROW.goal && row.output === USER_FSM_PLAN_ROW.prepared) {
       trigger = undefined; reset();

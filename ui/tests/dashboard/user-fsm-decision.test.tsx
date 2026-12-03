@@ -7,6 +7,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { UserFsmEvent } from "../../../src/contract/userfsm.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { cancelCauses, cancelledRun, userFsmDecision, userFsmState } from "../../src/dashboard/user-fsm";
+import { recentSessionTraceRows } from "../../src/dashboard/session-trace";
 import { ManualSessionPane, type SessionController } from "../../src/dashboard/ManualSessionPane";
 
 const T0 = 1_796_000_000_000;
@@ -105,6 +106,9 @@ const activity = (started: number | null, ended: number | null, output = "활동
   kind: "EXECUTION", name: "활동 종료", input: "컵 치우기 · 컵 1 · 거실·복도 식탁", output, started_ms: started, ended_ms: ended, state: "cancelled" });
 // 실행은 Timeout 판단(36초 사진, 38.001초 받음) 뒤에 열리고 컵을 듦(병) 판단을 받은 직후 닫혔다
 const cancelRow = activity(at(38) + 30, bottle.received_ms + 6);
+/** 실행 단계 줄 「이동 안내」(08 기록: 실행 중 「시연자 수행 대기」, 취소되면 같은 줄의 다음 판 「중단」). */
+const step = (state: TraceRow["state"], output: string): TraceRow => ({ id: "step-1", activity_id: "a6", rev: state === "cancelled" ? 2 : 1, refs: {},
+  kind: "EXECUTION", name: "이동 안내", input: "컵 · 거실·복도 식탁", output, started_ms: at(38) + 29, ended_ms: state === "cancelled" ? bottle.received_ms + 5 : null, state });
 
 it("취소 원인: 취소된 실행이 열린 동안 마지막으로 받은 취소 Trigger 판단(08: 컵을 듦(병)). 실행이 닫힌 뒤 받은 앉음(의자)은 원인이 아니다", () => {
   const causes = cancelCauses([left, timeout, bottle, seatedAfter]);
@@ -142,7 +146,7 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
     started_ms: null, ended_ms: null, state: "done" };
   const session = { latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(51) },
     through: [left, quiet, timeout, bottle, seatedAfter], stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [fsmRow, cancelRow], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
+    live: false, playing: false, error: "", traceRows: [fsmRow, step("cancelled", "중단"), cancelRow], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
     clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as unknown as SessionController;
   render(<ManualSessionPane session={session} />);
@@ -155,4 +159,15 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
   expect(cells.map(td => td.textContent)).toEqual(["EXECUTION", "명령 취소", "사람1들고 있다병1시작", "남은 단계 취소"]);
   expect([...cells[2]!.querySelectorAll("[data-graph-node], [data-graph-relation]")].map(el => el.textContent)).toEqual(["사람1", "들고 있다", "병1"]);
   expect(trace).not.toHaveTextContent("활동 취소");
+  // 멈춤은 「명령 취소」 한 줄로만 보인다: 취소된 실행 단계 줄(이동 안내 | 중단)은 없다
+  expect(trace).not.toHaveTextContent("이동 안내");
+  expect(trace).not.toHaveTextContent(/중단/);
+});
+
+it("사용자 FSM 흐름: 실행 중인 단계 줄은 보이고, 그 단계가 취소되면(같은 줄의 다음 판) 내지 않는다", () => {
+  const fsmRow: TraceRow = { id: "m1", activity_id: "a1", rev: 1, refs: {}, kind: "AGENT", name: "사용자 FSM 판단", input: "타이머 끝남", output: "음수 끝",
+    started_ms: null, ended_ms: null, state: "done" };
+  const names = (rows: TraceRow[]) => recentSessionTraceRows(rows, [], cancelCauses([bottle])).map(r => [r.name, r.output]);
+  expect(names([fsmRow, step("pending", "시연자 수행 대기")])).toEqual([["사용자 FSM 판단", "음수 끝"], ["이동 안내", "시연자 수행 대기"]]);
+  expect(names([fsmRow, step("cancelled", "중단"), cancelRow])).toEqual([["사용자 FSM 판단", "음수 끝"], ["명령 취소", "남은 단계 취소"]]);
 });
