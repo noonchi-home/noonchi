@@ -1,20 +1,24 @@
 {
-  "made": "2026-12-03: 네 기록(resident-run-U1203a 02-7·04-12·08-4·09-3)의 모든 trace 줄을 SessionAgentTrace로 그려 1920 폭(오른쪽 열 711px, 표 668.3px) 대시보드 CSS로 Chrome에서 잰 값(줄바꿈 없이). over는 칸보다 긴 글",
+  "made": "2026-12-03: 네 기록(resident-run-U1203a 02-7·04-12·08-4·09-3)의 모든 trace 줄을 SessionAgentTrace로 그려 1920 폭(오른쪽 열 711px, 표 668.3px) 대시보드 CSS로 Chrome에서 잰 값. kinds는 그 줄들의 KIND 낱말 너비(px, 굵게 포함 가장 넓은 값), columns.width는 지금 열 너비, over는 줄을 바꾸지 않을 때 칸보다 긴 글",
   "table": 668.3,
+  "kinds": {
+    "AGENT": 43.3,
+    "EXECUTION": 74.23,
+    "GUARDRAIL": 74.09,
+    "TOOL": 35.2
+  },
+  "padding": 20,
   "columns": {
     "KIND": {
-      "width": 72.6,
-      "over": [
-        "EXECUTION",
-        "GUARDRAIL"
-      ]
+      "width": 95,
+      "over": []
     },
     "NAME": {
       "width": 149.3,
       "over": []
     },
     "INPUT": {
-      "width": 339.4,
+      "width": 317.0,
       "over": []
     },
     "OUTPUT": {

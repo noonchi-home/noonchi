@@ -1,7 +1,8 @@
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace";
 import { TRACE_KEPT } from "../../../src/shared/trace";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
-import { USER_FSM_PLAN_ROW, USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
+import { USER_FSM_CANCEL_ROW, USER_FSM_PLAN_ROW, USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
+import { cancelledRun, type CancelCause } from "./user-fsm";
 import { CLASSES, STATES } from "../../../src/world/vocab";
 import type { SessionPoint } from "./manual-timeline";
 
@@ -45,26 +46,37 @@ const TASK_TEXT: ReadonlySet<string> = new Set(Object.values(ACTION_TASKS));
  *  앞서 찍은 기록의 행동 글(「컵 치우기」)은 빼고, 행동만 있던 줄은 그때 상태(옛 INPUT)를 낸다.
  *  한 판단의 줄은 Trigger 인식 줄 바로 뒤에 붙어 기록된다: 사이에 다른 줄이 있으면 다른 판단이다(앞에 Trigger 줄이 없는 LLM 상태 맞추기는 INPUT 그대로).
  *  앞서 찍은 기록(이름 FSM 이동, INPUT 그때 상태, 행동 줄이 이동 줄과 따로)도 같게 보인다. */
-function decisionRows(rows: readonly TraceRow[]): TraceRow[] {
+function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[]): TraceRow[] {
   const out: TraceRow[] = [];
   let trigger: TraceRow | undefined;
+  // 마지막 Trigger 인식 줄(다른 줄에 끊기지 않음): 바로 앞 Trigger 줄이 없는 판단 줄(LLM 상태 맞춤)의 입력이다
+  let lastTrigger: TraceRow | undefined;
   let decision = -1;
   let kept: string[] = [];
   const reset = () => { decision = -1; kept = []; };
   for (const row of rows) {
+    // 취소된 활동 종료 줄 → 「명령 취소 | 원인 Trigger 근거 | 남은 단계 취소」
+    const cancelled = cancelledRun(row, causes);
+    if (cancelled) {
+      trigger = undefined; reset();
+      out.push({ ...row, name: USER_FSM_CANCEL_ROW.name, input: cancelled.cause?.evidence ?? "", output: USER_FSM_CANCEL_ROW.output });
+      continue;
+    }
+    // 취소된 실행 단계 줄(… | 중단)은 내지 않는다: 「명령 취소 | … | 남은 단계 취소」 한 줄이 말한다
+    if (RUN_KINDS.has(row.kind) && row.state === "cancelled") continue;
     // 미리 만든 계획이 준비된 목표 준비 줄 → 시안 「계획 준비 | 컵 치우기 | 준비됨」(그 밖의 목표 준비 줄은 사용자 FSM 흐름에서 거른다)
     if (row.name === USER_FSM_PLAN_ROW.goal && row.output === USER_FSM_PLAN_ROW.prepared) {
       trigger = undefined; reset();
       out.push({ ...row, name: USER_FSM_PLAN_ROW.name, input: USER_FSM_PLAN_ROW.task, output: USER_FSM_PLAN_ROW.ready });
       continue;
     }
-    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; reset(); out.push(row); continue; }
+    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; lastTrigger = row; reset(); out.push(row); continue; }
     if (!FSM_ROWS.has(row.name)) { trigger = undefined; reset(); out.push(row); continue; }
     const states = row.output.split(" · ").filter(o => o && !TASK_TEXT.has(o));
     // 행동만 있던 옛 줄(이름 FSM 이동, INPUT 그때 상태)은 상태가 그대로다: 그 판단에 다른 상태가 없을 때만 그 상태를 낸다
     const old = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) && !states.length ? row.input : "";
     const named = { ...row, name: USER_FSM_TRACE_ROWS.move, output: states.length ? states.join(" · ") : old || row.output };
-    if (!trigger) { out.push(named); continue; }
+    if (!trigger) { out.push(lastTrigger ? { ...named, input: lastTrigger.output } : named); continue; }
     kept = [...kept, ...states.filter(o => !kept.includes(o))];
     const merged = { ...named, input: trigger.output, output: kept.length ? kept.join(" · ") : named.output };
     if (decision >= 0) out[decision] = merged;
@@ -75,8 +87,8 @@ function decisionRows(rows: readonly TraceRow[]): TraceRow[] {
 
 /** 보일 줄(오래된 것부터). 카드는 높이에 드는 최근 줄만 그린다(SessionAgentTrace). targets는 지금 판단·실행 중 판단의 대상 id다.
  *  사용자 FSM 줄이 있는 기록은 Trigger 인식·사용자 FSM 판단(Trigger 하나에 한 줄)·계획 준비·실행 단계 줄만 보인다. */
-export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = []) {
-  if (rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind));
+export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = [], causes: readonly CancelCause[] = []) {
+  if (rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows, causes).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind));
   const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));
   return rows.filter(row => shownRow(row, kinds));
 }

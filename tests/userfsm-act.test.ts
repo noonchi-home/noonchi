@@ -1,24 +1,27 @@
 // 사용자 FSM 행동 → 실행.
 // 판단 한 번(/userfsm/happened 몸)의 행동 「clear cup」은 그 컵의 컵 치우기 판단 기록이 되어 기존 계획 모드·실행 추적으로 간다(컵 안 확인 없음).
-// 컵 치우기 화살표가 있는 상태(음수 중)에 들어가면(마시기 시작) 그 컵의 계획을 미리 만들고, 다른 상태로 옮겨도 들고 있다(시연 기준 7절).
-// 실행 중 앉음(의자) 또는 (사람, 들고 있다, 그 컵) 시작이면 남은 단계를 취소한다.
+// 컵 치우기 화살표가 있는 상태(음수 중)에 들어가면(마시기 시작) 그 컵의 계획을 미리 만든다.
+// 실행 중 앉음(의자) 또는 (사람, 들고 있다, 치우던 그 컵) 시작이면 남은 단계를 취소한다. 다른 것(병)을 들면 취소가 아니다.
+// 타이머를 켜면 폰 명령 줄에 대기 알림 한 줄을 낸다.
 import { describe, expect, it } from "vitest";
 import type { DecisionRecord } from "../src/contract/events.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
-import { UserFsmAct, type FsmCancel, type FsmJudgment } from "../src/brain/userfsm/exec.js";
+import { UserFsmAct, WAIT_TEXT, type FsmCancel, type FsmJudgment } from "../src/brain/userfsm/exec.js";
+import { WATCH_EDGE } from "../src/brain/manual/reflection.js";
 import { fsmCupOnTable, oldManualCup } from "../src/server/home/act.js";
 
 // Trigger 이름: src/brain/keyword/triggers.ts TRIGGER_DEFS
 const LEAVE = "left seat(chair)", SIT = "sat down(chair)", SOFA = "sat down(sofa)", APPEAR = "person appeared", HOLD = "picked up cup", DRINK = "drinking started", SINK = "put cup in sink";
-/** 시연 기준 V3 꼴: 음수 중 자리 떠남(의자) → 타이머, 앉음(의자)·사람 나타남 → 타이머 끔, Timeout → 컵 치우기. */
+/** 시연 기준 V3 꼴: 음수 중 자리 떠남(의자) → 타이머, 앉음(의자)·사람 나타남 → 타이머 끔, Timeout → 컵 치우기, TV 켜짐 + 소파에 앉음 → 컵 치우기 · 시청 중. */
 const V3: UserFsm = { states: [
   { id: "drinking ongoing", timerSec: 16, next: [
     { on: [LEAVE], action: "Start_Timer", to: "drinking ongoing" },
     { on: [SIT, APPEAR], action: "Stop_Timer", to: "drinking ongoing" },
     { on: ["Timeout"], action: "clear cup", to: "drinking done" },
     { on: [SINK], to: "drinking done" },
+    WATCH_EDGE,
   ] },
   { id: "drinking done", next: [{ on: [DRINK, HOLD], to: "drinking ongoing" }] },
   { id: "watching_tv ongoing", next: [{ on: ["left seat(sofa)"], action: "turn off tv", to: "watching_tv done" }] },
@@ -35,26 +38,44 @@ const worldOf = (objects: WorldObject[]): WorldView => ({
   objects, fixtures: [], person: { visible: false, count: 0, holding: [], facts: {} }, household_photo: null,
 }) as unknown as WorldView;
 
-function rig(start = "drinking done", objects: { now: WorldObject[] } = { now: [cup()] }) {
+/** 실제 U1203t V2(03 밤 LLM이 만든 꼴): 음수 끝에도 자리 떠남(의자) / 컵 치우기 화살표가 있다. */
+const V2_LOOP: UserFsm = { states: [
+  { id: "drinking ongoing", next: [
+    { on: [HOLD, DRINK, "put down cup", "drinking stopped"], to: "drinking ongoing" },
+    { on: [LEAVE], action: "clear cup", to: "drinking done" },
+    { on: [SINK], to: "drinking done" },
+  ] },
+  { id: "drinking done", next: [
+    { on: [SIT, HOLD, DRINK], to: "drinking ongoing" },
+    { on: [LEAVE], action: "clear cup", to: "drinking done" },
+    { on: [SINK], to: "drinking done" },
+  ] },
+] };
+
+function rig(start = "drinking done", objects: { now: WorldObject[] } = { now: [cup()] }, fsm: UserFsm = V3) {
   const submitted: DecisionRecord[] = [];
   const prepared: [DecisionRecord, string][] = [];
   const cancels: FsmCancel[] = [];
   const offs: string[] = [];
+  const notices: [string, string][] = [];
   let t = 10_000;
   const act = new UserFsmAct({
-    view: () => worldOf(objects.now), now: () => t, fsm: () => V3, version: () => 3,
+    view: () => worldOf(objects.now), now: () => t, fsm: () => fsm, version: () => 3,
     submit: (d) => submitted.push(d), prepare: (d, s) => prepared.push([d, s]), cancel: (c) => cancels.push(c), tvOff: (id) => offs.push(id),
+    notice: (id, text) => notices.push([id, text]),
   });
-  const runner = new UserFsmRunner(V3);
+  const runner = new UserFsmRunner(fsm);
   runner.state = start;
   /** 카메라 결과 하나를 runner에 넣고 그 판단을 실행 쪽에 낸다(node.ts가 내는 /userfsm/happened 몸과 같은 꼴). */
-  const judge = (at: number, trigger: string, said?: string): FsmJudgment => {
+  const judge = (at: number, trigger: string, said?: string, evidence?: Record<string, string>): FsmJudgment => {
     t = at;
-    const j: FsmJudgment = { observed_ms: at, trigger, happened: runner.camera({ t: at, trigger, ...(said ? { state: said } : {}) }), state: runner.state };
+    const j: FsmJudgment = { observed_ms: at, trigger, ...(evidence ? { evidence } : {}), happened: runner.camera({ t: at, trigger, ...(said ? { state: said } : {}) }), state: runner.state };
     act.judgment(j);
     return j;
   };
-  return { act, runner, judge, submitted, prepared, cancels, offs, objects };
+  /** (사람, 들고 있다, 그것) 시작: picked up cup Trigger와 그 근거. */
+  const hold = (at: number, object: string) => judge(at, HOLD, undefined, { subject: "person", relation: "holding", object, change: "start" });
+  return { act, runner, judge, hold, submitted, prepared, cancels, offs, notices, objects };
 }
 
 describe("사용자 FSM 행동 → 컵 치우기 판단 기록", () => {
@@ -121,23 +142,40 @@ describe("컵이 면에 놓이기를 기다리는 컵 치우기", () => {
     r.act.onWorld();
     r.judge(38_000, "none");
     expect(r.submitted).toHaveLength(1);
-    r.judge(40_000, HOLD);
+    r.hold(40_000, "cup_1");
     expect(r.cancels).toEqual([{ kind: "picked_up" }]);
   });
 
-  it("기다리던 컵 치우기는 컵이 면에 놓이기 전에 사람이 다시 앉거나 컵을 들거나 다시 마시면(새 회차) 내지 않는다", () => {
+  it("기다리던 컵 치우기는 컵이 면에 놓이기 전에 사람이 다시 앉거나 그 컵을 들거나 다시 마시면(새 회차) 내지 않는다", () => {
     for (const back of [SIT, HOLD, DRINK]) {
       const r = rig("drinking done", { now: [inHand()] });
       r.judge(10_000, DRINK);
       r.judge(20_000, LEAVE);
       r.judge(37_000, "none");
-      r.judge(40_000, back);
+      if (back === HOLD) r.hold(40_000, "cup_1");
+      else r.judge(40_000, back);
       r.objects.now = [cup()];
       r.act.onWorld();
       r.judge(42_000, "none");
       expect(r.submitted).toEqual([]);
       expect(r.cancels).toEqual([]);
     }
+  });
+
+  it("기다리던 컵 치우기는 다른 것(병)을 들어도 그대로 낸다(시청 중: 병을 들어도 상태가 그대로)", () => {
+    const r = rig("drinking done", { now: [inHand()] });
+    r.judge(10_000, DRINK);
+    r.judge(20_000, LEAVE);
+    r.judge(22_000, SOFA);
+    r.runner.appliance({ t: 23_000, trigger: "tv on" });
+    r.judge(24_000, "none");
+    expect(r.runner.state).toBe("watching_tv ongoing");
+    expect(r.submitted).toEqual([]);
+    r.hold(26_000, "bottle_1");
+    r.objects.now = [cup()];
+    r.act.onWorld();
+    expect(r.submitted).toHaveLength(1);
+    expect(r.cancels).toEqual([]);
   });
 });
 
@@ -191,6 +229,31 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(r.prepared).toHaveLength(1);
   });
 
+  it("04(U1203t V2): 컵 치우기 화살표로 들어간 음수 끝에 컵 치우기 화살표가 또 있어도, 방금 낸 컵 치우기는 음수 중에서 미리 만든 계획(같은 회차)을 쓰고 새 미리 계획은 만들지 않는다", () => {
+    const r = rig("drinking done", { now: [cup()] }, V2_LOOP);
+    r.judge(10_000, DRINK);
+    expect(r.prepared).toHaveLength(1);
+    r.judge(38_000, LEAVE);
+    expect(r.runner.state).toBe("drinking done");
+    expect(r.submitted).toHaveLength(1);
+    expect(r.submitted[0]!.manualCup?.episode).toBe(r.prepared[0]![0].manualCup?.episode);
+    expect(r.prepared).toHaveLength(1);
+  });
+
+  it("04(U1203t V2): 떠날 때 컵이 손에 있어 기다리던 컵 치우기는 음수 끝에 들어가도 남고, 컵이 식탁에 놓이면 미리 만든 계획의 회차로 낸다", () => {
+    const objects = { now: [cup()] };
+    const r = rig("drinking done", objects, V2_LOOP);
+    r.judge(10_000, DRINK);
+    objects.now = [inHand()];
+    r.judge(38_000, LEAVE);
+    expect(r.submitted).toHaveLength(0);
+    objects.now = [cup()];
+    r.act.onWorld();
+    expect(r.submitted).toHaveLength(1);
+    expect(r.submitted[0]!.manualCup?.episode).toBe(r.prepared[0]![0].manualCup?.episode);
+    expect(r.prepared).toHaveLength(1);
+  });
+
   it("처음 본 판단이 이미 음수 중이면 그때 한 번 미리 만든다", () => {
     const r = rig("drinking ongoing");
     r.judge(10_000, "none");
@@ -223,37 +286,27 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
 });
 
 describe("하루 한 흐름", () => {
-  it("09: 시청 중으로 옮겨도 43초에 음수 중 타이머의 컵 치우기가 미리 만든 계획(같은 회차)으로 나가고, 소파에 앉음은 취소가 아니며, 소파를 떠나면 TV를 끈다", () => {
+  it("09: 27초 떠남(타이머) → 37초 소파에 앉음 → 37.9초 TV 켜짐이면 Timeout을 기다리지 않고 미리 만든 계획(같은 회차)으로 컵 치우기 → 시청 중. 소파를 떠나면 TV를 끈다", () => {
     const r = rig("drinking done", { now: [inHand()] });
     r.judge(20_000, DRINK);
     const ahead = r.prepared[0]![0];
     r.objects.now = [cup()];
     r.judge(27_000, LEAVE);
     r.judge(37_000, SOFA);
-    r.runner.appliance({ t: 37_900, trigger: "tv on" });
-    r.judge(38_000, "none", "watching_tv ongoing");
-    r.judge(40_000, "none", "watching_tv ongoing");
-    expect(r.runner.state).toBe("watching_tv ongoing");
-    r.judge(42_000, "none");
     expect(r.submitted).toEqual([]);
+    r.runner.appliance({ t: 37_900, trigger: "tv on" });
+    r.judge(38_000, "none");
+    expect(r.runner.state).toBe("watching_tv ongoing");
+    expect(r.submitted).toHaveLength(1);
+    expect(r.submitted[0]).toMatchObject({ action: "컵 치우기", textSent: "drinking ongoing · tv on → clear cup",
+      manualCup: { target: "cup_1", episode: ahead.manualCup!.episode, userFsm: true } });
     r.judge(44_000, "none");
     expect(r.submitted).toHaveLength(1);
-    expect(r.submitted[0]).toMatchObject({ action: "컵 치우기", textSent: "drinking ongoing · Timeout → clear cup",
-      manualCup: { target: "cup_1", episode: ahead.manualCup!.episode, userFsm: true } });
     expect(r.prepared).toHaveLength(1);
     r.judge(50_000, "person disappeared");
     expect(r.cancels).toEqual([]);
-    r.judge(101_000, "left seat(sofa)");
+    r.judge(99_000, "left seat(sofa)");
     expect(r.offs).toHaveLength(1);
-  });
-
-  it("다른 상태에서 켠 타이머의 행동(from: 켠 상태)은 같은 판단의 앞 행동의 상태가 되지 않는다", () => {
-    const r = rig("watching_tv ongoing");
-    r.act.judgment({ observed_ms: 44_000, trigger: "none", state: "watching_tv ongoing", happened: [
-      { t: 42_500, kind: "action", trigger: "sat down(sofa)", action: "turn on tv" },
-      { t: 43_000, kind: "action", trigger: "Timeout", action: "clear cup", from: "drinking ongoing" },
-    ] });
-    expect(r.submitted.map((d) => d.textSent)).toEqual(["watching_tv ongoing · sat down(sofa) → turn on tv", "drinking ongoing · Timeout → clear cup"]);
   });
 
   it("08: 27초 떠남 → 43초 컵 치우기 → 45초 나타남은 취소가 아니고 → 52초 sat down(chair)에서 취소한다", () => {
@@ -282,13 +335,29 @@ describe("실행 중 취소", () => {
     expect(r.cancels).toEqual([{ kind: "sat_down" }]);
   });
 
-  it("(사람, 들고 있다, 그 컵)이 생기면(컵을 듦) 취소한다", () => {
+  it("(사람, 들고 있다, 치우던 그 컵)이 생기면(컵을 듦) 취소한다. 다른 것(병)을 들면 취소가 아니다", () => {
     const r = rig();
     r.judge(10_000, DRINK);
     r.judge(20_000, LEAVE);
     r.judge(37_000, "none");
-    r.judge(40_000, HOLD);
+    r.hold(39_000, "bottle_1");
+    r.hold(39_500, "cup_2");
+    expect(r.cancels).toEqual([]);
+    r.hold(40_000, "cup_1");
     expect(r.cancels).toEqual([{ kind: "picked_up" }]);
+  });
+
+  it("08: 43초 컵 치우기 → 54.8초 병을 듦은 취소가 아니고 → 56.4초 앉음(의자)에서 취소한다", () => {
+    const r = rig();
+    r.judge(20_000, DRINK);
+    r.judge(27_000, LEAVE);
+    r.judge(44_000, "none");
+    expect(r.submitted).toHaveLength(1);
+    r.judge(45_600, APPEAR);
+    r.hold(54_800, "bottle_1");
+    expect(r.cancels).toEqual([]);
+    r.judge(56_400, SIT);
+    expect(r.cancels).toEqual([{ kind: "sat_down" }]);
   });
 
   it("행동을 내기 전(타이머 중) 앉음은 취소가 아니라 타이머 끔이다. 실행 중 사람 나타남·소파에 앉음은 취소가 아니다", () => {
@@ -306,6 +375,24 @@ describe("실행 중 취소", () => {
   });
 });
 
+describe("타이머를 켜면 대기 알림", () => {
+  it("Start_Timer 때 폰 명령 줄에 「사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요」를 한 번 낸다. 같은 판단이 다시 오거나 타이머가 이미 돌면 다시 내지 않는다", () => {
+    expect(WAIT_TEXT).toBe("사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요");
+    const r = rig();
+    r.judge(20_000, DRINK);
+    expect(r.notices).toEqual([]);
+    const j = r.judge(27_000, LEAVE);
+    expect(r.notices).toEqual([[expect.stringMatching(/^userfsm-/), WAIT_TEXT]]);
+    r.act.judgment(j);
+    r.judge(29_000, LEAVE);
+    expect(r.notices).toHaveLength(1);
+    r.judge(31_000, SIT);
+    r.judge(33_000, LEAVE);
+    expect(r.notices).toHaveLength(2);
+    expect(r.notices[1]![0]).not.toBe(r.notices[0]![0]);
+  });
+});
+
 describe("컵 치우기 밖의 행동", () => {
   const tv: UserFsm = { states: [
     { id: "watching_tv ongoing", next: [{ on: ["left seat(sofa)"], action: "turn off tv", to: "watching_tv done" }] },
@@ -318,7 +405,7 @@ describe("컵 치우기 밖의 행동", () => {
     const submitted: DecisionRecord[] = [];
     const offs: string[] = [];
     const act = new UserFsmAct({ view: () => worldOf([]), now: () => 50_000, fsm: () => tv, version: () => 2,
-      submit: (d) => submitted.push(d), prepare: () => {}, cancel: () => {}, tvOff: (id) => offs.push(id) });
+      submit: (d) => submitted.push(d), prepare: () => {}, cancel: () => {}, tvOff: (id) => offs.push(id), notice: () => {} });
     const runner = new UserFsmRunner(tv);
     runner.state = "watching_tv ongoing";
     judge(act, runner, 50_000, "left seat(sofa)");

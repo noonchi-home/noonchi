@@ -32,6 +32,8 @@ function remember(map: Map<string, number>, key: string, value: number): void {
 
 export class HomeTrace extends TraceJournal {
   private goalMark = "";
+  /** 사용자 FSM이 마지막으로 받은 Trigger(무시한 것도). LLM 상태 맞춤(align)으로 옮긴 판단 줄의 입력이다. */
+  private lastFsmTrigger: string | null = null;
   private readonly commands = new Map<string, { id: string; event: TraceEvent }>();
   private readonly settled = new Set<string>();
   private readonly deviceValues = new Map<string, Map<string, unknown>>();
@@ -95,7 +97,7 @@ export class HomeTrace extends TraceJournal {
 
   /** 사용자 FSM 판단 한 번(/userfsm/happened): FSM에 들어간 Trigger마다 「Trigger 인식」 줄(근거 → Trigger), 그 Trigger로 한 상태 이동·타이머·행동마다
    *  「사용자 FSM 판단」 줄.
-   *  같은 Trigger·같은 활동의 이동과 행동은 앞뒤 차례와 상관없이 한 줄이다(다음 상태 · 행동). 이 판단에 Trigger 줄이 없으면(LLM 상태 맞추기만) 입력은 그때 상태다.
+   *  같은 Trigger·같은 활동의 이동과 행동은 앞뒤 차례와 상관없이 한 줄이다(다음 상태 · 행동). LLM 상태 맞추기만 한 판단은 입력이 FSM이 마지막으로 받은 Trigger다.
    *  무시·넘김·모르는 상태는 이 줄이 아니다. */
   userFsm(j: UserFsmJudgment): void {
     const ALIGN = "align";
@@ -107,24 +109,27 @@ export class HomeTrace extends TraceJournal {
       // 그 사건 때 상태: 뒤 사건의 첫 출발 상태(그때까지 바뀌지 않았다), 없으면 판단 뒤 상태
       const at = h.from ?? j.happened.slice(i + 1).find((x) => x.from !== undefined)?.from ?? j.state;
       const key = h.trigger + "@" + h.t;
+      if (h.trigger !== ALIGN) this.lastFsmTrigger = h.trigger;
       if (h.trigger !== ALIGN && key !== lastTrigger) {
         lastTrigger = key;
         cause = { trigger: h.trigger };
         this.event("trigger", {}, "changed", undefined, { trigger: h.trigger, ...(h.trigger === j.trigger && j.evidence ? { triggerEvidence: j.evidence } : {}) });
       }
       const prev = j.happened[i - 1], next = j.happened[i + 1];
+      // LLM 상태 맞춤(align)은 Trigger가 아니다: 입력은 맞추기 전 FSM이 마지막으로 받은 Trigger다
+      const why = h.trigger === ALIGN && !("trigger" in cause) && this.lastFsmTrigger ? { trigger: this.lastFsmTrigger } : cause;
       if (h.kind === "move" || h.kind === "align") {
         const action = [next, prev].find((x) => paired(x, h, "action"))?.action;
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "move", personFrom: h.from ?? at, ...cause, ...(h.to ? { personState: h.to } : {}), ...(action ? { action } : {}) });
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "move", personFrom: h.from ?? at, ...why, ...(h.to ? { personState: h.to } : {}), ...(action ? { action } : {}) });
       } else if (h.kind === "action" && !paired(prev, h, "move") && !paired(next, h, "move")) {
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "action", personFrom: at, ...cause, ...(h.action ? { action: h.action } : {}) });
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "action", personFrom: at, ...why, ...(h.action ? { action: h.action } : {}) });
       } else if (h.kind === "timer_start") {
         // 활동마다 타이머가 있으면 그 활동 타이머의 끝, 아니면 가장 이른 끝(명세)
         const end = (h.activity !== undefined ? j.timer_ends?.[h.activity] : undefined) ?? j.timer_end_ms;
         const sec = end !== undefined ? Math.round((end - h.t) / 1000) : undefined;
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_start", personFrom: at, ...cause, ...(sec !== undefined ? { timerSec: sec } : {}) });
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_start", personFrom: at, ...why, ...(sec !== undefined ? { timerSec: sec } : {}) });
       } else if (h.kind === "timer_stop") {
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_stop", personFrom: at, ...cause });
+        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_stop", personFrom: at, ...why });
       }
     });
   }

@@ -2,9 +2,11 @@
 // 받은 차례를 따른다(장면 그래프 표·Agent Trace·Node Bus와 같다). 목록 이름은 영어이고(결정 4-3) 화면 이름은 Trigger 정의 표 label과 낱말 표에서만 온다.
 import type { ManualEntry } from "../../../src/contract/manual-learning";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
+import type { TraceRow } from "../../../src/contract/trace";
+import { FSM_CANCEL_TEXT } from "../../../src/act/labels.ts";
 import type { UserFsmEvent } from "../../../src/contract/userfsm";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
-import { evidenceText, triggerText, userStateText, USER_FSM_IDLE, type TriggerEvidence } from "../../../src/brain/userfsm/labels";
+import { evidenceLine, evidenceText, triggerText, userStateText, USER_FSM_CANCEL_ROW, USER_FSM_CANCEL_TRIGGERS, USER_FSM_IDLE, type TriggerEvidence } from "../../../src/brain/userfsm/labels";
 import { WORDS } from "./words";
 
 const U = WORDS.manual.userFsm;
@@ -23,6 +25,25 @@ export type { TriggerEvidence };
 export interface TriggerLine { trigger: string; evidence: TriggerEvidence | null }
 
 const judgments = (through: readonly StoredNodeDelivery[]) => through.filter(e => e.topic === "/userfsm/happened" && e.userfsm);
+
+/** 실행 중 취소 Trigger 판단(앉음(의자)·컵을 듦): 받은 시각, 취소 종류, 근거 글(Trigger 인식 줄 INPUT과 같은 글). */
+export interface CancelCause { receivedMs: number; kind: keyof typeof FSM_CANCEL_TEXT; evidence: string }
+/** 취소 Trigger 판단 목록(받은 차례). */
+export function cancelCauses(through: readonly StoredNodeDelivery[]): CancelCause[] {
+  return judgments(through).flatMap(j => {
+    const { trigger } = j.userfsm!;
+    if (!Object.hasOwn(USER_FSM_CANCEL_TRIGGERS, trigger)) return [];
+    const e = evidenceText(j.userfsm!.evidence);
+    return [{ receivedMs: j.received_ms, kind: USER_FSM_CANCEL_TRIGGERS[trigger as keyof typeof USER_FSM_CANCEL_TRIGGERS], evidence: e ? evidenceLine(e) : "" }];
+  });
+}
+/** 취소된 실행: Agent Trace 「활동 종료 · 활동 취소」 줄과 그 원인. 실행 모듈은 판단을 받는 그때 취소하므로, 그 실행이 열린 동안 마지막으로 받은 취소 Trigger 판단이 원인이다. */
+export interface CancelledRun { startedMs: number | null; cause: CancelCause | undefined }
+export function cancelledRun(row: TraceRow, causes: readonly CancelCause[]): CancelledRun | null {
+  if (row.kind !== "EXECUTION" || row.name !== USER_FSM_CANCEL_ROW.activity || row.output !== USER_FSM_CANCEL_ROW.cancelled) return null;
+  const { started_ms: from, ended_ms: to } = row;
+  return { startedMs: from, cause: from === null || to === null ? undefined : causes.filter(c => c.receivedMs >= from && c.receivedMs <= to).at(-1) };
+}
 
 /** 그 판단 때 타이머 남은 초(판단한 사진 시각에서 끝 시각까지, 올림). 타이머가 없으면 null. */
 function timerLeft(j: StoredNodeDelivery): number | null {
@@ -47,14 +68,15 @@ const PLAN_EVENTS: ReadonlySet<UserFsmEvent["kind"]> = new Set(["action", "timer
 /** 현재 판단 카드: 사용자 FSM이 마지막으로 낸 행동·타이머와 그 뒤 실행 기록(실행 영수증, 판단을 받은 뒤 차례).
  *  행동이 없거나 타이머가 멈췄으면 기다림, 타이머가 세는 중이면 남은 초, 행동이면 그 행동 이름과 할 말 → 하는 중 → 마침,
  *  실행이 실패·취소로 닫히면 실행 모듈의 까닭 글. TV 끄기는 영상·카메라로 꺼짐을 확인하면 확인 말. 판단이 없으면 null(옛 기록 화면). */
-export function userFsmDecision(through: readonly StoredNodeDelivery[], entries: readonly ManualEntry[], tvOffSeen: boolean): FsmDecision | null {
+export function userFsmDecision(through: readonly StoredNodeDelivery[], entries: readonly ManualEntry[], tvOffSeen: boolean,
+  cancelled: readonly CancelledRun[] = []): FsmDecision | null {
   const list = judgments(through);
   const last = list.at(-1);
   if (!last) return null;
-  let found: { event: UserFsmEvent; seq: number } | null = null;
+  let found: { event: UserFsmEvent; seq: number; receivedMs: number } | null = null;
   for (let i = list.length - 1; i >= 0 && !found; i--) {
     const event = [...list[i]!.userfsm!.happened].reverse().find(h => PLAN_EVENTS.has(h.kind));
-    if (event) found = { event, seq: list[i]!.seq };
+    if (event) found = { event, seq: list[i]!.seq, receivedMs: list[i]!.received_ms };
   }
   const wait = { action: WORDS.manual.actions.wait, lines: [U.wait] };
   if (!found || found.event.kind === "timer_stop") return wait;
@@ -66,9 +88,12 @@ export function userFsmDecision(through: readonly StoredNodeDelivery[], entries:
   const task = Object.hasOwn(ACTION_TASKS, action) ? ACTION_TASKS[action as keyof typeof ACTION_TASKS] : action;
   const say = Object.hasOwn(U.say, action) ? U.say[action] : undefined;
   if (action === "turn off tv" && tvOffSeen) return { action: task, lines: [U.tvOffSeen] };
+  // 이 행동의 실행이 취소되면 기다림으로 돌아간다: 「대기」 + 실행 모듈과 같은 까닭 글
+  const stop = cancelled.filter(r => r.startedMs !== null && r.startedMs >= found.receivedMs).at(-1);
+  if (stop) return { ...wait, lines: [stop.cause ? FSM_CANCEL_TEXT[stop.cause.kind] : U.wait] };
   const receipt = [...entries].reverse().find(e => e.seq > found.seq && e.receipt?.kind === "execution")?.receipt;
   const run = receipt?.kind === "execution" ? receipt : undefined;
-  if (run?.state === "failed") return { action: task, lines: [run.text] };
+  if (run?.state === "failed") return { ...wait, lines: [run.text] };
   const line = !run ? say?.intent : run.state === "done" ? say?.done : say?.doing;
   return { action: task, lines: line ? [line] : [] };
 }
