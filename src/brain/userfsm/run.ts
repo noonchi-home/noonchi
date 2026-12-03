@@ -24,8 +24,10 @@ export const ALIGN = "align";
 
 /** Trigger 하나: 시각(카메라 Trigger는 그 변화가 난 시각, 가전 Trigger는 신호 시각, 없음은 사진 시각)과 이름, 그리고 근거(온톨로지 변화 또는 가전 신호 상태의 바뀜, src/brain/keyword/triggers.ts). */
 export interface Trigger { t: number; trigger: string; evidence?: Evidence }
-/** 카메라 결과: 트리거와, LLM이 말한 지금 상태(판단 못 하면 비움). */
-export interface CameraResult extends Trigger { state?: string }
+/** 카메라 결과: 트리거와, LLM이 말한 지금 상태(판단 못 하면 둘 다 비움). `state`는 말한 상태 하나(옛 뜻 그대로), `states`는 둘 이상(답 차례, 활동마다 하나). */
+export interface CameraResult extends Trigger { state?: string; states?: readonly string[] }
+/** 이번 답이 말한 상태들: `states`가 있으면 그것, 아니면 `state` 하나, 둘 다 없으면 빈 목록. */
+export const saidStates = (x: Pick<CameraResult, "state" | "states">): readonly string[] => x.states ?? (x.state ? [x.state] : []);
 export interface Happened {
   t: number;
   /** move 화살표로 이동, align 화살표 없이 LLM 상태로 이동, unknown_state LLM이 FSM에 없는 상태를 말함, ignore 무시,
@@ -63,8 +65,8 @@ export class UserFsmRunner {
   private timers = new Map<string, Timer>();
   private waiting: Trigger[] = [];
   private devices = new Map<string, string>();
-  /** 바로 앞 카메라 결과에서 LLM이 말한 상태. */
-  private lastSaid: string | null = null;
+  /** 바로 앞 카메라 결과에서 LLM이 말한 활동 → 상태. 판단마다 통째로 바꾼다(말하지 않은 활동은 이어지지 않는다). */
+  private lastSaid = new Map<string, string>();
 
   constructor(private readonly fsm: UserFsm) {}
 
@@ -102,12 +104,12 @@ export class UserFsmRunner {
     return [...new Set([...this.activities.values(), this.state])];
   }
 
-  /** LLM이 두 번 연속 같은 상태를 말했으면 그 상태로 맞춘다. */
+  /** LLM이 활동마다 두 번 연속 같은 상태를 말했으면 그 활동을 그 상태로 맞춘다(명세 7). */
   private align(x: CameraResult, out: Happened[]): void {
-    const said = x.state ?? null;
-    const twice = said !== null && said === this.lastSaid;
-    this.lastSaid = said;
-    if (twice) this.alignOne(said, x.t, out);
+    const said = saidStates(x);
+    const prev = this.lastSaid;
+    this.lastSaid = new Map(said.map((s) => [activityOf(s), s]));
+    for (const s of said) if (prev.get(activityOf(s)) === s) this.alignOne(s, x.t, out);
   }
 
   /** 말한 상태의 활동이 지금 그 상태가 아니면 맞춘다. 켜진 활동이면 그 활동 자기 상태에서, 꺼진 활동이면 마지막으로 들어간 상태에서 화살표를 찾는다(명세 7). */

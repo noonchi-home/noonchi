@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
-import { UserFsmRunner } from "../src/brain/userfsm/run.js";
+import { UserFsmRunner, saidStates } from "../src/brain/userfsm/run.js";
 
 // 음수·TV 시청 예시 FSM(타이머 10초).
 const example = (): UserFsm => ({
@@ -372,5 +372,47 @@ describe("여러 활동을 함께 켜 둔다", () => {
     const ran = start();
     expect(ran.camera(cam(21, "none"))).toEqual([{ t: s(20), kind: "action", trigger: "Timeout", action: "clear cup", from: "drinking ongoing" }]);
     expect(ran.state).toBe("drinking done");
+  });
+});
+
+describe("낮 LLM이 활동마다 말한 상태로 맞춘다(명세 7·8)", () => {
+  it("saidStates: 목록이 있으면 목록, 아니면 상태 하나, 없으면 빈 목록", () => {
+    expect(saidStates({ states: ["drinking done", "watching_tv ongoing"] })).toEqual(["drinking done", "watching_tv ongoing"]);
+    expect(saidStates({ state: "drinking ongoing" })).toEqual(["drinking ongoing"]);
+    expect(saidStates({})).toEqual([]);
+  });
+
+  it("활동마다 두 번 연달아 같은 답이면 그 활동만 맞춘다. 이미 그 상태인 활동은 그대로", () => {
+    const r = drinkingThenTv();
+    expect(r.camera({ t: s(6), trigger: "none", states: ["drinking done", "watching_tv ongoing"] })).toEqual([]);
+    expect(r.camera({ t: s(8), trigger: "none", states: ["drinking done", "watching_tv ongoing"] })).toEqual([
+      { t: s(8), kind: "move", trigger: "align", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+    ]);
+    expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
+  });
+
+  it("판단마다 다른 활동만 말하면(번갈아) 어느 활동도 맞추지 않는다: lastSaid는 활동마다이고 판단마다 새로 쓴다", () => {
+    const r = drinkingThenTv();
+    expect(r.camera({ t: s(6), trigger: "none", state: "drinking done" })).toEqual([]);
+    expect(r.camera({ t: s(8), trigger: "none", state: "watching_tv done" })).toEqual([]);
+    expect(r.camera({ t: s(10), trigger: "none", state: "drinking done" })).toEqual([]);
+    expect(r.camera({ t: s(12), trigger: "none", states: ["drinking done", "watching_tv done"] })).toEqual([
+      { t: s(12), kind: "move", trigger: "align", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+    ]);
+  });
+
+  it("목록에 없는 활동을 두 번 말하면 들이고(FSM에 없으면 unknown_state 기록), 빈 답(사람이 안 보임)이면 아무 활동도 바꾸지 않는다", () => {
+    const r = new UserFsmRunner(both());
+    r.camera(cam(0, "none", "drinking ongoing"));
+    r.camera(cam(2, "none", "drinking ongoing"));
+    const said = ["drinking ongoing", "reading ongoing", "watching_tv ongoing"];
+    expect(r.camera({ t: s(4), trigger: "none", states: said })).toEqual([]);
+    expect(r.camera({ t: s(6), trigger: "none", states: said })).toEqual([
+      { t: s(6), kind: "unknown_state", trigger: "align", from: "drinking ongoing", to: "reading ongoing" },
+      { t: s(6), kind: "move", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
+    ]);
+    expect(r.camera({ t: s(8), trigger: "person disappeared" })).toEqual([{ t: s(8), kind: "ignore", trigger: "person disappeared", from: "watching_tv ongoing" }]);
+    expect(r.camera({ t: s(10), trigger: "none" })).toEqual([]);
+    expect([...r.activities]).toEqual([["drinking", "drinking ongoing"], ["watching_tv", "watching_tv ongoing"]]);
   });
 });
