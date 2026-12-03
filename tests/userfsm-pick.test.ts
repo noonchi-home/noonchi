@@ -78,6 +78,8 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain("eating ongoing");
     expect(systemText(m)).toContain("  · sat down(sofa) ({person}{sitting_on}{sofa} starts)");
     expect(systemText(m)).toContain("그 밖에는 «(새로)»가 붙은 줄에 나온 변화만 트리거로 고른다");
+    // 실제 03: 마지막 사진에 컵을 놓음(holding 끝)과 컵이 싱크대 안(inside 시작)이 함께 새로 나왔고, 컵을 내려놓음을 골라 싱크대에 넣음은 판단받지 못했다
+    expect(systemText(m)).toContain("사람이 물건을 놓는 것과 그 물건이 간 곳이 같은 때 함께 보이면(holding 끝과 inside·placed_on 시작) 간 곳을 고른다.");
     expect(systemText(m)).not.toContain("clear cup");
   });
 
@@ -92,6 +94,7 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain('{"subject": "person", "relation": "holding", "object": "cup_2", "change": "start"}');
     expect(systemText(m)).toContain('"evidence": <evidence or null>}');
     expect(systemText(m)).toContain("  · sat down(sofa) ({person}{sitting_on}{sofa} starts)");
+    expect(systemText(m)).toContain("When the person lets go of an object and the same moment shows where it went (holding ends and inside or placed_on starts), pick where it went.");
     // 한국어는 들은 말 줄 모양(「사람이 말함」)에만 남는다
     expect(systemText(m).replace("사람이 말함: 「…」", "")).not.toMatch(/[가-힣]/u);
     expect(systemText(m)).not.toContain("clear cup");
