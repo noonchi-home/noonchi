@@ -68,14 +68,16 @@ describe("사용자 FSM 움직이기", () => {
     expect(r.camera(cam(20, "none", "drinking ongoing"))).toEqual([{ t: s(20), kind: "align", trigger: "align", from: "watching_tv done", to: "drinking ongoing" }]);
   });
 
-  it("상태를 맞출 때 「지금 → 그 상태」 화살표가 있으면 그 행동을 한다", () => {
+  it("「지금 → 그 상태」 화살표가 있으면 LLM이 두 번 말해도 맞추지 않고 그 Trigger를 기다렸다가 탄다", () => {
     const fsm = example();
     fsm.states[3]!.next.push({ on: ["컵을 듦"], action: "컵에 물 채워 주기", to: "drinking ongoing" });
     const r = toTvEnd(fsm);
     r.camera(cam(18, "none", "drinking ongoing"));
-    expect(r.camera(cam(20, "none", "drinking ongoing"))).toEqual([
-      { t: s(20), kind: "action", trigger: "align", action: "컵에 물 채워 주기" },
-      { t: s(20), kind: "move", trigger: "align", from: "watching_tv done", to: "drinking ongoing" },
+    expect(r.camera(cam(20, "none", "drinking ongoing"))).toEqual([]);
+    expect(r.state).toBe("watching_tv done");
+    expect(r.camera(cam(22, "컵을 듦", "drinking ongoing"))).toEqual([
+      { t: s(22), kind: "action", trigger: "컵을 듦", action: "컵에 물 채워 주기" },
+      { t: s(22), kind: "move", trigger: "컵을 듦", from: "watching_tv done", to: "drinking ongoing" },
     ]);
   });
 
@@ -119,13 +121,16 @@ describe("사용자 FSM 움직이기", () => {
     expect(r.camera(cam(6, "none", "drinking done"))).toEqual([{ t: s(6), kind: "align", trigger: "align", from: "drinking ongoing", to: "drinking done" }]);
   });
 
-  it("타이머가 돌아도 다른 활동을 두 번 말하면 바로 돕는 화살표(tv on / clear cup)로 맞추고, 켠 상태를 떠나서 타이머가 멈춘다", () => {
+  it("타이머가 돌 때 다른 활동을 두 번 말해도 그 화살표(tv on / clear cup)의 Trigger를 기다리고, Trigger가 오면 켠 상태를 떠나서 타이머가 멈춘다", () => {
     const r = drinkingThenLeft();
     r.camera(cam(6, "none", "watching_tv ongoing"));
-    expect(r.camera(cam(8, "none", "watching_tv ongoing"))).toEqual([
-      { t: s(8), kind: "action", trigger: "align", action: "clear cup" },
-      { t: s(8), kind: "timer_stop", trigger: "align" },
-      { t: s(8), kind: "move", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing" },
+    expect(r.camera(cam(8, "none", "watching_tv ongoing"))).toEqual([]);
+    expect(r.state).toBe("drinking ongoing");
+    r.appliance({ t: s(9), trigger: "tv on" });
+    expect(r.camera(cam(10, "none", "watching_tv ongoing"))).toEqual([
+      { t: s(9), kind: "action", trigger: "tv on", action: "clear cup" },
+      { t: s(9), kind: "timer_stop", trigger: "tv on" },
+      { t: s(9), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing" },
     ]);
     expect(r.camera(cam(20, "none", "watching_tv ongoing"))).toEqual([]);
     expect(r.state).toBe("watching_tv ongoing");

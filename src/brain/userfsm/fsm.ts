@@ -32,7 +32,7 @@ export interface Rule {
 
 export const isDoing = (id: string) => id.endsWith(DOING) && id.length > DOING.length;
 const isDone = (id: string) => id.endsWith(DONE) && id.length > DONE.length;
-const activityOf = (id: string) => headWithin(id, id.length - DOING.length);
+export const activityOf = (id: string) => headWithin(id, id.length - DOING.length);
 const edges = (fsm: UserFsm) => fsm.states.flatMap((s) => s.next.map((e, i) => ({ s, e, where: `${s.id}[${i}]` })));
 /** 말마다 다른 문장. */
 const say = (lang: Lang, ko: string, en: string) => (lang === "en" ? en : ko);
