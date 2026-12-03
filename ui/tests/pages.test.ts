@@ -24,7 +24,7 @@ describe("입구 HTML", () => {
     for (const f of ["favicon.ico", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "brand/face.png", "brand/face-64.png", "brand/face-128.png", "brand/mascot.png", "brand/mascot@1x.webp", "brand/README.md", "fonts/OFL-pretendard.txt"]) {
       expect(existsSync(at(`public/${f}`)), f).toBe(true);
     }
-    expect(page("public/brand/README.md")).toContain("noonchi-home/wiki");
+    expect(page("public/brand/README.md")).toContain("noonchi-home/blog");
   });
 
   it.each(["src/dashboard/main.tsx", "src/setup/main.tsx", "src/phone/main.tsx", "src/mobile/main.tsx", "src/setup/calibrate-main.tsx"])("%s는 묶은 글꼴을 싣는다(외부 CDN 없음)", (p) => {
