@@ -57,6 +57,8 @@ export class UserFsmAct {
   private armed: string | null = null;
   /** 들어갈 때 컵이 놓였던 면을 몰라 아직 못 만든 미리 계획(그 회차). 컵이 면에 놓인 것을 본 판단 때 만든다. */
   private unprepared: { state: string; episode: string; t: number } | null = null;
+  /** 컵 치우기 행동 때 컵이 아직 면 위가 아니어서 못 낸 판단(컵이 면에 놓인 첫 집 상태 변화 때 낸다). */
+  private waiting: { episode: string; t: number; text: string; seq: number } | null = null;
   /** 낸 실행이 있으면 그 회차(취소 Trigger를 받는다). */
   private dispatched: string | null = null;
   private readonly done = new Set<string>();
@@ -65,7 +67,11 @@ export class UserFsmAct {
 
   judgment(j: FsmJudgment): void {
     this.prepareLate();
-    const cancel = this.dispatched && Object.hasOwn(CANCEL_TRIGGERS, j.trigger) ? CANCEL_TRIGGERS[j.trigger]! : null;
+    const cancels = Object.hasOwn(CANCEL_TRIGGERS, j.trigger);
+    // 기다리던 컵 치우기는 내기 전에 사람이 다시 앉거나 컵을 들면 내지 않는다(실행 중 취소와 같은 Trigger)
+    if (cancels) this.waiting = null;
+    this.sendLate();
+    const cancel = this.dispatched && cancels ? CANCEL_TRIGGERS[j.trigger]! : null;
     if (cancel) {
       this.p.cancel({ kind: cancel });
       this.dispatched = null;
@@ -87,6 +93,7 @@ export class UserFsmAct {
   /** 집 상태가 바뀜(서버 거울, src/server/home/observe.ts): 판단 사이에 컵이 면에 놓여도 그 회차의 미리 계획을 만든다(판단은 몇 초에 한 번이다). */
   onWorld(): void {
     this.prepareLate();
+    this.sendLate();
   }
 
   /** 상태에 들어감: 그 상태에 컵 치우기 화살표가 있으면 그 컵의 계획을 새로 미리 만든다(앞 준비는 ManualPlan.prepare가 버린다). */
@@ -97,6 +104,7 @@ export class UserFsmAct {
     const clears = this.p.fsm().states.find((s) => s.id === state)?.next.some((e) => !!e.action && this.taskOf(e.action) === CLEAR_CUP);
     if (!clears) return;
     const episode = `${state}@${t}`;
+    this.waiting = null;
     this.armed = episode;
     this.unprepared = { state, episode, t };
     this.prepareLate();
@@ -129,11 +137,20 @@ export class UserFsmAct {
     const episode = this.armed ?? `${state}@${h.t}`;
     this.armed = null;
     this.unprepared = null;
+    this.waiting = { episode, t: h.t, text, seq: j.observed_ms };
+    this.sendLate();
+  }
+
+  /** 기다리는 컵 치우기를 컵이 면 위에 있으면 낸다. 판단 답이 같은 VLM 답의 집 상태 반영보다 먼저 올 수 있다(실제 07: 컵이 식탁 위로 바뀌기 0.2초 전). */
+  private sendLate(): void {
+    const w = this.waiting;
+    if (!w) return;
     const world = this.p.view();
     const cup = cupOnSurface(world);
     if (!cup) return;
-    this.p.submit(this.record(task, cup.id, episode, ["act", episode, h.t], world, text, j.observed_ms));
-    this.dispatched = episode;
+    this.waiting = null;
+    this.p.submit(this.record(CLEAR_CUP, cup.id, w.episode, ["act", w.episode, w.t], world, w.text, w.seq));
+    this.dispatched = w.episode;
   }
 
   private taskOf(action: string): string | null {
