@@ -3,7 +3,7 @@
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { SceneRelation } from "../../../src/contract/observe";
 import { nodeWord } from "../../../src/brain/userfsm/labels";
-import { ATTRIBUTE_VALUES, ATTRIBUTES, CLASSES, GRAPH_ACTOR, graphRelationWord, graphWord } from "../../../src/world/vocab";
+import { ATTRIBUTE_VALUES, ATTRIBUTES, CLASSES, GRAPH_ACTOR, graphRelationWord, graphWord, type AttributeValue, type RoomKey } from "../../../src/world/vocab";
 
 /** 카드가 먼저 잡아 보는 줄 자리 수. 카드는 열의 남는 높이를 받고(크기 고정, 2026-12-01 사용자 결정), 들어가지 않는 줄 자리는 뺀다(SceneGraphCard). */
 export const SCENE_MAX = 8;
@@ -18,6 +18,10 @@ function kind(word: string) {
   return /^([a-z_]+)_\d+$/.exec(word)?.[1] ?? word;
 }
 const label = (word: string) => graphWord(kind(word)) || "—";
+/** 장면 그래프는 본 것만 보인다(control 12-03): 값이 「안 보임」인 속성(내용물·비전 상태)은 줄로 내지 않고, 모르는 장소는 장소 칸을 비운다. */
+const UNSEEN: ReadonlySet<string> = new Set<AttributeValue>(["contents_unknown", "vision_unknown"]);
+const UNKNOWN_PLACE: RoomKey = "unknown";
+const placeWord = (place: string) => place === UNKNOWN_PLACE ? "" : label(place);
 /** 칩 글: 노드 이름 + 개체 번호(「person_1」 → 「사람1」, 번호 없는 「dining_table」 → 「식탁1」, 대시보드 오른쪽 열 시안 2026-12-03). none은 빈 글.
  *  Agent Trace 근거 칩과 같은 함수다(src/brain/userfsm/labels.ts nodeWord). */
 const node = nodeWord;
@@ -54,14 +58,14 @@ export function sceneGraphRows(through: readonly StoredNodeDelivery[], limit = I
   const before = new Set((previous?.relations ?? []).map(keyOf));
   const rows: SceneRow[] = [];
   for (const r of current.relations) {
-    if (isPlace(r.relation)) continue;
+    if (isPlace(r.relation) || UNSEEN.has(r.relation)) continue;
     const key = keyOf(r);
     if (rows.some(row => row.key === key)) continue;
     const changed = !before.has(key);
     // 속성 값(비전 상태·내용물)은 관계 칩이 아니라 슬라이드 표기 글이다: 노드.속성 = 값
     const value = Object.hasOwn(ATTRIBUTE_VALUES, r.relation) ? ATTRIBUTE_VALUES[r.relation as keyof typeof ATTRIBUTE_VALUES] : undefined;
     const attribute = value ? `${node(r.subject)}.${ATTRIBUTES[value.attribute].label} = ${value.label}` : null;
-    rows.push({ key, subject: node(r.subject), relation: value ? "" : graphRelationWord(r.relation), object: value ? "" : node(r.object), attribute, place: label(r.place), changed,
+    rows.push({ key, subject: node(r.subject), relation: value ? "" : graphRelationWord(r.relation), object: value ? "" : node(r.object), attribute, place: placeWord(r.place), changed,
       rank: (changed ? 0 : 2) + (isPerson(r.subject) || isPerson(r.object) ? 0 : 1) });
   }
   return keepRows(rows, limit);

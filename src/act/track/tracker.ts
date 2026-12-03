@@ -47,7 +47,7 @@ import type { PlanView, XZ } from "../../contract/plan.js";
 import type { WorldView } from "../../contract/world.js";
 import type { FloorPlan, PlaceNames } from "../../layout/index.js";
 import type { PlanHub } from "../hub.js";
-import { EXEC_TEXT } from "../labels.js";
+import { EXEC_TEXT, FSM_CANCEL_TEXT } from "../labels.js";
 import type { Stall } from "../robot/steps.js";
 import { HUMAN_KINDS, type AgentPlan, type ApprovalBook, type PlanAhead, type PlanResult, type ToolResult } from "../../agent/index.js";
 import type { PlaneSurface } from "../../world/index.js";
@@ -351,7 +351,7 @@ export class ExecutionTracker {
    *  (plans/2026-12-03-demo-expectations.md 5·6절). 미리 만든 계획도 버린다. */
   cancelFsmCup(cause: "sat_down" | "picked_up"): void {
     const core = this.core;
-    const reason = cause === "sat_down" ? EXEC_TEXT.fsmSatDown : EXEC_TEXT.inHandStop;
+    const reason = FSM_CANCEL_TEXT[cause];
     const matches = (decision: DecisionRecord) => !!decision.manualCup?.userFsm;
     const open = core.open();
     if (open && matches(open.decision)) {
