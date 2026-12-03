@@ -112,6 +112,7 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
     }
     previous = i;
   }
+  extendPasses(points);
   let timeMs = 0;
   for (let i=0;i<points.length;i++) {
     const p=points[i]!, before=points[i-1];
@@ -124,6 +125,29 @@ export function sessionTimeline(entries: ManualEntry[], events: StoredNodeDelive
   return [START, ...points];
 }
 
+/** 한 기록(보관본)의 마지막 영상 점 뒤에 받은 전달(02: 마지막 사진 뒤에 온 TV 꺼짐)도 영상 시각을 받는다:
+ *  마지막 점 영상 시각 + (받은 시각 − 마지막 점 사진 시각). 그 전달을 지나면 deliveriesThrough가 그 전달까지 낸다(control 12-03). */
+function extendPasses(points: SessionPoint[]) {
+  let last = -1;
+  const extend = (end: number) => {
+    const anchor = points[last];
+    if (!anchor?.playback || anchor.playbackCaptureMs === undefined) return;
+    for (let j = last + 1; j < end; j++) {
+      const p = points[j]!;
+      if (!p.delivery || p.playback || p.archiveStartSeq !== anchor.archiveStartSeq) continue;
+      p.playback = {url:anchor.playback.url,seconds:anchor.playback.seconds + (p.atMs - anchor.playbackCaptureMs)/1000};
+      p.playbackCaptureMs = p.atMs;
+      p.segment = anchor.segment;
+    }
+  };
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]!;
+    if (!p.playback) continue;
+    if (last >= 0 && points[last]!.archiveStartSeq !== p.archiveStartSeq) extend(i);
+    last = i;
+  }
+  extend(points.length);
+}
 
 function position(e: Pick<ManualEvidence,"ref"|"offsetMs"> | null): FilmPosition | null {
   if (!e || !/^(?:sha256:)?[a-f0-9]{64}$/.test(e.ref) || !Number.isSafeInteger(e.offsetMs) || e.offsetMs < 0) return null;
