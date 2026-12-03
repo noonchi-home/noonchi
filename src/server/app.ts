@@ -82,7 +82,7 @@ export interface AppOptions {
   /** 폰 보정 기록(src/phone/sync/track.ts CameraTrackRecorder). 있으면 GET /api/phone/camera-track(목록), GET·POST /api/phone/camera-track/<sha>,
    *  POST /api/phone/camera-track/<sha>/start(구간 시작). */
   cameraTrack?: {
-    get(sha: string): CameraTrack | null; record(sha: string, ms: number, run: string): CameraTrackRecord;
+    get(sha: string): CameraTrack | null; walked(sha: string): CameraTrack | null; record(sha: string, ms: number, run: string): CameraTrackRecord;
     start(sha: string, ms: number): CameraTrackStart;
     videos(): CameraTrackVideo[]; phone(): CameraTrackPhone;
   };

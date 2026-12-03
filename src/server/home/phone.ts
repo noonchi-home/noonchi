@@ -20,6 +20,7 @@ import { androidTwaStatements } from "../../phone/index.js";
 import { repoPath } from "../../shared/paths.js";
 import { PHONE_SESSION, TALK_QUIET_MS, type HomeCore } from "./core.js";
 import { photoRecorder } from "./history-writes.js";
+import { eyeWalkerOf } from "./walking.js";
 
 /** 영상 모드 영상 공용 폴더(저장소 runtime/videos). 시연 폴더(RUNTIME_DIR=runtime/demo/day1·week)로 띄워도 여기서 읽는다:
  *  영상은 커서 시연 폴더마다 복사하지 않고, 시연 폴더를 지우는 준비 명령(demo-setup --fresh)이 이은 폴더를 따라 지우지 않게 정션도 쓰지 않는다. */
@@ -186,9 +187,11 @@ export async function startPhone(core: HomeCore): Promise<void> {
       core.out.phone?.push("/phone/link", { ready });
     },
     onNavigationPose:p=>{ if(!core.closed) core.out.phone?.push("/phone/pose",p); },
-    onEye: (eye) => {
-      // 폰 보정 기록은 「여기서 시작」·맞춤으로 변환이 있을 때의 눈만 쓴다(창가 고정 추정 눈은 아님)
-      core.lastEye = { eye, atMs: core.nowMs(), anchored: !!core.phone?.syncState().rigid };
+    onEye: (raw) => {
+      // 폰 보정 기록은 「여기서 시작」·맞춤으로 변환이 있을 때의 눈만 쓴다(창가 고정 추정 눈은 아님). 기록은 원래 값이고 읽을 때 걷기 격자에 맞춘다
+      core.lastEye = { eye: raw, atMs: core.nowMs(), anchored: !!core.phone?.syncState().rigid };
+      // 트윈 눈 · 계획 · 실행 추적은 걷기 격자에 맞춘 자리(가구 안이면 가장 가까운 걷기 격자 점, 방향은 그대로)
+      const eye = { ...raw, position: eyeWalkerOf(core).snap(raw.position) };
       appNow.broadcast({ type: "eye", eye });
       plans.onEye([eye.position[0], eye.position[1]], eye.estimated === true);
       core.tracker?.onEye([eye.position[0], eye.position[1]], eye.estimated === true);

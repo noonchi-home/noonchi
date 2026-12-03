@@ -4,6 +4,8 @@
 // 기록 한 번(run: PC가 「시작」·막대 이동마다 새 이름)이 덮은 구간 [첫 ms, 끝 ms] 안의 예전 점은 지우고 그 기록의 점을 넣는다.
 // 구간 시작(start): 좁은 방에서 구간마다 다시 설 때, 막대 시각의 구간 시작 자리(src/shared/track-segment.ts)에 지금 폰 자세를 맞추라고
 // 폰 쪽에 보낸다(「여기서 시작」과 같은 변환, 받는 자리만 다르다). 그 뒤 기록은 그 점에서 이어진다.
+// 걷기 격자 맞춤(walk): 파일에는 폰 눈 원래 값을 남기고(구간 시작 자리도 원래 값이라 원래 값끼리 이어진다), 길을 내줄 때(walked: 대시보드 녹화 재생 · 렌더 · 보정 화면)는
+// 맞춘 점을 쓴다(src/layout/walk-snap.ts walkPoints, 실시간 눈과 같은 함수). 그래서 맞춤 전에 남긴 점도 읽을 때 맞춰진다.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -87,6 +89,7 @@ export class CameraTrackRecorder {
     private readonly eyeNow: () => TrackEye | null,
     private readonly nowMs: () => number = Date.now,
     private readonly startAt: TrackStartAt = () => false,
+    private readonly walk: (points: readonly CameraTrackPoint[]) => CameraTrackPoint[] = (points) => [...points],
   ) {}
 
   /** 그 영상의 카메라 길. 없으면 null. */
@@ -97,6 +100,12 @@ export class CameraTrackRecorder {
     const read = readCameraTrack(path);
     if (read) this.tracks.set(sha, read);
     return read;
+  }
+
+  /** 그 영상의 카메라 길을 걷기 격자에 맞춘 것(파일은 그대로). 없으면 null. */
+  walked(sha: string): CameraTrack | null {
+    const track = this.get(sha);
+    return track && { ...track, points: this.walk(track.points) };
   }
 
   /** 영상 폴더의 영상 목록: 이름(placements 제목, 없으면 원본 파일 이름)·시작 자리·기록 점 수. 이름 차례. */

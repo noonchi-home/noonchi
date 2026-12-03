@@ -20,6 +20,7 @@ import type { PlaneSurface, WorldMirror, WorldNode, WorldState } from "../../wor
 import type { TwinHomeApp } from "../app.js";
 import type { StartedHub } from "../hubFactory.js";
 import type { HomeContext } from "./index.js";
+import type { EyeWalker } from "./walking.js";
 
 /** 폰에서 말한 것은 "phone" 세션 하나로 이어진다(대시보드 대화와 따로 기억). */
 export const PHONE_SESSION = "phone";
@@ -161,6 +162,8 @@ export class HomeCore {
   lastSeen: SeenEvent | null = null;
   /** 마지막 폰 눈과 받은 시각, 그때 AR → 평면 변환이 있었는지(폰 보정 기록, src/phone/sync/track.ts). */
   lastEye: TrackEye | null = null;
+  /** 폰 눈 걷기 격자 맞춤(walking.ts eyeWalkerOf가 처음 부를 때 만든다). */
+  eyeWalk: EyeWalker | null = null;
   statusSent: string | null = null;
   actStatus: Body<"/act/status"> | null = null;
   said: string | null = null;

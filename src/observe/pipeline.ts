@@ -13,7 +13,7 @@
 // 가까이 보기 VLM은 closerVlm(VLM_CLOSER_MODEL, 같은 주소에 모델 이름만 다름, 없으면 보통 프레임과 같은 VLM)이다.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { BrainLog, CloserFound, CloserMiss, CloserResult, CloserVlm, EyePose, SeenEvent, TopFrame } from "../contract/events.js";
+import type { BrainLog, CloserFound, CloserMiss, CloserResult, CloserVlm, EyePose, Plan2, SeenEvent, TopFrame } from "../contract/events.js";
 import type { SceneInput, WorldObject, WorldView, YoloMissing } from "../contract/world.js";
 import { DETECTOR_MODEL, MODELS_DIR, POSE_MODEL, PROVIDERS, WorkerDetector, type DetectResult, type Detector, type DetectorSpec, type Provider } from "./detector.js";
 import type { Detection, Pose, CameraView, EngineFrame, FrameMeta, SceneGraph, SceneObservation } from "../contract/observe.js";
@@ -170,6 +170,8 @@ export interface PipelineOptions {
   dataset?: (f: EngineFrame) => void;
   needsHouseholdPhoto?: () => boolean;
   localize?: (frame:EngineFrame, header:FrameHeader)=>Promise<import("../contract/observe.js").PhotoFix>;
+  /** 집 상태로 보내는 눈 자리(로봇 자리)를 걷기 격자에 맞춘다(src/server/home/walking.ts eyeWalkerOf). 사진 측정 자세 · 카메라는 그대로. */
+  walkEye?: (position: Plan2) => Plan2;
   /** 감지가 끝난 프레임(받은 JPEG 그대로)과 감지 결과. 폰 위치 맞추기가 기준점 상자(landmarks)를 쓴다(src/server/home/observe.ts). */
   onDetected?: (jpeg: Buffer, result: DetectResult) => void;
   /** 참인 동안 VLM 프레임 간격을 FAST_VLM_MS(VLM_FRAME_MS가 더 짧으면 그 값)로 줄인다: 실행 추적이 가까이 보는 차례(src/act/track/tracker.ts looking). */
@@ -435,7 +437,8 @@ export class ObservationPipeline {
         this.datasetCount.failed++;
       }
     }
-    this.o.world.send({ kind: "eye", eye: eyeOnly(eye), at_ms: t.atMs });
+    const sent = eyeOnly(eye);
+    this.o.world.send({ kind: "eye", eye: sent && this.o.walkEye ? { ...sent, position: this.o.walkEye(sent.position) } : sent, at_ms: t.atMs });
     if (saved) {
       this.applyDetection(frame,saved.detection);
       return;
@@ -910,6 +913,7 @@ export async function createPipeline(o: {
   onSeen?: (e: SeenEvent) => void;
   onDetected?: (jpeg: Buffer, result: DetectResult) => void;
   vlmFast?: () => boolean;
+  walkEye?: (position: Plan2) => Plan2;
 }): Promise<ObservationPipeline> {
   const config = loadObserveConfig(o.env);
   const detector = o.inject && "detector" in o.inject ? o.inject.detector ?? null : await createDetector(o.env, o.log);
@@ -924,7 +928,7 @@ export async function createPipeline(o: {
   for (const w of config.warnings ?? []) o.log(w);
   return new ObservationPipeline({
     recordingScenes: o.env.NOONCHI_VIDEO_EXECUTION === "1" ? o.inject?.recordingScenes : undefined,
-    config, detector, vlm, closerVlm, world: o.world, emit: o.emit, onFrame: o.onFrame, onView: o.onView, onSeen: o.onSeen, dataset: o.dataset, onDetected: o.onDetected, localize:o.localize, needsHouseholdPhoto:o.needsHouseholdPhoto, vlmFast: o.vlmFast, clock: o.inject?.clock, trace: o.trace,
+    config, detector, vlm, closerVlm, world: o.world, emit: o.emit, onFrame: o.onFrame, onView: o.onView, onSeen: o.onSeen, dataset: o.dataset, onDetected: o.onDetected, localize:o.localize, needsHouseholdPhoto:o.needsHouseholdPhoto, vlmFast: o.vlmFast, clock: o.inject?.clock, trace: o.trace, walkEye: o.walkEye,
   });
 }
 
