@@ -10,7 +10,7 @@
 ![Neo4j](https://img.shields.io/badge/Neo4j-graph-4581C3?logo=neo4j&logoColor=white)
 ![Matter](https://img.shields.io/badge/matter.js-0.17-1A1A1A)
 ![MCP](https://img.shields.io/badge/MCP_SDK-1.32-D97757)
-![Qwen](https://img.shields.io/badge/Qwen3--VL--9B_·_Qwen3.5--27B-615CED)
+![Qwen](https://img.shields.io/badge/Qwen3.5--35B--A3B_FP8-615CED)
 ![AWS](https://img.shields.io/badge/AWS_EC2-g6e.2xlarge-FF9900?logo=amazonwebservices&logoColor=white)
 ![Tailscale](https://img.shields.io/badge/Tailscale-VPN-242424?logo=tailscale&logoColor=white)
 
@@ -49,27 +49,27 @@ NOONCHI is a prototype of the decision system for LG's home robot CLOiD. It is b
 
 ## II. Architecture
 
-![NOONCHI architecture](docs/architecture/architecture-overview.png)
+![NOONCHI architecture: phone sensors feed a local Node.js core; a shared Qwen model interprets scenes and reasons over changes.](docs/architecture/architecture-overview.png)
 
-A phone and a GPU server, joined on a private network, stand in for one robot. NOONCHI Core runs locally like the robot's on-board host. Only the vision and reasoning models run in the cloud.
+The prototype splits the robot across an Android phone, a local Node.js service (**NOONCHI Core**) and an AWS EC2 g6e.2xlarge with one NVIDIA L40S (48 GB). The selected architecture shares **Qwen3.5-35B-A3B (FP8)** across two roles. Scene interpretation records what is visible, such as a cup touching a person's lips. Action-stage reasoning reads recent changes in those records to decide whether the person is still drinking or has finished. YOLO26 handles object detection separately.
 
-| Part | Components | Role |
-|---|---|---|
-| **Sensor** | Android phone · ARCore · WebXR | CLOiD's eyes. ARCore fuses the camera and IMU (VIO) to track the phone's 6DoF pose in meters, and Android Chrome WebXR sends each frame together with its pose and projection matrix, so a cup seen in a photo can be placed in home coordinates. |
-| **Network** | Tailscale VPN | Connects the phone, the core and the appliances on a private network closed to outside access. |
-| **Vision models** | YOLO26 · Qwen3-VL-9B | **Perception.** YOLO26 detects people and objects. The VLM writes the scene as an ontology-constrained scene graph. |
-| **Reasoning model** | Qwen3.5-27B | **Decision** during the day and **Reflection** at night. |
-| **GPU server** | AWS EC2 g6e.2xlarge · NVIDIA L40S 48GB | Hosts the vision and reasoning models. |
-| **NOONCHI Core** | Node.js: Sensing Module · Decision Agent · Execution Module | Three modules exchange events over **Redis Streams**. |
-| **World State** | Local state store | The current scene-graph instances (person1, cup1, sofa1, …) with attributes, relations and when each was last confirmed. |
-| **Graph store** | Neo4j | **Ontology**, **User FSM**, **Robot FSM** and **History** in one graph, so states, transitions and evidence share the ontology's nodes. |
-| **Actuator** | CLOiD · home appliances | The Execution Module drives the robot FSM steps and controls appliances through **Matter** and **LG ThinQ**. In the prototype, a person follows the phone's instructions in place of the robot's arm and wheels. |
+| Stage | Input and output |
+|---|---|
+| **Sensing Module** | The phone sends camera frames and ARCore/WebXR pose over Tailscale. YOLO26 supplies detections; Qwen describes the latest frame using the ontology. World State tracks objects and confirms changes across observations. |
+| **Decision Agent** | During the day, the agent reads changes in World State and selects an event supported by those records. The user FSM checks the current state and transition conditions before starting a timer, cancelling a plan or requesting a task. At night the agent reviews events and outcomes to revise transition rules and timers. |
+| **Execution Module** | When a transition requests a task, this module rechecks its preconditions and runs the robot FSM steps. It can stop if the scene changes. The prototype controls appliances through Matter or LG ThinQ; a person stands in for the robot's arm and wheels. |
+
+**State and transport.** World State holds the current scene; Redis Streams carries events between modules. The architecture assigns the ontology, user FSM, robot FSM and history to Neo4j. These are different responsibilities: a photo updates the scene, an event describes what changed, and an FSM rule determines whether the robot should act.
+
+**What runs by default.** The diagram shows the selected design, not the configuration started by [Docker Compose](deploy/compose.yaml). The checked-in GPU profile still starts separate vLLM services for vision and reasoning. With no `REDIS_URL`, modules use the in-process bus; the [history implementation](src/brain/history/db.ts) uses SQLite. See [.env.example](.env.example) for overrides.
+
+**Why this model?** Two separate L40S experiments used five home videos of one person. In the [photo experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-04_photo-ai-size-aws/report.pdf), median time per photo fell from 7.18 s (9B) to 4.02 s (35B-A3B); GPU memory allocations and run dates differed. In the [judgment experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-03_judge-model-size-aws/report.pdf), median time fell from 6.22 s (27B) to 1.31 s (35B-A3B), with 132 vs. 134 correct answers out of 180. Neither experiment measured both roles running together end to end.
 
 ## III. How It Works
 
 ### A. Ontology-Constrained Scene Graph Generation
 
-The VLM $f_\theta$ (Qwen3-VL-9B) receives the last five frames $I_{t-4},\dots,I_t$, taken two seconds apart, and a prompt $p$: *report only what is visible in the latest photo, using only the words of $O$*. It answers with tuples $(s, r, o, \ell)$ (subject, relation, object, place), which become the scene graph $G_t = (V_t, E_t)$.
+In its scene-interpretation role, Qwen receives the latest photo and YOLO detections. Earlier frames, when supplied, provide context; the model records only what is visible in the latest frame. World State represents the result as a scene graph $G_t = (V_t, E_t)$. The tuples below show the subject, relation, object and place.
 
 The **ontology** $O = (C, R)$ fixes the classes, their attributes and the relations between them.
 
@@ -94,26 +94,13 @@ VLM output                                   Scene graph G_t
                                              TV1 [visual state = off]
 ```
 
-**The same scene always yields the same words.** Short, enum-only output lowers latency, leaves less room for hallucination, and feeds World State and FSM conditions directly. Every scene graph passes a format check against the ontology. World State adds a relation after two agreeing observations and removes it after three misses; what is out of view is not evidence, and appliance signals arrive separately from Matter and ThinQ.
+**The same observed relation has the same label across frames.** Short, enum-only output lowers latency, leaves less room for hallucination, and feeds World State and FSM conditions directly. Every scene graph passes a format check against the ontology. World State adds a relation after two agreeing observations and removes it after three misses; what is out of view is not evidence, and appliance signals arrive separately from Matter and ThinQ.
 
 ### B. FSM-Gated Proactive Decision Agent
 
-The Decision Agent (Qwen3.5-27B) has three parts.
+The Decision Agent uses the shared model to interpret changes; the FSM, not the model, determines which transition can run.
 
-**1. Trigger Perception.** The agent reads the scene-graph change $\Delta G_t$ between $t-1$ and $t$ and names it as a trigger in ontology words.
-
-```json
-{
-  "trigger": {
-    "class": "person",
-    "attribute": "location",
-    "from": "living room",
-    "to": "not visible"
-  }
-}
-```
-
-`= person.location → not visible`
+**1. Trigger Perception.** The agent reads timestamped changes in the scene graph, not the photos themselves. For example, a change in the person's location from the living room to `not_visible` is evidence for `person disappeared`. A cup that remains on the table is context, not a new event. The [trigger picker](src/brain/userfsm/pick.ts) rejects camera triggers whose evidence does not match a new observation.
 
 **2. User FSM.** Triggers move the resident's activity FSM. Each transition may carry a guard, a timer and a robot task. On start, the state is unknown and the FSM enters the state that matches the scene.
 
@@ -193,7 +180,7 @@ The next day the new version decides, and its results become the next record, ev
 
 ## IV. Results
 
-### Cost and accuracy of a 9B ontology
+### Earlier 9B/27B experiment: scene graphs vs. free text
 
 Photos from the same video were described either as free-form text or as an ontology scene graph. Each description, together with the ground-truth FSM, went to the same 27B agent, which extracted the triggers.
 
@@ -258,7 +245,7 @@ npm start
 
 Open the local dashboard at `http://127.0.0.1:8200`. To connect a physical phone, expose the hub on an HTTPS origin that the phone can reach. Scan the dashboard's QR code inside the installed Android app, or open the same `/mobile/` URL in the browser. Configure the AR origin and the APK's public signing certificate before using TWA.
 
-For GPU server deployment, run the following command.
+To run the checked-in two-service GPU profile (not the shared 35B-A3B configuration in the architecture diagram):
 
 ```bash
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --build
