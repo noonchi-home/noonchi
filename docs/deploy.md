@@ -1,11 +1,11 @@
 # Deploy NOONCHI on an AWS GPU instance
 
-A single EC2 instance runs NOONCHI on the CPU. Its nodes exchange messages over an in-process memory bus, so the deployment has no Redis service. In GPU mode, two vLLM services serve the vision model and the PAM language model. Run the commands below from the root of the NOONCHI checkout.
+A single EC2 instance runs NOONCHI on the CPU. Its nodes exchange messages over an in-process memory bus, so the deployment has no Redis service. In GPU mode, two vLLM services serve the vision model and the FSM decision language model. Run the commands below from the root of the NOONCHI checkout.
 
 ## 1. Prepare the host
 
 - In Seoul (`ap-northeast-2`), check the EC2 quota for running On-Demand G and VT instances. Attach an IAM role with `AmazonSSMManagedInstanceCore` so you can connect through Session Manager without opening an inbound SSH port.
-- The reference host is a `g6e.2xlarge` with 8 vCPUs, 64 GiB RAM and a 48 GB L40S GPU. It can run the 4-bit PAM model and the vision model together. Smaller GPUs may require a smaller model. Inspect `docker stats` and the detection and pose timings in `/api/brain`.
+- The reference host is a `g6e.2xlarge` with 8 vCPUs, 64 GiB RAM and a 48 GB L40S GPU. It can run the 4-bit decision model and the vision model together. Smaller GPUs may require a smaller model. Inspect `docker stats` and the detection and pose timings in `/api/brain`.
 - Use an Ubuntu Deep Learning AMI with the NVIDIA driver, Docker, NVIDIA Container Toolkit and the SSM agent. Attach a persistent gp3 EBS data volume of at least 200 GB for the checkout, runtime records and model cache. Identify the volume with `lsblk`; only format a new, empty volume. Mount it at `/srv` and configure the mount by UUID in `/etc/fstab`.
 - If storing Docker data on EBS, stop Docker and its socket, back up `/etc/docker/daemon.json` and set `data-root` to `/srv/docker` without replacing the NVIDIA runtime settings. Restart Docker and verify `docker info --format '{{.DockerRootDir}}'`. Use Session Manager or `aws ssm start-session --target <instance-id> --region ap-northeast-2` for administration.
 
@@ -65,7 +65,7 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 | `PAM_LIVE_MODEL` | Defaults to `Qwen/Qwen3.5-27B-GPTQ-Int4`, served as `pam`. |
 | `PAM_MAX_MODEL_LEN` | Context limit shared with the PAM input budget. Default 32768. |
 | `PAM_LLM_BASE_URL`, `PAM_LLM_MODEL` | Override the PAM endpoint and model selected by the inference mode. |
-| `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The voice and planning agent needs a supported provider key in either mode. OpenAI mode also uses an OpenAI key for vision and PAM. |
+| `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The voice and planning agent needs a supported provider key in either mode. OpenAI mode also uses an OpenAI key for vision and the FSM decision model. |
 | `HF_TOKEN` | Required only for restricted Hugging Face model downloads. |
 | `THINQ_TOKEN` | Used when connecting to real ThinQ appliances. |
 | `TV_RELAY_URL`, `TV_RELAY_TOKEN`, `TV_RELAY_DEVICE` | Optional TV relay that reads TV power from the TV's Wi-Fi response ([TV relay](../hardware/ir-bridge/README.md#tv-relay)). Use an `https` URL, or `http` only with a Tailscale IP. |
@@ -93,9 +93,9 @@ curl -s http://127.0.0.1:8420/v1/models
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu logs --tail 50 vllm-vlm vllm-pam
 ```
 
-If the model endpoints require a key, pass `-H "Authorization: Bearer $VLLM_API_KEY"`. The default image is `vllm/vllm-openai:v0.17.0`. PAM starts after the vision endpoint is healthy. The first run downloads the models. The default GPU memory shares are 0.30 and 0.60. If PAM cannot start, review available memory and the context limit.
+If the model endpoints require a key, pass `-H "Authorization: Bearer $VLLM_API_KEY"`. The default image is `vllm/vllm-openai:v0.17.0`. The decision model starts after the vision endpoint is healthy. The first run downloads the models. The default GPU memory shares are 0.30 and 0.60. If the decision model cannot start, review available memory and the context limit.
 
-Check `ready.ok` in `/api/health`. The response includes `vlm.reachable`, `pam.reachable`, `agent.key`, `agent.reachable` and database readiness. The served PAM model uses the Qwen reasoning parser so reflection text and the final answer are reported separately.
+Check `ready.ok` in `/api/health`. The response includes `vlm.reachable`, `llm.reachable`, `agent.key`, `agent.reachable` and database readiness. The served decision model uses the Qwen reasoning parser so reflection text and the final answer are reported separately.
 
 ## 5. Estimate inference traffic
 
@@ -120,4 +120,4 @@ npx tsx scripts/container-smoke.ts
 
 The check runs without forwarding the repository's `.env` or shell credentials. It uses temporary test values and verifies that each key reaches only the services that use it. The check profile connects to `fake-openai` internally. The hub binds to loopback port `8500` and the phone to `8510`. Change these with `CHECK_HUB_PORT` and `CHECK_PHONE_PORT`. For example, run `CHECK_PHONE_PORT=8515 npx tsx scripts/container-smoke.ts`. Use distinct valid ports.
 
-The smoke test checks health, a fake agent reply, a recorded PAM decision, the twin and record database, the phone page, plan authorization, clean shutdown, model checksums, and the absence of ONNX Runtime telemetry files. The image includes both local ONNX models and sets `ORT_DISABLE_TELEMETRY=1`. The check removes its temporary volumes at the end.
+The smoke test checks health, a fake agent reply, the decision LLM endpoint, the twin and record database, the phone page, plan authorization, clean shutdown, model checksums, and the absence of ONNX Runtime telemetry files. The image includes both local ONNX models and sets `ORT_DISABLE_TELEMETRY=1`. The check removes its temporary volumes at the end.

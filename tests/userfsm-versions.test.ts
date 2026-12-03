@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { Lists, UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
 import type { FsmJudgment } from "../src/brain/userfsm/exec.js";
@@ -30,11 +30,11 @@ const V2: UserFsm = { states: [
   { id: "drinking done", next: [{ on: ["drinking started"], to: "drinking ongoing" }] },
 ] };
 const s = (sec: number) => Date.parse("2026-12-01T21:00:00+09:00") + sec * 1000;
-const texts = (m: PamMessage[]) => m.map((x) => (typeof x.content === "string" ? x.content : x.content.map((c) => c.text).join("\n"))).join("\n");
+const texts = (m: LlmMessage[]) => m.map((x) => (typeof x.content === "string" ? x.content : x.content.map((c) => c.text).join("\n"))).join("\n");
 
 const fakeLlm = (answers: string[]) => {
-  const seen: PamMessage[][] = [];
-  return { seen, complete: async (messages: PamMessage[]) => { seen.push(messages); const a = answers.shift(); if (a === undefined) throw new Error("답이 더 없다"); return a; } };
+  const seen: LlmMessage[][] = [];
+  return { seen, complete: async (messages: LlmMessage[]) => { seen.push(messages); const a = answers.shift(); if (a === undefined) throw new Error("답이 더 없다"); return a; } };
 };
 
 /** 그날 FSM으로 카메라 결과를 돌려 노드가 내는 판단 꼴로 만든다(node.ts가 /userfsm/happened로 내는 몸). */

@@ -13,7 +13,7 @@ import { BusNode, MemoryBus } from "../src/bus/index.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { ScriptedDetector } from "./helpers/detectors.js";
-import { startFakePamLlm, pamLlmEnv, type FakePamLlm } from "./helpers/pam.js";
+import { startFakeFsmLlm, fsmLlmEnv, type FakeFsmLlm } from "./helpers/fake-llm.js";
 
 const TOTAL = 2000;
 const TOPICS = ["/act/log", "/robot/changes", "/goal/changes", "/brain/person_changes", "/manager/changes"] as const;
@@ -26,14 +26,14 @@ const BASE_MS = Date.parse("2099-01-01T00:00:00Z");
 
 let srv: RunningServer | undefined;
 let fake: FakeServer | undefined;
-let pam: FakePamLlm | undefined;
+let fakeLlm: FakeFsmLlm | undefined;
 afterEach(async () => {
   await srv?.close();
   srv = undefined;
   await fake?.close();
   fake = undefined;
-  await pam?.close();
-  pam = undefined;
+  await fakeLlm?.close();
+  fakeLlm = undefined;
 });
 
 const report = (v: unknown) => { if (process.env.DB_LOAD_OUT) appendFileSync(process.env.DB_LOAD_OUT, JSON.stringify(v) + "\n"); };
@@ -44,10 +44,10 @@ describe("기록 DB 쓰기 부하", () => {
     let boot = "";
     const runtime = mkdtempSync(join(tmpdir(), "rt-load-"));
     fake = await startFakeOpenAI();
-    pam = await startFakePamLlm();
+    fakeLlm = await startFakeFsmLlm();
     srv = await startServer({
       env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, REFLECT_AT: "off", PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
-        VLM_BASE_URL: `${fake.url}/v1`, ...pamLlmEnv(pam), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
+        VLM_BASE_URL: `${fake.url}/v1`, ...fsmLlmEnv(fakeLlm), OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: `${fake.url}/v1` },
       brain: { detector: new ScriptedDetector(() => []) }, log: () => {}, openBus: async (_env, o) => { boot = o.boot; return bus; },
     });
     await srv.settle(5000);

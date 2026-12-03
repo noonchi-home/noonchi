@@ -100,9 +100,9 @@ const traceRows04: TraceRow[] = [
   row("bottle-opaque", { kind: "state", subject: "bottle_1", state: "opaque" }),
 ];
 
-it("Agent Trace는 사용자 상태·컵 상태·판단 대상 줄만 남긴 뒤 최근 세 줄을 고른다", () => {
+it("Agent Trace는 사용자 상태·컵 상태·판단 대상 줄만 남긴다(카드는 그 가운데 높이에 드는 최근 줄을 그린다, 여기서는 최근 세 줄)", () => {
   const ids = (rows: readonly TraceRow[], targets?: readonly (string | null | undefined)[]) =>
-    recentSessionTraceRows(rows, targets).map(r => r.id);
+    recentSessionTraceRows(rows, targets).slice(-3).map(r => r.id);
   expect(ids(traceRows04.slice(0, 12), ["cup_1"])).toEqual(["person-out", "check", "cup-empty"]);
   expect(ids(traceRows04, ["cup_1"])).toEqual(["cup-sink", "cup-unknown", "cup-drink"]);
   expect(ids(traceRows04.slice(0, 8), ["cup_1"])).toEqual(["person-in", "cup-table", "cup-hand"]);
@@ -125,11 +125,11 @@ it("Agent Trace는 사용자 상태·컵 상태·판단 대상 줄만 남긴 뒤
 });
 
 it("사용자 FSM 줄이 있으면 Agent Trace는 Trigger 인식·사용자 FSM 판단·실행 단계(실행·도구·실행 전 검사) 줄만 보인다(W2-4 「Trigger(근거), FSM 이동, 실행 단계」)", () => {
-  const ids = (rows: readonly TraceRow[]) => recentSessionTraceRows(rows, ["cup_1"]).map(r => r.id);
+  const ids = (rows: readonly TraceRow[]) => recentSessionTraceRows(rows, ["cup_1"]).slice(-3).map(r => r.id);
   const agent = (id: string, name: string): TraceRow => ({ ...row(id, undefined, "AGENT"), name });
   const fsm = [agent("trigger", USER_FSM_TRACE_ROWS.trigger), agent("fsm", USER_FSM_TRACE_ROWS.move)];
   const others = [row("cup-table", { kind: "state", subject: "cup_1", state: "on_table" }), row("person-in", { kind: "person_appeared", subject: "person" }),
-    { ...row("pam", undefined, "LLM"), name: "FSM 판단" }, agent("wait", "대기 판단")];
+    { ...row("fsm", undefined, "LLM"), name: "FSM 판단" }, agent("wait", "대기 판단")];
   const run = [{ ...row("move", undefined, "EXECUTION"), name: "이동 안내" }, { ...row("tool", undefined, "TOOL"), name: "끄기 실행" },
     { ...row("guard", undefined, "GUARDRAIL"), name: "실행 보류" }];
   expect(ids([...fsm, ...others])).toEqual(["trigger", "fsm"]);
@@ -138,13 +138,17 @@ it("사용자 FSM 줄이 있으면 Agent Trace는 Trigger 인식·사용자 FSM 
   // 앞서 찍은 기록의 옛 줄 이름(FSM 이동)도 사용자 FSM 줄이다
   expect(ids([fsm[0]!, agent("old", "FSM 이동"), ...others])).toEqual(["trigger", "old"]);
   // 사용자 FSM 줄이 없는 옛 기록은 예전처럼 거른다
-  expect(ids(others)).toEqual(["person-in", "pam", "wait"]);
+  expect(ids(others)).toEqual(["person-in", "fsm", "wait"]);
+  // 카드는 세 줄에 묶이지 않는다: 넘치지 않으면 보일 줄을 모두 그린다(남는 높이를 받는다, control 12-03)
+  render(<SessionAgentTrace rows={[...fsm, ...others, ...run]} targets={["cup_1"]} />);
+  expect(screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row"))).toEqual(["trigger", "fsm", "move", "tool", "guard"]);
 });
 
 it("Agent Trace 카드는 판단 대상을 받아 걸러진 줄만 그린다", () => {
   render(<SessionAgentTrace rows={traceRows04.slice(0, 12)} targets={["cup_1"]} />);
   const shown = screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row"));
-  expect(shown).toEqual(["person-out", "check", "cup-empty"]);
+  // 카드가 넘치지 않으면 걸러진 줄을 모두 그린다(남는 높이를 받는다)
+  expect(shown).toEqual(["person-in", "cup-table", "cup-hand", "plan", "person-out", "check", "cup-empty"]);
 });
 
 function controller(seconds: number, shownSeq: number, robot: StoredNodeDelivery["robot_state"], traceRows: TraceRow[] = []): SessionController {

@@ -1,7 +1,7 @@
 // 4단계: 2초마다 판단 글(최근 10초, keyword 쪽 src/brain/keyword/text.ts KeywordGraph가 만든다)을 받아 LLM에게 「켜진 활동마다 상태 + 트리거」를 묻는다.
 // 판단 글 줄 하나는 B 장면그래프 온톨로지 요소 하나다(2026-12-03 슬라이드 v7, keyword 쪽 text.ts): 사람 줄 {person}{방 또는 not_visible}, 물건·가전 줄 {물건}{내용물·비전 상태}{방},
 // 관계 줄 {주어}{관계}{대상}(holding·mouth_on·sitting_on·lying_on·standing_at·placed_on·inside). 장소는 사람·물건 모두 방이다. 낱말은 영어.
-// 답은 run.ts(UserFsmRunner.camera)에 넘긴다. LLM은 정오 쪽 PamLlm을 고치지 않고 빌려 쓴다(생각하기 끔).
+// 답은 run.ts(UserFsmRunner.camera)에 넘긴다. LLM은 정오 쪽 FsmLlm을 고치지 않고 빌려 쓴다(생각하기 끔).
 // 지시문에는 행동 이름·사용자 습관을 넣지 않는다(정답 누설 방지). 지시문은 한국어판·영어판 두 가지다(lang, 2026-12-02 사용자 결정: 같은 기록으로 견준다).
 // 한 장만 보고 믿지 않기는 판단 글이 한다(두 번 이어지면 확정, 두 번 이어 안 나와야 없어짐). 같은 변화를 두 번 세지 않도록, 코드가 「직전 판단의 글에 없던
 // start·end 줄」에 「(새로)」를 붙이고 그 줄에서만 트리거를 고르게 한다. 시각으로 가르지 않는다: 변화는 몇 초 늦게 알려질 수 있다.
@@ -9,8 +9,8 @@
 // LLM은 근거를 쓰고, 맞는 변화가 둘 이상일 때만 고른다(LLM이 못 고르면 이른 줄부터). 고르지 않은 변화는 「(새로)」로 남겨 다음 판단에서 낸다.
 // 정의와 다르거나 이미 낸 변화로 고른 LLM Trigger는 버린다.
 // 답의 state는 활동마다 하나씩 적은 목록이다(명세 6·7). 옛 꼴 답(글 하나)도 받는다: 가짜 LLM·녹화 답이 옛 꼴이다. 지시문이 바뀌어 녹화 답 열쇠(지시문 해시)는 모두 바뀐다(계획 Ruling 8).
-import type { PamLlm } from "../pam/llm.js";
-import type { Generation, PamMessage } from "../pam/prompt.js";
+import type { FsmLlm } from "../llm/index.js";
+import type { Generation, LlmMessage } from "../llm/index.js";
 import { activityOf, type Lang, type UserFsm } from "./fsm.js";
 import { IDLE, NOTHING, type CameraResult } from "./run.js";
 import { cameraChanges, evidenceProblem, sameChange, TRIGGER_DEFS, type CameraChange, type Evidence } from "../keyword/triggers.js";
@@ -40,7 +40,7 @@ function lineMs(sec: number, t: number, offsetMinutes: number): number {
   return Math.min(t, t - (local % 1000) + diff * 1000);
 }
 
-// 낮 지시문은 PAM 논문 판단 지시문(src/brain/pam/prompts/paper/predictor_fsm.txt)을 뼈대로 쓰고(역할·환경·입력·할 일·기억은 참고·
+// 낮 지시문은 원 논문 판단 지시문(predictor_fsm, 출처는 README 라이선스 절)을 뼈대로 쓰고(역할·환경·입력·할 일·기억은 참고·
 // 관찰 한 문장과 까닭 한 문장을 먼저 쓰고 답), 우리 일(할 일 대신 「지금 상태 + 트리거」를 목록에서 고름, 「(새로)」 줄)을 끼웠다. 영어판은 논문 원문 말투에 가깝게 썼다.
 function systemPrompt(lang: Lang, lists: PickLists): string {
   const { states, triggers } = lists;
@@ -176,7 +176,7 @@ export class TriggerPicker {
   private lastAt = Number.NEGATIVE_INFINITY;
 
   constructor(
-    private readonly llm: Pick<PamLlm, "complete">,
+    private readonly llm: Pick<FsmLlm, "complete">,
     private readonly lists: PickLists,
     private readonly o: { offsetMinutes?: number; timeoutMs?: number; lang?: Lang } = {},
   ) {}
@@ -192,7 +192,7 @@ export class TriggerPicker {
     return text.trim().split(/\r?\n/).map((l) => (TriggerPicker.watched(l) && !this.seen.has(l) ? `${tag} ${l}` : l)).join("\n");
   }
 
-  messages(text: string, current: string | readonly string[], fsm?: UserFsm): PamMessage[] {
+  messages(text: string, current: string | readonly string[], fsm?: UserFsm): LlmMessage[] {
     const lang = this.o.lang ?? "ko";
     const has = fsm && fsm.states.length;
     const currentState = typeof current === "string" ? current : current.join(", ");

@@ -109,7 +109,7 @@ describe("checksReducer · 관찰 흐름", () => {
 
   it("접속 묶음으로 다시 온 옛 판단·observe(replay)는 식탁 줄을 넣지 않고, 이미 있는 줄의 note·시각도 바꾸지 않는다", () => {
     const decision: BrainLog = {
-      type: "decision", at_ms: 10, id: "pam-1", seq: 1, text_sent: "t", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "컵 치우기", memory_version: 1,
+      type: "decision", at_ms: 10, id: "fsm-1", seq: 1, text_sent: "t", status: "valid", prediction: { observation: "o", reasoning: "r", task_index: 0 }, action: "컵 치우기", memory_version: 1,
       world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
     };
     const observe: BrainLog = { type: "observe", at_ms: 11, frame_id: "e7", captured_at_ms: 9, yolo: "컵 0.83", vlm: null };
@@ -152,7 +152,7 @@ describe("판단·확인 표시 자리(spotOf): 판단을 내린 자리가 아�
   const inHand = cup({ facts: { place: { value: "in_hand", at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" } } });
   const inSink = cup({ position: [5, 0.9, 1.1], surface: "sink_1", surface_label: "싱크대", surface_part: "basin" });
   const plan = (active: number): PlanView => ({
-    id: "plan:pam-1", revision: 1, source: "brain", goal: "컵 치우기", judgment: "", dryRun: true, robot: { position: null, room: null }, path: [], legs: [], status: "running", updatedAt: "t",
+    id: "plan:fsm-1", revision: 1, source: "brain", goal: "컵 치우기", judgment: "", dryRun: true, robot: { position: null, room: null }, path: [], legs: [], status: "running", updatedAt: "t",
     steps: [
       { id: "s1", kind: "move", label: "식탁으로 가기", target: { objectId: "table_1" } },
       { id: "s2", kind: "act", label: "컵 집기", target: { objectId: "cup_1" } },
@@ -189,7 +189,7 @@ describe("판단·확인 표시 자리(spotOf): 판단을 내린 자리가 아�
   });
 
   it("두뇌 계획이 오면 대상(act 단계 물건)을 남기고 유효 판단의 행동을 남긴다", () => {
-    const decided = brain({ type: "decision", at_ms: 0, id: "pam-2", seq: 2, text_sent: "", status: "valid", prediction: null, action: "컵 치우기", memory_version: 1, world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 } } as BrainLog);
+    const decided = brain({ type: "decision", at_ms: 0, id: "fsm-2", seq: 2, text_sent: "", status: "valid", prediction: null, action: "컵 치우기", memory_version: 1, world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 } } as BrainLog);
     const s = run([{ type: "plan", plan: plan(1) }, decided]);
     expect([s.targets, s.action]).toEqual([["cup_1", "sink_1"], "컵 치우기"]);
   });
@@ -197,7 +197,7 @@ describe("판단·확인 표시 자리(spotOf): 판단을 내린 자리가 아�
 
 describe("checksReducer · 지금 계획의 대상", () => {
   const plan = (status: PlanStatus, steps: PlanStep[], extra: Partial<PlanView> = {}): ServerMessage => ({ type: "plan", plan: {
-    id: "plan:pam-1", revision: 1, source: "brain", goal: "컵 치우기", judgment: "", dryRun: true, robot: { position: null, room: null }, path: [], legs: [], steps, status, updatedAt: "t", ...extra,
+    id: "plan:fsm-1", revision: 1, source: "brain", goal: "컵 치우기", judgment: "", dryRun: true, robot: { position: null, room: null }, path: [], legs: [], steps, status, updatedAt: "t", ...extra,
   } });
   const cupSteps: PlanStep[] = [
     { id: "s1", kind: "move", label: "식탁으로 가기", target: { objectId: "table_1" }, status: "active" },

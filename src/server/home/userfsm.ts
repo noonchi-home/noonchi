@@ -3,7 +3,7 @@
 // 판단 기록(/brain/decision)·TV 끄기 요청(/brain/tv_intent)·미리 계획·실행 중 취소로 바꾼다. 밤에는 그날 기록으로 새 판본을 만든다.
 import { join } from "node:path";
 import { LISTS } from "../../brain/keyword/lists.js";
-import { PamLlm, pamSettings, reflectUserFsm, UserFsmAct, UserFsmVersions, type FsmJudgment, type UserFsmVersion } from "../../brain/index.js";
+import { FsmLlm, fsmLlmSettings, reflectUserFsm, UserFsmAct, UserFsmVersions, type FsmJudgment, type UserFsmVersion } from "../../brain/index.js";
 import { checkDecision } from "../../act/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { HomeCore } from "./core.js";
@@ -59,7 +59,7 @@ export function userFsmTvAllowed(core: HomeCore, job: { id: string; target_id: s
 }
 
 /** 밤 자기반성: 그날 기록으로 night.ts를 한 번 불러 새 판본을 저장하고, 다음 판단부터 그 판본으로 돈다. */
-export async function userFsmNight(core: HomeCore, llm: Pick<PamLlm, "complete"> = new PamLlm(pamSettings(core.ctx.env))): Promise<UserFsmVersion> {
+export async function userFsmNight(core: HomeCore, llm: Pick<FsmLlm, "complete"> = new FsmLlm(fsmLlmSettings(core.ctx.env))): Promise<UserFsmVersion> {
   const versions = core.userFsmVersions;
   if (!versions) throw new Error("사용자 FSM 판본 DB가 없어요.");
   const saved = await reflectUserFsm(llm, versions, LISTS,

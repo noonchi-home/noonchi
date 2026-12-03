@@ -1,6 +1,6 @@
 // 시나리오 2(침실 1 책상) 판정: 합성 재생 기록(tests/helpers/scenario2-replay.ts S2Event)이 정한 차례를 지켰는가.
 // 부른 날: 부름 → 책상으로 가기 → 「무엇을 도와드릴까요?」 → 답 → 물 한 잔 가져다주기(답으로 시작) → 냉장고 → 물병 → 싱크대 → 따르기 → 컵 → 책상 → 놓기 → 도움 기록(부탁) → 대기 자리로.
-// 습관 날: 부르지 않음 → 습관 시각 방문(까닭 글) → 관찰 자리로 가기 → PAM이 배운 화살표로 물 한 잔 → 같은 전달 → 도움 기록(습관) → 대기 자리로. 묻거나 부르지 않는다.
+// 습관 날: 부르지 않음 → 습관 시각 방문(까닭 글) → 관찰 자리로 가기 → FSM 판단이 배운 화살표로 물 한 잔 → 같은 전달 → 도움 기록(습관) → 대기 자리로. 묻거나 부르지 않는다.
 export type S2Kind = "call" | "habit_visit" | "visit_go" | "go" | "ask" | "answer" | "water" | "pick" | "do" | "place" | "done" | "record" | "return" | "photo";
 export interface S2Event { kind: S2Kind; at: number; text?: string; target?: string; via?: string; learned?: boolean }
 
@@ -20,7 +20,7 @@ export const CALL_DAY: Want[] = [
 export const HABIT_DAY: Want[] = [
   { kind: "habit_visit", ok: (e) => e.text === "평소 물을 찾는 시간이에요. 책상을 확인할게요.", name: "habit_visit" },
   { kind: "visit_go", ok: (e) => e.target === "desk_watch", name: "visit:desk_watch" },
-  { kind: "water", ok: (e) => e.via === "pam" && e.learned === true, name: "water:pam-learned" }, ...DELIVERY,
+  { kind: "water", ok: (e) => e.via === "fsm" && e.learned === true, name: "water:fsm-learned" }, ...DELIVERY,
   { kind: "record", ok: (e) => e.via === "habit" && / · 책상에서 공부 중 · 습관 기반 도움 · 물 전달 완료$/.test(e.text ?? ""), name: "record:habit" },
   { kind: "return", ok: (e) => e.target === "desk_watch", name: "return:desk_watch" },
 ];

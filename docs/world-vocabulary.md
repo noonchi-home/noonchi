@@ -1,6 +1,6 @@
 # World State vocabulary
 
-Use the keys in this guide when writing plan conditions or consuming World State. The Korean labels are the strings produced by the phone, the dashboard and the observation text sent to PAM. The example triggers illustrate what a rule could observe. An example by itself does not authorize an action.
+Use the keys in this guide when writing plan conditions or consuming World State. The Korean labels are the strings produced by the phone, the dashboard and the observation text sent to the FSM decision. The example triggers illustrate what a rule could observe. An example by itself does not authorize an action.
 
 ## Perception and object classes
 

@@ -9,7 +9,7 @@ it("새 사건이 없어도 판단은 만료되고 연결이 끊기면 마지막
   vi.useFakeTimers();
   vi.setSystemTime(100_000);
   const decision: DashData["decision"] = {
-    type: "decision", id: "pam-1", seq: 1, status: "valid", action: "컵 치우기",
+    type: "decision", id: "fsm-1", seq: 1, status: "valid", action: "컵 치우기",
     at_ms: Date.now(), text_sent: "", prediction: null, memory_version: 1,
     world: { objects: [], person_visible: false, yolo_missing: 0, vlm_missing: 0 },
   };

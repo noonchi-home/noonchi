@@ -1,4 +1,4 @@
-// PAM 관찰 텍스트: 시각이 붙은 줄(오래된 것부터) + [지속] 오래 이어진 사실 + [때] 날짜·요일·하루 때 + [눈] 클로이드 눈이 있는 방 이름. 사진은 넣지 않는다.
+// 판단 관찰 텍스트: 시각이 붙은 줄(오래된 것부터) + [지속] 오래 이어진 사실 + [때] 날짜·요일·하루 때 + [눈] 클로이드 눈이 있는 방 이름. 사진은 넣지 않는다.
 import type { Facet, WorldChange, WorldFact, WorldView } from "../contract/world.js";
 import { CHANGE_TEXT, EYE_TEXT, GUESS, OBJECT_NAME, OUT_OF_VIEW_NOW, PLACE_UNKNOWN, ROOM_UNKNOWN, STATE_TEXT, dayText, fixtureName, inBasin, objectName, onSurface } from "./labels.js";
 import { RELATED_KINDS } from "./relations.js";
@@ -36,7 +36,7 @@ export function collapseLines(lines: TimedLine[], offsetMinutes: number, onGroup
   return out;
 }
 
-export function buildPamText(o: { lines: TimedLine[]; facts: string[]; time?: string | null; eye?: string | null; offsetMinutes: number; maxLines?: number; onGroup?: (group: TimedLine[]) => void }): string {
+export function buildObservationText(o: { lines: TimedLine[]; facts: string[]; time?: string | null; eye?: string | null; offsetMinutes: number; maxLines?: number; onGroup?: (group: TimedLine[]) => void }): string {
   return [
     ...collapseLines(o.lines, o.offsetMinutes, o.onGroup).slice(-(o.maxLines ?? 40)),
     ...o.facts.map((f) => `[지속] ${f}`),
@@ -45,8 +45,8 @@ export function buildPamText(o: { lines: TimedLine[]; facts: string[]; time?: st
   ].join("\n");
 }
 
-/** PAM 판단 관찰 텍스트 상한(글자 수, pam-predict/3(src/brain/pam/request.ts)와 같다). textFromWorld는 이 안으로 만든다. 판단 보내기 전 검사(brain)도 이 값을 쓴다. */
-export const PAM_TEXT_MAX = 20_000;
+/** FSM 판단 관찰 텍스트 상한(글자 수). textFromWorld는 이 안으로 만든다. 판단 보내기 전 검사(brain)도 이 값을 쓴다. */
+export const WORLD_TEXT_MAX = 20_000;
 
 /** 오래 이어진 시간: 1분 아래는 초째, 그 위는 분째. */
 const lasting = (ms: number) => (ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))}초째` : `${Math.floor(ms / 60_000)}분째`);
@@ -65,7 +65,7 @@ const said = (xs: (string | null)[]) => xs.filter((t): t is string => t !== null
 /** 손에 있음을 뺀 물건 자리 값 글(바닥·조리대 위·책상 위…). */
 const PLACE_WORDS = (Object.keys(STATES) as StateKey[]).filter((k) => STATES[k].facet === "place" && k !== "in_hand").map((k) => STATE_TEXT[k] ?? k);
 
-/** World State → PAM 관찰 텍스트: 최근 windowMs(기본 60초)의 변화 줄 + 오래 이어진 사실(물건·가전 설비·사람·가전) + 때 + 눈 위치.
+/** World State → 판단 관찰 텍스트: 최근 windowMs(기본 60초)의 변화 줄 + 오래 이어진 사실(물건·가전 설비·사람·가전) + 때 + 눈 위치.
  *  가전은 켜짐·작동 중·열림 같은 상태이거나, 관련 가전(식기세척기·냉장고)이거나, 10분 안에 바뀐 것만 둔다. 카메라로 본 상태면 줄 끝에 마지막으로 본 시각. */
 export function textFromWorld(world: WorldView, recent: readonly WorldChange[], o: { nowMs: number; offsetMinutes: number; windowMs?: number; onChanges?: (included: WorldChange[]) => void }): string {
   const since = o.nowMs - (o.windowMs ?? 60_000);
@@ -83,7 +83,7 @@ export function textFromWorld(world: WorldView, recent: readonly WorldChange[], 
   const objects: ObjectLines[] = world.objects.filter((x) => x.status !== "gone").map((ob) => {
     const name = objectName(ob.cls, ob.id);
     // 싱크볼 안 물건은 「<싱크대> 안 · 치움」으로 쓰고 VLM 자리 답(손에 있음 말고)은 쓰지 않는다: 싱크대 컵의 VLM 자리 답은 22장 중 바닥·조리대 16장,
-    // 싱크대 안 0장이었고(2026-11-16 판정), 「책상 위(짐작)」를 본 PAM이 치운 컵을 다시 치우기로 골랐다(23:48)
+    // 싱크대 안 0장이었고(2026-11-16 판정), 「책상 위(짐작)」를 본 FSM 판단이 치운 컵을 다시 치우기로 골랐다(23:48)
     const basin = ob.surface_label !== null && ob.surface_part === "basin";
     const where = ob.surface_label ? (basin ? inBasin(ob.surface_label) : onSurface(ob.surface_label)) : PLACE_UNKNOWN;
     const lines = [`${name} ${where}: ${at(ob.first_seen_ms)}부터 ${lasting(o.nowMs - ob.first_seen_ms)}, 마지막 확인 ${at(ob.last_seen_ms)}${ob.status === "out_of_view" ? `, ${OUT_OF_VIEW_NOW}` : ""}`];
@@ -131,7 +131,7 @@ export function textFromWorld(world: WorldView, recent: readonly WorldChange[], 
   let included: TimedLine[] = [];
   const text = fitText(objects, (keep, maxLines) => {
     const groups: TimedLine[][] = [];
-    const observation = buildPamText({ lines, facts: [...keep.flatMap((x) => x.lines), ...facts], time, eye, offsetMinutes: o.offsetMinutes, maxLines,
+    const observation = buildObservationText({ lines, facts: [...keep.flatMap((x) => x.lines), ...facts], time, eye, offsetMinutes: o.offsetMinutes, maxLines,
       onGroup: o.onChanges ? group => groups.push(group) : undefined });
     included = groups.slice(-maxLines).flat();
     return observation;
@@ -140,18 +140,18 @@ export function textFromWorld(world: WorldView, recent: readonly WorldChange[], 
   return text;
 }
 
-/** 변화 줄 기본 상한(buildPamText maxLines). */
+/** 변화 줄 기본 상한(buildObservationText maxLines). */
 const MAX_CHANGE_LINES = 40;
 
 /**
- * PAM 상한(PAM_TEXT_MAX) 안으로 맞춘다. 넘치면 차례로 덜어 낸다: 시야 밖 물건(오래된 것부터) → 오래된 변화 줄(가장 새 줄 하나는 남김) → 보이는 물건(오래된 것부터).
+ * 판단 입력 상한(WORLD_TEXT_MAX) 안으로 맞춘다. 넘치면 차례로 덜어 낸다: 시야 밖 물건(오래된 것부터) → 오래된 변화 줄(가장 새 줄 하나는 남김) → 보이는 물건(오래된 것부터).
  * 손에 든 물건과 사람·가전·때·눈 줄은 덜어 내지 않는다. 그래도 넘치면(아주 긴 요약·가전 줄) 줄마다 같은 길이로 잘라 꼭 상한 안으로 만든다.
  */
 function fitText(objects: readonly ObjectLines[], render: (keep: readonly ObjectLines[], maxLines: number) => string): string {
   let keep = [...objects];
   let maxLines = MAX_CHANGE_LINES;
   let text = render(keep, maxLines);
-  const over = () => text.length > PAM_TEXT_MAX;
+  const over = () => text.length > WORLD_TEXT_MAX;
   const dropOldest = (pick: (x: ObjectLines) => boolean) => {
     for (const x of objects.filter((y) => pick(y) && !y.held).sort((a, b) => a.last - b.last)) {
       if (!over()) return;
@@ -169,10 +169,10 @@ function fitText(objects: readonly ObjectLines[], render: (keep: readonly Object
   let lo = 1, hi = Math.max(...lines.map((l) => l.length));
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (cut(mid).length <= PAM_TEXT_MAX) lo = mid;
+    if (cut(mid).length <= WORLD_TEXT_MAX) lo = mid;
     else hi = mid - 1;
   }
-  return headWithin(cut(lo), PAM_TEXT_MAX);
+  return headWithin(cut(lo), WORLD_TEXT_MAX);
 }
 
 /** 물건 하나의 [지속] 줄(면 줄 + 사실 줄)과 덜어 낼 차례를 정하는 값: 지금 시야 밖인가, 마지막으로 본 시각, 손에 들었는가(덜어 내지 않음). */

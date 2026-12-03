@@ -62,7 +62,7 @@ describe("하루 요약", () => {
       if (i % 90 === 0) db.add("detection", start + i * 1000, i % 180 ? "사람 안 보임" : "사람 보임");
       if (i % 300 === 0) db.add("decision", start + i * 1000, i % 600 ? "대기" : "컵 치우기");
     }
-    // PAM /health reflect_input_bytes(문맥 32768이면 약 4만)에서 기억 JSON을 뺀 값 정도면 3시간치가 다 든다
+    // 반성 입력 상한(문맥 32768이면 약 4만 바이트)에서 기억 JSON을 뺀 값 정도면 3시간치가 다 든다
     const whole = daySummary(db, "2026-11-07", { maxBytes: 30_000 });
     expect(bytes(whole.observation_text) + bytes(whole.action_summary)).toBeLessThanOrEqual(30_000);
     expect(whole.dropped).toEqual({ observation: 0, action: 0 });

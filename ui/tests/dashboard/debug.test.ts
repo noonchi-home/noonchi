@@ -55,8 +55,8 @@ describe("가짜 단계 Agent Trace와 트윈 길", () => {
 
   it("계획 순간마다 그 단계까지의 실행 안내 줄이 Agent Trace에 있고, 지금 이동 단계(1 식탁으로, 3 싱크대로)는 트윈에 길로 그린다", () => {
     expect(frameOf(0).dash.trace).toEqual([]);
-    for (const [n, steps] of [[1, 1], [2, 2], [3, 3], [4, 4]] as const) expect(frameOf(n).dash.trace.map((r) => r.refs.step_id).sort(), `순간 ${n}`).toEqual(Array.from({ length: steps }, (_, i) => `plan:pam-1:${i + 1}`));
-    for (const [n, stepId] of [[1, "plan:pam-1:1"], [3, "plan:pam-1:3"]] as const) {
+    for (const [n, steps] of [[1, 1], [2, 2], [3, 3], [4, 4]] as const) expect(frameOf(n).dash.trace.map((r) => r.refs.step_id).sort(), `순간 ${n}`).toEqual(Array.from({ length: steps }, (_, i) => `plan:fsm-1:${i + 1}`));
+    for (const [n, stepId] of [[1, "plan:fsm-1:1"], [3, "plan:fsm-1:3"]] as const) {
       const leg = frameOf(n).frame.trace.find((m) => m.kind === "leg" && m.state === "pending");
       expect(leg?.legOf?.stepId, `순간 ${n}`).toBe(stepId);
       expect(leg!.path!.length, `순간 ${n}`).toBeGreaterThanOrEqual(2);

@@ -59,7 +59,6 @@ export function recordWrites(db: HistoryDb, o: { now: () => number; keepHeard?: 
     "/device/changes": (b) => device(b.state as never, b.note as never),
     "/bus/dead": (b) => { db.add("bus_gap", o.now(), `처리하지 못한 메시지: ${String(b.topic)}`, { data: b }); },
   };
-  history["/brain/link_changes"] = (b) => recordBrainLog(db, b as unknown as BrainLog);
   history["/brain/thought"] = (b) => {
     const { home, messages } = b as import("../bus/index.js").Body<"/brain/thought">;
     for (const m of messages) storeThought(db, home, m);

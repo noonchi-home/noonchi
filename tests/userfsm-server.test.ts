@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { DecisionRecord } from "../src/contract/events.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 import type { FsmJudgment } from "../src/brain/index.js";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { HOUSEHOLD_KINDS } from "../src/devices/kinds.js";
 import type { HomeCore } from "../src/server/home/core.js";
@@ -88,7 +88,7 @@ describe("사용자 FSM 서버 잇기", () => {
   it("밤은 그날 기록으로 새 판본을 저장하고 판단 노드 FSM을 그 판본으로 바꾼다(타이머 16초)", async () => {
     const { core } = rig();
     onUserFsmJudgment(core, judgment(20, "drinking started", [], "drinking done"));
-    const llm = { complete: async (_m: PamMessage[]) => JSON.stringify({ ...V3, states: V3.states.map((s) => (s.timerSec ? { ...s, timerSec: 10 } : s)) }) };
+    const llm = { complete: async (_m: LlmMessage[]) => JSON.stringify({ ...V3, states: V3.states.map((s) => (s.timerSec ? { ...s, timerSec: 10 } : s)) }) };
     const saved = await userFsmNight(core, llm);
     expect(saved).toMatchObject({ version: 1, day: 1 });
     expect(core.userFsm).toBe(saved.fsm);

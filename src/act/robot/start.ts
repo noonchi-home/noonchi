@@ -36,7 +36,7 @@ export class Starter extends Part {
   private readonly remoteQueue: DecisionRecord[] = [];
   private gen = 0;
   private lastSeq = 0;
-  /** 마지막 말 부탁을 받은 때까지 보낸 PAM 요청 번호(afterSeq). 말 부탁의 대상을 찾는 중이거나 계획을 만드는 중이거나 열려 있는 동안 이 번호 이하 PAM 판단은 쓰지 않는다. */
+  /** 마지막 말 부탁을 받은 때까지 보낸 판단 요청 번호(afterSeq). 말 부탁의 대상을 찾는 중이거나 계획을 만드는 중이거나 열려 있는 동안 이 번호 이하 FSM 판단은 쓰지 않는다. */
   private lastSpeechSeq = 0;
   private speechN = 0;
   private speechWaiting: string | null = null;
@@ -117,13 +117,13 @@ export class Starter extends Part {
     if (core.stopped) return;
     // 판단이 버린 늦은 답(풀린 화살표를 다시 낸 답): 기록만
     if (d.late) return this.note(d, EXEC_TEXT.late);
-    // 말 부탁은 PAM 판단 번호와 섞지 않는다: seq 검사를 건너뛰고 받은 때까지 보낸 PAM 요청 번호만 둔다(순서는 밀리초가 아니라 번호로 본다)
+    // 말 부탁은 FSM 판단 번호와 섞지 않는다: seq 검사를 건너뛰고 받은 때까지 보낸 판단 요청 번호만 둔다(순서는 밀리초가 아니라 번호로 본다)
     if (d.source === "speech") this.lastSpeechSeq = d.afterSeq ?? 0;
     else {
       if (d.seq < this.lastSeq) return this.note(d, EXEC_TEXT.late);
       // 받은 가장 새 판단 번호: 기록만 한 판단(같은 행동 등)보다 먼저 보낸 판단이 늦게 와도 쓰지 않는다
       this.lastSeq = d.seq;
-      // 말 부탁을 받은 때부터(그 대상을 계획 전에 찾는 중이거나 계획을 만드는 중이어도) 그 전에 보낸 요청의 PAM 판단은 쓰지 않는다
+      // 말 부탁을 받은 때부터(그 대상을 계획 전에 찾는 중이거나 계획을 만드는 중이어도) 그 전에 보낸 요청의 FSM 판단은 쓰지 않는다
       const speech = this.speechWaiting !== null || core.planning?.decision.source === "speech" || core.open()?.decision.source === "speech"
         || core.finding?.first.source === "speech" || core.finding?.decision.source === "speech";
       if (speech && d.seq <= this.lastSpeechSeq) return this.note(d, EXEC_TEXT.late);

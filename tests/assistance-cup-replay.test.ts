@@ -281,22 +281,3 @@ it("컵 치우기 실행 중 사용자가 그 컵을 든 것이 확인되면 근
   } finally { await replay.close(); }
 }, 60_000);
 
-// 요구사항 ①(단서가 없으면 돕지 않음): 사용자가 식탁에 있기만 하고(마시지 않음) PAM이 행동 없는 답을 내면 계획·폰 명령이 없다
-it("사용자가 식탁에 있기만 하고 PAM이 행동 없이 답하면 계획 모델을 부르지 않고 폰 명령도 내지 않는다", async () => {
-  const replay = await start();
-  try {
-    await replay.publish("phone", "/phone/link", { ready: true });
-    // 판단 주기는 엔진 프레임이 오는 동안만 돈다(src/brain/decide.ts onFrame): 사진마다 프레임 도착을 함께 낸다
-    for (let i = 0; i < 6; i++) {
-      await photo(replay, "quiet-" + i);
-      await replay.publish("perception", "/perception/frame_seen", { at_ms: replay.clock.now() });
-    }
-    await replay.advance(replay.clock.now() + 2000);
-    const decisions = replay.output("/brain/decision").map(m => m.body.decision);
-    expect(decisions.length).toBeGreaterThan(0);
-    expect(decisions.filter(d => d.action)).toEqual([]);
-    expect(replay.output("/brain/plan")).toEqual([]);
-    expect(replay.phoneCommands().filter(c => c.type === "command")).toEqual([]);
-    expect(replay.output("/act/log").filter(m => m.body.type === "execution" && m.body.state !== "decided")).toEqual([]);
-  } finally { await replay.close(); }
-}, 60_000);

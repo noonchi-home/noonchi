@@ -192,7 +192,7 @@ export interface HouseholdPhoto {
   } | null;
 }
 /** 전체 사진 VLM 답이 온 사진에 윗면 가운데가 들어 있던 트윈 면(눈과 같은 방). seen_ms는 그 사진의 촬영 시각이다.
- *  그 면 위 물건은 objects가 말한다: 마실 것이 없으면 PAM 글에 「그 면 위 마실 것 없음」을 쓴다(src/world/text.ts). */
+ *  그 면 위 물건은 objects가 말한다: 마실 것이 없으면 판단 관찰 텍스트에 「그 면 위 마실 것 없음」을 쓴다(src/world/text.ts). */
 export interface WorldSurfaceSeen { id: string; label: string; room: string | null; center: [number, number]; seen_ms: number }
 export interface WorldView {
   household_photo?: HouseholdPhoto;
@@ -224,7 +224,7 @@ export type WorldChangeKind =
   | "appeared" | "gone" | "out_of_view" | "back_in_view" | "state" | "person_appeared" | "person_gone" | "person_state" | "person_room"
   | "fixture" | "device" | "vlm" | "vlm_missing" | "yolo_missing" | "heard";
 
-/** World State 변화 하나. meaningful이면 PAM 판단 계기가 된다(등장·사라짐, 물건·가전 설비 상태, 사람 방, 가전 사건). */
+/** World State 변화 하나. meaningful이면 FSM 판단 계기가 된다(등장·사라짐, 물건·가전 설비 상태, 사람 방, 가전 사건). */
 export interface WorldChange { kind: WorldChangeKind; at_ms: number; subject: string; text: string; meaningful: boolean; state?: StateKey; /** person_room: 들어간 방 id. */ room?: string }
 
 /** /perception/scene 몸: VLM 답 갈래(집 상태 입력의 주인). 사진은 싣지 않는다.

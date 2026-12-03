@@ -28,7 +28,7 @@ const need = (o: Partial<Parameters<typeof approvalNeed>[0]>) => approvalNeed({ 
 
 describe("승인 규칙: 기본(처음 하는 일 묻기 끔, 2026-11-18 사용자 결정)", () => {
   const plain = (o: Partial<Parameters<typeof approvalNeed>[0]>) => approvalNeed({ key: "task:컵 치우기", risky: false, requested: false, memory: EMPTY, ...o });
-  it("처음 하는 일 묻기는 한 곳의 설정값이고 기본은 끔이다: 처음 하는 PAM 계획도 묻지 않고 바로 한다", () => {
+  it("처음 하는 일 묻기는 한 곳의 설정값이고 기본은 끔이다: 처음 하는 판단 계획도 묻지 않고 바로 한다", () => {
     expect(ASK_FIRST_TIME).toBe(false);
     expect(plain({})).toBeNull();
     expect(plain({ key: "task:세탁물 건조기로 옮기기" })).toBeNull();
@@ -41,7 +41,7 @@ describe("승인 규칙: 기본(처음 하는 일 묻기 끔, 2026-11-18 사용�
 });
 
 describe("승인 규칙: 처음 하는 일 묻기를 켰을 때(askFirst)", () => {
-  it("처음 하는 PAM 계획은 묻는다", () => expect(need({})).toBe("first"));
+  it("처음 하는 판단 계획은 묻는다", () => expect(need({})).toBe("first"));
   it("승인을 받은 계획은 다음부터 바로 한다", () => expect(need({ memory: remember(EMPTY, "task:컵 치우기", "approve", "t") })).toBeNull());
   it("거절은 기억하지 않아 다음에 또 묻는다", () => {
     expect(remember(EMPTY, "task:컵 치우기", "reject", "t")).toEqual(EMPTY);

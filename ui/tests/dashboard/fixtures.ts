@@ -22,7 +22,7 @@ export const HEALTH: HealthView = {
   ok: true, devices: 2, hub: "memory", transport: null, provider: "openai", model: "gpt-5-mini", twin: true, eye: true,
   home: { id: "mokryeon_180b", name: "한양목련 180B" }, phone_urls: [PHONE_URL], brain: true, mode: "test",
   ready: {
-    ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false }, pam: { base_url: "", model: "", key: false, reachable: false },
+    ok: false, inference_mode: "openai", vlm: { base_url: "", model: "", key: false, reachable: false }, llm: { base_url: "", model: "", key: false, reachable: false },
     agent: { provider: "openai", base_url: "", model: "", key: false, reachable: false }, db: false,
   },
 };
@@ -97,7 +97,7 @@ export const REASON = "사람이 자리를 비운 뒤에도 컵이 식탁에 남
 export const LEFT_CUP_STATE = "자리에 없음";
 /** 메시지 상자 줄(src/brain/thought.ts 규칙 줄, 이어 말풍선 말): 컵 치우기 판단의 흐름(허락받은 규칙 → 클로이드가 할 일). */
 export const MESSAGES = [
-  { id: "pam-1@1794214809000:0", text: "컵을 두고 자리를 뜨면 치워도 된다고 하셨어요" },
+  { id: "fsm-1@1794214809000:0", text: "컵을 두고 자리를 뜨면 치워도 된다고 하셨어요" },
   { id: "say#1", text: "식탁 컵을 치울게요." },
 ];
 /** 계획 단계의 메시지 상자(다듬은 생각 두 줄). */
@@ -130,7 +130,7 @@ export const TIMELINE_CLEAR: TimelineData = {
 };
 
 /** 컵 갈래 판단 고정 자료: 행동, 일어난 화살표(출발 상태 from·번호 index·도착 to·사건 on·조건 when, 배운 뒤 기억 src/brain/decision.ts CUP_FSM_MEMORY와 같은 글),
- *  그 뒤 사람 상태(state), seed에 없던 화살표인가(learned), PAM의 생각 한 문장. */
+ *  그 뒤 사람 상태(state), seed에 없던 화살표인가(learned), 판단 LLM의 생각 한 문장. */
 export interface Branch { action: string; state: string; from: string; index: number; to: string; on: string; when?: string; learned?: boolean; reasoning: string }
 export const BRANCHES = {
   clear: { action: CLEAR_CUP, state: "away", from: "drinking", index: 0, to: "*", on: "사용자가 먹거나 마시기를 끝내고 다른 일로 넘어간다.", learned: true, reasoning: REASON },
@@ -146,7 +146,7 @@ export function branchDecision(b: Branch | null, seq: number): ServerMessage {
   return {
     type: "brain",
     event: {
-      type: "decision", at_ms: 1_794_214_804_000 + seq * 5000, id: `pam-${seq}`, seq, text_sent: "관찰", status: "valid",
+      type: "decision", at_ms: 1_794_214_804_000 + seq * 5000, id: `fsm-${seq}`, seq, text_sent: "관찰", status: "valid",
       prediction: { observation: "관찰", reasoning: b?.reasoning ?? "할 일이 없어요.", task_index: b ? BRANCH_TASKS.indexOf(b.action) : -1 },
       action: b?.action ?? null,
       fsm: b ? { state: b.state, from: b.from, next_index: b.index, to: b.to, on: b.on, when: b.when ?? null, action: b.action, learned: b.learned ?? false }

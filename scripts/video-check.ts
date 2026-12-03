@@ -32,11 +32,11 @@
 // t0는 폰 페이지가 서버 시계로 고친 마지막 값을 쓴다. 서버 기록·트윈 줄·누름은 폰 페이지가 남긴 [서버 시각, 영상 시각] 짝(__noonchiVideo.sync)으로
 // 영상 시각에 옮긴다(videoClock): 영상이 멈칫하면 영상 시각이 서버 시계보다 늦게 가 t0 하나로는 폰 명령과 어긋난다. 짝이 없는 옛 기록은 t0를 뺀다.
 // 트윈 컵 줄은 면 이름, 면이 없으면 장면(GET /api/scene)의 방 이름을 쓴다.
-// 끝나면 서버 기록(GET /api/history: 사람·물건 등장·사라짐, PAM 판단, 계획·단계, 실행, 관찰 모드가 고른 것(가까이 보기), 미리 세운 목표(목표 줄)), 폰 명령, 바꾼 단계 영상(영상 줄), 트윈 줄(눈 방이 바뀌거나
+// 끝나면 서버 기록(GET /api/history: 사람·물건 등장·사라짐, FSM 판단, 계획·단계, 실행, 관찰 모드가 고른 것(가까이 보기), 미리 세운 목표(목표 줄)), 폰 명령, 바꾼 단계 영상(영상 줄), 트윈 줄(눈 방이 바뀌거나
 // 마지막 눈 줄에서 0.5m 넘게 옮김, 컵 상태·놓인 곳·면·방이 바뀜)을 영상 시각(at_ms − t0)순 표 하나로 합쳐 찍고 --out에 markdown으로 쓴다.
 // 같은 출처의 같은 글이 이어지면 한 줄로 묶고 번 수를 붙인다. 표 밑에 판정 줄(첫 명령 시각, --expect-after초 전 명령, 첫 명령의 계획이 끝났는지),
 // --step이 있으면 단계 판정 줄(첫 명령 계획의 끝난 단계 수, 누른 단추 수, 마지막 트윈 눈 방·컵 놓인 곳), 이번 판 비용 줄(GET /api/brain: VLM, 가까이 보기 횟수·모델,
-// 관찰 모드 호출과 비용(가격표에 없는 모델이면 비용 모름), PAM·계획 비용 빠짐).
+// 관찰 모드 호출과 비용(가격표에 없는 모델이면 비용 모름), 판단·계획 비용 빠짐).
 // 끝까지 돌지 않았으면(시간 넘김·중단) 판정 줄 위에 적고 끝 코드 1.
 // --step이 있으면 단계 자리 판정(stepPlaces: --step 자리와 실제 명령 대상, 끝에 치운 컵이 싱크대 안)을 시각표 위에 적고, 틀리면 끝 코드 1.
 // 끝에 같은 크롬 새 탭(1280×800)으로 대시보드 <api>/를 열어 8초 뒤 사진을 runtime/videos/<영상>.<시각 또는 fake>.twin.png에 남기고 markdown에 넣는다.
@@ -54,10 +54,10 @@
 // 영상은 소리 없이 「카메라 켜기」 누름에서 튼다. launchChrome은 자동 재생 플래그를 받지 않지만 소리 없는 재생은 크롬 기본값으로 된다.
 // 오늘 기억: 영상을 틀기 전에 GET /api/memory/day/<오늘>의 uses.memory를 본다(memoryGate). 마시는 중에서 떠나는 배운 컵 치우기 화살표가 없으면(seed·옛 모양)
 // 크롬을 띄우지 않고 끝 코드 1과 판정 줄(서버를 끄고 demo-setup learned로 넣으라는 글). 있으면 시각표 머리에 「기억 <v>판 · <source>」 한 줄.
-// --fake: 실제 모델 없이 같은 프로세스에서 스스로 시험한다. 본 서버(HUB=memory, 한양목련, 새 RUNTIME_DIR, 영상·단계 영상은 공용 runtime/videos에서 바로 읽음, BRAIN=1, PAM 1초마다)와
-// 가짜 OpenAI(VLM: 컵 식탁 위, 계획: 컵 치우기 네 단계), 가짜 PAM(컵이 있고 사람이 안 보이면 컵 치우기), 대본 YOLO(첫 프레임부터 30초 사람+컵, 그 뒤 컵만)를 띄운다.
+// --fake: 실제 모델 없이 같은 프로세스에서 스스로 시험한다. 본 서버(HUB=memory, 한양목련, 새 RUNTIME_DIR, 영상·단계 영상은 공용 runtime/videos에서 바로 읽음, BRAIN=1, 판단 1초마다)와
+// 가짜 OpenAI(VLM: 컵 식탁 위, 계획: 컵 치우기 네 단계), 가짜 판단 LLM(컵이 있고 사람이 안 보이면 컵 치우기), 대본 YOLO(첫 프레임부터 30초 사람+컵, 그 뒤 컵만)를 띄운다.
 // 식탁 1.5m 앞 시작 자리와 컵 치우기 승인, 임시 runtime의 배운 뒤 기억(scripts/learned-memory.ts saveLearned, 오늘 판본)을 미리 둔다. 기본 --expect-after는 대본 사람 시간(30초), 기본 --out은 <clip>.fake.timeline.md다.
-// 사람 사라짐, PAM 컵 치우기, 사람 사라짐 뒤 첫 명령, 네 단계 끝, 계획 끝, 영상 끝, 트윈 눈·컵 줄 중 하나라도 없으면 끝 코드 1. ui/dist 빌드가 있어야 한다.
+// 사람 사라짐, FSM 판단 컵 치우기, 사람 사라짐 뒤 첫 명령, 네 단계 끝, 계획 끝, 영상 끝, 트윈 눈·컵 줄 중 하나라도 없으면 끝 코드 1. ui/dist 빌드가 있어야 한다.
 // 스스로 시험은 계획이 닫혀도 첫 영상이 멈출(끝·붙잡기) 때까지 본다(영상 끝 줄을 보려고). 기본 --expect-after는 대본 사람 시간(서버 시계)을 영상 시각으로 옮긴 값이다.
 // 잠금: npm run heavy -- 로 부르면 그 잠금(TWIN3D_HEAVY_PID) 안에서 돌고 크롬 pid를 그 잠금에 더한다. 혼자 부르면 withHeavy로 잡는다.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -109,7 +109,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // 표
 
-export type Kind = "사람" | "로봇" | "안전" | "관리" | "사람 등장" | "사람 사라짐" | "물건 등장" | "물건 사라짐" | "PAM 판단" | "목표" | "계획" | "단계" | "명령" | "영상" | "트윈" | "가까이 보기" | "계획 모드" | "말" | "누름" | "끝";
+export type Kind = "사람" | "로봇" | "안전" | "관리" | "사람 등장" | "사람 사라짐" | "물건 등장" | "물건 사라짐" | "FSM 판단" | "목표" | "계획" | "단계" | "명령" | "영상" | "트윈" | "가까이 보기" | "계획 모드" | "말" | "누름" | "끝";
 /** 표 한 줄. ms는 영상 시각, n은 묶은 줄 수. */
 export interface Row { ms: number; kind: Kind; text: string; n: number }
 /** 폰 페이지가 남긴 명령(window.__noonchiVideo.commands). */
@@ -122,7 +122,7 @@ const DETECTION_KIND: Record<string, Kind> = { person_appeared: "사람 등장",
 const STEP_TEXT: Record<string, string> = { active: "시작", done: "끝남", failed: "실패", skipped: "건너뜀" };
 const PLAN_END = new Set(["done", "cancelled", "failed"]);
 const EXEC_END = new Set(["done", "failed"]);
-// 실행 줄 중 상태 이름뿐인 글은 PAM 판단·계획 줄과 같아 뺀다. 남는 것은 까닭(같은 행동을 진행 중·새 판단으로 바뀜·계획을 만들 수 없음…)이다
+// 실행 줄 중 상태 이름뿐인 글은 FSM 판단·계획 줄과 같아 뺀다. 남는 것은 까닭(같은 행동을 진행 중·새 판단으로 바뀜·계획을 만들 수 없음…)이다
 const EXEC_PLAIN = new Set<string>([EXEC_TEXT.decided, EXEC_TEXT.planned, EXEC_TEXT.running, EXEC_TEXT.verifying, EXEC_TEXT.done, EXEC_TEXT.wait, EXEC_TEXT.decisionFailed]);
 type PlanData = { status?: string; steps?: { id: string; label: string; status: string; kind?: string }[] };
 
@@ -235,7 +235,7 @@ export function timeline(t0: number | ((atMs: number) => number), history: Histo
       const kind = DETECTION_KIND[(h.data as { kind?: string } | null)?.kind ?? ""];
       if (kind) raw.push({ ms, kind, text: h.text, n: 1, from: "detection" });
     } else if (h.kind === "decision") {
-      raw.push({ ms, kind: "PAM 판단", text: h.text, n: 1, from: "decision" });
+      raw.push({ ms, kind: "FSM 판단", text: h.text, n: 1, from: "decision" });
     } else if (h.kind === "look") {
       raw.push({ ms, kind: "가까이 보기", text: h.text, n: 1, from: "look" });
     } else if (h.kind === "goal") {
@@ -525,14 +525,14 @@ export function usedServer(plan: PlanNow, brain: BrainNow): string | null {
   return null;
 }
 
-/** 이번 판 비용 줄: VLM 장 수·비용, 가까이 보기 횟수와 그 VLM 모델(있을 때), 관찰 모드 호출 수·비용(모르면 비용 모름), 엔진 프레임 수. PAM·계획 비용은 세지 않는다. */
+/** 이번 판 비용 줄: VLM 장 수·비용, 가까이 보기 횟수와 그 VLM 모델(있을 때), 관찰 모드 호출 수·비용(모르면 비용 모름), 엔진 프레임 수. 판단·계획 비용은 세지 않는다. */
 export function costLine(brain: BrainNow): string {
   if (!brain?.vlm) return "VLM 비용 모름(/api/brain 없음)";
   const usd = (v: number) => "$" + v.toFixed(4);
   const closer = brain.closer ? ` · 가까이 보기 ${brain.closer.looks ?? 0}번${brain.closer.model ? ` ${brain.closer.model}` : ""}` : "";
   const lookCost = typeof brain.look?.costUsd === "number" ? ` ${usd(brain.look.costUsd)}` : " · 관찰 모드 비용 모름";
   const look = brain.look ? ` · 관찰 모드 ${brain.look.calls ?? 0}번${lookCost}` : "";
-  return `VLM ${brain.vlm.sent ?? 0}장 · ${usd(brain.vlm.costUsd ?? 0)}${closer}${look} · 엔진 프레임 ${brain.frames ?? 0}장 · PAM·계획 비용 빠짐`;
+  return `VLM ${brain.vlm.sent ?? 0}장 · ${usd(brain.vlm.costUsd ?? 0)}${closer}${look} · 엔진 프레임 ${brain.frames ?? 0}장 · 판단·계획 비용 빠짐`;
 }
 
 /** 계획을 마친 완료 문장이 폰 명령 줄에 보인 뒤 더 보는(녹화하는) 시간 ms. */
@@ -680,8 +680,8 @@ const PERSON: Detection = det("person", 0.9, [205, 45, 70, 194], 0);
 interface Fake { api: string; phone: string; runtimeDir: string; logs: string[]; personUntil(): number | null; close(): Promise<void> }
 
 async function startFake(clip: string, steps: string[]): Promise<Fake> {
-  const [{ startFakeOpenAI }, { startFakePamLlm, pamLlmEnv }, { ScriptedDetector }, { CUP_SCRIPTS, plannerRespond }, { startServer }] = await Promise.all([
-    import("./fake-openai.js"), import("../tests/helpers/pam.js"), import("../tests/helpers/detectors.js"), import("../tests/helpers/planner.js"), import("../src/server/start.js"),
+  const [{ startFakeOpenAI }, { startFakeFsmLlm, fsmLlmEnv }, { ScriptedDetector }, { CUP_SCRIPTS, plannerRespond }, { startServer }] = await Promise.all([
+    import("./fake-openai.js"), import("../tests/helpers/fake-llm.js"), import("../tests/helpers/detectors.js"), import("../tests/helpers/planner.js"), import("../src/server/start.js"),
   ]);
   const names = [...new Set([clip, ...steps.map((s) => s.split(":")[2]!)])];
   const missing = names.find((n) => !existsSync(join(ROOT, "runtime", "videos", n)));
@@ -711,21 +711,13 @@ async function startFake(clip: string, steps: string[]): Promise<Fake> {
       respond: plannerRespond(CUP_SCRIPTS),
     });
     closers.push(() => fake.close());
-    // 실제 PAM처럼 사람이 떠난 뒤 컵이 남았을 때 컵 치우기를 고른다(tests/video-mode-e2e.test.ts와 같은 조건). 사람이 보이면 대기
-    const pam = await startFakePamLlm({ predict: (b) => {
-      const text = String(b.observation_text);
-      const i = (b.tasks as string[]).indexOf("컵 치우기");
-      return i >= 0 && /컵 cup_\d/.test(text) && /^\[지속\] 사람 안 보임/m.test(text)
-        ? { observation: "사람이 떠나고 빈 컵이 식탁에 남음", reasoning: "컵을 치운다", task_index: i }
-        : { observation: "사람이 식탁에 있음", reasoning: "기다린다", task_index: -1 };
-    } });
-    closers.push(() => pam.close());
+    const fakeLlm = await startFakeFsmLlm();
+    closers.push(() => fakeLlm.close());
     let first: number | null = null;
     const srv = await startServer({
       env: {
         HUB: "memory", PORT: "0", HOST: "127.0.0.1", HOME_ID: HOME, RUNTIME_DIR: runtimeDir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
-        BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, OPENAI_BASE_URL: `${fake.url}/v1`, OPENAI_API_KEY: "fake-key", ...pamLlmEnv(pam),
-        PAM_PERIOD_MS: "1000", PAM_MIN_GAP_MS: "0",
+        BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, OPENAI_BASE_URL: `${fake.url}/v1`, OPENAI_API_KEY: "fake-key", ...fsmLlmEnv(fakeLlm),
       },
       // 첫 엔진 프레임부터 30초는 사람+컵, 그 뒤 컵만
       brain: { detector: new ScriptedDetector(() => {
@@ -1337,13 +1329,13 @@ async function main(): Promise<number> {
       if (pageErrors.length) console.log(`[video-check] 페이지 오류\n${pageErrors.slice(0, 20).join("\n")}`);
       if (scenarioVerdict) return unfinished.length || !scenarioVerdict.passed ? 1 : 0;
       if (!fakeMode) return unfinished.length || (places && !places.ok) ? 1 : 0;
-      // 스스로 시험: 사람 사라짐 → PAM 컵 치우기 → 사람 사라짐 뒤 첫 명령 → 네 단계 끝 → 계획 끝, 트윈 눈·컵 줄
+      // 스스로 시험: 사람 사라짐 → FSM 판단 컵 치우기 → 사람 사라짐 뒤 첫 명령 → 네 단계 끝 → 계획 끝, 트윈 눈·컵 줄
       const gone = rows.find((r) => r.kind === "사람 사라짐");
       const firstPlan = mainPlan(commands, history);
       const stepsDone = history.filter((h) => h.kind === "plan" && h.subject === firstPlan).at(-1);
       const missing = [
         !gone && "사람 사라짐 줄",
-        !rows.some((r) => r.kind === "PAM 판단" && r.text === "컵 치우기") && "PAM 컵 치우기 판단",
+        !rows.some((r) => r.kind === "FSM 판단" && r.text === "컵 치우기") && "FSM 판단 컵 치우기 판단",
         !(gone && v.firstMs !== null && v.firstMs > gone.ms) && "사람 사라짐 뒤 첫 명령",
         !(((stepsDone?.data as PlanData | null)?.steps ?? []).filter((s) => s.status === "done").length === 4) && "네 단계 끝",
         !v.done && "계획 끝",

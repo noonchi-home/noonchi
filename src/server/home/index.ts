@@ -1,16 +1,16 @@
 // 집 하나의 실행 묶음: twin 데이터 → 허브(신호 출처로 감쌈) → 정책·에이전트 → 배치·기준점 → 관찰 흐름·World State·판단·실행 추적·보기 담당(관찰 모드)·계획 → 앱 → 폰 서버.
-// 승인 기억(runtime/homes/<집>/approvals.json, src/agent/approval.ts)은 집마다 하나이고 정책(가전 명령)과 실행 추적(PAM 계획)이 같이 쓴다.
+// 승인 기억(runtime/homes/<집>/approvals.json, src/agent/approval.ts)은 집마다 하나이고 정책(가전 명령)과 실행 추적(판단 계획)이 같이 쓴다.
 // 집을 바꾸면 이 묶음을 통째로 닫고 새로 만든다(src/server/start.ts). 앱은 직접 듣지 않고, 껍데기 서버가 요청을 넘긴다(shell.ts).
 // 파일 나눔(src/server/home/): index.ts 조립(도메인별 잇기를 차례대로 부름)·앱·닫기 차례, core.ts 안쪽 공유 객체 HomeCore, devices.ts 가전·허브·ThinQ,
 // agent.ts 정책·에이전트·외부 연락·계획 모드·관찰 모드·초점, phone.ts 실제 폰, act.ts 계획·판단·실행 추적·보기 담당, observe.ts World State·관찰 흐름·주기 타이머, say.ts 말풍선 카드.
 
 import { join } from "node:path";
-import { ManualLearning, publicReflection, type DeviceNote, type HistoryDb, type ReflectResult } from "../../brain/index.js";
+import { ManualLearning, publicReflection, type DeviceNote, type HistoryDb } from "../../brain/index.js";
 import type { HistoryWriter } from "../../record/index.js";
 import type { Bus, Clock } from "../../bus/index.js";
 import type { BrainLog, ReadyView } from "../../contract/events.js";
 import type { PlanView } from "../../contract/plan.js";
-import type { DayView, FinishResult } from "../../contract/reflection.js";
+import type { DayView } from "../../contract/reflection.js";
 import type { ControlMode } from "../../contract/setup.js";
 import type { StationMap } from "../../contract/stations.js";
 import type { DeviceHub, DeviceState } from "../../contract/devices.js";
@@ -26,7 +26,7 @@ import { captionOf } from "../../act/index.js";
 import { startAgent, watchFocus } from "./agent.js";
 import { preparePhone, startPhone } from "./phone.js";
 import { drainNodes, startPipeline, startWorld, startNodes, stopNodes } from "./observe.js";
-import { onReflection, sayTimer, startSay } from "./say.js";
+import { sayTimer, startSay } from "./say.js";
 import { setLink, setRelay, startDevices } from "./devices.js";
 import { shotSigner } from "../routes/home-shots.js";
 import { HomeCore } from "./core.js";
@@ -35,7 +35,6 @@ import { listHomes, validateStations, withFootprints } from "../../layout/index.
 import { createApp, type TwinHomeApp } from "../app.js";
 import { HomeTrace } from "./trace.js";
 import { startUserFsmAct, userFsmNight } from "./userfsm.js";
-import { homeBusy, homeDayMoved } from "../finish-day.js";
 import { eyeWalkerOf } from "./walking.js";
 
 export { phoneVideoDir } from "./phone.js";
@@ -51,12 +50,8 @@ export interface HomeHistory {
   device(s: DeviceState, note?: DeviceNote): void;
   brain(l: BrainLog): void;
   plan(p: PlanView): void;
-  /** 그날을 반성한다(POST /api/reflection/run). 이미 반성 중이면 409. */
-  reflect(day: string): Promise<ReflectResult>;
   /** 시스템 날짜 상태(GET /api/day, 접속 때 day 메시지). */
   day(): DayView;
-  /** 하루 마치기(POST /api/day/finish, FINISH_DAY=1일 때만). */
-  finishDay?(day: string): Promise<FinishResult>;
 }
 
 export interface HomeContext {
@@ -124,16 +119,8 @@ export interface HomeRuntime {
   setRelay(link: RelayLink | null): void;
   /** 폰이 지금 재생 중인 녹화 원본과 위치(녹화 읽기 연결이 읽는다, src/devices/relay/recorded.ts). 재생 중이 아니면 null. */
   recordingNow(): { ref: string; offsetMs: number } | null;
-  /** 반성 사건(src/server/start.ts가 넘긴다): 말풍선 카드가 20초 동안 배운 습관을 말한다. */
-  onReflection(event: Extract<BrainLog, { type: "reflection" }>): void;
   /** 관찰 학습이 바뀌었다(src/server/start.ts가 넘긴다): 대시보드와 연결된 폰에 알린다. */
   learningChanged(on: boolean): void;
-  /** 끝나지 않은 일이 있는가(src/server/finish-day.ts busyNow): 하루 마치기를 막는다. */
-  busy(): boolean;
-  /** 하루 마치기 동안 판단·습관 방문을 멈춘다. */
-  hold(on: boolean): void;
-  /** 하루를 넘긴 뒤: 판단 기억·도움 습관을 새로 읽고, 넘기기 전 반성이 배운 것을 말풍선이 말한다. */
-  dayMoved(event: Extract<BrainLog, { type: "reflection" }> | null): void;
   /** 닫지 않고 비운다(닫기와 같은 차례: 발행 줄 → 집 상태 → 거울). 기한(ms) 안에 다 비우면 true. */
   settle(ms: number): Promise<boolean>;
   close(): Promise<void>;
@@ -188,7 +175,6 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
     await core.app?.close().catch(() => {});
     core.trace?.close();
     clearInterval(core.decideTimer);
-    core.decider?.stop();
     core.userFsmNode?.judge.stop();
     core.thoughts?.close();
     core.tracker?.stop();
@@ -244,7 +230,7 @@ function startApp(core: HomeCore): void {
     userFsm: { now: () => ({ ...core.userFsmVersions?.latest(), state: core.userFsmNode?.judge.state ?? null }), night: () => userFsmNight(core) }, signShot:shotSigner(ctx.runtimeDir,ctx.env),
     localizeStatus: () => core.localizer?.status() ?? null,
     phoneSync: () => core.phone?.syncState() ?? null,
-    plan: plans, history: history.db, reflect: history.reflect, day: history.day, finishDay: history.finishDay, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
+    plan: plans, history: history.db, day: history.day, scene: () => core.scene && withFootprints(layout?.editor ? { ...core.scene, objects: layout.editor.objects() } : core.scene, (type) => layout?.catalog.get(type)?.footprint),
     bakedScene: () => core.scene && withFootprints(core.scene, (type) => layout?.catalog.get(type)?.footprint),
     brainLast: () => [...todayReflection(history.db), ...(core.lastDecision ? [core.lastDecision] : [])], thoughtLast: () => core.thoughts?.last() ?? null, seenLast: () => core.lastSeen, say: () => ({ text: core.said }),
     goalLast: () => core.goal,
@@ -283,14 +269,6 @@ function runtime(core: HomeCore): HomeRuntime {
       core.app?.broadcast({ type: "learning", on });
       core.phone?.setLearning(on);
     },
-    onReflection(event) {
-      onReflection(core, event);
-    },
-    busy: () => homeBusy(core),
-    hold(on) { core.finishing = on; },
-    dayMoved(event) {
-      homeDayMoved(core, event, (e) => onReflection(core, e));
-    },
     setLink(next) {
       setLink(core, next);
     },
@@ -316,7 +294,7 @@ function runtime(core: HomeCore): HomeRuntime {
       // 먼저 새 일을 막는다: 판단·계획 진행(판단 타이머·실행 추적·관찰 모드·계획 모드)을 멈추고 정책을 닫아 가전 명령을 막는다.
       // 그다음 외부 연락: 차례를 기다리던 연락은 취소로 기록하고, 보내는 중인 연락은 끝난 뒤 닫는다(기록 DB·말풍선·폰·앱 답 길은 아직 열려 있다)
       const steps: [string, () => unknown][] = [
-        ["새 일 막기", () => { policy.close(); core.progress.close(); core.looks?.close(); core.brainPlans?.close(); core.goalPlans?.close(); clearInterval(core.decideTimer); core.decider?.stop(); core.userFsmNode?.judge.stop(); core.tracker?.stop(); core.looker?.stop(); planner.abort(); }],
+        ["새 일 막기", () => { policy.close(); core.progress.close(); core.looks?.close(); core.brainPlans?.close(); core.goalPlans?.close(); clearInterval(core.decideTimer); core.userFsmNode?.judge.stop(); core.tracker?.stop(); core.looker?.stop(); planner.abort(); }],
         ["외부 연락", () => agent.close()], ["초점", core.unsubFocus], ["관찰 흐름", () => { core.thoughts?.close(); core.unsubWorld(); return core.pipeline?.close(); }],
         // 노드: 새 일을 만드는 쪽(인식) → 집 상태 → 거울·폰·가전 차례(그 뒤 변화가 대시보드로 가지 않는다)
         ["노드", () => stopNodes(core)], ["눈 화면", () => feed?.close()],

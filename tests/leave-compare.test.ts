@@ -108,7 +108,7 @@ describe("촬영 전 TV 확인", () => {
     power("21:00:00", "on", { by: "resident" });
     power("21:10:00", "off", { by: "noonchi", command_id: "tv:3" });
     power("21:20:00", "on");
-    power("21:30:00", "off", { by: "noonchi", command_id: "plan:pam-9" });
+    power("21:30:00", "off", { by: "noonchi", command_id: "plan:fsm-9" });
     power("21:40:00", "off", { by: "resident" }, "lamp_1");
     power("09:00:00", "off", { by: "resident" }, "tv_1", "2026-11-30");
     db.add("device", at("2026-11-29", "21:50:00"), "TV 소리", { subject: "tv_1", data: { attr: "volume", from: 1, to: 2 } });
@@ -116,7 +116,7 @@ describe("촬영 전 TV 확인", () => {
       { at_ms: at("2026-11-29", "21:00:00"), device: "tv_1", power: "on", by: "resident", command_id: null },
       { at_ms: at("2026-11-29", "21:10:00"), device: "tv_1", power: "off", by: "tv_rule", command_id: "tv:3" },
       { at_ms: at("2026-11-29", "21:20:00"), device: "tv_1", power: "on", by: "unknown", command_id: null },
-      { at_ms: at("2026-11-29", "21:30:00"), device: "tv_1", power: "off", by: "plan", command_id: "plan:pam-9" },
+      { at_ms: at("2026-11-29", "21:30:00"), device: "tv_1", power: "off", by: "plan", command_id: "plan:fsm-9" },
     ] });
   });
 });

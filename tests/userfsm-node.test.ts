@@ -14,7 +14,7 @@ import { RelayLink } from "../src/devices/relay/link.js";
 import { RecordedRelay, recordedSignals } from "../src/devices/relay/recorded.js";
 import { loadTwin } from "../src/layout/twin-files.js";
 import { CAMERA_TRIGGERS, STATES } from "../src/brain/keyword/lists.js";
-import type { PamMessage } from "../src/brain/pam/prompt.js";
+import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { ApplianceTriggers, startUserFsmNode, UserFsmJudge } from "../src/brain/userfsm/node.js";
 import { JudgmentFiles, judgmentKey } from "../src/brain/userfsm/recorded.js";
@@ -57,10 +57,10 @@ const FSM: UserFsm = { states: [
 const say = (state: string, trigger: string, evidence?: Record<string, string>) => JSON.stringify({ observation: "-", reasoning: "-", state, trigger, ...(evidence ? { evidence } : {}) });
 /** 정해 둔 답을 차례로 돌려주고 받은 지시문을 남기는 가짜 LLM. */
 const scripted = (answers: string[]) => {
-  const seen: PamMessage[][] = [];
-  return { seen, complete: async (m: PamMessage[]) => { seen.push(m); return answers.shift() ?? say("unknown", "none"); } };
+  const seen: LlmMessage[][] = [];
+  return { seen, complete: async (m: LlmMessage[]) => { seen.push(m); return answers.shift() ?? say("unknown", "none"); } };
 };
-const userText = (m: PamMessage[]) => {
+const userText = (m: LlmMessage[]) => {
   const c = m[1]!.content;
   return typeof c === "string" ? c : c.map((x) => ("text" in x ? x.text : "")).join("");
 };
@@ -257,7 +257,7 @@ describe("가전 Trigger", () => {
 });
 
 describe("녹화 판단 답 다시 쓰기", () => {
-  const messages = (clock: string, line: string): PamMessage[] => [
+  const messages = (clock: string, line: string): LlmMessage[] => [
     { role: "system", content: "pick" },
     { role: "user", content: [{ type: "text", text: `[Current state] idle\n[Observation]\n${clock} start ${line}\n[ongoing] ${line} since ${clock} (0s)` }] },
   ];

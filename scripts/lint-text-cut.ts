@@ -1,5 +1,5 @@
 // 글 자르기 검사(text-cut): src/**·ui/src/**에서 글을 `.slice(0, n)`·`.substring(0, n)`·`.substr(0, n)`으로 앞에서 자르면 실패한다(n이 음수여도).
-// 이모지 같은 대리쌍 가운데가 갈리면 짝 잃은 서로게이트가 남아 PAM 요청 검증·UTF-8 인코딩에서 실패한다(2026-11-16 d71b61d·state.ts 들은 말·phone 말 자르기).
+// 이모지 같은 대리쌍 가운데가 갈리면 짝 잃은 서로게이트가 남아 판단 요청 검증·UTF-8 인코딩에서 실패한다(2026-11-16 d71b61d·state.ts 들은 말·phone 말 자르기).
 // 글 앞 자르기는 src/shared/cut.ts의 headWithin(글, n) 하나로만 한다. 그 파일만 검사하지 않는다.
 // 타입 정보 없이(TypeScript 7에는 JS 컴파일러 API가 없다) 받는 값이 글인지 모양으로 본다: 글 리터럴·템플릿, String(…), 글을 돌려주는 메서드(trim·replace·join…),
 // 글에 붙인 concat·slice, split(…) 결과(글 배열)의 원소와 map·forEach 같은 콜백 인자, 「…TEXT」 글 표 함수, 글로 쓰는 이름(text·reason·label·message…),

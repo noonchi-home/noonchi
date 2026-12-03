@@ -44,7 +44,7 @@ async function start() {
   const planner = plannerRespond({ [CLEAR]: () => [planCalls(cupSteps({ cup: CUP, table: TABLE, sink: "sink_1", basin: false }))] });
   return assistanceReplay({ ...studio, home: HOME, askFirst: false, manualSession: "demo", model: {
     respond: body => body.tools?.some((tool: { name: string }) => tool.name === "wait_for_new_photo") ? { calls: [{ name: "wait_for_new_photo", args: {} }] } : planner(body),
-    // 옛 PAM 판단이 불리면 컵 치우기를 고르는 답(시연 세션에서는 불리지 않아야 한다)
+    // 옛 FSM 판단이 불리면 컵 치우기를 고르는 답(시연 세션에서는 불리지 않아야 한다)
     reply: () => JSON.stringify({ observation: "사람이 컵을 두고 떠남", reasoning: "치운다", task_index: 0 }),
   } });
 }

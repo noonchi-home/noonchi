@@ -17,6 +17,19 @@ import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 const sketch = new DOMParser().parseFromString(
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/right-column-sketch-1203.html"), "utf8"), "text/html");
 const text = (el: Element) => el.textContent!.trim();
+/** monitor-mascot.css에서 그 선택자의 마지막 선언 값. */
+function cssValue(selector: string, property: string) {
+  const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/dashboard/monitor-mascot.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  let value: string | undefined;
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!m[1]!.split(",").some(part => part.trim() === selector)) continue;
+    for (const d of m[2]!.split(";")) {
+      const [name, ...rest] = d.split(":");
+      if (name?.trim() === property) value = rest.join(":").trim();
+    }
+  }
+  return value;
+}
 
 /** 시안 장면의 VLM 답 둘: 앞 답(앉음·컵 놓임)과 지금 답(입에 댐이 새로 보임). */
 const rel = (line: string): SceneRelation => {
@@ -39,13 +52,22 @@ it("장면 그래프 카드: 제목·줄(칩 셋·바뀜 표·장소)·Trigger �
     [...row.querySelectorAll("[data-graph-node], [data-graph-relation], [data-graph-attribute], [data-scene-changed], [data-scene-place]")].map(text)))
     .toEqual([...sketchCard.querySelectorAll(".row")].map(row => [...row.children].map(text)));
   expect([...card.querySelector("[data-scene-trigger]")!.children].map(text)).toEqual([...sketchCard.querySelector(".trigger")!.children].map(text));
+  // 비율: Trigger 띠는 마지막 관계 줄 바로 아래다(빈 줄 자리 없음). 카드는 줄 수만큼이고 남는 높이는 Agent Trace가 받는다(control 12-03)
+  expect(card.querySelectorAll("li").length).toBe(sketchCard.querySelectorAll(".row").length);
+  expect(card.querySelector("ul")!.nextElementSibling!.hasAttribute("data-scene-trigger")).toBe(true);
+  expect([...sketchCard.querySelectorAll(".row")].at(-1)!.nextElementSibling!.classList.contains("trigger")).toBe(true);
+  expect(cssValue(".monitor-scene-graph", "flex")).toBe("0 1 auto");
+  expect(cssValue(".monitor-agent-trace", "flex")).toBe("1 1 0");
 });
 
-it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동 줄도 KIND·NAME·INPUT(칩)·OUTPUT 글이 확정 시안과 같다", () => {
-  // 02·08 기록에 저장된 꼴: 근거의 사람은 번호 없이, 상태 이동 줄은 옛 이름 「FSM 이동」과 입력 그때 상태
-  const row = (id: string, name: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
+it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목표 준비 줄도 KIND·NAME·INPUT(칩)·OUTPUT 글이 확정 시안과 같다", () => {
+  // 08 기록에 저장된 꼴: 근거의 사람은 번호 없이, 상태 이동 줄은 옛 이름 「FSM 이동」과 입력 그때 상태,
+  // 미리 계획은 「목표 준비」 줄(작성 중 → 준비됨), 그 사이 LLM 계획 작성 줄
+  const row = (id: string, name: string, input: string, output: string, kind: TraceRow["kind"] = "AGENT"): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind,
     name, input, output, started_ms: null, ended_ms: null, state: "done" });
-  render(<SessionAgentTrace rows={[row("t", "Trigger 인식", "사람 입에 대고 있다 컵1 시작", "마시기 시작"), row("m", "FSM 이동", "대기", "음수 중")]} />);
+  render(<SessionAgentTrace rows={[row("t", "Trigger 인식", "사람 입에 대고 있다 컵1 시작", "마시기 시작"), row("m", "FSM 이동", "대기", "음수 중"),
+    row("g1", "목표 준비", "컵 1 · 거실·복도 식탁", "미리 계획 작성 중"), row("llm", "실행 계획 작성", "선택 행동 · 집 상태", "응답 받음", "LLM"),
+    row("g2", "목표 준비", "컵 1 · 거실·복도 식탁", "미리 만든 계획 준비됨")]} />);
   const table = screen.getByRole("table", { name: "Agent Trace" });
   const sketchTable = sketch.querySelector(".trace")!;
   expect(within(table).getAllByRole("columnheader").map(text)).toEqual([...sketchTable.querySelectorAll("th")].map(text));
@@ -54,6 +76,35 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동 줄�
     td.querySelector(chips) ? [...td.querySelectorAll(chips)].map(text).join("|") : text(td));
   const shown = within(table).getAllByRole("row").slice(1).map(row => cells(row, "[data-graph-node], [data-graph-relation], [data-graph-change]"));
   const drawn = [...sketchTable.querySelectorAll("tbody tr")].map(row => cells(row, ".chip, .tag"));
-  // 이 판단의 줄은 시안 앞 두 줄(Trigger 인식 → 사용자 FSM 판단)이다
-  expect(shown).toEqual(drawn.slice(0, 2));
+  // 시안 세 줄: Trigger 인식 → 사용자 FSM 판단 → 계획 준비(미리 만든 계획이 준비된 때 한 줄)
+  expect(drawn).toHaveLength(3);
+  expect(shown).toEqual(drawn);
+});
+
+it("Agent Trace 열 너비는 시안 비율로 고정이다: 줄 글이 바뀌어도 열 너비 선언이 같다(control 12-03, 영상에서 칸이 흔들림)", () => {
+  // 시안 640px 표를 Chrome으로 그린 열 너비(px): KIND 69.53 · NAME 142.95 · INPUT 324.97 · OUTPUT 102.55
+  const sketchPx = { KIND: 69.53, NAME: 142.95, INPUT: 324.97, OUTPUT: 102.55 };
+  expect(cssValue(".monitor-trace-table", "table-layout")).toBe("fixed");
+  for (const [name, px] of Object.entries(sketchPx))
+    expect(parseFloat(cssValue(`.monitor-trace-table col[data-trace-col="${name}"]`, "width")!)).toBeCloseTo(px / 640 * 100, 1);
+  const row = (id: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
+    name: "사용자 FSM 판단", input, output, started_ms: null, ended_ms: null, state: "done" });
+  const cols = () => [...screen.getByRole("table", { name: "Agent Trace" }).querySelectorAll("colgroup > col")].map(c => c.getAttribute("data-trace-col") + "|" + c.getAttribute("style"));
+  const view = render(<SessionAgentTrace rows={[row("a", "마시기 시작", "음수 중")]} />);
+  const short = cols();
+  expect(short).toEqual(["KIND|null", "NAME|null", "INPUT|null", "OUTPUT|null"]);
+  view.rerender(<SessionAgentTrace rows={[row("b", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기")]} />);
+  expect(cols()).toEqual(short);
+});
+
+it("Agent Trace 글은 잘리지 않는다: 1920 폭에서 네 기록(02·04·08·09) 글이 칸보다 긴 열만 줄을 바꾸고, 칸을 넘는 글을 숨기거나 줄이지 않는다(control 12-03)", () => {
+  const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
+    { columns: Record<"KIND" | "NAME" | "INPUT" | "OUTPUT", { width: number; over: string[] }> };
+  const cell = { KIND: ".monitor-trace-table td:first-child:not([colspan])", NAME: ".monitor-trace-table td", INPUT: ".monitor-trace-table td", OUTPUT: ".monitor-trace-table td:nth-child(4)" };
+  for (const [name, { over }] of Object.entries(widths.columns) as [keyof typeof cell, { over: string[] }][])
+    if (over.length) expect([name, cssValue(cell[name], "white-space")]).toEqual([name, "normal"]);
+  for (const selector of new Set(Object.values(cell))) {
+    expect(cssValue(selector, "overflow")).toBeUndefined();
+    expect(cssValue(selector, "text-overflow")).toBeUndefined();
+  }
 });

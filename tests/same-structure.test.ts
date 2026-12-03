@@ -13,12 +13,12 @@ let f: FakeServer | undefined;
 afterEach(async () => { await f?.close(); f = undefined; });
 
 describe("같은 구조", () => {
-  it("두 모드의 차이는 VLM·PAM LLM 주소·모델·키·제공자 칸뿐이다", () => {
+  it("두 모드의 차이는 VLM·판단 LLM 주소·모델·키·제공자 칸뿐이다", () => {
     const a = loadEndpoints({ INFERENCE_MODE: "openai" });
     const b = loadEndpoints({ INFERENCE_MODE: "vllm" });
-    expect({ ...a, mode: "", vlm: {}, pam: {} }).toEqual({ ...b, mode: "", vlm: {}, pam: {} });
+    expect({ ...a, mode: "", vlm: {}, llm: {} }).toEqual({ ...b, mode: "", vlm: {}, llm: {} });
     expect(Object.keys(a.vlm)).toEqual(Object.keys(b.vlm));
-    expect(Object.keys(a.pam)).toEqual(Object.keys(b.pam));
+    expect(Object.keys(a.llm)).toEqual(Object.keys(b.llm));
   });
 
   it("INFERENCE_MODE는 src/infer/endpoints.ts만 읽고, src에 가짜 모드 분기가 없다", () => {
@@ -26,11 +26,11 @@ describe("같은 구조", () => {
       const t = readFileSync(p, "utf8");
       if (!p.endsWith(join("infer", "endpoints.ts"))) expect(t, p).not.toMatch(/INFERENCE_MODE|endpoints\.mode|inferenceMode/);
       // 에이전트도 같다: 규칙 기반·가짜 공급자를 두지 않고 늘 실제 공급자(openai·anthropic)를 부른다. 시험은 가짜 서버를 OPENAI_BASE_URL에 붙인다
-      expect(t, p).not.toMatch(/class \w*(Mock|Scripted|Fake|Rule)\w*(Decision|Perceiver|Detector|Vlm|Pam|Provider|Agent|Llm)\b/);
+      expect(t, p).not.toMatch(/class \w*(Mock|Scripted|Fake|Rule)\w*(Decision|Perceiver|Detector|Vlm|Provider|Agent|Llm)\b/);
     }
   });
 
-  it("src에 규칙으로 행동 계획을 만드는 코드가 없다: PAM 행동의 계획은 에이전트 계획 모드(src/agent/planner.ts)만 만든다", () => {
+  it("src에 규칙으로 행동 계획을 만드는 코드가 없다: 판단 행동의 계획은 에이전트 계획 모드(src/agent/planner.ts)만 만든다", () => {
     for (const p of walk(SRC).filter((x) => /\.tsx?$/.test(x))) {
       // 예전 서버의 컵·질문 계획 규칙(cupPlan·askPlan·planFor)은 tests/helpers/cup-plan.ts에 모양으로만 남는다
       expect(readFileSync(p, "utf8"), p).not.toMatch(/(cupPlan|askPlan|planFor)/);

@@ -15,7 +15,7 @@ function rows(list: UserFsmJudgment[]) {
   return trace.snapshot().rows.map((r) => [r.kind, r.name, r.input, r.output]);
 }
 
-it("08: 자리 떠남 → 타이머 시작(5초) → Timeout → 음수 끝 · 컵 치우기", () => {
+it("08: 자리 떠남 → 타이머 시작(5초) → Timeout → 음수 끝(판단 줄 OUTPUT은 새 상태만, 행동은 빠진다)", () => {
   expect(rows([
     judgment({ observed_ms: T(30), trigger: "left seat(chair)", evidence: { subject: "person", relation: "sitting_on", object: "chair", change: "end" },
       happened: [{ t: T(30), kind: "timer_start", trigger: "left seat(chair)" }], state: "drinking ongoing", timer_end_ms: T(35) }),
@@ -26,7 +26,7 @@ it("08: 자리 떠남 → 타이머 시작(5초) → Timeout → 음수 끝 · �
     ["AGENT", "Trigger 인식", "사람1 앉아 있다 의자1 끝", "자리 떠남(의자)"],
     ["AGENT", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 5초"],
     ["AGENT", "Trigger 인식", "타이머", "타이머 끝남"],
-    ["AGENT", "사용자 FSM 판단", "타이머 끝남", "음수 끝 · 컵 치우기"],
+    ["AGENT", "사용자 FSM 판단", "타이머 끝남", "음수 끝"],
   ]);
 });
 
@@ -53,13 +53,20 @@ it("마시기 시작(관계 근거)은 화살표 없이 LLM 상태로 맞춘 이
 });
 
 // 02 렌더: 사용자 FSM이 행동(TV 끄기)을 이동(TV 시청 끝)보다 먼저 냈다. 같은 Trigger의 행동과 이동은 차례와 상관없이 한 줄이다
-it("02: 자리 떠남(소파) → 사용자 FSM 판단 한 줄 「TV 시청 끝 · TV 끄기」(행동이 이동보다 먼저 와도)", () => {
+it("02: 자리 떠남(소파) → 사용자 FSM 판단 한 줄 「TV 시청 끝」(행동이 이동보다 먼저 와도, OUTPUT은 새 상태만)", () => {
   expect(rows([judgment({ observed_ms: T(30), trigger: "left seat(sofa)", evidence: { subject: "person", relation: "sitting_on", object: "sofa", change: "end" },
     happened: [{ t: T(30), kind: "action", trigger: "left seat(sofa)", action: "turn off tv" },
       { t: T(30), kind: "move", trigger: "left seat(sofa)", from: "watching_tv ongoing", to: "watching_tv done" }], state: "watching_tv done" })])).toEqual([
     ["AGENT", "Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"],
-    ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝 · TV 끄기"],
+    ["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 끝"],
   ]);
+});
+
+// 행동만 낸 판단(상태 그대로)의 줄 OUTPUT은 그 상태다: 행동 이름(TV 끄기)은 판단 줄에 쓰지 않는다(control 12-03)
+it("행동만 낸 판단의 사용자 FSM 판단 줄 OUTPUT은 그대로인 상태다", () => {
+  expect(rows([judgment({ observed_ms: T(40), trigger: "left seat(sofa)",
+    happened: [{ t: T(40), kind: "action", trigger: "left seat(sofa)", from: "watching_tv ongoing", action: "turn off tv" }], state: "watching_tv ongoing" })]).slice(1))
+    .toEqual([["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"]]);
 });
 
 // 02 2배 렌더: 근거 대상 낱말 sofa(자세 관계 sitting_on.sofa)가 영어로 나왔다. 장면 그래프 카드 표처럼 가구 이름표(couch → 소파)로 낸다

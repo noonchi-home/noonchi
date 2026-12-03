@@ -85,7 +85,7 @@ export interface StoredPhoto { id: string; atMs: number; path: string; origin: "
 
 /** 기억 판본 하나. appliesDay는 쓰기 시작하는 날(seed는 null). */
 export type MemorySource = "seed" | "reflection" | "synthetic";
-/** 기억 종류: 실행 기억(list·fsm, 판단이 PAM에 보내는 것)과 후보 판본(fsm_candidates, 반성이 낸 후보 FSM. 다음 밤 반성 입력으로만 읽는다). */
+/** 기억 종류: 실행 기억(list·fsm, 판단이 판단에 보내는 것)과 후보 판본(fsm_candidates, 반성이 낸 후보 FSM. 다음 밤 반성 입력으로만 읽는다). */
 export type MemoryKind = "list" | "fsm" | "fsm_candidates";
 /** 실행 기억 판본 하나. day: 그 판본을 만든 반성의 날(seed는 null). */
 export interface MemoryVersion { version: number; kind: "list" | "fsm"; memory: unknown; appliesDay: string | null; source: MemorySource; day: string | null }

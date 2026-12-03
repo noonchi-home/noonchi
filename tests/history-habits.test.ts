@@ -1,7 +1,7 @@
 // 반성 뒤 검사(src/brain/history/habits.ts): 배운 화살표 줄(learnedEdges), 배우지 않는 행동 후보 빼기(settingsGuard), 후보 FSM 코드 검사(validateCandidateFsm).
 import { describe, expect, it } from "vitest";
 import { CUP_FSM_MEMORY, validateCandidateFsm } from "../src/brain/decision.js";
-import { candidateFsmOf } from "../src/brain/pam/adopt.js";
+import { candidateFsmOf } from "../src/brain/history/adopt.js";
 import { keepAll, learnedEdges, settingsGuard } from "../src/brain/history/habits.js";
 
 describe("반성 뒤 검사(후보 FSM)", () => {

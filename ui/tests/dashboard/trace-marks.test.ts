@@ -16,7 +16,7 @@ const STEPS: PlanStep[] = [
 ];
 const PATH: XZ[] = [[0, 0], [4, 0], [4, 3], [8, 3]];
 const PLAN: PlanView = {
-  id: "plan:pam-1", revision: 1, source: "brain", goal: "컵 치우기", judgment: "", dryRun: false, robot: { position: [0, 0], room: "living" },
+  id: "plan:fsm-1", revision: 1, source: "brain", goal: "컵 치우기", judgment: "", dryRun: false, robot: { position: [0, 0], room: "living" },
   path: PATH, legs: [{ stepId: "s1", end: 1 }, { stepId: "s3", end: 3 }], steps: STEPS, status: "running", updatedAt: "t",
 };
 const ANCHORS: Record<string, Vec3> = { table: [4.5, 0.75, 0.2], sink: [8.5, 0.9, 3.1], tv_1: [2, 1.1, 6] };
@@ -83,11 +83,10 @@ describe("트레이스 줄 → 트윈 표시(traceMarks)", () => {
     expect(marks(t.rows(), world([held]))).toEqual([expect.objectContaining({ kind: "spot", at: ANCHORS.sink, text: "배치 안내 · 시연자 수행 대기" })]);
   });
 
-  it("VLM 장면 해석·PAM 판단·행동 선택·사용자 상태 변화 줄만 있으면 표시가 없다", () => {
+  it("VLM 장면 해석·행동 선택·사용자 상태 변화 줄만 있으면 표시가 없다", () => {
     const t = journal();
     t.finish(t.start("vlm"), "scene_objects");
-    t.finish(t.start("pam", { decision_id: "pam-1" }), "model_answer");
-    t.event("action", { decision_id: "pam-1" }, "select_cup");
+    t.event("action", { decision_id: "fsm-1" }, "select_cup");
     t.event("person_changed", {}, "person_not_seen");
     expect(marks(t.rows())).toEqual([]);
   });

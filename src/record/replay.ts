@@ -26,7 +26,7 @@ export async function settle(bus: MemoryBus, nodes: readonly BusNode[], maxRound
 }
 
 export async function replay(o: { bag: Bag; from: number; to: number; launch: (bus: MemoryBus, clock: VirtualClock) => Promise<BusNode[]>; topics?: readonly TopicName[];
-  /** At the model boundary, resolve a recorded PAM reply against goals created during this replay. */
+  /** At the model boundary, resolve a recorded judgment reply against goals created during this replay. */
   resolveDecision?: (d:import("../contract/events.js").DecisionRecord)=>import("../contract/events.js").DecisionRecord;
   /** 녹화한 World State에 재생 중 바뀐 것(허브가 바꾼 가전 상태 등)을 넣는다: 실제 집 상태 노드는 /device/changes를 받아 기기 상태를 바꾼다. */
   resolveWorld?: (view:import("../contract/world.js").WorldView, rev:number)=>import("../contract/world.js").WorldView | import("../contract/world.js").WorldStateMsg

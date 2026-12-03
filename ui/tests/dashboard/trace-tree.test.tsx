@@ -8,8 +8,8 @@ const watch = "boot:home#1:activity-12";
 const other = "boot:home#1:activity-16";
 const nextCup = "boot:home#1:activity-20";
 const id = (n: number) => `boot:home#1:${n}`;
-const attempt = { boot: "boot", homeEpoch: "home#1", attemptId: "pam-3", gen: 0 };
-const plan: TraceRefs = { attempt, plan_id: "plan:pam-3", goal_id: "goal-1" };
+const attempt = { boot: "boot", homeEpoch: "home#1", attemptId: "fsm-3", gen: 0 };
+const plan: TraceRefs = { attempt, plan_id: "plan:fsm-3", goal_id: "goal-1" };
 
 function trace(n: number, patch: Partial<TraceRow> & Pick<TraceRow, "kind" | "name">): TraceRow {
   return {
@@ -39,11 +39,11 @@ const firstPhoto = trace(35, {
 const secondPhoto: TraceRow = { ...firstPhoto, id: id(36), started_ms: 490, ended_ms: 510 };
 const pick = trace(38, {
   kind: "EXECUTION", name: "집기 안내", output: "시연자 수행 대기", cause_id: goal.id,
-  refs: { ...plan, step_id: "plan:pam-3:3" }, state: "pending", started_ms: 550,
+  refs: { ...plan, step_id: "plan:fsm-3:3" }, state: "pending", started_ms: 550,
 });
 const place = trace(45, {
   kind: "EXECUTION", name: "배치 안내", input: "컵 1 · 싱크대", output: "배치 확인", cause_id: goal.id,
-  refs: { ...plan, step_id: "plan:pam-3:5" }, rev: 2, started_ms: 850, ended_ms: 990,
+  refs: { ...plan, step_id: "plan:fsm-3:5" }, rev: 2, started_ms: 850, ended_ms: 990,
 });
 const finished = trace(51, {
   kind: "EXECUTION", name: "활동 종료", input: "컵 치우기 · 컵 1 · 싱크대", output: "활동 완료",
@@ -221,12 +221,12 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const at = (k: number) => `boot:home#1:activity-${k}`;
     const judge = (n: number, k: number, state: TraceRow["state"] = "done") => trace(n, {
       activity_id: at(k), kind: "LLM", name: "FSM 판단", input: "집 상태 · 습관", output: state === "done" ? "먹거나 마시는 중" : "결과 대기 중",
-      refs: { decision_id: `pam-${k}` }, state, started_ms: n, ended_ms: state === "done" ? n + 1 : null,
+      refs: { decision_id: `fsm-${k}` }, state, started_ms: n, ended_ms: state === "done" ? n + 1 : null,
     });
     const wait = (n: number, k: number) => trace(n, {
-      activity_id: at(k), kind: "AGENT", name: "대기 판단", input: "집 상태 · 행동 목록", output: "지켜보기", refs: { decision_id: `pam-${k}` },
+      activity_id: at(k), kind: "AGENT", name: "대기 판단", input: "집 상태 · 행동 목록", output: "지켜보기", refs: { decision_id: `fsm-${k}` },
     });
-    const choice = trace(8, { activity_id: at(4), kind: "AGENT", name: "행동 선택", input: "컵을 두고 자리를 뜨면", output: "컵 치우기 · 배운 전이", refs: { decision_id: "pam-4" } });
+    const choice = trace(8, { activity_id: at(4), kind: "AGENT", name: "행동 선택", input: "컵을 두고 자리를 뜨면", output: "컵 치우기 · 배운 전이", refs: { decision_id: "fsm-4" } });
     render(<TraceTable rows={[judge(1, 1), wait(2, 1), judge(3, 2), wait(4, 2), judge(5, 3), wait(6, 3), judge(7, 4), choice, judge(9, 5), wait(10, 5), judge(11, 6, "pending")]} />);
     expect(order()).toEqual([at(1), at(4), at(5)]);
     // 배운 화살표 표시는 행동 선택 줄에만 두고 활동 제목은 일 이름이다

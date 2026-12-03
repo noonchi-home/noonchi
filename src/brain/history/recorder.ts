@@ -1,5 +1,5 @@
-// 기록기: 가전 변화(낱말 표 사건 글, 거실 에어컨 켜짐, 카메라로 본 값이면 「· 카메라로 봄」), 관찰(VLM 답·VLM 분석 없음, YOLO 분석 없음), World State 변화, PAM에 보낸 관찰 텍스트, 판단, 계획, 실행, 운영 모드,
-// PAM 연결 끊김·연결됨, 주기 판단 멈춤·다시 시작, 관찰 모드가 고른 것(look)을 한 시간축에 적는다. 사진은 적지 않는다. 반성은 runReflection이 적는다.
+// 기록기: 가전 변화(낱말 표 사건 글, 거실 에어컨 켜짐, 카메라로 본 값이면 「· 카메라로 봄」), 관찰(VLM 답·VLM 분석 없음, YOLO 분석 없음), World State 변화, 판단에 보낸 관찰 텍스트, 판단, 계획, 실행, 운영 모드,
+// 판단 LLM 연결 끊김·연결됨, 주기 판단 멈춤·다시 시작, 관찰 모드가 고른 것(look)을 한 시간축에 적는다. 사진은 적지 않는다. 반성은 runReflection이 적는다.
 // YOLO 결과는 등장·사라짐(detection)으로 남는다. 프레임마다 YOLO 분석 없음이면 yolo, VLM 답이나 VLM 분석 없음이면 vlm 줄이 남는다.
 import type { BrainLog, FeedbackLog } from "../../contract/events.js";
 import type { PlanView } from "../../contract/plan.js";
@@ -84,9 +84,6 @@ export function recordBrainLog(db: HistoryDb, l: BrainLog): void {
       return;
     case "execution":
       db.add("execution", l.at_ms, l.text, { subject: l.plan_id, data: { state: l.state, ...(l.reason ? { reason: l.reason } : {}) } });
-      return;
-    case "link":
-      db.add("link", l.at_ms, l.text, { subject: l.target, data: { up: l.up } });
       return;
     case "trigger":
       db.add("trigger", l.at_ms, l.text, { data: { paused: l.paused } });

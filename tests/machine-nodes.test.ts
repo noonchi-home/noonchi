@@ -73,7 +73,7 @@ it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 �
 });
 
 
-it("판단 메시지는 집별 기록에 한 번 남기고 연결 변화는 빠짐없이 기록한다", async () => {
+it("판단 메시지는 집별 기록에 한 번 남긴다", async () => {
   const epoch = { boot: "b", home: "h#1" };
   const db = HistoryDb.open(":memory:"), bus = new MemoryBus();
   const rec = await startRecorder({ bus, epoch, db });
@@ -81,14 +81,8 @@ it("판단 메시지는 집별 기록에 한 번 남기고 연결 변화는 빠�
   try {
     await brain.prepare(); brain.start(); rec.start();
     await brain.publish("/brain/thought", { type: "thought", home: "h", messages: [{ id: "m", decision: "d", at_ms: 1, text: "컵을 치울게요." }] });
-    for (const up of [false, true]) {
-      const event = { type: "link" as const, target: "pam" as const, up, text: up ? "연결됨" : "끊김", at_ms: up ? 3 : 2 };
-      await brain.publish("/brain/link", event);
-      await brain.publish("/brain/link_changes", event);
-    }
     await settle(bus, [brain, rec]);
     expect(db.list({ kinds: ["thought"] }).map((r) => r.data)).toEqual([{ home: "h", id: "m" }]);
-    expect(db.list({ kinds: ["link"] }).map((r) => r.text)).toEqual(["끊김", "연결됨"]);
   } finally { await brain.stop(); await rec.stop(); await bus.close(); db.close(); }
 });
 

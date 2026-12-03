@@ -103,11 +103,11 @@ export function syncPhoneClaims(core: HomeCore): void {
   core.phoneClaims = next;
 }
 
-/** 실제 폰이 들은 말 가운데 지금 명령의 답이 아닌 말: 관찰 텍스트 한 줄로 판단 호출에 넘긴다(눈치 모드에서도).
+/** 실제 폰이 들은 말 가운데 지금 명령의 답이 아닌 말: 집 상태 노드가 heard 변화로 넣는다(사용자 FSM 말 트리거). 관찰 흐름이 있고 수동 세션이 아닐 때만 보낸다.
  *  그 말 자체는 기록하지 않는다: 기록·대시보드에는 내용 없는 표시(HEARD_MARK)만 남긴다. KEEP_HEARD_TEXT=1이면 그대로 남긴다(기본 꺼짐) */
 function heardSpeech(core: HomeCore, text: string): void {
-  if (!core.out.phone || !core.decider) return;
-  // 집 상태 노드가 heard 변화로 넣고, 거울이 판단에 넘기고 기록에는 표시만 남긴다(src/server/home/observe.ts routeWorldChanges). 차례대로, 실패하면 같은 봉투로 다시
+  if (!core.out.phone || !core.world || core.manual) return;
+  // 집 상태 노드가 heard 변화로 넣고, 기록에는 표시만 남긴다(src/server/home/observe.ts routeWorldChanges). 차례대로, 실패하면 같은 봉투로 다시
   core.out.phone.push("/phone/heard", { text, observed_ms: core.nowMs() });
 }
 

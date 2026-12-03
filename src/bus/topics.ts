@@ -261,13 +261,12 @@ const pendingGoal = z.strictObject({
   status: z.enum(["armed", "checking", "fired", "used", "dropped"]), prep: z.enum(["waiting", "planning", "ready", "failed"]),
   meal: z.strictObject({zone:z.string(), surface:z.string(), activity:z.string()}).optional(),
   checking_ms: at.optional(), check_until_ms: at.optional(), departure_rev: at.optional(), confirmed_ms: at.optional(),
-  reason: z.enum(["took", "back", "moved", "replaced", "dock", "expired", "pam", "stale", "stop", "learning", "resumed"]).nullable(),
+  reason: z.enum(["took", "back", "moved", "replaced", "dock", "expired", "fsm", "stale", "stop", "learning", "resumed"]).nullable(),
   text: z.string().nullable(), armed_ms: at, ready_ms: at.nullable(), gone_ms: at.nullable(), fired_ms: at.nullable(), plan: planView.nullable(),
   error: z.string().min(1).optional(),
   use: z.string().min(1).optional(),
   next_state: z.string().min(1).optional(),
 });
-const pamLink = z.strictObject({ type: z.literal("link"), target: z.literal("pam"), up: z.boolean(), at_ms: at, text: z.string() });
 const thoughtMessage = z.strictObject({ id, decision: id, at_ms: at, text: z.string() });
 const brainGoal = z.strictObject({ goal: pendingGoal });
 const personState = z.strictObject({ type: z.literal("person"), state: id, name: id, source: z.enum(["decision", "world"]), decision_id: id.nullable(), since_ms: at });
@@ -424,8 +423,6 @@ export const TOPICS = {
   "/brain/goal": { qos: { kind: "state" }, body: brainGoal, key: one, order: "stamp", from: ["goal"] },
   "/brain/goal_changes": { qos: { kind: "reliable" }, body: brainGoal, key: goalKey, order: null, from: ["goal"] },
   "/brain/thought": { qos: { kind: "reliable" }, body: z.strictObject({ home: id, type: z.literal("thought"), messages: z.array(thoughtMessage) }), key: one, order: "stamp", from: ["brain"] },
-  "/brain/link_changes": { qos: { kind: "reliable" }, body: pamLink, key: one, order: "stamp", from: ["brain"] },
-  "/brain/link": { qos: { kind: "state" }, body: pamLink, key: one, order: "stamp", from: ["brain"] },
   "/brain/cancel": { qos: { kind: "reliable" }, body: z.strictObject({ req: id, decision_id: id }), key: by("req"), order: null, from: ["act", "goal"] },
   "/act/plan": { qos: { kind: "state" }, body: z.strictObject({ plan: wirePlan.nullable() }), key: one, order: "stamp", from: ["act"] },
   "/act/status": { qos: { kind: "state" }, body: actStatus, key: one, order: "stamp", from: ["act"] },

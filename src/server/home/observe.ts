@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { HelpRoutine } from "../../brain/index.js";
 import { GoalTriggers, startGoalNode, publishTvHabit, watchEndPlace, type GoalNode } from "../../goal/index.js";
 import { managerRoutes } from "../../manage/index.js";
-import { BrainPlans, PamLlm, PICK_LISTS, pamSettings, planningRoutes, startUserFsmNode } from "../../brain/index.js";
+import { BrainPlans, FsmLlm, PICK_LISTS, fsmLlmSettings, planningRoutes, startUserFsmNode } from "../../brain/index.js";
 import { BusNode, Outbox } from "../../bus/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
@@ -84,7 +84,7 @@ const PER_FRAME = new Set(["vlm_missing", "yolo_missing"]);
 
 /** 거울이 받은 집 상태 변화를 통로 전 관찰 흐름과 같은 차례로 넘긴다: world_change 기록(프레임마다 분석 없음 빼고) → 실행 추적 → 시간 줄 사람 줄(사람 변화일 때) → 판단.
  *  들은 말(heard)은 판단에만 넘기고 실행 추적에는 넘기지 않으며, 기록·대시보드에는 표시(HEARD_MARK, KEEP_HEARD_TEXT면 말 그대로)만 남긴다. */
-export function routeWorldChanges(core: Pick<HomeCore, "nowMs" | "keepHeard" | "tracker" | "decider"> & Partial<Pick<HomeCore, "person" | "view" | "userFsmAct">>, emit: (event: BrainLog) => void, changes: WorldChange[]): void {
+export function routeWorldChanges(core: Pick<HomeCore, "nowMs" | "keepHeard" | "tracker"> & Partial<Pick<HomeCore, "person" | "view" | "userFsmAct">>, emit: (event: BrainLog) => void, changes: WorldChange[]): void {
   const seen = changes.filter((c) => c.kind !== "heard");
   for (const c of seen) if (!PER_FRAME.has(c.kind)) emit({ type: "world_change", at_ms: core.nowMs(), kind: c.kind, text: c.text });
   for (const c of changes) if (c.kind === "heard") emit({ type: "world_change", at_ms: core.nowMs(), kind: "heard", text: core.keepHeard ? c.text : HEARD_MARK });
@@ -92,7 +92,6 @@ export function routeWorldChanges(core: Pick<HomeCore, "nowMs" | "keepHeard" | "
   if (seen.length) core.userFsmAct?.onWorld();
   const world = seen.some((c) => c.kind.startsWith("person")) ? core.view?.() : null;
   if (world) core.person?.onWorld(world, core.nowMs());
-  core.decider?.onChanges(changes);
 }
 
 /** 거울이 첫 상태를 받기를 기다리는 시간(ms). 넘으면 집을 띄우지 않는다. */
@@ -140,23 +139,19 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       planningRoutes(node, core.makePlan, clock);
       // 사용자 FSM 판단 → 그날 기록 · 행동 실행(src/server/home/userfsm.ts)
       node.on("/userfsm/happened", (j) => { if (!core.closed) onUserFsmJudgment(core, j); });
-      node.on("/brain/nudge", ({ rev }, ctx) => afterRev(rev, ctx, () => { if (!core.closed) core.decider?.nudge(); }));
       node.on("/act/status", (s) => { core.brainStatus = s; });
-      node.on("/perception/frame_seen", () => core.decider?.onFrame());
       if (core.manual) node.every(1000, () => { if (!core.closed) core.manual?.tick(core.nowMs(), core.phone?.videoRun()); });
-      node.every(250, () => { if (!core.closed && core.pipeline && core.brainMirror?.view()) core.decider?.tick(); });
     },
     onChanges: (changes, view, rev) => {
       core.trace?.changes(changes, rev);
       if (changes.some((c) => c.kind.startsWith("person"))) core.person?.onWorld(view, core.nowMs());
-      core.decider?.onChanges(changes);
     },
     onView: () => brainReady(),
   });
   // 사용자 FSM 판단 노드: 새 집 사진마다 판단 글 → Trigger Perception → 사용자 FSM. 녹화 재생이면 판단 답을 녹화 자리마다 저장해 다시 쓴다
   const judgments = ctx.env.NOONCHI_VIDEO_EXECUTION === "1" ? ctx.brain?.recordingJudgments : undefined;
   core.userFsmNode = await startUserFsmNode({
-    bus, epoch, clock, log, llm: new PamLlm(pamSettings(ctx.env)), lists: PICK_LISTS, fsm: () => core.userFsm,
+    bus, epoch, clock, log, llm: new FsmLlm(fsmLlmSettings(ctx.env)), lists: PICK_LISTS, fsm: () => core.userFsm,
     offsetMinutes: ctx.history.db.offsetMinutes, lang: "en", judged: (b) => core.trace?.userFsm(b),
     ...(judgments ? { recording: { store: judgments, at: (ms: number) => core.phone?.recordingAt(ms) ?? null } } : {}),
   });
@@ -177,7 +172,6 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const goal = await startGoalNode({
     bus, epoch, clock, log, triggers, portals: core.floorPlan.portals, routines, offsetMinutes: ctx.history.db.offsetMinutes,
     dayOf: (ms) => ctx.history.db.dayOf(ms),
-    hold: () => core.finishing,
     map: () => core.scene?.stations ?? null,
     viewers: () => core.twin.devices.filter((d) => d.kind === HOUSEHOLD_KINDS.viewerPower).map((d) => d.id),
     checking: () => core.checkingVisit,
@@ -245,7 +239,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
         }
       });
     },
-    onChanges: (changes) => routeWorldChanges({ tracker: core.tracker, decider: null, keepHeard: core.keepHeard, nowMs: () => core.nowMs(), userFsmAct: core.userFsmAct }, emit, changes),
+    onChanges: (changes) => routeWorldChanges({ tracker: core.tracker, keepHeard: core.keepHeard, nowMs: () => core.nowMs(), userFsmAct: core.userFsmAct }, emit, changes),
     onPhoto: () => {
       const world = core.mirror?.view();
       if (world) { core.beer?.see(world); core.cup?.see(world); }
@@ -268,7 +262,6 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   });
   phoneOwnerRoutes(phone);
   phone.on("/brain/thought", ({ type, messages }) => core.app?.broadcast({ type, messages }));
-  phone.on("/brain/link_changes", (event) => core.app?.broadcast({ type: "brain", event }));
   phone.on("/act/progress_result", (r) => core.progress.receive(r));
   phone.every(250, () => syncPhoneClaims(core));
   // 미니맵 물체 모양(가장 새 것)은 대시보드로만 보낸다(초당 10번이라 기록 DB·실행 기록에 넣지 않는다)
