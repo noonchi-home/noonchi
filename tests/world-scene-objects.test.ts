@@ -85,6 +85,32 @@ describe("장면 VLM 물건: VLM 무조건 우선", () => {
     expect(photo(4000,[{subject:"person",relation:"not_visible",object:"none",place:"unknown"}])).toBeUndefined();
   });
 
+  // 실제 07: 물병을 따르는 손을 컵(cup_2)으로 본 뒤 머그를 들자 든 물건이 cup_2로 이어져 식탁에 묶인 cup_1이 22.8초에 사라짐이 됐다.
+  // 28.5초부터 VLM이 다시 놓은 머그(cup_2)를 식탁 위로 답했는데 묶음이 사라진 cup_1에 남아 cup_2가 식탁을 얻지 못했고, 컵 치우기 대상이 없었다
+  it("식탁에 묶인 컵이 사라짐이 되면 묶음을 풀고, 그 뒤 식탁 위로 답한 다른 컵이 식탁 자리를 얻는다(묶인 컵이 살아 있으면 지금처럼 지킨다)", () => {
+    const table={id:"registered-dining-table",label:"식탁",kind:"table" as const,dining:true as const,center:[8,4] as [number,number],top:.75,radius:1};
+    const world=new WorldState({evidenceStepMs:1000,surfaces:()=>[table],floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
+    const photo=(at:number,cups:[string,"on_table"|"in_hand"][],relation:string|null)=>{
+      const scene:SceneObservation={objects:cups.map(([id])=>({id,cls:"cup",box:frac(CUP),det:null})),
+        observations:cups.map(([object_id,state])=>({object_id,state})),household:{seats:"unknown",dining_food:"unknown",people:[],cup_on_dining_table:relation}};
+      world.applyScene("e"+at,at,scene,new Map(),undefined,at,at,undefined,"source");
+      return Object.fromEntries(world.view(at).objects.map((o)=>[o.id,[o.status,o.surface]]));
+    };
+    photo(1000,[["v1","on_table"]],"v1");
+    photo(2000,[["v1","on_table"],["v2","in_hand"]],"v1");
+    photo(3000,[["v1","on_table"],["v2","in_hand"]],"v1");
+    // 머그를 들어 마심: 답의 든 컵은 cup_2로 이어지고 cup_1은 답에 없다(묶인 cup_1이 살아 있는 동안은 식탁을 지킨다)
+    expect(photo(4000,[["v1","in_hand"]],null)).toMatchObject({cup_1:["present",table.id]});
+    for (let t=5000;t<=8000;t+=1000) photo(t,[["v1","in_hand"]],null);
+    const gone=photo(9000,[["v1","in_hand"]],null);
+    expect(gone.cup_1?.[0]).toBe("gone");
+    expect(gone.cup_2).toEqual(["present",null]);
+    // 다시 놓은 머그를 식탁 위로 답한다: 식탁 위가 확정되고 같은 식탁을 이어 말한 사진에서 면을 얻는다
+    photo(10_000,[["v1","on_table"]],"v1");
+    photo(11_000,[["v1","on_table"]],"v1");
+    expect(photo(12_000,[["v1","on_table"]],"v1")).toMatchObject({cup_2:["present",table.id]});
+  });
+
   it("YOLO가 놓쳐도 장면 VLM이 그 자리 컵을 답하는 동안은 사라지지 않고, VLM이 그 컵을 빼고 답하면 사라진다", () => {
     const run = (vlm: boolean) => {
       const w = ws();
