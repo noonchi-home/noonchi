@@ -153,4 +153,29 @@ describe("밤에 FSM 만들기", () => {
       { t: s(114), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done" },
     ]);
   });
+
+  it("여러 활동: 낮 기록은 활동마다 상태를 「, 」로 잇고, 로봇 기록은 바꾼 활동을 줄 앞에 적는다. 지시문은 done 뜻·여러 활동·규칙 10을 준다", () => {
+    const day = [
+      { t: s(0), trigger: "none", states: ["drinking ongoing", "watching_tv ongoing"] },
+      { t: s(2), trigger: "none", states: ["drinking ongoing", "watching_tv ongoing"] },
+      { t: s(4), trigger: "tv off", state: "drinking ongoing" },
+    ];
+    expect(dayLines(day)).toEqual([
+      "21:00:00 | 상태 drinking ongoing, watching_tv ongoing | 트리거 none",
+      "21:00:04 | 상태 drinking ongoing | 트리거 tv off",
+    ]);
+    expect(dayLines(day, 540, "en")[0]).toBe("21:00:00 | state drinking ongoing, watching_tv ongoing | trigger none");
+    const moved = [{ t: s(0), kind: "move" as const, trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" }];
+    expect(happenedLines(moved)).toEqual(["21:00:00 | [watching_tv] drinking ongoing → watching_tv ongoing (tv on)"]);
+    expect(happenedLines(moved, 540, "en")).toEqual(["21:00:00 | [watching_tv] drinking ongoing → watching_tv ongoing (tv on)"]);
+    const ko = texts(nightMessages(firstDay()));
+    expect(ko).toContain("10. 「<활동> done」으로 가는 화살표는 같은 활동의 상태에서만 나간다");
+    expect(ko).toContain("- 여러 활동이 함께 켜져 있을 수 있다(예: TV를 보며 마심).");
+    expect(ko).toContain("- 「<활동> done」은 그 활동이 남긴 것이 정리됨이다(컵을 치움·버림, TV 끔, 그릇 치움).");
+    expect(ko.indexOf("# 기억의 모양")).toBeLessThan(ko.indexOf("- 여러 활동이 함께 켜져 있을 수 있다"));
+    const en = texts(nightMessages(firstDay(), 540, "en"));
+    expect(en).toContain("10. An arrow to \"<activity> done\" leaves only from a state of the same activity");
+    expect(en).toContain("- Several activities can be on at once (e.g. drinking while watching TV).");
+    expect(en).toContain("- \"<activity> done\" means what the activity left behind has been cleared away");
+  });
 });
