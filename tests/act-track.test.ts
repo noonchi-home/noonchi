@@ -19,6 +19,7 @@ import { ApprovalStore, type ApprovalAnswer } from "../src/agent/approval.js";
 import type { AgentStep } from "../src/agent/planTools.js";
 import type { PlanResult } from "../src/agent/index.js";
 import { checkDecision, checkPlan, type CheckResult } from "../src/act/check.js";
+import type { PlanView } from "../src/contract/plan.js";
 import { TASKS, clearsAway, putAway, targetOf, taskOf } from "../src/act/tasks.js";
 import { PlanDraft, resubmit } from "../src/agent/planTools.js";
 import type { BrainLog, CloserResult, DecisionRecord } from "../src/contract/events.js";
@@ -3801,6 +3802,24 @@ describe("수동 컵: 자리 떠남 때 미리 만든 컵 치우기 계획", () 
     await s.decide(manual("manual-carry", 3, "carry_cup"));
     expect(s.calls).toEqual(["manual-prep"]);
     expect(s.labels()).toEqual(FULL);
+    s.t.stop();
+  });
+
+  // 05: 사람이 떠난 뒤 시연자 카메라가 부엌을 비춰 컵의 마지막 사진 답이 판단 뒤 3초 안에 오지 않으면 실행 전 검사가 「판단 뒤에 대상을 다시 확인하지 못했어요」로 닫았다.
+  // 미리 만든 계획은 미리 세운 목표처럼 판단 직전(GOAL_DEFAULTS.leaveSeenMs 앞)부터 본 컵이면 다시 본 것으로 친다
+  it("컵 치우기 판단 직전에 본 컵은 그 뒤 다시 보지 못해도(카메라가 다른 곳) 미리 만든 계획을 첫 명령부터 시작한다", async () => {
+    const w = () => world([cup("present", "on_table", 7_000)]);
+    // 실행 전 검사는 서버처럼 실제 checkPlan(낡음 3초, 미리 만든 계획이면 그 기준 시각)
+    const s: ReturnType<typeof prepSetup> = prepSetup(w, { check: ((d: DecisionRecord, p: PlanView, seenSince?: number) => checkPlan({ decision: d, tasks: ["컵 치우기"], plan: p, world: w(), nowMs: s.clock.t, staleMs: 3000, mode: "test",
+      ...(seenSince !== undefined ? { seenSince } : {}) })) as TrackerFixture["check"] as () => CheckResult });
+    s.t.prepareManualCup(ahead, "t");
+    await s.t.idle();
+    s.clock.t = 10_500;
+    await s.decide({ ...manual("manual-carry", 2, "carry_cup"), atMs: 8_000 });
+    s.clock.t += 3_000;
+    s.t.tick();
+    expect(s.calls).toEqual(["manual-prep"]);
+    expect(s.last()).toMatchObject({ kind: "go", text: "식탁으로 이동해 주세요" });
     s.t.stop();
   });
 

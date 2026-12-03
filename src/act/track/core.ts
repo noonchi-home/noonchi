@@ -82,7 +82,9 @@ export interface Run {
 /** prepared: 미리 만든 계획을 쓴 판단(goal.ts take): 그 목표 id와 실행 전 검사 기준(사람이 떠난 때). */
 export interface Job { decision: DecisionRecord; gen: number; abort: AbortController; at: number; attempt: Attempt; resumedStep?: string | null;
   replan?: { previous: Run; room: string; skip: number };
-  prepared?: { goal: string; seenSince: number; leftAt: number; meal?: Run["meal"] } }
+  prepared?: { goal: string; seenSince: number; leftAt: number; meal?: Run["meal"] };
+  /** 자리 떠남 때 미리 만든 컵 치우기 계획(manual-plan.ts)을 쓰면 실행 전 검사 기준 시각(판단 직전 GOAL_DEFAULTS.leaveSeenMs 앞). */
+  seenSince?: number }
 
 export const OPEN = new Set<ExecState>(["planned", "running", "verifying"]);
 export const clsOf = (w: WorldView, id: string) => w.objects.find((o) => o.id === id)?.cls ?? id.replace(/_\d+$/, "");

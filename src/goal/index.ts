@@ -1,5 +1,5 @@
 export { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
-export { GoalWatch, type GoalPorts } from "./watch.js";
+export { GOAL_DEFAULTS, GoalWatch, type GoalPorts } from "./watch.js";
 export { goalRoutes } from "./node.js";
 export { RoomWatch, type CheckingVisit } from "./room-watch.js";
 export { HabitWatch } from "./habit-watch.js";
