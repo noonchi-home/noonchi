@@ -4,7 +4,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BusNode, MemoryBus, type Body } from "../src/bus/index.js";
 import type { WorldFact, WorldObject, WorldPerson, WorldView } from "../src/contract/world.js";
 import { observedPower } from "../src/devices/power-evidence.js";
@@ -94,6 +94,10 @@ describe("사용자 FSM 판단 노드", () => {
   });
 
   it("09 녹화 TV 신호(/device/changes, 녹화 읽기)는 「tv on」 가전 Trigger로 runner에 들어간다", async () => {
+    // 신호를 읽은 시각(관찰 시각)은 시계에서 온다: 실제 시계면 T(40) 사진 뒤가 되는 날(40 뒤)부터 Trigger가 사진보다 늦어 실패했다.
+    // Date만 가짜로 두고(대기용 setTimeout은 진짜) 사진 T(2)와 T(40) 사이에서 읽는다
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T(0));
     const TV = "tv_living";
     const CLIP = "sha256:" + "a".repeat(64);
     let at = { ref: CLIP, offsetMs: 37_800 };
@@ -129,6 +133,7 @@ describe("사용자 FSM 판단 노드", () => {
       await state(1, drinking(0));
       await state(2, drinking(2));
       at = { ref: CLIP, offsetMs: 38_300 };
+      vi.setSystemTime(T(38));
       await link.refresh(TV);
       await devices.publish("/device/changes", change());
       await new Promise((r) => setTimeout(r, 30));
@@ -145,6 +150,7 @@ describe("사용자 FSM 판단 노드", () => {
     } finally {
       for (const n of [world, devices, reader, node.mirror.node]) await n.stop();
       await bus.close();
+      vi.useRealTimers();
     }
   });
 });
