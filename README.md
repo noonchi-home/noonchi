@@ -65,8 +65,6 @@ A phone and a GPU server, joined on a private network, stand in for one robot. N
 | **Graph store** | Neo4j | **Ontology**, **User FSM**, **Robot FSM** and **History** in one graph, so states, transitions and evidence share the ontology's nodes. |
 | **Actuator** | CLOiD · home appliances | The Execution Module drives the robot FSM steps and controls appliances through **Matter** and **LG ThinQ**. In the prototype, a person follows the phone's instructions in place of the robot's arm and wheels. |
 
-[Architecture notes](docs/architecture/architecture-notes.md) · [Android architecture](docs/architecture/android-app-system.md) · [WebXR step round trip](docs/architecture/webxr-roundtrip.md)
-
 ## III. How It Works
 
 ### A. Ontology-Constrained Scene Graph Generation
@@ -258,9 +256,9 @@ Set `OPENAI_API_KEY` in `.env`, then start the server.
 npm start
 ```
 
-Open the local dashboard at `http://127.0.0.1:8200`. To connect a physical phone, expose the hub on an HTTPS origin that the phone can reach. Scan the dashboard's QR code inside the installed Android app, or open the same `/mobile/` URL in the browser. Configure the AR origin and the APK's public signing certificate before using TWA. [Android guide](apps/android/README.md) · [Server and phone reference](docs/reference.md)
+Open the local dashboard at `http://127.0.0.1:8200`. To connect a physical phone, expose the hub on an HTTPS origin that the phone can reach. Scan the dashboard's QR code inside the installed Android app, or open the same `/mobile/` URL in the browser. Configure the AR origin and the APK's public signing certificate before using TWA.
 
-For GPU server deployment, run the following command. [Deployment guide](docs/deploy.md)
+For GPU server deployment, run the following command.
 
 ```bash
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --build
