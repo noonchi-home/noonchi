@@ -10,6 +10,8 @@ export interface UserFsmEvent {
   from?: string;
   to?: string;
   action?: string;
+  /** 그 일이 바꾼 활동. 켜진 활동이 둘 이상일 때만 싣는다(명세 2026-12-03). */
+  activity?: string;
 }
 
 /** /userfsm/happened 몸: 새 집 사진(VLM 답) 하나에 대한 판단 한 번. */
