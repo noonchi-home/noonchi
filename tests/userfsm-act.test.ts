@@ -299,6 +299,20 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     const old = { ...d, manualCup: { target: "cup_1", episode: "e", policyVersion: 1, selection: "carry_cup" } } as DecisionRecord;
     expect(fsmCupOnTable(old, held, 50_000)).toBe(held);
   });
+
+  it("04(U1203u 04-4): 녹화 모드에서 컵을 들어 면 값이 지워져도 미리 계획 입력의 컵은 마지막으로 놓였던 식탁 위다(35.2초 계획이 컵을 손에 든 것으로 보고 집기를 빼 버림)", () => {
+    const r = rig("idle", { now: [cup({ surface: "dining_table_978b20c7", surface_label: "거실·복도 식탁" } as Partial<WorldObject>)] }, V2_LOOP);
+    r.act.onWorld();
+    const held = cup({ surface: null, surface_label: null, facts: place("in_hand") } as Partial<WorldObject>);
+    r.objects.now = [held];
+    r.act.onWorld();
+    r.judge(31_200, DRINK);
+    const d = r.prepared[0]![0];
+    const planned = fsmCupOnTable(d, held, 35_200, r.act.placedSurface("cup_1"));
+    expect(planned.facts.place?.value).toBe("on_table");
+    expect(planned.surface).toBe("dining_table_978b20c7");
+    expect(planned.surface_label).toBe("거실·복도 식탁");
+  });
 });
 
 describe("하루 한 흐름", () => {

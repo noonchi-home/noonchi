@@ -4,7 +4,7 @@ import { viewerAt } from "../../goal/index.js";
 import { ExecutionTracker, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, loadActConfig } from "../../act/index.js";
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
-import type { Intervention } from "../../brain/index.js";
+import type { Intervention, PlacedSurface } from "../../brain/index.js";
 import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { PersonLane, decisionLog, goalEdgeOf, lastStoredThoughts, thoughtFeed, traceDecision } from "../../brain/index.js";
@@ -129,11 +129,14 @@ export const oldManualCup = (d: DecisionRecord): d is DecisionRecord & { manualC
 
 /** 사용자 FSM 컵 치우기의 계획 입력: 마시는 중(손에 든 때) 미리 만드는 계획의 대상 컵은 그 컵이 놓였던 식탁 위에 있는 것으로 둔다
  *. 실행 때 그 컵이 그 식탁 위가 아니면
- *  미리 만든 계획을 버리고 다시 만든다(src/act/robot/manual-plan.ts related). */
-export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number): WorldObject {
+ *  미리 만든 계획을 버리고 다시 만든다(src/act/robot/manual-plan.ts related).
+ *  placed: 그 컵이 마지막으로 놓였던 면(src/brain/userfsm/exec.ts placedSurface). 녹화 모드는 컵을 들면 면 값이 지워져 이것으로 둔다(실제 U1203u 04-4). */
+export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number, placed?: PlacedSurface | null): WorldObject {
   const place = o.facts.place?.value;
-  if (!d.manualCup?.userFsm || o.cls !== "cup" || !o.surface || place === "on_table" || place === "in_sink") return o;
-  return { ...o, facts: { ...o.facts, place: { value: "on_table", certainty: "confirmed", at_ms: nowMs, since_ms: nowMs } } };
+  const surface = o.surface ?? placed?.surface ?? null;
+  if (!d.manualCup?.userFsm || o.cls !== "cup" || !surface || place === "on_table" || place === "in_sink") return o;
+  return { ...o, surface, surface_label: o.surface ? o.surface_label : placed?.label ?? null,
+    facts: { ...o.facts, place: { value: "on_table", certainty: "confirmed", at_ms: nowMs, since_ms: nowMs } } };
 }
 
 export function startAct(core: HomeCore): (event: BrainLog) => void {
@@ -255,7 +258,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     if (beer && !cue) return { ok: false, error: "현재 맥주를 도울 근거가 없어요." };
     const current = brainView();
     const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target))
-      .map(o => fsmCupOnTable(decision, o, now())) }
+      .map(o => fsmCupOnTable(decision, o, now(), core.userFsmAct?.placedSurface(o.id))) }
       : cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
     const basins = cue?.object ? (core.beer?.basinIds() ?? []) : [];
     if (cue?.object && !basins.length) return { ok: false, error: "놓을 싱크볼을 확인할 수 없어요." };
