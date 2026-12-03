@@ -178,15 +178,19 @@ const entries04: ManualEntry[] = [
 ];
 const range = { from: 26, to: 39 };
 
-// 04 판단 셋: 마시기 시작(관계 근거, 상태 맞추기로 음수 중) → 바뀜 없음 → 자리 떠남(속성 근거, 타이머 시작)
+// 04 판단: 마시기 시작(관계 근거, 상태 맞추기로 음수 중) → 바뀜 없음 → 자리 떠남(의자)(관계 근거 끝, 타이머 시작) → 사람 사라짐(속성 근거)
+// 자리 Trigger는 대상 가구마다 값이 하나다(plans/2026-12-03-demo-expectations.md 6절, worker1 ea7b7a86). 04 실측: 떠남(의자) 36초, 사라짐 40초
 const t0 = CLIP_START;
 const drinkJudged = (offsetMs: number) => judged(offsetMs, { trigger: "drinking started",
   evidence: { subject: "person", relation: "mouth_on", object: "cup_1", change: "start" },
   happened: [{ t: t0 + offsetMs, kind: "ignore", trigger: "drinking started", from: "idle" },
     { t: t0 + offsetMs, kind: "align", trigger: "align", from: "idle", to: "drinking ongoing" }], state: "drinking ongoing" });
 const quietJudged = (offsetMs: number) => judged(offsetMs, { state: "drinking ongoing" });
-const leftJudged = (offsetMs: number) => judged(offsetMs, { trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" },
-  happened: [{ t: t0 + offsetMs, kind: "timer_start", trigger: "left seat" }], state: "drinking ongoing" });
+const leftJudged = (offsetMs: number) => judged(offsetMs, { trigger: "left seat(chair)",
+  evidence: { subject: "person", relation: "sitting_on", object: "chair", change: "end" },
+  happened: [{ t: t0 + offsetMs, kind: "timer_start", trigger: "left seat(chair)" }], state: "drinking ongoing" });
+const goneJudged = (offsetMs: number) => judged(offsetMs, { trigger: "person disappeared", evidence: { class: "person", attribute: "place", to: "not_visible" },
+  happened: [{ t: t0 + offsetMs, kind: "ignore", trigger: "person disappeared", from: "drinking ongoing" }], state: "drinking ongoing" });
 
 it("Trigger 줄: 사용자 FSM에 마지막으로 들어간 Trigger와 그 근거를 다음 Trigger까지 둔다. 사용자 상태는 마지막 판단 뒤 FSM 상태다", () => {
   expect(userFsmTrigger([other(1)])).toBeNull();
@@ -198,12 +202,16 @@ it("Trigger 줄: 사용자 FSM에 마지막으로 들어간 Trigger와 그 근�
   expect(userFsmState(drink)).toBe("음수 중");
   // 바뀜이 없는 판단이 와도 앞 Trigger가 남는다
   expect(userFsmTrigger([...drink, quietJudged(38772)])).toEqual(userFsmTrigger(drink));
-  const left = [...drink, quietJudged(38772), leftJudged(40773)];
-  expect(userFsmTrigger(left)).toEqual({ trigger: "자리 떠남", evidence: { kind: "attribute", what: "사람 장소", from: null, to: "안 보임" } });
+  const left = [...drink, leftJudged(36005)];
+  expect(userFsmTrigger(left)).toEqual({ trigger: "자리 떠남(의자)", evidence: { kind: "relation", what: "사람 앉아 있다 의자", change: "끝" } });
+  // 바뀜이 없는 판단이 와도 앞 Trigger가 남는다
+  expect(userFsmTrigger([...left, quietJudged(38772)])).toEqual(userFsmTrigger(left));
+  const gone = [...left, quietJudged(38772), goneJudged(40773)];
+  expect(userFsmTrigger(gone)).toEqual({ trigger: "사람 사라짐", evidence: { kind: "attribute", what: "사람 장소", from: null, to: "안 보임" } });
   // 가전·타이머 Trigger는 판단 AI가 고른 것이 아니라 근거가 없다
   const timeout = judged(50773, { happened: [{ t: t0 + 50773, kind: "action", trigger: "Timeout", action: "clear cup" }], state: "drinking done" });
-  expect(userFsmTrigger([...left, timeout])).toEqual({ trigger: "타이머 끝남", evidence: null });
-  expect(userFsmState([...left, timeout])).toBe("음수 끝");
+  expect(userFsmTrigger([...gone, timeout])).toEqual({ trigger: "타이머 끝남", evidence: null });
+  expect(userFsmState([...gone, timeout])).toBe("음수 끝");
 });
 
 function controller(seconds: number, through: StoredNodeDelivery[]): SessionController {
@@ -235,9 +243,12 @@ it("오른쪽 열 차례는 상태 → 장면 그래프 → Agent Trace → Node
   expect(trigger().querySelector("[data-trigger-evidence]")).toHaveTextContent(/^사람 입에 대고 있다 컵$/);
   expect(trigger().querySelector("[data-trigger-change]")).toHaveTextContent(/^시작$/);
   expect(within(screen.getByRole("region", { name: "장면 그래프" })).getByText("입에 대고 있다")).toBeInTheDocument();
-  view.rerender(<ManualSessionPane session={controller(41, [answer(29972), drinkJudged(29972), answer(40773), leftJudged(40773)])} />);
+  view.rerender(<ManualSessionPane session={controller(37, [answer(29972), drinkJudged(29972), leftJudged(36005)])} />);
+  expect(trigger()).toHaveTextContent("자리 떠남(의자) · 사람 앉아 있다 의자 끝");
+  expect(trigger().querySelector("[data-trigger-change]")).toHaveTextContent(/^끝$/);
+  view.rerender(<ManualSessionPane session={controller(41, [answer(29972), drinkJudged(29972), leftJudged(36005), answer(40773), goneJudged(40773)])} />);
   expect(person()).toHaveTextContent(/^음수 중$/);
-  expect(trigger()).toHaveTextContent("자리 떠남 · 사람 장소 안 보임");
+  expect(trigger()).toHaveTextContent("사람 사라짐 · 사람 장소 안 보임");
   expect(trigger().querySelector("[data-trigger-from]")).toBeNull();
   expect(trigger().querySelector("[data-trigger-to]")).toHaveTextContent(/^안 보임$/);
   expect(within(screen.getByRole("region", { name: "장면 그래프" })).queryByText("입에 대고 있다")).toBeNull();
