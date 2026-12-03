@@ -1,0 +1,75 @@
+// 밤 자기반성 화면: 시안(바탕화면 「자기반성 화면 시안.html」, 사용자 OK 2026-12-03)의 글 · 칸 비율 · 색을 실제 판본(resident-run-U1203a)으로 그리는지.
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { paint } from "../src/lib/tokens";
+import { NightReflection, SPOTS } from "../src/dashboard/NightReflection";
+import { nightView, type SessionRecord } from "../src/dashboard/night-view";
+import session from "./fixtures/night-U1203a.json";
+
+const record = session as unknown as SessionRecord;
+/** 시안 --mark(바뀐 · 빠진 전이 빨강): 공통 토큰 brand-portal(Line Draw SVG delivery 선). */
+const MARK = paint({ ref: "brand-portal" }).color;
+const draw = (night: number) => render(<NightReflection view={nightView(record, night)!} />).container;
+const box = (c: HTMLElement, side: string) => c.querySelector<HTMLElement>(`[data-box="${side}"]`)!;
+const pathOf = (el: Element) => el.querySelector("path")!;
+const chips = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>("[data-chips]"), (c) => Array.from(c.querySelectorAll("[data-slot=status]"), (s) => s.textContent).join("|"));
+
+describe("NightReflection", () => {
+  it("시안 칸 비율: 1280×848 화면, 어제 · 오늘 FSM 칸 608×500, 기록 칸 1232×208", () => {
+    const c = draw(3);
+    expect(c.querySelector("main")).toHaveStyle({ width: "1280px", height: "848px" });
+    expect(box(c, "before")).toHaveStyle({ left: "24px", top: "100px", width: "608px", height: "500px" });
+    expect(box(c, "after")).toHaveStyle({ left: "648px", top: "100px", width: "608px", height: "500px" });
+    expect(box(c, "events")).toHaveStyle({ left: "24px", top: "616px", width: "1232px", height: "208px" });
+    for (const [id, [x, y]] of Object.entries(SPOTS)) {
+      expect(box(c, "after").querySelector(`[data-state-label="${id}"]`)).toHaveStyle({ left: `${x}px`, top: `${y}px` });
+    }
+  });
+
+  it("시안 글: 제목 · 판본 · 칸 머리 · 기록", () => {
+    const c = draw(3);
+    for (const t of ["밤 자기반성", "사용자 FSM · V2 → V3", "어제 FSM · V2", "오늘 FSM · V3", "3일 기록"]) expect(screen.getByText(t)).toBeInTheDocument();
+    const events = box(c, "events");
+    expect(Array.from(events.querySelectorAll("[data-take]"), (s) => s.getAttribute("data-take"))).toEqual(["05 이른 컵 정리", "06 빈 식탁에 복귀", "07 같은 컵 재사용"]);
+    const seven = events.querySelector<HTMLElement>('[data-take="07 같은 컵 재사용"]')!;
+    expect(Array.from(seven.querySelectorAll("[data-row]"), (r) => Array.from(r.children, (x) => x.textContent))).toEqual([
+      ["0:30", "자리 떠남(의자) / 컵 치우기"], ["0:51", "사람 나타남"], ["1:02", "컵 치우기 취소"], ["1:08", "마시기 시작"]]);
+  });
+
+  it("V2 → V3 오늘 그림: 자기 고리 둘 · Timeout / 컵 치우기는 빨강, 이어진 전이는 회색, 음수 중 타이머 16초는 빨간 테두리", () => {
+    const after = box(draw(3), "after");
+    const edges = Array.from(after.querySelectorAll<HTMLElement>("[data-edge]"));
+    expect(edges.map((e) => [e.dataset.kind, e.dataset.mark ?? null])).toEqual([
+      ["straight", null], ["loopTop", "new"], ["loopLeft", "new"], ["top", "new"], ["straight", null], ["back", null]]);
+    for (const e of edges) {
+      const p = pathOf(e);
+      expect([p.getAttribute("stroke") === MARK, p.getAttribute("stroke-width"), p.hasAttribute("stroke-dasharray")])
+        .toEqual(e.dataset.mark ? [true, "2.5", false] : [false, "1.5", false]);
+    }
+    expect(chips(after)).toEqual(["자리 떠남(소파) / TV 끄기", "자리 떠남(의자) / Start_Timer", "앉음(의자) · 사람 나타남|/ Stop_Timer",
+      "Timeout / 컵 치우기", "컵을 싱크대에 넣음", "마시기 시작 · 컵을 듦"]);
+    const marked = Array.from(after.querySelectorAll<HTMLElement>("[data-chips]")).filter((_, i) => edges[i]!.dataset.mark);
+    expect(marked.flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>("[data-slot=status]"), (s) => s.dataset.variant))).toEqual(["brand", "brand", "brand", "brand"]);
+    const timer = after.querySelector<HTMLElement>("[data-timer]")!;
+    expect([timer.dataset.state, timer.dataset.timer, pathOf(timer).getAttribute("stroke") === MARK]).toEqual(["음수 중", "타이머 16초", true]);
+    expect(within(after.querySelector<HTMLElement>('[data-state-label="음수 중"]')!).getByText("타이머 16초")).toBeInTheDocument();
+  });
+
+  it("V2 → V3 어제 그림: 빠진 자리 떠남 / 컵 치우기는 빨간 점선", () => {
+    const before = box(draw(3), "before");
+    const gone = before.querySelectorAll<HTMLElement>('[data-mark="gone"]');
+    expect(gone).toHaveLength(1);
+    expect([gone[0]!.dataset.kind, pathOf(gone[0]!).getAttribute("stroke") === MARK, pathOf(gone[0]!).hasAttribute("stroke-dasharray")]).toEqual(["top", true, true]);
+    expect(before.querySelectorAll('[data-mark="new"]')).toHaveLength(0);
+    expect(before.querySelector("[data-timer]")).toBeNull();
+  });
+
+  it("V0 → V1: 어제 칸은 상태 없음, 오늘은 TV 끄기 전이 하나가 빨강", () => {
+    const c = draw(1);
+    expect(within(box(c, "before")).getByText("상태 없음")).toBeInTheDocument();
+    const edges = box(c, "after").querySelectorAll<HTMLElement>("[data-edge]");
+    expect(Array.from(edges, (e) => e.dataset.mark)).toEqual(["new"]);
+    expect(chips(box(c, "after"))).toEqual(["자리 떠남(소파) / TV 끄기"]);
+    expect(Array.from(box(c, "after").querySelectorAll("[data-state]"), (s) => s.getAttribute("data-state"))).toEqual(["TV 시청 중", "TV 시청 끝"]);
+  });
+});
