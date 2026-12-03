@@ -415,4 +415,11 @@ describe("낮 LLM이 활동마다 말한 상태로 맞춘다(명세 7·8)", () =
     expect(r.camera({ t: s(10), trigger: "none" })).toEqual([]);
     expect([...r.activities]).toEqual([["drinking", "drinking ongoing"], ["watching_tv", "watching_tv ongoing"]]);
   });
+  it("말이 없는 판단(빈 답)은 앞 답을 지운다: 사이에 빈 답이 끼면 같은 말이 두 번 연달아가 아니다", () => {
+    const r = drinkingThenTv();
+    expect(r.camera({ t: s(6), trigger: "none", state: "drinking done" })).toEqual([]);
+    expect(r.camera({ t: s(8), trigger: "none" })).toEqual([]);
+    expect(r.camera({ t: s(10), trigger: "none", state: "drinking done" })).toEqual([]);
+    expect(r.activities.get("drinking")).toBe("drinking ongoing");
+  });
 });
