@@ -216,6 +216,22 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(r.submitted[0]!.manualCup?.episode).toBe(ahead.manualCup?.episode);
   });
 
+  it("04(U1203u 04-1): 대기에서 31.1초 마시기 시작으로 음수 중에 들어갈 때 컵이 입에 있어 면이 지워졌어도, 12.7초에 놓였던 식탁으로 바로 미리 계획을 만든다", () => {
+    const r = rig("idle", { now: [cup()] }, V2_LOOP);
+    r.act.onWorld();
+    r.objects.now = [cup({ surface: null, surface_label: null, facts: place("in_hand") } as Partial<WorldObject>)];
+    r.act.onWorld();
+    r.judge(31_100, DRINK);
+    expect(r.runner.state).toBe("drinking ongoing");
+    expect(r.prepared).toHaveLength(1);
+    expect(r.prepared[0]![1]).toBe("dining_table");
+    r.objects.now = [cup()];
+    r.act.onWorld();
+    r.judge(38_700, LEAVE);
+    expect(r.submitted[0]!.manualCup?.episode).toBe(r.prepared[0]![0].manualCup?.episode);
+    expect(r.prepared).toHaveLength(1);
+  });
+
   it("판단 사이에 컵이 면에 놓여도 집 상태 변화(onWorld) 때 만든다(실제 04-4: 판단 간격 4초 동안 놓인 컵의 계획이 컵 치우기 판단과 같은 때 시작했다)", () => {
     const r = rig("drinking done", { now: [cup({ surface: null, facts: place("in_hand") } as Partial<WorldObject>)] });
     r.judge(34_700, HOLD);
