@@ -30,12 +30,15 @@ function timerLeft(j: StoredNodeDelivery): number | null {
   return end === undefined || j.observed_ms === undefined ? null : Math.max(0, Math.ceil((end - j.observed_ms) / 1000));
 }
 
-/** 사용자 상태 카드: 마지막 판단 뒤 사용자 FSM 상태, 타이머가 세는 중이면 남은 초. 판단이 없으면 null. */
+/** 사용자 상태 카드: 마지막 판단 뒤 켜진 활동들의 상태(「, 」로 이음), 타이머가 세는 중이면 남은 초. 판단이 없으면 null.
+ *  켜진 활동이 없거나 옛 기록이라 activities가 없으면 마지막으로 들어간 상태.
+ *  까닭: state는 마지막으로 들어간 상태라, 음수 타이머가 끝나도 TV는 켜져 있는 09 흐름에서 「음수 끝」으로 잘못 보인다(명세, 계획 Ruling 12). */
 export function userFsmState(through: readonly StoredNodeDelivery[]): string | null {
   const last = judgments(through).at(-1);
   if (!last) return null;
   const left = timerLeft(last);
-  return userStateName(last.userfsm!.state) + (left === null ? "" : ` · ${U.timer(left)}`);
+  const on = Object.values(last.userfsm!.activities ?? {});
+  return (on.length ? on.map(userStateName).join(", ") : userStateName(last.userfsm!.state)) + (left === null ? "" : ` · ${U.timer(left)}`);
 }
 
 export interface FsmDecision { action: string; lines: string[] }

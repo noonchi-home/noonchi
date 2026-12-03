@@ -87,3 +87,10 @@ it("대시보드: 사용자 FSM 판단이 있으면 현재 판단 카드는 그 
   expect(card().querySelector("[data-decision-action]")).toHaveTextContent(/^컵 치우기$/);
   expect(card().querySelector("[data-dialogue]")).toHaveTextContent(/^“컵을 치우고 있어요\.”$/);
 });
+
+it("사용자 상태 카드: 켜진 활동(activities)이 있으면 그 상태들을, 없거나 비었으면 마지막으로 들어간 상태를 보인다(여러 활동)", () => {
+  const on = (j: StoredNodeDelivery, activities: Record<string, string>): StoredNodeDelivery => ({ ...j, userfsm: { ...j.userfsm!, activities } });
+  expect(userFsmState([on(judged(44, 20, "drinking done"), { watching_tv: "watching_tv ongoing" })])).toBe("TV 시청 중");
+  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("음수 중, TV 시청 중 · 타이머 6초");
+  expect(userFsmState([on(judged(36, 12, "drinking done"), {})])).toBe("음수 끝");
+});
