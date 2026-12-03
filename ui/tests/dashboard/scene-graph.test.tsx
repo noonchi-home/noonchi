@@ -7,6 +7,7 @@ import type { ManualDecision, ManualEntry, ManualObservation, ManualSnapshot, Ma
 import type { SceneRelation } from "../../../src/contract/observe.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { UserFsmJudgment } from "../../../src/contract/userfsm.ts";
+import type { TraceRow } from "../../../src/contract/trace.ts";
 import { APPLIANCE_TRIGGERS, SPEECH_TRIGGERS, STATES } from "../../../src/brain/keyword/lists.ts";
 import { TRIGGER_DEFS } from "../../../src/brain/keyword/triggers.ts";
 import { triggerName, userFsmState, userFsmTrigger, userStateName, type TriggerLine } from "../../src/dashboard/user-fsm";
@@ -60,18 +61,19 @@ it("장면 그래프 줄은 받은 가장 최근 장면 답의 관계이고 답�
   const first = answer(28003), second = answer(29538), third = answer(29972);
   // 같은 답이 두 곳에 전달돼도 한 답이다: 앞 답은 사진이 다른 답이다
   const through = [first, answer(28003, undefined, "recorder"), other(2), second, answer(29538, undefined, "recorder")];
+  // 칩 글은 종류 이름 + 물건 번호(사람1·컵1), 번호 없는 낱말(의자·식탁)은 이름만, 속성 관계의 대상(none)은 빈 글이다
   expect(cells(sceneGraphRows(through, 9))).toEqual([
-    ["사람", "앉아 있다", "의자", "거실", false],
-    ["사람", "들고 있다", "컵", "거실", true],
-    ["컵", "내용물: 있음", "—", "거실", true],
-    ["병", "위에 있다", "식탁", "거실", false],
+    ["사람1", "앉아 있다", "의자", "거실", false],
+    ["사람1", "들고 있다", "컵1", "거실", true],
+    ["컵1", "내용물: 있음", "", "거실", true],
+    ["병1", "위에 있다", "식탁", "거실", false],
   ]);
   // 다음 답(약 2초 뒤)이 오면 그 답의 관계로 바뀌고, 그 앞 답에 없던 관계에만 「바뀜」이 붙는다
   expect(cells(sceneGraphRows([...through, other(3), third], 9))).toEqual([
-    ["사람", "앉아 있다", "의자", "거실", false],
-    ["사람", "들고 있다", "컵", "거실", false],
-    ["사람", "입에 대고 있다", "컵", "거실", true],
-    ["병", "위에 있다", "식탁", "거실", false],
+    ["사람1", "앉아 있다", "의자", "거실", false],
+    ["사람1", "들고 있다", "컵1", "거실", false],
+    ["사람1", "입에 대고 있다", "컵1", "거실", true],
+    ["병1", "위에 있다", "식탁", "거실", false],
   ]);
   // 앞 답이 없으면 모든 관계가 새로 본 관계다
   expect(sceneGraphRows([first], 9)?.every(r => r.changed)).toBe(true);
@@ -84,29 +86,40 @@ it("넘치면 바뀐 관계 → 사람 관계 → 물건 관계 차례로 남기
     "camera_holder holding cup_2 kitchen"].map(rel));
   // 바뀜: 병·TV·리모컨 듦·폰을 든 사람(넷), 그다음 사람 관계(앉아 있다), 마지막 물건 관계(컵 위에 있다)
   expect(cells(sceneGraphRows([before, now], 4))).toEqual([
-    ["병", "위에 있다", "식탁", "거실", true],
-    ["TV", "비전 상태: 켜짐", "—", "거실", true],
-    ["사람", "들고 있다", "리모컨", "거실", true],
-    ["폰을 든 사람", "들고 있다", "컵", "주방", true],
+    ["병1", "위에 있다", "식탁", "거실", true],
+    ["TV1", "비전 상태: 켜짐", "", "거실", true],
+    ["사람1", "들고 있다", "리모컨1", "거실", true],
+    ["폰을 든 사람", "들고 있다", "컵2", "주방", true],
   ]);
   expect(cells(sceneGraphRows([before, now], 5))).toEqual([
-    ["병", "위에 있다", "식탁", "거실", true],
-    ["사람", "앉아 있다", "의자", "거실", false],
-    ["TV", "비전 상태: 켜짐", "—", "거실", true],
-    ["사람", "들고 있다", "리모컨", "거실", true],
-    ["폰을 든 사람", "들고 있다", "컵", "주방", true],
+    ["병1", "위에 있다", "식탁", "거실", true],
+    ["사람1", "앉아 있다", "의자", "거실", false],
+    ["TV1", "비전 상태: 켜짐", "", "거실", true],
+    ["사람1", "들고 있다", "리모컨1", "거실", true],
+    ["폰을 든 사람", "들고 있다", "컵2", "주방", true],
   ]);
-  expect(sceneGraphRows([before, now], 6)?.map(r => r.subject)).toEqual(["병", "컵", "사람", "TV", "사람", "폰을 든 사람"]);
+  expect(sceneGraphRows([before, now], 6)?.map(r => r.subject)).toEqual(["병1", "컵1", "사람1", "TV1", "사람1", "폰을 든 사람"]);
+});
+
+it("장소(방·안 보임)는 노드 속성이다: 「장소: X」 관계 줄은 내지 않고 장소는 줄 오른쪽 장소 칸에만 둔다", () => {
+  const now = answer(1, ["person_1 kitchen none kitchen", "person_2 not_visible none kitchen", "cup_1 placed_on dining_table kitchen",
+    "person_1 holding cup_1 kitchen"].map(rel));
+  expect(cells(sceneGraphRows([now], 9))).toEqual([
+    ["컵1", "위에 있다", "식탁", "주방", true],
+    ["사람1", "들고 있다", "컵1", "주방", true],
+  ]);
+  render(<SceneGraphCard rows={sceneGraphRows([now])} trigger={null} />);
+  expect(screen.getByRole("region", { name: "장면 그래프" })).not.toHaveTextContent("장소:");
 });
 
 it("카드 크기는 고정이다: 관계 수와 상관없이 같은 줄 자리 수와 트리거 줄 하나를 그린다", () => {
   const shape = () => {
     const card = screen.getByRole("region", { name: "장면 그래프" });
-    return [within(card).getAllByRole("row").length, card.querySelectorAll("[data-scene-trigger]").length];
+    return [within(card).getAllByRole("listitem").length, card.querySelectorAll("[data-scene-trigger]").length];
   };
   const view = render(<SceneGraphCard rows={null} trigger={null} />);
   const empty = shape();
-  expect(empty).toEqual([SCENE_MAX + 1, 1]);
+  expect(empty).toEqual([SCENE_MAX, 1]);
   expect(screen.getByText("장면 답 없음")).toBeInTheDocument();
   const many = sceneGraphRows([answer(29972), answer(30005)]);
   view.rerender(<SceneGraphCard rows={many} trigger={DRINK} />);
@@ -115,19 +128,28 @@ it("카드 크기는 고정이다: 관계 수와 상관없이 같은 줄 자리 
   expect(shape()).toEqual(empty);
 });
 
-it("표 칸은 주어·관계·대상·장소이고 바뀐 관계에 「바뀜」이 붙는다", () => {
-  render(<SceneGraphCard rows={sceneGraphRows([answer(29972), answer(30005)])} trigger={null} />);
+it("줄은 [주어 칩][관계 칩][대상 칩]이고 장소는 줄 오른쪽 끝 작은 글, 바뀐 관계에 「바뀜」 표가 붙는다. 맨 아래는 「Trigger <이름>」 띠다", () => {
+  render(<SceneGraphCard rows={sceneGraphRows([answer(29972), answer(30005)])} trigger={DRINK} />);
   const card = screen.getByRole("region", { name: "장면 그래프" });
-  expect(within(card).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["주어", "관계", "대상", "장소"]);
-  const rows = within(card).getAllByRole("row").slice(1).filter(r => r.hasAttribute("data-scene-row"));
-  expect(rows.map(r => within(r).getAllByRole("cell").map(c => c.textContent))).toEqual([
-    ["사람", "앉아 있다", "의자", "거실"],
-    ["사람", "들고 있다", "컵", "거실"],
-    ["사람", "입에 대고 있다", "컵", "거실"],
-    ["병", "위에 있다", "식탁", "거실"],
-    ["컵", "내용물: 안 보임", "—", "거실바뀜"],
+  const rows = [...card.querySelectorAll("[data-scene-row]")];
+  // 칩(노드 · 관계 · 노드), 바뀜 표, 장소 차례
+  expect(rows.map(r => [...r.querySelectorAll("[data-graph-node], [data-graph-relation], [data-scene-changed], [data-scene-place]")]
+    .map(el => (el.hasAttribute("data-graph-relation") ? "관계:" : el.hasAttribute("data-scene-changed") ? "표:" : el.hasAttribute("data-scene-place") ? "장소:" : "") + el.textContent))).toEqual([
+    ["사람1", "관계:앉아 있다", "의자", "장소:거실"],
+    ["사람1", "관계:들고 있다", "컵1", "장소:거실"],
+    ["사람1", "관계:입에 대고 있다", "컵1", "장소:거실"],
+    ["병1", "관계:위에 있다", "식탁", "장소:거실"],
+    ["컵1", "관계:내용물: 안 보임", "표:바뀜", "장소:거실"],
   ]);
   expect(rows.map(r => r.hasAttribute("data-changed"))).toEqual([false, false, false, false, true]);
+  // 관계 칩은 강조 칩(Status brand), 노드 칩은 기본 칩, 바뀜 표는 brand 바탕 표(Status delivery)
+  expect(new Set([...card.querySelectorAll("[data-graph-relation]")].map(el => el.getAttribute("data-variant")))).toEqual(new Set(["brand"]));
+  expect(new Set([...card.querySelectorAll("[data-graph-node]")].map(el => el.getAttribute("data-variant")))).toEqual(new Set(["default"]));
+  expect(card.querySelector("[data-scene-changed]")).toHaveAttribute("data-variant", "delivery");
+  // 표 머리 칸은 없다
+  expect(within(card).queryAllByRole("columnheader")).toEqual([]);
+  const band = card.querySelector("[data-scene-trigger]")!;
+  expect([...band.children].map(el => el.textContent)).toEqual(["Trigger", "마시기 시작"]);
 });
 
 it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리를 두고, 넘치면 바뀐 → 사람 → 물건 차례로 남긴다(트리거 줄은 늘 보인다)", () => {
@@ -135,13 +157,13 @@ it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리�
   const room = 60 + 5 * 30 + 20;
   const card = (el: Element) => el.classList.contains("monitor-scene-graph");
   const scroll = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
-    return card(this) ? 60 + this.querySelectorAll("tbody tr").length * 30 + 20 : 0;
+    return card(this) ? 60 + this.querySelectorAll("li").length * 30 + 20 : 0;
   });
   const client = vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
     return card(this) ? room : 0;
   });
-  const slots = () => screen.getByRole("region", { name: "장면 그래프" }).querySelectorAll("tbody tr").length;
-  const subjects = () => [...document.querySelectorAll("[data-scene-row]")].map(r => r.querySelector("td")!.textContent);
+  const slots = () => screen.getByRole("region", { name: "장면 그래프" }).querySelectorAll("li").length;
+  const subjects = () => [...document.querySelectorAll("[data-scene-row]")].map(r => r.querySelector("[data-graph-node]")!.textContent);
   try {
     const before = answer(0, ["cup_1 placed_on dining_table living_room", "person_1 sitting_on chair living_room"].map(rel));
     const now = answer(1, ["bottle_1 placed_on dining_table living_room", "cup_1 placed_on dining_table living_room",
@@ -150,7 +172,7 @@ it("장면 그래프 카드는 남는 높이에 들어가는 만큼 줄 자리�
     const view = render(<SceneGraphCard rows={sceneGraphRows([before, now])} trigger={DRINK} />);
     expect(slots()).toBe(5);
     // 여섯 관계 중 앞 답에도 있던 물건 관계(컵 놓임)를 뺀다
-    expect(subjects()).toEqual(["병", "사람", "TV", "사람", "폰을 든 사람"]);
+    expect(subjects()).toEqual(["병1", "사람1", "TV1", "사람1", "폰을 든 사람"]);
     expect(document.querySelector("[data-scene-trigger]")).toHaveTextContent("마시기 시작");
     // 관계가 줄어도 줄 자리 수는 그대로다
     view.rerender(<SceneGraphCard rows={sceneGraphRows([answer(40773)])} trigger={null} />);
@@ -198,7 +220,7 @@ it("Trigger 줄: 사용자 FSM에 마지막으로 들어간 Trigger와 그 근�
   expect(userFsmState([judged(29538, {})])).toBe("대기");
   expect(userFsmTrigger([judged(29538, {})])).toBeNull();
   const drink = [answer(29972), drinkJudged(29972)];
-  expect(userFsmTrigger(drink)).toEqual({ trigger: "마시기 시작", evidence: { kind: "relation", what: "사람 입에 대고 있다 컵", change: "시작" } });
+  expect(userFsmTrigger(drink)).toEqual({ trigger: "마시기 시작", evidence: { kind: "relation", what: "사람 입에 대고 있다 컵1", change: "시작" } });
   expect(userFsmState(drink)).toBe("음수 중");
   // 바뀜이 없는 판단이 와도 앞 Trigger가 남는다
   expect(userFsmTrigger([...drink, quietJudged(38772)])).toEqual(userFsmTrigger(drink));
@@ -230,31 +252,27 @@ function controller(seconds: number, through: StoredNodeDelivery[]): SessionCont
   } as SessionController;
 }
 
-it("오른쪽 열 차례는 상태 → 장면 그래프 → Agent Trace → Node Bus → 현재 판단이고, 사용자 상태 카드와 Trigger 줄은 사용자 FSM 판단을 따른다", () => {
+it("오른쪽 열 차례는 상태 카드 → 장면 그래프 → Agent Trace → 현재 판단(Node Bus 없음)이고, 사용자 상태 카드와 Trigger 띠는 사용자 FSM 판단을 따른다", () => {
   const view = render(<ManualSessionPane session={controller(30, [answer(28003), answer(29538), quietJudged(29538), answer(29972), drinkJudged(29972)])} />);
   const column = document.querySelector("[data-system-state]")!;
   expect([...column.children].map(el => el.getAttribute("aria-label") ?? el.querySelector("[aria-label]")?.getAttribute("aria-label")))
-    .toEqual(["현재 상태", "장면 그래프", "Agent Trace", "Node Bus", "현재 판단"]);
+    .toEqual(["현재 상태", "장면 그래프", "Agent Trace", "현재 판단"]);
+  expect(screen.getByRole("region", { name: "현재 상태" })).toHaveTextContent(/^사용자 상태.*로봇 상태/);
   const person = () => screen.getByRole("region", { name: "현재 상태" }).querySelector("strong")!;
   const trigger = () => document.querySelector("[data-scene-trigger]")!;
   expect(person()).toHaveTextContent(/^음수 중$/);
-  expect(trigger()).toHaveTextContent("마시기 시작 · 사람 입에 대고 있다 컵 시작");
+  expect(trigger()).toHaveTextContent(/^Trigger마시기 시작$/);
   expect(trigger().querySelector("[data-trigger-signal]")).toHaveTextContent(/^마시기 시작$/);
-  expect(trigger().querySelector("[data-trigger-evidence]")).toHaveTextContent(/^사람 입에 대고 있다 컵$/);
-  expect(trigger().querySelector("[data-trigger-change]")).toHaveTextContent(/^시작$/);
   expect(within(screen.getByRole("region", { name: "장면 그래프" })).getByText("입에 대고 있다")).toBeInTheDocument();
   view.rerender(<ManualSessionPane session={controller(37, [answer(29972), drinkJudged(29972), leftJudged(36005)])} />);
-  expect(trigger()).toHaveTextContent("자리 떠남(의자) · 사람 앉아 있다 의자 끝");
-  expect(trigger().querySelector("[data-trigger-change]")).toHaveTextContent(/^끝$/);
+  expect(trigger()).toHaveTextContent(/^Trigger자리 떠남\(의자\)$/);
   view.rerender(<ManualSessionPane session={controller(41, [answer(29972), drinkJudged(29972), leftJudged(36005), answer(40773), goneJudged(40773)])} />);
   expect(person()).toHaveTextContent(/^음수 중$/);
-  expect(trigger()).toHaveTextContent("사람 사라짐 · 사람 장소 안 보임");
-  expect(trigger().querySelector("[data-trigger-from]")).toBeNull();
-  expect(trigger().querySelector("[data-trigger-to]")).toHaveTextContent(/^안 보임$/);
+  expect(trigger()).toHaveTextContent(/^Trigger사람 사라짐$/);
   expect(within(screen.getByRole("region", { name: "장면 그래프" })).queryByText("입에 대고 있다")).toBeNull();
-  // 판단이 없던 앞(8초)은 빈 Trigger 줄이고 사용자 상태도 없다
+  // 판단이 없던 앞(8초)은 이름 없는 Trigger 띠이고 사용자 상태도 없다
   view.rerender(<ManualSessionPane session={controller(8, [])} />);
-  expect(trigger()).toHaveTextContent(/^$/);
+  expect(trigger()).toHaveTextContent(/^Trigger$/);
   expect(person()).toHaveTextContent(/^—$/);
 });
 
@@ -308,7 +326,31 @@ it("Agent Trace 카드는 세 줄(줄마다 두 줄로 접혀도)에 맞춘 고�
   // 장면 그래프 카드가 열의 남는 높이를 받는다
   expect(cssValue(".monitor-scene-graph", "flex")).toBe("1 1 0");
   expect(cssValue(".monitor-scene-graph", "min-height")).toBe("0");
-  // 표를 감싼 칸(Table 부품의 overflow-auto 칸)은 줄어 안에서 스크롤하지 않는다: 넘침이 카드로 올라와야 줄 자리 수를 맞춘다
-  expect(cssValue(".monitor-scene-graph > div", "flex")).toBe("none");
-  expect(cssValue(".monitor-scene-graph > div", "overflow")).toBe("visible");
+  // 줄 목록은 줄어 안에서 스크롤하지 않는다: 넘침이 카드로 올라와야 줄 자리 수를 맞춘다
+  expect(cssValue(".monitor-scene-rows", "flex")).toBe("none");
+  expect(cssValue(".monitor-scene-rows", "overflow")).toBe("visible");
+});
+
+it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋 + 시작/끝 표이고, 상태 이동 줄 이름은 「사용자 FSM 판단」이다(앞서 찍은 기록의 「FSM 이동」도)", () => {
+  const row = (id: string, name: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
+    name, input, output, started_ms: 1, ended_ms: 2, state: "done" });
+  render(<SessionAgentTrace rows={[
+    row("t1", "Trigger 인식", "사람 입에 대고 있다 컵1 시작", "마시기 시작"),
+    row("m1", "FSM 이동", "대기", "음수 중"),
+    row("t2", "Trigger 인식", "사람 장소 안 보임", "사람 사라짐"),
+  ]} />);
+  const table = screen.getByRole("table", { name: "Agent Trace" });
+  // 머리줄 KIND · NAME · INPUT · OUTPUT
+  expect(within(table).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["KIND", "NAME", "INPUT", "OUTPUT"]);
+  const lines = within(table).getAllByRole("row").slice(1);
+  const input = (r: Element) => r.querySelectorAll("td")[2]!;
+  // 관계 근거: [사람][입에 대고 있다][컵1][시작] — 관계 칩은 강조 칩, 시작/끝은 brand 바탕 표
+  expect([...input(lines[0]!).querySelectorAll("[data-graph-node], [data-graph-relation], [data-graph-change]")].map(el => [el.textContent, el.getAttribute("data-variant")]))
+    .toEqual([["사람", "default"], ["입에 대고 있다", "brand"], ["컵1", "default"], ["시작", "delivery"]]);
+  // 옛 이름 「FSM 이동」은 지금 이름으로 보인다. 관계 근거가 아닌 줄(상태 · 속성 근거)은 글 그대로다
+  expect(lines.map(r => r.querySelectorAll("td")[1]!.textContent)).toEqual(["Trigger 인식", "사용자 FSM 판단", "Trigger 인식"]);
+  expect(input(lines[1]!).querySelector("[data-graph-chips]")).toBeNull();
+  expect(input(lines[1]!)).toHaveTextContent(/^대기$/);
+  expect(input(lines[2]!).querySelector("[data-graph-chips]")).toBeNull();
+  expect(input(lines[2]!)).toHaveTextContent(/^사람 장소 안 보임$/);
 });

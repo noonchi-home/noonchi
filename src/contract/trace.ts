@@ -44,8 +44,8 @@ export interface TraceTarget {
   placeTo?: string;
   /** 컵 습관 규칙 id(고정 글 화살표, src/brain/history/cup-rules.ts): 대기 판단·행동 선택 줄의 까닭 글. */
   cupRule?: "cup_leave_clear" | "cup_after_next";
-  /** 사용자 FSM(src/brain/userfsm): Trigger 인식 줄의 Trigger 이름과 판단 AI가 낸 근거(온톨로지 변화), FSM 이동 줄의 사건 종류와 타이머 초.
-   *  FSM 이동 줄의 상태는 personFrom → personState, 행동은 action(목록 이름). */
+  /** 사용자 FSM(src/brain/userfsm): Trigger 인식 줄의 Trigger 이름과 판단 AI가 낸 근거(온톨로지 변화), 사용자 FSM 판단 줄의 사건 종류와 타이머 초.
+   *  사용자 FSM 판단 줄의 상태는 personFrom → personState, 행동은 action(목록 이름). */
   trigger?: string;
   triggerEvidence?: Record<string, string>;
   fsm?: "move" | "timer_start" | "timer_stop" | "action";

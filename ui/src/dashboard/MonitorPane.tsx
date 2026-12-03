@@ -1,9 +1,6 @@
-import { Bot, ChevronRight, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import { Button } from "../components/ui/button";
 import { Item, ItemTitle } from "../components/ui/item";
-import { busMessage, recentBusActivity } from "./bus-activity";
 import { MonitorMascot } from "./MonitorMascot";
 import { WORDS } from "./words";
 
@@ -12,36 +9,15 @@ const W = WORDS.manual;
 export function StatePair({ person, robot, onOpen }: {
   person: string | null; robot: string | null; onOpen?: (kind: "person" | "robot") => void;
 }) {
-  return <Item asChild variant="states" aria-label={W.statesLabel} className="grid grid-cols-2 gap-0 overflow-hidden p-0">
+  // 시안: 두 칸(panel 바탕) 사이 간격, 칸마다 작은 이름 줄과 큰 값. 사용자 상태 값만 brand 글
+  return <Item asChild variant="states" aria-label={W.statesLabel} className="monitor-states grid grid-cols-2 gap-4 p-0">
     <section>{(["person", "robot"] as const).map(kind => {
-      const Icon = kind === "person" ? UserRound : Bot;
-      const label = <span className="flex w-full items-center gap-2"><Icon size={15} aria-hidden />
-        <small>{W[kind]}</small>{onOpen && <ChevronRight aria-hidden className="ml-auto" size={14} />}</span>;
-      const value = <strong>{(kind === "person" ? person : robot) ?? "—"}</strong>;
+      const label = <small>{W[kind]}</small>;
+      const value = <strong data-state-value={kind}>{(kind === "person" ? person : robot) ?? "—"}</strong>;
       return onOpen
-        ? <Button key={kind} type="button" variant="state" aria-haspopup="dialog" className="grid h-auto min-w-0 justify-stretch gap-2 whitespace-normal px-4 py-3 text-left" onClick={() => onOpen(kind)}>{label}{value}</Button>
-        : <div key={kind} className="grid min-w-0 gap-2 px-4 py-3">{label}{value}</div>;
+        ? <Button key={kind} type="button" variant="state" aria-haspopup="dialog" className="grid h-auto min-w-0 justify-stretch gap-1 whitespace-normal px-4 py-3.5 text-left" onClick={() => onOpen(kind)}>{label}{value}</Button>
+        : <div key={kind} className="grid min-w-0 gap-1 px-4 py-3.5">{label}{value}</div>;
     })}</section>
-  </Item>;
-}
-
-/** Node Bus: 지금까지 받은 가장 최근 전달 한 줄(「보낸 노드 → 받은 노드 · 메시지 · 걸린 시간」). 카드 크기는 고정이다. */
-export function NodeBus({ events, verification }: { events: readonly StoredNodeDelivery[]; verification?:string }) {
-  const current = recentBusActivity(events).at(-1);
-  const transitMs = current && current.received_ms - current.issued_ms;
-  const transit = transitMs !== undefined && Number.isFinite(transitMs) && transitMs >= 0 &&
-    (transitMs === 0 ? W.sameStamp : (transitMs / 1000).toLocaleString("ko-KR", {maximumFractionDigits: 3}) + "초");
-  return <Item asChild variant="monitor" aria-label={W.bus} className="monitor-node-bus">
-    <section>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h2>{W.bus}</h2>
-        {verification && <small data-bus-footer>{verification}</small>}
-      </div>
-      <p data-bus-line>{current ? <>
-        <span data-bus-route>{current.from} → {current.to}</span> · <span data-bus-message>{busMessage(current, events)}</span>
-        {transit && <> · <span data-bus-transit>{transit}</span></>}
-      </> : W.noDelivery}</p>
-    </section>
   </Item>;
 }
 

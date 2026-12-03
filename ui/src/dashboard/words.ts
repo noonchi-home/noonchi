@@ -9,7 +9,7 @@ export const WORDS = {
     bus: "Node Bus",
     traceTitle: "Agent Trace",
     /** 장면 그래프 카드: 제목, 표 칸, 앞 답에 없던 관계 표시, 답 없음. idle은 사용자 FSM 처음 상태의 이름. */
-    sceneGraph: "장면 그래프", sceneColumns: ["주어", "관계", "대상", "장소"], changed: "바뀜", noScene: "장면 답 없음",
+    sceneGraph: "장면 그래프", changed: "바뀜", noScene: "장면 답 없음", triggerKey: "Trigger",
     idle: "대기",
     /** 사용자 FSM(src/brain/userfsm) 화면 이름: 상태는 「활동 + 중·끝」(drinking ongoing → 음수 중), 근거 관계의 생김·없어짐.
      *  카메라 Trigger 이름은 Trigger 정의 표(src/brain/keyword/triggers.ts label)에, 그 밖의 Trigger(말·가전·타이머) 이름은 여기에 둔다. */

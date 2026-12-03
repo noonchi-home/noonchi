@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { TraceRow } from "../../../src/contract/trace";
 import type { WorldChangeKind } from "../../../src/contract/world";
 import { CLASSES, STATES } from "../../../src/world/vocab";
+import { evidenceParts, USER_FSM_TRACE_OLD } from "../../../src/brain/userfsm/labels";
+import { GraphChips } from "./GraphChips";
 import { Item } from "../components/ui/item";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
 import { recentSessionTraceRows, TRACE_ROWS } from "./session-trace";
@@ -34,8 +36,13 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
   const subject = observation && targetLabel(observation.subject);
   const observed = observation?.state ? STATES[observation.state].label : observation && changes[observation.kind];
   const output = observed || row.output || statuses[row.state];
+  // 관계 근거 줄(「사람 입에 대고 있다 컵2 시작」)은 장면 그래프 카드와 같은 칩 셋 + 시작/끝 표로 보인다
+  const graph = !subject && row.input ? evidenceParts(row.input) : null;
+  // 앞서 찍은 기록의 옛 줄 이름(FSM 이동)은 지금 이름(사용자 FSM 판단)으로 보인다
+  const name = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) ? USER_FSM_TRACE_OLD[row.name]! : row.name;
   return <TableRow data-trace-row={row.id} data-trace-state={row.state} aria-current={latest || undefined}>
-    <td>{row.kind}</td><td>{row.name}</td><td>{withoutCupNumber(subject || row.input || "—")}</td>
+    <td>{row.kind}</td><td>{name}</td>
+    <td>{graph ? <GraphChips {...graph} /> : withoutCupNumber(subject || row.input || "—")}</td>
     <td title={statuses[row.state]}>{withoutCupNumber(output)}</td>
   </TableRow>;
 }

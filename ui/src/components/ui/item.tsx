@@ -1,5 +1,6 @@
 // 21st.dev「Basic Item」(id 28573, bundui/item1) 받은 코드.
 // 바꾼 것: 꾸러미의 의존 부품 item.tsx(shadcn Item)를 쓴다. [a]:hover:bg-accent/50 → [a]:hover:bg-hover/50(accent 별칭 없음). muted variant bg-muted/50은 그대로(muted=cream). size say(마스코트 말풍선 카드: sm 여백에 글 text-base 굵게 가운데)를 더함. 설정 1~3단계 큰 글: size setup(sm 여백, 글·제목·설명 text-base)을 더했다. 대시보드 메시지 상자 문장 줄 큰 글: size talk(sm 여백, 글·제목·설명 text-base)을 더했다.
+// PPT 토큰 v4: monitor·states·verdict는 모서리 0, 그림자 없음, 바탕 paper·panel, 강조선 brand. 오른쪽 열 글 크기는 monitor-mascot.css가 토큰 변수로 준다.
 // 원래 글 크기: text-sm(14px). 받은 크기 그대로다(item·제목·설명 text-sm). 더 큰 글은 npm run lint(scripts/lint-ui-type.ts)가 막는다.
 // 커진 글은 say·setup·talk 줄과 현재 판단 제목(decision)에만 쓴다(scripts/lint-ui-type.ts USER_SIZES).
 
@@ -42,9 +43,9 @@ const itemVariants = cva(
       variant: {
         default: "bg-transparent",
         outline: "border-border",
-        monitor: "rounded-xl border-line bg-bento-surface [&_h2]:font-bold [&_small]:text-ink-3",
-        states: "rounded-xl border-line bg-bento-surface [&_small]:text-ink-3 [&_strong]:text-lg [&_strong]:font-bold [&_svg]:text-ink-3 [&>:nth-child(2)]:border-l [&>:nth-child(2)]:border-line",
-        verdict: "rounded-xl border-line bg-bento-surface [&_h2]:font-bold [&_[data-decision-action]]:text-brand-portal",
+        monitor: "rounded-none border-0 border-t border-t-brand bg-paper [&_h2]:font-bold [&_small]:text-ink-3",
+        states: "rounded-none border-0 bg-transparent [&>*]:bg-panel [&_small]:text-ink-3 [&_strong]:text-lg [&_strong]:font-bold",
+        verdict: "rounded-none border-0 bg-panel [&_h2]:font-bold [&_[data-decision-action]]:text-brand",
         signal: "rounded-md bg-inset/65 [&_p]:break-words [&_small]:font-mono [&_small]:text-ink-3",
         muted: "bg-muted/50",
       },

@@ -2,7 +2,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ManualEntry, ManualSignal, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
-import { NodeBus } from "../../src/dashboard/MonitorPane";
 import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 import { recordedTraceAt } from "../../src/dashboard/session-trace";
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace.ts";
@@ -113,42 +112,6 @@ it("writes each observation's own subject and result inline and preserves legacy
   view.rerender(<SessionAgentTrace rows={[cancelled]} />);
   expect(screen.getByRole("cell", {name:"사용자 요청으로 중단"})).toHaveAttribute("title","취소");
   expect(screen.queryByText("손에 있음")).toBeNull();
-});
-
-it("명령 수신과 결과 미확인을 구분하고 전원 관찰은 들어온 시점부터 표시한다", () => {
-  const ack = {...received, id:3, from:"devices", to:"act", topic:"/device/result", status:"unknown",
-    disposition:"recording_received", message:"가전 명령 결과"};
-  const directive = {...received, id:1, from:"manager", to:"act", topic:"/manager/directive", task_id:"active-task", message:"TV 끄기"};
-  const unresolved = {...received, id:4, to:"manager", topic:"/act/directive_result", task_id:"active-task", status:"unknown", message:"실행 지시 결과"};
-  const off = {...received, id:5, from:"devices", to:"brain", topic:"/device/changes",
-    status:"observed", device_id:"tv_living", power:"off" as const, message:"tv_living 꺼짐"};
-  const line = () => document.querySelector("[data-bus-line]")!;
-  const view = render(<NodeBus events={[directive, received, ack]} />);
-  expect(line()).toHaveTextContent("devices → act · TV 끄기 요청 수신 · 0.001초");
-  view.rerender(<NodeBus events={[directive, received, ack, unresolved]} />);
-  expect(line().querySelector("[data-bus-route]")).toHaveTextContent("act → manager");
-  expect(line().querySelector("[data-bus-message]")).toHaveTextContent("TV 끄기 · 실행 결과 미확인");
-  expect(screen.queryByText("TV 꺼짐 관찰")).toBeNull();
-  view.rerender(<NodeBus events={[directive, received, ack, unresolved, off]} />);
-  expect(line()).toHaveTextContent("devices → brain · TV 꺼짐 관찰");
-  view.rerender(<NodeBus events={[{...off, id:6, from:"world", topic:"/world/state", message:"집 상태 변경", issued_ms:1000, received_ms:1008}]} />);
-  expect(line()).toHaveTextContent("world → brain · 집 상태 변경 · 0.008초");
-  view.rerender(<NodeBus events={[]} />);
-  expect(line()).toHaveTextContent("수신 기록 없음");
-  expect(screen.queryByText("TV 꺼짐 관찰")).toBeNull();
-});
-
-it("Node Bus는 가장 최근 전달 한 줄만 둔다: 전달이 늘어도 카드 크기가 그대로다", () => {
-  const off = {...received, id:5, from:"devices", to:"brain", topic:"/device/changes",
-    status:"observed", device_id:"tv_living", power:"off" as const, message:"tv_living 꺼짐"};
-  const card = () => screen.getByRole("region", {name:"Node Bus"});
-  const shape = () => [card().querySelectorAll("[data-bus-line]").length, card().querySelectorAll("[data-bus-route]").length, card().children.length];
-  const view = render(<NodeBus events={[]} />);
-  expect(shape()).toEqual([1, 0, 2]);
-  view.rerender(<NodeBus events={[received, off, {...off,id:6,from:"world",message:"집 상태 변경",topic:"/world/state"}]} verification="TV 꺼짐 비전 확인" />);
-  expect(shape()).toEqual([1, 1, 2]);
-  expect(card()).not.toHaveTextContent("TV 끄기 요청");
-  expect(document.querySelector("[data-bus-footer]")).toHaveTextContent("TV 꺼짐 비전 확인");
 });
 
 function Screen() {
@@ -450,8 +413,8 @@ it("실시간 모니터는 상태를 읽고 자기반성 버튼을 표시하지 
   render(<Screen/>);
   await screen.findByRole("button",{name:/사용자 상태/});
   expect(screen.queryByRole("button",{name:"자기반성하기"})).toBeNull();
-  // 전달이 없으면 Node Bus 한 줄은 「수신 기록 없음」이고, 노드 칸을 따로 늘어놓지 않는다
-  expect(within(screen.getByRole("region",{name:"Node Bus"})).getByText("수신 기록 없음")).toBeInTheDocument();
+  // Node Bus 카드는 없다. 노드 칸도 따로 늘어놓지 않는다
+  expect(screen.queryByRole("region",{name:"Node Bus"})).toBeNull();
   for (const name of ["phone","devices","perception","world","brain","goal","manager","act"]) expect(screen.queryByText(name)).toBeNull();
   expect(writes).toEqual([]);
 });
@@ -479,7 +442,6 @@ it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오�
   act(() => hook.result.current.seek(0));
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(0));
   const page = render(<ManualSessionPane session={hook.result.current} />);
-  expect(screen.getByText("수신 기록 없음")).toBeInTheDocument();
   expect(screen.getByRole("button", {name:/로봇 상태/}).querySelector("strong")).toHaveTextContent("—");
   fireEvent.click(screen.getByRole("button",{name:/사용자 상태/}));
   expect(screen.getByRole("dialog")).toHaveTextContent("아직 학습한 활동 없음");
@@ -488,8 +450,6 @@ it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오�
   act(() => hook.result.current.seek(hook.result.current.count - 1));
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(1));
   render(<ManualSessionPane session={hook.result.current} />);
-  expect(screen.getByText("act → devices")).toBeInTheDocument();
-  expect(within(screen.getByRole("region", {name:"Node Bus"})).getByText("TV 끄기 요청")).toBeInTheDocument();
   expect(screen.getByRole("region", {name:"현재 판단"})).toHaveTextContent(/마시|마셨/);
   for (const name of ["이전", "일시정지", "재생", "다음", "현재로", "반성 기록", "자기반성하기"]) {
     expect(screen.queryByRole("button", {name})).toBeNull();
@@ -515,20 +475,16 @@ it("carries the last recorded robot state into a clip without importing older bu
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));
   render(<ManualSessionPane session={hook.result.current}/>);
   expect(screen.getByRole("button",{name:/로봇 상태/})).toHaveTextContent("대기 중");
-  expect(within(screen.getByRole("region",{name:"Node Bus"})).getByText("수신 기록 없음")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:/로봇 상태/}));
   expect(screen.getByRole("dialog")).not.toHaveTextContent("이동 중");
 });
 
-it("기록기가 받은 로봇 상태는 상태 카드를 갱신하고 노드 사이 마지막 명령을 유지한다", async () => {
+it("기록기가 받은 로봇 상태는 상태 카드를 갱신한다", async () => {
   const robot: StoredNodeDelivery = { ...received, id: 3, from: "act", to: "recorder", topic: "/robot/changes",
     message: "로봇 상태 변경", robot_state: "move" };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
     url.includes("/bus?") ? { events: [received, robot] } : current))));
   render(<Screen/>);
-  expect(await screen.findByText("act → devices")).toBeInTheDocument();
-  expect(within(screen.getByRole("region", {name:"Node Bus"})).getByText("TV 끄기 요청")).toBeInTheDocument();
-  expect(document.querySelectorAll("[data-bus-line]")).toHaveLength(1);
-  expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중");
+  await waitFor(() => expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중"));
   expect(screen.queryByText(/→ recorder/)).toBeNull();
 });

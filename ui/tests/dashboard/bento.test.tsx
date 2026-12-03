@@ -33,15 +33,16 @@ function box(name: string) {
 }
 
 describe("장면 중심 대시보드", () => {
-  it("세 제목은 흰 글씨와 브랜드 빨강 토큰을 쓰고 영상마다 테두리는 한 겹이다", () => {
+  it("세 제목은 흰 글씨(onBrand)와 brand 토큰을 쓰고 영상마다 테두리는 한 겹이다", () => {
     size(1440, 900);
     render(<DashboardScreen {...scene()} />);
     for (const name of names) expect(panel(name).firstElementChild).toHaveAttribute("data-scene-legend");
     const css = (name: string) => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src", `${name}.css`), "utf8");
     const styles = css("styles"), tokens = css("tokens");
-    expect(styles).toMatch(/\[data-scene-legend\]\s*\{[^}]*background:\s*var\(--brand-portal\)[^}]*color:\s*var\(--on-brand\)/s);
+    // 칸 이름표: PPT 토큰 v4 brand 바탕 · onBrand 글
+    expect(styles).toMatch(/\[data-scene-legend\]\s*\{[^}]*background:\s*var\(--brand\)[^}]*color:\s*var\(--on-brand\)/s);
     expect(styles).toMatch(/\[data-scene-panel\]\s*\{[^}]*border:\s*1px solid var\(--line\)/s);
-    expect(tokens).toContain("--brand-portal: #a50034");
+    expect(tokens).toContain("--brand: #a1143e");
     expect(tokens).toContain("--on-brand: #ffffff");
   });
 
