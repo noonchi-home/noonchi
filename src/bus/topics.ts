@@ -116,7 +116,7 @@ const VIEW_KEY_SET: ReadonlySet<string> = new Set(VIEW_KEYS);
 const floorPosition = z.tuple([at,at]);
 const trailPoint = z.strictObject({position:floorPosition, room:z.string().nullable(), at_ms:at});
 const householdPhoto = z.strictObject({id, at_ms:at, serial:rev, cap_from_ms:at.optional(), answered_ms:at.optional(), image_drinking_cup:id.nullable().optional(),
-  cleared_cup:z.strictObject({since_ms:at,from_table:z.boolean()}).optional(), cup_missing_on_return:z.literal(true).optional(), basin_grip:z.strictObject({cup:id,surface:id}).optional(), seats_seen:z.array(z.string()).optional(),
+  cleared_cup:z.strictObject({since_ms:at,from_table:z.boolean()}).optional(), cup_missing_on_return:z.literal(true).optional(), basin_grip:z.strictObject({cup:id,surface:id}).optional(), seats_seen:z.array(z.string()).optional(), person_room:z.string().optional(),
   image_cup_motion:z.strictObject({action:z.enum(["cup_left","cup_reused"]),cup:id,at,drinking_ms:at,left_ms:at.nullable(),table:id}).nullable().optional(),
   held_cup_over_basin:z.strictObject({cup:id,surface:id,carry_ms:at}).optional(), proof:z.strictObject({
   watching_tv:id.optional(), drinking_cup:id.nullable().optional(),

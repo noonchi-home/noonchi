@@ -85,7 +85,10 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
   };
   const p = world.person;
   if (p.visible) {
-    add(`${node(PERSON)}${node(p.room ?? UNKNOWN)}`, p.since_ms ?? o.nowMs);
+    // 트윈 방을 모르면(영상 촬영은 사람 바닥 위치가 없다) 장면 그래프 답이 사람 장소로 말한 방을 쓰고, 보이는 동안 답이 방을 빠뜨려도 지킨다(06)
+    const said = world.household_photo?.person_room;
+    if (said) held.set("person|room", { value: said, since: p.since_ms ?? o.nowMs, miss: 0 });
+    add(`${node(PERSON)}${node(p.room ?? held.get("person|room")?.value ?? UNKNOWN)}`, p.since_ms ?? o.nowMs);
     const rel = value("person|posture_rel", "person", "posture_rel", p.facts.posture_rel);
     const pr = rel && postureRelation(rel.value);
     if (pr) add(line(PERSON, pr[0], pr[1]), rel.since);

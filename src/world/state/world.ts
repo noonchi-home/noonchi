@@ -41,7 +41,7 @@ import { CHANGE_TEXT, HEARD_MAX } from "../labels.js";
 import { inView, type PlaneSurface } from "../place.js";
 import { relatedDeviceIds } from "../relations.js";
 import { cameraKindOf } from "../../devices/kinds.js";
-import { FRESH_MS, FURNITURE, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, STATES, sameDrinkware } from "../vocab.js";
+import { FRESH_MS, FURNITURE, INSIDE_VISIBLE, NEAR_M, POSE_HOLD, ROOMS, STATES, sameDrinkware } from "../vocab.js";
 /** 시청 자리(소파 등 앉는 자리)에 있는 사람의 자리 사실. */
 const SEAT_PLACES = Object.values(FURNITURE).flatMap(f => "seat" in f && "person" in f ? [f.person] : []);
 /** 사람이 놓이는 가구 낱말 → 자세 관계 대상 낱말(couch → sofa, chair → chair). */
@@ -491,6 +491,12 @@ export class WorldState {
     const photo: NonNullable<WorldView["household_photo"]> = {id, at_ms:at, serial:(old?.serial ?? 0)+1, proof:null, ...answered};
     // 이 답에 나온 앉는 자리(장면 그래프 답만 관계를 싣는다): 판단 글이 카메라가 자리를 벗어난 것과 자리를 비운 것을 가른다
     if (scene?.relations) photo.seats_seen = [...new Set(scene.relations.flatMap(r => [r.subject, r.object]).flatMap(w => SEAT_WORDS.has(w) ? [SEAT_WORDS.get(w)!] : []))];
+    // 이 답이 사람 장소(place 속성)로 말한 방: 사람 → 방 줄이 먼저, 없으면 사람 관계 줄의 장소 칸. 방이 둘 이상이면(사람이 여럿) 싣지 않는다
+    const room = (w: string | undefined) => w !== undefined && w !== "unknown" && Object.hasOwn(ROOMS, w);
+    const own = scene?.relations?.filter(r => r.subject === PERSON) ?? [];
+    const said = new Set(own.filter(r => room(r.relation)).map(r => r.relation));
+    const rooms = said.size ? said : new Set(own.flatMap(r => room(r.place) ? [r.place] : []));
+    if (rooms.size === 1) photo.person_room = [...rooms][0]!;
     // Carry the previous capture across one capacity skip, even if a STATE subscriber misses that update.
     if (capped && old?.proof && old.id !== id) photo.cap_from_ms = old.at_ms;
     this.householdPhoto = photo;
