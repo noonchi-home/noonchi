@@ -1,7 +1,7 @@
 // 확정 시안(2026-12-03 사용자 「대시보드 이걸로 확정할게」, 사본 ui/tests/fixtures/right-column-sketch-1203.html)의 글이 실제 카드 글과 같다.
 // 시안 장면(사람1이 의자1에 앉아 컵1을 입에 댐 → 마시기 시작 → 음수 중)을 같은 자료로 그려 장면 그래프 줄·Trigger 띠·Agent Trace 줄을 견준다.
 // Agent Trace 줄은 앞서 찍은 기록(02·08)에 저장된 꼴 그대로 그린다(서버가 지금 쓰는 줄 글은 tests/right-column-sketch-trace.test.ts가 시안과 견준다).
-// 시안을 바꾸면 사본도 바꾼다.
+// 시안을 바꾸면 사본도 바꾼다. 사본 글은 영어다(사용자 12-03 「원래 영어면 그냥 원래대로 영어로」: 현재 판단 카드 밖은 코드 원래 이름).
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -43,10 +43,10 @@ const answer = (offsetMs: number, lines: string[]): StoredNodeDelivery => ({ id:
 const before = answer(1000, ["person_1 sitting_on chair kitchen", "cup_1 placed_on dining_table kitchen"]);
 const now = answer(3000, ["person_1 sitting_on chair kitchen", "person_1 mouth_on cup_1 kitchen", "cup_1 placed_on dining_table kitchen"]);
 
-it("장면 그래프 카드: 제목·줄(칩 셋·바뀜 표·장소)·Trigger 띠 글이 확정 시안과 같다", () => {
-  render(<SceneGraphCard rows={sceneGraphRows([before, now])} trigger={{ trigger: "마시기 시작", evidence: null }} />);
-  const card = screen.getByRole("region", { name: "장면 그래프" });
-  const sketchCard = [...sketch.querySelectorAll(".card")].find(c => text(c.querySelector("h3")!) === "장면 그래프")!;
+it("Scene graph 카드: 제목·줄(칩 셋·changed 표·장소)·Trigger 띠 글이 확정 시안과 같다", () => {
+  render(<SceneGraphCard rows={sceneGraphRows([before, now])} trigger={{ trigger: "drinking started", evidence: null }} />);
+  const card = screen.getByRole("region", { name: "Scene graph" });
+  const sketchCard = [...sketch.querySelectorAll(".card")].find(c => text(c.querySelector("h3")!) === "Scene graph")!;
   expect(text(card.querySelector("h2")!)).toBe(text(sketchCard.querySelector("h3")!));
   expect([...card.querySelectorAll("[data-scene-row]")].map(row =>
     [...row.querySelectorAll("[data-graph-node], [data-graph-relation], [data-graph-attribute], [data-scene-changed], [data-scene-place]")].map(text)))
@@ -60,7 +60,7 @@ it("장면 그래프 카드: 제목·줄(칩 셋·바뀜 표·장소)·Trigger �
   expect(cssValue(".monitor-agent-trace", "flex")).toBe("1 1 0");
 });
 
-it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목표 준비 줄도 KIND·NAME·INPUT(칩)·OUTPUT 글이 확정 시안과 같다", () => {
+it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목표 준비 줄도 KIND·NAME·INPUT(칩)·OUTPUT 글이 확정 시안과 같다(기록된 한국어 글은 원래 이름으로)", () => {
   // 08 기록에 저장된 꼴: 근거의 사람은 번호 없이, 상태 이동 줄은 옛 이름 「FSM 이동」과 입력 그때 상태,
   // 미리 계획은 「목표 준비」 줄(작성 중 → 준비됨), 그 사이 LLM 계획 작성 줄
   const row = (id: string, name: string, input: string, output: string, kind: TraceRow["kind"] = "AGENT"): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind,
@@ -76,7 +76,7 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목�
     td.querySelector(chips) ? [...td.querySelectorAll(chips)].map(text).join("|") : text(td));
   const shown = within(table).getAllByRole("row").slice(1).map(row => cells(row, "[data-graph-node], [data-graph-relation], [data-graph-change]"));
   const drawn = [...sketchTable.querySelectorAll("tbody tr")].map(row => cells(row, ".chip, .tag"));
-  // 시안 세 줄: Trigger 인식 → 사용자 FSM 판단 → 계획 준비(미리 만든 계획이 준비된 때 한 줄)
+  // 시안 세 줄: Trigger → User FSM → Plan ready(미리 만든 계획이 준비된 때 한 줄)
   expect(drawn).toHaveLength(3);
   expect(shown).toEqual(drawn);
 });

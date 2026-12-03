@@ -349,9 +349,9 @@ describe("대시보드 밤 반성 보기", () => {
       robot: { state: "실행 중", step: "식탁으로 가 주세요", device: "TV · 가전 응답 확인" } };
     const { rerender } = draw(screenAt(2, { system }));
     const pane = within(screen.getByRole("group", {name: "System Monitor"}));
-    expect(pane.getByRole("button", {name: /사용자 상태/})).toHaveTextContent("자리에 없음");
+    expect(pane.getByRole("button", {name: /User state/})).toHaveTextContent("자리에 없음");
     expect(pane.getByRole("region", {name: "현재 판단"})).toHaveTextContent("다음 활동 관찰 중");
-    fireEvent.click(pane.getByRole("button", {name: /로봇 상태/}));
+    fireEvent.click(pane.getByRole("button", {name: /Robot state/}));
     expect(screen.getByRole("dialog", {name: "로봇 상태"})).toHaveTextContent("식탁으로 가 주세요");
     rerender(<DashboardScreen {...screenAt(2, { system, reflection: { pane: { step: "후보", states: ["drinking"], edges: [] } } })} />);
     expect(document.querySelector("[data-system-state]")).toBeNull();

@@ -8,13 +8,8 @@ export const WORDS = {
     noLearnedActivity: "아직 학습한 활동 없음", start: "세션 시작", person: "사용자 상태", robot: "로봇 상태",
     bus: "Node Bus",
     traceTitle: "Agent Trace",
-    /** 장면 그래프 카드: 제목, 표 칸, 앞 답에 없던 관계 표시, 답 없음. idle은 사용자 FSM 처음 상태의 이름. */
-    sceneGraph: "장면 그래프", changed: "바뀜", noScene: "장면 답 없음", triggerKey: "Trigger",
-    idle: "대기",
-    /** 사용자 FSM(src/brain/userfsm) 화면 이름: 상태는 「활동 + 중·끝」(drinking ongoing → 음수 중), 근거 관계의 생김·없어짐.
-     *  카메라 Trigger 이름은 Trigger 정의 표(src/brain/keyword/triggers.ts label)에, 그 밖의 Trigger(말·가전·타이머) 이름은 여기에 둔다. */
+    /** 사용자 FSM(src/brain/userfsm) 현재 판단 카드 말. 오른쪽 열의 다른 카드 글은 코드 원래 이름이다(english.ts). */
     userFsm: {
-      timer: (sec: number) => `타이머 ${sec}초`,
       /** 현재 판단 카드: 행동 전 기다림, 타이머 동안 기다림, 행동마다 할 말·하는 중·마친 말(실행 모듈이 멈추면 그 까닭 글). */
       wait: "다음 변화를 기다릴게요.",
       waitTimer: (sec: number) => `${sec}초 기다릴게요.`,
@@ -26,7 +21,6 @@ export const WORDS = {
     },
     sameStamp: "기록상 0초",
     speaker: "눈치",
-    noTrace: "기록된 Agent Trace 없음",
     decision: "현재 판단", task: "작업 진행", noTask: "진행 중인 작업 없음",
     details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
     previous: "이전", next: "다음", play: "재생", pause: "일시정지", live: "현재로", loading: "기록을 읽는 중",
