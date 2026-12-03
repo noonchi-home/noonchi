@@ -10,7 +10,7 @@ export { type SyncState } from "./sync/aligner.js";
 export { twinLandmarks } from "./sync/landmarks.js";
 export { StartPoseError, type StartPose, StartStore, describeStart, readStartPose, startPosePath } from "./sync/start.js";
 export { wallSegments } from "./sync/walls.js";
-export { CameraTrackError, CameraTrackRecorder, cameraTrackReplay, type TrackEye } from "./sync/track.js";
+export { CameraTrackError, CameraTrackRecorder, cameraTrackReplay, recordedWalks, type TrackEye } from "./sync/track.js";
 
 export { phoneCommandRoutes, phoneOwnerRoutes } from "./node.js";
 export { PhoneClaims, type ClaimKind } from "./owner.js";
