@@ -1,5 +1,5 @@
 // 서버가 쓰는 사용자 FSM Agent Trace 줄 글(HomeTrace.userFsm)을 대시보드가 보이는 글(원래 이름, ui/src/dashboard/english.ts)이 확정 시안
-// (ui/tests/fixtures/right-column-sketch-1203.html, 2026-12-03 사용자 확정)의 Agent Trace 줄과 같다: 시안 장면(person_1이 cup_1을 입에 댐 → drinking started → drinking ongoing).
+// (ui/tests/fixtures/right-column-sketch-1203.html, 2026-12-03 사용자 확정)의 Agent Trace 줄과 같다: 시안 장면(person이 cup_1을 입에 댐 → drinking started → drinking ongoing).
 // 서버 글은 한국어 그대로이고 화면이 같은 표를 거꾸로 읽는다. 칩 칸은 칩 글을 띄어 쓴 근거 글이다.
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";

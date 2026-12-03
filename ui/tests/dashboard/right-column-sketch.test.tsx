@@ -40,8 +40,8 @@ let id = 1;
 const answer = (offsetMs: number, lines: string[]): StoredNodeDelivery => ({ id: id++, event: "node_delivery", session: "sketch", seq: 1,
   from: "perception", to: "world", topic: "/perception/scene", issued_ms: offsetMs + 2000, received_ms: offsetMs + 2001, message: "사진 관찰 결과",
   scene_kind: "scene", frame_id: "f" + offsetMs, observed_ms: offsetMs, relations: lines.map(rel) });
-const before = answer(1000, ["person_1 sitting_on chair kitchen", "cup_1 placed_on dining_table kitchen"]);
-const now = answer(3000, ["person_1 sitting_on chair kitchen", "person_1 mouth_on cup_1 kitchen", "cup_1 placed_on dining_table kitchen"]);
+const before = answer(1000, ["person sitting_on chair kitchen", "cup_1 placed_on dining_table kitchen"]);
+const now = answer(3000, ["person sitting_on chair kitchen", "person mouth_on cup_1 kitchen", "cup_1 placed_on dining_table kitchen"]);
 
 it("Scene graph 카드: 제목·줄(칩 셋·changed 표·장소)·Trigger 띠 글이 확정 시안과 같다", () => {
   render(<SceneGraphCard rows={sceneGraphRows([before, now])} trigger={{ trigger: "drinking started", evidence: null }} />);

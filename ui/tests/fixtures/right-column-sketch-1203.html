@@ -72,8 +72,8 @@
 
     <div class="card">
       <h3>Scene graph</h3>
-      <div class="row"><span class="chip">person_1</span><span class="chip rel">sitting_on</span><span class="chip">chair</span><span class="place">kitchen</span></div>
-      <div class="row"><span class="chip">person_1</span><span class="chip rel">mouth_on</span><span class="chip">cup_1</span><span class="tag">changed</span><span class="place">kitchen</span></div>
+      <div class="row"><span class="chip">person</span><span class="chip rel">sitting_on</span><span class="chip">chair</span><span class="place">kitchen</span></div>
+      <div class="row"><span class="chip">person</span><span class="chip rel">mouth_on</span><span class="chip">cup_1</span><span class="tag">changed</span><span class="place">kitchen</span></div>
       <div class="row"><span class="chip">cup_1</span><span class="chip rel">placed_on</span><span class="chip">dining_table</span><span class="place">kitchen</span></div>
       <div class="trigger"><span class="k">Trigger</span><span class="v">drinking started</span></div>
     </div>
@@ -83,7 +83,7 @@
       <table class="trace">
         <thead><tr><th>KIND</th><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead>
         <tbody>
-          <tr><td>AGENT</td><td>Trigger</td><td><span class="chip">person_1</span> <span class="chip rel">mouth_on</span> <span class="chip">cup_1</span> <span class="tag">start</span></td><td>drinking started</td></tr>
+          <tr><td>AGENT</td><td>Trigger</td><td><span class="chip">person</span> <span class="chip rel">mouth_on</span> <span class="chip">cup_1</span> <span class="tag">start</span></td><td>drinking started</td></tr>
           <tr><td>AGENT</td><td>User FSM</td><td>drinking started</td><td>drinking ongoing</td></tr>
           <tr><td>AGENT</td><td>Plan ready</td><td>clear cup</td><td>ready</td></tr>
         </tbody>
