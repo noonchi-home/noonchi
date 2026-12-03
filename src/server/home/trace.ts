@@ -95,14 +95,14 @@ export class HomeTrace extends TraceJournal {
 
   /** 사용자 FSM 판단 한 번(/userfsm/happened): FSM에 들어간 Trigger마다 「Trigger 인식」 줄(근거 → Trigger), 그 Trigger로 한 상태 이동·타이머·행동마다
    *  「사용자 FSM 판단」 줄.
-   *  같은 Trigger의 이동과 행동은 앞뒤 차례와 상관없이 한 줄이다(다음 상태 · 행동). 이 판단에 Trigger 줄이 없으면(LLM 상태 맞추기만) 입력은 그때 상태다.
+   *  같은 Trigger·같은 활동의 이동과 행동은 앞뒤 차례와 상관없이 한 줄이다(다음 상태 · 행동). 이 판단에 Trigger 줄이 없으면(LLM 상태 맞추기만) 입력은 그때 상태다.
    *  무시·넘김·모르는 상태는 이 줄이 아니다. */
   userFsm(j: UserFsmJudgment): void {
     const ALIGN = "align";
     let lastTrigger: string | null = null;
     let cause: { trigger: string } | Record<string, never> = {};
     const paired = (a: UserFsmJudgment["happened"][number] | undefined, b: UserFsmJudgment["happened"][number], kind: string) =>
-      a?.kind === kind && a.trigger === b.trigger && a.t === b.t;
+      a?.kind === kind && a.trigger === b.trigger && a.t === b.t && a.activity === b.activity;
     j.happened.forEach((h, i) => {
       // 그 사건 때 상태: 뒤 사건의 첫 출발 상태(그때까지 바뀌지 않았다), 없으면 판단 뒤 상태
       const at = h.from ?? j.happened.slice(i + 1).find((x) => x.from !== undefined)?.from ?? j.state;

@@ -1,6 +1,6 @@
 // Agent Trace의 사용자 FSM 줄(src/server/home/trace.ts HomeTrace.userFsm): 판단 한 번마다 FSM에 들어간 Trigger는 「Trigger 인식」(입력 근거 → 출력 Trigger 이름),
 // 상태 이동·타이머·행동은 「사용자 FSM 판단」(PPT 06 슬라이드 말, 옛 이름 FSM 이동) 줄이다.
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { UserFsmJudgment } from "../src/contract/userfsm.js";
 import { evidenceLine, evidenceText } from "../src/brain/userfsm/labels.js";
 import { HomeTrace } from "../src/server/home/trace.js";
@@ -92,5 +92,20 @@ it("여러 활동: 한 Trigger로 두 활동의 타이머가 켜지면 타이머
   expect(fsmRows).toEqual([
     ["AGENT", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 16초"],
     ["AGENT", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 10초"],
+  ]);
+});
+
+it("여러 활동: 한 Trigger로 두 활동이 행동과 함께 옮기면 이동 줄마다 같은 활동의 행동만 짝짓는다(앞 활동 이동이 뒤 활동 행동을 가져가지 않는다)", () => {
+  const trace = new HomeTrace("e", () => T(100), () => {});
+  const event = vi.spyOn(trace, "event");
+  trace.userFsm(judgment({ observed_ms: T(30), trigger: "left seat(sofa)", happened: [
+    { t: T(30), kind: "action", trigger: "left seat(sofa)", action: "clear cup", activity: "drinking" },
+    { t: T(30), kind: "move", trigger: "left seat(sofa)", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+    { t: T(30), kind: "action", trigger: "left seat(sofa)", action: "turn off tv", activity: "watching_tv" },
+    { t: T(30), kind: "move", trigger: "left seat(sofa)", from: "watching_tv ongoing", to: "watching_tv done", activity: "watching_tv" },
+  ], state: "watching_tv done" }));
+  expect(event.mock.calls.filter((c) => c[0] === "fsm_move").map((c) => [c[4]?.fsm, c[4]?.personState, c[4]?.action])).toEqual([
+    ["move", "drinking done", "clear cup"],
+    ["move", "watching_tv done", "turn off tv"],
   ]);
 });
