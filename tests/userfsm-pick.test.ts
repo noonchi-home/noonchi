@@ -80,6 +80,9 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain("그 밖에는 «(새로)»가 붙은 줄에 나온 변화만 트리거로 고른다");
     // 실제 03: 마지막 사진에 컵을 놓음(holding 끝)과 컵이 싱크대 안(inside 시작)이 함께 새로 나왔고, 컵을 내려놓음을 골라 싱크대에 넣음은 판단받지 못했다
     expect(systemText(m)).toContain("사람이 물건을 놓는 것과 그 물건이 간 곳이 같은 때 함께 보이면(holding 끝과 inside·placed_on 시작) 간 곳을 고른다.");
+    // 실제 03: 싱크대 앞에 선 것만으로 설거지 중이라 했고, 한 모금 사이 컵을 내려놓자 음수 끝이라 해서 밤이 설거지 상태와 음수 끝의 자리 떠남 화살표를 만들었다
+    expect(systemText(m)).toContain("사람이 선 곳(standing_at)은 거기서 무엇을 하는지 보여 주지 않는다: 싱크대 앞에 서 있다고 설거지하는 것은 아니다.");
+    expect(systemText(m)).toContain("활동은 그 안의 짧은 멈춤에도 이어진다: 한 모금 사이에 컵을 내려놓고 자리에 그대로 있으면 아직 마시는 중이다. 사람이 그 활동에서 넘어가면(자리를 뜸, 물건을 치움, 다른 활동을 시작함) 끝난다.");
     expect(systemText(m)).not.toContain("clear cup");
   });
 
@@ -95,6 +98,8 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain('"evidence": <evidence or null>}');
     expect(systemText(m)).toContain("  · sat down(sofa) ({person}{sitting_on}{sofa} starts)");
     expect(systemText(m)).toContain("When the person lets go of an object and the same moment shows where it went (holding ends and inside or placed_on starts), pick where it went.");
+    expect(systemText(m)).toContain("Where the person stands (standing_at) does not show what they do there: standing at the sink is not washing dishes.");
+    expect(systemText(m)).toContain("An activity goes on through short pauses within it: putting the cup down between sips while staying in the seat is still drinking. It is done when the person moves on from it: leaves the seat, puts the object away, or starts another activity.");
     // 한국어는 들은 말 줄 모양(「사람이 말함」)에만 남는다
     expect(systemText(m).replace("사람이 말함: 「…」", "")).not.toMatch(/[가-힣]/u);
     expect(systemText(m)).not.toContain("clear cup");
