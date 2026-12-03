@@ -173,6 +173,8 @@ export interface HouseholdPhoto {
   /** 이 사진의 장면 그래프 답에 나온 앉는 자리(사람이 놓이는 가구를 자세 관계 대상 낱말로: sofa · chair · bed · floor). 관계를 싣지 않는 답이면 칸이 없다.
    *  판단 글은 사람이 안 보일 때 앉은 자리가 여기 없으면 앉아 있음을 끝내지 않는다(카메라가 자리를 벗어남, src/brain/keyword/text.ts). */
   seats_seen?: string[];
+  /** 이 사진의 장면 그래프 답이 사람 장소(place 속성)로 말한 방(living_room · kitchen 등, 하나일 때만). 판단 글은 트윈 방을 모를 때 이 방을 쓴다. */
+  person_room?: string;
   cap_from_ms?: number;
   id: string; at_ms: number; serial: number;
   /** 집 상태 노드가 이 사진의 VLM 답(또는 답 없음)을 넣은 때(노드 시계). at_ms는 촬영 시각이다. 다시 낸 상태의 발행 시각(WorldView at_ms)과 다르다. */

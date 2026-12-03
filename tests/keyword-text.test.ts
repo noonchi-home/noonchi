@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { WorldChange, WorldFact, WorldFixture, WorldObject, WorldPerson, WorldView } from "../src/contract/world.js";
 import { graphLines, KeywordGraph } from "../src/brain/keyword/text.js";
+import { cameraChanges } from "../src/brain/keyword/triggers.js";
 
 const T = (h: number, m: number, s: number) => Date.UTC(2026, 10, 7, h - 9, m, s);
 const NOW = T(21, 0, 10);
@@ -85,6 +86,22 @@ describe("판단 글 (바뀐 줄만 시각과 함께)", () => {
     expect(twice).toContain("21:00:07 start {person}{mouth_on}{cup_2}");
     expect(twice).toContain("21:00:10 end {person}{mouth_on}{cup_2}");
     expect(twice).not.toContain("[ongoing] {person}{mouth_on}");
+  });
+
+  // 영상 촬영은 사람 바닥 위치가 없어 방(트윈)을 모른다: 장면 그래프 답이 사람 장소로 말한 방(온톨로지 장소 속성 값)을 쓴다
+  // (06: 판단 글이 {person}{unknown}이라 「사람 나타남」이 정의({person}{<room>} 시작)와 맞지 않아 거절됐다)
+  it("사람 방(트윈)을 모르면 이 사진 답이 사람 장소로 말한 방을 쓰고, 보이는 동안 답이 방을 빠뜨려도 그 방을 지킨다", () => {
+    const g = new KeywordGraph({ offsetMinutes: 540 });
+    const at = (w: WorldView, t: number, person_room?: string) =>
+      g.text({ ...w, household_photo: { id: `e${t}`, at_ms: t, serial: 1, proof: null, ...(person_room ? { person_room } : {}) } } as WorldView, [], t);
+    const before = at(view({ visible: false, room: null, since_ms: T(21, 0, 0) }, [], [], T(21, 0, 2)), T(21, 0, 2));
+    const back = at(view({ room: null, since_ms: T(21, 0, 4) }, [], [], T(21, 0, 4)), T(21, 0, 4), "living_room");
+    expect(back).toContain("21:00:04 start {person}{living_room}");
+    const fresh = back.split(/\r?\n/).filter((l) => /^\d{2}:\d{2}:\d{2} (start|end) /.test(l) && !before.includes(l));
+    expect(cameraChanges(fresh, back).map((c) => c.def.name)).toContain("person appeared");
+    const next = at(view({ room: null, since_ms: T(21, 0, 4) }, [], [], T(21, 0, 6)), T(21, 0, 6));
+    expect(next).toContain("[ongoing] {person}{living_room}");
+    expect(next).not.toContain("{person}{unknown}");
   });
 
   it("끝 줄 시각은 그 줄이 있던 마지막 글의 사진 촬영 시각이다: 집 상태를 늦게 낸 시각(VLM 답 뒤)이 아니다(실제 04-6: 끝 줄이 38초였다)", () => {

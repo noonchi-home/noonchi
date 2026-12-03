@@ -73,6 +73,18 @@ describe("장면 VLM 물건: VLM 무조건 우선", () => {
     expect(photo(5000,null)?.surface).toBeNull();
   });
 
+  it("집 사진은 장면 그래프 답이 사람 장소로 말한 방을 싣는다: 사람 → 방 줄이 먼저, 없으면 사람 관계 줄의 장소 칸, 방이 둘이거나 모름이면 싣지 않는다", () => {
+    const world=new WorldState({surfaces:()=>[],floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
+    const photo=(at:number,relations:{subject:string;relation:string;object:string;place:string}[])=>{
+      world.applyScene("e"+at,at,{objects:[],observations:[],household:{seats:"unknown",dining_food:"unknown",people:[],cup_on_dining_table:null},relations},new Map(),undefined,at,at);
+      return world.view(at).household_photo?.person_room;
+    };
+    expect(photo(1000,[{subject:"person",relation:"standing_at",object:"dining_table",place:"kitchen"},{subject:"person",relation:"living_room",object:"none",place:"living_room"}])).toBe("living_room");
+    expect(photo(2000,[{subject:"person",relation:"standing_at",object:"counter",place:"kitchen"}])).toBe("kitchen");
+    expect(photo(3000,[{subject:"person",relation:"living_room",object:"none",place:"living_room"},{subject:"person",relation:"kitchen",object:"none",place:"kitchen"}])).toBeUndefined();
+    expect(photo(4000,[{subject:"person",relation:"not_visible",object:"none",place:"unknown"}])).toBeUndefined();
+  });
+
   it("YOLO가 놓쳐도 장면 VLM이 그 자리 컵을 답하는 동안은 사라지지 않고, VLM이 그 컵을 빼고 답하면 사라진다", () => {
     const run = (vlm: boolean) => {
       const w = ws();
