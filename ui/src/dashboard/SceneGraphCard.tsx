@@ -33,12 +33,12 @@ export function SceneGraphCard({ rows, trigger }: { rows: readonly SceneRow[] | 
   return <Item asChild variant="monitor" aria-label={W.sceneGraph} className="monitor-scene-graph">
     <section ref={card}>
       <h2>{W.sceneGraph}</h2>
-      {/* 줄마다 [주어 칩][관계 칩][대상 칩], 바뀐 관계는 「바뀜」 표, 장소(노드 속성)는 줄 오른쪽 끝 작은 글 */}
+      {/* 줄마다 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 = 값」 글), 바뀐 줄은 「바뀜」 표, 장소(노드 속성)는 줄 오른쪽 끝 작은 글 */}
       <ul className="monitor-scene-rows" aria-label={W.sceneGraph}>{Array.from({ length: slots }, (_, i) => {
         const row = shown?.[i];
         if (!row) return <li key={"empty-" + i} data-scene-empty>{i === 0 && !shown?.length ? W.noScene : ""}</li>;
         return <li key={row.key} data-scene-row data-changed={row.changed || undefined}>
-          <GraphChips subject={row.subject} relation={row.relation} object={row.object} />
+          {row.attribute ? <span data-graph-attribute>{row.attribute}</span> : <GraphChips subject={row.subject} relation={row.relation} object={row.object} />}
           {row.changed && <Status variant="delivery" data-scene-changed>{W.changed}</Status>}
           <small data-scene-place>{row.place}</small>
         </li>;

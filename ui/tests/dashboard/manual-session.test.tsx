@@ -53,6 +53,20 @@ it("shows the latest three records in order, replacing an earlier pending row wh
   expect(screen.queryByText("시청 종료")).toBeNull();
 });
 
+it("재생 시점의 Agent Trace는 장면 그래프·현재 판단 카드와 같은 사건 차례로 자른다: 근거 사진 시각보다 늦게 기록된 Trigger·판단 줄도 보인다(02 32.4초)", () => {
+  // 02 기록(resident-run-U1203a): 자리 떠남 근거 사진 464758(영상 29.97초), Trigger·판단 줄 기록 467579(사건 525·527).
+  // 32.4초 화면은 사건 544(사진 시각 465400)에 놓여 장면 그래프 Trigger 띠·현재 판단은 이미 자리 떠남·TV 끄기다
+  const trace = (id: number, atMs: number, name: string, output: string): SessionTraceRevision => ({ id, atMs, seq: 0, session: "r",
+    row: { id: "row" + id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT", name, input: "", output, started_ms: null, ended_ms: null, state: "done" } });
+  const revisions = [trace(211, 449_723, "Trigger 인식", "앉음(소파)"), trace(525, 467_579, "Trigger 인식", "자리 떠남(소파)"),
+    trace(527, 467_579, "FSM 이동", "TV 시청 끝"), trace(600, 465_000, "Trigger 인식", "사람 사라짐")];
+  const at544 = { key: "delivery-544", seq: 0, atMs: 467_620, delivery: { ...received, id: 544, seq: 0 }, playbackCaptureMs: 465_400 };
+  expect(recordedTraceAt(revisions, at544, 0).map(r => r.output)).toEqual(["앉음(소파)", "자리 떠남(소파)", "TV 시청 끝"]);
+  // trace 판에 놓인 시점(사건 사이 보간 자리)은 그 판까지다
+  expect(recordedTraceAt(revisions, { key: "trace-525", seq: 0, atMs: 467_579, trace: revisions[1]!, playbackCaptureMs: 465_300 }, 0)
+    .map(r => r.output)).toEqual(["앉음(소파)", "자리 떠남(소파)"]);
+});
+
 it("Agent Trace 카드가 넘치면 가장 오래된 줄부터 빼고 최신 줄을 남긴다(카드 높이 고정)", () => {
   const base: TraceRow = {id:"r0", rev:1, activity_id:"a", refs:{}, kind:"OBSERVATION", name:"물건 상태 변화",
     input:"컵", output:"불투명", state:"done", started_ms:1, ended_ms:1};

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대시보드 오른쪽 열 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --brand: #A1143E; --onBrand: #FFFFFF; --ink: #2A2627; --secondary: #574F50; --caption: #645B5B;
+    --paper: #FFFFFF; --panel: #F6F6F6; --neutral: #B9C0C4; --paleNeutral: #E8EBEC; --tint: #F4E5EA;
+    --midTint: #D698AA; --rule: #DCB4BF; --grid: #E4E4E4;
+    --section: 29px; --headline: 25px; --body: 20px; --componentTitle: 19px; --table: 16px; --caption-size: 13px;
+    --margin: 32px; --gap: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+  body { font-family: Pretendard, "Malgun Gothic", sans-serif; font-weight: 600; color: var(--ink); background: var(--paper); }
+  .frame { display: grid; grid-template-columns: 1fr 640px; gap: var(--gap); padding: var(--margin); width: 1920px; }
+  .left { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); }
+  .ph { background: var(--panel); display: flex; align-items: center; justify-content: center; color: var(--caption); font-size: var(--body); }
+  .label { display: inline-block; background: var(--brand); color: var(--onBrand); font-size: var(--table); font-weight: 700; padding: 4px 10px; }
+  .right { display: flex; flex-direction: column; gap: var(--gap); }
+  .card { border-top: 1px solid var(--brand); background: var(--paper); padding: 14px 0 0; }
+  .card h3 { font-size: var(--componentTitle); font-weight: 700; margin-bottom: 10px; }
+  .states { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+  .state { background: var(--panel); padding: 14px 16px; }
+  .state .k { font-size: var(--caption-size); color: var(--caption); }
+  .state .v { font-size: var(--headline); font-weight: 700; margin-top: 4px; }
+  .state .v.brand { color: var(--brand); }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 0.8px solid var(--grid); font-size: var(--table); }
+  .chip { display: inline-block; padding: 4px 12px; border: 0.8px solid var(--neutral); background: var(--paper); font-size: var(--table); }
+  .chip.rel { border-color: var(--brand); color: var(--brand); background: var(--tint); }
+  .place { margin-left: auto; color: var(--caption); font-size: var(--caption-size); }
+  .tag { background: var(--brand); color: var(--onBrand); font-size: var(--caption-size); padding: 2px 8px; }
+  .trigger { margin-top: 10px; background: var(--panel); padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: var(--table); }
+  .trigger .k { color: var(--caption); font-size: var(--caption-size); }
+  .trigger .v { color: var(--brand); font-weight: 700; }
+  .step { margin-top: 12px; }
+  .step .t { font-size: var(--table); font-weight: 700; margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cond { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 0.8px solid var(--grid); font-size: var(--table); }
+  .cond .ok { color: var(--brand); font-weight: 700; }
+  .cond .k { color: var(--caption); font-size: var(--caption-size); }
+  .fsm { display: flex; align-items: center; gap: 10px; font-size: var(--table); }
+  .fsm .to { background: var(--brand); color: var(--onBrand); padding: 6px 14px; font-weight: 700; }
+  .act { display: grid; grid-template-columns: 1fr auto; padding: 6px 0; border-bottom: 0.8px solid var(--grid); font-size: var(--table); }
+  .act .s { color: var(--caption); }
+  .trace { width: 100%; border-collapse: collapse; font-size: var(--table); }
+  .trace th { background: var(--brand); color: var(--onBrand); font-weight: 700; text-align: left; padding: 6px 10px; }
+  .trace td { padding: 6px 10px; border-bottom: 0.8px solid var(--rule); }
+  .trace td:first-child { color: var(--caption); font-size: var(--caption-size); }
+  .judge { background: var(--panel); padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+  .judge .k { font-size: var(--componentTitle); font-weight: 700; }
+  .judge .v { font-size: var(--headline); font-weight: 700; color: var(--brand); }
+  .judge .say { font-size: var(--body); color: var(--secondary); margin-top: 4px; }
+  .mascot { margin-left: auto; width: 72px; height: 72px; background: var(--paleNeutral); display: flex; align-items: center; justify-content: center; font-size: var(--caption-size); color: var(--caption); }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="left">
+    <div class="ph"><span class="label">Vision</span>&nbsp; 폰 카메라 화면</div>
+    <div class="ph"><span class="label">Digital Twin</span>&nbsp; 트윈</div>
+  </div>
+
+  <div class="right">
+    <span class="label" style="align-self:flex-start">System Monitor</span>
+
+    <div class="states">
+      <div class="state"><div class="k">사용자 상태</div><div class="v brand">음수 중</div></div>
+      <div class="state"><div class="k">로봇 상태</div><div class="v">대기</div></div>
+    </div>
+
+    <div class="card">
+      <h3>장면 그래프</h3>
+      <div class="row"><span class="chip">사람1</span><span class="chip rel">앉아 있다</span><span class="chip">의자1</span><span class="place">주방</span></div>
+      <div class="row"><span class="chip">사람1</span><span class="chip rel">입에 대고 있다</span><span class="chip">컵1</span><span class="tag">바뀜</span><span class="place">주방</span></div>
+      <div class="row"><span class="chip">컵1</span><span class="chip rel">위에 있다</span><span class="chip">식탁1</span><span class="place">주방</span></div>
+      <div class="trigger"><span class="k">Trigger</span><span class="v">마시기 시작</span></div>
+    </div>
+
+    <div class="card">
+      <h3>Agent Trace</h3>
+      <table class="trace">
+        <thead><tr><th>KIND</th><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead>
+        <tbody>
+          <tr><td>AGENT</td><td>Trigger 인식</td><td><span class="chip">사람1</span> <span class="chip rel">입에 대고 있다</span> <span class="chip">컵1</span> <span class="tag">시작</span></td><td>마시기 시작</td></tr>
+          <tr><td>AGENT</td><td>사용자 FSM 판단</td><td>마시기 시작</td><td>음수 중</td></tr>
+          <tr><td>AGENT</td><td>계획 준비</td><td>컵 치우기</td><td>준비됨</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="judge">
+      <div><div><span class="k">현재 판단</span>&nbsp; <span class="v">대기</span></div><div class="say">“다음 변화를 기다릴게요.”</div></div>
+      <div class="mascot">마스코트</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
