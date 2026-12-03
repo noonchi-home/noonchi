@@ -35,21 +35,23 @@ it("shows the records in order (the card keeps as many as fit), replacing an ear
   ];
   const at = (ms: number) => recordedTraceAt(revisions, {key:"test",seq:2,atMs:ms,archiveStartSeq:2}, 1230);
   const view = render(<SessionAgentTrace rows={at(1233)} />);
-  expect(screen.getByRole("cell", {name:"기록된 Agent Trace 없음"})).toBeVisible();
+  expect(screen.getByRole("cell", {name:"no trace"})).toBeVisible();
   expect(screen.getAllByRole("columnheader").map(c => c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
+  // 결과가 오기 전 줄의 출력은 「pending」이다(기록 글 「결과 대기 중」). 표에 없는 글은 받은 그대로다
+  const shown = (row: TraceRow) => [row.kind, row.name, row.input, row.state === "pending" ? "pending" : row.output];
   for (let count = 1; count <= 6; count++) {
     const visible = [pending, ...later].slice(0, count);
     view.rerender(<SessionAgentTrace rows={at(1233+count)} />);
     expect(screen.getAllByRole("cell").map(c => c.textContent))
-      .toEqual(visible.flatMap(row => [row.kind, row.name, row.input, row.output]));
+      .toEqual(visible.flatMap(shown));
   }
   view.rerender(<SessionAgentTrace rows={at(1240)} />);
   expect(screen.getAllByRole("cell").map(c => c.textContent))
-    .toEqual([...later, completed].flatMap(row => [row.kind, row.name, row.input, row.output]));
+    .toEqual([...later, completed].flatMap(shown));
   expect(screen.getAllByRole("row")).toHaveLength(7);
-  expect(screen.queryByText("결과 대기 중")).toBeNull();
+  expect(screen.queryByText("pending")).toBeNull();
   view.rerender(<SessionAgentTrace rows={at(1234)} />);
-  expect(screen.getByRole("cell", {name:"결과 대기 중"})).toBeVisible();
+  expect(screen.getByRole("cell", {name:"pending"})).toBeVisible();
   expect(screen.queryByText("시청 종료")).toBeNull();
 });
 
@@ -109,28 +111,28 @@ it("writes each observation's own subject and result inline and preserves legacy
   const view = render(<SessionAgentTrace rows={[oven, cup, person, legacy, failed]} targets={["oven_room"]} />);
   const cells = () => screen.getAllByRole("row").slice(1).map(row =>
     within(row).getAllByRole("cell").map(cell => cell.textContent));
-  // 컵 번호(물건 id 뒤 숫자)는 Agent Trace에서 말하지 않는다
+  // 관찰 줄은 대상 id와 상태 키 그대로, 옛 줄·실행 줄은 같은 표의 원래 이름이다. 표에 없는 글은 받은 그대로다
   expect(cells()).toEqual([
-    ["OBSERVATION","물건 상태 변화","오븐","꺼져 있음"],
-    ["OBSERVATION","물건 상태 변화","컵","손에 있음"],
-    ["OBSERVATION","사용자 상태 변화","사람","사람 안 보임"],
-    ["OBSERVATION","물건 상태 변화","대상 관찰","상태 변화 확인"],
-    ["EXECUTION","TV 끄기","TV 전원 확인","카메라 확인 실패"],
+    ["OBSERVATION","object_changed","oven_room","not_in_use"],
+    ["OBSERVATION","object_changed","cup_1","in_hand"],
+    ["OBSERVATION","person_changed","person","person_gone"],
+    ["OBSERVATION","object_changed","target watch","changed"],
+    ["EXECUTION","turn off tv","TV 전원 확인","카메라 확인 실패"],
   ]);
   view.rerender(<SessionAgentTrace rows={[oven, cup, person]} targets={["oven_room"]} />);
   expect(cells()).toEqual([
-    ["OBSERVATION","물건 상태 변화","오븐","꺼져 있음"],
-    ["OBSERVATION","물건 상태 변화","컵","손에 있음"],
-    ["OBSERVATION","사용자 상태 변화","사람","사람 안 보임"],
+    ["OBSERVATION","object_changed","oven_room","not_in_use"],
+    ["OBSERVATION","object_changed","cup_1","in_hand"],
+    ["OBSERVATION","person_changed","person","person_gone"],
   ]);
-  const goal: TraceRow = {...legacy, id:"goal", kind:"AGENT", name:"목표 준비", input:"컵 치우기 · 컵 12 · 식탁", output:"컵 3 다음 활동 관찰 중"};
+  const goal: TraceRow = {...legacy, id:"goal", kind:"AGENT", name:"목표 준비", input:"컵 치우기 · 컵 12 · 식탁", output:"다음 활동 관찰 중"};
   view.rerender(<SessionAgentTrace rows={[goal]} />);
-  expect(cells()).toEqual([["AGENT","목표 준비","컵 치우기 · 컵 · 식탁","컵 다음 활동 관찰 중"]]);
+  expect(cells()).toEqual([["AGENT","goal","clear cup · cup_12 · dining_table","goal_checking"]]);
   view.rerender(<SessionAgentTrace rows={[oven, cup, person, legacy, failed]} targets={["oven_room"]} />);
   const cancelled: TraceRow = {...failed, state:"cancelled", output:"사용자 요청으로 중단"};
   view.rerender(<SessionAgentTrace rows={[cancelled]} />);
-  expect(screen.getByRole("cell", {name:"사용자 요청으로 중단"})).toHaveAttribute("title","취소");
-  expect(screen.queryByText("손에 있음")).toBeNull();
+  expect(screen.getByRole("cell", {name:"사용자 요청으로 중단"})).toHaveAttribute("title","cancelled");
+  expect(screen.queryByText("in_hand")).toBeNull();
 });
 
 function Screen() {
@@ -165,18 +167,18 @@ it("keeps seat occupancy in the observations and shows only the person's activit
   const hook = renderHook(({ connection }) => useManualSession(true, connection), { initialProps: { connection: 0 } });
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));
   const pane = render(<ManualSessionPane session={hook.result.current}/>);
-  const person = () => screen.getByRole("button", {name:/사용자 상태/});
+  const person = () => screen.getByRole("button", {name:/User state/});
   expect(screen.queryByRole("heading", {name:"공간 상태"})).toBeNull();
-  expect(person()).toHaveTextContent("TV 시청 끝");
-  expect(person()).not.toHaveTextContent("빈 시청 자리");
+  expect(person()).toHaveTextContent("watching_tv done");
+  expect(person()).not.toHaveTextContent("viewing_area_empty");
   expect(screen.getByRole("region",{name:"현재 판단"})).toHaveTextContent(/TV.*(끄|꺼)/);
   entries.push(returned);
   hook.rerender({ connection: 1 });
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(3));
   pane.rerender(<ManualSessionPane session={hook.result.current}/>);
-  expect(person()).not.toHaveTextContent("빈 시청 자리");
-  expect(person()).toHaveTextContent("TV 시청 끝");
-  expect(person()).not.toHaveTextContent("시청 자리에 사람 있음");
+  expect(person()).not.toHaveTextContent("viewing_area_empty");
+  expect(person()).toHaveTextContent("watching_tv done");
+  expect(person()).not.toHaveTextContent("viewer_present");
 });
 
 it("steps to the snapshot known at capture, preserving the later bus receipt and the live policy", async () => {
@@ -430,7 +432,7 @@ it("실시간 모니터는 상태를 읽고 자기반성 버튼을 표시하지 
   });
   vi.stubGlobal("fetch",fetcher);
   render(<Screen/>);
-  await screen.findByRole("button",{name:/사용자 상태/});
+  await screen.findByRole("button",{name:/User state/});
   expect(screen.queryByRole("button",{name:"자기반성하기"})).toBeNull();
   // Node Bus 카드는 없다. 노드 칸도 따로 늘어놓지 않는다
   expect(screen.queryByRole("region",{name:"Node Bus"})).toBeNull();
@@ -461,8 +463,8 @@ it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오�
   act(() => hook.result.current.seek(0));
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(0));
   const page = render(<ManualSessionPane session={hook.result.current} />);
-  expect(screen.getByRole("button", {name:/로봇 상태/}).querySelector("strong")).toHaveTextContent("—");
-  fireEvent.click(screen.getByRole("button",{name:/사용자 상태/}));
+  expect(screen.getByRole("button", {name:/Robot state/}).querySelector("strong")).toHaveTextContent("—");
+  fireEvent.click(screen.getByRole("button",{name:/User state/}));
   expect(screen.getByRole("dialog")).toHaveTextContent("아직 학습한 활동 없음");
   expect(screen.getByRole("dialog")).not.toHaveTextContent("TV 시청 끝");
   page.unmount();
@@ -493,8 +495,8 @@ it("carries the last recorded robot state into a clip without importing older bu
   act(() => hook.result.current.seek(hook.result.current.points.findIndex(p => p.key==="entry-2")));
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));
   render(<ManualSessionPane session={hook.result.current}/>);
-  expect(screen.getByRole("button",{name:/로봇 상태/})).toHaveTextContent("대기 중");
-  fireEvent.click(screen.getByRole("button",{name:/로봇 상태/}));
+  expect(screen.getByRole("button",{name:/Robot state/})).toHaveTextContent("standby");
+  fireEvent.click(screen.getByRole("button",{name:/Robot state/}));
   expect(screen.getByRole("dialog")).not.toHaveTextContent("이동 중");
 });
 
@@ -504,6 +506,6 @@ it("기록기가 받은 로봇 상태는 상태 카드를 갱신한다", async (
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
     url.includes("/bus?") ? { events: [received, robot] } : current))));
   render(<Screen/>);
-  await waitFor(() => expect(screen.getByRole("button", {name: /로봇 상태/})).toHaveTextContent("이동 중"));
+  await waitFor(() => expect(screen.getByRole("button", {name: /Robot state/})).toHaveTextContent("move"));
   expect(screen.queryByText(/→ recorder/)).toBeNull();
 });

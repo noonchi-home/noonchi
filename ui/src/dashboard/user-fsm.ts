@@ -1,22 +1,18 @@
 // 사용자 FSM 판단 노드(src/brain/userfsm/node.ts)가 낸 /userfsm/happened 노드 전달 → 사용자 상태 카드, 장면 그래프 카드 Trigger 줄, 현재 판단 카드.
-// 받은 차례를 따른다(장면 그래프 표·Agent Trace·Node Bus와 같다). 목록 이름은 영어이고(결정 4-3) 화면 이름은 Trigger 정의 표 label과 낱말 표에서만 온다.
+// 받은 차례를 따른다(장면 그래프 표·Agent Trace·Node Bus와 같다). 상태 카드·Trigger 띠는 받은 이름 그대로이고, 밤 화면 Trigger 이름(triggerName)은 Trigger 정의 표 label이다.
 import type { ManualEntry } from "../../../src/contract/manual-learning";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { TraceRow } from "../../../src/contract/trace";
 import { FSM_CANCEL_TEXT } from "../../../src/act/labels.ts";
 import type { UserFsmEvent } from "../../../src/contract/userfsm";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
-import { evidenceLine, evidenceText, triggerText, userStateText, USER_FSM_CANCEL_ROW, USER_FSM_CANCEL_TRIGGERS, USER_FSM_IDLE, type TriggerEvidence } from "../../../src/brain/userfsm/labels";
+import { evidenceLine, evidenceText, triggerText, USER_FSM_CANCEL_ROW, USER_FSM_CANCEL_TRIGGERS, type TriggerEvidence } from "../../../src/brain/userfsm/labels";
+import { EN } from "./english";
 import { WORDS } from "./words";
 
 const U = WORDS.manual.userFsm;
 /** run.ts ALIGN과 같은 낱말. */
 const ALIGN = "align";
-
-/** 사용자 FSM 상태 화면 이름(공용 표 src/brain/userfsm/labels.ts). 「idle」은 「대기」. */
-export function userStateName(state: string): string {
-  return state === USER_FSM_IDLE ? WORDS.manual.idle : userStateText(state);
-}
 
 /** Trigger 화면 이름(공용 표): 카메라 Trigger는 Trigger 정의 표 label, 타이머·말·가전은 이름 표, 그 밖은 받은 값 그대로. */
 export const triggerName = triggerText;
@@ -51,12 +47,12 @@ function timerLeft(j: StoredNodeDelivery): number | null {
   return end === undefined || j.observed_ms === undefined ? null : Math.max(0, Math.ceil((end - j.observed_ms) / 1000));
 }
 
-/** 사용자 상태 카드: 마지막 판단 뒤 사용자 FSM 상태, 타이머가 세는 중이면 남은 초. 판단이 없으면 null. */
+/** 사용자 상태 카드: 마지막 판단 뒤 사용자 FSM 상태 이름 그대로(drinking ongoing), 타이머가 세는 중이면 남은 초. 판단이 없으면 null. */
 export function userFsmState(through: readonly StoredNodeDelivery[]): string | null {
   const last = judgments(through).at(-1);
   if (!last) return null;
   const left = timerLeft(last);
-  return userStateName(last.userfsm!.state) + (left === null ? "" : ` · ${U.timer(left)}`);
+  return last.userfsm!.state + (left === null ? "" : ` · ${EN.timer(left)}`);
 }
 
 export interface FsmDecision { action: string; lines: string[] }
@@ -95,13 +91,13 @@ export function userFsmDecision(through: readonly StoredNodeDelivery[], entries:
   return { action: task, lines: line ? [line] : [] };
 }
 
-/** Trigger 줄: 사용자 FSM에 마지막으로 들어간 Trigger(판단 AI가 고른 것·가전·Timeout)와, 판단 AI가 고른 것이면 그 근거. 없으면 null. */
+/** Trigger 줄: 사용자 FSM에 마지막으로 들어간 Trigger 이름 그대로(판단 AI가 고른 것·가전·Timeout, Trigger 정의 name)와, 판단 AI가 고른 것이면 그 근거. 없으면 null. */
 export function userFsmTrigger(through: readonly StoredNodeDelivery[]): TriggerLine | null {
   const list = judgments(through);
   for (let i = list.length - 1; i >= 0; i--) {
     const j = list[i]!.userfsm!;
     const last = [...j.happened].reverse().find(h => h.trigger !== ALIGN);
-    if (last) return { trigger: triggerName(last.trigger), evidence: last.trigger === j.trigger ? evidenceText(j.evidence) : null };
+    if (last) return { trigger: last.trigger, evidence: last.trigger === j.trigger ? evidenceText(j.evidence) : null };
   }
   return null;
 }
