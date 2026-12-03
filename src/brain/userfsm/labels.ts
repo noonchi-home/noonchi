@@ -90,6 +90,10 @@ export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "사용자
 /** 미리 계획 줄: 서버가 쓰는 「목표 준비」 줄(src/record/trace.ts LABELS.goal) 가운데 계획이 준비된 줄을 사용자 FSM 흐름 대시보드는
  *  시안 글 「계획 준비 | 컵 치우기 | 준비됨」으로 낸다. 사용자 FSM의 미리 계획은 컵 치우기 하나다(src/brain/userfsm/exec.ts). */
 export const USER_FSM_PLAN_ROW = { goal: "목표 준비", prepared: "미리 만든 계획 준비됨", name: "계획 준비", task: "컵 치우기", ready: "준비됨" } as const;
+/** 실행 중 취소 Trigger(사용자 FSM이 낸 컵 치우기 실행 중 이 Trigger가 오면 남은 단계를 취소한다, src/brain/userfsm/exec.ts). 이름은 src/brain/keyword/triggers.ts TRIGGER_DEFS. */
+export const USER_FSM_CANCEL_TRIGGERS = { "sat down(chair)": "sat_down", "picked up cup": "picked_up" } as const;
+/** 취소 줄: 서버가 쓰는 「활동 종료 | 활동 취소」 줄(src/record/trace.ts)을 사용자 FSM 흐름 대시보드는 「명령 취소 | 원인 Trigger 근거 | 남은 단계 취소」로 낸다. */
+export const USER_FSM_CANCEL_ROW = { activity: "활동 종료", cancelled: "활동 취소", name: "명령 취소", output: "남은 단계 취소" } as const;
 /** 앞서 찍은 기록(세션 Agent Trace 판)에 남은 옛 줄 이름 → 지금 이름. 대시보드가 다시 볼 때 바꿔 보인다. */
 export const USER_FSM_TRACE_OLD: Readonly<Record<string, string>> = { "FSM 이동": USER_FSM_TRACE_ROWS.move };
 

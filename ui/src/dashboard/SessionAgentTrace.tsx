@@ -7,6 +7,7 @@ import { GraphChips } from "./GraphChips";
 import { Item } from "../components/ui/item";
 import { Table, TableBody, TableHeader, TableRow } from "../components/ui/table";
 import { recentSessionTraceRows, TRACE_ROWS } from "./session-trace";
+import type { CancelCause } from "./user-fsm";
 import { WORDS } from "./words";
 
 const changes: Partial<Record<WorldChangeKind, string>> = {
@@ -47,8 +48,8 @@ function TraceLine({ row, latest }: { row: TraceRow; latest: boolean }) {
 
 const TRACE_COLUMNS = ["KIND", "NAME", "INPUT", "OUTPUT"] as const;
 
-export function SessionAgentTrace({ rows, targets }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[] }) {
-  const recent = recentSessionTraceRows(rows, targets);
+export function SessionAgentTrace({ rows, targets, causes }: { rows: readonly TraceRow[]; targets?: readonly (string | null | undefined)[]; causes?: readonly CancelCause[] }) {
+  const recent = recentSessionTraceRows(rows, targets, causes);
   const title = WORDS.manual.traceTitle;
   // 카드는 열의 남는 높이를 받는다(확정 시안). 칸 글은 한 줄이다(monitor-mascot.css).
   // 보일 줄을 모두 그린 뒤 카드를 넘치면 넘친 높이만큼 가장 오래된 줄부터 한 번에 뺀다. 최신 줄은 남긴다. 줄이나 카드 높이가 바뀌면 다시 잰다
