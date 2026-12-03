@@ -3520,6 +3520,38 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
     expect(s.docks().map((c) => c.target?.id ?? null).at(-1) ?? null).toBe("living_standby");
   });
 
+  // 녹화 모드(영상 시각 걷기): 폰 자세가 없어 도착은 폰 격자 점(src/layout/timed-walk.ts timedGridEye)이 대기 자리 격자 점과 같아지는 때다.
+  // 09(placements.json take-09): 거실 대기 자리 격자 점 [6.9, 6.3], 대기 자리로 걷기 79.2~94.2초
+  it("녹화 모드에서는 폰 격자 점이 대기 자리 격자 점과 같아지면 도착(대기 중)이고, 같은 동안 대기 중이 이어진다", async () => {
+    const w = world([cup("present")]);
+    const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[6.9,6.3] as [number,number],look_at:[9.07,9.39] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};
+    let now = () => 0;
+    let eye: [number, number] | null = [10.5, 6];
+    const s = dockSetup(() => ({...w,person:{...w.person,count:0,visible:false,position:null,position_ms:null,room:null,room_label:null},
+      person_said_room:{room:"living",at_ms:now()-30_000}}), {
+      offsetMinutes:540, batteryLow:()=>false, stations:{map:()=>({version:1,stations:[station],zones:[],surface_fronts:[],kitchen_entry:null,meal_watch:null}),rev:()=>3,
+        target:id=>({id,label:station.name,position:[6.9,0,6.3],look:{label:"소파",position:[9.07,0.6,9.39]}}),result:()=>{},recordedGridEye:()=>eye},
+    });
+    now = () => s.clock.t;
+    await finishCup(s);
+    const tick = (ms = 500) => { s.clock.t += ms; s.t.tick(); };
+    tick(DOCK.lookMs);
+    expect(s.last()).toMatchObject({target:{id:"living_standby"},kind:"go"});
+    expect(s.t.machineFacts().dock).toBe("room");
+    eye = [7.2, 6.3];
+    tick();
+    expect(s.t.machineFacts().dock).toBe("room");
+    eye = [6.9, 6.3];
+    tick();
+    expect(s.last()).toMatchObject({type:"command_clear",id:"dock:1"});
+    expect(s.t.machineFacts().dock).toBe("standby");
+    tick();
+    expect(s.t.machineFacts().dock).toBe("standby");
+    eye = [7.2, 6.3];
+    tick();
+    expect(s.t.machineFacts().dock).toBeNull();
+  });
+
   it("밤(21시 뒤)이어도 실제 저전력이 아니면 충전 자리로 가지 않고 사용자 방 대기 자리로 간다", async () => {
     const w = world([cup("present")]);
     const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[5,6] as [number,number],look_at:[4,5] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};

@@ -72,6 +72,21 @@ export function cameraTrackPath(dir: string, sha: string): string {
   return join(dir, `${sha}.track.json`);
 }
 
+/** 그 영상의 재생 설정: sources.json에서 sha의 원본 파일 이름 → placements.json 그 촬영 칸의 track · walks. 칸이나 설정이 없으면 pose.
+ *  보정 화면 · 대시보드(CameraTrackRecorder.replay)와 녹화 모드 대기 자리 도착(src/server/home/act.ts)이 같이 쓴다. */
+export function cameraTrackReplay(dir: string, sha: string): CameraTrackReplay {
+  cameraTrackPath(dir, sha);
+  const source = (readJsonFile(join(dir, "sources.json"), SourcesSchema) ?? []).find((s) => s.ref === sha && !s.excluded);
+  if (!source) return POSE;
+  const file = fileName(source.source).normalize("NFC");
+  const takes = Object.values(readJsonFile(join(dir, "placements.json"), PlacementsSchema)?.takes ?? {});
+  const take = takes.find((t) => fileName(t.source).normalize("NFC") === file);
+  if (!take) return POSE;
+  const parsed = ReplaySchema.safeParse(take);
+  if (!parsed.success) throw new CameraTrackError(`placements.json 「${take.title}」 재생 설정(track · walks)이 틀렸습니다`);
+  return { use: parsed.data.track, walks: parsed.data.walks.map((w) => ({ ...w })) };
+}
+
 /** ms 차례를 지키며 점 하나를 더한다. 같은 ms면 새 점으로 바꾼다. */
 export function withPoint(points: readonly CameraTrackPoint[], point: CameraTrackPoint): CameraTrackPoint[] {
   const out = points.filter((p) => p.ms !== point.ms);
@@ -122,16 +137,7 @@ export class CameraTrackRecorder {
   /** 그 영상의 재생 설정: sources.json에서 sha의 원본 파일 이름 → placements.json 그 촬영 칸의 track · walks. 칸이나 설정이 없으면 pose.
    *  설정이 틀리면 CameraTrackError(렌더가 다른 자리로 조용히 찍지 않게). */
   replay(sha: string): CameraTrackReplay {
-    cameraTrackPath(this.dir, sha);
-    const source = (readJsonFile(join(this.dir, "sources.json"), SourcesSchema) ?? []).find((s) => s.ref === sha && !s.excluded);
-    if (!source) return POSE;
-    const file = fileName(source.source).normalize("NFC");
-    const takes = Object.values(readJsonFile(join(this.dir, "placements.json"), PlacementsSchema)?.takes ?? {});
-    const take = takes.find((t) => fileName(t.source).normalize("NFC") === file);
-    if (!take) return POSE;
-    const parsed = ReplaySchema.safeParse(take);
-    if (!parsed.success) throw new CameraTrackError(`placements.json 「${take.title}」 재생 설정(track · walks)이 틀렸습니다`);
-    return { use: parsed.data.track, walks: parsed.data.walks.map((w) => ({ ...w })) };
+    return cameraTrackReplay(this.dir, sha);
   }
 
   /** 영상 폴더의 영상 목록: 이름(placements 제목, 없으면 원본 파일 이름)·시작 자리·기록 점 수. 이름 차례. */

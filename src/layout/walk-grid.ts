@@ -380,13 +380,21 @@ export function gridRoute(grid: WalkGrid, g: Geometry, from: Vec2, to: Vec2, opt
   return corners([from, ...a.bend, ...nodes.map((i) => grid.points[i]!), ...[...b.bend].reverse(), to]);
 }
 
+/** p에서 가장 가까운 격자 점(문 점은 뺀다). 격자 점이 없으면 p 그대로. */
+export function gridPoint(grid: WalkGrid, p: Vec2): Vec2 {
+  let best: Vec2 | null = null;
+  for (const q of grid.points.slice(0, grid.lattice))
+    if (!best || Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(best[0] - p[0], best[1] - p[1])) best = q;
+  return best ? [best[0], best[1]] : [p[0], p[1]];
+}
+
 /** 걷기 길 자료: 격자와 그 판정, 서는 자리(가구 앞자리·방 대기 자리). 계획 선(src/agent/planShape.ts)이 쓴다. */
 export interface WalkWay {
   grid: WalkGrid;
   geometry: Geometry;
   /** 가구 id → 가구 앞자리(stations.json surface_fronts). */
   fronts: Map<string, Vec2>;
-  /** 방 id → 그 방 대기 자리(stations.json roles standby, 방마다 처음 것). */
+  /** 방 id → 그 방 대기 자리(stations.json roles standby, 방마다 처음 것)를 가장 가까운 걷기 격자 점에 맞춘 것. */
   standby: Map<string, Vec2>;
 }
 
@@ -394,9 +402,11 @@ export interface WalkWay {
 export function walkWay(scene: SceneJson & { stations?: StationMap }, footprintOf?: (type: string) => Vec2 | undefined): WalkWay {
   const geometry = walkingGeometry(scene, footprintOf);
   const fronts = new Map((scene.stations?.surface_fronts ?? []).map((f) => [f.surface_id, f.position] as [string, Vec2]));
+  const grid = walkGrid(geometry, WALK_STEP, furnitureBodies(scene, footprintOf));
+  // 대기 자리는 걷기 격자 점 하나다: 폰 눈 · 클로이드 목적지 · 녹화 모드 도착이 같은 점을 쓴다
   const standby = new Map<string, Vec2>();
-  for (const s of scene.stations?.stations ?? []) if (s.roles.includes("standby") && !standby.has(s.room)) standby.set(s.room, s.position);
-  return { grid: walkGrid(geometry, WALK_STEP, furnitureBodies(scene, footprintOf)), geometry, fronts, standby };
+  for (const s of scene.stations?.stations ?? []) if (s.roles.includes("standby") && !standby.has(s.room)) standby.set(s.room, gridPoint(grid, s.position));
+  return { grid, geometry, fronts, standby };
 }
 
 /** 이동 목적지: 가구 앞자리, 없으면 그 방 대기 자리, 없으면 near에서 가장 가까운 격자 점(격자 점은 모두 가구 상자 + 여유 밖이다).

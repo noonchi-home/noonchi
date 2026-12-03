@@ -22,6 +22,8 @@ export { USER_ROOM_MS } from "../../world/index.js";
 type Position = [number, number, number];
 type Destination = {kind: "station"; id: string} | {kind: "dock"; position: Position};
 type Place = {id: string; label: string; position: Position; look: {label: string | null; position: Position} | null};
+/** 녹화 모드 도착: 폰 격자 점이 그 자리(대기 자리 격자 점)와 같은가. */
+const onPoint = (eye: [number, number], place: Place) => Math.hypot(eye[0]-place.position[0], eye[1]-place.position[2]) < 1e-6;
 
 /** 계획 뒤 돌아갈 자리: 실제 저전력이면 충전 자리, 아니면 사용자 방 대기 자리(밤 규칙은 뺐다: 밤에도 사용자 곁을 본다, B3). */
 export function returnTarget(ctx: {batteryLow: boolean | null; userRoom: string | null; mealLook: string | null}, map: StationMap | null, dock: Position | null): Destination | null {
@@ -109,8 +111,10 @@ export class Dock extends Part {
     const q = core.docking;
     if (!q && !this.standby) return;
     if (core.stopped || core.open() || core.planning || core.finding || core.idlePeek || core.directives.shown()) return this.drop();
+    // 녹화 모드(영상 시각 걷기)는 폰 격자 점으로 본다. 실시간은 폰 눈 거리다
+    const recorded = this.o.stations?.recordedGridEye?.() ?? null;
     if (!q) {
-      if (this.standby && (this.distance(this.standby,now) ?? Infinity) > STATION_NEAR_M) this.standby = null;
+      if (this.standby && (recorded ? !onPoint(recorded,this.standby) : (this.distance(this.standby,now) ?? Infinity) > STATION_NEAR_M)) this.standby = null;
       return;
     }
     if (now - q.startedAt >= DOCK.totalMs) {
@@ -135,9 +139,13 @@ export class Dock extends Part {
     const distance = this.distance(target,now);
     const nav=q.charging?undefined:core.walk(q.id,{id:target.id,label:target.label,position:target.position},true);
     const atStand = nav ? nav.arrived : distance !== null && distance <= near;
-    const since = this.reach.since(q.id, atStand, now);
-    const rule = since !== null ? stationSeen(core,target,near,now,since) : null;
-    if (rule) { this.reach.forget(q.id); this.o.events.log?.(`대기 자리 도착 ${target.id}: ${rule}`); return this.arrived(); }
+    if (recorded && !q.charging) {
+      if (onPoint(recorded,target)) { this.o.events.log?.(`대기 자리 도착 ${target.id}: grid`); return this.arrived(); }
+    } else {
+      const since = this.reach.since(q.id, atStand, now);
+      const rule = since !== null ? stationSeen(core,target,near,now,since) : null;
+      if (rule) { this.reach.forget(q.id); this.o.events.log?.(`대기 자리 도착 ${target.id}: ${rule}`); return this.arrived(); }
+    }
     const line = idleLine(core,q);
     if (this.blocked()) return line.clear();
     const vision = nav?.vision??VISION_TEXT.distance(target.label,distance);

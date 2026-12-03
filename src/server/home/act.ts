@@ -24,6 +24,7 @@ import { type HomeCore } from "./core.js";
 import { sendAgain } from "./history-writes.js";
 import { inTraceContext } from "./agent.js";
 import { walkingCache } from "./walking.js";
+import { recordedGridEye, standbyPoint } from "./recorded-walk.js";
 import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
 import { HomeCup } from "./cup.js";
@@ -349,8 +350,11 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         if (!station) return null;
         const label=map!.zones.filter(z=>station.observes_zone_ids.includes(z.id)).map(z=>z.name).join("·") || null;
         const look={label,position:[station.look_at[0],stationFloor(station.look_at)+LOOK_HEIGHT_M,station.look_at[1]] as [number,number,number]};
-        return {id,label:station.name,position:[station.position[0],stationFloor(station.position),station.position[1]],look};
+        // 대기 자리는 걷기 격자 점 하나다: 폰 명령 · 트윈 클로이드 목적지 · 녹화 모드 도착이 같은 점을 쓴다
+        const at=station.roles.includes("standby") ? standbyPoint(walk,station.position) : station.position;
+        return {id,label:station.name,position:[at[0],stationFloor(at),at[1]],look};
       },
+      recordedGridEye:()=>recordedGridEye(core,walk,ctx.env.PHONE_VIDEO_DIR?.trim()),
       choose:(job,signal)=>{
         const map=core.scene?.stations;
         if (!map) return Promise.resolve(null);

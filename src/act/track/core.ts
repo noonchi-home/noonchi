@@ -6,7 +6,7 @@ import type { PlannedCommand } from "../../contract/phone.js";
 import { Navigation } from "../robot/navigation.js";
 import type { XZ } from "../../contract/plan.js";
 import type { WorldView } from "../../contract/world.js";
-import { moveStop, placeName } from "../../layout/index.js";
+import { gridPoint, moveStop, placeName } from "../../layout/index.js";
 import type { ConditionWatch } from "../../world/index.js";
 import { HUMAN_KINDS, type AgentPlan, type AgentStep } from "../../agent/index.js";
 import { DEVICE_UNKNOWN, EXEC_TEXT } from "../labels.js";
@@ -118,7 +118,8 @@ export class TrackCore {
         return {guide:null,distance:null,arrived:false,within:()=>false,vision:"문이 닫혀 있어요."};
     }
     // 가구 앞자리가 아닌 목적지(그 방 대기 자리·격자 점)는 실제로 가는 자리를 말한다: 대기 자리 이름, 격자 점은 「설 자리」
-    const spot = stop && !front ? stations?.stations.find(s=>s.roles.includes("standby") && s.position[0]===stop[0] && s.position[1]===stop[1])?.name ?? "설 자리" : null;
+    // 대기 자리는 걷기 격자 점이다(walkWay standby): 그 격자 점과 같은 대기 자리의 이름
+    const spot = stop && !front ? stations?.stations.find(s=>{ if (!s.roles.includes("standby")) return false; const g=gridPoint(map!.way.grid,s.position); return g[0]===stop[0] && g[1]===stop[1]; })?.name ?? "설 자리" : null;
     const label = spot ?? (target && !station ? this.nameOf(target.id) ?? target.label : target?.label);
     return {...result,vision:result.blocked ? "지나갈 길을 확인해 주세요." : result.distance===null ? "위치를 다시 맞춰 주세요." : (label??"설 자리")+(station||spot?"까지 ":" 앞까지 ")+result.distance.toFixed(1)+"m"};
   }
