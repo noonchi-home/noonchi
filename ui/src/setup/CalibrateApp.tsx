@@ -6,10 +6,12 @@
 // 서버(POST …/<sha>/start)가 지금 폰 자세를 그 구간 시작 자리(src/shared/track-segment.ts)에 맞추고, 그 20초만 재생·기록한 뒤 멈추고 다음 칸을 고른다.
 // 구간 끝에서 저절로 멈춘 뒤부터 다음 재생이 시작될 때까지(사용자가 다음 출발 자리로 걸어가는 동안) 옆 트윈은 폰 눈을 받지 않고 구간 끝 눈에 멈춘다(frozen).
 // 영상 옆에는 대시보드와 같은 트윈에 지금 폰 눈을 그려(CalibrateTwin) 구간 시작 자리에서 제대로 움직이는지 본다.
+// 걷기 길 영상(placements.json track video, GET …/<sha>의 replay)은 렌더처럼 눈 자리를 영상 시각 걷기 자리로 두고 방향만 폰에서 받는다.
+// 칸 시작 자리도 그 칸 시각의 걷기 길 자리다(방향은 앞 칸 끝 점). 기록 파일에는 폰 눈 그대로 남는다(렌더는 이 영상에서 방향만 쓴다).
 // 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackSegment, CameraTrackStart, CameraTrackVideo,
+  CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackReplay, CameraTrackSegment, CameraTrackStart, CameraTrackVideo,
 } from "../../../src/contract/camera-track.ts";
 import { segmentStart, TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
 import { Button } from "../components/ui/button";
@@ -19,7 +21,9 @@ import { Slider } from "../components/ui/slider";
 import { Status, StatusIndicator, StatusLabel } from "../components/ui/status";
 import { api } from "../lib/api";
 import { useHealth } from "../lib/use-health";
+import { onWalk, walkPlace } from "./calibrate-walk";
 import { CalibrateTwin } from "./CalibrateTwin";
+import { useWalkWay } from "./use-walk-way";
 
 type Start = NonNullable<CameraTrackVideo["start"]>;
 const TICK_MS = 250;
@@ -96,7 +100,7 @@ export function CalibrateApp() {
   const segEnd = useRef<number | null>(null);
   /** 지금 재생·기록 중인가(멈춘 바로 그때 남은 250ms 기록을 막는다). */
   const rolling = useRef(false);
-  const [track, setTrack] = useState<{ sha: string; points: CameraTrackPoint[] } | null>(null);
+  const [track, setTrack] = useState<{ sha: string; points: CameraTrackPoint[]; replay?: CameraTrackReplay } | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const counting = useRef<{ sha: string; ms: number; timer: ReturnType<typeof setInterval> } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -105,11 +109,15 @@ export function CalibrateApp() {
   const chosen = videos.find((v) => v.sha === sha) ?? null;
   const start = chosen?.start ?? null;
   const points = track && track.sha === sha ? track.points : [];
-  const seg = cellStart(points, start, segAt);
+  const way = useWalkWay(home);
+  const replay = track && track.sha === sha ? track.replay : undefined;
+  /** 걷기 길 영상이면 영상 시각 ms의 걷기 길 자리, 아니면 null. */
+  const placeAt = (ms: number) => walkPlace(replay, start, way, ms);
+  const seg = onWalk(cellStart(points, start, segAt), placeAt(segAt));
   const durationMs = Math.round(duration * 1000);
   const cells = Array.from({ length: Math.ceil(durationMs / SEG_MS) }, (_, k) => {
     const at = k * SEG_MS;
-    return { at, end: Math.min(at + SEG_MS, durationMs), start: cellStart(points, start, at), points: points.filter((p) => p.ms >= at && p.ms < at + SEG_MS).length };
+    return { at, end: Math.min(at + SEG_MS, durationMs), start: onWalk(cellStart(points, start, at), placeAt(at)), points: points.filter((p) => p.ms >= at && p.ms < at + SEG_MS).length };
   });
 
   // 영상 목록·폰 상태: 1초마다
@@ -138,8 +146,8 @@ export function CalibrateApp() {
   useEffect(() => {
     if (!sha || playing) return;
     let live = true;
-    void api<{ track: CameraTrack | null }>(`/api/phone/camera-track/${sha}`).then((r) => {
-      if (live && r.ok) setTrack({ sha, points: r.json?.track?.points ?? [] });
+    void api<{ track: CameraTrack | null; replay?: CameraTrackReplay }>(`/api/phone/camera-track/${sha}`).then((r) => {
+      if (live && r.ok) setTrack({ sha, points: r.json?.track?.points ?? [], replay: r.json?.replay });
     }).catch(() => {});
     return () => { live = false; };
   }, [sha, playing, pointCount]);
@@ -304,7 +312,7 @@ export function CalibrateApp() {
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
           onTimeUpdate={(e) => { if (!playing) { setTime(e.currentTarget.currentTime); setSegAt(segOf(Math.round(e.currentTarget.currentTime * 1000))); } }}
           onEnded={() => { if (playing) stop(); }}/>
-        {home && <CalibrateTwin home={home} frozen={resting}/>}
+        {home && <CalibrateTwin home={home} frozen={resting} place={placeAt(Math.round(time * 1000))}/>}
       </div>
       <div className="flex items-center gap-4">
         {playing ? <Button onClick={stop}>멈춤</Button> : <Button onClick={play} disabled={!sha || count !== null}>시작</Button>}
