@@ -77,13 +77,13 @@ export function evidenceText(e: Record<string, string> | undefined): TriggerEvid
   if (!e) return null;
   if (e.subject && e.relation && e.object && (e.change === "start" || e.change === "end"))
     return { kind: "relation", what: [nodeWord(e.subject), graphRelationWord(e.relation), nodeWord(e.object)].join(" "), change: CHANGE_TEXT[e.change] };
-  if (e.class && e.attribute && e.to) return { kind: "attribute", what: `${word(e.class)} ${word(e.attribute)}`, from: e.from ? word(e.from) : null, to: word(e.to) };
+  if (e.class && e.attribute && e.to) return { kind: "attribute", what: `${nodeWord(e.class)}.${word(e.attribute)}`, from: e.from ? word(e.from) : null, to: word(e.to) };
   return null;
 }
 
-/** 근거 한 줄 글(장면 그래프 카드 Trigger 줄과 같은 꼴): 「사람 입에 대고 있다 컵 시작」, 「사람 장소 안 보임」, 「컵 장소 식탁 위 → 싱크대 안」. */
+/** 근거 한 줄 글: 관계는 「사람1 입에 대고 있다 컵1 시작」, 속성은 슬라이드 10 표기 「노드.속성 → 값」(「사람1.장소 → 안 보임」, 「사람1.장소 → 거실」, control 12-03). */
 export function evidenceLine(e: TriggerEvidence): string {
-  return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} ${e.from !== null ? e.from + " → " : ""}${e.to}`;
+  return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} → ${e.to}`;
 }
 
 /** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts).
@@ -98,6 +98,18 @@ export const USER_FSM_CANCEL_TRIGGERS = { "sat down(chair)": "sat_down", "picked
 export const USER_FSM_CANCEL_ROW = { activity: "활동 종료", cancelled: "활동 취소", name: "명령 취소", output: "남은 단계 취소" } as const;
 /** 앞서 찍은 기록(세션 Agent Trace 판)에 남은 옛 줄 이름 → 지금 이름. 대시보드가 다시 볼 때 바꿔 보인다. */
 export const USER_FSM_TRACE_OLD: Readonly<Record<string, string>> = { "FSM 이동": USER_FSM_TRACE_ROWS.move };
+
+/** 앞서 찍은 기록의 속성 근거 글(「사람 장소 안 보임」, 「사람 장소 안 보임 → 거실」)을 지금 꼴 「사람1.장소 → 거실」로 바꾼다. 그 꼴이 아니면 null. */
+export function storedAttributeLine(line: string): string | null {
+  for (const label of Object.values(ATTRIBUTES).map((a) => a.label as string).sort((a, b) => b.length - a.length)) {
+    const [node, rest, ...more] = line.split(` ${label} `);
+    if (!node || rest === undefined || more.length) continue;
+    if (!/^[a-z][a-z0-9_]*$/.test(node) && !NODE_NAMES.has(node.replace(/\d+$/, ""))) continue;
+    const value = rest.split(" → ").at(-1);
+    return value ? `${storedNodeWord(node)}.${label} → ${value}` : null;
+  }
+  return null;
+}
 
 /** 관계 근거 한 줄(evidenceLine 꼴 「주어 관계 대상 시작|끝」)을 노드 칩 · 관계 칩 · 노드 칩 · 시작/끝으로 다시 나눈다(Agent Trace INPUT 칩).
  *  관계 근거 줄이 아니면(속성 바뀜·가전 신호·타이머) null. 앞서 찍은 기록의 줄도 같은 꼴이라 읽고, 노드 낱말은 장면 그래프 칩 글로 낸다(storedNodeWord). */
