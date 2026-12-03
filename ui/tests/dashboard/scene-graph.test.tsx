@@ -131,7 +131,8 @@ it("카드는 줄 수만큼이다: 빈 줄 자리 없이 Trigger 띠가 마지�
   expect(few.length).toBeLessThan(SCENE_MAX);
 });
 it("줄은 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 = 값」 글)이고 장소는 줄 오른쪽 끝 작은 글, 바뀐 줄에 「바뀜」 표가 붙는다. 맨 아래는 「Trigger <이름>」 띠다", () => {
-  render(<SceneGraphCard rows={sceneGraphRows([answer(29972), answer(30005)])} trigger={DRINK} />);
+  const seen = answer(30005, [...answers04[30005]!.filter(r => r.relation !== "contents_unknown"), rel("cup_1 has_contents none living_room")]);
+  render(<SceneGraphCard rows={sceneGraphRows([answer(29972), seen])} trigger={DRINK} />);
   const card = screen.getByRole("region", { name: "장면 그래프" });
   const rows = [...card.querySelectorAll("[data-scene-row]")];
   // 칩(노드 · 관계 · 노드) 또는 속성 글, 바뀜 표, 장소 차례. 속성 값은 관계 칩이 아니다
@@ -141,7 +142,7 @@ it("줄은 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 =
     ["사람1", "관계:들고 있다", "컵1", "장소:거실"],
     ["사람1", "관계:입에 대고 있다", "컵1", "장소:거실"],
     ["병1", "관계:위에 있다", "식탁1", "장소:거실"],
-    ["속성:컵1.내용물 = 안 보임", "표:바뀜", "장소:거실"],
+    ["속성:컵1.내용물 = 있음", "표:바뀜", "장소:거실"],
   ]);
   expect(rows[4]!.querySelector("[data-graph-attribute]")!.closest("[data-slot=status]")).toBeNull();
   expect(rows.map(r => r.hasAttribute("data-changed"))).toEqual([false, false, false, false, true]);
@@ -398,4 +399,18 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
     ["Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"],
     ["사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"],
   ]);
+});
+
+it("장면 그래프는 본 것만 보인다: 값이 「안 보임」인 속성 줄(비전 상태·내용물)은 내지 않고, 장소를 모르면 장소 칸이 비어 있다(「모름」 글 없음)", () => {
+  // 02 첫 장면처럼: 전자레인지 비전 상태 안 보임 · 장소 모름
+  const now = answer(1, ["microwave_1 vision_unknown none unknown", "cup_1 contents_unknown none living_room", "tv_1 turned_on none living_room",
+    "person_1 sitting_on sofa unknown"].map(rel));
+  expect(cells(sceneGraphRows([now]))).toEqual([
+    ["TV1.비전 상태 = 켜짐", "거실", true],
+    ["사람1", "앉아 있다", "소파1", "", true],
+  ]);
+  render(<SceneGraphCard rows={sceneGraphRows([now])} trigger={null} />);
+  const card = screen.getByRole("region", { name: "장면 그래프" });
+  expect(card).not.toHaveTextContent("안 보임");
+  expect(card).not.toHaveTextContent("모름");
 });

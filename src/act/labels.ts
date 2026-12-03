@@ -269,6 +269,8 @@ export const EXEC_TEXT = {
   goalWait: "다 쓰고 떠나면 할 일로 두었어요",
   beforeLeave: "사람이 떠나기 전 판단이라 쓰지 않음",
 } as const;
+/** 사용자 FSM 컵 치우기 취소 까닭 글(취소 종류별, src/act/track/tracker.ts cancelFsmCup). 대시보드 현재 판단 카드도 같은 글을 보인다. */
+export const FSM_CANCEL_TEXT = { sat_down: EXEC_TEXT.fsmSatDown, picked_up: EXEC_TEXT.inHandStop } as const;
 
 /** 충전 자리 돌아가기(src/act/robot/dock.ts): 실제 폰 명령(사람에게 「주세요」), 대상·비전 이름, 메시지 상자 줄(클로이드가 직접 하는 말). */
 export const DOCK_TEXT = {
