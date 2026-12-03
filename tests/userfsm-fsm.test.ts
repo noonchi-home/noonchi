@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkFsm, rulesPrompt, type Lists, type UserFsm } from "../src/brain/userfsm/fsm.js";
+import { activityOf, checkFsm, rulesPrompt, type Lists, type UserFsm } from "../src/brain/userfsm/fsm.js";
 
 const lists: Lists = {
   states: ["drinking ongoing", "drinking done", "watching_tv ongoing", "watching_tv done"],
@@ -38,10 +38,26 @@ describe("사용자 FSM 규칙", () => {
     expect(checkFsm(example(), lists)).toEqual([]);
   });
 
-  it("지시문은 규칙 9개에 번호를 붙인다", () => {
+  it("지시문은 규칙 10개에 번호를 붙인다", () => {
     const lines = rulesPrompt(lists).split("\n");
-    expect(lines).toHaveLength(9);
+    expect(lines).toHaveLength(10);
     expect(lines[0]).toContain("drinking ongoing, drinking done, watching_tv ongoing, watching_tv done");
+  });
+
+  it("「~ done」으로 가는 화살표는 같은 활동의 상태에서만 나간다(규칙 10, 명세 3)", () => {
+    expect(broken((f) => { f.states[0]!.next[3]!.to = "watching_tv done"; }))
+      .toContain("화살표 drinking ongoing[3]: 「watching_tv done」로 가는 화살표는 같은 활동의 상태에서만 나간다");
+    // 다른 활동의 「~ ongoing」으로 가는 시작 화살표(drinking done → watching_tv ongoing)는 어디서 나가도 된다
+    expect(checkFsm(example(), lists)).toEqual([]);
+    expect(rulesPrompt(lists).split("\n")[9]).toBe("10. 「<활동> done」으로 가는 화살표는 같은 활동의 상태에서만 나간다(예: watching_tv ongoing → watching_tv done은 되고, drinking ongoing → watching_tv done은 안 된다). 다른 활동의 「<활동> ongoing」으로 가는 화살표는 어느 상태에서 나가도 된다.");
+    expect(rulesPrompt(lists, "en").split("\n")[9]).toBe("10. An arrow to \"<activity> done\" leaves only from a state of the same activity (watching_tv ongoing → watching_tv done is fine; drinking ongoing → watching_tv done is not). An arrow to another activity's \"<activity> ongoing\" may leave from any state.");
+  });
+
+  it("activityOf: 「~ ongoing」·「~ done」의 활동 이름, 그 밖은 이름 그대로", () => {
+    expect(activityOf("watching_tv ongoing")).toBe("watching_tv");
+    expect(activityOf("drinking done")).toBe("drinking");
+    expect(activityOf("idle")).toBe("idle");
+    expect(activityOf("undone")).toBe("undone");
   });
 
   it("규칙마다 어긴 FSM을 잡는다", () => {
