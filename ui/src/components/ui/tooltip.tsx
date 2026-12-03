@@ -3,7 +3,8 @@
 // 21st.dev「Tooltip」(id 208, originui/tooltip) 받은 코드.
 // 바꾼 것: 「Tooltip with arrow」 데모 그대로 showArrow. Portal에 container prop을 이어 말풍선 층(움직이는 판 안)에 그린다. 크기 size: md(데모 text-xs), lg(이름 줄 text-sm medium, 나머지 text-xs), say(받은 text-sm).
 // 원래 글 크기: text-sm(14px). 받은 부품 text-sm, 「Tooltip with arrow」 데모 text-xs다. 더 큰 글은 npm run lint(scripts/lint-ui-type.ts)가 막는다.
-// tone twin(트윈·지도·눈 위)이면 테두리·화살표 선 twin-edge, 그림자 shadow-float, 상태 줄 ink-2. focus면 테두리 brand 2px(확인한 기기 강조). 화살표 drop-shadow hsl(var(--border)) → 토큰 변수.
+// tone twin(트윈·지도·눈 위)이면 칩 역할 토큰(chip 바탕·chip-edge 테두리·chip-ink 글, 상태 줄 ink-2), 모서리 0, 그림자 없음.
+// focus면 강조 칩(chip-accent 바탕·chip-accent-edge 테두리·chip-accent-ink 글, 확인한 기기 강조). 화살표는 칩 바탕 채움 + 테두리 색 선(자리 그대로).
 
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import * as React from "react";
@@ -47,8 +48,9 @@ const TooltipContent = React.forwardRef<
       className={cn(
         "relative z-50 max-w-[280px] rounded-lg border border-border bg-popover px-3 py-1.5 text-popover-foreground animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         SIZE[size],
-        tone === "twin" && "border-twin-edge shadow-float [&_[data-part=line]]:text-ink-2",
-        focus && "border-2 border-brand",
+        tone === "twin" && "rounded-none border-chip-edge bg-chip text-chip-ink shadow-none [&_[data-part=line]]:text-ink-2",
+        tone === "twin" && focus && "border-chip-accent-edge bg-chip-accent text-chip-accent-ink [&_[data-part=line]]:text-chip-accent-ink",
+        tone !== "twin" && focus && "border-2 border-brand",
         className,
       )}
       {...props}
@@ -58,9 +60,9 @@ const TooltipContent = React.forwardRef<
         <TooltipPrimitive.Arrow
           data-slot="tooltip-arrow"
           className={cn(
-            "-my-px fill-popover",
-            tone === "twin" ? "drop-shadow-[0_1px_0_var(--twin-edge)]" : "drop-shadow-[0_1px_0_var(--border)]",
-            focus && "drop-shadow-[0_2px_0_var(--brand)]",
+            "-my-px",
+            tone === "twin" ? (focus ? "fill-chip-accent drop-shadow-[0_1px_0_var(--chip-accent-edge)]" : "fill-chip drop-shadow-[0_1px_0_var(--chip-edge)]")
+              : cn("fill-popover drop-shadow-[0_1px_0_var(--border)]", focus && "drop-shadow-[0_2px_0_var(--brand)]"),
           )}
         />
       )}

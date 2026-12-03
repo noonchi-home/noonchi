@@ -236,7 +236,7 @@ describe("굵기 바닥 600", () => {
   it("tokens.css: Tailwind thin~medium 굵기 변수가 600이라 21st.dev 부품의 font-normal·font-medium도 600이다", () => {
     const css = text("ui/src/tokens.css");
     for (const n of ["thin", "extralight", "light", "normal", "medium"]) expect(css).toContain(`  --font-weight-${n}: 600;\n`);
-    expect(css).toContain("  --font-weight-brand: 850;\n");
+    expect(css).toContain("  --font-weight-brand: 800;\n");
   });
 
   it("600 아래 굵기를 원본에 넣으면 npm run tokens가 멈춘다", () => {

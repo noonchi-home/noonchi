@@ -28,12 +28,13 @@
     inset-block-start: -1px;
     inset-inline-start: 11px;
     transform: translateY(-50%);
-    padding-inline: 8px;
-    background: var(--brand-portal);
+    /* 칸 이름표(PPT 토큰 v4 시안): brand 바탕, onBrand 글, table 크기 굵게 */
+    padding: 4px 10px;
+    background: var(--brand);
     color: var(--on-brand);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
-    line-height: 24px;
+    font-size: var(--text-label);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--text-label--line-height);
     white-space: nowrap;
   }
   iframe { border: 0; }
