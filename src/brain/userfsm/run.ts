@@ -11,7 +11,7 @@
 // 다 되면 그 활동의 지금 상태가 켠 상태면 그 화살표대로 옮기고, 아니면 켠 상태의 Timeout 행동만 한다. 멈추는 것은 켠 상태의 Stop_Timer 화살표 트리거뿐이다.
 import { headWithin } from "../../shared/cut.js";
 import type { Evidence } from "../keyword/triggers.js";
-import { START_TIMER, STOP_TIMER, TIMEOUT, activityOf, isDoing, type Edge, type State, type UserFsm } from "./fsm.js";
+import { START_TIMER, STOP_TIMER, TIMEOUT, activityOf, isDoing, isDone, type Edge, type State, type UserFsm } from "./fsm.js";
 
 /** 처음 상태. 맨 처음에만 있고 다시 돌아오지 않는다. 이름·답 낱말은 목록과 같은 영어다. */
 export const IDLE = "idle";
@@ -123,6 +123,9 @@ export class UserFsmRunner {
       this.put(out, [{ t, kind: "unknown_state", trigger: ALIGN, from, to: said }], a, before);
       return;
     }
+    // 꺼진 활동의 「~ done」인데 마지막 상태도 이미 done이면 끝낼 것이 없어 맞추지 않는다( 최종 검토: 컵을 싱크대에 두고 TV를 끈 뒤
+    // 낮 AI가 「watching_tv done」·「drinking done」을 계속 말하면 판단마다 `state`가 두 done 사이를 오가며 맞추기 기록 둘을 남겼다).
+    if (cur === undefined && isDone(said) && isDone(this.state)) return;
     // 「시간 다 됨」 화살표는 「기다렸다가」 돕는 화살표라 상태 맞추기로 타지 않는다( 실험: 낮 AI가 「음수 끝」을 두 번 말하자
     // 「시간 다 됨 / 컵 치우기」를 기다림 없이 해서 사람이 직접 치우려던 컵을 치움). 출발 상태 활동의 타이머가 돌고 있고 그 화살표가 가는 상태를
     // 말했으면 맞추지 않고 타이머를 기다린다.

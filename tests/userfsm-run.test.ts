@@ -317,6 +317,21 @@ describe("여러 활동을 함께 켜 둔다", () => {
     expect(r.timerEnd()).toBeNull();
   });
 
+  it("두 활동의 타이머가 같은 때 끝나면 넣은 차례(음수 먼저, 시청 다음)로 Timeout을 처리한다", () => {
+    const fsm = both();
+    fsm.states[2]!.timerSec = 16;
+    const r = drinkingThenTv(fsm);
+    r.camera(cam(6, "left seat(sofa)"));
+    expect(r.timerEnds()).toEqual({ drinking: s(22), watching_tv: s(22) });
+    expect(r.camera(cam(23, "none"))).toEqual([
+      { t: s(22), kind: "action", trigger: "Timeout", action: "clear cup", activity: "drinking" },
+      { t: s(22), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
+      { t: s(22), kind: "action", trigger: "Timeout", action: "turn off tv" },
+      { t: s(22), kind: "move", trigger: "Timeout", from: "watching_tv ongoing", to: "watching_tv done" },
+    ]);
+    expect(r.timerEnd()).toBeNull();
+  });
+
   it("한 신호에 같은 활동으로 가는 화살표가 둘이면 먼저 켜진 활동의 것 하나만 탄다(마지막으로 들어간 상태는 맨 뒤)", () => {
     const r = drinkingThenTv();
     r.appliance({ t: s(5), trigger: "tv off" });
@@ -421,5 +436,19 @@ describe("낮 LLM이 활동마다 말한 상태로 맞춘다(명세 7·8)", () =
     expect(r.camera({ t: s(8), trigger: "none" })).toEqual([]);
     expect(r.camera({ t: s(10), trigger: "none", state: "drinking done" })).toEqual([]);
     expect(r.activities.get("drinking")).toBe("drinking ongoing");
+  });
+
+  it("두 활동이 다 끝난 뒤 낮 LLM이 두 done을 계속 말해도 상태가 둘 사이를 오가지 않는다: 꺼진 활동의 done은 마지막 상태가 done이면 맞추지 않는다", () => {
+    const r = drinkingThenTv();
+    r.camera(cam(6, "put cup in sink"));
+    r.appliance({ t: s(11), trigger: "tv off" });
+    r.camera(cam(12, "none"));
+    expect(r.state).toBe("watching_tv done");
+    const said = ["watching_tv done", "drinking done"];
+    for (const sec of [14, 16, 18, 20, 22]) {
+      expect(r.camera({ t: s(sec), trigger: "none", states: said })).toEqual([]);
+      expect(r.state).toBe("watching_tv done");
+    }
+    expect([...r.activities]).toEqual([]);
   });
 });
