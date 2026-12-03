@@ -276,4 +276,4 @@ docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --buil
 
 ## License
 
-The code is licensed under AGPL-3.0. The YOLO26 models in `models/` are distributed under AGPL-3.0 by Ultralytics. The day and night prompts in `src/brain/userfsm/pick.ts` and `src/brain/userfsm/night.ts` are translated into Korean and modified from the PAM paper prompts: D. Lee, M. Park et al., [An Agentic Framework for Proactive Robots with Procedural Assistance Memory](https://arxiv.org/abs/2610.21211), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [License](LICENSE) · [Third-party notices](THIRD_PARTY.md)
+The code is licensed under AGPL-3.0. The YOLO26 models in `models/` are distributed under AGPL-3.0 by Ultralytics. The day and night prompts in `src/brain/userfsm/pick.ts` and `src/brain/userfsm/night.ts` are translated into Korean and modified from the PAM paper prompts: D. Lee, M. Park et al., [An Agentic Framework for Proactive Robots with Procedural Assistance Memory](https://arxiv.org/abs/2610.21211), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
