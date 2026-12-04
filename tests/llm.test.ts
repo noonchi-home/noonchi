@@ -39,7 +39,7 @@ describe("판단 LLM 전송", () => {
     const t = JSON.parse(readFileSync("src/brain/llm/transport.json", "utf8"));
     expect(LLM_PRESETS).toEqual({
       openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", keyEnv: "OPENAI_API_KEY", thinking: "openai", extraBody: {} },
-      vllm: { baseUrl: "http://vllm-pam:8000/v1", model: "pam", keyEnv: "VLLM_API_KEY", thinking: "chat_template", extraBody: {} },
+      vllm: { baseUrl: "http://vllm:8000/v1", model: "pam", keyEnv: "VLLM_API_KEY", thinking: "chat_template", extraBody: {} },
     });
     for (const INFERENCE_MODE of ["openai", "vllm"]) {
       expect(fsmLlmSettings({ INFERENCE_MODE }).maxTokens).toEqual(t.max_tokens);
@@ -54,7 +54,7 @@ describe("판단 LLM 전송", () => {
     await new FsmLlm(fsmLlmSettings({ INFERENCE_MODE: "vllm" }), c).complete(X, OFF, "predictor", 5000);
     const [openai, vllm] = c.sent;
     expect([openai!.url, openai!.auth]).toEqual(["https://api.openai.com/v1/chat/completions", "Bearer k"]);
-    expect([vllm!.url, vllm!.auth]).toEqual(["http://vllm-pam:8000/v1/chat/completions", null]);
+    expect([vllm!.url, vllm!.auth]).toEqual(["http://vllm:8000/v1/chat/completions", null]);
     const shared = ["model", "messages", "temperature", "stream"];
     expect(Object.keys(openai!.body).filter((k) => !shared.includes(k)).sort()).toEqual(["max_completion_tokens", "reasoning_effort"]);
     expect(Object.keys(vllm!.body).filter((k) => !shared.includes(k)).sort()).toEqual(["chat_template_kwargs", "max_tokens"]);

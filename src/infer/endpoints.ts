@@ -12,10 +12,11 @@ export interface VlmEndpoint extends ModelEndpoint { closerModel: string }
 export interface Endpoints { mode: InferenceMode; vlm: VlmEndpoint; llm: LlmEndpoint; warnings: string[] }
 type Env = Record<string, string | undefined>;
 
-// vllm 모델 이름 vlm은 compose vllm-vlm의 --served-model-name이다(Hugging Face 모델은 compose VLM_LIVE_MODEL).
+// vllm 모델 이름 vlm은 compose vllm의 --served-model-name이다(Hugging Face 모델은 compose LIVE_MODEL, 판단 LLM pam과 같은 서버).
+// 사진 AI는 생각을 끈다(Qwen3.5는 기본이 생각 켬이다, 2026-12-04 실험과 같은 값).
 export const VLM_PRESETS: Record<InferenceMode, { baseUrl: string; model: string; keyEnv: string; extraBody: Record<string, unknown> }> = {
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-5.5", keyEnv: "OPENAI_API_KEY", extraBody: { reasoning_effort: "none" } },
-  vllm: { baseUrl: "http://vllm-vlm:8000/v1", model: "vlm", keyEnv: "VLLM_API_KEY", extraBody: {} },
+  vllm: { baseUrl: "http://vllm:8000/v1", model: "vlm", keyEnv: "VLLM_API_KEY", extraBody: { chat_template_kwargs: { enable_thinking: false } } },
 };
 
 /** FSM LLM 생각 켜기·끄기 칸 모양: OpenAI reasoning_effort, vLLM chat_template_kwargs.enable_thinking. */
@@ -26,7 +27,7 @@ export interface LlmEndpoint extends ModelEndpoint { thinking: LlmThinking; bloc
 // vllm 모델 이름은 compose LLM 서비스의 --served-model-name이다. openai는 VLM과 같은 OpenAI 모델·키다.
 export const LLM_PRESETS: Record<InferenceMode, { baseUrl: string; model: string; keyEnv: string; thinking: LlmThinking; extraBody: Record<string, unknown> }> = {
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", keyEnv: "OPENAI_API_KEY", thinking: "openai", extraBody: {} },
-  vllm: { baseUrl: "http://vllm-pam:8000/v1", model: "pam", keyEnv: "VLLM_API_KEY", thinking: "chat_template", extraBody: {} },
+  vllm: { baseUrl: "http://vllm:8000/v1", model: "pam", keyEnv: "VLLM_API_KEY", thinking: "chat_template", extraBody: {} },
 };
 
 /** 예전 이름(2026-11-17 전)은 새 이름으로 읽고 시작 로그에 경고 한 줄을 남긴다: 지금 .env들(이 PC·팀원·EC2)이 옛 이름이다(2026-11-18 조정자 결정). */
