@@ -4,7 +4,7 @@ import type { RobotState } from "../../contract/machines.js";
 import type { TrackCore } from "../track/core.js";
 import { RobotPhone } from "./phone.js";
 import { Steps } from "./steps.js";
-import { Approvals } from "./approval.js";
+import { Questions } from "./ask.js";
 import { ContentsHold } from "./contents.js";
 import { Finder } from "./find.js";
 import { Dock } from "./dock.js";
@@ -17,7 +17,7 @@ export class RobotMachine {
   constructor(private readonly core: TrackCore) {
     this.commands = new RobotPhone(core.o.phone.toPhone);
     core.steps = new Steps(core);
-    core.approval = new Approvals(core);
+    core.questions = new Questions(core);
     core.contents = new ContentsHold(core);
     core.finder = new Finder(core);
     core.dock = new Dock(core);

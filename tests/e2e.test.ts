@@ -86,9 +86,8 @@ describe("e2e: npm start 경로(HUB 기본 matter, local 전송)", () => {
     const before = events.messages.length;
     const rows = await runScenarios({ url: srv.url, hub: srv.hub, devices: srv.twin.devices, sessionId: "e2e-demo" });
     for (const r of rows) expect(r.pass, `${r.no} "${r.say}" → ${r.reply}`).toBe(true);
-    // 상태를 바꾸는 단계마다 WS state 이벤트가 나왔다(5a는 승인 대기라 바뀌는 것이 없다)
-    for (const r of rows.filter((x) => x.no !== "5a")) expect(r.ws, `${r.no} WS 이벤트`).toBeGreaterThan(0);
-    expect(rows.find((r) => r.no === "5a")!.ws).toBe(0);
+    // 상태를 바꾸는 단계마다 WS state 이벤트가 나왔다
+    for (const r of rows) expect(r.ws, `${r.no} WS 이벤트`).toBeGreaterThan(0);
 
     expect(bridge(srv, "light_living").onOff!.onOff).toBe(true);
     expect(bridge(srv, "lamp_living").onOff!.onOff).toBe(true);
@@ -113,7 +112,7 @@ describe("e2e: npm start 경로(HUB 기본 matter, local 전송)", () => {
     const r = await api(srv.url, "/api/agent/chat", { message: "거실 불 켜고 TV 꺼줘", sessionId: "e2e-web" });
     expect(r.status).toBe(200);
     expect(r.json.actions.map((a: Msg) => a.tool)).toEqual(expect.arrayContaining(["turn_on", "turn_off"]));
-    expect(r.json.pendingConfirmations).toEqual([]);
+    expect(r.json).not.toHaveProperty("pendingConfirmations");
     expect(bridge(srv, "light_living").onOff!.onOff).toBe(true);
     expect(bridge(srv, "tv_living").onOff!.onOff).toBe(false);
 
@@ -122,11 +121,12 @@ describe("e2e: npm start 경로(HUB 기본 matter, local 전송)", () => {
     await events.waitFor((m) => events.messages.indexOf(m) >= before && m.type === "agent" && m.event === "reply" && m.sessionId === "e2e-web");
   }, 30_000);
 
-  it("MCP stdio 서버(SDK 클라이언트): list_devices·turn_on·lock·unlock→confirm_action이 Matter 속성을 바꾼다", async () => {
+  it("MCP stdio 서버(SDK 클라이언트): list_devices·turn_on·lock·unlock이 Matter 속성을 바꾼다", async () => {
     const mcp = await mcpClient(srv.url);
     try {
       const { tools } = await mcp.client.listTools();
-      expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["list_devices", "turn_on", "unlock", "confirm_action"]));
+      expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(["list_devices", "turn_on", "unlock"]));
+      expect(tools.map((t) => t.name)).not.toContain("confirm_action");
       const list = await mcp.call("list_devices", { room: "주방" });
       expect(list.isError).toBeFalsy();
       expect((list.json.data as Msg[]).map((d) => d.id)).toContain("light_kitchen");
@@ -140,10 +140,7 @@ describe("e2e: npm start 경로(HUB 기본 matter, local 전송)", () => {
       expect(lock.json.ok).toBe(true);
       expect(bridge(srv, "door_main").doorLock!.lockState).toBe(LOCKED);
       const unlock = await mcp.call("unlock", { device_id: "door_main" });
-      expect(unlock.json.needsConfirmation?.token).toBeTruthy();
-      expect(bridge(srv, "door_main").doorLock!.lockState).toBe(LOCKED); // 승인 전에는 그대로
-      const ok = await mcp.call("confirm_action", { token: unlock.json.needsConfirmation.token });
-      expect(ok.json.ok).toBe(true);
+      expect(unlock.json.ok).toBe(true);
       expect(bridge(srv, "door_main").doorLock!.lockState).toBe(UNLOCKED);
     } finally {
       await mcp.close();
@@ -180,10 +177,7 @@ describe("e2e: network 전송(서버가 브리지를 실제로 커미셔닝)", (
         await events.waitFor((m) => m.type === "state" && m.state.id === "lamp_living" && m.state.twin.power === "on", 10_000);
 
         const unlock = await api(srv.url, "/api/agent/chat", { message: "현관문 열어줘", sessionId: "e2e-net" });
-        expect(unlock.json.pendingConfirmations).toHaveLength(1);
-        expect(bridge(srv, "door_main").doorLock!.lockState).toBe(LOCKED);
-        const confirmed = await api(srv.url, "/api/agent/confirm", { token: unlock.json.pendingConfirmations[0].token });
-        expect(confirmed.json.ok).toBe(true);
+        expect(unlock.status).toBe(200);
         expect(bridge(srv, "door_main").doorLock!.lockState).toBe(UNLOCKED);
       } finally {
         events.close();

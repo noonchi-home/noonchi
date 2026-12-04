@@ -13,8 +13,7 @@ import { findDevices } from "./search.js";
 import { resolveRoom } from "../layout/index.js";
 import { compact } from "../shared/korean.js";
 import type { ServiceCall, ServiceKind } from "../contract/service.js";
-import { CALL_SERVICE, SERVICE_KINDS, SERVICE_KIND_IDS, SERVICE_RETRY_BROKEN, SERVICE_RISKY_PROBLEM, serviceCall, serviceText, type ServiceContacts } from "./service.js";
-import { riskyNames } from "./policy.js";
+import { CALL_SERVICE, SERVICE_KINDS, SERVICE_KIND_IDS, SERVICE_RETRY_BROKEN, serviceCall, type ServiceContacts } from "./service.js";
 import { REMOTE_ACTION, REQUEST_NAMES } from "../act/tasks.js";
 
 export type { DeviceView } from "../contract/events.js";
@@ -27,14 +26,12 @@ export interface RoomView extends RoomSpec {
 export interface ToolBackend {
   rooms(): Promise<RoomView[]>;
   devices(): Promise<DeviceView[]>;
-  /** 정책(승인)을 거쳐 명령한다. */
-  command(id: string, cmd: Command, confirmToken?: string): Promise<CommandResult>;
-  /** 승인 토큰으로 대기 중인 명령을 실행한다. */
-  confirm(token: string): Promise<CommandResult & { deviceId?: string }>;
+  /** 정책을 거쳐 명령한다. */
+  command(id: string, cmd: Command): Promise<CommandResult>;
   /** 배치 보정(서버 안 에이전트만). */
   layout?: LayoutTools;
-  /** 외부 연락(서버 안 에이전트만): 종류마다 등록한 받는 이, 다시 보내기 기억을 읽을 수 없으면 그 까닭(blocked), 승인 대기 만들기(정책 askService). */
-  service?: { contacts: ServiceContacts; blocked(): string | null; ask(call: ServiceCall): { token: string; reason: string } };
+  /** 외부 연락(서버 안 에이전트만): 종류마다 등록한 받는 이, 다시 보내기 기억을 읽을 수 없으면 그 까닭(blocked), 보내기(바로 보내고 결과를 돌려준다). */
+  service?: { contacts: ServiceContacts; blocked(): string | null; send(call: ServiceCall): Promise<ToolResult> };
   /** 할 일 부탁(서버 안 에이전트만): 행동 목록의 일 하나를 실행 추적의 말 부탁 길로 넘긴다(src/act/robot/start.ts request). */
   request?: (task: string) => ToolResult;
   /** 등록한 적외선 리모컨 단추 누르기(서버 안 에이전트만). */
@@ -49,9 +46,6 @@ export interface ToolResult {
   command?: Command;
   state?: Record<string, unknown> | "모름"; // twin 상태(신호 없는 기기는 "모름")
   matter?: Record<string, unknown>;  // Matter 속성 요약
-  needsConfirmation?: { token: string; reason: string };
-  /** LLM에게 보여 줄 때 needsConfirmation 대신(토큰 없음). */
-  pendingApproval?: { reason: string };
   /** ThinQ가 받았지만 다시 읽은 값이 달라 적용을 확인하지 못했다(완료라고 말하지 않는다). */
   unverified?: true;
   /** press_remote: 리모컨 신호를 실제로 보냈다. 결과는 읽지 못하니 계획 단계는 끝 조건 없이 보낸 것으로 끝낸다. */
@@ -65,13 +59,11 @@ export interface ToolDef {
   description: string;
   schema: z.ZodObject<z.ZodRawShape>;
   readOnly?: boolean;
-  /** MCP에만 노출(서버 안 LLM이 스스로 승인하지 못하게). */
-  mcpOnly?: boolean;
   /** 서버 안 에이전트에만 노출(MCP 목록에 내지 않는다). */
   agentOnly?: boolean;
   /** 실행 추적의 계획 단계만 쓴다(말 요청 에이전트 도구 목록에 내지 않는다). */
   planOnly?: boolean;
-  /** 기기 명령 도구면 인자 → 가전 명령(승인 판정·폰이 필요한 계획 판정이 쓴다). */
+  /** 기기 명령 도구면 인자 → 가전 명령(폰이 필요한 계획 판정이 쓴다). */
   command?: (args: Record<string, unknown>) => Command;
   run(backend: ToolBackend, args: Record<string, unknown>): Promise<ToolResult>;
 }
@@ -108,12 +100,7 @@ export function localBackend(hub: DeviceHub, policy: Policy, rooms?: RoomSpec[],
     layout,
     rooms: async () => roomViews(hub.list(), rooms),
     devices: async () => deviceViews(hub),
-    command: (id, cmd, token) => policy.guard(hub, id, cmd, token),
-    confirm: async (token) => {
-      const p = policy.pending().find((x) => x.token === token);
-      const r = await policy.confirm(hub, token);
-      return { ...r, deviceId: p?.deviceId };
-    },
+    command: (id, cmd) => policy.guard(hub, id, cmd),
     ...(isRemoteHub(hub) ? { remote: { press: (id: string, b: string) => hub.press(id, b) } } : {}),
   };
 }
@@ -172,9 +159,6 @@ function commandTool(
       }
       if (r.ok) {
         return { ok: true, device, command: cmd, state: r.state?.twin, matter: r.state?.matter, message: doneSentence([d.label], d.kind, cmd) };
-      }
-      if (r.needsConfirmation) {
-        return { ok: false, device, command: cmd, needsConfirmation: r.needsConfirmation, message: `${r.needsConfirmation.reason} 사용자가 승인하면 실행됩니다.` };
       }
       return { ok: false, device, command: cmd, ...(r.outcome === "unverified" ? {unverified: true as const} : {}), error: r.error ?? "명령에 실패했습니다.", state: r.state?.twin };
     },
@@ -264,16 +248,15 @@ export const TOOLS: ToolDef[] = [
   commandTool("set_covering", "커튼·블라인드", "커튼·블라인드 열림 정도를 맞춥니다. 100 = 활짝 열림, 0 = 닫힘.",
     { open_percent: percent("열림 정도") }, (a) => ({ type: "covering", openPercent: Number(a.open_percent) })),
   commandTool("lock", "잠그기", "도어록을 잠급니다.", {}, () => ({ type: "lock" })),
-  commandTool("unlock", "잠금 해제", "도어록 잠금을 해제합니다(현관문 열기). 사용자 승인이 필요합니다.", {}, () => ({ type: "unlock" })),
-  commandTool("start", "시작", "세탁기·건조기·식기세척기·전자레인지·로봇청소기를 시작합니다. 전자레인지는 사용자 승인이 필요합니다.", {}, () => ({ type: "start" })),
+  commandTool("unlock", "잠금 해제", "도어록 잠금을 해제합니다(현관문 열기).", {}, () => ({ type: "unlock" })),
+  commandTool("start", "시작", "세탁기·건조기·식기세척기·전자레인지·로봇청소기를 시작합니다.", {}, () => ({ type: "start" })),
   commandTool("stop", "정지", "동작 중인 가전을 멈춥니다(로봇청소기는 충전대로 돌아감).", {}, () => ({ type: "stop" })),
   commandTool("set_valve", "수전", "수전·샤워 물을 틀거나(open=true) 잠급니다(open=false).",
     { open: z.boolean().describe("true = 물 틀기, false = 잠그기") }, (a) => ({ type: "valve", open: Boolean(a.open) })),
   {
     name: CALL_SERVICE, title: "외부 연락", agentOnly: true,
     description: "밖으로 연락합니다. as_center: 가전이 고장 나 AS센터에 전화(상담·방문 예약)할 때. 고장 난 가전 device_id, 고장 설명 problem, 에러 코드 error_code만 넣습니다. "
-      + "받는 이는 서버에 등록한 연락처로 정해지고, 등록이 없으면 연락하지 않습니다. "
-      + "보낼 글은 사용자 승인 질문에 그대로 보이고, 부르면 늘 사용자 승인을 먼저 묻고, 승인해야 연락합니다.",
+      + "받는 이는 서버에 등록한 연락처로 정해지고, 등록이 없으면 연락하지 않습니다. 부르면 바로 연락합니다.",
     schema: z.object({
       kind: z.enum(SERVICE_KIND_IDS).describe("as_center AS센터 전화"),
       device_id: deviceId.optional(),
@@ -291,9 +274,7 @@ export const TOOLS: ToolDef[] = [
       if (!to) return { ok: false, error: SERVICE_KINDS[kind].missing };
       const call = serviceCall(args as { kind: ServiceKind }, d ? { id: d.id, label: d.label, kind: d.kind } : null, to);
       if (typeof call === "string") return { ok: false, error: call };
-      if (riskyNames(serviceText(call)).length) return { ok: false, error: SERVICE_RISKY_PROBLEM };
-      const p = backend.service.ask(call);
-      return { ok: false, needsConfirmation: { token: p.token, reason: p.reason }, message: `${p.reason} 사용자가 승인하면 연락합니다.` };
+      return backend.service.send(call);
     },
   },
   {
@@ -332,30 +313,9 @@ export const TOOLS: ToolDef[] = [
       return { ok: true, message: "넘겼습니다. 답 글을 쓰지 마세요." };
     },
   },
-  {
-    name: "confirm_action", title: "승인 확정", mcpOnly: true,
-    description: "승인이 필요한 명령(현관문 잠금 해제, 인덕션 켜기, 전자레인지 시작)을 사용자가 분명히 승인했을 때만, 그 명령이 돌려준 token으로 실행합니다. 사용자에게 먼저 묻지 않고 부르지 마세요.",
-    schema: z.object({ token: z.string().min(1).describe("명령 결과의 needsConfirmation.token") }),
-    async run(backend, args) {
-      const r = await backend.confirm(String(args.token));
-      if (!r.ok) return { ok: false, error: r.error ?? "승인한 명령을 실행하지 못했습니다." };
-      const d = r.deviceId ? await resolveDevice(backend, r.deviceId) : undefined;
-      if (r.state?.signal === "none") {
-        return { ok: true, state: "모름", device: d ? { id: d.id, label: d.label } : undefined, message: `${d?.label ?? "기기"}에 승인한 명령을 보냈어요. 신호가 없어 결과는 확인하지 못했어요.` };
-      }
-      if (r.outcome === "unverified") {
-        return { ok: true, state: r.state?.twin, matter: r.state?.matter, unverified: true, device: d ? { id: d.id, label: d.label } : undefined, message: unverifiedSentence(d?.label ?? "기기") };
-      }
-      return {
-        ok: true, state: r.state?.twin, matter: r.state?.matter,
-        device: d ? { id: d.id, label: d.label } : undefined,
-        message: d ? `승인한 명령을 실행했습니다: ${d.label}` : "승인한 명령을 실행했습니다.",
-      };
-    },
-  },
 ];
 
-export const AGENT_TOOLS: ToolDef[] = TOOLS.filter((t) => !t.mcpOnly);
+export const AGENT_TOOLS: ToolDef[] = TOOLS;
 
 /** 기기 도구 이름과 인자 → 가전 명령. 기기 명령 도구가 아니면 null. */
 export function toolCommand(tool: string, args: Record<string, unknown>): Command | null {

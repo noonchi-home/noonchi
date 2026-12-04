@@ -154,7 +154,7 @@ export function fsmPlanWorld(d: DecisionRecord, world: WorldView, nowMs: number,
 }
 
 export function startAct(core: HomeCore): (event: BrainLog) => void {
-  const { ctx, twin, signals, policy, approvals, planner, plans, placeNames, layout } = core;
+  const { ctx, twin, signals, policy, planner, plans, placeNames, layout } = core;
   const { history } = ctx;
   const { home } = twin;
   const now = () => core.nowMs();
@@ -189,7 +189,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   // 실행 전 검사(src/act/check.ts): 시험 모드에서는 짝지은 실제 가전 단계를 막는다
   const deviceSteps = (p: PlanView) => p.steps.flatMap((s) => (s.target?.deviceId
     ? [{ deviceId: s.target.deviceId, paired: ["thinq", "relay"].includes(signals.sources()[s.target.deviceId]?.kind ?? "") }] : []));
-  // 기기 단계(src/act/devices.ts): 말 요청과 같은 기기 도구·정책(위험 목록은 승인 토큰). 보내기 바로 앞에서 그 계획 단계가 아직인지 본다
+  // 기기 단계(src/act/devices.ts): 말 요청과 같은 기기 도구·정책. 보내기 바로 앞에서 그 계획 단계가 아직인지 본다
   const direct = deviceRunner(signals, policy, twin.rooms);
   const tvPower = core.tvPower = new TvPowerWire(core.busClock(), () => core.out.act);
   const devices: typeof direct = { ...direct, run: (tool, id, args, live, commandId, why) => {
@@ -395,15 +395,12 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     },
     plans,
     clock: ctx.brain?.clock,
-    approvals,
     offsetMinutes: history.db.offsetMinutes,
     // 계획 전 검사(LLM 없음) → 에이전트 계획 모드 한 번. 손 자리는 맞춘 눈(PlanHub 평면도의 로봇 자리)
     // 실행 추적이 놓기 단계를 끝낸 물건(placed)도 이미 치운 것으로 본다
     precheck: (d) => checkDecision({ decision: d, tasks: d.tasks ?? [...TASK_NAMES], world: view(), nowMs: now(), placed: core.tracker?.placed() }),
     // 계획 입력·제출 검사도 이미 치운 물건(placed, 이 계획을 만들 때 것)을 안다: 입력 줄에 「이미 치움」, 그 물건을 대상으로 한 계획은 버린다
     planner: (d, signal, ahead) => core.brainPlans!.plan(d, signal, ahead),
-    // 처음 하는 일 묻기: 시험이 켜 볼 때만 넘긴다(기본 src/agent/approval.ts ASK_FIRST_TIME 끔)
-    askFirst: ctx.askFirst,
     check: (d, p, seenSince) => {
       const world = view();
       if (oldManualCup(d)) {
@@ -464,8 +461,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
       // 판본이 맞는 실제 폰이 붙어 있는가: 폰이 필요한 계획만 그때 시작한다(폰 서버를 켜지 않았으면 늘 붙어 있다고 본다)
       ready: () => !core.phoneOn || core.phoneReady,
       recordedPickPrecedes:(plan,pick,go,carryAt,reachAt)=>core.phone?.recordedPickPrecedes(plan,pick,go,carryAt,reachAt) ?? false,
-      // 실제 폰의 승인 대기와 폰 대화 사용(실행 추적이 그동안 사람을 움직이게 하지 않는다)
-      approvalsWaiting: () => core.phoneOwner?.kind === "approval",
+      // 실제 폰 대화 사용(실행 추적이 그동안 사람을 움직이게 하지 않는다)
       talking: () => core.phoneOwner?.kind === "dialog",
     },
     brain: {
@@ -530,7 +526,7 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     appliances: {
       // 가전 도구 줄(src/server/home/device-trace.ts): TV 규칙 끄기는 「끄기 실행」으로 그 요청 활동에, 그 밖은 열린 계획 단계에
       run: tracedRun({ trace: () => core.trace, plans, kindOf: (id) => core.specOf.get(id)?.kind }, devices),
-      // 손으로 켜는 단계가 위험 목록 가전인지(켜기 전에 묻는다)와 묻는 글의 가전 이름
+      // 사람 글에서 가전을 부르는 이름
       handDevices: () => deviceViews(signals),
     },
   });

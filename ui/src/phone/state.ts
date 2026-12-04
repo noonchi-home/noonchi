@@ -1,11 +1,11 @@
 // 실제 폰 화면 상태: 서버 메시지·AR·듣기가 바꾸는 값과, 화면 글을 만드는 순수 함수. 타이머·보내기는 controller.ts가 맡는다.
 // 실제 폰은 에이전트의 손이다: 위에는 지금 할 명령 한 줄(handOf top), 아래 엄지 자리에는 비전 상태 한 줄과 그 바로 아래 답 단추(thumb).
-// 엄지 자리 차례: 시작 위치 맞추기·물건 자리 맞추기 > 승인 대기(가전) > 명령·질문.
+// 엄지 자리 차례: 시작 위치 맞추기·물건 자리 맞추기 > 명령·질문.
 // 일이 멈추는 문제는 모달(problemOf), 추적 약함·잠깐 알릴 말은 비전 상태 줄.
 // 엄지 자리 카드가 없으면(기다리기·가전 단계라 명령이 없을 때) 잠깐 알릴 말은 위 줄에 보인다(명령을 가리지 않는다).
 // 위치 맞춤(서버 status.sync, src/phone/sync): 시작 위치가 있으면 AR을 켤 때 「여기서 시작」을 띄우고, 어림인 동안 명령의 비전 상태 줄 앞에 「위치 맞추는 중」.
 // 집에 시작 위치가 없으면 AR 중 「설정 화면에서 시작 위치를 정해 주세요」 모달이 뜬다.
-import type { ApprovalAnswer, HeardAt } from "../../../src/contract/phone.ts";
+import type { HeardAt } from "../../../src/contract/phone.ts";
 import type { ListenState } from "./core/talk.js";
 
 export type { ListenState };
@@ -17,11 +17,6 @@ export type Support =
   | { kind: "ready" }
   | { kind: "failed"; message: string };
 export interface Choice { id: string; label: string }
-/** 승인 대기(가전 명령·외부 연락). choices: 답(승인·거절)마다 단추 하나. 가전이 없는 외부 연락은 deviceLabel이 빈 글이다. */
-export interface Pending { token: string; deviceLabel: string; reason: string; choices: Choice[] }
-
-/** 승인 대기 한 줄: 「기기: 까닭」, 가전이 없으면 까닭만. */
-export const pendingLine = (p: Pick<Pending, "deviceLabel" | "reason">): string => (p.deviceLabel ? `${p.deviceLabel}: ${p.reason}` : p.reason);
 /** 서버가 보낸 지금 명령·질문(src/contract/phone.ts PhoneCommand에서 speak를 빼고 대상은 id만). target: 화면 밖·칸에 가릴 때 세모로 가리킬 명령 대상 id(없으면 null). */
 export interface Command { id: string; step: string; text: string; vision: string | null; choices: Choice[]; target: string | null }
 /** 화면 위 초점 표시 하나(core/project.js focusMarks와 같은 모양). */
@@ -61,7 +56,6 @@ export interface PhoneView {
   note: string | null;
   /** 처음 화면 답 줄. */
   reply: string | null;
-  pending: Pending[];
   command: Command | null;
   setup: Setup | null;
   settingsOpen: boolean;
@@ -85,15 +79,13 @@ export interface PhoneActions {
   /** 마이크 켜기: 듣기를 다시 켠다(브라우저가 되면 권한을 다시 묻는다). */
   micOn(): void;
   say(text: string): void;
-  /** 승인 답 단추: 그 승인 대기의 토큰과 답. */
-  confirm(token: string, choice: ApprovalAnswer): void;
   /** 답 단추: 받은 명령의 id·step 그대로. */
   answer(id: string, step: string, choice: string): void;
 }
 
 export const initialView = (): PhoneView => ({
   support: { kind: "checking" }, ar: false, connected: false, listening: "off", aligned: false,
-  limited: false, hit: false, hitEstimated: false, cameraOff: false, note: null, reply: null, pending: [], command: null, setup: null, settingsOpen: false, sync: null, learning: false,
+  limited: false, hit: false, hitEstimated: false, cameraOff: false, note: null, reply: null, command: null, setup: null, settingsOpen: false, sync: null, learning: false,
 });
 
 export const WEAK_TEXT = "추적이 약해요";
@@ -120,7 +112,6 @@ export const PROBLEM_TEXT: Record<Problem, { title: string; fix: string | null }
 export type Thumb =
   | { kind: "start" }
   | { kind: "place" }
-  | { kind: "pending"; item: Pending }
   | { kind: "command"; command: Command };
 export type Tone = "plain" | "ok" | "warn" | "error";
 export interface Hand { top: string | null; thumb: Thumb | null; vision: { text: string; tone: Tone } | null }
@@ -132,17 +123,14 @@ const floorLine = (v: PhoneView) => (!v.hit ? "바닥에 안 닿음" : v.hitEsti
 
 /** 위 한 줄·엄지 자리·비전 상태 줄. */
 export function handOf(v: PhoneView): Hand {
-  const pending = v.pending[0];
   const start = v.setup === "start" ? v.sync?.start ?? null : null;
   const thumb: Thumb | null = start ? { kind: "start" }
     : v.setup === "place" ? { kind: "place" }
-    : pending ? { kind: "pending", item: pending }
     : v.command ? { kind: "command", command: v.command }
     : null;
   if (!thumb) return { top: v.note ?? (v.learning ? LEARNING_TEXT : null), thumb: null, vision: null };
   const top = thumb.kind === "start" ? startLine(start!)
     : thumb.kind === "place" ? PLACE_LINE
-    : thumb.kind === "pending" ? pendingLine(thumb.item)
     : thumb.command.text;
   const tone: Tone = !v.hit ? "plain" : v.hitEstimated ? "warn" : "ok";
   const base = thumb.kind === "place" ? { text: floorLine(v), tone }
@@ -154,13 +142,11 @@ export function handOf(v: PhoneView): Hand {
 }
 
 /** 말의 at(src/contract/phone.ts HeardAt): 화면에 실제로 보이는 것만 싣는다. 화면 그리기와 같은 handOf로 정한다.
- *  AR 중: 엄지 자리가 명령이면 그 명령(계획 id·단계 id), 승인 대기면 그 token 하나(뒤에 숨은 명령은 싣지 않는다), 맞추기 중이면 둘 다 없음.
- *  처음 화면(AR 전): 명령 줄이 없어 명령은 싣지 않고, 목록에 보인 승인 대기 token을 모두 싣는다. */
+ *  AR 중 엄지 자리가 명령이면 그 명령(계획 id·단계 id), 처음 화면(AR 전)·맞추기 중이면 없음. */
 export function heardAtOf(v: PhoneView): HeardAt {
-  if (!v.ar) return { kind: "none", pending: v.pending.map((p) => p.token) };
+  if (!v.ar) return { kind: "none" };
   const t = handOf(v).thumb;
-  if (t?.kind === "command") return { kind: "command", id: t.command.id, step: t.command.step, pending: [] };
-  return { kind: "none", pending: t?.kind === "pending" ? [t.item.token] : [] };
+  return t?.kind === "command" ? { kind: "command", id: t.command.id, step: t.command.step } : { kind: "none" };
 }
 
 /** 일이 멈추는 문제(AR 중에만, 하나): 연결 끊김 → 마이크 꺼짐 → 시작 위치 없음(집에 시작 위치가 없고 아직 아무 변환도 없을 때). */

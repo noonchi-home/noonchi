@@ -1,13 +1,11 @@
 // 가전 종류별 값 스냅숏: 등록부(src/devices/kinds.ts)로 옮기기 전 값을 tests/fixtures/kinds-before.json에 뽑아 두고(npx tsx scripts/kinds-snapshot.ts > tests/fixtures/kinds-before.json),
-// tests/kinds-registry.test.ts가 옮긴 뒤 같은 값을 다시 뽑아 견준다(결과가 바뀌지 않는 옮기기). 묶음 approval(승인 규칙·승인 표)과 나머지를 따로 본다.
+// tests/kinds-registry.test.ts가 옮긴 뒤 같은 값을 다시 뽑아 견준다(결과가 바뀌지 않는 옮기기).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Command } from "../src/contract/devices.js";
-import { KIND_LABELS, KIND_PROFILES, TYPE_RULES, findTypeRule, twinChange } from "../src/devices/mapping.js";
+import { KIND_LABELS, KIND_PROFILES, findTypeRule, twinChange } from "../src/devices/mapping.js";
 import { KIND_SYNONYMS } from "../src/agent/search.js";
-import { CONFIRM_RULES, Policy, RISKY_ON_NAMES, isRiskyKind, riskyNames } from "../src/agent/policy.js";
-import { CAUTION_LINE } from "../src/act/labels.js";
 import { DEVICE_ACTS } from "../src/agent/planTools.js";
 import { PAIRABLE_KINDS, fitsKind, mirrorPlan, readAppliance, thinqAdapterOf, thinqSteps, type Reading } from "../src/devices/thinq/appliance.js";
 import { KINDS, KIND_ORDER, cameraKindOf } from "../src/devices/kinds.js";
@@ -44,11 +42,6 @@ const COMMANDS: Command[] = [
   { type: "lock" }, { type: "unlock" }, { type: "covering", openPercent: 50 }, { type: "valve", open: true }, { type: "valve", open: false },
 ];
 
-const RISKY_TEXTS = [
-  "", "거실 불 켜 줘", "레인지후드 켜 줘", "레인지 후드", "가스 레인지 켜", "전자 레인지 돌려 줘", "전자레인지", "레인지", "화 구", "화구", "버너 불", "인덕션이랑 전자레인지",
-  "INDUCTION on", "Microwave", "쿡 탑", "하이 라이트", "전기 렌지", "TV 켜 줘", "냉장고 문 닫아", "레인지후드와 전자레인지",
-];
-
 const RAWS: Record<string, unknown>[] = [
   {},
   { operation: { airConOperationMode: "POWER_ON" }, airConJobMode: { currentJobMode: "COOL" }, temperatureInUnits: [{ unit: "F", targetTemperature: 77 }, { unit: "C", targetTemperature: 24, currentTemperature: 26 }], airFlow: { windStrength: "HIGH" } },
@@ -66,14 +59,6 @@ const SENSOR_VALUES: Record<string, unknown[]> = { door: ["closed", "open"], cha
 
 /** 지금 값 전부(JSON으로 쓸 수 있는 모양). */
 export function kindsSnapshot() {
-  const policy = new Policy();
-  const approval = Object.fromEntries(KIND_ORDER.map((kind) => {
-    const specs = [
-      { from: "profile", capabilities: KIND_PROFILES[kind].capabilities },
-      ...TYPE_RULES.filter((r) => r.kind === kind && r.capabilities).map((r) => ({ from: (r.types ?? r.prefixes ?? []).join(","), capabilities: r.capabilities! })),
-    ];
-    return [kind, specs.map((s) => ({ from: s.from, results: COMMANDS.map((c) => ({ command: c, reason: policy.requiresConfirmation({ kind, label: NAME, capabilities: [...s.capabilities] }, c) })) }))];
-  }));
   const thinq = {
     pairable: PAIRABLE_KINDS,
     fits: Object.fromEntries(KIND_ORDER.map((k) => [k, THINQ_TYPES.filter((t) => fitsKind(k, t))])),
@@ -93,20 +78,10 @@ export function kindsSnapshot() {
   }));
   const fixtures = (Object.keys(CLASSES) as ClassKey[]).filter((c): c is FixtureClass => CLASSES[c].role === "fixture");
   return {
-    approval: {
-      confirmRules: CONFIRM_RULES.map((r) => ({ kind: r.kind, command: r.command, reason: r.reason(NAME) })),
-      table: approval,
-    },
     labels: KIND_LABELS,
     profiles: KIND_PROFILES,
     typeRules: Object.fromEntries(twinTypes().map((t) => [t, findTypeRule(t) ?? null])),
     synonyms: KIND_SYNONYMS,
-    risky: {
-      names: RISKY_ON_NAMES,
-      kinds: KIND_ORDER.filter((k) => isRiskyKind(k)),
-      texts: Object.fromEntries(RISKY_TEXTS.map((t) => [t, riskyNames(t)])),
-    },
-    caution: CAUTION_LINE,
     hand: DEVICE_ACTS,
     thinq,
     // 종류마다 바꿔 쓰는 상태 글·오래 이어지면 나는 사건·카메라 설비 → 종류와 규칙: 등록부 stateText·longEvents·camera

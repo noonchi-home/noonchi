@@ -81,12 +81,12 @@ describe("서버 입구", () => {
     await watchingStart(async (loaded) => {
       vi.doMock("../src/devices/kinds.js", async (importOriginal) => {
         const real = await importOriginal<typeof import("../src/devices/kinds.js")>();
-        return { ...real, KINDS: { ...real.KINDS, dishwasher: { ...real.KINDS.dishwasher, confirm: { command: "on", reason: (l: string) => l } } } };
+        return { ...real, KINDS: { ...real.KINDS, dryer: { ...real.KINDS.dryer, thinq: { type: /X/, adapter: "refrigerator" } } } };
       });
       try {
         const { bootServer } = await import("../src/server/boot.js");
         await expect(bootServer({ env: { HUB: "memory", PORT: "0", RUNTIME_DIR: join(ROOT, "runtime", "never-used") }, log: () => {} }))
-          .rejects.toThrow(/가전 종류 등록부.*dishwasher.*confirm on/);
+          .rejects.toThrow(/가전 종류 등록부.*dryer.*refrigerator/);
         expect(loaded()).toBe(false);
       } finally {
         vi.doUnmock("../src/devices/kinds.js");

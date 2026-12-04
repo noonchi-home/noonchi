@@ -51,7 +51,6 @@ function parseCommand(raw: unknown): Command {
 /** ThinQ가 받았지만 적용을 확인하지 못한 명령은 202(받음). */
 function commandStatus(r: CommandResult): number {
   if (r.ok) return r.outcome === "unverified" ? 202 : 200;
-  if (r.needsConfirmation) return 409;
   return 400;
 }
 
@@ -105,8 +104,7 @@ export function devicesRoutes({ route, hub, policy, opts, matterInfo }: RouteKit
     const body = await readJson(req);
     requireSpec(id!);
     const cmd = parseCommand(body.command);
-    const token = typeof body.confirmToken === "string" && body.confirmToken ? body.confirmToken : undefined;
-    return policy.guard(hub, id!, cmd, token);
+    return policy.guard(hub, id!, cmd);
   }, (b) => commandStatus(b as CommandResult));
 
   // 3D 트윈 화면에서 바꾼 twin 상태(docs/plan.md "3D 트윈 연결"). 제어 attr은 명령으로 바꿔 정책을 거치고, 센서 attr은 센서 값을 바꾼다.
@@ -118,8 +116,7 @@ export function devicesRoutes({ route, hub, policy, opts, matterInfo }: RouteKit
     const change = twinChange(s, body.attr, body.value);
     if (change.type === "invalid") throw new HttpError(400, change.error);
     if (change.type === "sensor") return { ...(await hub.setSensor(s.id, body.attr, change.value)), via: "sensor" };
-    const token = typeof body.confirmToken === "string" && body.confirmToken ? body.confirmToken : undefined;
-    return { ...(await policy.guard(hub, s.id, change.command, token)), via: "command", command: change.command };
+    return { ...(await policy.guard(hub, s.id, change.command)), via: "command", command: change.command };
   }, (b) => commandStatus(b as CommandResult));
 
   route("POST", /^\/api\/sensors\/([^/]+)$/, async (req, _url, [id]) => {

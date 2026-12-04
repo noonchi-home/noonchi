@@ -781,7 +781,7 @@ export function createVideoAr({ link, params, hooks, deps }) {
           }
           return;
         }
-        // 새 명령(다른 id·단계, 단계 영상이 없는 질문·승인도): 앞 명령의 반응 시간 예약과 조각 없는 걷기를 멈춘다. 줄에 든 조각과 그 걷기는 그대로다
+        // 새 명령(다른 id·단계, 단계 영상이 없는 질문도): 앞 명령의 반응 시간 예약과 조각 없는 걷기를 멈춘다. 줄에 든 조각과 그 걷기는 그대로다
         if (fresh) {
           lastKey = key;
           walkReady = null;

@@ -1,15 +1,15 @@
 // 폰 AR 페이지와 자세 WebSocket만 여는 작은 서버(SSOT 9.6). 이 PC(루프백)에서만 듣고 폰은 Tailscale serve HTTPS로 들어온다(src/server/loopback.ts).
-// 기기 제어 REST는 여기 없다. 본 서버(127.0.0.1)는 그대로 두고 눈 자세는 onEye로, 폰의 말(say)과 승인 답(승인·거절)은 onSay·onConfirm·onCancel로
-// 넘긴다(그 뒤는 에이전트·승인 정책이 맡는다). 실제 폰에 명령·질문이 떠 있으면 말을 먼저 그 답으로 맞춰 보고(onAnswer),
+// 기기 제어 REST는 여기 없다. 본 서버(127.0.0.1)는 그대로 두고 눈 자세는 onEye로, 폰의 말(say)은 onSay로
+// 넘긴다(그 뒤는 에이전트가 맡는다). 실제 폰에 명령·질문이 떠 있으면 말을 먼저 그 답으로 맞춰 보고(onAnswer),
 // 답 단추(answer)는 onChoice로 넘긴다(src/contract/phone.ts). 명령 대상의 트윈 자리는 맞춘 변환으로 AR 자리로 바꿔 보내고(맞추기 전 null),
 // 맞춤이 바뀌면 지금 명령을 다시 보낸다(speak false). 위치 맞춤 모듈(src/phone/sync)의 상태가 바뀌면 붙은 폰 모두에 상태를 보낸다.
 // 명령의 소리 등급(grade)은 실행 추적이 붙여 온 그대로 보낸다(src/act/robot/phone.ts). 실제 폰은 질문 말을 자르지 않고 끝까지 읽는다.
 // 인증은 없다: 이 PC와 Tailscale serve로 들어온 tailnet 기기만 닿는다.
 // 폰 화면은 React 빌드 ui/dist/phone/이고 빌드 파일은 /assets/다(대시보드와 같은 빌드). 영상 모드 영상은 /phone/videos/다(videoDir, Range).
-// 폰 판본(src/contract/phone-version.ts): 연결마다 hello를 기다린다. 판본이 맞는 hello를 받기 전에는 그 연결에 계획 명령을 보내지 않고 답(answer·say·confirm·cancel)을
+// 폰 판본(src/contract/phone-version.ts): 연결마다 hello를 기다린다. 판본이 맞는 hello를 받기 전에는 그 연결에 계획 명령을 보내지 않고 답(answer·say)을
 // 받지 않는다(관찰 사진·자세는 받는다). 열린 뒤 2초 안에 hello가 없거나 판본이 다르면 옛 탭으로 두고 새로 고침 안내(명령 id refresh)를 보낸다.
-// 그 뒤라도 맞는 hello가 오면 정상으로 바꿔 새로 고침 안내를 지우고 지금 명령 전체와 승인 대기 목록을 다시 보낸다. ready(): 맞는 폰이 하나라도 붙어 있다.
-// 말(say)의 at(말할 때 떠 있던 명령·보인 승인 대기)은 모양을 본 뒤 onAnswer에 넘긴다(틀리면 칸 없음).
+// 그 뒤라도 맞는 hello가 오면 정상으로 바꿔 새로 고침 안내를 지우고 지금 명령 전체를 다시 보낸다. ready(): 맞는 폰이 하나라도 붙어 있다.
+// 말(say)의 at(말할 때 떠 있던 명령)은 모양을 본 뒤 onAnswer에 넘긴다(틀리면 칸 없음).
 
 import { existsSync, statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -19,7 +19,7 @@ import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { MOBILE_PHONE_EVENTS } from "../shared/mobile-phone.js";
 import type { FocusTarget } from "../contract/events.js";
-import type { ApprovalAnswer, HeardAt, PhoneCommand, PhonePending, PhoneTalkReply, PlannedCommand, PlannedCommandMessage } from "../contract/phone.js";
+import type { HeardAt, PhoneCommand, PhoneTalkReply, PlannedCommand, PlannedCommandMessage } from "../contract/phone.js";
 import { PHONE_PROTOCOL } from "./protocol.js";
 import { REFRESH_TEXT } from "../act/labels.js";
 import { isLoopbackHost, listenRetry } from "../shared/net.js";
@@ -96,11 +96,8 @@ export interface PhoneServerOptions {
   recordingScenes?: import("../contract/phone.js").PhoneRecordingSource;
   androidAssetLinks?: readonly AndroidAssetLink[];
   log?: (msg: string) => void;
-  /** 폰에서 말하거나 쓴 문장(음성 인식 결과). 에이전트 답과 승인 대기를 돌려준다. */
+  /** 폰에서 말하거나 쓴 문장(음성 인식 결과). 에이전트 답을 돌려준다. */
   onSay?: (text: string) => Promise<PhoneReply>;
-  /** 승인 답(confirm). choice가 없으면 once. */
-  onConfirm?: (token: string, choice: ApprovalAnswer) => Promise<{ reply: string }>;
-  onCancel?: (token: string) => Promise<{ reply: string }>;
   /** 관찰 흐름(BRAIN=1): 엔진 프레임을 그 순간의 눈 자세·카메라(맞추기 전 null)와 함께 넘긴다. */
   onEngine?: (jpeg: Buffer, header: FrameHeader, eye: EyeEvent | null, view: CameraView | null, receivedAtMs: number, connection: number) => void;
   /** 엔진 프레임 간격(ms). 있으면 상태 메시지에 engine_ms로 실어 폰이 그 간격으로 보낸다. */
@@ -108,22 +105,18 @@ export interface PhoneServerOptions {
   /** 실제 폰 답 단추({type:"answer", id, step, choice}: 「완료」·질문 답). */
   onChoice?: (id: string, step: string, choice: string) => void;
   /** 폰의 말(say)을 에이전트보다 먼저 받는다. 명령·질문의 답(「완료」「그만」 등)이거나 버린 답이면 handled이고, 그때는 에이전트로 보내지 않고 reply를 돌려준다.
-   *  at: 말할 때 폰에 떠 있던 명령·보인 승인 대기(없으면 옛 탭이거나 모양이 틀림). */
+   *  at: 말할 때 폰에 떠 있던 명령(없으면 옛 탭이거나 모양이 틀림). */
   onAnswer?: (text: string, at?: HeardAt) => Handled | Promise<Handled>;
-  /** 지금 승인 대기 목록. 연결이 판본 hello로 정상이 되면 이 목록을 보낸다(reply의 pending). */
-  pending?: () => PhonePending[];
 }
 
-/** 들은 말을 먼저 받은 결과: handled면 에이전트로 보내지 않고 reply를 돌려준다. pending이 있으면(말로 한 승인·거절 뒤) 지금 승인 대기 목록을 같이 보낸다. */
-export interface Handled { handled: boolean; reply?: string; pending?: PhonePending[] }
+/** 들은 말을 먼저 받은 결과: handled면 에이전트로 보내지 않고 reply를 돌려준다. */
+export interface Handled { handled: boolean; reply?: string }
 
 export interface PhoneReply {
   reply: string;
-  pending: PhonePending[];
 }
 
 const MAX_SAY = 500;
-const ANSWERS: readonly ApprovalAnswer[] = ["approve", "reject"];
 /** 열린 뒤 이만큼(ms) 안에 판본 hello가 없으면 옛 탭으로 둔다. */
 export const HELLO_MS = 2000;
 /** 옛 탭에 보내는 새로 고침 안내(옛 탭도 그리는 보통 명령). */
@@ -133,11 +126,9 @@ export const REFRESH_COMMAND: PhoneCommand = { type: "command", id: "refresh", s
 export function heardAt(raw: unknown): HeardAt | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const a = raw as Record<string, unknown>;
-  const pending = Array.isArray(a.pending) && a.pending.length <= 20 && a.pending.every((x) => typeof x === "string" && x.length <= 80) ? (a.pending as string[]) : null;
-  if (!pending) return undefined;
-  if (a.kind === "none") return { kind: "none", pending: [...pending] };
+  if (a.kind === "none") return { kind: "none" };
   if (a.kind === "command" && typeof a.id === "string" && typeof a.step === "string" && a.id.length <= 64 && a.step.length <= 80) {
-    return { kind: "command", id: a.id, step: a.step, pending: [...pending] };
+    return { kind: "command", id: a.id, step: a.step };
   }
   return undefined;
 }
@@ -350,34 +341,23 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     reply(ws, { type: "photo_saved", id: photo.id, aligned: eye !== null });
   };
 
-  // 답(PhoneTalkReply): 에이전트 답만 승인 대기 목록(pending)을 싣는다. 명령의 답·승인·취소·오류는 그 칸을 빼서 실제 폰이 목록을 그대로 둔다
+  // 답(PhoneTalkReply): 말(say)의 답 글
   const talk = async (ws: WebSocket, msg: Record<string, unknown>) => {
-    const say = (text: string, pending?: PhoneReply["pending"]): void => reply(ws, { type: "reply", text, ...(pending ? { pending } : {}) } satisfies PhoneTalkReply);
+    const say = (text: string): void => reply(ws, { type: "reply", text } satisfies PhoneTalkReply);
     try {
-      if (msg.type === "say") {
-        const text = typeof msg.text === "string" ? headWithin(msg.text.trim(), MAX_SAY) : "";
-        if (!text) return say("말이 비어 있어요. 다시 말해 주세요.");
-        const answer = await opts.onAnswer?.(text, heardAt(msg.at));
-        if (answer?.handled) return say(answer.reply ?? "", answer.pending);
-        if (!opts.onSay) return say("에이전트가 연결되지 않았어요.");
-        const r = await opts.onSay(text);
-        return say(r.reply, r.pending);
-      }
-      const token = typeof msg.token === "string" ? msg.token : "";
-      if (msg.type === "confirm") {
-        const choice = msg.choice === undefined ? "approve" : ANSWERS.find((a) => a === msg.choice);
-        if (!token || !choice || !opts.onConfirm) return say("승인할 작업을 찾지 못했어요.");
-        return say((await opts.onConfirm(token, choice)).reply);
-      }
-      if (!token || !opts.onCancel) return say("승인할 작업을 찾지 못했어요.");
-      return say((await opts.onCancel(token)).reply);
+      const text = typeof msg.text === "string" ? headWithin(msg.text.trim(), MAX_SAY) : "";
+      if (!text) return say("말이 비어 있어요. 다시 말해 주세요.");
+      const answer = await opts.onAnswer?.(text, heardAt(msg.at));
+      if (answer?.handled) return say(answer.reply ?? "");
+      if (!opts.onSay) return say("에이전트가 연결되지 않았어요.");
+      return say((await opts.onSay(text)).reply);
     } catch (e) {
       log(`[phone] 대화 처리 실패: ${(e as Error).message}`);
       return say(`처리하지 못했어요: ${(e as Error).message}`);
     }
   };
 
-  /** 처리 중인 승인 답(confirm·cancel). 닫을 때 그 답을 보낸 뒤 연결을 끊는다. */
+  /** 처리 중인 말(say). 닫을 때 그 답을 보낸 뒤 연결을 끊는다. */
   const answering = new Set<Promise<void>>();
   let connections = 0;
   let current: PlannedCommand | null = null;
@@ -459,7 +439,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     };
     const helloTimer = setTimeout(() => { if (phase.get(ws) === "wait") old(); }, HELLO_MS);
     helloTimer.unref?.();
-    // 판본이 맞는 hello: 정상으로 바꾸고 지금 명령 전체(대상은 지금 맞춘 AR 자리, 읽지 않음)와 지금 승인 대기 목록을 보낸다
+    // 판본이 맞는 hello: 정상으로 바꾸고 지금 명령 전체(대상은 지금 맞춘 AR 자리, 읽지 않음)를 보낸다
     const hello = (protocol: unknown) => {
       const was = phase.get(ws);
       if (protocol !== PHONE_PROTOCOL) {
@@ -473,8 +453,6 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       if (was === "old") reply(ws, { type: "command_clear", id: REFRESH_COMMAND.id });
       if (current) sendCommand(ws, current, false);
       else reply(ws, { type: "command_clear" });
-      // 지금 승인 대기 목록도 보낸다(새로 연 폰도 이미 대기 중인 질문을 보고 답한다)
-      if (opts.pending) reply(ws, { type: "reply", text: "", pending: opts.pending() } satisfies PhoneTalkReply);
     };
     ws.on("close", () => clearTimeout(helloTimer));
     ws.on("message", (data, isBinary) => {
@@ -495,14 +473,12 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
         return;
       }
       // 판본이 맞는 연결의 답만 받는다(옛 탭의 답은 다른 명령에 갈 수 있다)
-      if (type === "say" || type === "confirm" || type === "cancel") {
+      if (type === "say") {
         if (!ok(ws)) return;
         const t = talk(ws, raw as Record<string, unknown>);
-        // 승인 답(confirm·cancel)은 닫을 때 그 답을 보낸 뒤 연결을 닫는다
-        if (type !== "say") {
-          answering.add(t);
-          void t.finally(() => answering.delete(t));
-        }
+        // 닫을 때 그 답을 보낸 뒤 연결을 닫는다
+        answering.add(t);
+        void t.finally(() => answering.delete(t));
         return;
       }
       // 시계 맞춤(NTP식): 폰이 보낸 t0를 그대로, 서버 시각을 붙여 바로 돌려준다
@@ -674,7 +650,7 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
       return { port: addr.port, urls: localPhoneUrls(addr.port, host) };
     },
     async close() {
-      // 처리 중인 승인 답(confirm·cancel)의 답을 보내고, 보낸 글이 소켓에 다 넘어갈 때까지(최대 1초) 기다린 뒤 연결을 끊는다.
+      // 처리 중인 말(say)의 답을 보내고, 보낸 글이 소켓에 다 넘어갈 때까지(최대 1초) 기다린 뒤 연결을 끊는다.
       // 집을 닫을 때 에이전트가 취소로 끝낸 외부 연락의 답이 실제 폰에 닿게 한다(src/server/home/index.ts는 에이전트를 먼저 닫는다)
       await Promise.allSettled([...answering]);
       for (const end = Date.now() + 1000; [...wss.clients].some((ws) => ws.bufferedAmount > 0) && Date.now() < end; ) await new Promise((r) => setTimeout(r, 10));

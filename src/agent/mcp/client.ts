@@ -36,8 +36,6 @@ export function httpBackend(baseUrl: string = DEFAULT_TWIN_HOME_URL, fetchImpl: 
   return {
     rooms: () => req<RoomView[]>("/api/rooms"),
     devices: () => req<DeviceView[]>("/api/devices"),
-    command: (id: string, cmd: Command, confirmToken?: string) =>
-      req<CommandResult>(`/api/devices/${encodeURIComponent(id)}/command`, confirmToken ? { command: cmd, confirmToken } : { command: cmd }),
-    confirm: (token: string) => req<CommandResult & { deviceId?: string }>("/api/agent/confirm", { token }),
+    command: (id: string, cmd: Command) => req<CommandResult>(`/api/devices/${encodeURIComponent(id)}/command`, { command: cmd }),
   };
 }

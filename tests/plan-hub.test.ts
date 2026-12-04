@@ -48,7 +48,7 @@ describe("PlanHub 에이전트 기기 행동", () => {
   it("기기를 바꾸지 않는 도구·답·다른 이벤트는 무시", () => {
     const { hub, sent } = hubWithLog();
     hub.onAgent({ event: "action", sessionId: "s", action: deviceAct({ tool: "get_state" }) });
-    hub.onAgent({ event: "reply", sessionId: "s", message: "", reply: "", actions: [], pendingConfirmations: [] });
+    hub.onAgent({ event: "reply", sessionId: "s", message: "", reply: "", actions: [] });
     expect(sent).toEqual([]);
   });
   it("진행 중인 다른 출처 계획은 덮지 않는다", () => {
@@ -56,20 +56,6 @@ describe("PlanHub 에이전트 기기 행동", () => {
     hub.put(planned());
     hub.onAgent({ event: "action", sessionId: "s", action: deviceAct() });
     expect(hub.current()!.id).toBe("x1");
-  });
-  it("승인 대기는 planned, 승인하면 done, 취소하면 cancelled", () => {
-    const { hub } = hubWithLog();
-    const pending = { token: "tok", deviceId: "tv_1", deviceLabel: "TV", command: { type: "on" as const }, reason: "", choices: [], expiresAt: "" };
-    hub.onAgent({ event: "action", sessionId: "s", action: deviceAct({ ok: false, needsConfirmation: true }) });
-    hub.onAgent({ event: "pending", sessionId: "s", pending });
-    expect(hub.current()).toMatchObject({ status: "planned", steps: [{ status: "pending" }] });
-    hub.onAgent({ event: "confirmed", sessionId: "s", token: "tok", ok: true, reply: "", deviceId: "tv_1" });
-    expect(hub.current()).toMatchObject({ status: "done", revision: 2, steps: [{ status: "done" }] });
-
-    hub.onAgent({ event: "action", sessionId: "s", action: deviceAct({ ok: false, needsConfirmation: true, at: "2026-11-06T00:00:01Z" }) });
-    hub.onAgent({ event: "pending", sessionId: "s", pending: { ...pending, token: "tok2" } });
-    hub.onAgent({ event: "cancelled", sessionId: "s", token: "tok2" });
-    expect(hub.current()).toMatchObject({ status: "cancelled", steps: [{ status: "skipped" }] });
   });
 });
 

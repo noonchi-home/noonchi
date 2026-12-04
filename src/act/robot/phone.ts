@@ -27,7 +27,7 @@ export class RobotPhone {
           this.toPhone(next);
         } else {
           this.current = next.id;
-          // 소리 등급(src/contract/phone.ts TalkGrade): 답 단추가 「완료」 말고 있는 명령(승인·시간 초과·물어보기)은 question
+          // 소리 등급(src/contract/phone.ts TalkGrade): 답 단추가 「완료」 말고 있는 명령(시간 초과·남은 음료·물어보기)은 question
           this.toPhone(next.choices.some((x) => x.id !== "done") ? { ...next, grade: "question" } : next);
         }
       }

@@ -2,7 +2,7 @@
 // startHome 한 함수가 나눠 쓰던 클로저 변수를 칸으로 둔 것이다. 조립(index.ts)이 만들어 도메인별 잇기를 옛 차례대로 부르고, 닫을 때도 이 칸을 본다.
 // 칸은 그 잇기가 채우기 전에는 읽지 않는다. 말풍선 카드 speak는 say.ts가 채우기 전까지 아무것도 하지 않는다.
 import { ProgressReplies, type ExecutionTracker, type Looker, type PlanHub, type loadActConfig } from "../../act/index.js";
-import type { Agent, ApprovalStore, Observer, PlaceInfo, Planner, Policy } from "../../agent/index.js";
+import type { Agent, Observer, PlaceInfo, Planner, Policy } from "../../agent/index.js";
 import type { BrainPlans, MakePlan, HelpRoutine, PersonLane, ThoughtFeed } from "../../brain/index.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
@@ -43,7 +43,6 @@ export class HomeCore {
   relay: RelayLink | null = null;
   closed = false;
   // 에이전트(agent.ts)
-  approvals!: ApprovalStore;
   policy!: Policy;
   layout: ReturnType<typeof loadLayout>;
   /** 들은 말을 기록·방송에 그대로 남길지(KEEP_HEARD_TEXT). */

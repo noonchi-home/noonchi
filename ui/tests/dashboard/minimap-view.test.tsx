@@ -148,7 +148,7 @@ describe("비전 미니맵만(?view=minimap)", () => {
 
   it("명령 줄은 실제 폰 화면 위 줄과 같은 부품·글이다(같은 명령이면 그 칸 마크업이 같다)", async () => {
     const phone = render(<PhoneScreen view={SHOTS["pick-cup"].view} act={{
-      startAr: vi.fn(), startPlace: vi.fn(), startFromSpot: vi.fn(), confirmStart: vi.fn(), endSetup: vi.fn(), setSettings: vi.fn(), micOn: vi.fn(), say: vi.fn(), confirm: vi.fn(), answer: vi.fn(),
+      startAr: vi.fn(), startPlace: vi.fn(), startFromSpot: vi.fn(), confirmStart: vi.fn(), endSetup: vi.fn(), setSettings: vi.fn(), micOn: vi.fn(), say: vi.fn(), answer: vi.fn(),
     }} />);
     const phoneTop = phone.container.querySelector<HTMLElement>("[data-phone-zone=top]")!;
     const phoneLine = phoneTop.lastElementChild!.outerHTML;

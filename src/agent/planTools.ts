@@ -1,7 +1,7 @@
 // 에이전트 계획 모드의 도구와 계획 검사. 만든 계획의 모양은 docs/plan-contract.md다.
 // 에이전트는 submit_plan 한 번으로 계획 전체를 낸다. 낼 때마다 전체를 새로 검사해 틀리면 틀린 단계마다 번호와 이유를 돌려준다(모델이 고친 전체를 다시 낸다).
 // 경로는 모델이 아니라 assemblePlan(src/agent/planShape.ts)이 이동 단계마다 잇는다. 기기를 바꾸는 도구는 계획 모드에 없다:
-// 기기 단계는 도구 이름·인자만 적어 두고, 실행 추적(src/act/track/)이 그 단계가 되면 정책(승인 규칙)을 거쳐 부른다.
+// 기기 단계는 도구 이름·인자만 적어 두고, 실행 추적(src/act/track/)이 그 단계가 되면 정책을 거쳐 바로 부른다.
 import { z } from "zod";
 import { copyRules } from "../shared/copy.js";
 import type { AgentPlan, AgentStep, AgentStepKind, PlanAhead, PlanResult } from "../contract/plan-work.js";
@@ -16,7 +16,7 @@ import type { WalkWay } from "../layout/index.js";
 import type { WorldObject, WorldView } from "../contract/world.js";
 import type { RoomSpec } from "../contract/devices.js";
 import type { FloorPlan } from "../layout/index.js";
-import { ALL_ACTS, CAUTION_LINE, DEVICE_VERB, EXTRA_ITEMS, GOAL, ITEM_CLASS, NOTICES, NOTICE_KEYS, PEEK_TEXT, STEP_ACTS, STEP_COMMAND, STEP_LABEL, STEP_TEXT, TOP_TEXT, noticeLabel, type StepAct } from "../act/labels.js";
+import { ALL_ACTS, DEVICE_VERB, EXTRA_ITEMS, GOAL, ITEM_CLASS, NOTICES, NOTICE_KEYS, PEEK_TEXT, STEP_ACTS, STEP_COMMAND, STEP_LABEL, STEP_TEXT, TOP_TEXT, noticeLabel, type StepAct } from "../act/labels.js";
 
 const CLEAR_CUP = GOAL.clearCup;
 import { KINDS, KIND_ORDER, kindEntry } from "../devices/kinds.js";
@@ -25,9 +25,8 @@ import { placeName, type PlaceNames } from "../layout/index.js";
 import { OBJECT_NAME } from "../world/labels.js";
 import { CLASSES, DEVICE_STATES, type DeviceStateKey } from "../world/vocab.js";
 import { ConditionSchema, checkCondition, conditionProblems, type Condition, type ConditionHome } from "../world/index.js";
-import { RISKY_NAME_PROBLEM, riskyNames } from "./policy.js";
 import { PRESS_REMOTE, TOOLS, type ToolDef } from "./tools.js";
-import { HUMAN_KINDS, riskyHand, selfStopWait } from "./plan-rules.js";
+import { HUMAN_KINDS } from "./plan-rules.js";
 
 
 /** 에이전트 단계 → 화면 단계 종류(src/contract/plan.ts). */
@@ -326,16 +325,6 @@ export class PlanDraft {
       const later = dev ? this.added.slice(i + 1).findIndex((b) => HUMAN_KINDS.includes(b.step.kind) && b.step.target === dev) : -1;
       if (later >= 0) return { ok: false, error: `${i + 1}번 가전 단계는 같은 가전 자리에서 사람이 하는 ${i + 2 + later}번 단계 뒤에 둡니다.` };
     }
-    // 손으로 켠 위험 목록 가전은 그 뒤에 같은 가전을 끄는 단계가 있어야 한다(켠 채 끝나는 계획을 받지 않는다).
-    // 끄는 단계: 같은 가전 hand_device off do, 또는 저절로 꺼지는 가전(등록부 selfStop)이면 그 가전의 꺼짐 기다리기(selfStopWait)
-    for (const [i, a] of this.added.entries()) {
-      if (!riskyHand(a.step, this.ctx.devices)) continue;
-      const dev = a.step.hand!.deviceId;
-      const offs = (b: Added) => (b.step.hand?.deviceId === dev && b.step.hand.to === "off") || selfStopWait(b.step, this.ctx.devices) === dev;
-      if (!this.added.slice(i + 1).some(offs)) {
-        return { ok: false, error: `켠 가전은 계획 안에서 끕니다: ${i + 1}번 단계 뒤에 ${dev}를 끄는 do(hand_device to off)를 두세요.` };
-      }
-    }
     const { decision, task, floor, nowIso } = this.ctx;
     const id = planIdOf(decision.id);
     const steps: AgentStep[] = this.added.map((a, i) => ({ ...a.step, id: `${id}:${i + 1}` }));
@@ -411,7 +400,7 @@ export class PlanDraft {
         const name = OBJECT_NAME[this.clsOf(o) as keyof typeof OBJECT_NAME] ?? this.clsOf(o);
         steps.splice(at, 0, {
           id: "", kind: "do", label: TOP_TEXT.label(name), target: o, object: null, command: PEEK_TEXT.above(name), prompt: null, text: null,
-          device: null, hand: null, caution: null, until: null, timeoutMs: TOP_LOOK_MS, onTimeout: "fail", look: "top",
+          device: null, hand: null, until: null, timeoutMs: TOP_LOOK_MS, onTimeout: "fail", look: "top",
         });
         steps.forEach((s, i) => { s.id = `${id}:${i + 1}`; });
       }
@@ -449,7 +438,7 @@ export class PlanDraft {
   }
 
   /** 손 조작 동작의 가전 종류: [가전]에 있으면 그 종류. [가전]에 없는 평면도 가전은 열기·닫기만 그 배치 종류의 가전 종류로 본다
-   *  (켜기·끄기는 켜기 전 질문이 그 가전을 알아야 해서 [가전]에 있어야 한다). 없으면 undefined. */
+   *  (켜기·끄기는 그 가전의 전원 상태로 끝을 보므로 [가전]에 있어야 한다). 없으면 undefined. */
   private handKindOf(id: string | null, to: "on" | "off" | "open" | "close"): string | undefined {
     if (!id) return undefined;
     const kind = this.ctx.devices.find((x) => x.id === id)?.kind;
@@ -527,11 +516,9 @@ export class PlanDraft {
       none("act");
       if (a.kind !== "say") none("item");
     }
-    // 단계 이름은 가전 단계(device)만 모델이 쓴다(정책 승인 길이라 위험 가전 이름도 받는다). 알림·기다리기는 열쇠(notice), 질문의 답은 묶음 이름으로 고른다
+    // 단계 이름은 가전 단계(device)만 모델이 쓴다. 알림·기다리기는 열쇠(notice), 질문의 답은 묶음 이름으로 고른다
     if (a.kind === "device") need("label", !!a.label);
     if (a.kind !== "say" && a.kind !== "wait") none("notice");
-    // 모델이 쓰는 글은 질문 하나다: 위험 가전 이름이 나오면 버린다
-    if (a.question !== undefined && riskyNames(a.question).length) errors.push(`question: ${RISKY_NAME_PROBLEM}`);
     if (a.kind !== "ask") { none("question"); none("choices"); }
     if (a.kind !== "device") { none("tool"); none("args"); }
     if (a.kind !== "pick" && a.kind !== "place") none("object");
@@ -660,7 +647,7 @@ export class PlanDraft {
     if (a.timeout_s < lo || a.timeout_s > hi) errors.push(`${a.kind} timeout_s는 ${lo}~${hi}초입니다`);
     errors.push(...(a.kind === "device" ? copyProblem("label", a.label) : []), ...copyProblem("question", a.question));
     // 사람 단계 글은 서버가 만든다: 동작 틀에 대상·물건 이름을 넣는다
-    let server: { label: string; command: string; caution: string | null } | null = null;
+    let server: { label: string; command: string } | null = null;
     if (human && a.act && !errors.length) {
       // 따르기는 끝 조건이 내용물을 보는 그릇에 따른다: 대상이 그 그릇이 놓인 자리(아직 안 보인 컵)여도 그릇 이름으로 부른다
       const vessel = a.kind === "do" && a.act === "따르기" && until ? contentsNames(until).find((n) => n !== target) : undefined;
@@ -677,7 +664,7 @@ export class PlanDraft {
       else if (!errors.length) {
         // 컵 치우기의 마지막 놓기는 사용자 글 「컵을 놓아 주세요」(사용자 목표 글, D7)
         const command = this.ctx.task.name === CLEAR_CUP && a.kind === "place" ? STEP_COMMAND.placeCup : made.command;
-        server = { ...made, command, caution: handTo === "on" && handKind ? CAUTION_LINE[handKind] ?? null : null };
+        server = { ...made, command };
         // 손 조작 동작(켜기·끄기·열기·닫기)의 끝 조건은 서버가 그 가전의 바뀐 상태로 만든다(모델 until은 쓰지 않는다): 전부터 남아 있던 값으로 넘어가지 않는다
         if (handTo && handKind) until = this.handUntil(target!, handTo, handKind);
       }
@@ -691,7 +678,7 @@ export class PlanDraft {
       prompt: a.kind === "ask" ? { text: a.question!.trim(), choices: ASK_CHOICES[a.choices!], ends: [] } : null,
       text: a.kind === "say" ? notice!.say(a.item ?? null) : null,
       device: a.kind === "device" ? { tool: a.tool!, deviceId: target!, args: a.args ?? {} } : null,
-      hand: a.kind === "do" && handTo && a.hand_device ? { deviceId: a.hand_device.id, to: a.hand_device.to } : null, caution: server?.caution ?? null,
+      hand: a.kind === "do" && handTo && a.hand_device ? { deviceId: a.hand_device.id, to: a.hand_device.to } : null,
       until, timeoutMs: a.timeout_s * 1000, onTimeout: a.on_timeout ?? "fail",
     };
     return { step, at: a.kind === "go" && target ? this.placeAt(target) : null };

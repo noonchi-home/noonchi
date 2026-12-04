@@ -1,7 +1,6 @@
-// 집 실행 묶음의 에이전트 잇기(src/agent): 승인 기억·정책(가전 명령)·공급자·배치 보정·외부 연락·말 요청 에이전트·계획 모드·관찰 모드, 에이전트가 다룬 물건 초점.
-// 승인 기억(runtime/homes/<집>/approvals.json, src/agent/approval.ts)은 집마다 하나이고 정책(가전 명령)과 실행 추적(판단 계획)이 같이 쓴다.
+// 집 실행 묶음의 에이전트 잇기(src/agent): 정책(가전 명령)·공급자·배치 보정·외부 연락·말 요청 에이전트·계획 모드·관찰 모드, 에이전트가 다룬 물건 초점.
 // 외부 연락(call_service)은 받는 이 등록부·다시 보내기 id 파일과 함께 에이전트에 붙고, 결과는 기록 DB service 줄과 말풍선 카드(serviceSaid)에 남는다.
-import { Agent, ApprovalStore, Observer, Planner, Policy, approvalsPath, createProvider, planRoundLine, planRoundText, type LlmProvider } from "../../agent/index.js";
+import { Agent, Observer, Planner, Policy, createProvider, planRoundLine, planRoundText, type LlmProvider } from "../../agent/index.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ServiceRetryStore, contactsPath, loadContacts, serviceRecord, serviceRetryPath, serviceSay } from "../../agent/index.js";
 import type { TraceEvent, TraceRefs } from "../../contract/trace.js";
@@ -31,8 +30,7 @@ export function startAgent(core: HomeCore): void {
   const { ctx, twin, signals } = core;
   const { env, log, runtimeDir, history } = ctx;
   const { home } = twin;
-  const approvals = new ApprovalStore(approvalsPath(runtimeDir, home.id));
-  const policy = new Policy({ approvals });
+  const policy = new Policy();
   const { provider, warning } = createProvider(env);
   if (warning) log(`[경고] ${warning}`);
   // 배치 보정: 말 요청 에이전트의 배치 도구가 받는다(앱·폰 위치 맞추기·World State·계획도 같은 것을 쓴다)
@@ -40,18 +38,16 @@ export function startAgent(core: HomeCore): void {
   if (!layout) log(`[경고] ${home.scenePath}이 없어 배치 보정을 끕니다(twin-studio에서 집을 먼저 빌드하세요).`);
   // 들은 말(실제 폰이 들은 말 가운데 명령의 답이 아닌 말)을 기록·방송에 그대로 남길지(KEEP_HEARD_TEXT=1, 기본 꺼짐: 「들은 말 있음」만)
   const keepHeard = /^(1|true|on)$/i.test(env.KEEP_HEARD_TEXT?.trim() ?? "");
-  // 외부 연락(call_service: AS센터 전화): 받는 이는 등록부(runtime/homes/<집>/contacts.json)에서 정하고, 승인되면 CALL_SERVICE_URL로 보낸다.
+  // 외부 연락(call_service: AS센터 전화): 받는 이는 등록부(runtime/homes/<집>/contacts.json)에서 정하고, 묻지 않고 CALL_SERVICE_URL로 보낸다.
   // 주소가 없으면 통로가 없어 부르지 않는다(연결 없음). 결과는 기록 DB service 줄(KEEP_HEARD_TEXT가 꺼져 있으면 받는 이·내용은 가림)과
-  // 대시보드 말풍선 카드(SAY_DONE_MS 동안, 거절은 승인 답이라 보이지 않음)에 남긴다
+  // 대시보드 말풍선 카드(SAY_DONE_MS 동안)에 남긴다
   const service = callServiceFrom(env, { id: home.id, name: home.name });
   const { contacts, warning: contactsWarning } = loadContacts(contactsPath(runtimeDir, home.id));
   if (contactsWarning) log(`[경고] ${contactsWarning}`);
   const onService = (r: ServiceResult) => {
     const row = serviceRecord(r, keepHeard);
     history.write.add("service", r.atMs, row.text, { subject: row.subject, data: row.data }).catch((e: Error) => log(`[경고] 외부 연락 기록을 쓰지 못했어요: ${e.message}`));
-    const text = serviceSay(r);
-    if (text === null) return;
-    core.serviceSaid = { text, atMs: Date.now() };
+    core.serviceSaid = { text: serviceSay(r), atMs: Date.now() };
     core.speak();
   };
   // 외부 연락 id 기억(보내기 전에 남기고, 접수가 확인될 때까지 같은 내용은 같은 id로 다시 보낸다): runtime/homes/<집>/service-retry.json.
@@ -78,7 +74,6 @@ export function startAgent(core: HomeCore): void {
   });
   // 에이전트 관찰 모드(src/agent/observer.ts): 잘 못 볼 때 가까이 보기·사람 부탁·기다리기 중 하나를 고른다. 말 요청·계획 모드와 같은 공급자
   const observer = new Observer({ provider: traceProvider(core, provider, "observer") });
-  core.approvals = approvals;
   core.policy = policy;
   core.layout = layout;
   core.keepHeard = keepHeard;
@@ -101,6 +96,5 @@ export function watchFocus(core: HomeCore): void {
   const focusOn = /^(1|true|on)$/i.test(env.FOCUS?.trim() ?? "");
   core.unsubFocus = !focusOn ? () => {} : core.agent.subscribe((e) => {
     if (e.event === "reply") sendFocus(focusFromActions(e.actions, locate));
-    else if (e.event === "confirmed" && e.ok && e.deviceId) sendFocus(focusFromActions([{ tool: "confirm", args: {}, ok: true, deviceId: e.deviceId, at: "" }], locate));
   });
 }

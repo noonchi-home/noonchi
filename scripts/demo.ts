@@ -1,5 +1,5 @@
 // npm run demo: npm start와 같은 경로(startServer)로 임의 포트에 서버를 띄우고(기본 HUB=matter, local 전송)
-// 시나리오 5개(+승인)를 REST·WS로 돌려 결과 표를 찍는다. 모두 기대대로면 종료 코드 0.
+// 시나리오 5개를 REST·WS로 돌려 결과 표를 찍는다. 모두 기대대로면 종료 코드 0.
 // 에이전트는 셸의 키(OPENAI_API_KEY 등)로 실제 LLM을 부른다. 키가 없으면 대화가 실패한다.
 //   MATTER_TRANSPORT=network npm run demo  → 브리지를 실제로 커미셔닝해서 돌린다(임시 저장 폴더·임의 포트)
 //   HUB=memory npm run demo                → Matter 없이

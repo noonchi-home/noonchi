@@ -75,5 +75,5 @@ export const HOME_SCRIPT: LlmScript = {
   ],
   "에어컨 24도로 맞춰줘": [[["set_climate", { device_id: "ac_living", setpoint_c: 24, reason: "에어컨을 24도로 맞추려고" }]], "스탠드 에어컨을 24°C로 맞췄어요."],
   "안방 커튼 닫아줘": [[["set_covering", { device_id: "curtain_master", open_percent: 0, reason: "안방 커튼을 닫으려고" }]], "안방 커튼을 닫았어요."],
-  "현관문 열어줘": [[["unlock", { device_id: "door_main", reason: "현관문을 열어 달라고 해서" }]], "현관문을 열려면 승인이 필요해요. 열까요?"],
+  "현관문 열어줘": [[["unlock", { device_id: "door_main", reason: "현관문을 열어 달라고 해서" }]], "현관문을 열었어요."],
 };

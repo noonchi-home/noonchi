@@ -1,23 +1,19 @@
 // 실행 추적: 판단 → 계획(에이전트 계획 모드) → 실행 중 → 완료 또는 실패. 단계마다 execution 기록을 낸다(plan_id는 plan:<판단 id>).
 // 판단 하나마다 한 번만 정한다: 늦은 답·판단 실패·대기·진행 중(또는 계획을 만드는 중)인 행동과 같은 행동은 기록만 하고, 계획 전 검사(LLM 없음)를
 // 통과하면 에이전트를 계획 모드로 한 번 부른다(planner). 같은 행동은 planGapMs 안에 다시 부르지 않는다(「가까이 본 뒤 다시 판단」으로 닫은 계획은 세지 않는다). 주기 tick은 에이전트를 부르지 않는다.
-// 손으로 켜는 위험 가전(do 단계, AgentStep.hand가 위험 목록 가전을 켬): 그 단계가 되면 명령보다 먼저 안전 문구와 함께 묻는다(승인·거절, 단계 id :hand).
-// 승인 뒤에만 켜라는 명령을 보내고, 거절이면 취소로 닫는다. 답은 기억하지 않는다(다음 판에도 또 묻는다). 묻는 동안은 「완료」·말·비전으로 넘어가지 않는다.
 // 폰 판본(phoneReady, src/phone/server.ts): 판본이 맞는 실제 폰이 없으면 폰이 필요한 계획(needsPhone)만 시작을 미루고(실행 기록 EXEC_TEXT.phoneOld, 한 번),
-// 맞는 폰이 붙으면 시작한다. 계획 도중 폰에 물어야 할 때(승인·시간 초과 질문) 맞는 폰이 없으면 기다리지 않고 실패로 닫는다(EXEC_TEXT.phoneGone).
+// 맞는 폰이 붙으면 시작한다. 계획 도중 폰에 물어야 할 때(시간 초과 질문) 맞는 폰이 없으면 기다리지 않고 실패로 닫는다(EXEC_TEXT.phoneGone).
 // 들은 말(onHeard)은 말할 때 폰에 떠 있던 명령(at)의 답일 때만 받는다: 다른 명령·옛 탭(at 없음)이면 버린다(stale). 「그만」은 at과 상관없다.
 // 계획은 어떤 것이든 같은 방법으로 돌린다(src/agent/planTools.ts AgentStep):
 // - 사람 단계(go·pick·place·do): 실제 폰(에이전트의 손, src/contract/phone.ts)에 사람에게 하는 명령 하나와 「완료」를 보내고(소리로도 읽음),
 //   끝나는 조건(World State 낱말 조건, ConditionWatch)이 참이거나 「완료」면 다음 단계로. repeatMs마다 명령을 다시 읽는다.
 //   명령마다 대상 하나(목표 자리·그 물건, 트윈 자리)를 같이 보내 실제 폰이 그것에만 고리를 그린다. 비전 상태는 바뀔 때만, visionMs에 한 번까지.
 // - 질문(ask): 같은 자리에 질문과 답 단추. 답을 받으면 다음 단계(마지막이거나 끝내는 답이면 완료). 알림(say): 한 줄을 읽고 조건(기본 몇 초)이 되면 다음.
-// - 기기(device): 그 단계가 되면 기기 도구를 정책(승인 규칙)을 거쳐 부른다. 위험 목록이면 실제 폰에 승인 질문, 승인이면 실행, 거절이면 취소로 닫는다.
+// - 기기(device): 그 단계가 되면 기기 도구를 정책을 거쳐 부른다. 묻지 않고 바로 실행한다.
 // - 기다리기(wait): 실제 폰 명령을 지우고 아무것도 보내지 않는다. 조건이 참이면 다음. 판단에 다시 묻지 않는다(대시보드 진행도에만 보인다).
 // 한 번 볼 때(tick·World State 변화·답) 한 단계만 넘긴다. 단계마다 시간 한도가 있고, 넘으면 on_timeout대로 한 번 다시 묻거나(계속·그만) 실패로 닫는다.
 // 「그만」(말)은 계획을 그만둔다. 실행 전 검사는 통과할 때까지 tick마다 다시 보고, recheckMs가 지나도 안 되면 그 이유로 실패한다.
 // 검사를 막은 대상 물건의 손에 있음이 들고 감 보호(carried)에서만 왔으면 보호가 풀릴 때까지 그 기한을 세지 않는다.
-// 승인(src/agent/approval.ts): 검사를 통과한 계획이 처음 하는 일이면(승인을 받은 적 없음) 첫 단계 전에 실제 폰에 「…를 할까요?」와 답 둘(승인·거절)을 띄운다.
-// 승인이면 기억하고 첫 단계로, 거절이면 기억하지 않고 취소로 닫는다. 질문·알림만 있는 계획은 묻지 않는다. 위험 목록 가전 승인은 기억하지 않는다.
 // 같은 물건 따라가기: 기준점을 맞춘 뒤 물건이 identityM 넘게 움직이면 World State가 새 id를 붙인다. 계획을 받을 때 그 종류의 다른 물건을 적어 두고,
 // 계획 물건과 그 뒤에 새로 생긴 같은 종류 물건을 모두 그 물건으로 본다(조건의 follow, 비전 상태 줄, 고리).
 // 폰 근처 조건은 실행 추적이 받은 맞춘 눈(받은 시각)과 World State 눈 중 새것으로 본다.
@@ -29,13 +25,13 @@
 // 계획이 도는 동안 폰은 그 단계 명령의 것이다: 관찰 모드가 폰으로 사람에게 부탁하는 길은 없다(src/act/look.ts A는 look_closer·wait).
 // 판단 뒤 가까이 본 사실(관찰 모드 B는 판단을 막지 않는다): 그 행동 대상 종류 물건의 볼 면(TaskSpec.look)을 판단 뒤에 가까이 보기가 바꿨고
 // (World State closer_rev가 판단 기록의 횟수와 다름) 지금 값이 판단 때 본 값과 다르면, 판단을 받을 때와 계획을 받을 때 실행하지 않고
-// 「가까이 본 뒤 다시 판단」만 남긴다. 계획을 받은 뒤 첫 명령 전(승인 답·실행 전 검사를 기다리는 사이)이면 시작하지 않고 그 기록으로 계획을 취소로 닫는다.
+// 「가까이 본 뒤 다시 판단」만 남긴다. 계획을 받은 뒤 첫 명령 전(실행 전 검사를 기다리는 사이)이면 시작하지 않고 그 기록으로 계획을 취소로 닫는다.
 // 다음 판단이 새 사실로 다시 고른다. 첫 명령을 보낸 뒤에는 멈추지 않는다: 단계마다 끝나는 조건을 World State로 보고, 멈춘 단계의 가까이 보기(A)가
 // 그 면을 바꾸는 것도 이 계획의 관찰이다. 다른 행동이 맞으면 다음 판단이 새 계획으로 바꾼다.
 // 치운 물건(placed): 놓기 단계를 끝낸 물건과 그 계획의 넣은 곳(끝낸 때 싱크볼 안이면 그 싱크볼)을 남긴다. VLM 자리 사실이 싱크대 안이 아니어도
 // 계획 전·실행 전 검사·계획 입력·제출 검사와 대상 고르기가 이미 치운 것으로 본다. 다시 집거나(손에 있음 확인됨) 그 영역 밖(다른 면, 싱크볼이면 싱크볼 밖)에서 보이면 지운다.
 // 파일 나눔(src/act/track/): tracker.ts 겉 클래스·공개 메서드·tick, core.ts 안쪽 공유 객체 TrackCore(상태·기록·실제 폰 길)와 Run, start.ts 판단 받기·계획 시작,
-// steps.ts 단계 진행·치운 물건, approval.ts 승인 질문, answers.ts 폰 명령 줄·답·말·보내기,
+// steps.ts 단계 진행·치운 물건, ask.ts 실제 폰 질문(다시 묻기·남은 음료), answers.ts 폰 명령 줄·답·말·보내기,
 // contents.ts 내용물 보류(실행 전 검사가 컵 안을 몰라 막은 계획: 잘라 보기 → 사진 기다리기 → 가까이 가서 위에서 보기, 사용자에게 묻지 않음),
 // find.ts 찾기(대상이 안 보여 검사가 막은 판단·계획: 마지막으로 본 자리로 가기 → 비추기 → 다시 가까이 보기, 사용자에게 묻지 않음), phone-line.ts 사람 단계 명령 줄 규칙.
 // 다른 도메인은 src/act/index.ts로 가져온다.
@@ -49,7 +45,7 @@ import type { FloorPlan, PlaceNames } from "../../layout/index.js";
 import type { PlanHub } from "../hub.js";
 import { EXEC_TEXT, FSM_CANCEL_TEXT } from "../labels.js";
 import type { Stall } from "../robot/steps.js";
-import { HUMAN_KINDS, type AgentPlan, type ApprovalBook, type PlanAhead, type PlanResult, type ToolResult } from "../../agent/index.js";
+import { HUMAN_KINDS, type AgentPlan, type PlanAhead, type PlanResult, type ToolResult } from "../../agent/index.js";
 import type { PlaneSurface } from "../../world/index.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { CheckResult } from "../check.js";
@@ -73,13 +69,11 @@ export type { HeardResult } from "./answers.js";
 export type { ContentsLook } from "../robot/contents.js";
 export type { Stall } from "../robot/steps.js";
 
-/** 기기 단계 실행(src/server/home/act.ts: 기기 도구 + 정책). run이 승인 토큰을 내면 실제 폰에 묻고 confirm·cancel로 답한다.
+/** 기기 단계 실행(src/server/home/act.ts: 기기 도구 + 정책).
  *  결과의 unverified(ThinQ가 받았지만 다시 읽은 값이 다름)·state 「모름」(신호 없음)은 적용을 확인하지 못한 것이다. */
 export interface DeviceRunner {
   /** live가 거짓이면(계획이 바뀌었거나 닫힘) 가전에 보내지 않는다. 보내기 바로 앞에서 본다. why "tv_rule": 빈 자리 TV 규칙의 끄기(Agent Trace 「끄기 실행」). */
   run(tool: string, deviceId: string, args: Record<string, unknown>, live: () => boolean, commandId?:string, why?: "tv_rule"): Promise<ToolResult>;
-  confirm(token: string, live: () => boolean): Promise<Pick<ToolResult, "ok" | "error" | "unverified" | "state">>;
-  cancel(token: string): void;
 }
 
 /** 말 부탁(말 요청 에이전트 request_task·묻기 답): 행동 이름, 들은 말, 받은 때, 그때까지 보낸 마지막 판단 요청 번호. */
@@ -102,7 +96,7 @@ export interface TrackerOptions {
     evidence?: import("./evidence.js").EvidencePorts;
     cropVisible?(id: string): boolean;
   };
-  /** Recheck the current resident after any approval or phone wait. */
+  /** Recheck the current resident after any phone wait. */
   cupAnswers?: {
     discardLeftover?: () => boolean;
     rememberLeftover?: (allow:boolean) => void;
@@ -129,10 +123,6 @@ export interface TrackerOptions {
   planner: (d: DecisionRecord, signal: AbortSignal, ahead?: PlanAhead) => PlanResult | Promise<PlanResult>;
   /** 목표를 세워 둘 수 있는 시간(ms). 없으면 GOAL_DEFAULTS.armMs(30분). */
   goalArmMs?: number;
-  /** 처음 하는 일 묻기를 켜 볼 때만(시험). 없으면 src/agent/approval.ts ASK_FIRST_TIME(끔)이다. */
-  askFirst?: boolean;
-  /** 승인 기억(task:<행동 이름>). 처음 하는 계획은 묻고, 답을 남긴다. */
-  approvals: ApprovalBook;
   clock?: { now(): number };
   /** 하루 때 조건의 시간대(분). */
   offsetMinutes?: number;
@@ -142,7 +132,7 @@ export interface TrackerOptions {
   visionMs?: number;
   /** 검사를 다시 보는 시간(ms). */
   recheckMs?: number;
-  /** 승인·다시 묻기 질문의 답을 기다리는 시간(ms). */
+  /** 다시 묻기·남은 음료 질문의 답을 기다리는 시간(ms). */
   askMs?: number;
   /** 같은 행동의 계획을 다시 만들기 전 기다리는 시간(ms). */
   planGapMs?: number;
@@ -182,8 +172,6 @@ export interface TrackerOptions {
     /** 판본이 맞는 실제 폰이 붙어 있는가(src/phone/server.ts ready). 없으면 늘 붙어 있다고 본다. */
     ready?: () => boolean;
     recordedPickPrecedes?: (plan:string,pickStep:string,goStep:string,carryAt:number,reachAt:number)=>boolean;
-    /** 실제 폰에 승인 대기(가전·외부 연락)가 떠 있는가. 그동안 가까이 가서 보라고 하지 않고 보류에서 풀린 첫 명령도 미룬다. 없으면 없다고 본다. */
-    approvalsWaiting?: () => boolean;
     /** 실제 폰 대화를 쓰는 중인가(에이전트가 들은 말을 처리하는 중이거나 끝난 지 얼마 안 됨). 그동안 가까이 가서 보라고 하지 않고 보류에서 풀린 첫 명령도 미룬다.
      *  없으면 아니라고 본다. */
     talking?: () => boolean;
@@ -243,12 +231,12 @@ export interface TrackerOptions {
   appliances: {
     /** 기기 단계 실행. 없으면 기기 단계는 실패한다. */
     run?: DeviceRunner;
-    /** 이 집 가전(id·종류·이름): 손으로 켜는 단계가 위험 목록인지와 묻는 글의 이름. 없으면 손으로 켜는 단계는 모두 묻는다. */
+    /** 이 집 가전(id·종류·이름): 사람 글에서 가전을 부르는 이름(nameOf). */
     handDevices?: () => readonly { id: string; kind: string; label: string }[];
   };
 }
 
-/** 기본값: 다시 읽기 30초, 비전 상태 0.5초에 한 번, 검사 3초, 승인 답 2분, 같은 행동 다시 계획 15초, 그대로 두기 기록 60초에 한 번, 멈춘 단계 8초·단계마다 3번.
+/** 기본값: 다시 읽기 30초, 비전 상태 0.5초에 한 번, 검사 3초, 질문 답 2분, 같은 행동 다시 계획 15초, 그대로 두기 기록 60초에 한 번, 멈춘 단계 8초·단계마다 3번.
  *  단계 시간 한도는 계획 단계마다 있다. */
 export const TRACK_DEFAULTS = {
   repeatMs: 30_000, visionMs: 500, recheckMs: 3000, askMs: 120_000, planGapMs: 15_000, stallMs: 8000, stallMax: 3,
@@ -321,7 +309,7 @@ export class ExecutionTracker {
     return this.core.goal.current();
   }
 
-  /** 실제 폰에 띄운 지금 명령·질문(답을 기다리는 중). 승인·다시 묻기·질문 단계는 질문(ask), 그 밖은 부탁(command). 없으면 null. */
+  /** 실제 폰에 띄운 지금 명령·질문(답을 기다리는 중). 다시 묻기·남은 음료 질문·질문 단계는 질문(ask), 그 밖은 부탁(command). 없으면 null. */
   openCommand(): { planId: string; stepId: string; kind: "command" | "ask"; text: string; choices: ActionChoice[] } | null {
     return this.core.answers.openCommand();
   }
@@ -375,7 +363,7 @@ export class ExecutionTracker {
     this.core.notice = { id: waitId(id), text, since: this.core.clock.now(), sent: false };
   }
 
-  /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·승인·실행이 FSM 판단과 같다). */
+  /** 말 부탁: 들은 말 부탁을 판단 기록 꼴(source speech)로 만들어 판단 받기 길에 넣는다(계획 전 검사·계획 모드·실행이 FSM 판단과 같다). */
   onRequest(r: SpeechRequest): void {
     this.core.directives.cancel();
     if (this.core.goal.current()?.meal) this.core.goal.drop("replaced");
@@ -398,7 +386,7 @@ export class ExecutionTracker {
     this.core.eye = { position: [position[0], position[1]], at: this.core.clock.now() };
   }
 
-  /** 답 단추(「완료」·질문 답·승인 답·계속·그만). 지금 명령의 계획·단계·답이 아니면 무시한다. 받았으면 true. */
+  /** 답 단추(「완료」·질문 답·계속·그만). 지금 명령의 계획·단계·답이 아니면 무시한다. 받았으면 true. */
   onAnswer(planId: string, stepId: string, choice: string): boolean {
     return this.core.answers.onAnswer(planId, stepId, choice);
   }
@@ -501,8 +489,6 @@ export class ExecutionTracker {
     core.adaptive.handoffTick(true);
     const open = core.open();
     if (open) core.adaptive.finish(open.attempt, "cancelled");
-    const a = core.run?.asking;
-    if (a?.why === "device") core.o.appliances.run?.cancel(a.token);
     // 집기·내려놓기 대상(World State focus)도 푼다
     core.o.state.focusObject?.(null);
     core.stopped = true;
