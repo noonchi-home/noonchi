@@ -1,12 +1,10 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { listenRetry } from "../src/shared/net.js";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Agent, type AgentEvent, type LlmProvider, type StepOptions, type StepResult, type ToolCallResult } from "../src/agent/agent.js";
-import { ApprovalStore } from "../src/agent/approval.js";
 import { Policy } from "../src/agent/policy.js";
 import { buildSystemPrompt } from "../src/agent/prompts.js";
 import { AnthropicProvider } from "../src/agent/providers/anthropic.js";
@@ -69,9 +67,8 @@ describe("tools: 에이전트·MCP 공용 도구", () => {
       expect(schema.type).toBe("object");
       expect(schema).not.toHaveProperty("$schema");
     }
-    // 승인 확정 도구는 MCP에만(서버 안 LLM이 스스로 승인하지 못하게)
-    expect(AGENT_TOOLS.map((t) => t.name)).not.toContain("confirm_action");
-    expect(MCP_TOOLS.map((t) => t.name)).toContain("confirm_action");
+    // 승인 확정 도구는 없다
+    expect(TOOLS.map((t) => t.name)).not.toContain("confirm_action");
     // 넘기기 도구는 서버 안 에이전트 전용이다(MCP 목록에 내지 않는다)
     expect(LEAVE_IT).toBe("leave_it");
     expect(AGENT_TOOLS.map((t) => t.name)).toContain("leave_it");
@@ -112,16 +109,11 @@ describe("tools: 에이전트·MCP 공용 도구", () => {
     expect(twin(hub, "sink_1").faucet).toBe("on");
   });
 
-  it("unlock은 승인 토큰을 돌려주고 실행하지 않는다", async () => {
+  it("unlock은 묻지 않고 바로 실행한다", async () => {
     const { hub, policy } = makeHome();
     const b = localBackend(hub, policy, ROOMS);
     const r = await runTool("unlock", { device_id: "door_main" }, b);
-    expect(r.ok).toBe(false);
-    expect(r.needsConfirmation?.token).toBeTruthy();
-    expect(r.needsConfirmation?.reason).toContain("승인");
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    const c = await runTool("confirm_action", { token: r.needsConfirmation!.token }, b);
-    expect(c.ok).toBe(true);
+    expect(r.ok).toBe(true);
     expect(twin(hub, "door_main").lock).toBe("unlocked");
   });
 
@@ -191,19 +183,16 @@ describe("Agent: 도구 호출 루프", () => {
     expect(r.reply).toBe("끝");
   });
 
-  it("승인 토큰은 LLM에게 숨기고 사용자(화면)에게만 준다", async () => {
+  it("모델이 부른 현관문 열기는 묻지 않고 바로 열고, 모델은 그 결과를 받는다", async () => {
     const { hub, policy } = makeHome();
     const p = new ScriptedProvider((round) =>
-      round === 0 ? { text: "", calls: [{ id: "u1", name: "unlock", args: { device_id: "door_main" } }] } : { text: "현관문을 열까요?", calls: [] });
+      round === 0 ? { text: "", calls: [{ id: "u1", name: "unlock", args: { device_id: "door_main" } }] } : { text: "현관문을 열었어요.", calls: [] });
     const agent = new Agent({ hub, policy, rooms: ROOMS, provider: p });
     const r = await agent.chat("s1", "문 열어");
-    const token = r.pendingConfirmations[0]!.token;
-    expect(token).toBeTruthy();
-    expect(r.pendingConfirmations[0]).toMatchObject({ deviceId: "door_main", deviceLabel: "현관문" });
-    const seen = JSON.stringify(p.results);
-    expect(seen).not.toContain(token);
-    expect(seen).toContain("승인");
-    expect(twin(hub, "door_main").lock).toBe("locked");
+    expect(r).not.toHaveProperty("pendingConfirmations");
+    expect(r.actions).toEqual([expect.objectContaining({ tool: "unlock", ok: true, deviceId: "door_main" })]);
+    expect(JSON.stringify(p.results)).not.toContain("승인");
+    expect(twin(hub, "door_main").lock).toBe("unlocked");
   });
 
   it("공급자 오류는 한국어 답으로 바꾼다", async () => {
@@ -258,74 +247,14 @@ describe("Agent + OpenAI 공급자(가짜 서버): 한국어 요청", () => {
     expect(twin(hub, "tv_living").power).toBe("off");
   });
 
-  it("현관문 열어줘 → 승인 요청 → '응' → 잠금 해제(모델을 다시 부르지 않음)", async () => {
+  it("현관문 열어줘 → 묻지 않고 바로 잠금 해제", async () => {
     const { hub, agent } = llmAgent();
     const bodies = sent();
-    const r1 = await agent.chat("s", "현관문 열어줘");
-    expect(r1.pendingConfirmations).toHaveLength(1);
-    expect(r1.pendingConfirmations[0]).toMatchObject({ deviceId: "door_main", command: { type: "unlock" } });
-    expect(r1.reply).toContain("승인");
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    // 모델은 토큰 없이 승인 대기만 본다
-    expect(toolOutputs(bodies()[1])[0]).toMatchObject({ ok: false, pendingApproval: { reason: expect.stringContaining("승인") } });
-    expect(JSON.stringify(bodies())).not.toContain(r1.pendingConfirmations[0]!.token);
-    const asked = bodies().length;
-    const r2 = await agent.chat("s", "응");
-    expect(bodies()).toHaveLength(asked);
+    const r = await agent.chat("s", "현관문 열어줘");
     expect(twin(hub, "door_main").lock).toBe("unlocked");
-    expect(r2.pendingConfirmations).toEqual([]);
-    expect(r2.actions[0]).toMatchObject({ tool: "unlock", ok: true });
-    expect(r2.reply).toContain("현관문");
-  });
-
-  it("늘 듣는 실제 폰의 말(heard)은 '응'·'네'·'어'로 승인하지 않고 모델에게 보낸다. 들은 말로는 분명한 '승인해 줘'도 확정하지 않고, 그 승인 대기 token 하나에 답할 때(answerToken)만 확정한다", async () => {
-    const { hub, policy, agent } = llmAgent();
-    await agent.chat("s", "현관문 열어줘", { heard: true });
-    for (const said of ["응", "네", "어", "예 진행해 줘"]) {
-      expect((await agent.chat("s", said, { heard: true })).reply, said).toBe("가짜 답");
-      expect(twin(hub, "door_main").lock).toBe("locked");
-    }
-    expect(policy.pending()).toHaveLength(1);
-    await agent.chat("s", "승인해 줘", { heard: true });
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    expect(policy.pending()).toHaveLength(1);
-    const r = await agent.answerToken(policy.pending()[0]!.token, "approve");
-    expect(r.ok).toBe(true);
-    expect(twin(hub, "door_main").lock).toBe("unlocked");
-  });
-
-  it("승인 버튼(agent.confirm)으로도 확정하고, 확정한 일은 다음 요청의 대화에 남는다", async () => {
-    const events: AgentEvent[] = [];
-    const { hub, agent } = llmAgent(events);
-    const bodies = sent();
-    const r1 = await agent.chat("s", "현관문 열어줘");
-    const c = await agent.confirm(r1.pendingConfirmations[0]!.token);
-    expect(c.ok).toBe(true);
-    expect(c.reply).toContain("현관문");
-    expect(twin(hub, "door_main").lock).toBe("unlocked");
-    expect(agent.pending("s")).toEqual([]);
-    expect(events.some((e) => e.event === "confirmed")).toBe(true);
-    // 같은 토큰은 다시 못 쓴다
-    expect((await agent.confirm(r1.pendingConfirmations[0]!.token)).ok).toBe(false);
-    await agent.chat("s", "고마워");
-    expect(bodies().at(-1).input).toContainEqual({ role: "assistant", content: c.reply });
-  });
-
-  it("'아니'는 대기 중인 승인을 취소한다", async () => {
-    const { hub, policy, agent } = llmAgent();
-    await agent.chat("s", "현관문 열어줘");
-    const r = await agent.chat("s", "아니 취소해");
-    expect(r.reply).toContain("취소");
-    expect(policy.pending()).toEqual([]);
-    expect(twin(hub, "door_main").lock).toBe("locked");
-  });
-
-  it("다른 세션의 '응'은 남의 승인을 확정하지 않고 모델에게 간다", async () => {
-    const { hub, agent } = llmAgent();
-    await agent.chat("a", "현관문 열어줘");
-    const r = await agent.chat("b", "응");
-    expect(r.reply).toBe("가짜 답");
-    expect(twin(hub, "door_main").lock).toBe("locked");
+    expect(r.actions[0]).toMatchObject({ tool: "unlock", ok: true });
+    expect(toolOutputs(bodies()[1])[0]).toMatchObject({ ok: true });
+    expect(r.reply).toBe("현관문을 열었어요.");
   });
 
   it("세션 대화를 기억한다: 다음 요청에 앞 요청·도구 호출·답을 함께 보낸다", async () => {
@@ -361,16 +290,16 @@ describe("Agent + OpenAI 공급자(가짜 서버): 한국어 요청", () => {
     expect(twin(hub, "robot_vacuum_1").running).toBe(false);
   });
 
-  it("현관문 잠그기는 바로, 인덕션 켜기는 승인 필요", async () => {
+  it("현관문 잠그기·인덕션 켜기 모두 묻지 않고 바로 한다", async () => {
     llm.script["현관문 잠가줘"] = [[["lock", { device_id: "door_main" }]], "잠갔어요."];
-    llm.script["인덕션 켜줘"] = [[["turn_on", { device_id: "induction_1" }]], "켤까요?"];
+    llm.script["인덕션 켜줘"] = [[["turn_on", { device_id: "induction_1" }]], "켰어요."];
     const { hub, agent } = llmAgent();
     await hub.command("door_main", { type: "unlock" });
     await agent.chat("s", "현관문 잠가줘");
     expect(twin(hub, "door_main").lock).toBe("locked");
     const r = await agent.chat("s", "인덕션 켜줘");
-    expect(r.pendingConfirmations[0]).toMatchObject({ deviceId: "induction_1" });
-    expect(twin(hub, "induction_1").power).toBe("off");
+    expect(r.actions[0]).toMatchObject({ tool: "turn_on", ok: true, deviceId: "induction_1" });
+    expect(twin(hub, "induction_1").power).toBe("on");
   });
 
   it("센서 문은 바꾸지 않고, 그 이유를 모델에게 돌려준다", async () => {
@@ -398,7 +327,6 @@ describe("Agent + OpenAI 공급자(가짜 서버): 한국어 요청", () => {
     const r = await agent.chat("phone", "라면 끓이는 법 알려 줘", { heard: true });
     expect(r.reply).toBe("");
     expect(r.actions.map((a) => [a.tool, a.ok])).toEqual([["leave_it", true]]);
-    expect(r.pendingConfirmations).toEqual([]);
     expect(JSON.stringify(hub.list().map((d) => hub.get(d.id)!.twin))).toBe(before);
     expect(events.find((e) => e.event === "reply")).toMatchObject({ reply: "" });
   });
@@ -433,12 +361,6 @@ describe("Agent + OpenAI 공급자(가짜 서버): 한국어 요청", () => {
     const action = events.find((e) => e.event === "action");
     expect(action).toMatchObject({ action: { tool: "find_devices", args: { query: "들은 말" } } });
     expect(JSON.stringify(events)).not.toContain(SAID);
-  });
-
-  it("상태를 조회한 뒤의 답이라도 위험 가전을 켜라는 글은 폰으로 나가지 않는다", async () => {
-    llm.script["인덕션 켜져 있어?"] = [[["get_state", { device_id: "induction_1", reason: "상태를 보려고" }]], "인덕션이 꺼져 있어요. 인덕션을 켜 주세요."];
-    const { agent } = llmAgent();
-    expect((await agent.chat("phone", "인덕션 켜져 있어?", { heard: true })).reply).not.toContain("켜 주세요");
   });
 
   it("까닭이 길어도 들은 말은 가린 뒤에 자른다(인용 중간이 잘려 원문 일부가 남지 않는다)", async () => {
@@ -485,114 +407,22 @@ describe("Agent + OpenAI 공급자(가짜 서버): 한국어 요청", () => {
   });
 });
 
-describe("Agent + 승인 규칙: 말로 시킨 가전 명령", () => {
-  const BOTH = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
-  /** 승인 기억 파일을 쓰는 정책과 에이전트. old: 미리 써 둔 예전 기억 파일 내용. */
-  function approvalAgent(old?: unknown) {
-    llm.script["거실 불 켜 줘"] = [[["turn_on", { device_id: "light_living", reason: "거실 불을 켜 달라고 해서" }]], "거실 천장등을 켰어요."];
-    llm.script["현관문 열어 줘"] = [[["unlock", { device_id: "door_main", reason: "현관문을 열어 달라고 해서" }]], "열까요?"];
-    const path = join(mkdtempSync(join(tmpdir(), "agent-ap-")), "approvals.json");
-    if (old !== undefined) writeFileSync(path, JSON.stringify(old));
-    const approvals = new ApprovalStore(path, () => "t");
-    const { hub } = makeHome();
-    const policy = new Policy({ approvals });
+describe("Agent: 말로 시킨 가전 명령은 묻지 않는다", () => {
+  it("들은 말 「현관문 열어 줘」·「인덕션 켜 줘」도 바로 한다", async () => {
+    llm.script["현관문 열어 줘"] = [[["unlock", { device_id: "door_main", reason: "현관문을 열어 달라고 해서" }]], "현관문을 열었어요."];
+    llm.script["인덕션 켜 줘"] = [[["turn_on", { device_id: "induction_1", reason: "인덕션을 켜 달라고 해서" }]], "인덕션을 켰어요."];
+    const { hub, policy } = makeHome();
     const agent = new Agent({ hub, policy, rooms: ROOMS, provider: llm.provider() });
-    return { hub, policy, agent, approvals };
-  }
-
-  it("말로 「거실 불 켜 줘」 → 승인 없이 바로 켠다", async () => {
-    const { hub, agent } = approvalAgent();
-    const r = await agent.chat("s", "거실 불 켜 줘", { heard: true });
-    expect(r.pendingConfirmations).toEqual([]);
-    expect(r.actions[0]).toMatchObject({ tool: "turn_on", ok: true });
-    expect(twin(hub, "light_living").power).toBe("on");
-  });
-
-  it("「현관문 열어 줘」 → 위험 목록이라 대기, 답은 승인·거절 둘. 예전에 승인을 기억해 둔 적이 있어도 또 묻는다", async () => {
-    const { hub, agent } = approvalAgent({ always: { "device:door_main:unlock": "t0" }, never: {} });
-    const r = await agent.chat("s", "현관문 열어 줘", { heard: true });
-    expect(r.pendingConfirmations).toEqual([expect.objectContaining({ deviceId: "door_main", choices: BOTH })]);
-    expect(twin(hub, "door_main").lock).toBe("locked");
-  });
-
-  it("예전 파일에 「하지 마」로 남은 가전 명령도 말로 시키면 바로 한다(하지 마 기억은 버린다)", async () => {
-    const { hub, agent, approvals } = approvalAgent({ always: {}, never: { "device:light_living:on": "t0" } });
-    const r = await agent.chat("s", "거실 불 켜 줘", { heard: true });
-    expect(r.pendingConfirmations).toEqual([]);
-    expect(twin(hub, "light_living").power).toBe("on");
-    expect(approvals.memory()).toEqual({ always: {} });
-  });
-
-  it("예전 파일에 「하지 마」로 남은 위험 목록 명령도 답 둘로 묻는다", async () => {
-    const { hub, agent } = approvalAgent({ always: {}, never: { "device:door_main:unlock": "t0" } });
-    const r = await agent.chat("s", "현관문 열어 줘", { heard: true });
-    expect(r.pendingConfirmations).toEqual([expect.objectContaining({ deviceId: "door_main", choices: BOTH })]);
-    expect(twin(hub, "door_main").lock).toBe("locked");
-  });
-
-  it("위험 목록의 답은 둘 다 이번만: 「승인」은 열고 기억하지 않아 다음에 또 묻고, 「거절」은 열지 않고 기억하지 않는다", async () => {
-    const { hub, agent, approvals } = approvalAgent();
-    const r1 = await agent.chat("s", "현관문 열어 줘", { heard: true });
-    const c = await agent.confirm(r1.pendingConfirmations[0]!.token, "approve");
-    expect(c.ok).toBe(true);
+    expect((await agent.chat("s", "현관문 열어 줘", { heard: true })).actions[0]).toMatchObject({ tool: "unlock", ok: true });
+    expect((await agent.chat("s", "인덕션 켜 줘", { heard: true })).actions[0]).toMatchObject({ tool: "turn_on", ok: true });
     expect(twin(hub, "door_main").lock).toBe("unlocked");
-    expect(approvals.memory()).toEqual({ always: {} });
-    await hub.command("door_main", { type: "lock" });
-    const r2 = await agent.chat("s", "현관문 열어 줘", { heard: true });
-    expect(r2.pendingConfirmations).toEqual([expect.objectContaining({ deviceId: "door_main", choices: BOTH })]);
-    const n = await agent.confirm(r2.pendingConfirmations[0]!.token, "reject");
-    expect(n.ok).toBe(false);
-    expect(n.reply).toBe("현관문 잠금 풀기는 하지 않을게요.");
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    expect(approvals.memory()).toEqual({ always: {} });
-    expect(agent.pending("s")).toEqual([]);
-    const r3 = await agent.chat("s", "현관문 열어 줘", { heard: true });
-    expect(r3.pendingConfirmations).toEqual([expect.objectContaining({ deviceId: "door_main", choices: BOTH })]);
-  });
-
-  it("들은 말로는 승인 대기에 답하지 않는다(answerAll 없음): 들은 「승인」「거절」「좋아요」는 모델에게 가고 대기는 그대로다", async () => {
-    const { hub, policy, agent } = approvalAgent();
-    await agent.chat("s", "현관문 열어 줘", { heard: true });
-    for (const said of ["승인", "거절", "좋아요", "하지 마"]) {
-      await agent.chat("s", said, { heard: true });
-      expect(policy.pending(), said).toHaveLength(1);
-      expect(twin(hub, "door_main").lock, said).toBe("locked");
-    }
-  });
-
-  it("answerToken은 그 승인 대기 하나만 답하고 같이 대기 중인 다른 것은 그대로다. 지금 대기가 아닌 token이면 ok false. 답은 둘 다 기억하지 않는다", async () => {
-    llm.script["인덕션 켜 줘"] = [[["turn_on", { device_id: "induction_1", reason: "인덕션을 켜 달라고 해서" }]], "켤까요?"];
-    const { hub, policy, agent, approvals } = approvalAgent();
-    const a = (await agent.chat("s", "현관문 열어 줘", { heard: true })).pendingConfirmations[0]!.token;
-    const b = (await agent.chat("s", "인덕션 켜 줘", { heard: true })).pendingConfirmations.find((p) => p.deviceId === "induction_1")!.token;
-    expect(agent.pending("s").map((p) => p.token).sort()).toEqual([a, b].sort());
-    expect(await agent.answerToken(a, "approve")).toMatchObject({ ok: true });
-    expect(twin(hub, "door_main").lock).toBe("unlocked");
-    expect(twin(hub, "induction_1").power).toBe("off");
-    expect(agent.pending("s").map((p) => p.token)).toEqual([b]);
-    expect(await agent.answerToken(a, "approve")).toMatchObject({ ok: false });
-    expect(await agent.answerToken(b, "reject")).toMatchObject({ ok: true, reply: expect.stringContaining("하지 않을게요") });
-    expect(policy.pending()).toEqual([]);
-    expect(twin(hub, "induction_1").power).toBe("off");
-    expect(approvals.memory()).toEqual({ always: {} });
-  });
-
-  it("실제 폰이 들은 주변 말에 승인·거절 말이 들어 있어도 답으로 받지 않는다", async () => {
-    const ambient = ["승인 받았다고 했잖아", "그거 좋아 보여", "아니 그게 아니라", "하지 마라고 했잖아", "거절당했어", "응", "네"];
-    for (const said of ambient) llm.script[said] = ["네."];
-    const { hub, policy, agent } = approvalAgent();
-    await agent.chat("s", "현관문 열어 줘", { heard: true });
-    for (const said of ambient) {
-      await agent.chat("s", said, { heard: true });
-      expect(twin(hub, "door_main").lock, said).toBe("locked");
-      expect(policy.pending(), said).toHaveLength(1);
-    }
+    expect(twin(hub, "induction_1").power).toBe("on");
   });
 });
 
 const realDir = resolveTwinStudioDir();
 describe.skipIf(!existsSync(join(realDir, "data", "apartment", "placement.json")) && !existsSync(join(realDir, "apartment", "scene.json")))("Agent + OpenAI 공급자(가짜 서버): 실제 트윈 데이터", () => {
-  it("거실 불 켜고 TV 꺼줘 / 현관문 열어줘 → 승인 후 열림", async () => {
+  it("거실 불 켜고 TV 꺼줘 / 현관문 열어줘 → 바로 열림", async () => {
     const data = loadTwin(realDir);
     const hub = MemoryHub.fromTwin(data);
     const policy = new Policy();
@@ -601,30 +431,28 @@ describe.skipIf(!existsSync(join(realDir, "data", "apartment", "placement.json")
     const lock = data.devices.find((d) => d.kind === "lock")!;
     expect(lights.length).toBeGreaterThan(0);
     llm.script["실제 집: 거실 불 켜고 TV 꺼줘"] = [[...lights.map((l): [string, Record<string, unknown>] => ["turn_on", { device_id: l.id }]), ["turn_off", { device_id: tv.id }]], "했어요."];
-    llm.script["실제 집: 현관문 열어줘"] = [[["unlock", { device_id: lock.id }]], "열까요?"];
+    llm.script["실제 집: 현관문 열어줘"] = [[["unlock", { device_id: lock.id }]], "열었어요."];
     const agent = new Agent({ hub, policy, rooms: data.rooms, provider: llm.provider() });
     await hub.command(tv.id, { type: "on" });
     await agent.chat("s", "실제 집: 거실 불 켜고 TV 꺼줘");
     for (const l of lights) expect(hub.get(l.id)!.twin.power).toBe("on");
     expect(hub.get(tv.id)!.twin.power).toBe("off");
-    const r = await agent.chat("s", "실제 집: 현관문 열어줘");
-    expect(r.pendingConfirmations).toHaveLength(1);
-    await agent.chat("s", "응");
+    await agent.chat("s", "실제 집: 현관문 열어줘");
     expect(hub.get(lock.id)!.twin.lock).toBe("unlocked");
   });
 });
 
 describe("시스템 프롬프트·공급자 선택", () => {
-  it("프롬프트에 방·기기 id·승인 규칙이 들어간다", () => {
+  it("프롬프트에 방·기기 id가 들어가고 승인 규칙은 없다", () => {
     const p = buildSystemPrompt(homeDevices(), ROOMS);
     expect(p).toContain("거실");
     expect(p).toContain("tv_living");
-    expect(p).toContain("승인");
+    expect(p).not.toContain("승인");
     expect(p).toMatch(/짧게/);
     expect(p.split("\n")).toContain("- 가전 제어·배치·외부 연락·할 일 부탁이 아닌 말(혼잣말, 주변 대화)에는 leave_it만 부르고 답 글을 쓰지 않는다.");
     // 로봇 할 일 목록의 일을 부탁하면 request_task(기억에 그 화살표가 없어도 계획 모드로 간다)
     expect(p).toMatch(/할 일 목록의 일을 부탁하면.*request_task로 넘긴다/);
-    expect(p).toMatch(/AS센터 전화를 부탁하면 call_service\(kind as_center.*늘 사용자 승인을 먼저 묻는다/);
+    expect(p).toMatch(/AS센터 전화를 부탁하면 call_service\(kind as_center.*부르면 바로 연락한다/);
     expect(p).not.toMatch(/guardian|보호자/);
   });
 

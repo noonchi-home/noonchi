@@ -2,9 +2,8 @@
 // 바꾸면 ui/src/lib/messages.ts의 parseMessage와 화면 테스트를 같이 고친다.
 import type { PendingGoal } from "./goal.js";
 import type { HabitFsm } from "./habit.js";
-import type { Command, DeviceSpec, DeviceState } from "./devices.js";
+import type { DeviceSpec, DeviceState } from "./devices.js";
 import type { LayoutMessage } from "./layout.js";
-import type { PhoneChoice } from "./phone.js";
 import type { PlanView } from "./plan.js";
 import type { ControlMode } from "./setup.js";
 import type { CameraView, Mask, SceneObservation } from "./observe.js";
@@ -28,7 +27,6 @@ export interface AgentAction {
   error?: string;
   deviceId?: string;
   deviceLabel?: string;
-  needsConfirmation?: boolean;
   /** 생각: 모델이 이 도구를 부른 이유(모델의 설명, 판단 근거 아님). */
   reason?: string;
   /** 관찰: 도구 결과를 줄인 한 줄(observe.ts). */
@@ -36,47 +34,17 @@ export interface AgentAction {
   at: string;
 }
 
-/** 승인 대기 하나: 위험 목록 가전 명령(command), 또는 외부 연락(service, src/contract/service.ts).
- *  외부 연락은 deviceId가 빈 글이고 deviceLabel은 고장 난 가전 이름(없으면 빈 글), reason은 승인 질문(「AS센터에 전화할까요?」)이다. */
-export interface PendingView {
-  token: string;
-  deviceId: string;
-  deviceLabel: string;
-  /** 가전 명령 대기만 있다. */
-  command?: Command;
-  /** 외부 연락 대기만 있다. */
-  service?: ServiceKind;
-  reason: string;
-  /** 실제 폰 답 단추(src/act/prompts.ts APPROVE): 승인·거절. */
-  choices: PhoneChoice[];
-  expiresAt: string;
-}
-
 /** POST /api/agent/chat 응답. */
 export interface ChatResult {
   sessionId: string;
   reply: string;
   actions: AgentAction[];
-  pendingConfirmations: PendingView[];
   provider: string;
-}
-
-/** POST /api/agent/confirm 응답. */
-export interface ConfirmResult {
-  ok: boolean;
-  reply: string;
-  error?: string;
-  deviceId?: string;
-  state?: DeviceState;
-  action?: AgentAction;
 }
 
 export type AgentEvent =
   | { event: "action"; sessionId: string; action: AgentAction }
-  | { event: "reply"; sessionId: string; message: string; reply: string; actions: AgentAction[]; pendingConfirmations: PendingView[] }
-  | { event: "pending"; sessionId: string; pending: PendingView }
-  | { event: "confirmed"; sessionId?: string; token: string; ok: boolean; reply: string; deviceId?: string }
-  | { event: "cancelled"; sessionId?: string; token: string };
+  | { event: "reply"; sessionId: string; message: string; reply: string; actions: AgentAction[] };
 
 // 판단·행동
 
@@ -349,7 +317,7 @@ export type ServerMessage =
   /** 시간 줄 사람 줄: 사람 상태가 바뀔 때, 그리고 접속 때 마지막 것. */
   | PersonMessage
   | import("./machines.js").RobotMessage
-  /** 지금 실제 폰에 낸 명령 한 줄(명령 text, src/contract/phone.ts). 명령을 지우면(command_clear) null, 승인 흐름 질문(승인·거절, 계속·그만)은 싣지 않고 null. 글이 바뀔 때마다, 그리고 접속 때 명령이 있으면 한 번.
+  /** 지금 실제 폰에 낸 명령 한 줄(명령 text, src/contract/phone.ts). 명령을 지우면(command_clear) null, 시간 초과 다시 묻기(계속·그만)는 싣지 않고 null. 글이 바뀔 때마다, 그리고 접속 때 명령이 있으면 한 번.
    *  대시보드 비전 미니맵만 보기(?view=minimap)가 아래쪽 자막으로 보인다. */
   /** 시스템 날짜 상태(src/server/finish-day.ts): 접속 때 한 번, 하루 마치기 시작·끝마다. */
   | { type: "day"; day: import("./reflection.js").DayView }

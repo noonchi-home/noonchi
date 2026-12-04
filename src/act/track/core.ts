@@ -1,5 +1,5 @@
 // 실행 추적(src/act/track/)의 안쪽 공유 객체 TrackCore와 부분이 함께 쓰는 계획 실행 상태(Run)·도우미.
-// TrackCore는 상태(지금 계획·만드는 계획·멈춤·폰 눈·조용한 때)와 실행 기록(emit)·실제 폰 길(o.phone.toPhone)을 든다. 부분(start·steps·approval·answers)은
+// TrackCore는 상태(지금 계획·만드는 계획·멈춤·폰 눈·조용한 때)와 실행 기록(emit)·실제 폰 길(o.phone.toPhone)을 든다. 부분(start·steps·questions·answers)은
 // 이 객체를 받는 작은 클래스(Part)이고, 서로를 이 객체의 칸으로 부른다. 부분끼리는 값 import가 없다(ExecutionTracker가 만들어 잇는다, tracker.ts).
 import type { DecisionRecord, ExecState } from "../../contract/events.js";
 import type { PlannedCommand } from "../../contract/phone.js";
@@ -9,11 +9,11 @@ import type { WorldView } from "../../contract/world.js";
 import { gridPoint, moveStop, placeName } from "../../layout/index.js";
 import type { ConditionWatch } from "../../world/index.js";
 import { HUMAN_KINDS, type AgentPlan, type AgentStep } from "../../agent/index.js";
-import { DEVICE_UNKNOWN, EXEC_TEXT } from "../labels.js";
-import { AGAIN, APPROVE, LEFTOVER, STEP_DONE, type ActionChoice } from "../prompts.js";
+import { EXEC_TEXT } from "../labels.js";
+import { AGAIN, LEFTOVER, STEP_DONE, type ActionChoice } from "../prompts.js";
 import type { RobotMachine } from "../robot/machine.js";
 import type { Answers } from "./answers.js";
-import type { Approvals, Asking } from "../robot/approval.js";
+import type { Asking, Questions } from "../robot/ask.js";
 import type { ContentsHold, Hold, IdlePeek } from "../robot/contents.js";
 import type { Find, Finder, FindSlot } from "../robot/find.js";
 import { TaskManager, type UseWatch } from "../../manage/index.js";
@@ -55,20 +55,19 @@ export interface Run {
   hold: Hold | null;
   /** 지금 단계가 컵 안 보기면 그 위에서 보기(src/act/robot/steps.ts topStep). 아니면 null. */
   top: TopLook | null;
-  /** 내용물 보류로 붙잡은 컵 id(보류에서 풀려 첫 명령을 보낼 때 폰 대화·승인 대기를 보고, 그 컵 내용물은 「가까이 본 뒤 다시 판단」에서 뺀다).
-   *  busyAt: 폰 대화·승인 대기 때문에 첫 명령을 미루기 시작한 시각. */
+  /** 내용물 보류로 붙잡은 컵 id(보류에서 풀려 첫 명령을 보낼 때 폰 대화를 보고, 그 컵 내용물은 「가까이 본 뒤 다시 판단」에서 뺀다).
+   *  busyAt: 폰 대화 때문에 첫 명령을 미루기 시작한 시각. */
   heldIds: Set<string>; busyAt: number | null;
   /** 따르기 창을 연 물건(World State id, src/act/robot/steps.ts window). 없으면 null. */
   window: string | null;
-  /** 실행 전 찾기(실행 전 검사가 대상이 안 보여 막은 계획, src/act/robot/find.ts). 없으면 null. findHeld: 찾기로 붙잡은 적이 있다(풀린 첫 명령을 폰 대화·승인 대기 동안 미룬다). */
+  /** 실행 전 찾기(실행 전 검사가 대상이 안 보여 막은 계획, src/act/robot/find.ts). 없으면 null. findHeld: 찾기로 붙잡은 적이 있다(풀린 첫 명령을 폰 대화 동안 미룬다). */
   find: Find | null; findHeld: boolean;
   /** 사람이 계획 대상을 쓰는 중이라 첫 명령을 미루기 시작한 시각(src/manage/use.ts waits). 아니면 null.
-   *  useHeld: 쓰는 중이라 미룬 적이 있다(풀린 첫 명령을 폰 대화·승인 대기 동안 미룬다). */
+   *  useHeld: 쓰는 중이라 미룬 적이 있다(풀린 첫 명령을 폰 대화 동안 미룬다). */
   usedAt: number | null; useHeld: boolean;
   /** 실행 전 검사 통과 줄을 이미 냈다(Agent Trace, 첫 명령 전 한 번). */
   checkShown?: true;
-  /** 미리 세운 목표(src/goal/watch.ts)로 미리 만든 계획이면 그 목표 id와 사람이 떠난 때(실행 전 검사 seenSince). 아니면 null.
-   *  목표 실행은 첫 단계 전 승인을 묻지 않는다(사용자 결정 2026-11-18, approval.ts need). 위험 목록 가전 단계는 그 단계에서 늘 묻는다. */
+  /** 미리 세운 목표(src/goal/watch.ts)로 미리 만든 계획이면 그 목표 id와 사람이 떠난 때(실행 전 검사 seenSince). 아니면 null. */
   goal: string | null; seenSince: number | null;
   meal?: {object:string;surface:string};
   /** 미리 만든 계획이면 사람이 떠난 때(아니면 null). */
@@ -150,7 +149,7 @@ export class TrackCore {
   robot!: RobotMachine;
   start!: Starter;
   steps!: Steps;
-  approval!: Approvals;
+  questions!: Questions;
   answers!: Answers;
   contents!: ContentsHold;
   finder!: Finder;
@@ -179,7 +178,7 @@ export class TrackCore {
     return kind === "pick" || kind === "place" || r.carried.size > 0;
   }
 
-  /** 실제 폰에 명령·질문을 띄운 계획: 진행 중이거나 승인 답을 기다리는 중. */
+  /** 실제 폰에 명령·질문을 띄운 계획: 진행 중이거나 첫 명령 전 질문 답을 기다리는 중. */
   shown(): (Run & { sent: PlannedCommand }) | null {
     const r = this.run;
     return !this.stopped && r && r.sent && (r.state === "running" || (r.state === "planned" && (r.asking || r.hold?.peek?.sent || r.find?.sent))) ? (r as Run & { sent: PlannedCommand }) : null;
@@ -203,11 +202,6 @@ export class TrackCore {
     return placeName(id, this.o.layout.floor().objects.get(id)?.type, {
       ...names, layoutName: names.layoutName ?? ((x) => this.o.layout.locate?.(x)?.label), deviceKind: names.deviceKind ?? ((x) => this.o.appliances.handDevices?.().find((d) => d.id === x)?.kind),
     });
-  }
-
-  /** 손으로 다루는 가전 이름(묻는 글): 같은 이름 찾기(src/layout/names.ts)로 그 가전, 없으면 단계 대상 자리. 둘 다 없으면 「가전」. */
-  handLabel(deviceId: string, target: string | null = null): string {
-    return this.nameOf(deviceId) ?? (target ? this.nameOf(target) : null) ?? DEVICE_UNKNOWN;
   }
 
   step(r: Run, state: ExecState, text?: string): void {
@@ -236,11 +230,10 @@ export abstract class Part {
   }
 }
 
-/** 승인 질문은 승인·거절, 다시 묻기는 계속·그만, 사람 단계는 「완료」 하나, 질문은 그 답들, 알림·기다리기·기기는 없음. */
+/** 다시 묻기는 계속·그만, 남은 음료 질문은 그 답들, 사람 단계는 「완료」 하나, 질문은 그 답들, 알림·기다리기·기기는 없음. */
 export function choicesOf(r: Run, step: AgentStep | undefined): ActionChoice[] {
   if (r.asking?.why === "again") return AGAIN;
   if (r.asking?.why === "leftover") return LEFTOVER;
-  if (r.asking) return APPROVE;
   if (!step) return [];
   if (step.kind === "ask") return step.prompt?.choices ?? [];
   // 컵 안 보기는 단추 없이 위에서 본 사진으로만 넘긴다(가까이 가서 보기의 위에서 비추기와 같다)

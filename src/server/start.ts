@@ -99,8 +99,6 @@ export interface StartServerOptions {
   /** 영상 실행(NOONCHI_VIDEO_EXECUTION=1)에서 재생할 영상 옆 녹화 가전 신호 파일 내용(<원본>.signals.json). 그 TV를 녹화 읽기 연결
    *  (TV 중계 연결과 같은 RelayLink, src/devices/relay/recorded.ts)로 잇는다. 영상 실행이 아니면 시작을 막는다. */
   recordedSignals?: unknown;
-  /** 시험용: 처음 하는 일 묻기를 켜 본다. 없으면 src/agent/approval.ts ASK_FIRST_TIME(끔). */
-  askFirst?: boolean;
   /** 폰 포트로 이어진 https 주소 찾기(main.ts는 tailscale serve 설정을 읽는다). 없으면 찾지 않는다. */
   servedPhoneUrls?: (phonePort: number) => Promise<string[]>;
   /** HTTPS origins discovered for the hub's own listener. */
@@ -261,7 +259,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   const cameraServeOrigins = new Set<string>();
   const discoverPhoneUrls = videoExecution ? undefined : opts.servedPhoneUrls;
   const ctx: HomeContext = {
-    env, log, runtimeDir, importer: opts.importer, matter: opts.matter, brain: opts.brain, clock: opts.clock, askFirst: opts.askFirst, webDir: opts.webDir,
+    env, log, runtimeDir, importer: opts.importer, matter: opts.matter, brain: opts.brain, clock: opts.clock, webDir: opts.webDir,
     servedPhoneUrls: discoverPhoneUrls ? async (port) => {
       const addresses = await discoverPhoneUrls(port);
       cameraServeOrigins.clear();

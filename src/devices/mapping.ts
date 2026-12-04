@@ -288,7 +288,7 @@ function inRange(v: unknown, min: number, max: number): boolean {
   return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 }
 
-/** 명령을 실행할 수 없으면 한국어 이유, 가능하면 null. 정책(승인)은 따로 본다. */
+/** 명령을 실행할 수 없으면 한국어 이유, 가능하면 null. */
 export function checkCommand(
   spec: Pick<DeviceSpec, "kind" | "label" | "capabilities" | "sensors">,
   cmd: Command,

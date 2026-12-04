@@ -8,7 +8,7 @@ import type { TraceRow } from "../../../src/contract/trace.ts";
 import type { WorldView } from "../../../src/contract/world.ts";
 import { planMarks, thingAt, type GoalMarkInput, type Vec3 } from "./plan-marks";
 import { traceMarks, type TraceMark } from "./trace-marks";
-import { dashboardChecks, type Check } from "./checks/checks";
+import type { Check } from "./checks/checks";
 import { fanPixelBox, planDirToScreen, planToPixel, screenAngle, type OrthoCamera } from "../twin";
 import type { Px } from "./camera";
 import { isOpen, stepIndex } from "./data";
@@ -138,7 +138,7 @@ export function twinFrame(o: {
   const points = path.map((q) => planToPixel(cam, q));
 
   const marks: MapMark[] = [];
-  for (const c of dashboardChecks(o.checks)) {
+  for (const c of o.checks) {
     const id = c.deviceId ?? c.objectId;
     if (!id || marks.some((m) => m.id === id)) continue;
     // 장면 물건이 아닌 자리(폰 눈·World State 물건)는 그 트윈 자리

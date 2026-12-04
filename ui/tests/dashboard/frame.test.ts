@@ -69,9 +69,8 @@ describe("트윈 순간", () => {
     near(f.marks.find((m) => m.id === "spot:eye")?.px, px([7.5, 2.5], 0.9), 1e-6);
   });
 
-  it("자리를 모르는 것과 승인을 기다리는 기기는 표시하지 않는다", () => {
-    const waiting: Check = { key: "device:fridge_bbc363a3", order: 3, source: "agent", deviceId: "fridge_bbc363a3", verb: "승인 대기", at: 0 };
-    const f = frameAt(3, [...PLAN_CHECKS, waiting], { anchor: (id) => (id === SINK ? null : anchorOf(id)) });
+  it("자리를 모르는 것은 표시하지 않는다", () => {
+    const f = frameAt(3, PLAN_CHECKS, { anchor: (id) => (id === SINK ? null : anchorOf(id)) });
     expect(f.marks.map((m) => m.id)).toEqual([TABLE]);
   });
 

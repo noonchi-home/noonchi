@@ -1,7 +1,5 @@
 // tests/ir-agent.test.ts
 // 등록한 리모컨을 에이전트에 보인다: SignalHub.press·리모컨 켜기·끄기, press_remote 도구·기기 목록, 계획 단계(실행 추적)와 계획 입력 글.
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import type { RemoteEvent, RemoteRole } from "../src/contract/ir.js";
@@ -14,7 +12,6 @@ import { SignalHub, type SignalSource } from "../src/devices/hub/signals.js";
 import { describeDevice } from "../src/devices/mapping.js";
 import { deviceRunner } from "../src/act/devices.js";
 import { PlanHub } from "../src/act/hub.js";
-import { ApprovalStore } from "../src/agent/approval.js";
 import { AGENT_TOOLS, Agent, Policy, deviceViews, localBackend, runTool } from "../src/agent/index.js";
 import type { LlmProvider } from "../src/agent/agent.js";
 import { TASK_NAMES } from "../src/act/tasks.js";
@@ -188,15 +185,13 @@ async function runPlan(hub: SignalHub, change?: (step: any) => any) {
   const phone: PlannedCommandMessage[] = [];
   const clock = { t: 10_000, now() { return this.t; } };
   const plans = new PlanHub(smallFloor(), () => {}, () => "t");
-  const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "ir-agent-")), "homes", "h", "approvals.json"), () => "t");
-  approvals.answer(`task:${AC_TASK}`, "approve");
   llm.scripts[AC_TASK] = () => [planCalls([
     { kind: "device", label: "거실 에어컨 켜기", target: "ac_1", tool: "turn_on", until: { device: "ac_1", state: "on" }, timeout_s: 60 },
     { kind: "say", notice: "끝", timeout_s: 10 },
   ])];
   const planner = testPlanner(llm);
   const t = testTracker({
-    plans, world: () => worldOf(hub), check: () => ({ ok: true }), floor: () => plans.floor(), planGapMs: 0, clock, approvals,
+    plans, world: () => worldOf(hub), check: () => ({ ok: true }), floor: () => plans.floor(), planGapMs: 0, clock,
     planner: async (d, signal) => {
       const r = await planner.plan(planContext({ decision: d, world: worldOf(hub), floor: plans.floor(), hub }), signal);
       if (r.ok && change) r.plan.steps[0] = change(r.plan.steps[0]!);
@@ -231,8 +226,6 @@ it("실제 모드 계획의 에어컨 켜기 단계(until 켜짐)는 리모컨 �
 async function runRemoteRequest(hub: SignalHub) {
   const clock = { t: 10_000, now() { return this.t; } };
   const plans = new PlanHub(smallFloor(), () => {}, () => "t");
-  const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "ir-agent-")), "homes", "h", "approvals.json"), () => "t");
-  approvals.answer(`task:${REMOTE_TASK}`, "approve");
   const press = (button: string) => [{ kind: "device", label: "TV 음량 올림", target: "tv_1", tool: "press_remote", args: { button }, timeout_s: 60 }];
   llm.scripts[REMOTE_TASK] = () => [planCalls(press("채널 올림")), planCalls(press("음량 올림"))];
   const before = llm.bodies().length;
@@ -240,7 +233,7 @@ async function runRemoteRequest(hub: SignalHub) {
   const spokenDecisions: DecisionRecord[] = [];
   const t = testTracker({
     onSpeech: (d) => spokenDecisions.push(d),
-    plans, world: () => worldOf(hub), check: () => ({ ok: true }), floor: () => plans.floor(), planGapMs: 0, clock, approvals,
+    plans, world: () => worldOf(hub), check: () => ({ ok: true }), floor: () => plans.floor(), planGapMs: 0, clock,
     planner: (d, signal) => planner.plan(planContext({ decision: d, world: worldOf(hub), floor: plans.floor(), hub }), signal),
     toPhone: () => {}, emit: () => {}, locate: () => undefined,
     devices: deviceRunner(hub, new Policy()), handDevices: () => [{ id: "ac_1", kind: "aircon", label: "에어컨" }],
@@ -278,13 +271,11 @@ it("리모컨 말 부탁을 15초 안에 다시 하면(첫 계획을 만드는 �
   const live = setup(true);
   const clock = { t: 10_000, now() { return this.t; } };
   const plans = new PlanHub(smallFloor(), () => {}, () => "t");
-  const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "ir-agent-")), "homes", "h", "approvals.json"), () => "t");
-  approvals.answer(`task:${REMOTE_TASK}`, "approve");
   llm.scripts[REMOTE_TASK] = () => [planCalls([{ kind: "device", label: "TV 음량 올림", target: "tv_1", tool: "press_remote", args: { button: "음량 올림" }, timeout_s: 60 }])];
   const planner = testPlanner(llm);
   // planGapMs를 주지 않는다: 기본 같은 행동 다시 계획 간격(15초)
   const t = testTracker({
-    plans, world: () => worldOf(live.hub), check: () => ({ ok: true }), floor: () => plans.floor(), clock, approvals,
+    plans, world: () => worldOf(live.hub), check: () => ({ ok: true }), floor: () => plans.floor(), clock,
     planner: (d, signal) => planner.plan(planContext({ decision: d, world: worldOf(live.hub), floor: plans.floor(), hub: live.hub }), signal),
     toPhone: () => {}, emit: () => {}, locate: () => undefined,
     devices: deviceRunner(live.hub, new Policy()), handDevices: () => [],

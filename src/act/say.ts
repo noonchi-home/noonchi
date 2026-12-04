@@ -1,7 +1,6 @@
 // 대시보드 말풍선 말 한 문장(메시지 상자 줄, 클로이드가 직접 하는 말).
 // 열린 계획이면 실제 폰에 낸 지금 명령을 클로이드 말로 바꾼 것(「컵을 들어 주세요」 → 「컵을 들게요.」, 끝을 모르면 단계 이름), 명령이 없는 기다리기·기기 단계는
 // 그 단계, 그것도 아니면 정한 것. 닫힌 지 SAY_DONE_MS 안이면 끝낸 일, 그 밖에는 지켜보는 것.
-// 승인 질문은 대시보드에 보이지 않는다(D37): 단계 id가 :approve(처음 하는 일)·:hand(손으로 켜는 위험 가전 켜기 전 질문)로 끝나는 명령은 없는 것으로 본다.
 // 가까이 보기(src/act/look.ts)를 시작한 지 SAY_LOOK_MS 안이면 계획과 상관없이 그 자리를 가까이 보고 있다고 한다.
 // 외부 연락 결과(AS센터 전화, src/agent/service.ts serviceSay)는 SAY_DONE_MS 동안 계획·지켜보기 글보다 먼저 말한다.
 import type { PlannedCommandMessage } from "../contract/phone.js";
@@ -12,7 +11,6 @@ import { planTargetId } from "./tasks.js";
 
 export const SAY_DONE_MS = 20_000;
 export const SAY_LOOK_MS = 6000;
-const HIDDEN = /:(approve|hand)$/;
 const OPEN = new Set<PlanView["status"]>(["planned", "running"]);
 
 /** 컵 치우기 단계(단계 이름이나 명령 글이 같다)면 그 열쇠(정한 폰 명령 STEP_COMMAND으로 말한다). */
@@ -41,7 +39,7 @@ function restLine({ plan, command, world, nowMs, service = null, help = null }: 
   // 가져다준 일을 마친 뒤 20초: 도움 기록 한 줄(새 계획이 열리면 그 계획 말이 먼저다)
   if (help && nowMs - help.atMs <= SAY_DONE_MS && !(plan && OPEN.has(plan.status))) return help.text;
   if (plan && OPEN.has(plan.status)) {
-    const sent = command?.type === "command" && command.id === plan.id && !HIDDEN.test(command.step) ? command : null;
+    const sent = command?.type === "command" && command.id === plan.id ? command : null;
     if (sent && sent.choices.length > 1) return SAY_TEXT.asked;
     const step = sent ? plan.steps.find((s) => s.id === sent.step) : undefined;
     const key = sent ? cupKey(step?.label, sent.text) : null;

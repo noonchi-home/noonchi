@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentAction, BrainLog, PendingView, ServerMessage } from "../../src/contract/events.ts";
+import type { AgentAction, BrainLog, ServerMessage } from "../../src/contract/events.ts";
 import type { PlanStatus, PlanStep, PlanView } from "../../src/contract/plan.ts";
 import type { WorldObject, WorldView } from "../../src/contract/world.ts";
 import { checkList, checksReducer, EMPTY_CHECKS, spotOf, type ChecksState, type Spot } from "../src/dashboard/checks/checks";
@@ -7,11 +7,10 @@ import { checkList, checksReducer, EMPTY_CHECKS, spotOf, type ChecksState, type 
 const act = (tool: string, deviceId: string | undefined, extra: Partial<AgentAction> = {}): AgentAction =>
   ({ tool, args: {}, ok: true, deviceId, deviceLabel: deviceId, at: "t", ...extra });
 const acted = (a: AgentAction, sessionId = "phone"): ServerMessage => ({ type: "agent", event: "action", sessionId, action: a });
-const replied = (actions: AgentAction[] = [], pendingConfirmations: PendingView[] = [], sessionId = "phone"): ServerMessage =>
-  ({ type: "agent", event: "reply", sessionId, message: "m", reply: "r", actions, pendingConfirmations });
+const replied = (actions: AgentAction[] = [], sessionId = "phone"): ServerMessage =>
+  ({ type: "agent", event: "reply", sessionId, message: "m", reply: "r", actions });
 const brain = (event: BrainLog): ServerMessage => ({ type: "brain", event });
 const yolo = (text: string): ServerMessage => brain({ type: "observe", at_ms: 0, frame_id: "e1", captured_at_ms: 0, yolo: text, vlm: null });
-const pending: PendingView = { token: "k", deviceId: "lock", deviceLabel: "현관 도어록", command: { type: "unlock" }, reason: "문을 열어요", choices: [], expiresAt: "t" };
 
 /** 메시지를 차례로 넣는다. now는 메시지마다 1초씩 늘린다. */
 const run = (messages: ServerMessage[], start: ChecksState = EMPTY_CHECKS, from = 0) =>
@@ -32,25 +31,9 @@ describe("checksReducer · 에이전트", () => {
     expect(seen(s)).toEqual([[1, "ac", "바꿈"], [2, "tv", "확인"]]);
   });
 
-  it("바꾸는 도구가 실패하면 「실패」, 승인이 필요하면 「승인 대기」", () => {
-    const s = run([acted(act("turn_on", "tv", { ok: false, error: "x" })), acted(act("unlock", "lock", { ok: false, needsConfirmation: true }))]);
-    expect(seen(s)).toEqual([[1, "tv", "실패"], [2, "lock", "승인 대기"]]);
-  });
-
-  it("승인 대기는 폰에서 승인하면 「바꿈」, 승인이 실패하면 「실패」, 취소하면 「취소」", () => {
-    const waiting = run([acted(act("unlock", "lock", { ok: false, needsConfirmation: true })), replied([], [pending])]);
-    expect(seen(run([{ type: "agent", event: "confirmed", token: "k", ok: true, reply: "열었어요", deviceId: "lock" }], waiting))).toEqual([[1, "lock", "바꿈"]]);
-    expect(seen(run([{ type: "agent", event: "confirmed", token: "k", ok: false, reply: "못 열었어요", deviceId: "lock" }], waiting))).toEqual([[1, "lock", "실패"]]);
-    expect(seen(run([{ type: "agent", event: "cancelled", token: "k" }], waiting))).toEqual([[1, "lock", "취소"]]);
-  });
-
-  it("승인 대기 알림(pending)으로 받은 표로도 취소를 찾는다", () => {
-    const s = run([
-      acted(act("unlock", "lock", { ok: false, needsConfirmation: true })),
-      { type: "agent", event: "pending", sessionId: "phone", pending },
-      { type: "agent", event: "cancelled", token: "k" },
-    ]);
-    expect(seen(s)).toEqual([[1, "lock", "취소"]]);
+  it("바꾸는 도구가 실패하면 「실패」", () => {
+    const s = run([acted(act("turn_on", "tv", { ok: false, error: "x" })), acted(act("turn_on", "ac"))]);
+    expect(seen(s)).toEqual([[1, "tv", "실패"], [2, "ac", "바꿈"]]);
   });
 
   it("답이 와도 목록은 남고, 다음 요청의 첫 행동이 오면 지우고 1부터 다시", () => {

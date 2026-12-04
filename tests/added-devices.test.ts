@@ -15,7 +15,6 @@ import { floorPlanFrom } from "../src/layout/route.js";
 import { twinLandmarks } from "../src/phone/sync/landmarks.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer } from "../src/server/start.js";
-import { needsConfirm } from "../src/agent/policy.js";
 import type { Command } from "../src/contract/devices.js";
 import { openWebSocket } from "./helpers/ws.js";
 import type { MatterHub } from "../src/devices/matter/matterHub.js";
@@ -195,14 +194,6 @@ describe("습관 시연용 커튼·조명(한양목련 added_devices.json)", () 
     expect([at("bed_sw_right")[0], at("bed_se_left")[0], at("bed_sw_top")[1], at("front_boundary")[1]]).toEqual([living.x0, living.x1, living.y0, living.y1]);
   });
 
-  it("위험 목록(승인을 묻는 가전 명령)에 넣지 않는다: 켜기·끄기·닫기·열기 모두 승인을 묻지 않는다", () => {
-    const devices = loadTwin(DEFAULT_TWIN_DIR, { home: "mokryeon_180b" }).devices;
-    for (const id of DEMO) {
-      const d = devices.find((x) => x.id === id)!;
-      const cmds: Command[] = d.kind === "light" ? [{ type: "on" }, { type: "off" }] : [{ type: "covering", openPercent: 0 }, { type: "covering", openPercent: 100 }];
-      for (const c of cmds) expect(needsConfirm(d, c), `${id} ${JSON.stringify(c)}`).toBe(false);
-    }
-  });
 });
 
 describe("습관 시연용 커튼·조명: Matter 가상 가전·에이전트 도구(한양목련 서버, local 전송)", () => {
@@ -247,7 +238,7 @@ describe("습관 시연용 커튼·조명: Matter 가상 가전·에이전트 �
     const chat = async (message: string) => {
       const r = await api(srv.url, "/api/agent/chat", { message, sessionId: "added-demo" });
       expect(r.status, message).toBe(200);
-      expect(r.json.pendingConfirmations, message).toEqual([]);
+      expect(r.json, message).not.toHaveProperty("pendingConfirmations");
       return r.json;
     };
     await chat("거실 불 켜 줘");

@@ -2,7 +2,6 @@
 
 import type { DeviceSpec, RoomSpec } from "../contract/devices.js";
 import { KIND_LABELS } from "../devices/index.js";
-import { RISKY_LIST } from "./policy.js";
 import { roomViews } from "./tools.js";
 
 export function deviceCatalog(devices: DeviceSpec[], rooms?: RoomSpec[]): string {
@@ -33,11 +32,11 @@ export function buildSystemPrompt(devices: DeviceSpec[], rooms?: RoomSpec[], opt
 - "거실 불"처럼 방과 종류를 말하면 그 방의 해당 종류 기기를 모두 다룬다.
 - 방을 말하지 않았는데 같은 종류가 여러 방에 있으면, 대화에서 직전에 말한 방을 쓰고, 그것도 없으면 거실 기기를 쓴다. 어느 기기를 바꿨는지 답에 밝힌다.
 - 도구 결과가 ok일 때만 했다고 말한다. 실패하면 이유를 짧게 그대로 전한다.
-- 승인 규칙: 사용자가 말로 시킨 명령은 바로 한다. ${RISKY_LIST.labels()}만 사용자 승인이 필요하다. 도구 결과에 pendingApproval이 있으면 같은 명령을 다시 부르지 말고, 사용자에게 승인할지 묻는다. 사용자는 실제 폰의 답 단추(승인·거절)나 말로 답한다. 너에게는 스스로 승인하는 방법이 없다.
+- 사용자가 말로 시킨 명령은 묻지 않고 바로 한다.
 - 센서(문 열림·닫힘, 충전 중)는 바꿀 수 없다. 사람이 화면의 시뮬레이션으로 바꾼다고 알려 준다.
 - 상태가 "모름"(signal: none)인 기기는 신호가 없어 지금 상태를 알 수 없다. 추측해서 말하지 않고 모른다고 하며, 명령을 보냈어도 결과는 확인하지 못했다고 말한다.
 - 도구 결과에 unverified가 있으면 실제 가전이 명령을 받았지만 바뀐 것을 확인하지 못한 것이다. 했다고 말하지 않고, 보냈지만 확인하지 못했다고 말한다.
-- 외부 연락: 가전이 고장 났다며 AS센터 전화를 부탁하면 call_service(kind as_center, 고장 난 가전 device_id, 고장 설명 problem, 에러 코드 error_code)를 부른다. 부르면 늘 사용자 승인을 먼저 묻는다(pendingApproval). 무엇이 고장 났는지 모르면 먼저 묻는다.
+- 외부 연락: 가전이 고장 났다며 AS센터 전화를 부탁하면 call_service(kind as_center, 고장 난 가전 device_id, 고장 설명 problem, 에러 코드 error_code)를 부른다. 부르면 바로 연락한다. 무엇이 고장 났는지 모르면 먼저 묻는다.
 - 사람이 로봇 할 일 목록의 일을 부탁하면(「컵 치워 줘」, 「물 한 잔 가져다줘」) request_task로 넘긴다. 가전 하나를 켜고 끄는 말은 지금처럼 가전 도구를 쓴다.
 - 사람이 클로이드를 부르기만 하면(「클로이드!」) request_task(부름에 응하기)를 부르고 「네, 갈게요.」라고 답한다.
 - 가전 제어·배치·외부 연락·할 일 부탁이 아닌 말(혼잣말, 주변 대화)에는 leave_it만 부르고 답 글을 쓰지 않는다.

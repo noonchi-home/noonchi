@@ -1,5 +1,5 @@
 // 시연 준비 명령. 서버 밖에서 시연 집 폴더(RUNTIME_DIR)를 만들고, 켜진 서버에 장면 시작 위치를 넣고, 반성을 차례로 부른다.
-//   day1  [--dir runtime/demo/day1] [--fresh]          빈 기록 DB·설정·승인·수업 기록·시작 위치(cup)
+//   day1  [--dir runtime/demo/day1] [--fresh]          빈 기록 DB·설정·수업 기록·시작 위치(cup)
 //   week  [--dir runtime/demo/week] [--end 어제] [--fresh]  day1과 같은 파일(시작 위치 tv) + 합성 7일 관찰만(seedHistory memories none)
 //   start <cup|tv|microwave|kitchen> [--api URL]         서버의 지금 집이 한양목련 180B일 때 그 장면 시작 위치를 넣는다
 //   reflect --chain [--api URL] [--from 1일차] [--to 6일차]  1~6일을 차례로 반성한다(된 날은 건너뛴다)
@@ -12,7 +12,6 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, writ
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import dotenv from "dotenv";
-import { ApprovalStore, approvalsPath } from "../src/agent/approval.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { learnedEdges, type EdgeLine } from "../src/brain/history/habits.js";
 import { HistoryDb, calendarDay, historyTzMinutes } from "../src/brain/history/db.js";
@@ -29,8 +28,6 @@ import { SKIPPED_FOLDER, seedWaterHabit } from "./water-habit.js";
 import { seedHistory } from "./seed-history.js";
 
 export const DEMO_HOME = "mokryeon_180b";
-/** 시연 폴더에 미리 넣는 첫 승인(처음 하는 일 질문을 건너뛴다). */
-export const DEMO_APPROVALS = ["컵 치우기", "컵에 물 채워 주기", "에어컨 켜기"];
 /** 말없이 에어컨을 켜는 화살표인가: 자리에 없음 → TV 보는 중 진입 화살표의 에어컨 켜기(배운 것). 덥다·부채질 화살표(정한 습관)는 아니다. */
 export const silentAircon = (r: EdgeLine) => r.action === "에어컨 켜기" && r.from === "away" && r.to === "watching_tv";
 
@@ -209,9 +206,6 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
       if (existsSync(dbPath)) throw new DemoStop(`기록 DB가 이미 있어요(${dbPath}). --fresh로 새로 시작하세요`);
       writeFileSync(join(dir, "setup.json"), `${JSON.stringify({ version: 1, home: DEMO_HOME, done: true, mode: "test" }, null, 2)}
 `);
-      const at = () => new Date(now()).toISOString();
-      const approvals = new ApprovalStore(approvalsPath(dir, DEMO_HOME), at);
-      for (const name of DEMO_APPROVALS) approvals.answer(`task:${name}`, "approve");
       writeStart(dir, twinDir, cmd === "day1" ? "cup" : "tv");
       const db = HistoryDb.open(dbPath, tz);
       try {

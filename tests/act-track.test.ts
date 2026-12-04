@@ -6,14 +6,10 @@ import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import { withCupRule } from "../src/brain/history/cup-rules.js";
 import { AFTER_NEXT_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { testTracker, type TrackerFixture } from "./helpers/tracker-ports.js";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { walkingMap } from "../src/layout/walk-guide.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ActionChoice } from "../src/act/prompts.js";
 import { DONE_NOTICE_MS, type ExecutionTracker, TRACK_DEFAULTS, type ContentsLook, type Stall } from "../src/act/track/tracker.js";
-import { ApprovalStore, type ApprovalAnswer } from "../src/agent/approval.js";
 import type { AgentStep } from "../src/agent/planTools.js";
 import type { PlanResult } from "../src/agent/index.js";
 import { checkDecision, checkPlan, type CheckResult } from "../src/act/check.js";
@@ -24,7 +20,7 @@ import type { BrainLog, CloserResult, DecisionRecord } from "../src/contract/eve
 import type { HeardAt, PlannedCommand, PlannedCommandMessage } from "../src/contract/phone.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 import { PlanHub } from "../src/act/hub.js";
-import { APPROVAL_TEXT, CHECK_TEXT, DOCK_TEXT, EXEC_TEXT, PEEK_TEXT, STEP_COMMAND, STEP_LABEL, TOP_TEXT, USE_THOUGHT } from "../src/act/labels.js";
+import { CHECK_TEXT, DOCK_TEXT, EXEC_TEXT, PEEK_TEXT, STEP_COMMAND, STEP_LABEL, TOP_TEXT, USE_THOUGHT } from "../src/act/labels.js";
 import { CONTENTS_HOLD, PEEK } from "../src/act/robot/contents.js";
 import { FIND } from "../src/act/robot/find.js";
 import { DOCK, USER_ROOM_MS } from "../src/act/robot/dock.js";
@@ -59,13 +55,13 @@ it("station arrival uses the walk guide, never the last generic eye or the door 
   sample(4.7);sample(4.8);expect(result).toEqual(["arrived"]);
 });
 
-it("관찰 자리는 맞춘 눈으로만 도착하고 승인 질문이 오면 방문 줄을 거둔다",()=>{
+it("관찰 자리는 맞춘 눈으로만 도착하고 폰 대화가 시작되면 방문 줄을 거둔다",()=>{
   const results:string[]=[];
   let pending=false;
   // 폰 눈 방향(World State eye yaw_deg, 평면 x축에서 잰 각): 0이면 +x(냉장고 반대쪽), 180이면 냉장고 앞 쪽
   let yaw=0;
   const watched=world([cup("present")]);
-  const s=setup({approvalsWaiting:()=>pending,w:()=>({...watched,eye:{position:[4,4],height_m:1.15,yaw_deg:yaw,pitch_deg:-10,room:null,room_label:null,at_ms:10_000}}),
+  const s=setup({talking:()=>pending,w:()=>({...watched,eye:{position:[4,4],height_m:1.15,yaw_deg:yaw,pitch_deg:-10,room:null,room_label:null,at_ms:10_000}}),
     stations:{map:()=>({version:1,stations:[{id:"entry",room:"kitchen",name:"입구",position:[4,4],look_at:[2,4],roles:["observe"],surfaces:["fridge1"],rooms:[],observes_zone_ids:[]}],zones:[],surface_fronts:[],kitchen_entry:"entry",meal_watch:null}),rev:()=>7,target:id=>({id,label:"주방 입구",position:[4,0,4],look:{label:"냉장고 앞",position:[2,0.6,4]}}),result:r=>results.push(r.outcome)}});
   const d={op:"grant",id:"visit:1",kind:"visit",target_id:"entry",rev:3,goal_id:null,until_ms:20000} as const;
   s.t.onEye([0,0]); s.t.onDirective(d);
@@ -125,21 +121,13 @@ const PLACES: Record<string, { label: string; position: [number, number, number]
 const TABLE = { id: "table_1", ...PLACES.table_1! };
 const SINK = { id: "sink_1", ...PLACES.sink_1! };
 
-/** 승인 기억(파일). remembered: 미리 넣어 둘 답. */
-function store(remembered: Record<string, ApprovalAnswer> = {}): ApprovalStore {
-  const s = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "track-")), "homes", "h", "approvals.json"), () => "t");
-  for (const [key, a] of Object.entries(remembered)) s.answer(key, a);
-  return s;
-}
-
-/** approvals가 없으면 컵 치우기에 승인을 받아 둔 기억으로 만든다(승인 질문 없이 첫 단계부터). 같은 행동 다시 계획 간격은 0(그 간격은 따로 본다).
+/** 같은 행동 다시 계획 간격은 0(그 간격은 따로 본다).
  *  decide: 판단을 넘기고 에이전트가 계획을 다 만들 때까지 기다린다. */
 function setup(over: Partial<TrackerFixture> & { w?: () => WorldView; check?: () => CheckResult } = {}) {
   const logs: BrainLog[] = [];
   const phone: PlannedCommandMessage[] = [];
   const clock = { t: 10_000, now() { return this.t; } };
   const plans = over.plans ?? new PlanHub(smallFloor(), () => {}, () => "t");
-  const approvals = over.approvals ?? store({ "task:컵 치우기": "approve" });
   const w = over.w ?? (() => world([cup("present")]));
   const planner = testPlanner(llm);
   /** 실행 추적에 넘긴 판단(FSM 판단과 말 부탁·묻기 답으로 만든 판단, onSpeech). */
@@ -148,8 +136,7 @@ function setup(over: Partial<TrackerFixture> & { w?: () => WorldView; check?: ()
     onSpeech: (d) => decided.push(d),
     plans, world: w, check: over.check ?? (() => ({ ok: true })), floor: () => plans.floor(), planGapMs: 0,
     planner: (d, signal) => planner.plan(planContext({ decision: d, world: w(), floor: plans.floor() }), signal),
-    // 승인 질문 길을 보는 시험이 많아 처음 하는 일 묻기를 켜 둔다(기본 끔은 「기본(처음 하는 일 묻기 끔)」 시험이 askFirst: undefined로 본다)
-    toPhone: (m) => phone.push(m), emit: (l) => logs.push(l), clock, locate: (id) => PLACES[id], askFirst: true, ...over, approvals,
+    toPhone: (m) => phone.push(m), emit: (l) => logs.push(l), clock, locate: (id) => PLACES[id], ...over,
   });
   const decide = async (d: DecisionRecord) => {
     decided.push(d);
@@ -175,7 +162,7 @@ function setup(over: Partial<TrackerFixture> & { w?: () => WorldView; check?: ()
     expect(t.onAnswer(planId, m!.step, choice)).toBe(true);
     await t.idle();
   };
-  return { t, decide, decisions, answer, logs, phone, clock, plans, exec, commands, spoken, last, steps, approvals, heard };
+  return { t, decide, decisions, answer, logs, phone, clock, plans, exec, commands, spoken, last, steps, heard };
 }
 
 // 2026-11-28 사용자 「안전규칙 다빼라」: 컵 치우기는 컵 안을 보지 않고 남은 음료를 묻지 않는다(2026-11-20 「늘 확인」을 바꿈)
@@ -691,7 +678,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
   function fillSetup(over: Parameters<typeof setup>[0] = {}) {
     const plans = new PlanHub(fridgeFloor(), () => {}, () => "t");
     llm.scripts[WATER] = () => [planCalls(fillSteps({ fridge: "fridge_1", table: "table_1", cup: "cup_1", drink: "물" }))];
-    return setup({ plans, locate: (id) => ({ ...PLACES, fridge_1: FRIDGE })[id], approvals: store({ [`task:${WATER}`]: "approve" }), ...over });
+    return setup({ plans, locate: (id) => ({ ...PLACES, fridge_1: FRIDGE })[id], ...over });
   }
 
   // 2026-11-19 실제 모델(마시는 중 계속 요청 5번 중 1번): 마시는 중에 물 채우기 화살표를 잘못 일으켰다. 물건 조건(비어 있음)은 행동 쪽 검사가 본다
@@ -1002,10 +989,9 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
       async function peeking(o: { eye?: [number, number]; over?: Parameters<typeof setup>[0] } = {}) {
         let ready = false;
         let talk = false;
-        let approvals = false;
         const guards: [string, boolean][] = [];
         const s = holdSetup({
-          topReady: () => ready, guardObject: (id, on) => guards.push([id, on]), talking: () => talk, approvalsWaiting: () => approvals, ...o.over,
+          topReady: () => ready, guardObject: (id, on) => guards.push([id, on]), talking: () => talk, ...o.over,
         });
         s.set(OPAQUE());
         let eye: [number, number] = o.eye ?? [3, 1];
@@ -1018,7 +1004,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         tick();
         return {
           ...s, guards, tick, run,
-          ready: (v: boolean) => { ready = v; }, talk: (v: boolean) => { talk = v; }, approvals: (v: boolean) => { approvals = v; }, fresh: (v: boolean) => { fresh = v; },
+          ready: (v: boolean) => { ready = v; }, talk: (v: boolean) => { talk = v; }, fresh: (v: boolean) => { fresh = v; },
           eye: (p: [number, number]) => { eye = p; s.t.onEye(p); }, eyeOn: (v: boolean) => { eyeOn = v; },
         };
       }
@@ -1052,7 +1038,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         expect(s.spoken().at(-1)).toBe("냉장고로 이동해 주세요");
         expect(s.guards).toEqual([["cup_1", true], ["cup_1", false]]);
         expect(s.commands().every((c) => c.text.endsWith("주세요"))).toBe(true);
-        expect(PHONE_PROTOCOL).toBe(5);
+        expect(PHONE_PROTOCOL).toBe(6);
       });
 
       it("처음부터 0.5m 안이면 go 없이 위에서 비춰 달라고 한다", async () => {
@@ -1077,7 +1063,7 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-2", state: "failed", text: CHECK_TEXT.unknown_contents });
       });
 
-      it("폰 대화가 시작되면 떠 있는 명령을 거두고(보기 지킴도 풂), 끝나면 새 번호로 다시 보낸다. 승인 대기 중에는 보내지 않는다", async () => {
+      it("폰 대화가 시작되면 떠 있는 명령을 거두고(보기 지킴도 풂), 끝나면 새 번호로 다시 보낸다", async () => {
         const s = await peeking({ eye: [2.3, 1] });
         expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:above:1" });
         s.talk(true);
@@ -1089,9 +1075,6 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
         s.talk(false);
         s.tick();
         expect(s.last()).toMatchObject({ step: "plan:fsm-1:peek:cup_1:3:above:2", speak: true });
-        const w = await peeking({ over: { approvalsWaiting: () => true } });
-        w.run(2000);
-        expect(w.commands().filter(isPeek)).toEqual([]);
       });
 
       it("명령이 30초 안에 끝나지 않으면 거두고 「안을 몰라」로 닫는다(보기 지킴도 풂)", async () => {
@@ -1260,23 +1243,13 @@ describe("실행 추적: 그 자리에서 하는 일(do, 채워 주기)", () => 
 });
 
 describe("실행 추적: 실제 폰 질문은 모두 말로 답할 수 있다(질문을 띄우고 onHeard로 답함)", () => {
-  // 답 묶음마다 말로 맞는지는 tests/voice-answers.test.ts, 승인 대기 token이 명령 답보다 먼저인지는 tests/phone-server.test.ts·src/server/home/phone.ts가 본다
-  it("처음 하는 일 승인 질문: 말 「승인」은 그 질문의 답이고, 다른 명령에 온 「승인」은 늦은 답이다", async () => {
-    const s = setup({ approvals: store() });
-    await s.decide(decision);
-    expect(s.last()).toMatchObject({ text: APPROVAL_TEXT.ask("컵 치우기"), step: "plan:fsm-1:approve" });
-    expect(s.t.machineFacts()).toMatchObject({ asking: true, step: null });
-    const at = heardAtOf(s.phone);
-    expect(s.t.onHeard("승인", { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", pending: [] })).toEqual({ kind: "stale" });
-    expect(s.t.onHeard("응 승인", at)).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "approve" }) });
-    expect(s.spoken().at(-1)).toBe("식탁으로 이동해 주세요");
-  });
+  // 답 묶음마다 말로 맞는지는 tests/voice-answers.test.ts가 본다
 
   it("물어보기 단계: 말 「그대로 둬요」가 그 질문의 답이고 계획을 끝낸다. 다른 명령에 온 답은 늦은 답이다", async () => {
     const s = setup();
     await s.decide(ask("fsm-1", 1));
     const at = heardAtOf(s.phone);
-    expect(s.t.onHeard("그대로 둬요", { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:1", pending: [] })).toEqual({ kind: "stale" });
+    expect(s.t.onHeard("그대로 둬요", { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:1" })).toEqual({ kind: "stale" });
     expect(s.t.onHeard("그대로 둬요", at)).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "keep" }) });
     expect(s.plans.current()).toMatchObject({ status: "done" });
   });
@@ -1303,7 +1276,7 @@ describe("실행 추적: 말 답은 말할 때 떠 있던 명령에만(at)", () 
     const s = setup();
     await s.decide(decision);
     const a = heardAtOf(s.phone);
-    expect(a).toEqual({ kind: "command", id: P, step: `${P}:1`, pending: [] });
+    expect(a).toEqual({ kind: "command", id: P, step: `${P}:1` });
     expect(s.t.onAnswer(P, `${P}:1`, "done")).toBe(true);
     expect(s.last()).toMatchObject({ step: `${P}:2` });
     expect(s.t.onHeard("완료", a)).toEqual({ kind: "stale" });
@@ -1316,7 +1289,7 @@ describe("실행 추적: 말 답은 말할 때 떠 있던 명령에만(at)", () 
     const s = setup();
     await s.decide(decision);
     expect(s.t.onHeard("완료")).toEqual({ kind: "stale" });
-    expect(s.t.onHeard("다 했어", { kind: "none", pending: [] })).toEqual({ kind: "stale" });
+    expect(s.t.onHeard("다 했어", { kind: "none" })).toEqual({ kind: "stale" });
     expect(s.steps()[0]).toBe("active");
     expect(s.t.onHeard("그만해")).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "stop" }) });
     expect(s.plans.current()).toMatchObject({ status: "cancelled" });
@@ -1324,21 +1297,11 @@ describe("실행 추적: 말 답은 말할 때 떠 있던 명령에만(at)", () 
 
   it("지금 명령이 없고 at이 none이면 답 말도 null이다. 명령이 떠 있어도 답이 아닌 말은 null", async () => {
     const s = setup();
-    expect(s.t.onHeard("완료", { kind: "none", pending: [] })).toBeNull();
+    expect(s.t.onHeard("완료", { kind: "none" })).toBeNull();
     await s.decide(decision);
     expect(s.t.onHeard("불 꺼 줘", heardAtOf(s.phone))).toBeNull();
   });
 
-  it("at이 다른 「승인」(지금은 B의 승인 질문이 떠 있음)은 B 승인도 되지 않는다", async () => {
-    const s = setup({ approvals: store() });
-    await s.decide(decision);
-    expect(s.last()).toMatchObject({ step: `${P}:approve` });
-    expect(s.t.onHeard("승인", { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:2", pending: [] })).toEqual({ kind: "stale" });
-    expect(s.approvals.memory()).toEqual({ always: {} });
-    expect(s.last()).toMatchObject({ step: `${P}:approve` });
-    expect(s.t.onHeard("승인", heardAtOf(s.phone))).toEqual({ kind: "answer", choice: expect.objectContaining({ id: "approve" }) });
-    expect(s.last()).toMatchObject({ step: `${P}:1` });
-  });
 });
 
 describe("실행 추적: 판본이 맞는 폰이 없을 때(phoneReady)", () => {
@@ -1558,7 +1521,7 @@ describe("실행 추적: 멈춘 집기·놓기 단계(관찰 모드 A)와 사람
       ["조건 없는 집기", (st) => ({ ...st, until: null })],
       ["알림", (st) => ({ ...st, kind: "say", command: null, text: "컵을 치우는 중이에요" })],
       ["기다리기", (st) => ({ ...st, kind: "wait", command: null })],
-      ["기기", (st) => ({ ...st, kind: "device", command: null, device: { tool: "turn_on", deviceId: "ac_living", args: {} } }), { devices: { run: never, confirm: never, cancel: () => {} } }],
+      ["기기", (st) => ({ ...st, kind: "device", command: null, device: { tool: "turn_on", deviceId: "ac_living", args: {} } }), { devices: { run: never } }],
     ];
     for (const [name, change, over] of kinds) {
       const s = variant(change, over);
@@ -1798,20 +1761,6 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 판단)", () => {
     expect(a.phone).toEqual([]);
   });
 
-  it("승인 답을 기다리는 사이 가까이 보기가 컵 안을 바꾸면 「승인」 뒤에도 첫 명령을 보내지 않고 「가까이 본 뒤 다시 판단」으로 닫는다", async () => {
-    let w = withFacts(contents("empty"));
-    const a = setup({ w: () => w, approvals: store() });
-    await a.decide(seen({ contents: "empty" }));
-    expect(a.last()).toMatchObject({ step: "plan:fsm-1:approve" });
-    w = withFacts(contents("has_contents", 9_500), { contents: 1 });
-    expect(a.t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", "approve")).toBe(true);
-    expect(a.commands().map((c) => c.step)).toEqual(["plan:fsm-1:approve"]);
-    expect(a.last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
-    expect(a.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: EXEC_TEXT.closerNewer });
-    expect(a.plans.current()).toMatchObject({ id: "plan:fsm-1", status: "cancelled" });
-    expect(a.t.current()).toMatchObject({ state: "failed" });
-  });
-
   it("실행 전 검사를 다시 보는 사이 가까이 보기가 컵 안을 바꾸면 검사가 통과해도 시작하지 않는다", async () => {
     let w = withFacts(contents("empty"));
     let ready = false;
@@ -1887,107 +1836,17 @@ describe("실행 추적: 판단 뒤 가까이 본 사실(B와 판단)", () => {
   });
 });
 
-describe("실행 추적: 승인(처음 하는 판단 계획)", () => {
-  const APPROVE = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
-
-  // 2026-11-18 사용자 결정: 처음 하는 일이라는 까닭만으로는 묻지 않고 바로 한다(알아서 판단하는 것을 보여 준다). 묻는 길은 askFirst로 켤 때만 아래 시험이 본다
-  it("기본(처음 하는 일 묻기 끔): 처음 컵 치우기도 묻지 않고 첫 명령 「식탁으로 이동해 주세요」부터 보내고, 승인 기억을 남기지 않는다", async () => {
-    const { decide, spoken, phone, plans, approvals } = setup({ approvals: store(), askFirst: undefined });
+describe("실행 추적: 처음 하는 판단 계획도 묻지 않는다", () => {
+  it("처음 컵 치우기도 묻지 않고 첫 명령 「식탁으로 이동해 주세요」부터 보낸다", async () => {
+    const { decide, spoken, phone, plans } = setup();
     await decide(decision);
     expect(spoken()).toEqual(["식탁으로 이동해 주세요"]);
     expect(phone.some((m) => m.type === "command" && m.step.endsWith(":approve"))).toBe(false);
     expect(plans.current()).toMatchObject({ status: "running" });
-    expect(approvals.memory()).toEqual({ always: {} });
   });
 
-  it("처음 컵 치우기는 실제 폰에 「컵 치우기를 할까요?」와 승인·거절 두 단추를 띄우고, 「승인」이면 기억하고 첫 명령을 보낸다", async () => {
-    const { t, heard, decide, phone, plans, approvals, spoken, exec } = setup({ approvals: store() });
-    await decide(decision);
-    expect(phone).toEqual([{ type: "command", id: "plan:fsm-1", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", vision: null, choices: APPROVE, target: null, speak: true, grade: "question" }]);
-    expect(APPROVAL_TEXT.ask("컵 치우기")).toBe("컵 치우기를 할까요?");
-    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "planned", steps: [{ status: "pending" }, { status: "pending" }, { status: "pending" }, { status: "pending" }] });
-    expect(t.current()).toMatchObject({ state: "planned" });
-    expect(t.openCommand()).toMatchObject({ planId: "plan:fsm-1", stepId: "plan:fsm-1:approve", kind: "ask", text: "컵 치우기를 할까요?" });
-    // 「완료」와 예전 답은 승인 답이 아니다
-    for (const old of ["done", "once", "always", "never"]) expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", old), old).toBe(false);
-    expect(heard("완료")).toBeNull();
-    expect(t.onAnswer("plan:fsm-1", "plan:fsm-1:approve", "approve")).toBe(true);
-    expect(approvals.memory()).toEqual({ always: { "task:컵 치우기": "t" } });
-    expect(spoken()).toEqual(["컵 치우기를 할까요?", "식탁으로 이동해 주세요"]);
-    expect(phone.at(-1)).toMatchObject({ step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요", choices: [{ id: "done", label: "완료" }] });
-    expect(plans.current()).toMatchObject({ status: "running" });
-    expect(exec().map((l) => l.state)).toEqual(["decided", "planned", "running"]);
-  });
-
-  it("말 「승인」이면 기억하고 첫 명령으로 간다. 다음 컵 치우기는 묻지 않는다", async () => {
-    const { t, heard, decide, approvals, spoken } = setup({ approvals: store() });
-    await decide(decision);
-    expect(heard("승인할게요")).toMatchObject({ id: "approve", reply: "" });
-    expect(approvals.memory()).toEqual({ always: { "task:컵 치우기": "t" } });
-    expect(spoken()).toEqual(["컵 치우기를 할까요?", "식탁으로 이동해 주세요"]);
-    for (let s = 1; s <= 4; s++) t.onAnswer("plan:fsm-1", `plan:fsm-1:${s}`, "done");
-    await decide({ ...decision, id: "fsm-2", seq: 2 });
-    expect(spoken().at(-1)).toBe("식탁으로 이동해 주세요");
-    expect(spoken().filter((s) => s === "컵 치우기를 할까요?")).toHaveLength(1);
-  });
-
-  it("기억에 승인이 있으면 묻지 않고 첫 명령이 바로 「식탁으로 이동해 주세요」", async () => {
-    const { decide, spoken, phone } = setup({ approvals: store({ "task:컵 치우기": "approve" }) });
-    await decide(decision);
-    expect(spoken()).toEqual(["식탁으로 이동해 주세요"]);
-    expect(phone.some((m) => m.type === "command" && m.step.endsWith(":approve"))).toBe(false);
-  });
-
-  it("「거절」이면 기억하지 않고 계획을 취소한다. 실행 기록은 「사용자가 거절한 일」, 다음 판단은 또 묻는다", async () => {
-    const { t, heard, decide, plans, approvals, exec, last, spoken } = setup({ approvals: store() });
-    await decide(decision);
-    expect(heard("거절")).toMatchObject({ id: "reject" });
-    expect(approvals.memory()).toEqual({ always: {} });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
-    expect(plans.current()).toMatchObject({ id: "plan:fsm-1", status: "cancelled" });
-    expect(exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-1", state: "failed", text: APPROVAL_TEXT.refused });
-    expect(APPROVAL_TEXT.refused).toBe("사용자가 거절한 일");
-    await decide({ ...decision, id: "fsm-2", seq: 2 });
-    expect(last()).toMatchObject({ type: "command", id: "plan:fsm-2", step: "plan:fsm-2:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
-    expect(spoken()).toEqual(["컵 치우기를 할까요?", "컵 치우기를 할까요?"]);
-    expect(t.onAnswer("plan:fsm-2", "plan:fsm-2:approve", "reject")).toBe(true);
-    expect(approvals.memory()).toEqual({ always: {} });
-  });
-
-  it("예전 파일의 「하지 마」 기억은 버린다: 그 계획도 판단이 오면 다시 묻는다", async () => {
-    const path = join(mkdtempSync(join(tmpdir(), "track-")), "approvals.json");
-    writeFileSync(path, JSON.stringify({ always: {}, never: { "task:컵 치우기": "t0" } }));
-    const { decide, last } = setup({ approvals: new ApprovalStore(path, () => "t") });
-    await decide(decision);
-    expect(last()).toMatchObject({ type: "command", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
-  });
-
-  it("승인 질문 중 들은 주변 말에 승인·거절 말이 들어 있어도 답으로 받지 않는다. 말 전체가 답일 때만 받는다", async () => {
-    const { t, heard, decide, approvals, spoken } = setup({ approvals: store() });
-    await decide(decision);
-    for (const said of ["승인 받았다고 했잖아", "그거 좋아 보여", "아니 그게 아니라", "그거 하지 마라고 했잖아", "거절당했어", "응", "네", "앞으로도 해 줘", "이번만"]) {
-      expect(heard(said), said).toBeNull();
-    }
-    expect(approvals.memory()).toEqual({ always: {} });
-    expect(spoken()).toEqual(["컵 치우기를 할까요?"]);
-    expect(t.openCommand()).toMatchObject({ stepId: "plan:fsm-1:approve" });
-    expect(heard("응 좋아")).toMatchObject({ id: "approve" });
-  });
-
-  it("승인 답을 2분 안에 받지 못하면 실패(답을 받지 못함)로 닫는다. 그 사이 30초마다 다시 읽는다", async () => {
-    const { t, decide, clock, spoken, exec, last } = setup({ approvals: store() });
-    await decide(decision);
-    clock.t += 30_000;
-    t.tick();
-    expect(spoken()).toEqual(["컵 치우기를 할까요?", "컵 치우기를 할까요?"]);
-    clock.t += 90_001;
-    t.tick();
-    expect(exec().at(-1)).toMatchObject({ state: "failed", text: EXEC_TEXT.noAnswer });
-    expect(last()).toEqual({ type: "command_clear", id: "plan:fsm-1" });
-  });
-
-  it("기억이 비어 있어도 질문 계획(사용자에게 물어보기)은 승인을 묻지 않고 첫 명령이 바로 그 질문이다", async () => {
-    const { decide, spoken, phone } = setup({ approvals: store() });
+  it("질문 계획(사용자에게 물어보기)은 첫 명령이 바로 그 질문이다", async () => {
+    const { decide, spoken, phone } = setup();
     await decide(ask("fsm-1", 1));
     expect(spoken()).toEqual(["컵을 치울까요?"]);
     expect(phone[0]).toMatchObject({ step: "plan:fsm-1:1", choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }] });
@@ -2667,7 +2526,7 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     expect(s.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-4", text: EXEC_TEXT.findingSame("컵") });
   });
 
-  // Codex(c5d3e6a): 다른 계획이 진행 중이거나 승인 질문 중이어도 계획 전 찾기를 시작해 그 계획의 폰 줄을 찾기 명령이 덮었다
+  // Codex(c5d3e6a): 다른 계획이 진행 중이어도 계획 전 찾기를 시작해 그 계획의 폰 줄을 찾기 명령이 덮었다
   it("다른 계획이 열려 있으면(질문 중 포함) 계획 전 찾기를 시작하지 않고 지금처럼 닫는다: 그 계획의 폰 줄을 덮지 않는다", async () => {
     const s = findSetup();
     await s.decide(ask("fsm-1", 1));
@@ -2776,8 +2635,8 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     expect(s.commands().at(-1)).toMatchObject({ id: "plan:fsm-2" });
   });
 
-  // Codex(3672313): 계획 전 찾기에서 찾은 뒤 만든 계획은 findHeld가 없어, 폰 대화·승인 대기가 남아도 첫 명령을 바로 보냈다
-  it("계획 전 찾기에서 찾은 뒤 만든 계획도 폰 대화·승인 대기가 있으면 첫 명령을 미루고, 풀리면 보낸다", async () => {
+  // Codex(3672313): 계획 전 찾기에서 찾은 뒤 만든 계획은 findHeld가 없어, 폰 대화가 남아도 첫 명령을 바로 보냈다
+  it("계획 전 찾기에서 찾은 뒤 만든 계획도 폰 대화가 있으면 첫 명령을 미루고, 풀리면 보낸다", async () => {
     let talking = false;
     const s = findSetup({ over: { talking: () => talking } });
     await s.decide(decision);
@@ -3050,8 +2909,8 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     expect(said.at(-1)).toEqual(["컵을 못 찾았어요", "fsm-1"]);
   });
 
-  // Codex(c5d3e6a): 실행 전 찾기 중 폰 대화·승인 대기가 생기고 컵이 다시 보이면 내용물 보류와 달리 첫 명령을 바로 보냈다
-  it("찾기에서 풀린 계획도 폰 대화·승인 대기가 있으면 첫 명령을 미루고, 풀리면 보내며, 30초 넘게 막히면 닫는다", async () => {
+  // Codex(c5d3e6a): 실행 전 찾기 중 폰 대화가 생기고 컵이 다시 보이면 내용물 보류와 달리 첫 명령을 바로 보냈다
+  it("찾기에서 풀린 계획도 폰 대화가 있으면 첫 명령을 미루고, 풀리면 보내며, 30초 넘게 막히면 닫는다", async () => {
     let talking = false;
     const s = runSetup({ objects: [seenAt(5_000)], over: { talking: () => talking } });
     await blocked(s);
@@ -3272,7 +3131,7 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
   });
 
   // Codex(65d1360 use.ts:64, start.ts:218): 쓰는 중 기다림이 풀리면 폰 대화 중에도 첫 명령이 나갔다
-  it("쓰는 중이라 미룬 계획은 풀려도 폰 대화·승인 대기 중이면 첫 명령을 더 미룬다", async () => {
+  it("쓰는 중이라 미룬 계획은 풀려도 폰 대화 중이면 첫 명령을 더 미룬다", async () => {
     let talking = false;
     const s = useSetup({ objects: () => [cup("present", "on_table", 9_000)], over: { talking: () => talking } });
     s.who({ holding: ["cup_1"] });
@@ -3641,7 +3500,7 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
         expect(s.t.onAnswer("dock:1", "dock:1:9", "done")).toBe(false);
         expect(s.t.onAnswer("dock:1", "dock:1:1", "done")).toBe(true);
       } else {
-        expect(s.t.onHeard("다 했어", { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:4", pending: [] })).toEqual({ kind: "stale" });
+        expect(s.t.onHeard("다 했어", { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:4" })).toEqual({ kind: "stale" });
         expect(s.heard("다 했어")).toMatchObject({ id: "done" });
       }
       expect(s.last()).toEqual({ type: "command_clear", id: "dock:1" });
@@ -3724,7 +3583,7 @@ describe("말 부탁 → 계획 모드(request_task, 묻기 답)", () => {
     expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-10", text: EXEC_TEXT.late });
     await t.decide(judged("fsm-11", 11, 10_000, "컵 치우기"));                   // 뒤에 보낸 요청: 같은 행동이면 진행 중 기록
     expect(t.exec().at(-1)).toMatchObject({ plan_id: "plan:fsm-11", text: EXEC_TEXT.same });
-    // 말 부탁 판단은 들은 말이 든 판단 기록 꼴이다(계획 전 검사·계획 모드·승인·실행이 FSM 판단과 같다)
+    // 말 부탁 판단은 들은 말이 든 판단 기록 꼴이다(계획 전 검사·계획 모드·실행이 FSM 판단과 같다)
     expect(t.decisions().find((d) => d.source === "speech")).toMatchObject({ id: expect.stringMatching(/^say-/), seq: 0, afterSeq: 10, action: "컵 치우기", textSent: "사람이 말함: 「컵 치워 줘」", status: "valid" });
   });
 

@@ -1,12 +1,11 @@
 // 계획 모드 입력: 고정 시스템 프롬프트(바뀌는 값 없음, 프롬프트 캐시가 깨지지 않게)와 계획마다 쓰는 사용자 말 한 개.
-// 사용자 말에는 FSM 판단이 고른 행동·판단, World State(실행 추적이 이미 치운 물건 표시 포함), 평면도, 가전, 손(폰) 자리, 승인 규칙, 조건 낱말 키를 글로 넣는다.
+// 사용자 말에는 FSM 판단이 고른 행동·판단, World State(실행 추적이 이미 치운 물건 표시 포함), 평면도, 가전, 손(폰) 자리, 조건 낱말 키를 글로 넣는다.
 import type { Placed } from "../act/tasks.js";
 import type { WorldView } from "../contract/world.js";
 import { CONDITION_KINDS } from "../world/index.js";
 import { CLASSES, DEVICE_STATES, STATES, type ClassKey, type Facet, type Target } from "../world/vocab.js";
 import { PLAN_LIMITS, usesRemote, type PlanContext } from "./planTools.js";
 import { saidIn } from "../world/labels.js";
-import { RISKY_LIST } from "./policy.js";
 import { KIND_LABELS } from "../devices/index.js";
 
 export const PLANNER_PROMPT = `너는 이 집 스마트홈 에이전트의 계획 모드다. FSM 판단이 고른 할 일 하나를 지금 집 상태에서 실제로 할 수 있는 단계 계획으로 바꾼다.
@@ -25,7 +24,7 @@ export const PLANNER_PROMPT = `너는 이 집 스마트홈 에이전트의 계�
   - 안에 넣기(싱크대 안): 면 위만으로는 넘기지 않는다(싱크볼 옆 조리대도 같은 면이다). 평면도 줄에 싱크볼이 있으면 놓을 자리는 그 면의 싱크볼 안(part basin)이다. 예: {"all": [{"any": [{"object": id, "follow": true, "facts": {"place": "in_sink"}}, {"all": [{"object": id, "follow": true, "surface": target, "part": "basin"}, {"not": {"object": id, "follow": true, "facts": {"place": "in_hand"}}}]}]}, {"not": {"person_holding": id}}]}. 싱크볼이 없으면 트윈 자리 조건 없이 자리 사실과 not person_holding을 all로 묶는다.
 - do: 그 자리에서 사람이 하는 일(따르기·물 받기·넣기·젓기). target은 그 일을 받는 World State 물건 id(없으면 평면도 id). 비전으로 볼 수 있으면 until을 쓴다(컵에 따르기: {"object": id, "follow": true, "facts": {"contents": "has_contents"}}). 못 보면 until 없이 두면 사람이 「완료」로 넘긴다.
 - 안 보이는 물건 집기(냉장고 안 병): pick target은 그 자리(평면도 id), until은 그 종류 물건이 손에 있음({"object": 종류, "facts": {"place": "in_hand"}}). {"person_holding": 종류}는 든 것을 모를 때도 참이라 다른 물건을 들어도 넘어가니 쓰지 않는다. World State에 없는 물건(아직 안 보인 컵 등)을 다루는 다른 단계(따르기·들기·놓기)도 같다: target은 그 물건이 있거나 놓일 자리(평면도 id), pick·place에는 item(물건 이름)을 꼭 쓰고, until에는 종류 이름을 follow 없이 쓴다.
-- device: 가전 조작. tool은 기기를 바꾸는 도구 이름(turn_on·turn_off·set_level·set_climate·set_covering·lock·unlock·start·stop·set_valve), target은 가전 id, args는 그 도구의 나머지 인자(device_id 없이). 실행할 때 승인 규칙을 거친다. until은 그 가전 상태(예: {"device": id, "state": "on"}).
+- device: 가전 조작. tool은 기기를 바꾸는 도구 이름(turn_on·turn_off·set_level·set_climate·set_covering·lock·unlock·start·stop·set_valve), target은 가전 id, args는 그 도구의 나머지 인자(device_id 없이). 그 단계가 되면 바로 실행한다. until은 그 가전 상태(예: {"device": id, "state": "on"}).
 - wait: 행동 중에 기다리기(예: 세탁이 멈추기). notice는 기다리는 까닭 열쇠(물 끓기·익기·다 되기·세탁)이고 화면 이름이 된다. until은 World State 조건(예: {"device": 세탁기 id, "state": "stopped"}, 이미 멈췄으면 바로 넘어간다) 또는 {"elapsed_s": 초}. 폰에는 아무것도 보내지 않는다. 행동을 시작하기 전 기다림은 FSM 판단이 맡으니 넣지 않는다.
 - ask: 사람에게 묻기. question은 「?」로 끝나는 짧은 질문이다(「주세요」 없이). choices는 답 묶음 이름(clear_keep 치워 주세요·그대로 둬요, yes_no 네·아니요, help 물 한 잔·괜찮아요)이다. 답으로 갈라지지 않게 마지막 단계에만 둔다.
 - say: 폰으로 알릴 한 줄. notice를 열쇠(물 끓기·익기·다 되기·세탁·끝)에서 고르면 서버가 글을 만든다. 끝은 item(물건 이름)을 넣으면 「그 물건이 다 됐어요」가 된다.
@@ -144,7 +143,6 @@ export function planInput(ctx: PlanContext): string {
     ...devices.map((x) => `- ${x.id} ${x.label} [${x.kind} ${KIND_LABELS[x.kind]}] · 방 ${x.room} · 지금 ${state.get(x.id) ?? "모름"}${x.remote ? ` · 리모컨 단추 ${x.remote.buttons.join(", ")}` : ""}`),
     ...(remote ? ["- press_remote는 args {\"button\": 단추 이름}이고 target은 그 리모컨이 달린 가전 id, 단추 이름은 위 「리모컨 단추」 글자 그대로다. until 없이 둔다."] : []),
     `[손] 폰 자리 ${xz(floor.robot.position)} · 방 ${roomName(floor.robot.room)}`,
-    `[승인] 처음 하는 할 일은 첫 단계 전에 폰으로 묻는다. 위험 목록(${RISKY_LIST.keys()})은 그 단계에서 늘 묻는다. 너는 승인하지 못한다.`,
     "[조건 낱말]",
     `- 조건 종류: ${CONDITION_KINDS.join(", ")}`,
     `- 물건 종류: ${objectClasses.join(" ")}`,

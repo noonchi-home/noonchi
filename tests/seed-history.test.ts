@@ -54,7 +54,7 @@ describe("합성 기록 넣기", () => {
     expect(texts("world")).toContain("컵 cup_1 비어 있음");
     expect(texts("world").some((t) => t.startsWith("VLM: "))).toBe(true);
     expect(texts("device")).toEqual(expect.arrayContaining(["거실·복도 에어컨 켜짐", "거실·복도 에어컨 꺼짐", "침실 1 에어컨 켜짐"]));
-    // 1·2일째 떠날 때 묻고 「치워 주세요」 답(승인은 묻지 않는다: 지금 서버처럼 처음 하는 일 묻기 끔)
+    // 1·2일째 떠날 때 묻고 「치워 주세요」 답
     const feedback = db.list({ kinds: ["feedback"], limit: 1000 });
     expect(feedback.map((f) => f.text)).toEqual(expect.arrayContaining(["치워 주세요 · 질문: 컵을 치울까요?", "완료 · 부탁: 싱크대로 이동해 주세요"]));
     expect(feedback.filter((f) => f.text.endsWith("컵을 치울까요?")).map((f) => [f.day, (f.data as { choice: string }).choice])).toEqual([[DAYS[0], "clear"], [DAYS[1], "clear"]]);

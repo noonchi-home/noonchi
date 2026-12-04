@@ -282,7 +282,7 @@ describe("옮김 검사: 빠져나가는 꼴", () => {
     expect(first).toEqual(["src/phone/server.ts: import가 아닌 문장이 달라요(1번째)\n  앞: (없음)\n  뒤: align(2);"]);
     const allow = { ...MOVE, allow: { [first[0]!.split("\n")[0]!]: "시연용 호출" } };
     expect(run(before, after("export const ok = (x: boolean) => x;\n"), allow).failures).toEqual([]);
-    // 뒤 문장(승인 판단)을 바꾸면 앞 불일치를 allow로 넘겨도 실패한다
+    // 뒤 문장(판단)을 바꾸면 앞 불일치를 allow로 넘겨도 실패한다
     expect(run(before, after("export const ok = (x: boolean) => !x;\n"), allow).failures).toEqual([
       "src/phone/server.ts: import가 아닌 문장이 달라요(3번째)\n  앞: export const ok = (x: boolean) => x;\n  뒤: export const ok = (x: boolean) => !x;",
     ]);

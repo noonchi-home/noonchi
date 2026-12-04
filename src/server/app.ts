@@ -1,5 +1,5 @@
 // HTTP + WebSocket 서버(docs/plan.md "서버"). DeviceHub 하나를 받아 REST·WS·웹 화면을 제공한다.
-// 정책(승인)은 Policy, 자연어는 Agent가 맡는다. 외부 라이브러리는 ws만 쓴다. API 경로는 도메인별 파일(routes/*)이 등록한다.
+// 가전 명령은 Policy, 자연어는 Agent가 맡는다. 외부 라이브러리는 ws만 쓴다. API 경로는 도메인별 파일(routes/*)이 등록한다.
 
 import type { PendingGoal } from "../contract/goal.js";
 import type { HabitFsm } from "../contract/habit.js";

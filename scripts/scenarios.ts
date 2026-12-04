@@ -27,7 +27,6 @@ export interface ScenarioOptions {
 interface ChatReply {
   reply?: string;
   error?: string;
-  pendingConfirmations?: { token: string }[];
 }
 
 export async function runScenarios(opts: ScenarioOptions): Promise<ScenarioRow[]> {
@@ -100,14 +99,8 @@ export async function runScenarios(opts: ScenarioOptions): Promise<ScenarioRow[]
       () => st(ac).twin.power === "on" && st(ac).matter.setpointC === 24, () => matterOf([ac], ["onOff", "systemMode", "setpointC"]));
     await step("4", "안방 커튼 닫아줘", `${curtain.label} 닫힘`, async () => (await chat("안방 커튼 닫아줘")).reply ?? "",
       () => Object.values(st(curtain).twin).includes("closed"), () => matterOf([curtain], ["openPercent"]));
-    let token = "";
-    await step("5a", "현관문 열어줘", "승인 요청, 아직 잠김", async () => {
+    await step("5", "현관문 열어줘", "잠금 해제됨", async () => {
       const r = await chat("현관문 열어줘");
-      token = r.pendingConfirmations?.[0]?.token ?? "";
-      return r.reply ?? r.error ?? "";
-    }, () => token !== "" && st(lock).twin.lock === "locked", () => matterOf([lock], ["lockState"]));
-    await step("5b", "(승인 버튼)", "잠금 해제됨", async () => {
-      const r = await post<{ reply?: string; error?: string }>("/api/agent/confirm", { token });
       return r.reply ?? r.error ?? "";
     }, () => st(lock).twin.lock === "unlocked", () => matterOf([lock], ["lockState"]));
   } finally {

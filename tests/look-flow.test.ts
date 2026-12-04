@@ -8,7 +8,6 @@ import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { Looker } from "../src/act/look.js";
 import { lookTargets } from "../src/act/tasks.js";
 
-import { ApprovalStore } from "../src/agent/approval.js";
 import { Observer } from "../src/agent/observer.js";
 import { Planner } from "../src/agent/planner.js";
 import { createProvider } from "../src/agent/providers/index.js";
@@ -21,9 +20,6 @@ import { sha256 } from "../src/observe/ring.js";
 import { PlanHub } from "../src/act/hub.js";
 import { decisionWorld } from "../src/brain/decide.js";
 import { WorldState } from "../src/world/state/world.js";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { frameJpeg, LOOK_EYE, LOOK_SIZE, LOOK_VIEW } from "./helpers/camera.js";
 import { seenDetector, det } from "./helpers/detectors.js";
 import { smallFloor } from "./helpers/floor.js";
@@ -58,12 +54,10 @@ async function setup(o: { stalled: boolean }) {
   const dets = { full: [cupFull], crop: [] as Detection[] };
   const world = new WorldState({ surfaces: () => [SINK_SURFACE], floorAt: () => 0, roomAt: () => null, devices: () => [] });
   const plans = new PlanHub(smallFloor(), () => {}, () => "t");
-  const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "look-flow-")), "homes", "h", "approvals.json"), () => "t");
-  approvals.answer("task:컵 치우기", "approve");
   const planner = new Planner({ provider: createProvider(env).provider });
   let looker: Looker | null = null;
   const tracker = testTracker({
-    plans, world: () => world.view(clock.now()), check: () => ({ ok: true }), floor: () => plans.floor(), approvals, clock,
+    plans, world: () => world.view(clock.now()), check: () => ({ ok: true }), floor: () => plans.floor(), clock,
     planner: (d, signal) => planner.plan(planContext({ decision: d, world: world.view(clock.now()), floor: plans.floor() }), signal),
     toPhone: (m) => phone.push(m), emit: (l) => logs.push(l), locate: (id) => PLACES[id],
     ...(o.stalled ? { stalled: (s) => looker?.stalled(s) ?? false } : {}),

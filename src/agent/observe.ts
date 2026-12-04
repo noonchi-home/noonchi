@@ -13,8 +13,6 @@ const at = (d: Named & { position?: [number, number] }) =>
   `${d.label} → ${d.roomLabel ?? ""}${d.position ? ` (${d.position[0].toFixed(2)}, ${d.position[1].toFixed(2)})` : ""}`;
 
 export function observe(tool: string, r: ToolResult): string {
-  const approval = r.needsConfirmation?.reason ?? r.pendingApproval?.reason;
-  if (approval) return `승인 대기 · ${approval}`;
   if (!r.ok) return `실패 · ${r.error ?? "알 수 없는 오류"}`;
   const data = r.data as Record<string, unknown> | Named[] | undefined;
   switch (tool) {

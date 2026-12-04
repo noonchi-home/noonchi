@@ -47,13 +47,14 @@ describe("MCP stdio 서버(SDK 클라이언트로 실제 실행)", () => {
     return { ...r, text, json: JSON.parse(text) as Record<string, any> };
   };
 
-  it("도구 목록: 계획서 도구 + confirm_action", async () => {
+  it("도구 목록: 계획서 도구", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const n of ["list_rooms", "list_devices", "find_devices", "get_state", "turn_on", "turn_off", "set_level", "set_climate", "set_covering", "lock", "unlock", "start", "stop", "set_valve", "confirm_action"]) {
+    for (const n of ["list_rooms", "list_devices", "find_devices", "get_state", "turn_on", "turn_off", "set_level", "set_climate", "set_covering", "lock", "unlock", "start", "stop", "set_valve"]) {
       expect(names).toContain(n);
     }
     expect(names).not.toContain("leave_it");
+    expect(names).not.toContain("confirm_action");
     const turnOn = tools.find((t) => t.name === "turn_on")!;
     expect(turnOn.description).toMatch(/[가-힣]/);
     expect(turnOn.inputSchema.properties).toHaveProperty("device_id");
@@ -71,12 +72,10 @@ describe("MCP stdio 서버(SDK 클라이언트로 실제 실행)", () => {
     expect(st.json.data.state.power).toBe("on");
   }, 30_000);
 
-  it("unlock은 승인 토큰을 돌려주고, confirm_action으로 확정한다", async () => {
+  it("unlock은 묻지 않고 바로 연다", async () => {
     const r = await call("unlock", { device_id: "door_main" });
-    expect(r.json.needsConfirmation.token).toBeTruthy();
-    expect(twin(home.hub, "door_main").lock).toBe("locked");
-    const c = await call("confirm_action", { token: r.json.needsConfirmation.token });
-    expect(c.json.ok).toBe(true);
+    expect(r.json.ok).toBe(true);
+    expect(r.json).not.toHaveProperty("needsConfirmation");
     expect(twin(home.hub, "door_main").lock).toBe("unlocked");
   }, 30_000);
 

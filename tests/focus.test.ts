@@ -36,14 +36,14 @@ const act = (tool: string, deviceId: string | undefined, ok = true, extra: Parti
   ({ tool, args: {}, ok, deviceId, at: "2026-10-24T12:00:00.000Z", ...extra });
 
 describe("focusFromActions", () => {
-  it("성공했거나 승인을 기다리는 대상만, 순서대로 한 번씩", () => {
+  it("성공한 대상만, 순서대로 한 번씩", () => {
     const where: Record<string, [number, number, number]> = { tv_1: [1, 0.9, 3.7], door_main: [3, 1, 5] };
     const locate = (id: string) => (where[id] ? { id, label: id, position: where[id]! } : undefined);
     const targets = focusFromActions([
       act("find_devices", undefined),
       act("turn_on", "tv_1"),
       act("turn_on", "tv_1"),
-      act("unlock", "door_main", false, { needsConfirmation: true }),
+      act("unlock", "door_main"),
       act("turn_on", "lamp_1", false),
       act("remove_object", "gone_1"),
     ], locate);

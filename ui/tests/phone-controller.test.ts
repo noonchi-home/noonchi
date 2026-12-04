@@ -1,5 +1,5 @@
 // 실제 폰 제어(controller.ts)를 가짜 소켓·가짜 음성 인식·가짜 XR로 돌린다.
-// 늘 듣기(AR 중 이어서 듣고, 끝나면 다시 켜고, 명령을 소리로 읽는 동안 멈춤), 명령·질문·승인, 연결·마이크 문제, 시작 위치 맞추기·물건 자리 맞추기,
+// 늘 듣기(AR 중 이어서 듣고, 끝나면 다시 켜고, 명령을 소리로 읽는 동안 멈춤), 명령·질문, 연결·마이크 문제, 시작 위치 맞추기·물건 자리 맞추기,
 // 명령 대상 고리(명령이 떠 있을 때 첫 대상 하나)와 조준점(찍기·맞추기 때만)을 본다.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPhoneController, type ControllerDeps, type ControllerDraw } from "../src/phone/controller";
@@ -248,7 +248,7 @@ describe("늘 듣기", () => {
     expect(c.view().listening).toBe("on");
     expect(rec().continuous).toBe(true);
     rec().hear("다 했어");
-    expect(sent()).toContainEqual({ type: "say", text: "다 했어", at: { kind: "none", pending: [] } });
+    expect(sent()).toContainEqual({ type: "say", text: "다 했어", at: { kind: "none" } });
     rec().stop();
     vi.advanceTimersByTime(300);
     expect(Rec.all).toHaveLength(2);
@@ -307,7 +307,7 @@ describe("늘 듣기", () => {
   });
 });
 
-describe("말의 at: 말할 때 떠 있던 명령과 승인 대기", () => {
+describe("말의 at: 말할 때 떠 있던 명령", () => {
   it("새 폰은 열리자마자 판본 hello를 보낸다", () => {
     const { ws } = make();
     expect(ws.sent[0]).toEqual({ type: "hello", protocol: PHONE_PROTOCOL });
@@ -321,12 +321,12 @@ describe("말의 at: 말할 때 떠 있던 명령과 승인 대기", () => {
     rec().speechStart();
     ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요", speak: false }));
     rec().hear("완료");
-    expect(sent().filter((m) => m.type === "say")).toEqual([{ type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } }]);
+    expect(sent().filter((m) => m.type === "say")).toEqual([{ type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" } }]);
     rec().hear("다 했어");
-    expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:3", pending: [] } });
+    expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:3" } });
     ws.push({ type: "command_clear" });
     rec().hear("불 꺼 줘");
-    expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "불 꺼 줘", at: { kind: "none", pending: [] } });
+    expect(sent().filter((m) => m.type === "say").at(-1)).toEqual({ type: "say", text: "불 꺼 줘", at: { kind: "none" } });
   });
 
   it("들은 말을 화면 답 줄에 띄우지 않는다(늘 듣는 폰이 잡은 TV 소리가 「생각 중」으로 뜨지 않게)", async () => {
@@ -338,17 +338,6 @@ describe("말의 at: 말할 때 떠 있던 명령과 승인 대기", () => {
     expect(c.view().reply).toBeNull();
   });
 
-  it("승인 대기 목록에 보인 token들을 싣는다: AR 엄지 자리는 맨 앞 대기 하나, 처음 화면(글 입력)은 보인 대기 전부", async () => {
-    vi.useFakeTimers();
-    const { c, ws, sent, startAr } = make();
-    const pend = (token: string) => ({ token, deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] });
-    ws.push({ type: "reply", text: "", pending: [pend("t1"), pend("t2")] });
-    c.actions.say("승인");
-    expect(sent().at(-1)).toEqual({ type: "say", text: "승인", at: { kind: "none", pending: ["t1", "t2"] } });
-    await startAr();
-    rec().hear("승인");
-    expect(sent().at(-1)).toEqual({ type: "say", text: "승인", at: { kind: "none", pending: ["t1"] } });
-  });
 });
 
 describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다", () => {
@@ -420,7 +409,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     expect(c.view().listening).toBe("off");
   });
 
-  it("낭독 때 폐기한 인식기의 늦은 완료·승인과 말 시작을 무시한다", async () => {
+  it("낭독 때 폐기한 인식기의 늦은 완료·말과 말 시작을 무시한다", async () => {
     const { ws, sent, dones, startAr } = make();
     await startAr();
     const old = rec();
@@ -430,10 +419,10 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     expect(sent().filter(m => m.type === "say")).toEqual([]);
     dones[0]!();
     old.speechStart();
-    old.hear("승인");
+    old.hear("불 꺼 줘");
     rec().hear("다 했어");
     expect(sent().filter(m => m.type === "say")).toEqual([
-      { type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } },
+      { type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" } },
     ]);
   });
 
@@ -450,45 +439,6 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     dones[2]!();
     expect(spoken).toHaveLength(3);
     expect(c.view().command).toMatchObject({ text: ASK });
-  });
-
-  it("승인 대기(현관문)가 엄지 자리에 보이는 동안 reply 뒤 다시 읽는 말은 뒤에 숨은 명령이 아니라 현관문 질문이다. 숨은 명령 말은 읽지 않고, 대기가 풀리면 reply를 기다리지 않고 바로 그 명령을 읽는다", () => {
-    const { c, ws, spoken, dones } = make();
-    const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
-    const NEED = "현관문 잠금 해제는 승인이 필요해요.";
-    const DOOR_ASK = "현관문: 현관문 잠금 해제";
-    ws.push(command({ text: ASK }));
-    ws.push({ type: "reply", text: NEED, pending: [DOOR] });
-    dones[0]!();
-    expect(spoken).toEqual([ASK, NEED]);
-    dones[1]!();
-    expect(handOf(c.view()).top).toBe(DOOR_ASK);
-    expect(spoken).toEqual([ASK, NEED, DOOR_ASK]);
-    ws.push({ type: "reply", text: WARN });
-    dones[2]!();
-    dones[3]!();
-    expect(spoken).toEqual([ASK, NEED, DOOR_ASK, WARN, DOOR_ASK]);
-    ws.push(command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요" }));
-    dones[4]!();
-    expect(spoken).toHaveLength(5);
-    c.actions.confirm("t1", "approve");
-    expect(spoken.slice(5)).toEqual(["싱크대로 가 주세요"]);
-    ws.push({ type: "reply", text: "현관문을 열었어요" });
-    dones[5]!();
-    dones[6]!();
-    expect(spoken.slice(5)).toEqual(["싱크대로 가 주세요", "현관문을 열었어요", "싱크대로 가 주세요"]);
-  });
-
-  it("서버 reply가 승인 대기를 풀어도 reply를 먼저 읽고 숨었던 명령을 바로 이어 읽는다(한 번만)", () => {
-    const { ws, spoken, dones } = make();
-    const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
-    ws.push({ type: "reply", text: "", pending: [DOOR] });
-    ws.push(command());
-    expect(spoken).toEqual([]);
-    ws.push({ type: "reply", text: "현관문을 열었어요", pending: [] });
-    dones[0]!();
-    dones[1]!();
-    expect(spoken).toEqual(["현관문을 열었어요", "컵을 들어 주세요"]);
   });
 
   it("물건 자리 맞추기 중에 온 첫 명령은 읽지 않고, 맞추기가 끝나자마자 reply 없이 그 명령을 읽는다. 이미 읽은 명령은 가림이 다시 풀려도 읽지 않는다", () => {
@@ -550,7 +500,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     expect(c.view().listening).toBe("on");
   });
 
-  it("끝 알림이 없는 긴 reply(500자) 뒤에 승인 질문이 오면 긴 말을 질문 차례만큼 일찍 끊고, 질문을 읽은 뒤 듣기 멈춤 20초(LISTEN_PAUSE_MAX_MS)에 다시 듣는다", async () => {
+  it("끝 알림이 없는 긴 reply(500자) 뒤에 질문이 오면 긴 말을 질문 차례만큼 일찍 끊고, 질문을 읽은 뒤 듣기 멈춤 20초(LISTEN_PAUSE_MAX_MS)에 다시 듣는다", async () => {
     vi.useFakeTimers();
     let hushed = 0;
     const { c, ws, spoken, startAr } = make({ hush: () => { hushed += 1; } });
@@ -558,7 +508,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     const LONG = "가".repeat(500);
     ws.push({ type: "reply", text: LONG });
     vi.advanceTimersByTime(1_000);
-    ws.push(command({ text: ASK, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" }));
+    ws.push(command({ text: ASK, choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], grade: "question" }));
     vi.advanceTimersByTime(9_799);
     expect(spoken).toEqual([LONG]);
     vi.advanceTimersByTime(1);
@@ -572,13 +522,13 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
     expect(hushed).toBe(1);
   });
 
-  it("승인 질문(질문) 뒤에 500자 reply가 와도 질문은 자르지 않고 끝까지 읽고, reply만 남은 시간까지 줄인다. 다시 읽는 질문은 시간이 없으면 건너뛰고 20초에 다시 듣는다", async () => {
+  it("질문 뒤에 500자 reply가 와도 질문은 자르지 않고 끝까지 읽고, reply만 남은 시간까지 줄인다. 다시 읽는 질문은 시간이 없으면 건너뛰고 20초에 다시 듣는다", async () => {
     vi.useFakeTimers();
     let hushed = 0;
     const { c, ws, spoken, startAr } = make({ hush: () => { hushed += 1; } });
     await startAr();
     const LONG = "가".repeat(500);
-    ws.push(command({ text: ASK, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" }));
+    ws.push(command({ text: ASK, choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], grade: "question" }));
     ws.push({ type: "reply", text: LONG });
     vi.advanceTimersByTime(9_199);
     expect(spoken).toEqual([ASK]);
@@ -619,7 +569,7 @@ describe("소리 차례(sayAloud): 앞 말을 끊지 않고 차례로 읽는다"
   });
 });
 
-describe("명령·질문·승인", () => {
+describe("명령·질문", () => {
   it("명령: 지금 명령으로 두고, 답은 받은 id·step 그대로. 연결이 끊기면 잠깐 알릴 말", () => {
     const { c, ws, sent } = make();
     ws.push(command());
@@ -643,30 +593,14 @@ describe("명령·질문·승인", () => {
     expect(c.view().command).toBeNull();
   });
 
-  it("말의 답: 글이 있으면 처음 화면 답 줄과 소리, 빈 글이면 지운다. 승인 대기와 답(승인·거절)", () => {
+  it("말의 답: 글이 있으면 처음 화면 답 줄과 소리, 빈 글이면 지운다", () => {
     const { c, ws, spoken, sent } = make();
     c.actions.say(" TV 켜줘 ");
-    expect(sent()).toEqual([{ type: "say", text: "TV 켜줘", at: { kind: "none", pending: [] } }]);
-    const approve = { id: "approve", label: "승인" };
-    const reject = { id: "reject", label: "거절" };
-    ws.push({ type: "reply", text: "현관문 잠금 해제는 승인이 필요해요.", pending: [{ token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [approve, reject] }, { token: "t2", deviceLabel: "창문", reason: "창문 열기", choices: [approve, reject] }] });
-    expect([c.view().reply, spoken]).toEqual(["현관문 잠금 해제는 승인이 필요해요.", ["현관문 잠금 해제는 승인이 필요해요."]]);
-    c.actions.confirm("t1", "reject");
-    c.actions.confirm("t2", "approve");
-    expect(c.view().pending).toEqual([]);
-    expect(sent().slice(1)).toEqual([{ type: "confirm", token: "t1", choice: "reject" }, { type: "confirm", token: "t2", choice: "approve" }]);
-    ws.push({ type: "reply", text: "", pending: [] });
-    expect([c.view().reply, spoken.length]).toEqual([null, 1]);
-  });
-
-  it("pending 칸이 없는 답(말로 한 「완료」·승인·취소의 답)은 승인 대기 목록을 그대로 둔다", () => {
-    const { c, ws } = make();
-    const door = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제" };
-    ws.push({ type: "reply", text: "승인이 필요해요.", pending: [door] });
+    expect(sent()).toEqual([{ type: "say", text: "TV 켜줘", at: { kind: "none" } }]);
+    ws.push({ type: "reply", text: "TV를 켰어요." });
+    expect([c.view().reply, spoken]).toEqual(["TV를 켰어요.", ["TV를 켰어요."]]);
     ws.push({ type: "reply", text: "" });
-    expect(c.view().pending).toEqual([door]);
-    ws.push({ type: "reply", text: "취소했어요.", pending: [] });
-    expect(c.view().pending).toEqual([]);
+    expect([c.view().reply, spoken.length]).toEqual([null, 1]);
   });
 
   it("빈 말은 보내지 않는다", () => {
@@ -724,17 +658,13 @@ describe("AR 화면 그림", () => {
     expect(marks.at(-1)).toEqual([]);
   });
 
-  it("명령 대상 고리: 승인 대기가 위 줄·엄지 자리를 차지하거나 시작 위치 맞추기 중에는 없다", async () => {
+  it("명령 대상 고리: 시작 위치 맞추기 중에는 없다", async () => {
     const { c, ws, session, marks, startAr } = make();
     await startAr();
     ws.push(status({ aligned: true }));
     ws.push(command({ speak: false, target: CUP }));
     session.step(200, frame());
     expect(marks.at(-1)!.map((m) => m.label)).toEqual(["컵"]);
-    ws.push({ type: "reply", text: "", pending: [{ token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제" }] });
-    session.step(250, frame());
-    expect(marks.at(-1)).toEqual([]);
-    ws.push({ type: "reply", text: "", pending: [] });
     c.actions.startFromSpot();
     session.step(300, frame());
     expect(marks.at(-1)).toEqual([]);

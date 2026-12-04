@@ -60,7 +60,7 @@ function executionLine(plan: PlanView | null, command: string | null): string {
   const step = plan?.steps[index];
   const sent = command?.trim().replace(/[.。]+$/u, "");
   if (sent) {
-    // phone_command에는 승인 질문이 걸러져 있다. 자유 문장은 옮겨 쓰지 않고 공개 명령의 송신만 알린다.
+    // 자유 문장은 옮겨 쓰지 않고 공개 명령의 송신만 알린다.
     const label = cupSteps.get(sent);
     if (!label) return "폰에 안내를 보냈어요.";
     const request = `폰에 ${sent.replace(/ 주세요$/u, " 달라고")} 했어요.`;

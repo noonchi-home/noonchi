@@ -70,7 +70,7 @@ Before filming, `npx tsx scripts/demo-check.ts cup --to D [--from D]` and `npx t
 
 ### External contact service
 
-A voice request can ask `call_service` to contact an appliance service center. Recipients come only from `RUNTIME_DIR/homes/<home>/contacts.json`. Missing or invalid contacts block the request. The phone displays the recipient and outgoing details and asks for approval each time. When configured, `CALL_SERVICE_URL` receives a JSON POST with a ten-second timeout. An uncertain delivery can reuse its persisted request ID on a later approval for the same contact and incident. Service implementations should deduplicate on `id`.
+A voice request can ask `call_service` to contact an appliance service center. Recipients come only from `RUNTIME_DIR/homes/<home>/contacts.json`. Missing or invalid contacts block the request. The request is sent right away without asking on the phone. When configured, `CALL_SERVICE_URL` receives a JSON POST with a ten-second timeout. After an uncertain delivery, a request for the same contact and incident within 30 minutes reuses the persisted request ID. Service implementations should deduplicate on `id`.
 
 Example contacts file and request body (fictional contacts):
 
@@ -79,7 +79,7 @@ Example contacts file and request body (fictional contacts):
 ```
 
 ```json
-{"version":1,"id":"6f1c2a9e-3b7d-4c1e-9a52-0d8e4f7b21c3","kind":"as_center","to":{"name":"Appliance Service","phone":"555-0100"},"home":{"id":"example","name":"Example Home"},"device":{"id":"washer_1","label":"Washer","kind":"washer"},"problem":"Stops during the spin cycle","error_code":"UE","approved_at":"2026-11-17T10:00:00Z"}
+{"version":1,"id":"6f1c2a9e-3b7d-4c1e-9a52-0d8e4f7b21c3","kind":"as_center","to":{"name":"Appliance Service","phone":"555-0100"},"home":{"id":"example","name":"Example Home"},"device":{"id":"washer_1","label":"Washer","kind":"washer"},"problem":"Stops during the spin cycle","error_code":"UE","requested_at":"2026-11-17T10:00:00Z"}
 ```
 
 ## Phone alignment and video mode

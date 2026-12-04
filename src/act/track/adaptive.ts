@@ -145,7 +145,7 @@ export class AdaptiveExecution extends Part {
       this.core.steps.finish(r, "failed", POLICY_DEFER, "cancelled");
       return true;
     }
-    if (r.asking) return false; // An approval owns the phone and its own deadline.
+    if (r.asking) return false; // A shown question owns the phone and its own deadline.
     const w = this.snapshot(a);
     if (a.goal?.kind === "device" && r.device !== "idle" && w.device && w.device.ref.observedMs < r.stepAt) w.device = undefined;
     const result = assess(a, w);
@@ -196,7 +196,7 @@ export class AdaptiveExecution extends Part {
   }
 
   private wait(r: Run, i: number, w: AssessmentWorld): boolean {
-    if (this.o.phone.approvalsWaiting?.() || this.o.phone.talking?.()) return true;
+    if (this.o.phone.talking?.()) return true;
     const a = r.attempt;
     const g = a.goal!;
     const ports = this.o.assistance?.evidence;

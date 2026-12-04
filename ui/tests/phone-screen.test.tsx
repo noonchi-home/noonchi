@@ -12,7 +12,7 @@ import type { PhoneActions, PhoneView, Support } from "../src/phone/state";
 
 const actions = (): PhoneActions => ({
   startAr: vi.fn(), startPlace: vi.fn(), startFromSpot: vi.fn(), confirmStart: vi.fn(), endSetup: vi.fn(),
-  setSettings: vi.fn(), micOn: vi.fn(), say: vi.fn(), confirm: vi.fn(), answer: vi.fn(),
+  setSettings: vi.fn(), micOn: vi.fn(), say: vi.fn(), answer: vi.fn(),
 });
 function show(view: PhoneView) {
   const act = actions();
@@ -44,24 +44,6 @@ describe("처음 화면", () => {
     show(SHOTS["intro-nostart"].view);
     expect(screen.getByText("준비됐어요. 카메라를 켜 주세요.")).toHaveAttribute("data-support", "ready");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["먼저 설정 화면에서 시작 위치를 정해 주세요"]);
-  });
-
-  it("처음 화면의 승인 대기도 답마다 단추 하나", async () => {
-    const { act, container } = show({ ...SHOTS.intro.view, pending: SHOTS.approve.view.pending });
-    const list = within(container.querySelector("main")!).getByText("현관문: 현관문 잠금 해제").closest("[data-slot=item]")!;
-    const buttons = within(list as HTMLElement).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["승인", "거절"]);
-    await userEvent.click(buttons[1]!);
-    expect(act.confirm).toHaveBeenCalledWith("t1", "reject");
-  });
-
-  it("가전이 없는 승인 대기(가전을 정하지 않은 AS센터 전화)는 까닭만 보인다: 처음 화면 목록과 AR 위 줄", () => {
-    const call = { token: "s1", deviceLabel: "", reason: "문이 안 열림. LG전자 서비스센터에 전화할까요?", choices: SHOTS.approve.view.pending[0]!.choices };
-    const { container } = show({ ...SHOTS.intro.view, pending: [call] });
-    expect(within(container.querySelector("main")!).getByText("문이 안 열림. LG전자 서비스센터에 전화할까요?").closest("[data-slot=item]")).not.toBeNull();
-    const ar = show({ ...SHOTS.approve.view, pending: [call] });
-    expect(ar.zone("top")!.textContent).toContain("문이 안 열림. LG전자 서비스센터에 전화할까요?");
-    expect(ar.zone("top")!.textContent).not.toContain(": 문이");
   });
 
   it("누르고 말하기 단추는 없고 글 입력만. 보내면 say하고 칸을 비운다. 답 줄은 role=status", async () => {
@@ -157,30 +139,6 @@ describe("아래: 엄지 자리 카드(비전 상태 바로 아래 「완료」)
     expect(words(keep!)).toContain("border-input");
     await userEvent.click(keep!);
     expect(act.answer).toHaveBeenCalledWith("plan:fsm-2", "plan:fsm-2:1", "keep");
-  });
-
-  it("승인 대기(가전): 위에 「기기: 까닭」, 아래 답마다 단추 하나. 누르면 그 토큰과 답으로 답한다. 답은 승인·거절 둘", async () => {
-    const { act, zone } = show(SHOTS.approve.view);
-    expect(zone("top")!).toHaveTextContent("현관문: 현관문 잠금 해제");
-    const thumb = zone("thumb")!;
-    const buttons = within(thumb).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["승인", "거절"]);
-    expect(words(buttons[0]!)).toContain("bg-primary");
-    expect(words(buttons[1]!)).toContain("border-input");
-    for (const gone of ["이번만", "앞으로도", "하지 마", "취소"]) expect(within(thumb).queryByRole("button", { name: gone })).toBeNull();
-    for (const b of buttons) await userEvent.click(b);
-    expect(vi.mocked(act.confirm).mock.calls).toEqual([["t1", "approve"], ["t1", "reject"]]);
-  });
-
-  it("처음 하는 계획의 승인: 위에 「컵 치우기를 할까요?」, 아래 승인·거절 두 단추(비전 상태 줄 없음). 누르면 그 명령의 id·step으로 답한다", async () => {
-    const { act, zone } = show(SHOTS["approve-task"].view);
-    expect(zone("top")!).toHaveTextContent(/^컵 치우기를 할까요\?$/);
-    const thumb = zone("thumb")!;
-    expect(thumb.querySelector("[data-slot=status]")).toBeNull();
-    const buttons = within(thumb).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["승인", "거절"]);
-    for (const b of buttons) await userEvent.click(b);
-    expect(vi.mocked(act.answer).mock.calls).toEqual([["plan:fsm-3", "plan:fsm-3:approve", "approve"], ["plan:fsm-3", "plan:fsm-3:approve", "reject"]]);
   });
 
   it("추적이 약하면 모달 없이 비전 상태 줄이 「추적이 약해요」(경고)", () => {

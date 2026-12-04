@@ -47,7 +47,6 @@ export async function assistanceReplay(options: {
   home?: string;
   studioDir?: string;
   runtimeDir?: string;
-  askFirst?: boolean;
   manualSession?: string;
   model?: Parameters<typeof inProcessModel>[0];
   omitAssistanceRecords?: boolean;
@@ -68,7 +67,7 @@ export async function assistanceReplay(options: {
       STALE_MS: "10000",
       OPENAI_API_KEY: "replay-fixture", OPENAI_BASE_URL: model.base, VLM_BASE_URL: model.base,
       PAM_LLM_BASE_URL: model.base, VLM_API_KEY: "replay-fixture" },
-    brain: { clock, detector: null }, clock, askFirst: options.askFirst,
+    brain: { clock, detector: null }, clock,
     servedPhoneUrls: async port => ["http://127.0.0.1:" + port],
     openBus: async (_env, state) => { boot = state.boot; return bus; },
     log: line => { if (/^\[(?:world|act|brain|recorder)\]/.test(line)) startupDiagnostics.push(line); },
