@@ -14,7 +14,8 @@ type Observe = Extract<BrainLog, { type: "observe" }>;
 const jpeg = (i: number) => Buffer.from([0xff, 0xd8, i]);
 const head = (at: number) => ({ kind: "engine" as const, width: 480, height: 360, captured_at: at, time_err_ms: 0 });
 const CUP = det("cup", 0.9, [220, 160, 40, 20]);
-const FAST: ObserveConfig = { engineMs: 100, vlmMs: 2000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 };
+// 창 5장으로 둔다(기본은 1장): 여러 장 창이 고르는 사진을 본다
+const FAST: ObserveConfig = { engineMs: 100, vlmMs: 2000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000, vlmWindowFrames: 5 };
 
 /** 관찰 흐름 하나. 감지기는 부른 횟수를 세고(fail이면 오류), VLM은 받은 사진(셋째 바이트 = 프레임 번호)과 글을 적는다. hold면 감지를 gates에 붙잡아 둔다. */
 function setup(config: ObserveConfig, o: { hold?: boolean; fail?: () => boolean; detector?: null; delayMs?: number; vlmFast?: () => boolean;
@@ -197,7 +198,7 @@ describe("빠른 프레임과 VLM 프레임", () => {
   });
 
   it("ENGINE_FRAME_MS=2000 VLM_FRAME_MS=2000이면 프레임마다 YOLO 줄과 VLM 답이 하나씩 남는다(옛 동작)", async () => {
-    const s = setup(loadObserveConfig({ ENGINE_FRAME_MS: "2000", VLM_FRAME_MS: "2000" }));
+    const s = setup(loadObserveConfig({ ENGINE_FRAME_MS: "2000", VLM_FRAME_MS: "2000", VLM_WINDOW_FRAMES: "5" }));
     for (let i = 0; i < 4; i++) { s.send(i, 2000); await s.p.idle(); }
     expect(s.observed().map((l) => [l.frame_id, l.yolo !== null, l.vlm !== null])).toEqual([
       ["e1", true, false], ["e1", false, true], ["e2", true, false], ["e2", false, true], ["e3", true, false], ["e3", false, true], ["e4", true, false], ["e4", false, true],

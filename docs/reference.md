@@ -27,7 +27,7 @@ The Agent Trace lists activities oldest first, so the newest activity is at the 
 | `BRAIN` | Enabled in the example configuration | Enables observation and decision-making. |
 | `ENGINE_FRAME_MS` | `100` | Interval between phone engine frames. |
 | `VLM_FRAME_MS` | `2000` | Normal scene sampling interval. Search and inspection can request faster sampling. |
-| `VLM_WINDOW_FRAMES` | `5` | Maximum number of images in a scene request. |
+| `VLM_WINDOW_FRAMES` | `1` | Maximum number of images in a scene request. |
 | `BRAIN_YOLO_PATH`, `BRAIN_POSE_PATH` | Segmentation and pose ONNX files under `models/` | Local perception models. `BRAIN_POSE_EVERY` controls pose sampling. |
 | `HISTORY_TZ_MINUTES`, `REFLECT_AT` | `540`, `23:30` | Local day boundary and scheduled reflection time. |
 | `KEEP_HEARD_TEXT` | Off | Controls retention of speech text. |

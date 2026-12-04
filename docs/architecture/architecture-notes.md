@@ -24,7 +24,7 @@ The EC2 server stands in for the robot's onboard computer. Everything the robot 
 - **Home** contains the phone app, which serves as CLOiD's eyes, and the household appliances.
 - **LG ThinQ Cloud** is an external service operated by LG.
 - **AWS Cloud → EC2 (g6e.2xlarge · Ubuntu)** represents one rented server, used as the robot's onboard computer.
-- **Docker Compose** runs four containers on that server (`noonchi`, `yolo`, `vllm-vlm`, and `vllm-pam`).
+- **Docker Compose** runs three containers on that server (`noonchi`, `yolo`, and `vllm`, which serves Qwen3.5-35B-A3B for both vision and decisions).
 - **Matter and SQLite** run inside the noonchi container. Both are libraries in the same Node.js process. The SQLite file and saved photos live on the `noonchi-data` volume on the same server.
 
 ### How to read the arrows
@@ -41,7 +41,7 @@ The numbers follow one cup-clearing pass from the stored rules to the stored res
 | ① | noonchi ↔ SQLite · History [Read/Write] | noonchi reads the current habit rules (an FSM) and recent history. |
 | ② | Phone App → noonchi · Frames + Pose [WSS] | The phone sends a frame and its pose every 0.1 seconds over the private Tailscale network. |
 | ③ | noonchi ↔ YOLO26 · Object Detection | YOLO26 finds people and objects in every frame and returns their positions, shapes, and poses. |
-| ④ | noonchi ↔ Qwen3-VL-8B · Scene Query [HTTP] | Every 2 seconds, noonchi sends five frames with the YOLO detections and receives a scene description such as “An empty cup is on the table. The person has left.” |
+| ④ | noonchi ↔ Qwen3.5-35B-A3B · Scene Query [HTTP] | Every 2 seconds, noonchi sends one frame with the YOLO detections and receives a scene description such as “An empty cup is on the table. The person has left.” |
 | ⑤ | noonchi ↔ EXAONE 4.5 33B · Decision & Reflection [HTTP] | Every 5 seconds, noonchi sends observation text and the habit rules and receives a task such as “Clear the cup,” then the steps for it. The same model handles nightly reflection. |
 | ⑥ | noonchi → Phone App · Step Commands [WSS] | noonchi sends instructions such as “Please go to the table” and “Please pick up the cup” over the same connection as step ②. |
 | ⑦ | noonchi ↔ SQLite · History [Read/Write] | noonchi writes what happened. |
@@ -85,12 +85,12 @@ Each label sits next to the arrowhead it arrives at. On the Brain ↔ EXAONE lin
 | Brain ↔ EXAONE 3 (purple dotted, nightly) | Day's History at 23:30 | Next-day FSM |
 | Brain ↔ EXAONE 3 (finish the day, `FINISH_DAY=1`) | Today's History when the dashboard finishes the day | Next-day FSM, system day +1 |
 | Perception ↔ YOLO26 | Frame | Objects |
-| Perception ↔ Qwen3-VL-8B | 5 Frames + Objects, every 2 s | Scene Text |
+| Perception ↔ Qwen3.5-35B-A3B | 1 Frame + Objects, every 2 s | Scene Text |
 
 ### Cup-clearing flow
 
 1. **Perception** receives a frame and pose from the phone every 0.1 seconds and sends each frame to **YOLO26**.
-2. Every 2 seconds, **Perception** sends five frames and the YOLO detections to **Qwen3-VL-8B** and combines the scene description with the detections.
+2. Every 2 seconds, **Perception** sends one frame and the YOLO detections to **Qwen3.5-35B-A3B** and combines the scene description with the detections.
 3. **World State** keeps the current picture of the home, built from Perception and Devices.
 4. Every 5 seconds, **Brain** sends observation text and the habit rules to **EXAONE 4.5 33B**. EXAONE returns a task such as “Clear the cup.” Brain sends the chosen task back and receives the step plan.
 5. **Act** sends the steps to the phone, such as “Please go to the table” and “Please pick up the cup.”
@@ -116,7 +116,7 @@ The diagrams show the target. At `d5aeab53`, the code differs in these places.
 | Diagram | Code at `d5aeab53` | Change needed |
 |---|---|---|
 | YOLO26 runs in its own `yolo` container. | YOLO runs inside noonchi on a worker thread (`onnxruntime-node`, models in `models/`). | Move YOLO into its own container and call it from Perception. |
-| EXAONE 4.5 33B makes decisions and reflects. | `vllm-pam` defaults to `Qwen/Qwen3.5-27B-GPTQ-Int4`. | Set `PAM_LIVE_MODEL` to EXAONE 4.5 33B. |
+| EXAONE 4.5 33B makes decisions and reflects. | `vllm` serves `Qwen/Qwen3.5-35B-A3B-FP8` as both `vlm` and `pam`. | Serve EXAONE 4.5 33B as `pam`. |
 | EXAONE plans the steps (Step Plan). | `src/agent/planner.ts` uses the agent provider, which defaults to OpenAI `gpt-5.5`. | Point the planner at the EXAONE server. |
 | Matter controls a physical TV. | `MATTER_TRANSPORT=local` simulates Matter devices inside noonchi. | Switch to a network Matter transport. |
 | Photos and the map stay on the server. | Localization can read a local map (`LOCALIZE_MAP`) or an S3 bucket (`LOCALIZE_BUCKET`). | Use `LOCALIZE_MAP` only. |
@@ -130,7 +130,7 @@ The diagrams show the target. At `d5aeab53`, the code differs in these places.
 | Value | Source |
 |---|---|
 | A frame every 0.1 seconds | [Observation](../../README.md#b-observation-yolo26-and-the-vlm) |
-| Qwen3-VL every 2 seconds with up to five frames | [Observation](../../README.md#b-observation-yolo26-and-the-vlm) |
+| Qwen3.5-35B-A3B every 2 seconds with one frame (`VLM_WINDOW_FRAMES`, up to ten) | [Observation](../../README.md#b-observation-yolo26-and-the-vlm) |
 | FSM decision on each trigger that Trigger Perception detects | [Behavior Prediction](../../README.md#d-behavior-prediction-person-state-fsm-and-decision-policy) |
 | Nightly reflection at 23:30 | [`REFLECT_AT` default](../reference.md#runtime-settings) |
 | EC2 g6e.2xlarge | [Deployment guide](../deploy.md) |
