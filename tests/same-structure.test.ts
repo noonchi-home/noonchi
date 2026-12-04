@@ -50,8 +50,8 @@ describe("같은 구조", () => {
       bodies.push(f.requests.slice(before).flatMap((q) => Object.keys(q.body ?? {}).sort()));
     }
     expect(paths[0]).toEqual(paths[1]);
-    // openai만 OpenAI 제공자 칸(reasoning_effort)을 더 보낸다
+    // 다른 것은 생각 끄기 제공자 칸뿐이다: openai는 reasoning_effort, vllm은 chat_template_kwargs(Qwen3.5 생각 끔)
     expect(bodies[0]!.filter((k) => !bodies[1]!.includes(k))).toEqual(["reasoning_effort"]);
-    expect(bodies[1]!.filter((k) => !bodies[0]!.includes(k))).toEqual([]);
+    expect(bodies[1]!.filter((k) => !bodies[0]!.includes(k))).toEqual(["chat_template_kwargs"]);
   });
 });
