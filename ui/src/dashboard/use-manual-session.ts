@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
-import { recentSessionTraceRows, recordedTraceAt } from "./session-trace";
+import { recentSessionTraceRows, recordedTraceAt, userFsmRecord } from "./session-trace";
 import { api } from "../lib/api";
 import { userFsmState, userFsmTrigger } from "./user-fsm";
 import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, lastWhere, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
@@ -83,6 +83,8 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   }, [enabled, connection, exportClock]);
   const session = latest?.session;
   const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events, traceHistory), [latest, events, traceHistory]);
+  /** 사용자 FSM 기록이면 Agent Trace는 기록 처음부터 사용자 FSM 흐름 줄만 보인다(recentSessionTraceRows). */
+  const fsmRecord = useMemo(() => userFsmRecord(traceHistory), [traceHistory]);
   const pinned = take && take.session === session && take.film === film ? take.segment : undefined;
   const points = useMemo(() => film === null ? timeline : filmSegment(timeline, film, pinned), [timeline, film, pinned]);
   const acknowledgements = useMemo(() => phoneAcknowledgements(points), [points]);
@@ -120,7 +122,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const known=entries.filter(row=>row.seq<=history.seq);
         const decision=known.at(-1)?.runtime.decision;
         const running=runningDecision(known,lastWhere(visible,e=>e.robot_state!==undefined)?.robot_state);
-        const trace=recentSessionTraceRows(rows,[running?.target,decision?.target]).map(row=>[row.id,row.rev]);
+        const trace=recentSessionTraceRows(rows,[running?.target,decision?.target],[],fsmRecord).map(row=>[row.id,row.rev]);
         // 사용자 상태 카드·장면 그래프 카드(받은 장면 답)·Trigger 줄도 화면처럼 센다(ManualSessionPane)
         const person=userFsmState(through);
         const scene=sceneGraphRows(through);
@@ -131,7 +133,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     };
     window.addEventListener("noonchi-archive-updates",inspect);
     return () => window.removeEventListener("noonchi-archive-updates",inspect);
-  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts]);
+  },[exportClock,latest,first,points,events,television,acknowledgements,traceHistory,clipStarts,fsmRecord]);
   useEffect(() => {
     if (film === null || !session || !first?.segment || pinned) return;
     setTake({ session, film, segment: first.segment });
@@ -230,7 +232,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     else if (seekKey !== null) clock.current.offset=point.timeMs??0;
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
-  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, points, index, count: points.length, live, playing, error, traceRows,
+  return { latest, shown, seq, point, through, stateDeliveries, space, videoClock, phoneCommand, points, index, count: points.length, live, playing, error, traceRows, userFsmRecord: fsmRecord,
     phoneAcknowledgement: acknowledgements[index]?.id,
     archivedNodAge: exportClock ? archivedNodAge(acknowledgements[index], frameMs) : undefined,
     exportTime:exportClock ? frameMs : undefined,

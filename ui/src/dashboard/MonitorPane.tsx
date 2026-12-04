@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { Item, ItemTitle } from "../components/ui/item";
 import { MonitorMascot } from "./MonitorMascot";
+import { EN } from "./english";
 import { WORDS } from "./words";
 
 const W = WORDS.manual;
@@ -12,7 +13,7 @@ export function StatePair({ person, robot, onOpen }: {
   // 시안: 두 칸(panel 바탕) 사이 간격, 칸마다 작은 이름 줄과 큰 값. 사용자 상태 값만 brand 글
   return <Item asChild variant="states" aria-label={W.statesLabel} className="monitor-states grid grid-cols-2 gap-4 p-0">
     <section>{(["person", "robot"] as const).map(kind => {
-      const label = <small>{W[kind]}</small>;
+      const label = <small>{EN[kind]}</small>;
       const value = <strong data-state-value={kind}>{(kind === "person" ? person : robot) ?? "—"}</strong>;
       return onOpen
         ? <Button key={kind} type="button" variant="state" aria-haspopup="dialog" className="grid h-auto min-w-0 justify-stretch gap-1 whitespace-normal px-4 py-3.5 text-left" onClick={() => onOpen(kind)}>{label}{value}</Button>

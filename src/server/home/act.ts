@@ -4,13 +4,12 @@ import { viewerAt } from "../../goal/index.js";
 import { ExecutionTracker, Looker, PlanHub, publishAssistanceOutcome, emitRobotCommand, checkDecision, checkPlan, passedChecks, deviceRunner, loadActConfig } from "../../act/index.js";
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
-import type { Intervention } from "../../brain/index.js";
-import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
+import type { Intervention, PlacedSurface } from "../../brain/index.js";
+import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { PersonLane, decisionLog, goalEdgeOf, lastStoredThoughts, thoughtFeed, traceDecision } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
-import type { HabitFsm } from "../../contract/habit.js";
 export { goalRecorder } from "../../record/index.js";
 import type { WorldInput, WorldObject, WorldView } from "../../contract/world.js";
 import type { SignalHub } from "../../devices/index.js";
@@ -24,6 +23,7 @@ import { type HomeCore } from "./core.js";
 import { sendAgain } from "./history-writes.js";
 import { inTraceContext } from "./agent.js";
 import { walkingCache } from "./walking.js";
+import { recordedGridEye, standbyPoint } from "./recorded-walk.js";
 import type { EvidenceRef } from "../../contract/assistance.js";
 import { HomeBeer, isBeerAction } from "./beer.js";
 import { HomeCup } from "./cup.js";
@@ -128,16 +128,34 @@ export const oldManualCup = (d: DecisionRecord): d is DecisionRecord & { manualC
 
 /** 사용자 FSM 컵 치우기의 계획 입력: 마시는 중(손에 든 때) 미리 만드는 계획의 대상 컵은 그 컵이 놓였던 식탁 위에 있는 것으로 둔다
  *. 실행 때 그 컵이 그 식탁 위가 아니면
- *  미리 만든 계획을 버리고 다시 만든다(src/act/robot/manual-plan.ts related). */
-export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number): WorldObject {
+ *  미리 만든 계획을 버리고 다시 만든다(src/act/robot/manual-plan.ts related).
+ *  placed: 그 컵이 마지막으로 놓였던 면(src/brain/userfsm/exec.ts placedSurface). 녹화 모드는 컵을 들면 면 값이 지워져 이것으로 둔다(실제 U1203u 04-4). */
+export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number, placed?: PlacedSurface | null): WorldObject {
   const place = o.facts.place?.value;
-  if (!d.manualCup?.userFsm || o.cls !== "cup" || !o.surface || place === "on_table" || place === "in_sink") return o;
-  return { ...o, facts: { ...o.facts, place: { value: "on_table", certainty: "confirmed", at_ms: nowMs, since_ms: nowMs } } };
+  const surface = o.surface ?? placed?.surface ?? null;
+  if (!d.manualCup?.userFsm || o.cls !== "cup" || !surface || place === "on_table" || place === "in_sink") return o;
+  return { ...o, surface, surface_label: o.surface ? o.surface_label : placed?.label ?? null,
+    facts: { ...o.facts, place: { value: "on_table", certainty: "confirmed", at_ms: nowMs, since_ms: nowMs } } };
+}
+
+/** 사용자 FSM 컵 치우기의 계획 입력 World State: 대상 컵을 놓였던 식탁 위로 두고(fsmCupOnTable), 그렇게 둔 컵은 사람이 든 물건에서도 뺀다
+ *  (실제 U1203u 04-6: 컵만 식탁 위로 두고 사람 줄이 「든 물건 cup_1」이라 계획 모드가 집기를 빼 버렸다). 든 물건이 더 없으면 들고 있음 사실도 뺀다. */
+export function fsmPlanWorld(d: DecisionRecord, world: WorldView, nowMs: number, placed: (id: string) => PlacedSurface | null): WorldView {
+  const moved = new Set<string>();
+  const objects = world.objects.map((o) => {
+    const on = fsmCupOnTable(d, o, nowMs, placed(o.id));
+    if (on !== o) moved.add(o.id);
+    return on;
+  });
+  if (!moved.size) return { ...world, objects };
+  const holding = world.person.holding.filter((id) => !moved.has(id));
+  const facts = holding.length ? world.person.facts : Object.fromEntries(Object.entries(world.person.facts).filter(([k]) => k !== "holding"));
+  return { ...world, objects, person: { ...world.person, holding, facts } };
 }
 
 export function startAct(core: HomeCore): (event: BrainLog) => void {
   const { ctx, twin, signals, policy, approvals, planner, plans, placeNames, layout } = core;
-  const { env, history } = ctx;
+  const { history } = ctx;
   const { home } = twin;
   const now = () => core.nowMs();
   // 집 상태는 거울(가장 새 /world/state)로 읽고 가전 지금 상태는 허브 값으로 맞춘다. 노드는 실행 추적을 만든 뒤 띄우고 첫 상태를 받은 뒤에 판단·실행이 돈다
@@ -253,8 +271,9 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     const cue = beer ? core.beer?.available(action) : null;
     if (beer && !cue) return { ok: false, error: "현재 맥주를 도울 근거가 없어요." };
     const current = brainView();
-    const planningWorld = decision.manualCup ? { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target))
-      .map(o => fsmCupOnTable(decision, o, now())) }
+    const planningWorld = decision.manualCup
+      ? fsmPlanWorld(decision, { ...current, objects: current.objects.filter(o => o.cls !== "cup" || o.id === followedId(current, decision.manualCup!.target)) },
+        now(), (id) => core.userFsmAct?.placedSurface(id) ?? null)
       : cue?.object ? { ...current, objects: current.objects.filter(o => o.cls !== "beer_can" || o.id === cue.object) } : current;
     const basins = cue?.object ? (core.beer?.basinIds() ?? []) : [];
     if (cue?.object && !basins.length) return { ok: false, error: "놓을 싱크볼을 확인할 수 없어요." };
@@ -349,8 +368,11 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         if (!station) return null;
         const label=map!.zones.filter(z=>station.observes_zone_ids.includes(z.id)).map(z=>z.name).join("·") || null;
         const look={label,position:[station.look_at[0],stationFloor(station.look_at)+LOOK_HEIGHT_M,station.look_at[1]] as [number,number,number]};
-        return {id,label:station.name,position:[station.position[0],stationFloor(station.position),station.position[1]],look};
+        // 대기 자리는 걷기 격자 점 하나다: 폰 명령 · 트윈 클로이드 목적지 · 녹화 모드 도착이 같은 점을 쓴다
+        const at=station.roles.includes("standby") ? standbyPoint(walk,station.position) : station.position;
+        return {id,label:station.name,position:[at[0],stationFloor(at),at[1]],look};
       },
+      recordedGridEye:()=>recordedGridEye(core,walk,ctx.env.PHONE_VIDEO_DIR?.trim()),
       choose:(job,signal)=>{
         const map=core.scene?.stations;
         if (!map) return Promise.resolve(null);
@@ -520,7 +542,6 @@ export function startLooker(core: HomeCore, emit: (event: BrainLog) => void): vo
   const { ctx, observer } = core;
   const observed = core.looks!;
   const tracking = core.tracker!;
-  const now = () => core.nowMs();
   const lookScope = (objectId: string, refs?: TraceRefs) => {
     const goal = core.goal;
     return !refs?.plan_id && goal?.object === objectId && goal.status !== "dropped" && goal.status !== "used"

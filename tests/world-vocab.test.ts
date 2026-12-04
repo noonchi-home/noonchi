@@ -10,7 +10,7 @@ import { graphSchema, KEYWORD_SCENE_JSON_SCHEMA, KEYWORD_SCENE_PROMPT, SCENE_PRO
 import { CONDITION_KINDS } from "../src/world/conditions.js";
 import { OBJECT_NAME, STATE_TEXT } from "../src/world/labels.js";
 import { WorldState } from "../src/world/state/world.js";
-import { ATTRIBUTE_VALUES, CLASSES, FURNITURE, KEYWORD_STATES, POSE_POSTURE, RELATIONS, ROOMS, SCENE_STATES, STATES, VISION_FACT, type ClassKey } from "../src/world/vocab.js";
+import { ATTRIBUTE_VALUES, CLASSES, FURNITURE, KEYWORD_STATES, POSE_POSTURE, RELATIONS, ROOMS, STATES, VISION_FACT, type ClassKey } from "../src/world/vocab.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ws = () => new WorldState({ surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] });

@@ -219,14 +219,16 @@ describe("사용자 FSM 판단 노드", () => {
     const two = JSON.stringify({ observation: "-", reasoning: "-", state: ["drinking ongoing", "watching_tv ongoing"], trigger: "none" });
     const llm = scripted([two, two, say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" })]);
     const out: Body<"/userfsm/happened">[] = [];
-    const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", clock: new VirtualClock(T(0)), publish: (b) => out.push(b) });
+    // 「음수 중 → 시청 중」 화살표(tv on)가 있으면 맞추지 않고 그 Trigger를 기다린다(main): 맞추기로 두 활동을 켜려고 그 화살표를 뺀다
+    const fsm: UserFsm = { states: FSM.states.map((s) => (s.id === "drinking ongoing" ? { ...s, next: s.next.filter((e) => !e.on.includes("tv on")) } : s)) };
+    const judge = new UserFsmJudge({ llm, lists, fsm: () => fsm, offsetMinutes: OFFSET, lang: "en", clock: new VirtualClock(T(0)), publish: (b) => out.push(b) });
     for (const v of [drinking(0), drinking(2), left(4)]) { judge.photo(v); await judge.idle(); }
     expect(out[1]).toMatchObject({ said_states: ["drinking ongoing", "watching_tv ongoing"], state: "watching_tv ongoing",
       activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } });
     expect(out[1]!.said).toBeUndefined();
     expect(out[1]!.happened).toEqual([
       { t: T(2), kind: "align", trigger: "align", from: "idle", to: "drinking ongoing" },
-      { t: T(2), kind: "move", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
+      { t: T(2), kind: "align", trigger: "align", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
     ]);
     expect(userText(llm.seen[2]!)).toContain("[Current state] drinking ongoing, watching_tv ongoing");
     expect(out[2]!.happened).toContainEqual({ t: T(4), kind: "timer_start", trigger: "person disappeared", activity: "drinking" });
@@ -281,7 +283,7 @@ describe("녹화 판단 답 다시 쓰기", () => {
         const out: Body<"/userfsm/happened">[] = [];
         const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", publish: (b) => out.push(b),
           recording: recorded ? { store: new JudgmentFiles(dir), at: (ms) => ({ ref: CLIP, offsetMs: ms - shiftMs - T(0) }) } : undefined });
-        const shift = (v: WorldView): WorldView => JSON.parse(JSON.stringify(v), (k, x) => (typeof x === "number" && x > T(-100) ? x + shiftMs : x));
+        const shift = (v: WorldView): WorldView => JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === "number" && x > T(-100) ? x + shiftMs : x));
         for (const v of [drinking(0), drinking(2), left(4)]) { judge.photo(shift(v)); await judge.idle(); }
         return { llm, out };
       };

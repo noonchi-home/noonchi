@@ -118,7 +118,7 @@ ${first}`);
     expect(v.latest().fsm).toEqual(saved.fsm);
     // 다음 날 runner: 떠나고 16초 뒤 Timeout → 컵 치우기
     const r = new UserFsmRunner(v.latest().fsm);
-    r.camera({ t: s(200), trigger: "none", state: "drinking ongoing" });
+    r.camera({ t: s(200), trigger: "drinking started", state: "drinking ongoing" });
     r.camera({ t: s(202), trigger: "none", state: "drinking ongoing" });
     r.camera({ t: s(204), trigger: "left seat" });
     expect(r.camera({ t: s(219), trigger: "none" })).toEqual([]);
@@ -154,7 +154,7 @@ ${first}`);
     expect(saved.fsm.states.slice(1)).toEqual(V3.states.slice(1));
     // 다음 날 09: 떠남 → 소파에 앉음 → TV 켜짐이면 타이머를 끄고 바로 컵 치우기
     const r = new UserFsmRunner(v.latest().fsm);
-    r.camera({ t: s(200), trigger: "none", state: "drinking ongoing" });
+    r.camera({ t: s(200), trigger: "drinking started", state: "drinking ongoing" });
     r.camera({ t: s(202), trigger: "none", state: "drinking ongoing" });
     r.camera({ t: s(204), trigger: "left seat(chair)" });
     r.camera({ t: s(206), trigger: "sat down(sofa)" });

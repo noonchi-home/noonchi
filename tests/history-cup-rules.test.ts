@@ -1,10 +1,8 @@
 // 컵 습관(시나리오 1): 코드가 쓴 컵 사건으로 「일어나면 바로 정리」(cup_leave_clear) · 「사용이 끝난 뒤 정리」(cup_after_next)를 고르고(채택 검사 없음)
 // 고정 글 화살표로 쓴다. 밤 흐름은 컵 사건이 있으면 반성 LLM의 컵 치우기 후보 대신 이것을 쓰고(D1), 반성 답이 거절이어도 코드 습관으로 저장한다.
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CUP_LEAVE_ON, CUP_NEXT_ON, cupChecks, cupRuleOf, withCupRule, type CupDay } from "../src/brain/history/cup-rules.js";
-import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
-import { HistoryDb } from "../src/brain/history/db.js";
+import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import type { CupEvent } from "../src/contract/cup.js";
 
 const ev = (sec: number, kind: CupEvent["kind"], by?: "resident" | "assistance") =>

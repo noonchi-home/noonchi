@@ -6,9 +6,7 @@ import type { PendingGoal } from "../../../src/contract/goal.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { EMPTY_DASH, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
 import { currentStatusRowsOf } from "../../src/dashboard/timeline";
-import type { FsmStep } from "../../../src/contract/fsm-memory.ts";
-import { STATE_TEXT } from "../../../src/world/labels.ts";
-import { BRANCHES, LEFT_SAY, MESSAGES, PLAN, REASON, branchDecision, type Branch } from "./fixtures";
+import { BRANCHES, PLAN, REASON, branchDecision } from "./fixtures";
 import { planAt as testPlanAt } from "./fixtures";
 
 const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,

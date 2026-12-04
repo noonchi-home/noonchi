@@ -55,9 +55,12 @@ const first = (cups: WorldObject[]) => [...cups].sort((a, b) => touched(b) - tou
 /** 치울 컵: 식탁 등 면 위에 놓인 컵. */
 const cupOnSurface = (world: WorldView) =>
   first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && !!o.surface && o.facts.place?.value === "on_table"));
-/** 미리 계획의 컵: 놓였던 면이 있는 컵(마시는 중이면 사람 손에 있다). 싱크대 안은 뺀다. */
-const cupOfSurface = (world: WorldView) =>
-  first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && !!o.surface && o.facts.place?.value !== "in_sink"));
+/** 미리 계획의 컵: 놓였던 면이 있는 컵(마시는 중이면 사람 손에 있다). 지금 면이 없으면 마지막으로 놓였던 면(known)을 쓴다. 싱크대 안은 뺀다. */
+const cupOfSurface = (world: WorldView, known: ReadonlyMap<string, PlacedSurface>) =>
+  first(world.objects.filter((o) => o.cls === "cup" && o.status === "present" && (!!o.surface || known.has(o.id)) && o.facts.place?.value !== "in_sink"));
+
+/** 컵이 마지막으로 놓였던 면(id · 이름). */
+export interface PlacedSurface { surface: string; label: string | null }
 
 export class UserFsmAct {
   /** 마지막으로 본 상태. */
@@ -72,11 +75,15 @@ export class UserFsmAct {
   private dispatched: { episode: string; cup: string } | null = null;
   /** 미리 계획의 컵(기다리던 컵 치우기를 그 컵을 들면 내지 않는다). */
   private planned: string | null = null;
+  /** 컵마다 마지막으로 놓였던 면. 녹화 모드는 컵을 들면 면이 지워진다(실제 U1203u 04-1: 31.1초 마시기 시작으로 음수 중에 들어갈 때 컵이 입에 있어
+   *  미리 계획이 식탁에 다시 놓인 37.6초 뒤 40.2초에야 시작해 첫 명령이 45.6초였다). 미리 계획 입력도 이 면에 컵을 둔다(placedSurface). */
+  private readonly surfaces = new Map<string, PlacedSurface>();
   private readonly done = new Set<string>();
 
   constructor(private readonly p: UserFsmActPorts) {}
 
   judgment(j: FsmJudgment): void {
+    this.remember();
     this.prepareLate();
     // 기다리던 컵 치우기는 내기 전에 사람이 다시 앉거나 그 컵을 들면 내지 않는다(실행 중 취소와 같은 Trigger)
     if (this.cancelOf(j, this.planned)) this.waiting = null;
@@ -109,6 +116,7 @@ export class UserFsmAct {
 
   /** 집 상태가 바뀜(서버 거울, src/server/home/observe.ts): 판단 사이에 컵이 면에 놓여도 그 회차의 미리 계획을 만든다(판단은 몇 초에 한 번이다). */
   onWorld(): void {
+    this.remember();
     this.prepareLate();
     this.sendLate();
   }
@@ -139,11 +147,22 @@ export class UserFsmAct {
       return;
     }
     const world = this.p.view();
-    const cup = cupOfSurface(world);
-    if (!cup?.surface) return;
+    const cup = cupOfSurface(world, this.surfaces);
+    const surface = cup ? cup.surface ?? this.surfaces.get(cup.id)?.surface : undefined;
+    if (!cup || !surface) return;
     this.unprepared = null;
     this.planned = cup.id;
-    this.p.prepare(this.record(CLEAR_CUP, cup.id, u.episode, ["prepare", u.episode], world, `${u.state} → ${CLEAR_CUP}`, u.t), cup.surface);
+    this.p.prepare(this.record(CLEAR_CUP, cup.id, u.episode, ["prepare", u.episode], world, `${u.state} → ${CLEAR_CUP}`, u.t), surface);
+  }
+
+  /** 면 위에 놓인 컵의 그 면을 기억한다. */
+  private remember(): void {
+    for (const o of this.p.view().objects) if (o.cls === "cup" && o.surface && o.status !== "gone") this.surfaces.set(o.id, { surface: o.surface, label: o.surface_label ?? null });
+  }
+
+  /** 그 컵이 마지막으로 놓였던 면. 모르면 null. */
+  placedSurface(id: string): PlacedSurface | null {
+    return this.surfaces.get(id) ?? null;
   }
 
   /** state: 그때 상태. */

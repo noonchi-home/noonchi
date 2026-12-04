@@ -33,10 +33,10 @@ const timeout = judged(36, 12, "drinking done", [
 const sat = judged(52, 14, "drinking done", [{ t: at(52), kind: "ignore", trigger: "sat down", from: "drinking done" }], undefined, "sat down");
 
 it("사용자 상태 카드: 타이머가 세는 동안 FSM 상태 뒤에 남은 초(판단한 사진 시각 기준, 올림)를 붙인다", () => {
-  expect(userFsmState([left])).toBe("음수 중 · 타이머 5초");
-  expect(userFsmState([left, quiet])).toBe("음수 중 · 타이머 3초");
-  expect(userFsmState([left, quiet, judged(33.5, 11, "drinking ongoing", [], at(35))])).toBe("음수 중 · 타이머 2초");
-  expect(userFsmState([left, quiet, timeout])).toBe("음수 끝");
+  expect(userFsmState([left])).toBe("drinking ongoing · timer 5s");
+  expect(userFsmState([left, quiet])).toBe("drinking ongoing · timer 3s");
+  expect(userFsmState([left, quiet, judged(33.5, 11, "drinking ongoing", [], at(35))])).toBe("drinking ongoing · timer 2s");
+  expect(userFsmState([left, quiet, timeout])).toBe("drinking done");
 });
 
 it("현재 판단 카드(08): 타이머 동안 기다림 → Timeout 행동 「컵 치우기」 → 실행 중 → 다시 앉음 취소 문구", () => {
@@ -78,12 +78,12 @@ it("대시보드: 사용자 FSM 판단이 있으면 현재 판단 카드는 그 
   const session = (through: StoredNodeDelivery[]) => ({
     latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(40) },
     through, stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
+    live: false, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
     clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   }) as unknown as SessionController;
   const view = render(<ManualSessionPane session={session([left, quiet])} />);
   const card = () => screen.getByRole("region", { name: "현재 판단" });
-  expect(screen.getByRole("region", { name: "현재 상태" }).querySelector("strong")).toHaveTextContent(/^음수 중 · 타이머 3초$/);
+  expect(screen.getByRole("region", { name: "현재 상태" }).querySelector("strong")).toHaveTextContent(/^drinking ongoing · timer 3s$/);
   expect(card().querySelector("[data-decision-action]")).toHaveTextContent(/^대기$/);
   expect(card().querySelector("[data-dialogue]")).toHaveTextContent(/^“3초 기다릴게요\.”$/);
   view.rerender(<ManualSessionPane session={session([left, quiet, timeout])} />);
@@ -93,9 +93,9 @@ it("대시보드: 사용자 FSM 판단이 있으면 현재 판단 카드는 그 
 
 it("사용자 상태 카드: 켜진 활동(activities)이 있으면 그 상태들을, 없거나 비었으면 마지막으로 들어간 상태를 보인다(여러 활동)", () => {
   const on = (j: StoredNodeDelivery, activities: Record<string, string>): StoredNodeDelivery => ({ ...j, userfsm: { ...j.userfsm!, activities } });
-  expect(userFsmState([on(judged(44, 20, "drinking done"), { watching_tv: "watching_tv ongoing" })])).toBe("TV 시청 중");
-  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("음수 중, TV 시청 중 · 타이머 6초");
-  expect(userFsmState([on(judged(36, 12, "drinking done"), {})])).toBe("음수 끝");
+  expect(userFsmState([on(judged(44, 20, "drinking done"), { watching_tv: "watching_tv ongoing" })])).toBe("watching_tv ongoing");
+  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("drinking ongoing, watching_tv ongoing · timer 6s");
+  expect(userFsmState([on(judged(36, 12, "drinking done"), {})])).toBe("drinking done");
 });
 
 // 08 기록(resident-run-U1203a 08-4): 실행 영수증은 없고, 취소는 Agent Trace 「활동 종료 · 활동 취소」 줄로만 남는다.
@@ -145,7 +145,7 @@ it("현재 판단 카드(08 기록): 실행 영수증이 없어도 Agent Trace �
   expect(userFsmDecision([...through, again], [], false, runs([cancelRow]))).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
 });
 
-it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 글, Agent Trace는 「명령 취소 | 원인 근거 칩 | 남은 단계 취소」 한 줄", () => {
+it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 글, Agent Trace는 「Cancel | 원인 근거 칩 | rest cancelled」 한 줄", () => {
   const snapshot = { session: "s", home: "test", seq: 15, versions: { fsm: 0, policy: 0 }, fsm: { states: [], edges: [] },
     catalog: { states: [], signals: [], actions: [] }, runtime: { current: null, decision: null }, entries: [],
   } as unknown as ManualSnapshot;
@@ -153,7 +153,7 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
     started_ms: null, ended_ms: null, state: "done" };
   const session = { latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(51) },
     through: [left, quiet, timeout, bottle, seatedAfter], stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [fsmRow, step("cancelled", "중단"), cancelRow], phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
+    live: false, playing: false, error: "", traceRows: [fsmRow, step("cancelled", "중단"), cancelRow], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
     clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as unknown as SessionController;
   render(<ManualSessionPane session={session} />);
@@ -163,12 +163,12 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
   const trace = screen.getByRole("region", { name: "Agent Trace" });
   const last = [...trace.querySelectorAll("tbody tr")].at(-1)!;
   const cells = [...last.querySelectorAll("td")];
-  expect(cells.map(td => td.textContent)).toEqual(["EXECUTION", "명령 취소", "사람1들고 있다병1시작", "남은 단계 취소"]);
-  expect([...cells[2]!.querySelectorAll("[data-graph-node], [data-graph-relation]")].map(el => el.textContent)).toEqual(["사람1", "들고 있다", "병1"]);
-  expect(trace).not.toHaveTextContent("활동 취소");
-  // 멈춤은 「명령 취소」 한 줄로만 보인다: 취소된 실행 단계 줄(이동 안내 | 중단)은 없다
-  expect(trace).not.toHaveTextContent("이동 안내");
-  expect(trace).not.toHaveTextContent(/중단/);
+  expect(cells.map(td => td.textContent)).toEqual(["EXECUTION", "Cancel", "personholdingbottle_1start", "rest cancelled"]);
+  expect([...cells[2]!.querySelectorAll("[data-graph-node], [data-graph-relation]")].map(el => el.textContent)).toEqual(["person", "holding", "bottle_1"]);
+  expect(trace).not.toHaveTextContent("activity_cancelled");
+  // 멈춤은 「Cancel」 한 줄로만 보인다: 취소된 실행 단계 줄(move | stopped)은 없다
+  expect(trace).not.toHaveTextContent("move");
+  expect(trace).not.toHaveTextContent(/stopped/);
 });
 
 it("사용자 FSM 흐름: 실행 중인 단계 줄은 보이고, 그 단계가 취소되면(같은 줄의 다음 판) 내지 않는다", () => {

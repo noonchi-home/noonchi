@@ -49,6 +49,8 @@ export class People extends Part {
   /** 이번 프레임의 발 자리에서 본 방. undefined는 새 발 자리 없음, null은 집 안 방이 아님(방을 모름으로). 감지 합치기(applyDetections) 끝에서 반영한다. */
   nextRoom: { id: string; label: string } | null | undefined = undefined;
   trail: NonNullable<WorldView["person_trail"]> = [];
+  /** 혼자 보이는 사용자 사진의 장면 그래프 답이 말한 마지막 방(world.ts noteHousehold). */
+  said: WorldView["person_said_room"] | null = null;
 
   feet(view: CameraView | null, box: readonly [number,number,number,number], size: {width:number;height:number}): Plan2 | null {
     if (!view || box[1] + box[3] >= size.height * FEET_EDGE) return null;

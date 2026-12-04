@@ -74,9 +74,6 @@ export interface PlannedCommand extends Omit<PhoneCommand, "target" | "guide"> {
 /** 서버 → 실제 폰: 명령을 지운다(계획 완료·실패·그만·새 계획으로 바뀜). id가 있으면 그 명령일 때만, 없으면 무엇이든 지운다(명령이 없는 서버에 붙은 폰). */
 export interface PhoneCommandClear { type: "command_clear"; id?: string }
 
-/** 실제 폰 → 서버: 답 단추를 눌렀다(「완료」·질문 답). id·step은 받은 명령 그대로. 지금 단계가 아니면 서버가 무시한다. */
-export interface PhoneAnswer { type: "answer"; id: string; step: string; choice: string }
-
 /** 승인 답: 승인(기억, 같은 일은 다음부터 묻지 않음), 거절(이번만, 하지 않고 기억하지 않음). 위험 목록은 둘 다 이번만. src/agent/approval.ts가 기억한다. */
 export type ApprovalAnswer = "approve" | "reject";
 
@@ -88,19 +85,10 @@ export interface PhonePending { token: string; deviceLabel: string; reason: stri
  *  서버는 말 답(「완료」·질문 답·승인·거절)을 이 명령·token에만 받는다(src/act/track/answers.ts onHeard, src/server/home/phone.ts). */
 export type HeardAt = ({ kind: "command"; id: string; step: string } | { kind: "none" }) & { pending: string[] };
 
-/** 실제 폰 → 서버: 들은 말(say, at은 말할 때 떠 있던 것), 승인 답(confirm, choice가 없으면 approve)·취소(cancel).
- *  들은 말이 지금 명령·질문의 답이고 at이 그 명령이면 서버가 그 답으로 받는다(「완료」「다 했어」, 「그만」은 at과 상관없이 계획을 그만둔다). */
-export type PhoneTalk = { type: "say"; text: string; at?: HeardAt } | { type: "confirm"; token: string; choice?: ApprovalAnswer } | { type: "cancel"; token: string };
-
-/** 실제 폰 → 서버: 연결하자마자 보내는 폰 계약 판본(형 src/contract/phone-version.ts, 값 src/phone/protocol.ts·ui/src/phone/protocol.ts). 없거나 다르면 서버가 그 탭을 옛 탭으로 둔다. */
-export interface PhoneHello { type: "hello"; protocol: number }
-
 /** 서버 → 실제 폰: 말·승인의 답. text가 빈 글이면 보이지도 읽지도 않는다(명령의 답을 말로 한 때: 다음 명령이 따로 온다).
  *  pending은 에이전트 답에만 싣는 지금 승인 대기 목록이다. 없으면(명령의 답·승인·취소·오류) 실제 폰은 목록을 그대로 둔다. */
 export interface PhoneTalkReply { type: "reply"; text: string; pending?: PhonePending[] }
 
-/** 서버가 실제 폰에 보내는 명령 메시지. */
-export type PhoneCommandMessage = PhoneCommand | PhoneCommandClear;
 /** 실행 추적이 폰 서버에 넘기는 명령 메시지. */
 export type PlannedCommandMessage = PlannedCommand | PhoneCommandClear;
 /** Source JPEG packets the recording phone sends at the original capture offsets. */

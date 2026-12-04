@@ -7,7 +7,6 @@ import type { Detector } from "../src/observe/detector.js";
 import type { CameraView, Detection, SceneObservation } from "../src/contract/observe.js";
 import type { WorldObject } from "../src/contract/world.js";
 import { VlmClient } from "../src/infer/vlm.js";
-import { ObservationPipeline } from "../src/observe/pipeline.js";
 import { sha256 } from "../src/observe/ring.js";
 import { TOP_NOTE } from "../src/observe/scene.js";
 import { topDropOf } from "../src/observe/top.js";

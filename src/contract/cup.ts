@@ -1,6 +1,5 @@
 // 컵 사건(시나리오 1 학습, src/goal/cup.ts가 내고 기록 DB가 「컵 사용 관측」 줄로 남긴다). 순수 타입만 둔다.
 
-export type CupOutcome = "put_away" | "reused" | "missed" | "stayed";
 type CupStamp = { home: string; cup: string; surface: string; atMs: number; originId: string };
 export type CupEvent = CupStamp & (
   /** 식탁 구역에서 마시던 한 사람이 그 컵을 식탁 위나 손에 둔 채 구역을 벗어나거나 안 보임(1초 넘게 이어짐, 시각은 그 첫 사진). */

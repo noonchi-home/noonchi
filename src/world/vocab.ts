@@ -392,8 +392,6 @@ export const NOW_FACETS: Readonly<Record<Target, readonly Facet[]>> = {
 
 /** 관절 자세 → 사람 자세 값(src/world/pose.ts Posture). 다리 가림·모름은 사실을 바꾸지 않는다. */
 export const POSE_POSTURE = { standing: "standing", sitting: "sitting", lying: "lying" } as const satisfies Record<string, StateOf<"posture">>;
-/** 쓰러짐 의심 자세 값의 이름. 쓰러짐 감지는 없어 이 값을 만드는 코드는 없고, 키워드 판단 글(src/brain/keyword/text.ts)만 읽는다. */
-export const POSE_FALL = "fall_suspected" as const;
 /** 관절로 든 물건이 보이면 그 물건의 자리 값과 사람의 들고 있음 값. */
 export const POSE_HOLD = { object: "in_hand", person: "holding_object" } as const satisfies { object: StateOf<"place">; person: StateOf<"holding"> };
 

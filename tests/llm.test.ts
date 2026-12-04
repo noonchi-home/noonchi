@@ -112,7 +112,7 @@ describe("판단 LLM 전송", () => {
 
   it("넘겨주기(3xx)는 따라가지 않는다", async () => {
     let hits = 0;
-    const srv = createServer((req, res) => { hits++; res.writeHead(302, { location: "/elsewhere" }); res.end(); });
+    const srv = createServer((_req, res) => { hits++; res.writeHead(302, { location: "/elsewhere" }); res.end(); });
     const { port } = await listenRetry(srv, 0, "127.0.0.1");
     close = () => srv.close();
     const s = fsmLlmSettings({ INFERENCE_MODE: "vllm", PAM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1` });

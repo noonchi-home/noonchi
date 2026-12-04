@@ -25,7 +25,7 @@ export { findRoutines, minuteOfDay, routineAllows, routineEdge, withRoutines, RO
 export { readDayMemory } from "./history/reflect.js";
 export { ManualLearning, StaleManualCursor, UserFsmVersions, type UserFsmVersion } from "./manual/store.js";
 export { reflectUserFsm } from "./manual/reflection.js";
-export { UserFsmAct, type FsmJudgment } from "./userfsm/exec.js";
+export { UserFsmAct, type FsmJudgment, type PlacedSurface } from "./userfsm/exec.js";
 export { ApplianceTriggers, PICK_LISTS, startUserFsmNode, UserFsmJudge } from "./userfsm/node.js";
 export { JudgmentFiles, judgmentKey } from "./userfsm/recorded.js";
 export type { UserFsm } from "./userfsm/fsm.js";

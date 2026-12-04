@@ -2,14 +2,9 @@
 // 기대값은 계획 「장면별 시험 표」와 촬영 진행표의 화면 줄 그대로 적는다.
 // 재생 「normal」: 식탁에서 마시고 떠남 → 소파에서 TV 시청 → 컵 정리 → 거실 대기 자리 → 소파를 떠남 → TV 끔(시나리오 3 한 저녁 · 시나리오 2 ③).
 // 재생 「remote_off」(관찰 학습): 소파를 떠난 지 20초에 사용자가 등록 전원 단추로 TV를 끈다(시나리오 2 ①).
-import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ScenarioEvent } from "../scripts/scenario1-judge.js";
-import type { FsmMemory } from "../src/brain/decision.js";
-import { HistoryDb } from "../src/brain/history/db.js";
-import { reflectionDetail } from "../src/brain/history/reflection-detail.js";
 import type { TraceRow } from "../src/contract/trace.js";
-import type { TvHabitEvent } from "../src/contract/tv-habit.js";
 import { replayScenario, replayTraceRows, type ReplayCapture, type ReplayView } from "./helpers/scenario1-replay.js";
 
 const line = (r: TraceRow) => `${r.name} · ${r.input} → ${r.output}`;

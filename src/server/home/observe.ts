@@ -17,7 +17,7 @@ import { BusNode, Outbox } from "../../bus/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
 import type { WorldChange } from "../../contract/world.js";
-import { floorLookup, roomNamedAt, locateZone, zoneAt, type LayoutEditor } from "../../layout/index.js";
+import { floorLookup, roomByName, roomNamedAt, locateZone, zoneAt, type LayoutEditor } from "../../layout/index.js";
 import { createPipeline, loadObserveConfig, LookClient, lookRoutes, startPerceptionNode, vlmStepMs } from "../../observe/index.js";
 import { WorldState, startWorldMirror, startWorldNode, surfacesFromLayout, type PlaneSurface } from "../../world/index.js";
 import { historyRoutesVia } from "../../record/index.js";
@@ -58,7 +58,7 @@ export function startWorld(core: HomeCore): void {
   // 카메라로 본 가전 상태는 허브로 넘긴다(src/devices/hub/signals.ts observe): 실제 출처가 없으면 기기 상태가 되고, 실제 상태와 다르면 처음 한 번 로그에 남긴다
   const world = brainWanted && core.phoneOn
     ? new WorldState({
-      surfaces, floorAt: floorLookup(core.plan.rooms), roomAt: roomNamedAt(core.floorPlan, twin.rooms), devices: () => signals.list(),
+      surfaces, floorAt: floorLookup(core.plan.rooms), roomAt: roomNamedAt(core.floorPlan, twin.rooms), roomNamed: roomByName(twin.rooms), devices: () => signals.list(),
       locate: (id) => { const c = layout?.editor.center(id); return c ? [c.position[0], c.position[2]] : null; },
       place: (id) => layout?.editor.center(id)?.position ?? null,
       // 사람 구역(Vision 「장소」 칩): 목표 판정(src/goal/triggers.ts)과 같은 0.1m 경계, 경계 위는 구역 없음
@@ -125,7 +125,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const brainStarted = new Promise<void>((r) => { brainReady = r; });
   core.brainMirror = await startWorldMirror({
     bus, epoch, name: "brain", clock, log,
-    routes: (node, afterRev) => {
+    routes: (node) => {
       core.out.brain = new Outbox(node, { clock, log });
       if (core.manualTv) {
         node.on("/device/changes", event => {

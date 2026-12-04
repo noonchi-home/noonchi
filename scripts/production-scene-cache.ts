@@ -12,7 +12,7 @@ import { askSceneGraph } from "../src/observe/scene.js";
 import { FrameRing } from "../src/observe/ring.js";
 import { readRegisteredPanels } from "./registered-panels.js";
 import { accepts, activeClearedCup, clearedCupLine, nextClearedCup, SceneGraphReader, withClearedPhoto, type ClearedCupState } from "../src/world/index.js";
-import { readFootageCoverage, readFootageResults, readFootageSettings, runFootageBatches } from "./footage-batches.js";
+import { readFootageCoverage, readFootageResults, runFootageBatches } from "./footage-batches.js";
 import { loadFootageAnalysis } from "./footage-fsm.js";
 import { readFootageSequence } from "./footage-sequence.js";
 import { readTvSequence } from "./footage-tv-sequence.js";
