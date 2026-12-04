@@ -63,8 +63,8 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 | `PLAN_TOKEN` | Bearer token for external plan submissions. Generate a long random value, for example with `openssl rand -hex 32`. |
 | `VLM_LIVE_MODEL` | Defaults to `Qwen/Qwen3-VL-8B-Instruct-FP8`, served as `vlm`. |
 | `PAM_LIVE_MODEL` | Defaults to `Qwen/Qwen3.5-27B-GPTQ-Int4`, served as `pam`. |
-| `PAM_MAX_MODEL_LEN` | Context limit shared with the PAM input budget. Default 32768. |
-| `PAM_LLM_BASE_URL`, `PAM_LLM_MODEL` | Override the PAM endpoint and model selected by the inference mode. |
+| `PAM_MAX_MODEL_LEN` | Context limit shared with the decision LLM input budget. Default 32768. |
+| `PAM_LLM_BASE_URL`, `PAM_LLM_MODEL` | Override the decision LLM endpoint and model selected by the inference mode. |
 | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The voice and planning agent needs a supported provider key in either mode. OpenAI mode also uses an OpenAI key for vision and the FSM decision model. |
 | `HF_TOKEN` | Required only for restricted Hugging Face model downloads. |
 | `THINQ_TOKEN` | Used when connecting to real ThinQ appliances. |

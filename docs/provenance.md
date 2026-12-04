@@ -7,7 +7,6 @@ These modules adapt earlier project work. The source names and revisions below i
 | `src/world/confirm.ts` | Jihun Shin, noonchi-server `f8545a1`, `noonchi/changes.py` | Confirmation and disappearance from repeated observations. |
 | `src/world/relations.ts` | Same revision, `relations.py`, `packet.py`, `remaining.py` and `config/noonchi.yaml` | Object-to-appliance relations, appliance state labels and remaining-time estimates. |
 | `src/brain/history/summary.ts` | Same revision, `reflection.py:build_summary` | Chronological daily summaries of significant events. |
-| `src/world/trigger.ts` | Same revision, `sendrule.py` | Periodic decision scheduling and idle suppression. |
 | `src/observe/ring.ts` | Same revision, `sources.py:TwinEyeSource.next` | Sampling recent observations for a model request. |
 | `src/brain/history/db.ts` | Same revision, `store.py:Store` | Persistent records and memory storage. |
 | `src/brain/history/reflect.ts` | Same revision, `reflection.py:run_reflection` | Reflection on the daily record. |
