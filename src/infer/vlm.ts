@@ -3,6 +3,7 @@
 // signal이 끊기면 HTTP 요청도 끊고 다시 묻지 않는다(aborted: true). 다시 묻는 요청도 같은 signal·같은 제한 시간 안에서 한다.
 import { appendFileSync } from "node:fs";
 import { estimateCostUsd } from "./cost.js";
+import { headWithin } from "../shared/cut.js";
 import type { ModelEndpoint } from "./endpoints.js";
 import { OpenAICompatClient, type ChatPart } from "./openai-compat.js";
 
@@ -54,7 +55,7 @@ export class VlmClient {
           rawLog({ kind: "call", sentAt, ms: Date.now() - sentAt, attempt: attempts, ok: true, images: o.images.length, usage: r.usage, text: r.text });
           return { value, costUsd: cost, model, attempts };
         } catch (e) {
-          rawLog({ kind: "call", sentAt, ms: Date.now() - sentAt, attempt: attempts, ok: false, why: (e as Error).message.slice(0, 1500), images: o.images.length, usage: r.usage, text: r.text });
+          rawLog({ kind: "call", sentAt, ms: Date.now() - sentAt, attempt: attempts, ok: false, why: headWithin((e as Error).message, 1500), images: o.images.length, usage: r.usage, text: r.text });
           /* 형식 오류: 다시 묻는다 */
         }
       } catch (e) {
