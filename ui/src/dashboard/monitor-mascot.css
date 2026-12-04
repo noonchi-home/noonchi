@@ -33,9 +33,9 @@
 .monitor-states strong { font-size: var(--text-headline); line-height: var(--text-headline--line-height); font-weight: 700; color: var(--ink); }
 .monitor-states [data-state-value="person"] { color: var(--brand); }
 
-/* 그래프 칩(장면 그래프 줄 · Agent Trace INPUT): 노드 칩 chip, 관계 칩 chip-accent, 시작/끝·바뀜 표 brand 바탕 */
+/* 그래프 칩(장면 그래프 줄 · Agent Trace INPUT): 노드 칩 chip, 관계 칩 · 속성 칩 chip-accent, 시작/끝·바뀜 표 brand 바탕 */
 .monitor-graph-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.monitor-graph-chips :is([data-graph-node], [data-graph-relation]) {
+.monitor-graph-chips :is([data-graph-node], [data-graph-relation], [data-graph-attribute]) {
   padding: 4px 12px;
   border-width: var(--ppt-table-rule);
   font-size: var(--text-label);
@@ -94,6 +94,8 @@ INPUT은 남는 너비 전부다(1920 폭에서 렌더 기록 글을 잰 값: ui
 }
 .monitor-scene-rows > li[data-scene-empty] { border-bottom-color: transparent; color: var(--ink-3); }
 .monitor-scene-rows .monitor-graph-chips { flex-wrap: nowrap; gap: 8px; }
+/* 속성 줄 칩 사이 「.」 · 「=」: 칩이 아닌 흐린 작은 글, 칩과 세로 가운데(.monitor-graph-chips align-items) */
+.monitor-scene-rows [data-graph-mark] { color: var(--ink-3); font-size: var(--text-caption); line-height: var(--text-caption--line-height); }
 .monitor-scene-rows [data-scene-place] { margin-left: auto; padding-left: 8px; color: var(--ink-3); font-size: var(--text-caption); line-height: var(--text-caption--line-height); }
 .monitor-scene-graph [data-scene-trigger] {
   display: flex;
