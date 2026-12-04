@@ -8,8 +8,10 @@ import { ATTRIBUTE_VALUES, CLASSES, GRAPH_ACTOR, GRAPH_NONE, type AttributeValue
 export const SCENE_MAX = 8;
 
 /** rank: 넘칠 때 남기는 차례(작을수록 먼저). 바뀐 관계 → 사람 관계 → 물건 관계.
- *  attribute: 속성 줄(관계가 아니라 노드 속성 값)의 슬라이드 표기 글 「tv_1.vision = turned_on」. 관계 줄이면 null이고, 속성 줄이면 관계·대상은 빈 글이다. */
-export interface SceneRow { key: string; subject: string; relation: string; object: string; attribute: string | null; place: string; changed: boolean; rank: number }
+ *  attribute: 속성 줄(관계가 아니라 노드 속성 값)의 노드 · 속성 · 값(슬라이드 표기 「tv_1.vision = turned_on」의 세 칸). 관계 줄이면 null이고, 속성 줄이면 관계·대상은 빈 글이다. */
+export interface SceneRow { key: string; subject: string; relation: string; object: string; attribute: SceneAttribute | null; place: string; changed: boolean; rank: number }
+/** 속성 줄 세 칸: 카드는 [node] . [name] = [value] 칩으로 그린다(사용자 12-04). */
+export interface SceneAttribute { node: string; name: string; value: string }
 
 /** 「cup_1」 → 「cup」. 낱말 표에 있는 낱말(dining_table 등)은 그대로. */
 function kind(word: string) {
@@ -59,9 +61,9 @@ export function sceneGraphRows(through: readonly StoredNodeDelivery[], limit = I
     const key = keyOf(r);
     if (rows.some(row => row.key === key)) continue;
     const changed = !before.has(key);
-    // 속성 값(비전 상태·내용물)은 관계 칩이 아니라 슬라이드 표기 글이다: 노드.속성 = 값(받은 키 그대로, tv_1.vision = turned_off)
+    // 속성 값(비전 상태·내용물)은 관계가 아니라 노드 · 속성 · 값이다(받은 키 그대로, tv_1 · vision · turned_off)
     const value = Object.hasOwn(ATTRIBUTE_VALUES, r.relation) ? ATTRIBUTE_VALUES[r.relation as keyof typeof ATTRIBUTE_VALUES] : undefined;
-    const attribute = value ? `${node(r.subject)}.${value.attribute} = ${r.relation}` : null;
+    const attribute = value ? { node: node(r.subject), name: value.attribute, value: r.relation } : null;
     rows.push({ key, subject: node(r.subject), relation: value ? "" : r.relation, object: value ? "" : node(r.object), attribute, place: placeWord(r.place), changed,
       rank: (changed ? 0 : 2) + (isPerson(r.subject) || isPerson(r.object) ? 0 : 1) });
   }

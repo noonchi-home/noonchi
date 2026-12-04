@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Item } from "../components/ui/item";
 import { Status } from "../components/ui/status";
-import { GraphChips } from "./GraphChips";
+import { AttributeChips, GraphChips } from "./GraphChips";
 import { keepRows, SCENE_MAX, type SceneRow } from "./scene-graph";
 import type { TriggerLine } from "./user-fsm";
 import { EN } from "./english";
@@ -31,10 +31,10 @@ export function SceneGraphCard({ rows, trigger }: { rows: readonly SceneRow[] | 
   return <Item asChild variant="monitor" aria-label={EN.sceneGraph} className="monitor-scene-graph">
     <section ref={card}>
       <h2>{EN.sceneGraph}</h2>
-      {/* 줄마다 [주어 칩][관계 칩][대상 칩](속성 줄은 「노드.속성 = 값」 글), 바뀐 줄은 「changed」 표, 장소(노드 속성)는 줄 오른쪽 끝 작은 글 */}
+      {/* 줄마다 [주어 칩][관계 칩][대상 칩](속성 줄은 [노드 칩] . [속성 칩] = [값 칩]), 바뀐 줄은 「changed」 표, 장소(노드 속성)는 줄 오른쪽 끝 작은 글 */}
       <ul className="monitor-scene-rows" aria-label={EN.sceneGraph}>{!shown?.length ? <li data-scene-empty>{EN.noScene}</li> : shown.map(row => {
         return <li key={row.key} data-scene-row data-changed={row.changed || undefined}>
-          {row.attribute ? <span data-graph-attribute>{row.attribute}</span> : <GraphChips subject={row.subject} relation={row.relation} object={row.object} />}
+          {row.attribute ? <AttributeChips {...row.attribute} /> : <GraphChips subject={row.subject} relation={row.relation} object={row.object} />}
           {row.changed && <Status variant="delivery" data-scene-changed>{EN.changed}</Status>}
           <small data-scene-place>{row.place}</small>
         </li>;
