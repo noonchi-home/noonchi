@@ -84,7 +84,7 @@ describe("합성 기록 넣기", () => {
   it("반성은 날마다 다음 날부터 쓰는 판본을 남기고, 오늘 쓸 판본은 마시다 떠나면 치우고 밤에는 묻지 않기를 바란다는 기억이다", () => {
     const db = HistoryDb.open(":memory:", 540);
     const r = seedHistory(db, { home: "mokryeon_180b", end: END });
-    expect(db.list({ kinds: ["reflection"] }).map((x) => x.text)).toEqual(DAYS.map((d, i) => `반성 완료: 기억 ${i + 2}판, ${i < 6 ? DAYS[i + 1] : "2026-11-09"}부터`));
+    expect(db.list({ kinds: ["reflection"] }).map((x) => x.text)).toEqual(DAYS.map((_d, i) => `반성 완료: 기억 ${i + 2}판, ${i < 6 ? DAYS[i + 1] : "2026-11-09"}부터`));
     expect(DAYS.map((d) => pins(db)[d])).toEqual([1, 2, 3, 4, 5, 6, 7]);
     const today = db.memoryFor("2026-11-09")!;
     expect(today.version).toBe(8);

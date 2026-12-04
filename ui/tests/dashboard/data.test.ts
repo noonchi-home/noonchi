@@ -7,9 +7,7 @@ import type { TraceRow } from "../../../src/contract/trace.ts";
 import { EMPTY_DASH, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
 import { currentStatusRowsOf } from "../../src/dashboard/timeline";
 import run from "../../src/dashboard/fake-run.json";
-import type { FsmStep } from "../../../src/contract/fsm-memory.ts";
-import { STATE_TEXT } from "../../../src/world/labels.ts";
-import { BRANCHES, LEFT_SAY, MESSAGES, PLAN, REASON, branchDecision, type Branch } from "./fixtures";
+import { BRANCHES, PLAN, REASON, branchDecision } from "./fixtures";
 
 const feed = (ms: ServerMessage[], now = 0) => ms.reduce((s, m) => reduceDash(s, m, now), EMPTY_DASH);
 const at = (i: number) => feed(run.moments[i]!.messages as ServerMessage[]);

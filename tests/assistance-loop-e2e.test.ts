@@ -2,9 +2,6 @@ import { expect, it } from "vitest";
 import type { DecisionRecord } from "../src/contract/events.js";
 import { assistanceReplay } from "./helpers/assistance-replay.js";
 import { planCalls, plannerRespond } from "./helpers/planner.js";
-import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
-import { ambiguousVariant, assistanceEvenings, learningVariant, localTime as at, type LearningEvening } from "./fixtures/assistance/learning.js";
-import { residentStudio, seeResident } from "./fixtures/assistance/resident.js";
 
 it("runs a safe request through the live manager and act nodes without a phone, network device or model", async () => {
   const replay = await assistanceReplay({});

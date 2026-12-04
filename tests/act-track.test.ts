@@ -11,10 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { walkingMap } from "../src/layout/walk-guide.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { HistoryDb } from "../src/brain/history/db.js";
 import type { ActionChoice } from "../src/act/prompts.js";
 import { DONE_NOTICE_MS, type ExecutionTracker, TRACK_DEFAULTS, type ContentsLook, type Stall } from "../src/act/track/tracker.js";
-import type { TrackCore } from "../src/act/track/core.js";
 import { ApprovalStore, type ApprovalAnswer } from "../src/agent/approval.js";
 import type { AgentStep } from "../src/agent/planTools.js";
 import type { PlanResult } from "../src/agent/index.js";
@@ -24,15 +22,13 @@ import { TASKS, clearsAway, putAway, targetOf, taskOf } from "../src/act/tasks.j
 import { PlanDraft, resubmit } from "../src/agent/planTools.js";
 import type { BrainLog, CloserResult, DecisionRecord } from "../src/contract/events.js";
 import type { HeardAt, PlannedCommand, PlannedCommandMessage } from "../src/contract/phone.js";
-import type { WorldChange, WorldObject, WorldView } from "../src/contract/world.js";
+import type { WorldObject, WorldView } from "../src/contract/world.js";
 import { PlanHub } from "../src/act/hub.js";
 import { APPROVAL_TEXT, CHECK_TEXT, DOCK_TEXT, EXEC_TEXT, PEEK_TEXT, STEP_COMMAND, STEP_LABEL, TOP_TEXT, USE_THOUGHT } from "../src/act/labels.js";
 import { CONTENTS_HOLD, PEEK } from "../src/act/robot/contents.js";
 import { FIND } from "../src/act/robot/find.js";
 import { DOCK, USER_ROOM_MS } from "../src/act/robot/dock.js";
 import { PHONE_PROTOCOL } from "../src/phone/protocol.js";
-/** 인덕션 켜기 전 질문(서버 글). */
-const ASK_ON = "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?";
 import { WorldState, type CloserPass } from "../src/world/state/world.js";
 import { sha256 } from "../src/observe/ring.js";
 import type { EngineFrame, Detection, CameraView } from "../src/contract/observe.js";
@@ -41,9 +37,6 @@ import { SMALL_SCENE, smallFloor } from "./helpers/floor.js";
 import { viewLooking } from "./helpers/camera.js";
 import { standing } from "./helpers/poses.js";
 import { cupSteps, fillSteps, planCalls, planContext, startFakePlanner, testPlanner, type FakePlanner } from "./helpers/planner.js";
-import { describeDevice } from "../src/devices/mapping.js";
-import { MemoryHub } from "../src/devices/hub/memory.js";
-import { deviceRunner } from "../src/act/devices.js";
 import { det } from "./helpers/detectors.js";
 import { heardAtOf } from "./helpers/ws.js";
 import { see as vlmSee } from "./helpers/vlm-scene.js";
@@ -677,7 +670,7 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
   });
 
   it("다른 행동을 고른 새 판단은 진행 중 계획을 바꾸고, 실제 폰의 앞 명령을 지운 뒤 새 명령을 보낸다", async () => {
-    const { t, decide, phone, plans, exec } = setup();
+    const { decide, phone, plans, exec } = setup();
     await decide(decision);
     await decide(ask("fsm-2", 2));
     expect(exec().find((l) => l.plan_id === "plan:fsm-1" && l.state === "failed")).toMatchObject({ text: EXEC_TEXT.superseded });
@@ -1939,7 +1932,7 @@ describe("실행 추적: 승인(처음 하는 판단 계획)", () => {
   });
 
   it("기억에 승인이 있으면 묻지 않고 첫 명령이 바로 「식탁으로 이동해 주세요」", async () => {
-    const { t, decide, spoken, phone } = setup({ approvals: store({ "task:컵 치우기": "approve" }) });
+    const { decide, spoken, phone } = setup({ approvals: store({ "task:컵 치우기": "approve" }) });
     await decide(decision);
     expect(spoken()).toEqual(["식탁으로 이동해 주세요"]);
     expect(phone.some((m) => m.type === "command" && m.step.endsWith(":approve"))).toBe(false);
@@ -1964,7 +1957,7 @@ describe("실행 추적: 승인(처음 하는 판단 계획)", () => {
   it("예전 파일의 「하지 마」 기억은 버린다: 그 계획도 판단이 오면 다시 묻는다", async () => {
     const path = join(mkdtempSync(join(tmpdir(), "track-")), "approvals.json");
     writeFileSync(path, JSON.stringify({ always: {}, never: { "task:컵 치우기": "t0" } }));
-    const { t, decide, last } = setup({ approvals: new ApprovalStore(path, () => "t") });
+    const { decide, last } = setup({ approvals: new ApprovalStore(path, () => "t") });
     await decide(decision);
     expect(last()).toMatchObject({ type: "command", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", choices: APPROVE });
   });
@@ -1994,7 +1987,7 @@ describe("실행 추적: 승인(처음 하는 판단 계획)", () => {
   });
 
   it("기억이 비어 있어도 질문 계획(사용자에게 물어보기)은 승인을 묻지 않고 첫 명령이 바로 그 질문이다", async () => {
-    const { t, decide, spoken, phone } = setup({ approvals: store() });
+    const { decide, spoken, phone } = setup({ approvals: store() });
     await decide(ask("fsm-1", 1));
     expect(spoken()).toEqual(["컵을 치울까요?"]);
     expect(phone[0]).toMatchObject({ step: "plan:fsm-1:1", choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }] });
@@ -2500,7 +2493,6 @@ describe("실행 추적 + 실제 World State(기준점을 맞춘 카메라)", ()
 describe("실행 추적: 계획 밖 가까이 가서 보기는 새로 시작하지 않는다(판단 전 보기 B 뒤에도 모를 때)", () => {
   const fact = (value: string) => ({ value, at_ms: 9_000, since_ms: 9_000, certainty: "confirmed" as const });
   const OPAQUE: WorldObject["facts"] = { body: fact("opaque"), contents: fact("contents_unknown") };
-  const GUESS: WorldObject["facts"] = { contents: { ...fact("empty"), certainty: "inferred" } };
   const NOONCHI = ["컵 치우기", "사용자에게 물어보기", "세탁물 건조기로 옮기기", "에어컨 켜기", "컵에 물 채워 주기", "컵에 콜라 따라 주기"];
   /** 사람이 보이고(먹는 중) 식탁에 컵 하나가 있는 집. 폰 눈은 컵 [2, 1]에서 1m(eye false면 맞추기 전). looks: 받은 위에서 보기 부탁. */
   function idleSetup(o: { facts?: WorldObject["facts"]; tasks?: string[]; eye?: boolean; person?: boolean; over?: Parameters<typeof setup>[0] } = {}) {

@@ -49,12 +49,6 @@ describe("읽기 층 흐름 규칙", () => {
     expect(states(off[0]!, "d1")).toEqual(expect.arrayContaining(["sitting_on.sofa"]));
   });
 
-  // 08 식탁 복귀까지 대기(2026-12-02 take-8-tr6fL2, 44.4초 e105 답 그대로): 돌아오는 사람 손의 리모컨을 상자 없는 cup_1로 한 장 답했고, 떠난 컵(d2)은 식탁에 그대로였다
-  const e105 = (t: number) => at(t, [{ id: "d1", class: "person", box: [144, 24, 42, 183] as const }, { id: "d2", class: "cup", box: [141, 204, 27, 33] as const },
-    { id: "d3", class: "bottle", box: [90, 150, 33, 81] as const }], [R("d1", "holding", "cup_1"), R("d1", "standing_at", "chair"), R("d1", "living_room"),
-    R("d2", "placed_on", "dining_table", "kitchen"), R("d2", "contents_unknown", "none", "kitchen"), R("d2", "kitchen", "none", "kitchen"),
-    R("d3", "placed_on", "dining_table", "kitchen"), R("d3", "contents_unknown", "none", "kitchen"), R("d3", "kitchen", "none", "kitchen"),
-    R("cup_1", "contents_unknown"), R("chair", "living_room"), R("dining_table", "kitchen", "none", "kitchen")]);
   it("든 물건은 손에 있음이고 놓인 자리 사실을 함께 내지 않는다. 감지에 없이 놓인 컵은 사진 전체 상자다", () => {
     const read = new SceneGraphReader().read(at(1, [P], [R("d1", "holding", "cup_1"), R("cup_1", "placed_on", "dining_table")]));
     expect(states(read, "cup_1")).toEqual(["in_hand"]);

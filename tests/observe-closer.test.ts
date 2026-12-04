@@ -7,7 +7,7 @@ import type { BrainLog } from "../src/contract/events.js";
 import type { WorldChange } from "../src/contract/world.js";
 import { VlmClient } from "../src/infer/vlm.js";
 import { cropJpeg } from "../src/observe/crop.js";
-import { closerSpanMs, closerStaleMs, createPipeline, ObservationPipeline } from "../src/observe/pipeline.js";
+import { closerSpanMs, closerStaleMs, createPipeline } from "../src/observe/pipeline.js";
 import { sha256 } from "../src/observe/ring.js";
 import { CLOSER_NOTE } from "../src/observe/scene.js";
 import { WorldState } from "../src/world/state/world.js";

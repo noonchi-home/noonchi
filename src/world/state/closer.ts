@@ -10,7 +10,7 @@ import { CHANGE_TEXT, onSurface } from "../labels.js";
 import { vlmFirst } from "../merge.js";
 import { pixelOf, placePoint, type PlaneSurface } from "../place.js";
 import { CLASSES, NOW_FACETS, POSE_HOLD, sameDrinkware, STATES, VLM_ONLY, type StateKey, type StateOf } from "../vocab.js";
-import { OBJ_CLASSES, Part, VLM_MATCH_M, dist, fits, fromCamera, type Obj, type V3 } from "./core.js";
+import { Part, VLM_MATCH_M, dist, fits, fromCamera, type Obj, type V3 } from "./core.js";
 
 /** 관찰 모드 가까이 보기가 고르는 서로 다른 원본 프레임 수(src/observe/pipeline.ts closerFrames). 물건을 만드는 것은 VLM 답뿐이다. */
 export const CLOSER_NEW_FRAMES = 3;

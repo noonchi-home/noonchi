@@ -60,7 +60,7 @@ export function replay(name: string, twin = true, trace?: (step: string, w: Worl
     const eye = { position: [s.view.origin[0], s.view.origin[2]] as [number, number], height_m: s.view.origin[1], yaw_deg: 0, pitch_deg: 0 };
     if (s.crop) {
       // 가까이 본 답: 잘라 키운 사진의 감지를 엔진 프레임 픽셀로 옮겨 묶고, 그 장의 VLM 답으로 넣는다(원본 프레임 id는 「.c」 앞)
-      const [cx, cy, cw, ch] = s.crop;
+      const [cx, cy, cw] = s.crop;
       const k = cw / s.size[0];
       const source = s.frame.split(".")[0]!;
       const dets = s.dets.map((d) => ({ ...det(d.class as DetLabel, d.score, [cx + d.box[0] * k, cy + d.box[1] * k, d.box[2] * k, d.box[3] * k], 0), edge: false }));

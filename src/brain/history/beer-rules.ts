@@ -1,7 +1,6 @@
 import { FOLLOW_SECONDS } from "./adopt.js";
 
 import type { BeerContext, BeerEvent, BeerRule } from "../../contract/beer.js";
-import type { FsmMemory } from "../decision.js";
 
 export type { BeerEvent, BeerRule } from "../../contract/beer.js";
 

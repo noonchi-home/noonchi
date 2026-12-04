@@ -1,8 +1,7 @@
 // 집 실행 묶음의 말풍선 카드 잇기(src/act/say.ts sayLine): 계획 방송·실제 폰 명령·World State 바뀜·판단 타이머 뒤에 다시 보고, 글이 바뀔 때만 대시보드로 보낸다.
 // 끝난 지 20초·가까이 보기 6초·외부 연락 결과 20초·반성 20초는 계획 updatedAt(PlanHub, Date.now)과 같은 시계로 잰다.
 import type { Body } from "../../bus/index.js";
-import { SAY_DONE_MS, TASK_NAMES, sayLine } from "../../act/index.js";
-import type { BrainLog } from "../../contract/events.js";
+import { TASK_NAMES, sayLine } from "../../act/index.js";
 import type { HomeCore } from "./core.js";
 
 /** 말풍선 카드 글을 다시 보는 speak를 단다. 그 전에는 speak가 아무것도 하지 않는다. */

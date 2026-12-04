@@ -448,7 +448,7 @@ describe("허브 선택(HUB=memory|matter)", () => {
   it("matter 모듈의 createMatterHub를 쓴다", async () => {
     const fake = new MemoryHub(homeDevices()) as DeviceHub;
     let got: unknown;
-    const r = await createHub("matter", data, { importer: async () => ({ createMatterHub: (twinData: unknown, o: unknown) => { got = o; return fake; } }), transport: "local" });
+    const r = await createHub("matter", data, { importer: async () => ({ createMatterHub: (_twinData: unknown, o: unknown) => { got = o; return fake; } }), transport: "local" });
     expect(r.hub).toBe(fake);
     expect(r.kind).toBe("matter");
     expect(got).toMatchObject({ transport: "local" });

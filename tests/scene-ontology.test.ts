@@ -103,16 +103,6 @@ describe("낱말장 = 기획서 온톨로지", () => {
 
 describe("신호를 일곱 관계와 속성으로 정한다", () => {
   const onTable = R("d2", "placed_on", "dining_table");
-  const sit = R("d1", "sitting_on", "chair");
-  const sip = [R("d1", "holding", "d2"), R("d1", "mouth_on", "d2")];
-  /** 앉아 마시고, 앉은 채 컵을 내려놓고, 일어서고, 사람이 빠진다. */
-  const drinkAndLeave = [
-    at(0, [P, C], [sit, onTable]),
-    at(2000, [P, C], [sit, ...sip]),
-    at(4000, [P, C], [sit, onTable]),
-    at(6000, [P, C], [R("d1", "standing_at", "dining_table"), onTable]),
-    at(8000, [C], [onTable]),
-  ];
 
   it("싱크대에 넣음: 컵 → 싱크대 안에 있다. 들고 있다가 함께 남아 있으면 아직 넣는 중이고, 손을 떼면 놓음이다", () => {
     const read = run([

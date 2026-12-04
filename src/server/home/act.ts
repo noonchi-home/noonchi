@@ -5,12 +5,11 @@ import { ExecutionTracker, Looker, PlanHub, publishAssistanceOutcome, emitRobotC
 import { assistanceResident, proactiveIntent } from "./assistance.js";
 import { assistanceContext, assistanceOutcome } from "../../shared/assistance-outcome.js";
 import type { Intervention, PlacedSurface } from "../../brain/index.js";
-import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, scenarioEdge, taskOf, type TaskSpec } from "../../act/tasks.js";
+import { CALL_ACTION, TASK_NAMES, followedId, planObjectsOf, taskOf, type TaskSpec } from "../../act/tasks.js";
 import { callDestination, callPlaces, withChosenStation, deviceViews, placesOf, resubmit, type PlaceInfo, type PlanAhead, type PlanContext } from "../../agent/index.js";
 import { PersonLane, decisionLog, goalEdgeOf, lastStoredThoughts, thoughtFeed, traceDecision } from "../../brain/index.js";
 import type { BrainLog, DecisionRecord } from "../../contract/events.js";
 import type { PendingGoal } from "../../contract/goal.js";
-import type { HabitFsm } from "../../contract/habit.js";
 export { goalRecorder } from "../../record/index.js";
 import type { WorldInput, WorldObject, WorldView } from "../../contract/world.js";
 import type { SignalHub } from "../../devices/index.js";
@@ -156,7 +155,7 @@ export function fsmPlanWorld(d: DecisionRecord, world: WorldView, nowMs: number,
 
 export function startAct(core: HomeCore): (event: BrainLog) => void {
   const { ctx, twin, signals, policy, approvals, planner, plans, placeNames, layout } = core;
-  const { env, history } = ctx;
+  const { history } = ctx;
   const { home } = twin;
   const now = () => core.nowMs();
   // 집 상태는 거울(가장 새 /world/state)로 읽고 가전 지금 상태는 허브 값으로 맞춘다. 노드는 실행 추적을 만든 뒤 띄우고 첫 상태를 받은 뒤에 판단·실행이 돈다
@@ -543,7 +542,6 @@ export function startLooker(core: HomeCore, emit: (event: BrainLog) => void): vo
   const { ctx, observer } = core;
   const observed = core.looks!;
   const tracking = core.tracker!;
-  const now = () => core.nowMs();
   const lookScope = (objectId: string, refs?: TraceRefs) => {
     const goal = core.goal;
     return !refs?.plan_id && goal?.object === objectId && goal.status !== "dropped" && goal.status !== "used"

@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import { BusNode, MemoryBus, Outbox, realClock } from "../src/bus/index.js";
 import { BrainPlans, dailyMemory, planningRoutes } from "../src/brain/node.js";
-import { calendarDay } from "../src/brain/history/db.js";
 import type { DecisionRecord } from "../src/contract/events.js";
 
 const decision: DecisionRecord = { id: "fsm-1", seq: 1, atMs: 10, finalTime: new Date(10).toISOString(), textSent: "관찰", status: "valid", prediction: null,
