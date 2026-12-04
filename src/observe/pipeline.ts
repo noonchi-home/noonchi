@@ -70,7 +70,7 @@ const int = (env: Env, key: string, d: number, min: number) => {
 };
 
 /** ENGINE_FRAME_MS(기본 100, 50 이상), VLM_FRAME_MS(기본 2000, ENGINE_FRAME_MS 이상. ENGINE_FRAME_MS가 더 크면 그 값),
- *  VLM_MAX_INFLIGHT(4), VLM_TIMEOUT_MS(20000), DETECT_QUEUE_MAX(8), VLM_WINDOW_FRAMES(5, 1~10).
+ *  VLM_MAX_INFLIGHT(4), VLM_TIMEOUT_MS(10000), DETECT_QUEUE_MAX(8), VLM_WINDOW_FRAMES(5, 1~10).
  *  고리는 20초, 창 시간(창 크기 × VLM 프레임 간격)이 더 길면 창 시간. 틀린 값이면 시작을 막는다. */
 export function loadObserveConfig(env: Env): ObserveConfig {
   const given = int(env, "ENGINE_FRAME_MS", 100, 50);
