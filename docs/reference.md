@@ -98,7 +98,7 @@ During setup, pair live devices with supported ThinQ adapters. The [device regis
 
 ### Connect an MCP client
 
-Start the NOONCHI server, then configure the client to launch `npx tsx src/agent/mcp/server.ts` from the repository root using stdio. Set `TWIN_HOME_URL` if the REST server is hosted elsewhere. Call `find_devices` or `list_devices` to resolve a label to a device ID before requesting a change. A tool result containing `needsConfirmation` identifies a pending action. Show the proposed action to the user and pass the token to `confirm_action` only after approval. See the [MCP server](../src/agent/mcp/server.ts).
+Start the NOONCHI server, then configure the client to launch `npx tsx src/agent/mcp/server.ts` from the repository root using stdio. Set `TWIN_HOME_URL` if the REST server is hosted elsewhere. Call `find_devices` or `list_devices` to resolve a label to a device ID before requesting a change. See the [MCP server](../src/agent/mcp/server.ts).
 
 ### Connect a Matter controller
 

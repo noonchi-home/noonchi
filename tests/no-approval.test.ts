@@ -8,7 +8,7 @@ import { MemoryHub } from "../src/devices/hub/memory.js";
 import { describeDevice } from "../src/devices/mapping.js";
 import type { DeviceSpec } from "../src/contract/devices.js";
 
-const CODE = /\.(ts|tsx|js|mjs|json)$/;
+const CODE = /\.(ts|tsx|js|mjs|json|md)$/;
 
 function files(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -24,6 +24,7 @@ const GONE = [
   "needsConfirm", "requiresConfirmation", "needsConfirmation", "pendingConfirmations", "PendingConfirmation", "ApprovalStore", "ApprovalBook",
   "approvals.json", "approvalsPath", "approvalNeed", "ASK_FIRST_TIME", "askFirst", "riskyHand", "DEMO_APPROVALS", "APPROVAL_TEXT",
   "CAUTION_TEXT", "CAUTION_LINE", "riskyOn", "riskyReason", "riskyNames", "RISKY_REPLY", "RISKY_LIST", "askService", "approvalsWaiting",
+  "confirm_action", "/api/agent/confirm", "/api/agent/cancel", "/api/agent/pending",
 ];
 
 describe("승인 목록·승인 절차가 없다", () => {
@@ -31,8 +32,8 @@ describe("승인 목록·승인 절차가 없다", () => {
     for (const f of ["src/agent/approval.ts", "src/act/robot/approval.ts"]) expect(existsSync(f), f).toBe(false);
   });
 
-  it("src·ui/src·scripts에 승인 목록·승인 절차·위험 가전 가드레일 이름이 없다", () => {
-    const hits = ["src", "ui/src", "scripts"].flatMap(files).flatMap((f) => {
+  it("src·ui/src·scripts·docs·트윈 보기(twin/apartment/viewer)에 승인 목록·승인 절차·위험 가전 가드레일 이름이 없다", () => {
+    const hits = ["src", "ui/src", "scripts", "docs", "twin/apartment/viewer"].flatMap(files).flatMap((f) => {
       const text = readFileSync(f, "utf8");
       return GONE.filter((name) => text.includes(name)).map((name) => `${f}: ${name}`);
     });
