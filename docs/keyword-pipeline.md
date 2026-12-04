@@ -40,23 +40,6 @@
 | 자세 관계 줄 `{person}{sitting_on\|lying_on\|standing_at}{대상}` | 관계·대상 | 사진 AI가 목록 낱말 하나(`sitting_on.chair`·`lying_on.sofa`·`standing_at.sink` 등 12개)로 답한 것을 관계와 대상으로 나눠 씀. 쓰러짐 의심(관절)은 `{person}{fallen_on}{floor}` |
 | 관계 줄 `{person}{관계}{물건 번호}` | 관계 | `holding`은 물건 자리 in_hand(또는 관절로 든 물건). 나머지는 사진 AI가 그 물건의 사실로 답한 값 그대로(drinking_from·mouth_on·pouring_into·rinsing·wiping·stirring·cutting·touching·pressing·reaching_into·looking_at) |
 
-아래는 **바뀌기 전** 실제 기록(`runtime/videos/kw-water2.graph2.keywords.md` 영상 29.4초 글 그대로)이다.
-
-```
-11:23:49 start {person}{mouth_on}{cup_2}
-11:23:49 start {bottle_3}{contents_unknown}{on_table}
-11:23:51 end {person}{pouring_into}{cup_2}
-11:23:51 start {person}{holding}{cup_2}
-11:23:53 end {cup_2}{contents_unknown}{on_table}
-[ongoing] {cup_2}{contents_unknown}{in_hand} since 11:23:37 (18s)
-[ongoing] {person}{sitting}{unknown} since 11:23:41 (14s)
-[ongoing] {person}{mouth_on}{cup_2} since 11:23:49 (6s)
-[ongoing] {bottle_3}{contents_unknown}{on_table} since 11:23:49 (6s)
-[ongoing] {person}{holding}{cup_2} since 11:23:51 (4s)
-```
-
-(바뀌기 전 줄 모양: 사람 줄 `{person}{자세}{사진 AI 자리}`, 물건 줄 장소는 사진 AI 자리, 바라봄은 looked_at.)
-
 시간 규칙:
 - 확정: World State가 같은 값이 사진 AI 답 2번 이어 나오면 확정한다. 판단 글은 확정 값만 쓴다.
 - 없어짐: 확정 값은 2번 이어 확정 값이 안 나와야 없어진다(Held). 그래서 end 줄은 실제보다 약 2초 늦다.
