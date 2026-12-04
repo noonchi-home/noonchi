@@ -3,7 +3,7 @@
 // 명령 대상 고리(명령이 떠 있을 때 첫 대상 하나)와 조준점(찍기·맞추기 때만)을 본다.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPhoneController, type ControllerDeps, type ControllerDraw } from "../src/phone/controller";
-import { handOf, supportText } from "../src/phone/state";
+import { supportText } from "../src/phone/state";
 import { PHONE_PROTOCOL } from "../src/phone/protocol";
 
 class FakeSocket {

@@ -1,7 +1,6 @@
 // 평면도 물건·가전을 사람에게 부르는 이름은 한 곳(src/layout/names.ts placeName)에서 찾는다:
 // 종류 짧은 이름 → 카탈로그 종류 이름 → 배치 이름 → 가전 종류 이름. 계획 단계 글·실행 추적의 부탁·비전 상태 줄이 모두 이것을 쓰고, id는 사람 글에 내지 않는다.
 import { testTracker } from "./helpers/tracker-ports.js";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PlanDraft } from "../src/agent/planTools.js";
 import type { PlannedCommandMessage } from "../src/contract/phone.js";

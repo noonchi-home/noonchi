@@ -19,7 +19,7 @@ import { loadCatalog } from "../src/layout/catalog.js";
 import { describeDevice } from "../src/devices/mapping.js";
 import { loadScene } from "../src/layout/scene.js";
 import { PlanHub } from "../src/act/hub.js";
-import { AGAIN_TEXT, EXEC_TEXT, SAY_TEXT, STEP_COMMAND } from "../src/act/labels.js";
+import { AGAIN_TEXT, EXEC_TEXT, STEP_COMMAND } from "../src/act/labels.js";
 import { floorPlanFrom } from "../src/layout/route.js";
 import { DEVICE_STATES } from "../src/world/vocab.js";
 import { cupPlan } from "./helpers/cup-plan.js";

@@ -73,10 +73,6 @@ function stubServer(eye: boolean, twin = true) {
 
 const moment = (n: number) => socketInputs(n);
 const statusCells = (label: string) => within(screen.getByRole("rowheader", { name: label }).closest("tr")!).getAllByRole("cell");
-const turnedOn: ServerMessage = {
-  type: "agent", event: "action", sessionId: "phone",
-  action: { tool: "turn_on", args: {}, ok: true, deviceId: "lamp", deviceLabel: "플로어 스탠드", reason: "켜 달라고 해서", at: "t" },
-};
 const called = (path: string) => vi.mocked(fetch).mock.calls.some((c) => c[0] === path);
 const phonePane = () => screen.getByRole("region", { name: "폰 카메라" });
 

@@ -15,7 +15,6 @@ import { floorPlanFrom } from "../src/layout/route.js";
 import { twinLandmarks } from "../src/phone/sync/landmarks.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer } from "../src/server/start.js";
-import type { Command } from "../src/contract/devices.js";
 import { openWebSocket } from "./helpers/ws.js";
 import type { MatterHub } from "../src/devices/matter/matterHub.js";
 import type { RunningServer } from "../src/server/start.js";

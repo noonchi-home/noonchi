@@ -1,6 +1,5 @@
 // tests/ir-agent.test.ts
 // 등록한 리모컨을 에이전트에 보인다: SignalHub.press·리모컨 켜기·끄기, press_remote 도구·기기 목록, 계획 단계(실행 추적)와 계획 입력 글.
-import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import type { RemoteEvent, RemoteRole } from "../src/contract/ir.js";
 import type { DecisionRecord } from "../src/contract/events.js";

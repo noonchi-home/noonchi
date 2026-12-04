@@ -17,7 +17,7 @@ import { buildSystemPrompt } from "./prompts.js";
 import { LAYOUT_TOOLS, type LayoutTools } from "./layoutTools.js";
 import { observe } from "./observe.js";
 import { HEARD_MARK, redactSaid } from "../world/labels.js";
-import { AGENT_TOOLS, LEAVE_IT, localBackend, runTool, unverifiedSentence, type ToolBackend, type ToolDef, type ToolResult } from "./tools.js";
+import { AGENT_TOOLS, LEAVE_IT, localBackend, runTool, type ToolBackend, type ToolDef, type ToolResult } from "./tools.js";
 import { headWithin } from "../shared/cut.js";
 import type { ServiceCall, ServiceOutcome, ServiceResult } from "../contract/service.js";
 import type { CallServiceSent } from "../infer/call-service.js";
