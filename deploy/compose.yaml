@@ -166,8 +166,11 @@ services:
     <<: *vllm
     # 사진 AI와 판단 LLM이 같은 Qwen3.5-35B-A3B(FP8) 서버 하나를 쓴다: 내건 이름 vlm·pam이 둘 다 이 서버다.
     # 반성(생각 켬)의 생각 글은 reasoning_content로 빼고 content에는 답만 남긴다.
+    # 답 JSON에 공백을 넣지 않는다(xgrammar, disable_any_whitespace. backend를 안 적으면 vLLM 0.17.0이 뜨지 않는다):
+    # 2초 간격 실험에서 사진 한 장 5.05→4.07초, 시간 초과 10.0→5.3%, 모양 깨짐 0%.
     command: ["--model", "${LIVE_MODEL:-Qwen/Qwen3.5-35B-A3B-FP8}", "--served-model-name", "vlm", "pam", "--gpu-memory-utilization", "${VLLM_GPU_SHARE:-0.92}",
-              "--max-model-len", "${PAM_MAX_MODEL_LEN:-32768}", "--max-num-seqs", "16", "--limit-mm-per-prompt", "{\"image\":10}", "--reasoning-parser", "qwen3"]
+              "--max-model-len", "${PAM_MAX_MODEL_LEN:-32768}", "--max-num-seqs", "16", "--limit-mm-per-prompt", "{\"image\":10}", "--reasoning-parser", "qwen3",
+              "--structured-outputs-config", "{\"backend\":\"xgrammar\",\"disable_any_whitespace\":true}"]
     ports: ["127.0.0.1:8410:8000"]
 
 volumes:
