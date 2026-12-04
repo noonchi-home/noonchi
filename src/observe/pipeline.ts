@@ -1,5 +1,5 @@
 // 관찰 흐름(BRAIN=1): 엔진 프레임 → 고리(중복 버림) → YOLO 감지·관절(워커, 상한 있는 대기열에서 하나씩, 관절은 사람이 보일 때만) → VLM(동시 요청) → World State → /events.
-// VLM은 엔진 프레임마다 한 번, 그 프레임과 앞선 프레임을 창 크기(VLM_WINDOW_FRAMES, 기본 5장 = 2초 간격이면 10초)까지 오래된 것부터 받는다.
+// VLM은 엔진 프레임마다 한 번, 그 프레임과 앞선 프레임을 창 크기(VLM_WINDOW_FRAMES, 기본 1장. 5장이면 2초 간격에 10초)까지 오래된 것부터 받는다.
 // 프레임마다 observe 기록이 반드시 남는다: 대기열이 차면 YOLO·VLM 분석 없음, 감지 실패면 YOLO 분석 없음(VLM은 그대로 분석),
 // 고리 범위(keepMs)보다 앞서 찍힌 늦은 프레임은 분석하지 않고 YOLO·VLM 분석 없음(stale). 늦은 프레임은 World State·눈 자세에 넣지 않는다.
 // World State에는 바로 넣지 않는다: 넣을 것은 WorldPort(인식 노드, src/observe/node.ts)로 /perception/scene에 차례대로 낸다(사진 없음).
@@ -57,8 +57,9 @@ export interface ObserveConfig {
   keyword?: boolean;
 }
 
-/** VLM 창 기본 크기: 원 논문 입력처럼 2초 간격 5장. */
-export const VLM_WINDOW_DEFAULT = 5;
+/** VLM 창 기본 크기: 사진 1장(2026-12-04 실험 결정). 2초마다 5장을 보내면 35B-A3B 답이 2초 안에 안 와 요청이 쌓인다.
+ *  1장이면 앞 사진으로 같은 물건인지 가리는 것과 컵을 개수대에 놓는 구간의 중간 사진 더하기(src/observe/ring.ts window)는 하지 않는다. */
+export const VLM_WINDOW_DEFAULT = 1;
 const VLM_WINDOW_MAX = 10;
 
 const int = (env: Env, key: string, d: number, min: number) => {
@@ -70,7 +71,7 @@ const int = (env: Env, key: string, d: number, min: number) => {
 };
 
 /** ENGINE_FRAME_MS(기본 100, 50 이상), VLM_FRAME_MS(기본 2000, ENGINE_FRAME_MS 이상. ENGINE_FRAME_MS가 더 크면 그 값),
- *  VLM_MAX_INFLIGHT(4), VLM_TIMEOUT_MS(10000), DETECT_QUEUE_MAX(8), VLM_WINDOW_FRAMES(5, 1~10).
+ *  VLM_MAX_INFLIGHT(4), VLM_TIMEOUT_MS(10000), DETECT_QUEUE_MAX(8), VLM_WINDOW_FRAMES(1, 1~10).
  *  고리는 20초, 창 시간(창 크기 × VLM 프레임 간격)이 더 길면 창 시간. 틀린 값이면 시작을 막는다. */
 export function loadObserveConfig(env: Env): ObserveConfig {
   const given = int(env, "ENGINE_FRAME_MS", 100, 50);

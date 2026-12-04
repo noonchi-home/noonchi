@@ -155,13 +155,13 @@ describe("관찰 흐름", () => {
     await p.close();
   });
 
-  it("엔진 프레임마다 VLM을 한 번 부르고, 최근 프레임을 창 크기(기본 5장)까지 오래된 것부터 보낸다. 처음에는 있는 만큼, 창 시간보다 앞선 프레임은 빼고", async () => {
+  it("엔진 프레임마다 VLM을 한 번 부르고, 최근 프레임을 창 크기(5장으로 줄 때)까지 오래된 것부터 보낸다. 처음에는 있는 만큼, 창 시간보다 앞선 프레임은 빼고", async () => {
     const calls: { images: Buffer[]; captions: string[] }[] = [];
     const vlm = { model: "w", json: async (req: { images: Buffer[]; captions: string[] }) => {
       calls.push({ images: req.images, captions: req.captions });
       return { value: { relations: [] }, costUsd: 0.001, model: "w", attempts: 1 };
     } } as unknown as VlmClient;
-    const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 }, detector: cupDet(), vlm,
+    const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000, vlmWindowFrames: 5 }, detector: cupDet(), vlm,
       world: new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => null, devices: () => [] }), emit: () => {}, broadcastWorld: () => {} });
     for (let i = 1; i <= 7; i++) {
       p.onEngine(jpeg(i), head(i * 2000), null, null, i * 2000 + 5);
@@ -186,7 +186,7 @@ describe("관찰 흐름", () => {
     const spans: [number, number | undefined][] = [];
     const apply = world.applyScene.bind(world);
     world.applyScene = (id, at, scene, ids, look, from) => { spans.push([at, from]); return apply(id, at, scene, ids, look, from); };
-    const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000 }, detector: cupDet(), vlm, world, emit: () => {}, broadcastWorld: () => {} });
+    const p = pipelineOn({ config: { engineMs: 2000, vlmMaxInflight: 1, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000, vlmWindowFrames: 5 }, detector: cupDet(), vlm, world, emit: () => {}, broadcastWorld: () => {} });
     for (let i = 1; i <= 7; i++) {
       p.onEngine(jpeg(i), head(i * 2000), null, null, i * 2000 + 5);
       await p.idle();
@@ -467,8 +467,9 @@ describe("관찰 흐름", () => {
 });
 
 describe("관찰 흐름 설정", () => {
-  it("VLM 창 크기(VLM_WINDOW_FRAMES) 기본은 5장, 1~10장이고 고리는 창보다 짧지 않다", () => {
-    expect(loadObserveConfig({}).vlmWindowFrames).toBe(5);
+  it("VLM 창 크기(VLM_WINDOW_FRAMES) 기본은 1장, 1~10장이고 고리는 창보다 짧지 않다", () => {
+    expect(loadObserveConfig({}).vlmWindowFrames).toBe(1);
+    expect(loadObserveConfig({ VLM_WINDOW_FRAMES: "5" }).vlmWindowFrames).toBe(5);
     expect(loadObserveConfig({ VLM_WINDOW_FRAMES: "1" }).vlmWindowFrames).toBe(1);
     expect(() => loadObserveConfig({ VLM_WINDOW_FRAMES: "0" })).toThrow(/VLM_WINDOW_FRAMES=0/);
     expect(() => loadObserveConfig({ VLM_WINDOW_FRAMES: "11" })).toThrow(/VLM_WINDOW_FRAMES=11/);
