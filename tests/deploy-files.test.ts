@@ -84,6 +84,8 @@ describe("배포 파일", () => {
     expect(cmd).toContain("--max-model-len ${PAM_MAX_MODEL_LEN:-32768}");
     // 생각 글은 reasoning_content로 빼서 content에는 답만 남긴다
     expect(cmd).toContain("--reasoning-parser qwen3");
+    // 답 JSON 공백 금지(xgrammar)
+    expect(JSON.parse(s.command[s.command.indexOf("--structured-outputs-config") + 1])).toEqual({ backend: "xgrammar", disable_any_whitespace: true });
     expect(s.volumes).toContain("model-cache:/root/.cache/huggingface");
     expect(Object.keys(c.volumes)).toEqual(expect.arrayContaining(["noonchi-data", "model-cache"]));
   });
