@@ -20,6 +20,6 @@ The [device-kind registry](../src/devices/kinds.ts) defines capability profiles,
 
 Use `GET /api/layout` for saved layout changes and `POST /api/layout/save` or `POST /api/layout/reset` to change them. Include the active home where the route requires it. Layout and plan coordinates use meters on the `[x, z]` floor plane. Resolve room, target and surface IDs against the selected home.
 
-The phone sends its pose relative to its WebXR session. Starting alignment relates that pose to the twin. `GET /api/phone/sync` reports alignment status. Use `/api/phone/start-pose` to inspect or configure the initial pose. A rough pose may supply a first-person preview; it is not sufficient evidence for a step that requires a confirmed location.
+The phone sends its pose relative to its WebXR session. Starting alignment relates that pose to the twin. `GET /api/phone/sync` reports alignment status. Use `/api/phone/start-pose` to inspect or configure the initial pose. A rough pose is not sufficient evidence for a step that requires a confirmed location.
 
 For server configuration, route ownership and external contact requests, see the [server reference](reference.md).

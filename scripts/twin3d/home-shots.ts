@@ -77,7 +77,7 @@ export async function captureHomeShots(out: string, software: boolean, depth = f
   const shots = views.map(s => ({ ...s, home: home.id,
     ...(depth ? { depth_file: s.id + ".depth.png", depth_encoding: "axial_mm_rg16" } : {}) }));
   const exe = chromePath();
-  await withHeavy("capture mokryeon first-person", async lock => {
+  await withHeavy("capture mokryeon home shots", async lock => {
     if (existsSync(out)) throw new Error(`출력 폴더가 이미 있습니다. --out 으로 새 폴더를 고르세요: ${out}`);
     mkdirSync(dirname(out), { recursive: true });
     const stage = mkdtempSync(out + ".partial-");

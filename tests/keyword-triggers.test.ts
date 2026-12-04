@@ -58,11 +58,13 @@ describe("Trigger 정의(온톨로지 변화)", () => {
 
   it("카메라 Trigger는 모두 정의에서 나오고, 온톨로지로 못 적는 것은 목록에서 빠져 새 단어 후보로 남는다", () => {
     expect(Object.keys(CAMERA_TRIGGERS).sort()).toEqual(TRIGGER_DEFS.map((d) => d.name).sort());
-    for (const name of ["left seat", "sat down", "fall suspected", "poured into cup", "cooking started", "watching_tv started", "resting stopped"]) {
+    for (const name of ["left seat", "sat down", "poured into cup", "cooking started", "watching_tv started", "resting stopped"]) {
       expect(TRIGGERS, name).not.toContain(name);
       if (!["left seat", "sat down"].includes(name)) expect(NEW_WORD_CANDIDATES, name).toHaveProperty([name]);
     }
     for (const name of Object.keys(NEW_WORD_CANDIDATES)) expect(TRIGGER_DEFS.map((d) => d.name), name).not.toContain(name);
+    // 낙상 감지는 지운 기능이라 새 단어 후보에도 없다
+    expect(NEW_WORD_CANDIDATES).not.toHaveProperty(["fall suspected"]);
     // 말 Trigger는 따로 둔다
     for (const name of Object.keys(SPEECH_TRIGGERS)) expect(TRIGGERS).toContain(name);
   });
