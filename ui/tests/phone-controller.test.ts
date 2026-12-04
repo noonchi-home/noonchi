@@ -809,7 +809,7 @@ describe("위치 맞춤: 「여기서 시작」", () => {
   });
 
   it("시작 위치 맞추기 중 말 「여기서 시작」은 start로 보내고 에이전트로 보내지 않는다. 다른 말은 그대로 say", async () => {
-    const { c, ws, sent, session, startAr } = make();
+    const { ws, sent, session, startAr } = make();
     await startAr();
     ws.push(status({ sync: sync() }));
     session.step(100, frame());

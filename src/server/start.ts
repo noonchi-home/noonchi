@@ -14,7 +14,7 @@ import type { PlanView } from "../contract/plan.js";
 import type { ControlMode, SetupView, ThinqDeviceView } from "../contract/setup.js";
 import type { SignalHub } from "../devices/index.js";
 import { HistoryDb, historyTzMinutes } from "../brain/index.js";
-import { LEARNING_TEXT, REFLECT_TEXT, publicReflection } from "../brain/index.js";
+import { LEARNING_TEXT } from "../brain/index.js";
 import { Learning, learningBody } from "./learning.js";
 import { topic, type DeviceNote } from "../brain/index.js";
 import { loadRetention } from "../brain/index.js";

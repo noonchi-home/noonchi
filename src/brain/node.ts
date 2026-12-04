@@ -1,4 +1,4 @@
-import { BusNode, Outbox, realClock, type Body, type Bus, type Clock } from "../bus/index.js";
+import { BusNode, Outbox, realClock, type Body, type Clock } from "../bus/index.js";
 import type { DecisionRecord } from "../contract/events.js";
 import type { PlanAhead, PlanResult } from "../contract/plan-work.js";
 

@@ -2,7 +2,7 @@
 // 가로 유리컵 실제 판 r5: 집기 중 들린 컵이 새 cup_21·cup_22가 돼 집기가 23초 걸렸고, 내려놓기 중 손에 든 cup_21이 사라짐이 되고
 // 싱크대 위에 새 cup_33·cup_36이 생겨 내려놓기가 끝나지 않았다.
 import { describe, expect, it } from "vitest";
-import type { Detection, SceneObservation } from "../src/contract/observe.js";
+import type { Detection } from "../src/contract/observe.js";
 import { WorldState } from "../src/world/state/world.js";
 import type { DetLabel } from "../src/world/vocab.js";
 import { AWAY_VIEW, engineFrame, LOOK_VIEW } from "./helpers/camera.js";
@@ -22,7 +22,7 @@ const full = (w: WorldState, id: string, atMs: number, dets: Detection[], eye?: 
 /** 식탁 자리 컵과 떨어진 둘째 컵(시야 안 같은 무리가 둘이면 VLM 물건을 어느 컵에 이을지 모호하다). */
 const cupB = det("cup", [330, 250, 20, 10]);
 const ids = (w: WorldState, at: number) => w.view(at).objects.map((o) => [o.id, o.status]);
-const xz = (w: WorldState, d: Detection): [number, number] => {
+const xz = (d: Detection): [number, number] => {
   const t = ws();
   for (let i = 0; i <= 2000; i += 500) full(t, `t${i}`, i, [d]);
   const p = t.view(2000).objects[0]!.position!;
@@ -35,7 +35,7 @@ describe("집기·내려놓기 대상(focus)", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);
     w.focus("cup_1", { step: "carry", spot: null });
-    const eyeAt = xz(w, atSink);
+    const eyeAt = xz(atSink);
     for (let t = 2500; t <= 9000; t += 500) full(w, `c${t}`, t, t < 5000 ? [] : [atSink], eyeAt);
     expect(ids(w, 9000)).toEqual([["cup_1", "present"]]);
     // 둘째 id가 이미 생긴 뒤 내려놓기: 그 둘째가 손에 있음으로 보인 적이 있어야(옮긴 컵이라는 근거) 합친다. 싱크대에 원래 있던 컵은 대상이 아니다
@@ -114,7 +114,7 @@ describe("집기·내려놓기 대상(focus)", () => {
   it("내려놓기 단계 동안 손에 든 대상은 안 보여도 사라짐으로 세지 않고, 목적지 가까이(1.5m 안)에 새로 보인 같은 종류 컵을 대상으로 잇는다. 목적지에서 먼 새 컵은 잇지 않는다", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);
-    const sink = xz(w, atSink);
+    const sink = xz(atSink);
     w.focus("cup_1", { step: "place", spot: sink });
     for (let t = 2500; t <= 12_000; t += 500) full(w, `e${t}`, t, []);
     expect(ids(w, 12_000)).toEqual([["cup_1", "present"]]);
@@ -139,7 +139,7 @@ describe("내려놓기 단계: 목적지에 새로 보인 컵은 대상", () => 
   it("내려놓기 시작 뒤 처음 보인 같은 종류 컵이 목적지 1.5m 안이면(손에 있음으로 보인 적 없어도, 대상 자리를 몰라도) 대상으로 잇는다. 시작 전부터 보이던 컵은 잇지 않는다", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);
-    const sink = xz(w, atSink);
+    const sink = xz(atSink);
     const before = det("cup", [430, 150, 20, 10]);   // 목적지 옆에 원래 있던 컵
     for (let t = 2500; t <= 4500; t += 500) full(w, `e${t}`, t, [cupIn, before]);
     const kept = w.view(4500).objects.map((o) => o.id);

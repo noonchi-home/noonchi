@@ -7,16 +7,13 @@ import type WebSocket from "ws";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { matchChoice } from "../src/act/tasks.js";
 import { ASK_PROMPT, STEP_DONE, STOP } from "../src/act/prompts.js";
-import { encodeFramePacket } from "../src/phone/packet.js";
 import { createPhoneServer, type PhoneServer } from "../src/phone/server.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
-import { ScriptedDetector, det } from "./helpers/detectors.js";
+import { ScriptedDetector } from "./helpers/detectors.js";
 import { HOME_SCRIPT, startFakeLlm, type FakeLlm } from "./helpers/llm.js";
-import { CUP_SCRIPTS, planCalls } from "./helpers/planner.js";
 import { startFakeFsmLlm, type FakeFsmLlm, fsmLlmEnv } from "./helpers/fake-llm.js";
 import { BOX_START, BOX_WALLS } from "./helpers/align.js";
-import { heardAtOf, openPhone, openWebSocket } from "./helpers/ws.js";
-import { expectedSpeechId } from "./helpers/phone-speech.js";
+import { openPhone } from "./helpers/ws.js";
 import { useLearnedMemory } from "./helpers/memory.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 

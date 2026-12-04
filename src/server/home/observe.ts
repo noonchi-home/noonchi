@@ -125,7 +125,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const brainStarted = new Promise<void>((r) => { brainReady = r; });
   core.brainMirror = await startWorldMirror({
     bus, epoch, name: "brain", clock, log,
-    routes: (node, afterRev) => {
+    routes: (node) => {
       core.out.brain = new Outbox(node, { clock, log });
       if (core.manualTv) {
         node.on("/device/changes", event => {

@@ -15,7 +15,7 @@ import type WebSocket from "ws";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { encodeFramePacket } from "../src/phone/packet.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
-import { ScriptedDetector, det } from "./helpers/detectors.js";
+import { ScriptedDetector } from "./helpers/detectors.js";
 import { startFakeFsmLlm, type FakeFsmLlm, fsmLlmEnv } from "./helpers/fake-llm.js";
 import { openPhone, openWebSocket } from "./helpers/ws.js";
 

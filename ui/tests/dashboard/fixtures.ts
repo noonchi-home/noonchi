@@ -10,7 +10,6 @@ import { createSeenStore, type SeenStore } from "../../src/dashboard/masks";
 import type { PhoneSlot } from "../../src/dashboard/PhonePane";
 import type { Talk } from "../../src/dashboard/data";
 import type { TimelineData } from "../../src/dashboard/timeline";
-import { CUP_FSM_MEMORY } from "../../../src/brain/decision.ts";
 import { habitView } from "../../../src/brain/habit.ts";
 import { BOX_NAME } from "../../src/dashboard/words";
 import type { SeenEvent } from "../../../src/contract/events.ts";

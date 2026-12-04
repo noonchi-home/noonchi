@@ -1,5 +1,5 @@
 import type { EvidenceRef } from "../contract/assistance.js";
-import type { TraceEvent, TraceKind, TraceMessage, TraceOutput, TracePort, TraceRefs, TraceRow, TraceState, TraceTarget } from "../contract/trace.js";
+import type { TraceEvent, TraceMessage, TraceOutput, TracePort, TraceRefs, TraceRow, TraceState, TraceTarget } from "../contract/trace.js";
 import { TRACE_KEPT } from "../shared/trace.js";
 import { TRACE_LABELS, TRACE_OUTPUT, TRACE_PENDING } from "./trace-labels.js";
 

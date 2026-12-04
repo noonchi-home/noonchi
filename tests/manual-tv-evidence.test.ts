@@ -4,10 +4,7 @@ import { observedPower, powerEvidence, powerInputSource } from "../src/devices/p
 import { cameraInput, VideoEvidence } from "../src/phone/video-evidence.js";
 import type { Body } from "../src/bus/index.js";
 
-const liveCamera = (at: number) => cameraInput(null, true, "live:boot", at).evidence;
 const vacant = {empty:true,watch:false,seen:true,since:40,photo:60};
-const event = (signal: Body<"/goal/tv_evidence">["signal"], observed_ms:number) =>
-  ({device_id:"screen", signal, observed_ms, rev:3});
 
 describe("viewer evidence and learned authority", () => {
   it("requires fresh sight of an empty viewing area even if the detector reports vacancy", () => {

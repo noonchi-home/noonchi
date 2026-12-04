@@ -263,7 +263,7 @@ describe("녹화 판단 답 다시 쓰기", () => {
         const out: Body<"/userfsm/happened">[] = [];
         const judge = new UserFsmJudge({ llm, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en", publish: (b) => out.push(b),
           recording: recorded ? { store: new JudgmentFiles(dir), at: (ms) => ({ ref: CLIP, offsetMs: ms - shiftMs - T(0) }) } : undefined });
-        const shift = (v: WorldView): WorldView => JSON.parse(JSON.stringify(v), (k, x) => (typeof x === "number" && x > T(-100) ? x + shiftMs : x));
+        const shift = (v: WorldView): WorldView => JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === "number" && x > T(-100) ? x + shiftMs : x));
         for (const v of [drinking(0), drinking(2), left(4)]) { judge.photo(shift(v)); await judge.idle(); }
         return { llm, out };
       };

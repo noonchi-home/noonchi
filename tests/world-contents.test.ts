@@ -7,7 +7,6 @@ import { atMouth, pouringInto } from "../src/world/sip.js";
 import { describePose } from "../src/world/pose.js";
 import { det } from "./helpers/detectors.js";
 import { standing } from "./helpers/poses.js";
-import { LOOK_VIEW } from "./helpers/camera.js";
 import { tilted } from "./helpers/masks.js";
 import { emptyMask, fullMask } from "../src/shared/mask.js";
 import { see } from "./helpers/vlm-scene.js";
@@ -302,7 +301,6 @@ const CUP_BOX: [number, number, number, number] = [220, 160, 40, 20];
 const AT_MOUTH: Record<number, Keypoint> = { 9: [230, 170, 0.9], 0: [240, 150, 0.9] };
 const drinker = describePose(standing({ ...AT_MOUTH }));
 const waist = describePose(standing({ 9: [230, 170, 0.9], 0: [130, 40, 0.9] }));
-const someone = det("person", 0.9, [80, 60, 200, 300], 0);
 
 // 마시기·따르기 판정 규칙(src/world/sip.ts). 관절·YOLO 상자는 World State의 물건 사실을 정하지 않는다.
 // 장면 VLM의 마심·따름 답으로 옮길 때 이 규칙을 쓴다.

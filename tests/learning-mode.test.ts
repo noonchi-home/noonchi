@@ -9,21 +9,12 @@ import { startServer, type RunningServer } from "../src/server/start.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { openWebSocket } from "./helpers/ws.js";
 import { Learning, learningBody } from "../src/server/learning.js";
-import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
-import { TASK_NAMES } from "../src/act/tasks.js";
 import { TvWatch } from "../src/goal/tv-watch.js";
 import type { GoalIntent } from "../src/contract/machines.js";
-import type { DecisionRecord } from "../src/contract/events.js";
-import type { WorldView } from "../src/contract/world.js";
 
-const NOONCHI = [...TASK_NAMES];
 let srv: RunningServer | undefined;
 const sockets: WebSocket[] = [];
 afterEach(async () => { for (const w of sockets.splice(0)) w.terminate(); await srv?.close(); srv = undefined; });
-const awayView = (at: number): WorldView => ({
-  at_ms: at, objects: [], fixtures: [], devices: [], eye: null, frame_ms: at, vlm_missing: 0, yolo_missing: 0,
-  person: { visible: false, since_ms: at - 1000, last_seen_ms: at - 1000, count: 0, room: null, room_label: null, position: null, position_ms: null, near: [], holding: [], facts: {}, answered_ms: null },
-} as unknown as WorldView);
 
 describe("관찰 학습", () => {
   it("켬/끔은 바뀔 때만 알리고, API 몸은 on 참·거짓만 받는다", () => {

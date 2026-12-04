@@ -2,7 +2,7 @@
 
 import type { CandidateFsm, Prediction, FsmStep } from "../contract/fsm-memory.js";
 import { STATES } from "../world/vocab.js";
-import { TASKS, TASK_NAMES } from "../act/tasks.js";
+import { TASK_NAMES } from "../act/tasks.js";
 import { byCodePoint, isPyBlank, pyList, pyRepr } from "../shared/py.js";
 
 export class ContractError extends Error {}

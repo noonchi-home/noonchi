@@ -12,7 +12,7 @@ import type { FsmLlm } from "../llm/index.js";
 import type { Generation, LlmMessage } from "../llm/index.js";
 import type { Lang, UserFsm } from "./fsm.js";
 import { IDLE, NOTHING, type CameraResult } from "./run.js";
-import { cameraChanges, evidenceProblem, sameChange, TRIGGER_DEFS, type CameraChange, type Evidence } from "../keyword/triggers.js";
+import { cameraChanges, evidenceProblem, sameChange, TRIGGER_DEFS, type CameraChange } from "../keyword/triggers.js";
 
 /** FSM을 지시문에 넣을 글로: 상태마다 한 줄, 화살표는 「트리거 또는 … / 행동 → 갈 상태」. */
 export const fsmText = (fsm: UserFsm, lang: Lang = "ko"): string => {
