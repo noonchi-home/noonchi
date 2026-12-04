@@ -10,7 +10,6 @@ import type { CameraView, Mask, SceneObservation } from "./observe.js";
 import type { DetLabel } from "../world/vocab.js";
 import type { VlmMissing, WorldChangeKind, WorldView, YoloMissing } from "./world.js";
 import type { Prediction, FsmStep } from "./fsm-memory.js";
-import type { ServiceKind } from "./service.js";
 
 // 좌표
 

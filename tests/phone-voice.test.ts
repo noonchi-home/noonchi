@@ -10,7 +10,7 @@ import { ASK_PROMPT, STEP_DONE, STOP } from "../src/act/prompts.js";
 import { createPhoneServer, type PhoneServer } from "../src/phone/server.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { ScriptedDetector } from "./helpers/detectors.js";
-import { HOME_SCRIPT, startFakeLlm, type FakeLlm } from "./helpers/llm.js";
+import { startFakeLlm, type FakeLlm } from "./helpers/llm.js";
 import { startFakeFsmLlm, type FakeFsmLlm, fsmLlmEnv } from "./helpers/fake-llm.js";
 import { BOX_START, BOX_WALLS } from "./helpers/align.js";
 import { openPhone } from "./helpers/ws.js";

@@ -1,13 +1,12 @@
 // 사람 단계 글은 모델이 고른 동작·대상·물건으로 서버가 만든다(src/act/labels.ts STEP_TEXT).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Agent, type LlmProvider, type StepOptions, type StepResult } from "../src/agent/agent.js";
 import { Observer, type ObserveSituation } from "../src/agent/observer.js";
 import { PlanDraft, type AgentStep } from "../src/agent/planTools.js";
 import type { WorldView } from "../src/contract/world.js";
 import { floorPlanFrom } from "../src/layout/route.js";
 import type { DecisionRecord } from "../src/contract/events.js";
 import { SMALL_SCENE } from "./helpers/floor.js";
-import { ROOMS, makeHome } from "./helpers/home.js";
+import { makeHome } from "./helpers/home.js";
 import { startFakeObserver, type FakeObserver } from "./helpers/observer.js";
 import { planContext } from "./helpers/planner.js";
 
@@ -52,7 +51,6 @@ const observe = async (c: [string, Record<string, unknown>]) => {
 /** 모델이 쓴 글(가전 이름 있음·없음). 서버 글 틀에는 「전원」·「버튼」이 없다. */
 const NAMED = "인덕션이 꺼져 있어요. 전원 버튼을 눌러 주세요";
 const BARE = "전원 버튼을 눌러 주세요";
-const SAFE = "냄비에 물을 받아 주세요";
 
 describe("서버 글 틀", () => {
   it("사람 단계 글은 동작·대상·물건으로 서버가 만든다. 모델이 함께 보낸 이름·명령은 쓰지 않는다", () => {

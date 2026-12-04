@@ -1,11 +1,9 @@
 // 가전 종류 등록부의 결과가 바뀌는 부분(Task 11r-2): ThinQ 어댑터, 등록부 검증(checkKinds).
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Capability, Command, DeviceSpec } from "../src/contract/devices.js";
+import type { Capability, DeviceSpec } from "../src/contract/devices.js";
 import { KINDS, type KindEntry } from "../src/devices/kinds.js";
 import { checkKinds } from "../src/devices/kinds-check.js";
-import { KIND_PROFILES, TYPE_RULES, normalizeCommand } from "../src/devices/mapping.js";
 import { THINQ_ADAPTERS, mirrorPlan, readAppliance, thinqSteps } from "../src/devices/thinq/appliance.js";
 
 const ROOT = join(import.meta.dirname, "..");
