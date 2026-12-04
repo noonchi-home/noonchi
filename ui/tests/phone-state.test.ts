@@ -56,12 +56,6 @@ describe("엄지 자리와 위 한 줄(handOf)", () => {
     expect(handOf(ar({ command: cmd(), limited: true, note: "서버와 연결이 끊겨 답을 보내지 못했어요" })).vision).toEqual({ text: "서버와 연결이 끊겨 답을 보내지 못했어요", tone: "warn" });
   });
 
-  it("승인 대기(실제 모드 가전)는 명령 자리: 위에 「기기: 까닭」, 아래 답 단추. 명령보다 먼저", () => {
-    const choices = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
-    const pending = [{ token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices }, { token: "t2", deviceLabel: "창문", reason: "창문 열기", choices }];
-    expect(handOf(ar({ command: cmd(), pending }))).toEqual({ top: "현관문: 현관문 잠금 해제", thumb: { kind: "pending", item: pending[0] }, vision: null });
-  });
-
   it("물건 자리 맞추기: 위는 「여기」 말하기 안내, 아래는 바닥에 닿음과 「완료」. 어림 바닥이면 경고 색", () => {
     expect(handOf(ar({ setup: "place", hit: true }))).toEqual({ top: PLACE_LINE, thumb: { kind: "place" }, vision: { text: "바닥에 닿음", tone: "ok" } });
     expect(handOf(ar({ setup: "place", hit: true, hitEstimated: true })).vision).toEqual({ text: "어림잡은 바닥에 닿음", tone: "warn" });
@@ -84,18 +78,12 @@ describe("엄지 자리와 위 한 줄(handOf)", () => {
 });
 
 describe("말의 at(heardAtOf): 화면에 실제로 보이는 것만", () => {
-  const door = { token: "t-door", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: done };
-  it("AR에서 승인 대기가 명령을 가리면 at은 그 대기 token 하나이고 명령은 싣지 않는다(뒤에 숨은 명령 승인으로 가지 않게)", () => {
-    const v = ar({ command: cmd({ step: "plan:fsm-1:5:hand" }), pending: [door, { ...door, token: "t-2" }] });
-    expect(handOf(v).thumb).toMatchObject({ kind: "pending", item: { token: "t-door" } });
-    expect(heardAtOf(v)).toEqual({ kind: "none", pending: ["t-door"] });
-  });
   it("AR에서 명령이 보이면 그 명령만 싣는다. 시작 위치·물건 자리 맞추기가 엄지 자리를 차지하면 둘 다 싣지 않는다", () => {
-    expect(heardAtOf(ar({ command: cmd() }))).toEqual({ kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] });
-    expect(heardAtOf(ar({ command: cmd(), setup: "place" }))).toEqual({ kind: "none", pending: [] });
+    expect(heardAtOf(ar({ command: cmd() }))).toEqual({ kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" });
+    expect(heardAtOf(ar({ command: cmd(), setup: "place" }))).toEqual({ kind: "none" });
   });
-  it("처음 화면(AR 전)은 명령 줄이 없어 명령을 싣지 않고, 목록에 보인 승인 대기 token을 모두 싣는다", () => {
-    expect(heardAtOf({ ...ar({ command: cmd(), pending: [door] }), ar: false })).toEqual({ kind: "none", pending: ["t-door"] });
+  it("처음 화면(AR 전)은 명령 줄이 없어 명령을 싣지 않는다", () => {
+    expect(heardAtOf({ ...ar({ command: cmd() }), ar: false })).toEqual({ kind: "none" });
   });
 });
 
@@ -156,7 +144,7 @@ describe("처음 화면 글", () => {
   });
 
   it("처음 값: 연결 전, 듣기 꺼짐, 명령·설정·맞추기 없음, 위치 맞춤 상태 전", () => {
-    expect(initialView()).toMatchObject({ support: { kind: "checking" }, ar: false, connected: false, listening: "off", command: null, setup: null, settingsOpen: false, pending: [], sync: null });
+    expect(initialView()).toMatchObject({ support: { kind: "checking" }, ar: false, connected: false, listening: "off", command: null, setup: null, settingsOpen: false, sync: null });
   });
 });
 

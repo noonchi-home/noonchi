@@ -4,7 +4,7 @@
 // - ?live=auto(또는 1): 같은 호스트의 /events(twin-home이 /twin/viewer/로 이 뷰어를 줄 때).
 //   ?live=ws://127.0.0.1:8200/events: 다른 출처(예: :8100 미리보기 서버)에서 붙을 때.
 // - 원격 상태를 반영하는 동안에는 되돌려 보내지 않는다(되울림 방지). 사용자가 바꾼 값은 로컬에서 바꾸지 않고
-//   twin-home으로 보낸 뒤, 돌아오는 state 이벤트가 3D를 바꾼다. 승인이 필요하면(409) 알림에 승인 버튼을 띄운다.
+//   twin-home으로 보낸 뒤, 돌아오는 state 이벤트가 3D를 바꾼다. 보내지 못하거나 거절되면 오류 알림을 띄운다.
 // - twin-home이 모르는 객체·attr(장식, 월패드 등)는 로컬에서만 바뀐다.
 // - ?embed=1: 다른 화면(twin-home 웹)에 iframe으로 넣을 때 오른쪽 패널·도구를 숨기고 가전 패널을 접어 둔다(버튼으로 편다).
 // - {type:"eye"}: 폰 AR(클로이드의 눈) 자세. viewer.setEye로 넘겨 눈 마커를 움직인다(표시 전용).
@@ -49,7 +49,7 @@ export function httpBase(wsUrl) {
  * 상태 동기화 핵심(DOM 없음).
  * viewer: { getAttrs(id) → {attr: values[]} | undefined, getState(id), setState(id, attr, value) }
  * send(id, attr, value) → Promise<{ status, json }>: twin-home으로 보낸다.
- * onNotice({ kind: "confirm" | "error", ... }): 승인 요청·오류 알림.
+ * onNotice({ kind: "error", ... }): 오류 알림.
  * onEye(eye): 폰 AR 눈 자세(표시 전용). onLayout(msg): 배치 보정. onFocus(focus): 초점.
  */
 export function createLiveSync({ viewer, send, onNotice = () => {}, onStats = () => {}, onEye = () => {}, onLayout = () => {}, onFocus = () => {} }) {
@@ -132,9 +132,7 @@ export function createLiveSync({ viewer, send, onNotice = () => {}, onStats = ()
       return;
     }
     const json = res?.json ?? {};
-    if (res?.status === 409 && json.needsConfirmation) {
-      onNotice({ kind: "confirm", id, attr, value, token: json.needsConfirmation.token, reason: json.needsConfirmation.reason });
-    } else if (!res || res.status >= 400 || json.ok === false) {
+    if (!res || res.status >= 400 || json.ok === false) {
       onNotice({ kind: "error", id, attr, value, message: json.error ?? `HTTP ${res?.status}` });
     }
   }
@@ -171,7 +169,6 @@ const STYLE = `
 .live-notice.error { background: #fdecec; border-color: #b3423a; }
 .live-notice .why { flex: 1 1 200px; }
 .live-notice button { font: inherit; padding: 3px 10px; border-radius: 6px; border: 1px solid #d8d2c8; background: #fff; cursor: pointer; }
-.live-notice button.ok { background: #b9773f; border-color: #b9773f; color: #fff; }
 .live-panel-toggle { display: none; }
 body.live-embed .panel.right, body.live-embed .bar .tools, body.live-embed .bar label:has(#mode),
 body.live-embed .bar label:has(#ao), body.live-embed .bar label:has(#isolate) { display: none; }
@@ -266,45 +263,15 @@ export function startLive({ viewer, hook, search = location.search, loc = locati
     box.dataset.id = n.id;
     const why = document.createElement("span");
     why.className = "why";
-    why.textContent = n.kind === "confirm" ? n.reason : n.message;
+    why.textContent = n.message;
     box.append(why);
     const close = () => box.remove();
-    if (n.kind === "confirm") {
-      const ok = document.createElement("button");
-      ok.type = "button";
-      ok.className = "ok";
-      ok.textContent = "승인";
-      const cancel = document.createElement("button");
-      cancel.type = "button";
-      cancel.textContent = "취소";
-      ok.addEventListener("click", async () => {
-        ok.disabled = cancel.disabled = true;
-        try {
-          const r = await post("/api/agent/confirm", { token: n.token });
-          if (r.status >= 400 || r.json.ok === false) {
-            why.textContent = r.json.reply ?? r.json.error ?? `승인하지 못했습니다(HTTP ${r.status}).`;
-            box.classList.add("error");
-            setTimeout(close, 6000);
-          } else close();
-        } catch (error) {
-          why.textContent = `승인 요청 실패: ${error.message}`;
-          box.classList.add("error");
-        }
-      });
-      cancel.addEventListener("click", () => {
-        post("/api/agent/cancel", { token: n.token }).catch(() => {});
-        close();
-      });
-      box.append(ok, cancel);
-      setTimeout(close, 5 * 60 * 1000); // 승인 토큰 만료(5분)
-    } else {
-      const x = document.createElement("button");
-      x.type = "button";
-      x.textContent = "닫기";
-      x.addEventListener("click", close);
-      box.append(x);
-      setTimeout(close, 8000);
-    }
+    const x = document.createElement("button");
+    x.type = "button";
+    x.textContent = "닫기";
+    x.addEventListener("click", close);
+    box.append(x);
+    setTimeout(close, 8000);
     notices.append(box);
     while (notices.children.length > 4) notices.firstElementChild.remove();
   }

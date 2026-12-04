@@ -76,8 +76,7 @@ describe("devicePlan", () => {
     const p = devicePlan(fp, act, "t");
     expect(p).toMatchObject({ source: "agent", revision: 1, path: [], steps: [{ kind: "device", label: "거실 에어컨 켜기", status: "done" }] });
   });
-  it("승인을 기다리면 planned, 실패면 failed", () => {
-    expect(devicePlan(fp, { ...act, ok: false, needsConfirmation: true }, "t")).toMatchObject({ status: "planned", steps: [{ status: "pending" }] });
+  it("실패면 failed", () => {
     expect(devicePlan(fp, { ...act, ok: false }, "t")).toMatchObject({ status: "failed", steps: [{ status: "failed" }] });
   });
   it("기기를 바꾸지 않는 도구는 계획이 아니다", () => {

@@ -2,7 +2,7 @@
 // 실제 폰은 에이전트의 손이다: 서버가 계획 단계마다 명령 하나를 보내고(src/act/track/), 위에는 명령, 아래 엄지 자리에는 비전 상태 한 줄과
 // 그 바로 아래 답 단추를 둔다. 질문(사용자에게 물어보기)도 같은 자리에 질문과 답 단추를 둔다. 계획·할 일 이름·몇 번째 단계는 대시보드에만 있다.
 
-/** 아래 엄지 자리 답 단추 하나. 단계 명령이면 「완료」 하나(id "done"), 질문·승인이면 답마다 하나. */
+/** 아래 엄지 자리 답 단추 하나. 단계 명령이면 「완료」 하나(id "done"), 질문이면 답마다 하나. */
 export interface PhoneChoice { id: string; label: string }
 
 /** 명령 대상 하나(실제 폰은 이것에만 작은 고리를 그린다). ar: 실제 폰 AR 좌표(폰 서버가 맞춘 기준점으로 트윈 자리를 바꾼 것). */
@@ -12,7 +12,7 @@ export interface PhoneTarget { id: string; label: string; ar: [number, number, n
 /** 사람 단계 종류: 가기·집기·놓기·그 자리에서 하는 일(따르기). */
 export type PhoneStepKind = "go" | "pick" | "place" | "do";
 
-/** 소리 등급: question 승인·물음. 서버 글 틀이라 짧아 실제 폰은 자르거나 건너뛰지 않고 끝까지 읽는다.
+/** 소리 등급: question 물음. 서버 글 틀이라 짧아 실제 폰은 자르거나 건너뛰지 않고 끝까지 읽는다.
  *  칸이 없으면 명령(command)·에이전트 답(reply)이고, 듣기 멈춤 시간이 모자라면 실제 폰이 줄이거나 건너뛴다(reply 먼저). */
 export type TalkGrade = "question";
 
@@ -54,7 +54,7 @@ export interface PhoneCommand {
   speak: boolean;
   /** 폰 구독부가 기존 발행 번호와 버스 머리로 만든다. 구형 명령에는 없다. */
   speech_id?: PhoneSpeechId;
-  /** 사람 단계 명령의 단계 종류. 질문·승인·알림에는 없다. 영상 모드가 단계 영상을 고를 때 쓴다. */
+  /** 사람 단계 명령의 단계 종류. 질문·알림에는 없다. 영상 모드가 단계 영상을 고를 때 쓴다. */
   kind?: PhoneStepKind;
   /** go 명령이 끝나는 폰-대상 수평 거리(m, 가까이 가서 보기의 「컵 가까이 가 주세요」). 영상 모드는 그 안까지 걷는다. 없으면 보통 go. */
   near_m?: number;
@@ -74,20 +74,12 @@ export interface PlannedCommand extends Omit<PhoneCommand, "target" | "guide"> {
 /** 서버 → 실제 폰: 명령을 지운다(계획 완료·실패·그만·새 계획으로 바뀜). id가 있으면 그 명령일 때만, 없으면 무엇이든 지운다(명령이 없는 서버에 붙은 폰). */
 export interface PhoneCommandClear { type: "command_clear"; id?: string }
 
-/** 승인 답: 승인(기억, 같은 일은 다음부터 묻지 않음), 거절(이번만, 하지 않고 기억하지 않음). 위험 목록은 둘 다 이번만. src/agent/approval.ts가 기억한다. */
-export type ApprovalAnswer = "approve" | "reject";
+/** 말하기 시작할 때 폰에 떠 있던 명령 줄(명령의 계획 id·단계 id, 없으면 none). 새 폰은 늘 싣는다. 칸이 없으면 옛 탭이다.
+ *  서버는 말 답(「완료」·질문 답)을 이 명령에만 받는다(src/act/track/answers.ts onHeard, src/server/home/phone.ts). */
+export type HeardAt = { kind: "command"; id: string; step: string } | { kind: "none" };
 
-/** 승인을 기다리는 가전 명령(위험 목록)이나 외부 연락(AS센터 전화). 폰은 위에 「deviceLabel: reason」(deviceLabel이 빈 글이면 reason만),
- *  아래에 답(choices: 승인·거절)마다 단추 하나를 두고 confirm(choice)로 답한다. */
-export interface PhonePending { token: string; deviceLabel: string; reason: string; choices: PhoneChoice[] }
-
-/** 말하기 시작할 때 폰에 떠 있던 것: 명령 줄(명령의 계획 id·단계 id, 없으면 none)과 승인 대기 목록에 보인 token들. 새 폰은 늘 싣는다. 칸이 없으면 옛 탭이다.
- *  서버는 말 답(「완료」·질문 답·승인·거절)을 이 명령·token에만 받는다(src/act/track/answers.ts onHeard, src/server/home/phone.ts). */
-export type HeardAt = ({ kind: "command"; id: string; step: string } | { kind: "none" }) & { pending: string[] };
-
-/** 서버 → 실제 폰: 말·승인의 답. text가 빈 글이면 보이지도 읽지도 않는다(명령의 답을 말로 한 때: 다음 명령이 따로 온다).
- *  pending은 에이전트 답에만 싣는 지금 승인 대기 목록이다. 없으면(명령의 답·승인·취소·오류) 실제 폰은 목록을 그대로 둔다. */
-export interface PhoneTalkReply { type: "reply"; text: string; pending?: PhonePending[] }
+/** 서버 → 실제 폰: 말의 답. text가 빈 글이면 보이지도 읽지도 않는다(명령의 답을 말로 한 때: 다음 명령이 따로 온다). */
+export interface PhoneTalkReply { type: "reply"; text: string }
 
 /** 실행 추적이 폰 서버에 넘기는 명령 메시지. */
 export type PlannedCommandMessage = PlannedCommand | PhoneCommandClear;

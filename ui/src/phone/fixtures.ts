@@ -1,13 +1,13 @@
 // 실제 폰 화면 상태 예시: 화면 시험(ui/tests/phone-screen.test.tsx)과 화면 사진 페이지(shots.tsx)가 함께 쓴다.
-// 명령·비전 상태·질문·승인 글은 서버 글(src/act/labels.ts STEP_COMMAND·VISION_TEXT·APPROVAL_TEXT, src/act/prompts.ts) 그대로다. marks는 명령 대상(command.target) 하나다(화면 밖이거나 칸에 가릴 때만 세모로 보인다).
+// 명령·비전 상태·질문 글은 서버 글(src/act/labels.ts STEP_COMMAND·VISION_TEXT, src/act/prompts.ts) 그대로다. marks는 명령 대상(command.target) 하나다(화면 밖이거나 칸에 가릴 때만 세모로 보인다).
 // 모든 상태를 세로(390×844·412×915·360×780)와 가로(844×390·780×360)로 찍어 본다.
-import { APPROVE, ASK_PROMPT, STEP_DONE } from "../../../src/act/prompts.ts";
-import { APPROVAL_TEXT, STEP_COMMAND, VISION_TEXT } from "../../../src/act/labels.ts";
+import { ASK_PROMPT, STEP_DONE } from "../../../src/act/prompts.ts";
+import { STEP_COMMAND, VISION_TEXT } from "../../../src/act/labels.ts";
 import { initialView, type Command, type FocusMark, type PhoneView, type SyncView } from "./state";
 
 export const SHOT_NAMES = [
-  "intro", "go-table", "pick-cup", "low-cup", "go-sink", "put-cup", "idle", "weak", "no-start", "mic", "offline", "settings", "no-camera", "place", "question", "approve",
-  "approve-task", "intro-nostart", "start", "aligning",
+  "intro", "go-table", "pick-cup", "low-cup", "go-sink", "put-cup", "idle", "weak", "no-start", "mic", "offline", "settings", "no-camera", "place", "question",
+  "intro-nostart", "start", "aligning",
 ] as const;
 export type ShotName = (typeof SHOT_NAMES)[number];
 export interface Shot { view: PhoneView; marks: FocusMark[] }
@@ -27,7 +27,6 @@ const step = (k: number, text: string, vision: string, target: string): Command 
 const cup = `${VISION_TEXT.cup} · 손에 있음`;
 const pickCup = step(2, STEP_COMMAND.pickCup, `${VISION_TEXT.cup} · 식탁 위`, "cup");
 const ring = (id: string, label: string, u: number, v: number): FocusMark => ({ id, label, u, v, off: false, angle: 0 });
-const answers = (ids: string[]) => APPROVE.filter((c) => ids.includes(c.id)).map(({ id, label }) => ({ id, label }));
 
 export const SHOTS: Record<ShotName, Shot> = {
   intro: { view: intro, marks: [] },
@@ -54,17 +53,10 @@ export const SHOTS: Record<ShotName, Shot> = {
     view: { ...live, command: { id: "plan:fsm-2", step: "plan:fsm-2:1", text: ASK_PROMPT.text, vision: null, choices: ASK_PROMPT.choices.map(({ id, label }) => ({ id, label })), target: null } },
     marks: [],
   },
-  // 위험 목록 가전 명령: 승인·거절
-  approve: { view: { ...live, pending: [{ token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: answers(["approve", "reject"]) }] }, marks: [] },
   // 시작 위치를 아직 정하지 않은 집의 처음 화면
   "intro-nostart": { view: { ...intro, sync: sync({ start: null }) }, marks: [] },
   // AR을 켜면 시작 위치 맞추기: 그 자리에 서서 그 쪽을 보고 「여기서 시작」
   start: { view: { ...live, ...notAligned, setup: "start", sync: sync() }, marks: [] },
   // 시작 위치로 어림 맞춤, 걸으며 맞추는 중
   aligning: { view: { ...live, ...notAligned, command: pickCup, sync: sync({ state: "estimated", source: "start", started: true }) }, marks: [ring("cup", "컵", 0.5, 0.56)] },
-  // 처음 하는 계획: 첫 단계 전에 묻는다
-  "approve-task": {
-    view: { ...live, command: { id: "plan:fsm-3", step: "plan:fsm-3:approve", text: APPROVAL_TEXT.ask("컵 치우기"), vision: null, choices: answers(["approve", "reject"]), target: null } },
-    marks: [],
-  },
 };

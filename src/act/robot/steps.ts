@@ -7,7 +7,7 @@ import type { PhoneStepKind, PlannedCommand } from "../../contract/phone.js";
 import type { CloserResult } from "../../contract/events.js";
 import type { Facet, WorldEye, WorldObject, WorldView } from "../../contract/world.js";
 import type { LookSpot } from "../../observe/index.js";
-import { AGAIN_TEXT, APPROVAL_TEXT, CAUTION_TEXT, EXEC_TEXT, SAY_TEXT, TOP_TEXT, VISION_TEXT } from "../labels.js";
+import { AGAIN_TEXT, EXEC_TEXT, SAY_TEXT, TOP_TEXT, VISION_TEXT } from "../labels.js";
 import { roomAt } from "../../layout/index.js";
 import { STALE_DEFAULT_MS } from "../check.js";
 import { OBJECT_NAME, PLACE_UNKNOWN, STATE_TEXT, onSurface } from "../../world/labels.js";
@@ -211,11 +211,6 @@ export class Steps extends Part {
       this.clear(r);
       return this.runDevice(r, step);
     }
-    // 손으로 켜는 위험 가전: 명령보다 먼저 안전 문구와 함께 묻는다(승인 뒤에만 켜라는 명령, approvedHand)
-    if (this.core.approval.risky(step)) {
-      r.watch = null;
-      return this.core.approval.ask(r, { why: "hand" }, CAUTION_TEXT.ask(step.caution ?? "", this.core.handLabel(step.hand!.deviceId, step.target)), `${step.id}:hand`);
-    }
     // 컵 안 보기: 위에서는 YOLO가 컵을 못 잡아 사라짐으로 셀 수 있어 보기 지킴을 건다(가까이 가서 보기의 위에서 비추기와 같다)
     if (step.look === "top" && step.target) {
       const id = ours(r, step.target, this.o.state.view())[0]?.id ?? r.alias.get(step.target) ?? step.target;
@@ -249,7 +244,7 @@ export class Steps extends Part {
     this.core.robot.commands.show(r.sent);
   }
 
-  /** 기기 단계: 정책을 거쳐 기기 도구를 부른다. 승인 토큰이 오면 실제 폰에 묻는다. */
+  /** 기기 단계: 정책을 거쳐 기기 도구를 부른다. */
   private runDevice(r: Run, step: AgentStep): void {
     const devices = this.o.appliances.run;
     if (!devices || !step.device) return this.finish(r, "failed", EXEC_TEXT.deviceFailed);
@@ -257,15 +252,7 @@ export class Steps extends Part {
     r.device = "running";
     const commandId = `${r.attempt.key.boot}:${r.attempt.key.homeEpoch}:${r.plan.view.id}:${step.id}`;
     devices.run(step.device.tool, step.device.deviceId, step.device.args, () => this.core.live(r, gen), commandId).then(
-      (res) => {
-        const token = res.needsConfirmation?.token;
-        if (!this.core.live(r, gen)) {
-          if (token) devices.cancel(token);
-          return;
-        }
-        if (token) return this.core.approval.ask(r, { why: "device", token }, APPROVAL_TEXT.ask(step.label), `${step.id}:approve`);
-        this.deviceResult(r, gen, res);
-      },
+      (res) => this.deviceResult(r, gen, res),
       () => this.deviceResult(r, gen, { ok: false }),
     );
   }
@@ -491,7 +478,7 @@ export class Steps extends Part {
       this.finish(r,"done","컵이 비어 있어 정리 여부를 다시 판단해요.");
     else if (value === "empty" || r.decision.manualCup?.inspectOnly) this.advance(r);
     else {
-      this.core.approval.ask(r, { why: "leftover" }, TOP_TEXT.ask, `${step.id}:leftover`);
+      this.core.questions.ask(r, { why: "leftover" }, TOP_TEXT.ask, `${step.id}:leftover`);
     }
     return true;
   }
@@ -525,7 +512,7 @@ export class Steps extends Part {
     if (r.safePlace) return this.finish(r, "failed", "물건을 내려놓았는지 확인하지 못했어요.", "cancelled");
     if (step.onTimeout === "ask" && !r.again) {
       r.again = true;
-      return this.core.approval.ask(r, { why: "again" }, AGAIN_TEXT.ask(step.label), `${step.id}:again`);
+      return this.core.questions.ask(r, { why: "again" }, AGAIN_TEXT.ask(step.label), `${step.id}:again`);
     }
     this.finish(r, "failed", step.kind === "ask" ? EXEC_TEXT.noAnswer : EXEC_TEXT.timeout);
   }
@@ -717,7 +704,6 @@ export class Steps extends Part {
     this.core.finder.release(r);
     this.window(r, null);
     this.focus(r, null);
-    if (r.asking?.why === "device") this.o.appliances.run?.cancel(r.asking.token);
     r.asking = null;
     r.gen++;
     r.stepEnd?.abort();

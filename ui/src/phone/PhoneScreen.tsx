@@ -1,6 +1,6 @@
-// 실제 폰 화면(에이전트의 손). 처음 화면: 마스코트(세로에서만)·제목·AR 지원 줄·시작 위치 안내·카메라 켜기, 답 줄·승인 대기(답마다 단추 하나)·글 입력.
+// 실제 폰 화면(에이전트의 손). 처음 화면: 마스코트(세로에서만)·제목·AR 지원 줄·시작 위치 안내·카메라 켜기, 답 줄·글 입력.
 // AR 덮개(DOM 오버레이 뿌리): 맨 아래 canvas(화면 밖이거나 칸에 가린 명령 대상 쪽 세모, 물건 자리 맞추기 때만 조준점), 위 줄(왼쪽 위 미어캣 = 설정 단추, 그 옆 지금 명령 한 줄),
-// 엄지 자리(명령·질문·승인·시작 위치 맞추기·물건 자리 맞추기가 있을 때만 카드 하나: 비전 상태 한 줄, 그 바로 아래 답 단추). 설정과 문제 모달(연결 끊김·마이크 꺼짐·시작 위치 없음)은
+// 엄지 자리(명령·질문·시작 위치 맞추기·물건 자리 맞추기가 있을 때만 카드 하나: 비전 상태 한 줄, 그 바로 아래 답 단추). 설정과 문제 모달(연결 끊김·마이크 꺼짐·시작 위치 없음)은
 // Alert Dialog를 덮개 뿌리 안에 띄운다(AR 중에는 그 안만 보인다). 세로가 기본 배치이고, 가로면 엄지 자리를 오른쪽 아래로 옮기고(landscape:) 설정 모달 단추 줄은 모달 폭 안에서 줄을 바꾼다(sm:flex-wrap). 폰은 세로·가로 어느 쪽으로 들어도 된다.
 // 부품은 ui/src/components/ui의 21st.dev 부품만 쓰고 여기서는 배치만 한다. 글 크기는 부품 원래 크기, 누르는 것은 48px(h-12·size-12).
 // 명령 답 단추 묶음은 명령(계획 id:단계 id)마다 새로 그린다. 단추는 누르기 시작할 때의 명령을 잡고, 손을 뗄 때 지금 명령과 다르면 보내지 않는다.
@@ -17,10 +17,9 @@ import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/componen
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { MeerkatFace, PhoneTopLine } from "@/components/phone-top-line";
 import { Status, StatusIndicator } from "@/components/ui/status";
-import type { ApprovalAnswer } from "../../../src/contract/phone.ts";
 import {
-  handOf, pendingLine, PROBLEM_TEXT, problemOf, RESTART_FROM_SPOT, settingsRows, START_BUTTON, supportText,
-  type Choice, type Hand, type Pending, type PhoneActions, type PhoneView, type Problem, type Tone,
+  handOf, PROBLEM_TEXT, problemOf, RESTART_FROM_SPOT, settingsRows, START_BUTTON, supportText,
+  type Choice, type Hand, type PhoneActions, type PhoneView, type Problem, type Tone,
 } from "./state";
 
 /** 상태 줄 색: Status 부품 variant. */
@@ -96,19 +95,6 @@ function CommandChoices({ id, step, choices, act, now }: { id: string; step: str
   return <ChoiceButtons grow choices={choices} press={() => { pressed.current = key; }} pick={pick} />;
 }
 
-function PendingList({ items, act }: { items: Pending[]; act: PhoneActions }) {
-  return (
-    <Card className="flex flex-col gap-1.5 p-1.5">
-      {items.map((p) => (
-        <Item key={p.token} size="sm">
-          <ItemContent><ItemTitle>{pendingLine(p)}</ItemTitle></ItemContent>
-          <ItemActions><ChoiceButtons choices={p.choices} pick={(id) => act.confirm(p.token, id as ApprovalAnswer)} /></ItemActions>
-        </Item>
-      ))}
-    </Card>
-  );
-}
-
 function Intro({ view, act, onExit }: { view: PhoneView; act: PhoneActions; onExit?: () => void }) {
   const spot = view.sync?.start ?? null;
   const canStart = view.support.kind === "ready" || view.support.kind === "failed";
@@ -137,14 +123,13 @@ function Intro({ view, act, onExit }: { view: PhoneView; act: PhoneActions; onEx
         {view.reply !== null && (
           <Alert role="status" aria-live="polite"><MessageSquare /><AlertDescription>{view.reply}</AlertDescription></Alert>
         )}
-        {!view.ar && view.pending.length > 0 && <PendingList items={view.pending} act={act} />}
         {!view.ar && <TalkForm act={act} />}
       </section>
     </main>
   );
 }
 
-/** 엄지 자리 답 단추: 승인 대기는 그 토큰과 답으로 승인, 명령·질문은 그 명령의 id·step으로 답한다(누르는 중 명령이 바뀌면 보내지 않는다). */
+/** 엄지 자리 답 단추: 명령·질문은 그 명령의 id·step으로 답한다(누르는 중 명령이 바뀌면 보내지 않는다). */
 function Answers({ hand, act }: { hand: Hand; act: PhoneActions }) {
   const t = hand.thumb!;
   // 손을 뗄 때 볼 지금 명령(그린 뒤 바뀐 명령까지)
@@ -152,7 +137,6 @@ function Answers({ hand, act }: { hand: Hand; act: PhoneActions }) {
   shown.current = t.kind === "command" ? `${t.command.id}:${t.command.step}` : "";
   if (t.kind === "start") return <Button className="h-12 flex-1" onClick={act.confirmStart}>{START_BUTTON}</Button>;
   if (t.kind === "place") return <Button className="h-12 flex-1" onClick={act.endSetup}>완료</Button>;
-  if (t.kind === "pending") return <ChoiceButtons grow choices={t.item.choices} pick={(c) => act.confirm(t.item.token, c as ApprovalAnswer)} />;
   const { id, step, choices } = t.command;
   return <CommandChoices key={`${id}:${step}`} id={id} step={step} choices={choices} act={act} now={() => shown.current} />;
 }

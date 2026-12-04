@@ -55,10 +55,9 @@ export function devicePlan(fp: FloorPlan, a: AgentAction, nowIso: string): PlanV
   if (!verb || !a.deviceId) return null;
   const id = `agent:${a.at}:${a.deviceId}`;
   const label = STEP_LABEL.device(a.deviceLabel ?? a.deviceId, verb);
-  const waiting = a.needsConfirmation === true;
   return {
     ...base(fp, id, nowIso), source: "agent", goal: label, judgment: "", dryRun: false, path: [], legs: [],
-    steps: [{ id: `${id}:1`, kind: "device", label, target: { deviceId: a.deviceId }, status: waiting ? "pending" : a.ok ? "done" : "failed" }],
-    status: waiting ? "planned" : a.ok ? "done" : "failed",
+    steps: [{ id: `${id}:1`, kind: "device", label, target: { deviceId: a.deviceId }, status: a.ok ? "done" : "failed" }],
+    status: a.ok ? "done" : "failed",
   };
 }

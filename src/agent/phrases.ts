@@ -76,7 +76,7 @@ export function doneSentence(labels: string[], kind: DeviceKind, cmd: Command): 
   }
 }
 
-/** 명령 → 같은 일을 하는 도구 이름(승인 확정 기록용). */
+/** 명령 → 같은 일을 하는 도구 이름(정책 명령 이름 commandName). */
 export function toolForCommand(cmd: Command): string {
   switch (cmd.type) {
     case "on": return "turn_on";
@@ -88,9 +88,4 @@ export function toolForCommand(cmd: Command): string {
     case "pause": return "stop";
     default: return cmd.type;
   }
-}
-
-/** 사용자에게 승인을 묻는 문장. */
-export function askApproval(reason: string): string {
-  return `${reason} 진행할까요? 화면의 승인 버튼을 누르거나 '응'이라고 답해 주세요.`;
 }

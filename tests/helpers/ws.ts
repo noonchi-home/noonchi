@@ -46,13 +46,13 @@ export async function openPhone(url: string, opts: OpenOptions = {}): Promise<We
   return ws;
 }
 
-/** 받은 명령 메시지(command·command_clear)를 차례로 따라간 지금 명령 줄 → 말의 at. pending: 승인 대기 목록에 보인 token들. */
-export function heardAtOf(messages: readonly object[], pending: string[] = []): HeardAt {
+/** 받은 명령 메시지(command·command_clear)를 차례로 따라간 지금 명령 줄 → 말의 at. */
+export function heardAtOf(messages: readonly object[]): HeardAt {
   let cur: { id: string; step: string } | null = null;
   for (const raw of messages) {
     const m = raw as { type?: unknown; id?: unknown; step?: unknown };
     if (m.type === "command" && typeof m.id === "string" && typeof m.step === "string") cur = { id: m.id, step: m.step };
     else if (m.type === "command_clear" && (m.id === undefined || m.id === cur?.id)) cur = null;
   }
-  return cur ? { kind: "command", ...cur, pending } : { kind: "none", pending };
+  return cur ? { kind: "command", ...cur } : { kind: "none" };
 }

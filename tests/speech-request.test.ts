@@ -1,5 +1,5 @@
 // 말 부탁 → 계획 모드 → 실행(가짜 서버): 판단은 기억 화살표의 행동만 고르므로, 기억에 그 행동 화살표가 없는 상태에서 한 부탁은
-// 말 요청 에이전트의 할 일 부탁 도구(request_task)가 실행 추적의 말 부탁 길(onRequest)로 넘긴다. 계획 전 검사·계획 모드·승인·실행은 FSM 판단과 같다.
+// 말 요청 에이전트의 할 일 부탁 도구(request_task)가 실행 추적의 말 부탁 길(onRequest)로 넘긴다. 계획 전 검사·계획 모드·실행은 FSM 판단과 같다.
 // 한양목련 집(수납장·싱크대·인덕션). 말 요청 에이전트·계획 모드·VLM은 같은 가짜 OpenAI 호환 서버, 판단은 늘 화살표 없음.
 import { graphRelations } from "./helpers/graph-answer.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -91,7 +91,7 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
   const toolResults = () => agentBodies().flatMap((b) => toolOutputs(b));
   // 사람이 보인 뒤에 말한다
   await until(() => dash.some((m) => m.type === "world" && m.world.person.visible));
-  // 말한 뒤 에이전트 답(reply)을 기다린다(붙을 때 오는 승인 대기 목록 답은 세지 않는다)
+  // 말한 뒤 에이전트 답(reply)을 기다린다
   const say = async (text: string) => {
     const before = phone.filter((m) => m.type === "reply").length;
     ws.send(JSON.stringify({ type: "say", text, at: heardAtOf(phone) }));
@@ -114,7 +114,6 @@ describe("말 부탁 → 계획 모드 → 실행", () => {
     mkdirSync(join(runtimeDir, "homes", "oneroom"), { recursive: true });
     writeFileSync(join(runtimeDir, "homes", "oneroom", "remotes.json"), JSON.stringify({ version: 1, port: null, remotes: [{ id: "r_0000000a", label: "TV", device: "tv_1", buttons: [
       { id: "b_00000002", label: "음량 올림", role: null, signal: { kind: "nec", address: 4, command: 2 }, learned_at: "2026-11-27T10:00:00.000Z" }] }] }));
-    writeFileSync(join(runtimeDir, "homes", "oneroom", "approvals.json"), JSON.stringify({ always: { "task:리모컨 단추 누르기": "2026-11-27T10:00:00.000Z" }, never: {} }));
     const press: PlanScript = () => [planCalls([{ kind: "device", label: "TV 음량 올림", target: "tv_1", tool: "press_remote", args: { button: "음량 올림" }, timeout_s: 60 }])];
     const s = await speechSetup({ home: "oneroom", runtimeDir, scripts: { "리모컨 단추 누르기": press }, agentCalls: [{ name: "request_task", args: { task: "리모컨 단추 누르기" } }] });
     await s.say("TV 소리 키워 줘");

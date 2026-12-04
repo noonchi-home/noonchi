@@ -1,11 +1,11 @@
 // 실행 추적의 판단 받기·계획 시작(Starter): 판단 하나마다 한 번만 정하고(늦은 답·실패·대기·같은 행동·잠시 뒤는 기록만), 계획 전 검사를 통과하면
-// 에이전트 계획 모드를 한 번 부른다. 받은 계획은 실행 전 검사·승인·폰 판본을 거쳐 첫 단계를 시작한다(tryStart).
+// 에이전트 계획 모드를 한 번 부른다. 받은 계획은 실행 전 검사·폰 판본을 거쳐 첫 단계를 시작한다(tryStart).
 // 계획 없는 행동(그대로 두기)의 기록과 같은 행동 다시 계획 간격도 여기서 센다.
 import { CONTENTS_HOLD } from "./contents.js";
 import type { CheckFail, CheckResult } from "../check.js";
 import type { DecisionRecord } from "../../contract/events.js";
 import { needsPhone, objectNames, type AgentStep, type PlanResult } from "../../agent/index.js";
-import { APPROVAL_TEXT, CHECK_TEXT, EXEC_TEXT } from "../labels.js";
+import { CHECK_TEXT, EXEC_TEXT } from "../labels.js";
 import { REMOTE_ACTION, TASK_NAMES, carriesTarget, followedId, planIdOf, planObjectsOf, putAway, taskOf, clearsAway, touchTarget } from "../tasks.js";
 import { CHANGE_TEXT, saidIn } from "../../world/labels.js";
 import { decisionWorld } from "../../world/index.js";
@@ -234,7 +234,7 @@ export class Starter extends Part {
   }
 
   /** 계획 대상(손대는 행동)을 사람이 쓰는 중이면 첫 명령을 미룬다: 처음 미룰 때 「사람이 쓰는 중이라 기다려요」를 남기고 떠 있던 찾기·가까이 보기를 거둔다.
-   *  미룬 적이 있으면 표시해 둔다(풀린 뒤 첫 명령을 폰 대화·승인 대기 동안 미룬다). 미룬 지 holdMs가 지나면 닫는다. 미루거나 닫았으면 true. */
+   *  미룬 적이 있으면 표시해 둔다(풀린 뒤 첫 명령을 폰 대화 동안 미룬다). 미룬 지 holdMs가 지나면 닫는다. 미루거나 닫았으면 true. */
   private userBusy(r: Run): boolean {
     // 사용자 FSM 컵 치우기는 사람이 그 활동에서 넘어간 것(자리 떠남 · Timeout)을 FSM이 이미 판단했다: 앞서 컵을 쓴 사람이 아직 화면에 있어도 기다리지 않는다.
     // 돌아와 앉거나 그 컵을 들면 실행 중 취소가 맡는다(기대 6절: 04는 떠나면 바로 명령)
@@ -440,9 +440,9 @@ export class Starter extends Part {
       asking: null, askAt: now, watch: null, others, alias: new Map([...ids].map((id) => [id, id])), carried: new Set(), placeAt: (id) => (id ? this.o.layout.floor().objects.get(id)?.position ?? null : null), deadline: now, again: false, device: "idle", gen: 0,
       looks: 0, lookAt: Number.NEGATIVE_INFINITY, stepEnd: null, gapAt: job.at, phoneWait: false, phone: false,
       hold: null, top: null, window: null, heldIds: new Set(), busyAt: null, usedAt: null,
-      // 미리 만든 계획은 쓰는 중이라 미룬 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다(사람 요청이 먼저)
+      // 미리 만든 계획은 쓰는 중이라 미룬 계획처럼 첫 명령을 폰 대화 동안 미룬다(사람 요청이 먼저)
       useHeld: !!job.prepared, goal: job.prepared?.goal ?? null, seenSince: job.prepared?.seenSince ?? job.seenSince ?? null, leftAt: job.prepared?.leftAt ?? null, verify: null, meal: job.prepared?.meal,
-      // 계획 전 찾기에서 찾은 뒤 만든 계획이면 찾기로 붙잡았던 계획처럼 첫 명령을 폰 대화·승인 대기 동안 미룬다
+      // 계획 전 찾기에서 찾은 뒤 만든 계획이면 찾기로 붙잡았던 계획처럼 첫 명령을 폰 대화 동안 미룬다
       find: null, findHeld: core.foundFor === d.id,
     };
     const prior=core.run;
@@ -470,7 +470,7 @@ export class Starter extends Part {
     this.tryStart(run, false);
   }
 
-  /** 첫 단계를 시작해 본다(계획을 받을 때·검사를 다시 볼 때·승인 답 뒤). 첫 명령 전에 가까이 보기가 볼 면을 바꿨으면 시작하지 않고
+  /** 첫 단계를 시작해 본다(계획을 받을 때·검사를 다시 볼 때). 첫 명령 전에 가까이 보기가 볼 면을 바꿨으면 시작하지 않고
    *  「가까이 본 뒤 다시 판단」으로 닫는다(다음 판단이 새 사실로 다시 고른다). 첫 명령을 보낸 뒤에는 보지 않는다. */
   tryStart(r: Run, last: boolean): void {
     const { steps } = this.core;
@@ -535,8 +535,8 @@ export class Starter extends Part {
       r.checkShown = true;
       this.o.trace?.event("check", { plan_id: r.plan.view.id, attempt: r.attempt.key, ...(c.object ? { object_id: c.object } : {}) }, "check_passed", undefined, { checks: c.passed });
     }
-    // 보류·찾기·쓰는 중 기다림에서 풀린 계획은 폰 대화·승인 대기가 없을 때만 첫 명령을 보낸다(다른 대화를 덮지 않는다). 미룬 지 holdMs가 지나면 닫는다
-    if ((r.heldIds.size > 0 || r.findHeld || r.useHeld) && ((this.o.phone.talking?.() ?? false) || (this.o.phone.approvalsWaiting?.() ?? false))) {
+    // 보류·찾기·쓰는 중 기다림에서 풀린 계획은 폰 대화가 없을 때만 첫 명령을 보낸다(다른 대화를 덮지 않는다). 미룬 지 holdMs가 지나면 닫는다
+    if ((r.heldIds.size > 0 || r.findHeld || r.useHeld) && (this.o.phone.talking?.() ?? false)) {
       const now = this.clock.now();
       this.core.contents.clearPeek(r);
       this.core.finder.clearFind(r);
@@ -546,8 +546,7 @@ export class Starter extends Part {
       return;
     }
     r.busyAt = null;
-    const why = this.core.approval.need(r);
-    r.phone = needsPhone(r.plan, why, this.o.appliances.handDevices?.() ?? []);
+    r.phone = needsPhone(r.plan);
     // 폰이 필요한 계획은 판본이 맞는 실제 폰이 붙어 있을 때만 시작한다(한 번 기록, 붙으면 tick이 다시 부른다)
     if (!this.phoneOk() && r.phone) {
       if (!r.phoneWait) {
@@ -556,7 +555,6 @@ export class Starter extends Part {
       }
       return;
     }
-    if (why) return this.core.approval.ask(r, { why: "plan" }, APPROVAL_TEXT.ask(r.plan.task), `${r.plan.view.id}:approve`);
     this.begin(r);
   }
 

@@ -1,4 +1,4 @@
-// 신지훈 ir_bridge 펌웨어와 USB 직렬로 말하기(줄 목록: hardware/ir-bridge/README.md).
+// 신지훈 ir_bridge 펌웨어와 USB 직렬로 말하기(줄 목록: docs/ir-bridge.md).
 // 포트 하나에 연결 하나. 배우기·시험 쏘기·TV 전원·리모컨 단추가 이 연결을 함께 쓴다.
 import type { IrDecoded, IrSignal } from "../../contract/ir.js";
 import type { IrPort } from "./ir.js";
@@ -10,7 +10,7 @@ export const PING_MS = 1500;
 export const REPLY_MS = 2000;
 export const RAW_REPLY_MS = 5000;
 export const GROUP_MS = 300;
-/** serial.ps1이 포트를 연 바로 뒤 내는 줄(보드 줄이 아니다). IrBridge는 이 줄부터 READY_MS를 센다: PowerShell이 늦게 뜨면 시작부터 세어 답 없음이 됐다. */
+/** ir-serial.ps1이 포트를 연 바로 뒤 내는 줄(보드 줄이 아니다). IrBridge는 이 줄부터 READY_MS를 센다: PowerShell이 늦게 뜨면 시작부터 세어 답 없음이 됐다. */
 export const PORT_OPENED = "#opened";
 const READY = /^ready ir_bridge(?:\s|$)/;
 const RX = /^RX\s+(\S+)\s+0x([0-9a-fA-F]+)\s+0x([0-9a-fA-F]+)$/;

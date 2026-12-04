@@ -13,7 +13,6 @@ import { checkPlan } from "../../src/act/check.js";
 import { TASK_NAMES } from "../../src/act/tasks.js";
 import { deviceRunner } from "../../src/act/devices.js";
 import { PlanDraft, resubmit } from "../../src/agent/planTools.js";
-import { memoryApprovals } from "../../src/agent/approval.js";
 import { Policy } from "../../src/agent/policy.js";
 import { MemoryHub, SignalHub } from "../../src/devices/index.js";
 import { roomAt } from "../../src/layout/route.js";
@@ -761,7 +760,7 @@ export async function replayScenario(
           ...(homeTrace ? { trace: homeTrace } : {}),
           // 서버(src/server/home/act.ts manager.learning)처럼 관찰 학습이면 미리 세운 목표를 버린다
           learning: () => o.learning ?? false,
-          approvals: memoryApprovals(),
+          
           walking: () => walk,
           clock,
           plans,

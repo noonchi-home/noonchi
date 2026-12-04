@@ -1,6 +1,6 @@
 // npx tsx scripts/video-check.ts --clip cup-demo.mp4 [--step <종류>:<낱말>:<영상.mp4> ...] [--phone http://127.0.0.1:8210] [--api http://127.0.0.1:8200]
 //   [--done-after 3] [--out runtime/videos/cup-demo.<시각>.timeline.md] [--expect-after 36.3] [--record <폴더>] [--record-view <top|minimap>] [--record-fps 10] [--fake]
-//   [--say <초>:<글> ...] [--start-at <cup|tv|microwave|kitchen>] [--home mokryeon_180b] [--tail 30] [--max 1800] [--approve <초>] [--done-on <초>:<명령 글> ...]
+//   [--say <초>:<글> ...] [--start-at <cup|tv|microwave|kitchen>] [--home mokryeon_180b] [--tail 30] [--max 1800] [--done-on <초>:<명령 글> ...]
 //   [--fov <도>] [--pitch <도>] [--h <m>] [--rate 1] [--scenario scenario1 --left [<영상.mp4>:]<초>]
 // --left: 시나리오 1에서 시청자가 실제로 떠난 때(필수). 그 영상(없으면 --clip 첫 영상) 안의 초다. 폰 페이지가 그 영상을 튼 영상 시각에 더해
 //   서버 시각으로 옮기고, TV 끄기 5초를 그때부터 잰다(scripts/scenario1-judge.ts left, leftServerAt).
@@ -12,8 +12,8 @@
 // (CDP로 그 소켓을 찾아 보냄). 시각표에 「말」 줄: 보낸 서버 시각을 두었다가 끝에서 같은 짝으로 옮긴다.
 //   at은 폰 페이지가 화면이 바뀔 때마다 실제 폰 말과 같은 heardAtOf로 남긴 기록(__noonchiVideo.at) 그대로다(없으면 none).
 // --start-at: 폰 페이지를 열기 전에 그 장면 시작 위치(scripts/demo-start.ts)를 서버에 넣는다. 서버의 지금 집이 --home이 아니면 판정을 시작하지 않는다.
-// --approve: 단계 id가 :approve·:hand로 끝나는 질문에만 그 초 뒤 「승인」, --done-on: 위 줄이 그 글과 같은 명령에만 그 초 뒤 「완료」를 누른다.
-// --answer <초>:<답 단추 글>(여러 번): 위 줄이 「?」로 끝나는 질문(승인·켜기 질문 빼고, 남은 음료 질문 등)에 그 초 뒤 그 글 답 단추를 누른다(없으면 누르지 않는다).
+// --done-on: 위 줄이 그 글과 같은 명령에만 그 초 뒤 「완료」를 누른다.
+// --answer <초>:<답 단추 글>(여러 번): 위 줄이 「?」로 끝나는 질문(남은 음료 질문 등)에 그 초 뒤 그 글 답 단추를 누른다(없으면 누르지 않는다).
 //   누를 때 지금 명령의 계획 id·단계 id·위 줄이 예약한 것과 모두 같을 때만 누른다. 누른 것은 시각표에 「누름」 줄.
 // 끝내기(judgeState): 계획이 닫혔고 누를 답이 없으면 끝, 영상이 멈춘(첫 영상 끝·단계 영상 마지막 장면 붙잡기) 뒤 --tail초,
 // 지금 영상 길이 + 60초, 판 전체 --max초.
@@ -23,10 +23,10 @@
 // 영상은 가로만 튼다: 폰 페이지가 세로 영상(높이 > 폭)을 열지 않고 「가로로 찍은 영상을 골라 주세요.」를 띄우면 기다리지 않고 오류로 끝낸다(landscapeRefusal).
 // 폰 페이지 자기 자원(<phone>/assets/…)을 못 받았으면 「카메라 켜기」 전에 페이지를 한 번 다시 읽고 판정 줄 위에 적는다(이 PC는 127.0.0.1 연결이 가끔 실패한다).
 // --step(여러 번, 종류 go·pick·place·do, 낱말 a-z·_)은 폰 주소에 step=으로 하나씩 붙는다. 폰 페이지는 종류가 같고 대상 id에 낱말이 든 명령이 오면
-// 그 단계 영상으로 바꿔 튼다(영상 시각은 이어 셈). --step·--approve·--done-on이 있으면 --done-after 기본은 0이다(고른 명령 밖에는 단추를 누르지 않고 비전·폰 위치로 단계가 넘어가는지 본다).
+// 그 단계 영상으로 바꿔 튼다(영상 시각은 이어 셈). --step·--done-on이 있으면 --done-after 기본은 0이다(고른 명령 밖에는 단추를 누르지 않고 비전·폰 위치로 단계가 넘어가는지 본다).
 // 판마다 서버를 새로 띄운다. 앞 판 계획이 끝나지 않았거나 엔진 프레임을 이미 받은 서버(World State가 남음)면 크롬을 띄우기 전에 멈춘다.
 // 1초마다 window.__noonchiVideo(t0·받은 명령·바꾼 단계 영상의 영상 시각·끝)와 GET /api/world(눈 자리·컵)를 읽는다(World State를 못 받으면 넘어감).
-// 새 명령이 오면 --done-after초 뒤 엄지 자리 첫 답 단추(승인·완료)를 누른다(0이면 안 누름). 계획이 끝난 뒤 충전 자리 명령(dock:)은 누르지 않는다:
+// 새 명령이 오면 --done-after초 뒤 엄지 자리 첫 답 단추(완료)를 누른다(0이면 안 누름). 계획이 끝난 뒤 충전 자리 명령(dock:)은 누르지 않는다:
 // 충전 자리 명령은 단계 영상이 없어도 폰 페이지가 그쪽으로 걷기만 하고, 판정은 계획이 끝나면 끝난다.
 // 영상이 끝나도 계획이 열려 있으면 최대 30초 더 보고, 남은 답과 그 뒤 온 명령을 누른다. 단계 영상이 새로 시작되면 끝 시각을 지우고 다시 끝날 때까지 본다.
 // t0는 폰 페이지가 서버 시계로 고친 마지막 값을 쓴다. 서버 기록·트윈 줄·누름은 폰 페이지가 남긴 [서버 시각, 영상 시각] 짝(__noonchiVideo.sync)으로
@@ -56,7 +56,7 @@
 // 크롬을 띄우지 않고 끝 코드 1과 판정 줄(서버를 끄고 demo-setup learned로 넣으라는 글). 있으면 시각표 머리에 「기억 <v>판 · <source>」 한 줄.
 // --fake: 실제 모델 없이 같은 프로세스에서 스스로 시험한다. 본 서버(HUB=memory, 한양목련, 새 RUNTIME_DIR, 영상·단계 영상은 공용 runtime/videos에서 바로 읽음, BRAIN=1, 판단 1초마다)와
 // 가짜 OpenAI(VLM: 컵 식탁 위, 계획: 컵 치우기 네 단계), 가짜 판단 LLM(컵이 있고 사람이 안 보이면 컵 치우기), 대본 YOLO(첫 프레임부터 30초 사람+컵, 그 뒤 컵만)를 띄운다.
-// 식탁 1.5m 앞 시작 자리와 컵 치우기 승인, 임시 runtime의 배운 뒤 기억(scripts/learned-memory.ts saveLearned, 오늘 판본)을 미리 둔다. 기본 --expect-after는 대본 사람 시간(30초), 기본 --out은 <clip>.fake.timeline.md다.
+// 식탁 1.5m 앞 시작 자리와 임시 runtime의 배운 뒤 기억(scripts/learned-memory.ts saveLearned, 오늘 판본)을 미리 둔다. 기본 --expect-after는 대본 사람 시간(30초), 기본 --out은 <clip>.fake.timeline.md다.
 // 사람 사라짐, FSM 판단 컵 치우기, 사람 사라짐 뒤 첫 명령, 네 단계 끝, 계획 끝, 영상 끝, 트윈 눈·컵 줄 중 하나라도 없으면 끝 코드 1. ui/dist 빌드가 있어야 한다.
 // 스스로 시험은 계획이 닫혀도 첫 영상이 멈출(끝·붙잡기) 때까지 본다(영상 끝 줄을 보려고). 기본 --expect-after는 대본 사람 시간(서버 시계)을 영상 시각으로 옮긴 값이다.
 // 잠금: npm run heavy -- 로 부르면 그 잠금(TWIN3D_HEAVY_PID) 안에서 돌고 크롬 pid를 그 잠금에 더한다. 혼자 부르면 withHeavy로 잡는다.
@@ -406,7 +406,7 @@ function placeName(word: string): string {
  *   그 단계 명령이 없으면 「단계 명령 없음: <단계 이름>」. 있으면 아직 안 쓴 --step(<종류>:<낱말>:<영상>) 가운데 같은 종류에서 대상 id에 낱말이 드는 것을 찾아 맞음으로 세고,
  *   같은 종류가 있는데 낱말이 맞는 것이 없으면 「단계 자리 틀림: 세탁기 ≠ 식탁」(첫 같은 종류 --step을 쓴다). 같은 종류 --step이 없으면 볼 수 없어 세지 않는다.
  *   계획에 없는 --step(찾기가 생길 때만 쓰는 go:cup 등)은 선택이라 세지 않는다(wide-tall q3 거짓 실패).
- * 계획 밖 명령(충전 자리 dock:·내용물 보기 peek:·찾기 find:와 계획 줄의 찾기 :find:)과 질문(:approve·:hand·:again)은 세지 않고, 단계마다 마지막 명령으로 맞춘다.
+ * 계획 밖 명령(충전 자리 dock:·내용물 보기 peek:·찾기 find:와 계획 줄의 찾기 :find:)과 다시 묻기(:again)는 세지 않고, 단계마다 마지막 명령으로 맞춘다.
  * 단계 명령이 하나도 없으면 「단계 명령 없음」, 판정 기준 계획 상태(planStatus)를 주면 끝남이 아닐 때 맨 앞에 「계획 없음·실패·취소·안 끝남」으로 실패다
  * (wide-glass c1: 명령 0개로 「컵 치우기 실패」, wide-tall m1: 「계획됨」뒤 명령 없음이 「0/0 맞음」으로 거짓 통과했다).
  * 컵 치우기 판(cupClear)이면 끝에 집은 컵이 싱크대 안이어야 한다: 집기 명령의 대상 컵에서 옮김 표시(followed_by)만 따라간 마지막 물건으로 보고,
@@ -418,7 +418,7 @@ export function stepPlaces(steps: readonly string[], commands: readonly VideoCom
   // 그 계획의 단계 명령만, 단계마다 마지막 명령(찾기 앞뒤로 같은 단계가 다시 나간다). 계획 줄의 찾기(:find:)·질문·충전 자리는 뺀다(wide-mug g1)
   const last = new Map<string, VideoCommand>();
   for (const c of commands) {
-    if (c.id !== plan || !c.kind || c.step.includes(":find:") || /:(approve|hand|again)$/.test(c.step) || isDockStep(c.step)) continue;
+    if (c.id !== plan || !c.kind || c.step.includes(":find:") || /:again$/.test(c.step) || isDockStep(c.step)) continue;
     last.set(c.step, c);
   }
   const pool = [...last.values()];
@@ -566,9 +566,9 @@ export function judgeState(o: {
   return "watch";
 }
 
-/** 누르기 규칙: --approve(승인 질문), --done-on(그 글 명령), --answer(질문의 그 글 답 단추), --done-after(모든 새 명령의 첫 단추). 0이면 안 누름. */
-export interface ClickRule { approveAfterMs: number; doneOn: { afterMs: number; text: string }[]; doneAfterMs: number; answers: { afterMs: number; label: string }[] }
-/** 새 명령 하나에 예약할 누르기(없으면 빈 목록). 단추 글로 고른다: 승인 질문이면 「승인」, done-on 글이면 「완료」, done-after면 첫 단추(지금 동작). */
+/** 누르기 규칙: --done-on(그 글 명령), --answer(질문의 그 글 답 단추), --done-after(모든 새 명령의 첫 단추). 0이면 안 누름. */
+export interface ClickRule { doneOn: { afterMs: number; text: string }[]; doneAfterMs: number; answers: { afterMs: number; label: string }[] }
+/** 새 명령 하나에 예약할 누르기(없으면 빈 목록). 단추 글로 고른다: done-on 글이면 「완료」, done-after면 첫 단추(지금 동작). */
 export interface PlannedClick { at: number; label: string | null; id: string; step: string; text: string }
 export function plannedClicks(cmd: VideoCommand, rule: ClickRule, now: number): PlannedClick[] {
   const at = (ms: number, label: string | null): PlannedClick => ({ at: now + ms, label, id: cmd.id, step: cmd.step, text: cmd.text });
@@ -576,9 +576,8 @@ export function plannedClicks(cmd: VideoCommand, rule: ClickRule, now: number): 
   // 계획이 끝난 뒤 충전 자리 명령(src/act/dock-step.ts)도 누르지 않는다: 판정은 계획이 끝나면 끝나고, 폰 페이지는 단계 영상 없이 그쪽으로 걷기만 한다
   // 계획을 마친 완료 문장(src/act/done-step.ts) · 사용자 FSM 대기 알림(src/act/wait-step.ts)에는 단추가 없다
   if (isDockStep(cmd.step) || isDoneStep(cmd.step) || isWaitStep(cmd.step)) return out;
-  if (rule.approveAfterMs > 0 && /:(approve|hand)$/.test(cmd.step)) out.push(at(rule.approveAfterMs, "승인"));
   for (const d of rule.doneOn) if (d.text === cmd.text) out.push(at(d.afterMs, "완료"));
-  if (/\?$/.test(cmd.text.trim()) && !/:(approve|hand)$/.test(cmd.step)) for (const a of rule.answers) out.push(at(a.afterMs, a.label));
+  if (/\?$/.test(cmd.text.trim())) for (const a of rule.answers) out.push(at(a.afterMs, a.label));
   if (!out.length && rule.doneAfterMs > 0) out.push(at(rule.doneAfterMs, null));
   return out;
 }
@@ -606,7 +605,7 @@ export async function sendStartPose(api: string, scene: DemoScene, home: string,
 export const SEND_SAY = `function (text) {
   const ws = this.filter((w) => w.readyState === 1 && /\\/phone\\/events(\\?|$)/.test(w.url)).at(-1);
   if (!ws) return false;
-  const at = window.__noonchiVideo?.at ?? { kind: "none", pending: [] };
+  const at = window.__noonchiVideo?.at ?? { kind: "none" };
   ws.send(JSON.stringify({ type: "say", text, at }));
   return true;
 }`;
@@ -690,7 +689,6 @@ async function startFake(clip: string, steps: string[]): Promise<Fake> {
   // 영상은 폰 서버가 공용 runtime/videos에서 바로 읽는다(src/server/home/phone.ts phoneVideoDir)
   const runtimeDir = mkdtempSync(join(tmpdir(), "video-check-"));
   mkdirSync(join(runtimeDir, "homes", HOME), { recursive: true });
-  writeFileSync(join(runtimeDir, "homes", HOME, "approvals.json"), JSON.stringify({ always: { "task:컵 치우기": "2026-11-11T00:00:00.000Z" }, never: {} }));
   // 치우기를 보는 판정은 배운 뒤 기억(오늘 판본)으로 돈다. seed 기억이면 떠날 때 묻는다
   const db = HistoryDb.open(join(runtimeDir, "noonchi.db"), historyTzMinutes(process.env));
   try { saveLearned(db, db.dayOf(Date.now())); } finally { db.close(); }
@@ -741,7 +739,7 @@ async function startFake(clip: string, steps: string[]): Promise<Fake> {
 // 돌리기
 
 const USAGE = "쓰는 법: npx tsx scripts/video-check.ts --clip <이름.mp4> [--step <종류>:<낱말>:<영상.mp4> ...] [--phone http://127.0.0.1:8210] [--api http://127.0.0.1:8200] [--done-after 3] [--out <파일.md>] [--expect-after 36.3] [--record <폴더>] [--record-view <top|minimap>] [--record-fps 10] [--fake]"
-  + " [--scenario scenario1 --left [<영상.mp4>:]<초>] [--say <초>:<글> ...] [--start-at <cup|tv|microwave|kitchen>] [--home mokryeon_180b] [--tail 30] [--max 1800] [--approve <초>] [--done-on <초>:<명령 글> ...]"
+  + " [--scenario scenario1 --left [<영상.mp4>:]<초>] [--say <초>:<글> ...] [--start-at <cup|tv|microwave|kitchen>] [--home mokryeon_180b] [--tail 30] [--max 1800] [--done-on <초>:<명령 글> ...]"
   + " [--fov <도>] [--pitch <도>] [--h <m>] [--rate 1] [--answer <초>:<답 단추 글> ...]";
 
 /** 영상 모드 카메라(폰 주소 fov·pitch·h): 준 값만 있다. 없는 값은 폰 페이지 기본값(가로 영상 세로 시야각 40°, pitch −10°, 높이 1.15m). */
@@ -755,7 +753,7 @@ export interface Args {
   /** --left: 시나리오 1에서 시청자가 떠난 때(그 영상 안의 ms). 시나리오 1이면 반드시 있다. */
   left?: LeftAt;
   clip: string; fake: boolean; steps: string[]; doneAfterMs: number; expectMs: number; expectSet: boolean; phone: string; api: string; out: string | undefined; record: string | undefined;
-  says: { atMs: number; text: string }[]; startAt: DemoScene | null; home: string; tailMs: number; maxMs: number; approveAfterMs: number; doneOn: { afterMs: number; text: string }[];
+  says: { atMs: number; text: string }[]; startAt: DemoScene | null; home: string; tailMs: number; maxMs: number; doneOn: { afterMs: number; text: string }[];
   /** --answer: 질문에 누를 답 단추 글과 기다릴 시간. */
   answers: { afterMs: number; label: string }[];
   camera: Camera;
@@ -777,7 +775,7 @@ export function parseArgs(argv: string[]): Args | string {
   if (!CLIP_NAME.test(clip)) return USAGE;
   const scenario = arg("scenario");
   if (argv.includes("--scenario") && scenario !== "scenario1") return "--scenario scenario1을 지정해 주세요.";
-  if (scenario && (argv.includes("--fake") || argv.includes("--approve") || argv.includes("--done-on") || argv.includes("--answer") || Number(arg("done-after")??0)!==0)) return "시나리오 1은 실제 입력과 자동 도착으로 판정합니다."
+  if (scenario && (argv.includes("--fake") || argv.includes("--done-on") || argv.includes("--answer") || Number(arg("done-after")??0)!==0)) return "시나리오 1은 실제 입력과 자동 도착으로 판정합니다."
   const leftArg = /^(?:([^:]+):)?(\d+(?:\.\d+)?)$/.exec(arg("left") ?? "");
   const left: LeftAt | null = leftArg && (leftArg[1] === undefined || CLIP_NAME.test(leftArg[1])) ? { clip: leftArg[1] ?? clip, ms: Number(leftArg[2]) * 1000 } : null;
   if (scenario && !left) return "시나리오 1은 시청자가 떠난 때를 --left [<영상.mp4>:]<초>로 주세요(영상을 빼면 --clip 첫 영상).";
@@ -789,8 +787,8 @@ export function parseArgs(argv: string[]): Args | string {
   const record = arg("record");
   if (argv.includes("--record") && (!record || record.startsWith("--"))) return "--record 뒤에 시연 영상을 남길 폴더를 주세요: --record <폴더>";
   const fake = argv.includes("--fake");
-  // --step·--approve·--done-on이 있으면 --done-after 기본은 0이다(고른 명령에만 누른다)
-  const doneAfterMs = Number(arg("done-after") ?? (scenario || steps.length || argv.includes("--approve") || argv.includes("--done-on") || argv.includes("--answer") ? "0" : "3")) * 1000;
+  // --step·--done-on이 있으면 --done-after 기본은 0이다(고른 명령에만 누른다)
+  const doneAfterMs = Number(arg("done-after") ?? (scenario || steps.length || argv.includes("--done-on") || argv.includes("--answer") ? "0" : "3")) * 1000;
   const expectMs = Number(arg("expect-after") ?? (fake ? String(FAKE_PERSON_MS / 1000) : "36.3")) * 1000;
   if (!Number.isFinite(doneAfterMs) || doneAfterMs < 0 || !Number.isFinite(expectMs)) return "--done-after·--expect-after는 0 이상 숫자(초)예요";
   // <초>:<글>: 초는 0 이상 숫자, 글은 비지 않고 60자까지
@@ -813,8 +811,7 @@ export function parseArgs(argv: string[]): Args | string {
   };
   const tailMs = sec("tail", 30, 10, 900);
   const maxMs = sec("max", 1800, 60, 3600);
-  const approveAfterMs = sec("approve", 0, 0, 3600);
-  if (tailMs === null || maxMs === null || approveAfterMs === null) return `--tail은 10~900초, --max는 60~3600초, --approve는 0 이상 초예요. ${USAGE}`;
+  if (tailMs === null || maxMs === null) return `--tail은 10~900초, --max는 60~3600초예요. ${USAGE}`;
   const camera: Camera = {};
   for (const k of Object.keys(CAMERA_RANGE) as (keyof Camera)[]) {
     if (!argv.includes(`--${k}`)) continue;
@@ -836,7 +833,7 @@ export function parseArgs(argv: string[]): Args | string {
   return {
     ...(scenario==="scenario1"?{scenario,left:left!}:{}), recordPhone: argv.includes("--record-phone"), chrome, recordView, recordFps, rate,
     clip, fake, steps, doneAfterMs, expectMs, expectSet: arg("expect-after") !== undefined, phone: arg("phone") ?? "http://127.0.0.1:8210", api: arg("api") ?? "http://127.0.0.1:8200", out: arg("out"), record,
-    says: says.map((x) => ({ atMs: x!.ms, text: x!.text })), startAt: startAt as DemoScene | null, home: arg("home") ?? HOME, tailMs, maxMs, approveAfterMs,
+    says: says.map((x) => ({ atMs: x!.ms, text: x!.text })), startAt: startAt as DemoScene | null, home: arg("home") ?? HOME, tailMs, maxMs,
     doneOn: doneOn.map((x) => ({ afterMs: x!.ms, text: x!.text })), answers: answers.map((x) => ({ afterMs: x!.ms, label: x!.text })), camera,
   };
 }
@@ -1110,14 +1107,14 @@ async function main(): Promise<number> {
         } catch { /* 모양이 다른 답은 넘어간다 */ }
       };
 
-      // 끝날 때까지 1초마다 읽고, 새 명령에 고른 누르기를 예약하고(--approve·--done-on·--done-after), 말(--say)을 그 시각에 보낸다. 끝내기는 judgeState가 정한다
+      // 끝날 때까지 1초마다 읽고, 새 명령에 고른 누르기를 예약하고(--done-on·--done-after), 말(--say)을 그 시각에 보낸다. 끝내기는 judgeState가 정한다
       // 영상 시각은 단계 영상을 바꿔도 이어 센다: 지금 영상의 시작 = 마지막으로 바꾼 영상 시각
       let endedAt: number | null = null;
       let stillSince: number | null = null;
       let clipAt = Date.now();
       const runStart = Date.now();
       let due: PlannedClick[] = [];
-      const rule: ClickRule = { approveAfterMs: args.approveAfterMs, doneOn: args.doneOn, doneAfterMs, answers: args.answers };
+      const rule: ClickRule = { doneOn: args.doneOn, doneAfterMs, answers: args.answers };
       const saysLeft = [...args.says].sort((a, b) => a.atMs - b.atMs);
       const said: { at: number; text: string }[] = [];
       const pressed: { ms: number; at: number; label: string; text: string }[] = [];

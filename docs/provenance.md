@@ -14,4 +14,5 @@ These modules adapt earlier project work. The source names and revisions below i
 | `src/brain/decide.ts` | Same revision, `pipeline.py:link_tick` and `send_tick` | Logging for decision triggers and inference connectivity. |
 | `src/world/pose.ts` | Jihun Shin, Perception-lab `def9c23`, `lab/scene.py`, `lab/scene2.py` and `lab/config.py` | Pose classification and keypoint-to-box distances. |
 | `twin/apartment/viewer/main.mjs`, `scene.mjs` | twin-studio `9e3aecf`, `apartment/viewer` | Imported viewer with a local change that restricts the mesh-position comparison to debug mode. `main.mjs` also draws the phone eye as the view cone only, without a camera sphere. |
+| `twin/apartment/viewer/live.mjs` | twin-studio `9e3aecf`, `apartment/viewer` | Imported viewer with a local change: a failed change request shows an error notice, and there is no confirmation notice. |
 | `twin/apartment/viewer/style.css` | twin-studio `9e3aecf`, `apartment/viewer` | Imported viewer styles with a local font change: Pretendard Variable from `/fonts/pretendard.css`, weight 600 or more. |

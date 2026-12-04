@@ -31,8 +31,8 @@ function rig(ports: Partial<NonNullable<TrackerFixture["assistance"]>> = {}, tra
   const ended = vi.fn();
   const floor = () => floorPlanFrom(SMALL_SCENE);
   const tracker = testTracker({
-    plans: new PlanHub(floor(), () => {}, () => ""), approvals: { memory: () => ({ always: {} }), answer: () => {} }, check: () => ({ ok: true }), planner,
-    world: () => world, clock, toPhone, floor, emit, trace, devices: { run, confirm: vi.fn(), cancel: vi.fn() },
+    plans: new PlanHub(floor(), () => {}, () => ""), check: () => ({ ok: true }), planner,
+    world: () => world, clock, toPhone, floor, emit, trace, devices: { run },
     assistance: { boot: "b", homeEpoch: "h#1", home: "h", targetDevice: () => "ac", ended, ...ports },
   });
   return { tracker, clock, toPhone, emit, run, planner, ended };
@@ -66,7 +66,7 @@ it("uses a recent hardware read from before the attempt without calling a model 
   expect(r.ended.mock.calls[0]?.[1]).toBe("done");
 });
 
-it("does not emit even an approval or a planner call for a deferred proactive request", () => {
+it("does not emit a planner call for a deferred proactive request", () => {
   const r = rig({ interventionFor: () => "defer_proactive" });
   r.tracker.onDecision(decision);
   expect(r.planner).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ it("does not turn a proactive decision into a direct request because the observa
 
 const step = (id: string, kind: AgentStep["kind"], target: string, object: string | null = null): AgentStep => ({
   id, kind, target, object, label: kind, command: "해주세요", prompt: null, text: null, device: null, hand: null,
-  caution: null, until: null, timeoutMs: 60000, onTimeout: "fail",
+  until: null, timeoutMs: 60000, onTimeout: "fail",
 });
 function plan(d: DecisionRecord, steps: AgentStep[]): AgentPlan {
   return { task: d.action!, steps, view: { id: "plan:" + d.id, revision: 1, source: "agent", goal: "테스트", judgment: "", dryRun: false,
@@ -106,10 +106,9 @@ function movement(start: WorldView, planner: TrackerFixture["planner"], ports: P
   const clock = new VirtualClock(1000), commands = vi.fn(), ended = vi.fn(), emit = vi.fn();
   const floor = () => floorPlanFrom({ ...SMALL_SCENE, objects: [...SMALL_SCENE.objects,
     { id: "hall_table", room: "hall", type: "dining_table", plan: { position: [2, 2] } }] });
-  const approvals = { memory: () => ({ always: {} }), answer: () => {} };
   let w = start;
   const tracker = testTracker({
-    plans: new PlanHub(floor(), () => {}, () => ""), approvals, check: () => ({ ok: true }), planner, world: () => w,
+    plans: new PlanHub(floor(), () => {}, () => ""), check: () => ({ ok: true }), planner, world: () => w,
     clock, toPhone: commands, floor, emit, trace,
     assistance: { boot: "b", homeEpoch: "h#1", home: "h", resident: v => v.person.count === 1 ? "member" : null, ended, ...ports },
   });

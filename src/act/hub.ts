@@ -37,8 +37,6 @@ function statusOf(prev: PlanStatus, steps: PlanStep[]): PlanStatus {
 
 export class PlanHub {
   private plan: PlanView | null = null;
-  /** 승인 토큰 → 지금 기기 계획 id. */
-  private readonly tokens = new Map<string, string>();
 
   constructor(
     private fp: FloorPlan,
@@ -57,20 +55,10 @@ export class PlanHub {
 
   /** 에이전트 이벤트: 기기를 바꾼 행동은 한 단계 계획. 진행 중인 다른 출처 계획은 덮지 않는다. */
   onAgent(e: AgentEvent): void {
-    if (e.event === "action") {
-      const made = devicePlan(this.fp, e.action, this.now());
-      if (!made || (isOpen(this.plan) && this.plan.source !== "agent")) return;
-      this.commit(made);
-    } else if (e.event === "pending") {
-      const p = this.plan;
-      if (p?.source === "agent" && p.status === "planned" && p.steps[0]?.target?.deviceId === e.pending.deviceId) this.tokens.set(e.pending.token, p.id);
-    } else if (e.event === "confirmed" || e.event === "cancelled") {
-      const id = this.tokens.get(e.token);
-      this.tokens.delete(e.token);
-      const p = this.plan;
-      if (!id || !isOpen(p) || p.id !== id) return;
-      this.commit(close(p, e.event === "cancelled" ? "cancelled" : e.ok ? "done" : "failed"));
-    }
+    if (e.event !== "action") return;
+    const made = devicePlan(this.fp, e.action, this.now());
+    if (!made || (isOpen(this.plan) && this.plan.source !== "agent")) return;
+    this.commit(made);
   }
 
   /** 폰(클로이드의 눈) 바닥 자리를 로봇 자리로 쓴다. 다음 계획부터. 맞추기 전 추정 눈은 쓰지 않는다. */
@@ -123,7 +111,6 @@ export class PlanHub {
   private commit(next: PlanView): void {
     const cur = this.plan;
     const same = cur?.id === next.id;
-    if (!same) this.tokens.clear();
     const plan: PlanView = { ...next, revision: same ? Math.max(next.revision, cur!.revision + 1) : next.revision, updatedAt: this.now() };
     this.plan = plan;
     this.broadcast({ type: "plan", plan });

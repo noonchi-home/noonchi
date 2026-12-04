@@ -35,8 +35,8 @@ The Agent Trace lists activities oldest first, so the newest activity is at the 
 | `PHONE_VIDEO_DIR` | Repository `runtime/videos` | Source directory for phone video mode. Compose sets it to `/data/videos`. |
 | `HUB`, `MATTER_TRANSPORT` | `matter`, `network` | Device hub and Matter transport. Compose uses local transport. |
 | `THINQ_TOKEN` | Unset | Credentials for live appliances. Additional ThinQ settings control region, polling and readback. |
-| `TV_RELAY_URL`, `TV_RELAY_TOKEN`, `TV_RELAY_DEVICE` | Unset | In live mode, the TV with ID `TV_RELAY_DEVICE` is controlled and read through the TV relay. The URL must use `https`, or `http` with a loopback or Tailscale IP (`100.64.0.0/10`). A partial setting, another `http` address, or a learned TV power key in `remotes.json` for the same TV stops startup. `TV_RELAY_TARGET`, `TV_RELAY_POLL_MS` (2000), `TV_RELAY_TIMEOUT_MS` (3000) and `TV_RELAY_COMMAND_TIMEOUT_MS` (60000) are optional. [TV relay](../hardware/ir-bridge/README.md#tv-relay) |
-| `IR_FAKE` | Unset | `1` adds a simulated IR board (`FAKE`) to the IR port list, so the app registration flow works without the kit. [IR board](../hardware/ir-bridge/README.md) |
+| `TV_RELAY_URL`, `TV_RELAY_TOKEN`, `TV_RELAY_DEVICE` | Unset | In live mode, the TV with ID `TV_RELAY_DEVICE` is controlled and read through the TV relay. The URL must use `https`, or `http` with a loopback or Tailscale IP (`100.64.0.0/10`). A partial setting, another `http` address, or a learned TV power key in `remotes.json` for the same TV stops startup. `TV_RELAY_TARGET`, `TV_RELAY_POLL_MS` (2000), `TV_RELAY_TIMEOUT_MS` (3000) and `TV_RELAY_COMMAND_TIMEOUT_MS` (60000) are optional. [TV relay](ir-bridge.md#tv-relay) |
+| `IR_FAKE` | Unset | `1` adds a simulated IR board (`FAKE`) to the IR port list, so the app registration flow works without the kit. [IR board](ir-bridge.md) |
 | `CALL_SERVICE_URL` | Unset | Optional external service for contact requests. |
 
 Set `INFERENCE_MODE` to `openai` for hosted inference or `vllm` for local model endpoints. Use `VLM_BASE_URL` and `PAM_LLM_BASE_URL` to override them independently. The voice and planning agent uses the configured OpenAI or Anthropic provider. See the [deployment settings](deploy.md) and the [example configuration](../.env.example) for provider, GPU, Matter and retention settings.
@@ -70,7 +70,7 @@ Before filming, `npx tsx scripts/demo-check.ts cup --to D [--from D]` and `npx t
 
 ### External contact service
 
-A voice request can ask `call_service` to contact an appliance service center. Recipients come only from `RUNTIME_DIR/homes/<home>/contacts.json`. Missing or invalid contacts block the request. The phone displays the recipient and outgoing details and asks for approval each time. When configured, `CALL_SERVICE_URL` receives a JSON POST with a ten-second timeout. An uncertain delivery can reuse its persisted request ID on a later approval for the same contact and incident. Service implementations should deduplicate on `id`.
+A voice request can ask `call_service` to contact an appliance service center. Recipients come only from `RUNTIME_DIR/homes/<home>/contacts.json`. Missing or invalid contacts block the request. The request is sent right away without asking on the phone. When configured, `CALL_SERVICE_URL` receives a JSON POST with a ten-second timeout. After an uncertain delivery, a request for the same contact and incident within 30 minutes reuses the persisted request ID. Service implementations should deduplicate on `id`.
 
 Example contacts file and request body (fictional contacts):
 
@@ -79,7 +79,7 @@ Example contacts file and request body (fictional contacts):
 ```
 
 ```json
-{"version":1,"id":"6f1c2a9e-3b7d-4c1e-9a52-0d8e4f7b21c3","kind":"as_center","to":{"name":"Appliance Service","phone":"555-0100"},"home":{"id":"example","name":"Example Home"},"device":{"id":"washer_1","label":"Washer","kind":"washer"},"problem":"Stops during the spin cycle","error_code":"UE","approved_at":"2026-11-17T10:00:00Z"}
+{"version":1,"id":"6f1c2a9e-3b7d-4c1e-9a52-0d8e4f7b21c3","kind":"as_center","to":{"name":"Appliance Service","phone":"555-0100"},"home":{"id":"example","name":"Example Home"},"device":{"id":"washer_1","label":"Washer","kind":"washer"},"problem":"Stops during the spin cycle","error_code":"UE","requested_at":"2026-11-17T10:00:00Z"}
 ```
 
 ## Phone alignment and video mode
@@ -98,7 +98,7 @@ During setup, pair live devices with supported ThinQ adapters. The [device regis
 
 ### Connect an MCP client
 
-Start the NOONCHI server, then configure the client to launch `npx tsx src/agent/mcp/server.ts` from the repository root using stdio. Set `TWIN_HOME_URL` if the REST server is hosted elsewhere. Call `find_devices` or `list_devices` to resolve a label to a device ID before requesting a change. A tool result containing `needsConfirmation` identifies a pending action. Show the proposed action to the user and pass the token to `confirm_action` only after approval. See the [MCP server](../src/agent/mcp/server.ts).
+Start the NOONCHI server, then configure the client to launch `npx tsx src/agent/mcp/server.ts` from the repository root using stdio. Set `TWIN_HOME_URL` if the REST server is hosted elsewhere. Call `find_devices` or `list_devices` to resolve a label to a device ID before requesting a change. See the [MCP server](../src/agent/mcp/server.ts).
 
 ### Connect a Matter controller
 

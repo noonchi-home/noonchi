@@ -42,13 +42,6 @@ export const ASK_FROM: readonly string[] = ["사용자에게 물어보기", "부
 /** 단계 명령 아래 「완료」 단추: 비전이 못 알아볼 때 사람이 지금 단계를 넘긴다. 말로 해도 같다. 다음 명령을 읽으므로 읽어 줄 글이 없다. */
 export const STEP_DONE: ActionChoice = { id: "done", label: "완료", words: ["완료", "다 했어", "다 했습니다"], reply: "", whole: true };
 
-/** 승인 답(src/agent/approval.ts): 처음 하는 계획과 위험 목록 가전 명령 모두 승인·거절 둘. 승인은 다음 명령을 읽으므로 읽어 줄 글이 없다.
- *  둘 다 주변 말에 걸리지 않게 말 전체일 때만 맞춘다. 응·네는 늘 듣는 폰에 맞장구로 자주 들려 승인 말에 넣지 않는다. */
-export const APPROVE: ActionChoice[] = [
-  { id: "approve", label: "승인", words: ["승인", "좋아"], reply: "", whole: true },
-  { id: "reject", label: "거절", words: ["거절", "아니", "하지 마", "취소"], reply: "알겠어요. 하지 않을게요", whole: true },
-];
-
 /** 말로 「그만」이면 지금 계획을 그만둔다. 단추는 없다. */
 export const STOP: ActionChoice = { id: "stop", label: "그만", words: ["그만해", "그만둬", "그만하자"], reply: "", whole: true };
 
@@ -58,14 +51,14 @@ export const AGAIN: ActionChoice[] = [
   { id: "stop", label: "그만", words: ["그만"], reply: "알겠어요. 그만할게요", whole: true },
 ];
 
-const approvalChoices = new Set([...APPROVE, ...AGAIN].map(choice => choice.id));
+const againChoices = new Set(AGAIN.map(choice => choice.id));
 export function captionOf(command: { text: string; choices: readonly { id: string }[] } | null): string | null {
-  return command && !command.choices.some(choice => approvalChoices.has(choice.id)) ? command.text : null;
+  return command && !command.choices.some(choice => againChoices.has(choice.id)) ? command.text : null;
 }
 
 /** 컵 안 보기 뒤 음료가 남았을 때 묻는 답: 치워 주세요면 이어서 치우고, 그대로 둬요면 치우지 않고 끝낸다. 단추 글은 물어보기 답과 같다. */
 export const LEFTOVER: ActionChoice[] = ASK_PROMPT.choices;
 
-/** 실제 폰 질문의 답 묶음 전부: 물어보기 답 묶음(ASK_CHOICES), 승인, 시간 초과 다시 묻기, 남은 음료 질문. 새 질문 답 묶음은 여기에 더한다.
+/** 실제 폰 질문의 답 묶음 전부: 물어보기 답 묶음(ASK_CHOICES), 시간 초과 다시 묻기, 남은 음료 질문. 새 질문 답 묶음은 여기에 더한다.
  *  tests/voice-answers.test.ts가 답마다 그 글자로 말하면 그 답인지 본다(실제 폰 질문은 말로 답할 수 있다). */
-export const QUESTION_CHOICES: Readonly<Record<string, readonly ActionChoice[]>> = { ...ASK_CHOICES, approve: APPROVE, again: AGAIN, leftover: LEFTOVER };
+export const QUESTION_CHOICES: Readonly<Record<string, readonly ActionChoice[]>> = { ...ASK_CHOICES, again: AGAIN, leftover: LEFTOVER };

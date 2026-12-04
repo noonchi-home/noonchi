@@ -15,7 +15,6 @@ import { PlanHub } from "../../src/act/hub.js";
 import { checkPlan } from "../../src/act/check.js";
 import { CALL_ACTION, TASK_NAMES, WATER_ACTION } from "../../src/act/tasks.js";
 import { PlanDraft } from "../../src/agent/planTools.js";
-import { memoryApprovals } from "../../src/agent/approval.js";
 import { roomAt } from "../../src/layout/route.js";
 import { LOOK_HEIGHT_M, locateZone } from "../../src/layout/stations.js";
 import { WORLD_TICK_MS } from "../../src/world/index.js";
@@ -233,7 +232,7 @@ export async function replayDay(o: {
       add("ask", { text: c.text });
       later(ANSWER_MS, () => {
         add("answer", { text: "물 한 잔만 가져다줘" });
-        tracker.onHeard("물 한 잔만 가져다줘", { kind: "command", id: c.id, step: c.step, pending: [] });
+        tracker.onHeard("물 한 잔만 가져다줘", { kind: "command", id: c.id, step: c.step });
       });
       return;
     }
@@ -262,7 +261,7 @@ export async function replayDay(o: {
   });
   let worldSeen: WorldView = world, worldRev = 0;
   tracker = testTracker({
-    approvals: memoryApprovals(), clock, plans, world: () => worldSeen, floor: () => floor, planGapMs: 0, offsetMinutes: 540, tasks: () => tasks,
+    clock, plans, world: () => worldSeen, floor: () => floor, planGapMs: 0, offsetMinutes: 540, tasks: () => tasks,
     habit: () => ({ kind: "fsm", state: "studying", version: 2, memory: o.memory }),
     // 서버(src/server/home/act.ts planCtx)처럼 부름 목적지는 코드가 사용자 방으로 정하고, 가짜 계획 모델은 그 목적지를 그대로 쓴다
     planner: async (d) => {

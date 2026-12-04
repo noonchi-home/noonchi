@@ -1,7 +1,7 @@
 // 영상 모드(?clip=)와 실제 모드는 카메라 입력만 다르다: 같은 서버 메시지·같은 단추를 넣으면 소리로 읽는 말, 서버로 보내는 답,
-// 엄지 자리(handOf)·승인 대기 목록이 하나도 다르지 않아야 한다. 명령 소리 읽기·단추 답·승인·명령 줄 차례·다른 명령 줄(충전 자리)을 한 대본으로 돌린다.
-// AR을 연 뒤에는 말에 at(그때 떠 있던 명령·보인 승인 대기)이 실리니, 같은 대본 사이사이 말을 넣어 at까지 견준다(실제 모드는 가짜 WebXR 세션, 영상 모드는 대역 영상).
-// 영상 모드에서 소리 읽기·답·승인·at 같은 동작을 따로 두면(예전의 소리 끄기 갈래) 이 시험이 실패한다(tests/video-mode-parity.test.ts는 갈래 자리를 본다).
+// 엄지 자리(handOf)가 하나도 다르지 않아야 한다. 명령 소리 읽기·단추 답·말 답·명령 줄 차례·다른 명령 줄(충전 자리)을 한 대본으로 돌린다.
+// AR을 연 뒤에는 말에 at(그때 떠 있던 명령)이 실리니, 같은 대본 사이사이 말을 넣어 at까지 견준다(실제 모드는 가짜 WebXR 세션, 영상 모드는 대역 영상).
+// 영상 모드에서 소리 읽기·답·at 같은 동작을 따로 두면(예전의 소리 끄기 갈래) 이 시험이 실패한다(tests/video-mode-parity.test.ts는 갈래 자리를 본다).
 // 서버 쪽(영상 연결 ?video=와 실제 연결의 명령·단계 끝·World State 반영)은 tests/video-real-e2e.test.ts가 견준다.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPhoneController, type ControllerDeps, type PhoneController } from "../src/phone/controller";
@@ -49,8 +49,6 @@ const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])]);
 const made: PhoneController[] = [];
 afterEach(() => { while (made.length) made.pop()!.close(); });
 
-const APPROVE = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
-const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: APPROVE };
 const DOCK = { type: "command", id: "dock:1", step: "dock:1:1", text: "충전 자리로 가 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
 const GO = { type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 가 주세요", vision: "식탁까지 2.1m", choices: [{ id: "done", label: "완료" }], target: null, speak: true, kind: "go" };
 const ASK = { type: "command", id: "plan:fsm-2", step: "plan:fsm-2:1", text: "컵을 치울까요?", vision: null, choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], target: null, speak: true, grade: "question" };
@@ -76,7 +74,7 @@ function arDepsFor(video: boolean): Partial<ControllerDeps> {
 }
 
 /**
- * 한 대본을 돌려 단계마다 소리로 읽은 말·보낸 답·엄지 자리·승인 대기 목록을 모은다.
+ * 한 대본을 돌려 단계마다 소리로 읽은 말·보낸 답·엄지 자리를 모은다.
  * ar이면 AR을 연 뒤 같은 대본을 돌리고, 사이사이 말(「응」)을 보내 그 말의 at을 함께 모은다.
  */
 async function run(search: string, ar = false) {
@@ -98,16 +96,14 @@ async function run(search: string, ar = false) {
     await vi.waitFor(() => expect(c.view().ar).toBe(true));
   }
   const out: unknown[] = [];
-  const answers = () => ws.sent.filter((m) => ["say", "answer", "confirm", "cancel"].includes(String(m.type)));
+  const answers = () => ws.sent.filter((m) => ["say", "answer", "cancel"].includes(String(m.type)));
   const snap = (step: string) => {
     if (ar) c.actions.say("응");
     const h = handOf(c.view());
-    out.push({ step, spoken: [...spoken], answers: answers(), top: h.top, thumb: h.thumb?.kind ?? null, vision: h.vision, pending: c.view().pending.map((p) => p.token) });
+    out.push({ step, spoken: [...spoken], answers: answers(), top: h.top, thumb: h.thumb?.kind ?? null, vision: h.vision });
   };
   ws.push(GO); snap("명령");
-  ws.push({ type: "reply", text: "현관문 잠금 해제는 승인이 필요해요.", pending: [DOOR] }); snap("승인 대기");
-  c.actions.confirm("t1", "approve"); snap("승인 단추");
-  ws.push({ type: "reply", text: "현관문을 열었어요" }); snap("승인 답");
+  ws.push({ type: "reply", text: "현관문을 열었어요" }); snap("말 답");
   ws.push(DOCK); snap("충전 자리 명령");
   c.actions.answer(DOCK.id, DOCK.step, "done"); snap("충전 자리 완료 단추");
   ws.push({ ...DOCK, text: "충전 자리가 보이게 폰을 가까이 대 주세요", choices: [] }); snap("보이게 해 달라는 부탁");
@@ -120,27 +116,27 @@ async function run(search: string, ar = false) {
 }
 
 describe("영상 모드는 실제 모드와 같은 지시·소리·답을 낸다", () => {
-  it("명령 소리 읽기·단추 답·승인·명령 줄 차례·다른 명령 줄이 실제 모드와 하나도 다르지 않다", async () => {
+  it("명령 소리 읽기·단추 답·말 답·명령 줄 차례·다른 명령 줄이 실제 모드와 하나도 다르지 않다", async () => {
     const real = await run("");
     const video = await run("?clip=cup-demo.mp4");
     expect(video).toEqual(real);
-    // 대본이 실제로 소리·답·승인·다른 명령 줄을 거쳤는지(빈 대본끼리 같아 통과하지 않게)
+    // 대본이 실제로 소리·답·다른 명령 줄을 거쳤는지(빈 대본끼리 같아 통과하지 않게)
     const last = real.at(-1) as { spoken: string[]; answers: unknown[] };
     expect(last.spoken).toContain("충전 자리로 가 주세요");
     expect(last.spoken).toContain("컵을 치울까요?");
-    expect(last.answers).toContainEqual({ type: "confirm", token: "t1", choice: "approve" });
+    expect(last.spoken).toContain("현관문을 열었어요");
     expect(last.answers).toContainEqual({ type: "answer", id: DOCK.id, step: DOCK.step, choice: "done" });
   });
 
-  it("AR을 연 뒤에도 같은 대본에서 말의 at(그때 떠 있던 명령·보인 승인 대기)까지 실제 모드와 같다", async () => {
+  it("AR을 연 뒤에도 같은 대본에서 말의 at(그때 떠 있던 명령)까지 실제 모드와 같다", async () => {
     const real = await run("", true);
     const video = await run("?clip=cup-demo.mp4", true);
     expect(video).toEqual(real);
-    // AR 중이라 at이 명령·승인 대기를 가리킨다(AR 밖이면 늘 none)
+    // AR 중이라 at이 명령을 가리킨다(AR 밖이면 늘 none)
     const ats = ((real.at(-1) as { answers: { type: string; at?: unknown }[] }).answers).filter((m) => m.type === "say").map((m) => m.at);
-    expect(ats).toContainEqual({ kind: "command", id: GO.id, step: GO.step, pending: [] });
-    expect(ats).toContainEqual({ kind: "none", pending: ["t1"] });
-    expect(ats).toContainEqual({ kind: "command", id: DOCK.id, step: DOCK.step, pending: [] });
-    expect(ats).toContainEqual({ kind: "command", id: ASK.id, step: ASK.step, pending: [] });
+    expect(ats).toContainEqual({ kind: "command", id: GO.id, step: GO.step });
+    expect(ats).toContainEqual({ kind: "none" });
+    expect(ats).toContainEqual({ kind: "command", id: DOCK.id, step: DOCK.step });
+    expect(ats).toContainEqual({ kind: "command", id: ASK.id, step: ASK.step });
   });
 });

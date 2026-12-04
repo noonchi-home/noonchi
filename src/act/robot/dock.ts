@@ -182,6 +182,6 @@ export class Dock extends Part {
   }
 
   private blocked(): boolean {
-    return !this.core.start.phoneOk() || !!this.o.phone.approvalsWaiting?.() || !!this.o.phone.talking?.();
+    return !this.core.start.phoneOk() || !!this.o.phone.talking?.();
   }
 }

@@ -257,9 +257,7 @@ export const twin = {
     "verb": {
       "확인": "ink-2",
       "바꿈": "ok",
-      "승인 대기": "warn",
       "실패": "error",
-      "취소": "ink-3",
       "지켜봄": "brand"
     }
   },

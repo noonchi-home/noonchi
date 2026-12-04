@@ -68,10 +68,8 @@ describe("observe(관찰 문장)", () => {
     expect(observe("find_object_types", { ok: true, data: [{ label: "공기청정기" }] })).toBe("공기청정기");
   });
 
-  it("제어는 바뀐 상태, 승인 대기, 실패 이유", () => {
+  it("제어는 바뀐 상태, 실패 이유", () => {
     expect(observe("turn_on", { ok: true, message: "TV를 켰어요." })).toBe("TV를 켰어요.");
-    expect(observe("unlock", { ok: false, needsConfirmation: { token: "t", reason: "현관문 잠금 해제" } })).toBe("승인 대기 · 현관문 잠금 해제");
-    expect(observe("unlock", { ok: false, pendingApproval: { reason: "현관문 잠금 해제" } })).toBe("승인 대기 · 현관문 잠금 해제");
     expect(observe("turn_on", { ok: false, error: "기기를 찾을 수 없습니다: x" })).toBe("실패 · 기기를 찾을 수 없습니다: x");
   });
 

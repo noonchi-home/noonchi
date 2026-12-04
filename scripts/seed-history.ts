@@ -1,6 +1,6 @@
 // 합성 기록 넣기: 한 사람이 사는 집(기본 한양목련 180B)의 지난 며칠(기본 7일, 어제까지)을 기록 DB(RUNTIME_DIR/noonchi.db)에 넣는다.
 // 실시험 판단이 기댈 지난 기록(하루 요약·판단 기록·반성·기억 판본)을 만든다. 판단·OpenAI를 부르지 않는다.
-// 서버와 같은 길로 쓴다: 관찰(World State 글)·판단·계획(PlanHub, 에이전트가 낼 도구 호출 대본을 같은 계획 검사 PlanDraft에 넣음)·실행 추적(ExecutionTracker: 실제 폰 명령·승인)을 기록기(attachRecorder)가 적고,
+// 서버와 같은 길로 쓴다: 관찰(World State 글)·판단·계획(PlanHub, 에이전트가 낼 도구 호출 대본을 같은 계획 검사 PlanDraft에 넣음)·실행 추적(ExecutionTracker: 실제 폰 명령)을 기록기(attachRecorder)가 적고,
 // 피드백·반성 줄은 서버와 같은 글로 HistoryDb.add, 판단 기억은 memoryForDay, 기억 판본은 saveMemory로 쓴다. 관찰 텍스트는 textFromWorld가 만든다.
 // 방·면·가전 이름은 집 자료(twin/)에서 가져온다. VLM 요약은 지금 VLM 답처럼 영어 한 문장이다.
 // 줄마다 data.synthetic = true, 기억 판본은 source synthetic을 단다. --clear는 그것만 지운다(HistoryDb.removeSynthetic). 다시 넣으면 앞 합성 기록을 지우고 넣는다.
@@ -17,7 +17,6 @@ import { EXEC_TEXT } from "../src/act/labels.js";
 import { planIdOf, targetOf, TASK_NAMES, TASKS } from "../src/act/tasks.js";
 import { PlanDraft, type PlanResult } from "../src/agent/planTools.js";
 import { ExecutionTracker } from "../src/act/track/tracker.js";
-import { memoryApprovals } from "../src/agent/approval.js";
 import { ANY_STATE, CUP_FSM_MEMORY, CUP_TASKS, fsmStep, isoWithOffset, validateMemory, type FsmMemory } from "../src/brain/decision.js";
 import { adoptedFsm, type CheckDay } from "../src/brain/history/adopt.js";
 import type { BrainLog, DecisionRecord } from "../src/contract/events.js";
@@ -99,7 +98,7 @@ function marked(db: HistoryDb): HistoryDb {
   return m;
 }
 
-/** 한 주를 서버처럼 흘린다. 날마다 서버를 새로 켠 것처럼 World State·판단 번호·계획·실행 추적을 새로 둔다. 승인 기억은 이어진다. */
+/** 한 주를 서버처럼 흘린다. 날마다 서버를 새로 켠 것처럼 World State·판단 번호·계획·실행 추적을 새로 둔다. */
 class Week {
   t = 0;
   day = "";
@@ -111,7 +110,6 @@ class Week {
   private readonly modes = topic<[ControlMode]>();
   private readonly detach: () => void;
   private readonly twin = new Map<string, Record<string, unknown>>();
-  private readonly approvals = memoryApprovals(() => new Date(this.t).toISOString());
   private objects = new Map<string, WorldObject>();
   private counters = new Map<string, number>();
   private person: WorldPerson = { visible: false, since_ms: null, last_seen_ms: null, count: 0, room: null, room_label: null, position: null, near: [], holding: [], position_ms: null, answered_ms: null, facts: {} };
@@ -163,7 +161,6 @@ class Week {
     this.plans = new PlanHub(this.home.fp, (m) => { if (m.type === "plan" && m.plan) this.plansOut.emit(m.plan); }, () => new Date(this.t).toISOString());
     this.tracker = new ExecutionTracker({
       plans: this.plans,
-      approvals: this.approvals,
       clock: { now: () => this.t },
       check: (d, p) => checkPlan({ decision: d, tasks: [...CUP_TASKS], plan: p, world: this.view(), nowMs: this.t, staleMs: 3000, mode: "test" }),
       // OpenAI를 부르지 않으므로 에이전트가 낼 도구 호출(컵 치우기 네 단계·물어보기)을 같은 계획 검사(PlanDraft)에 넣는다
@@ -367,7 +364,7 @@ class Week {
     this.change("heard", PERSON, CHANGE_TEXT.heard(text), true);
   }
 
-  /** 판단 뒤 프레임으로 대상을 다시 보고 실행 전 검사를 통과한다. 처음 하는 일이면 승인 질문, 아니면 첫 명령이 실제 폰에 뜬다. */
+  /** 판단 뒤 프레임으로 대상을 다시 보고 실행 전 검사를 통과한다. 첫 명령이 실제 폰에 뜬다. */
   start(summary: string, facts: Record<string, string[]>): void {
     this.see(summary, facts, 1);
     this.tracker.tick();
@@ -393,7 +390,7 @@ class Week {
   say(text: string): void {
     this.wait(3);
     const open = this.open();
-    const heard = this.tracker.onHeard(text, { kind: "command", id: open.planId, step: open.stepId, pending: [] });
+    const heard = this.tracker.onHeard(text, { kind: "command", id: open.planId, step: open.stepId });
     if (heard?.kind !== "answer") throw new Error(`${this.stamp()}: 「${text}」를 답으로 받지 않았어요`);
     this.db.add("feedback", this.t, FEEDBACK_TEXT.answer(text, open.kind, open.text), { subject: open.planId, data: { choice: heard.choice.id, via: "voice" } });
   }

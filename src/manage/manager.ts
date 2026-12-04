@@ -13,7 +13,7 @@ export interface WorkContext {
 
 type Order = Pick<DecisionRecord, "action" | "source">;
 
-/** 한 집의 새 일과 현재 일 사이에서 순서를 정한다. 실제 명령과 승인은 로봇이 맡는다. */
+/** 한 집의 새 일과 현재 일 사이에서 순서를 정한다. 실제 명령은 로봇이 맡는다. */
 export class TaskManager<T extends Order> {
   private waiting: { order: T; step: string | null } | null = null;
   private readonly lane = new MachineLane<ManagerState>();
