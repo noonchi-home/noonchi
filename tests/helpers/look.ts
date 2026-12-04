@@ -1,7 +1,7 @@
 // 가까이 보기 시험 대역: 가짜 OpenAI(scripts/fake-openai.ts)의 VLM 답, 보기 담당 시험의 가까이 보기 자리(testCloser).
 import type { CloserResult } from "../../src/contract/events.js";
 import type { LookSpot } from "../../src/observe/crop.js";
-import { CLOSER_NOTE } from "../../src/observe/scene.js";
+import { CLOSER_NOTE, graphText } from "../../src/observe/scene.js";
 import { graphRelations } from "./graph-answer.js";
 
 const textOf = (content: unknown): string => typeof content === "string" ? content
@@ -18,7 +18,7 @@ export function closerVlmReply(state = "in_sink"): (body: any) => string | null 
     if (!text.includes(CLOSER_NOTE)) return null;
     const m = /Detections: (\[.*\])/.exec(text);
     const dets: { id: string; class: string }[] = m ? JSON.parse(m[1]!) : [];
-    return JSON.stringify({ relations: graphRelations(dets, () => state) });
+    return graphText(graphRelations(dets, () => state));
   };
 }
 

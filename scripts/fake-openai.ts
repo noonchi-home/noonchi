@@ -5,6 +5,7 @@
 //     reply·respond는 Promise도 돌려줄 수 있다(시험에서 답을 붙잡아 두기).
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { graphText } from "../src/observe/scene.js";
 import { listenRetry } from "../src/shared/net.js";
 import { VLM_FIND } from "../src/world/vocab.js";
 
@@ -30,7 +31,7 @@ export function defaultReply(body: any): string {
   const user = userText(body);
   if (body?.response_format?.json_schema?.name === "scene_graph") {
     const dets = detsOf(user).filter((d) => (VLM_FIND as readonly string[]).includes(d.class));
-    return JSON.stringify({ relations: dets.map((d) => ({ subject: d.id, relation: "contents_unknown", object: "none", place: "unknown" })) });
+    return graphText(dets.map((d) => ({ subject: d.id, relation: "contents_unknown", object: "none", place: "unknown" })));
   }
   if (body?.response_format?.json_schema?.name === "thought_messages") return JSON.stringify({ messages: ["가짜 장면을 봤어요"] });
   if (system.includes("procedural memory")) {

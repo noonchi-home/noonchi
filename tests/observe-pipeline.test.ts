@@ -1,5 +1,6 @@
 import { pipelineOn } from "./helpers/world-port.js";
 import { requestDets } from "./helpers/graph-answer.js";
+import { graphText } from "../src/observe/scene.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { VlmClient } from "../src/infer/vlm.js";
@@ -356,7 +357,7 @@ describe("관찰 흐름", () => {
   it("감지가 실패한 프레임은 물체를 사라짐으로 세지 않고 YOLO 분석 없음으로 남기며, VLM은 그 프레임도 분석한다", async () => {
     // VLM은 YOLO와 상관없이 그 사진의 컵을 답한다
     fake = await startFakeOpenAI({ reply: (b) => (b?.response_format?.json_schema?.name === "scene_graph"
-      ? JSON.stringify({ relations: [{ subject: requestDets(b).some((d) => d.id === "d1") ? "d1" : "cup_1", relation: "placed_on", object: "desk", place: "living_room" }] }) : null) });
+      ? graphText([{ subject: requestDets(b).some((d) => d.id === "d1") ? "d1" : "cup_1", relation: "placed_on", object: "desk", place: "living_room" }]) : null) });
     const logs: BrainLog[] = [];
     let fail = false;
     const det = { detect: async () => { if (fail) throw new Error("onnx"); return { detections: [mkDet("cup", 0.9, [220, 160, 40, 20], 41)], ms: 1 }; }, close: async () => {} } as unknown as Detector;
