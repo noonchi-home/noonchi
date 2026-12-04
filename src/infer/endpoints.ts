@@ -46,10 +46,11 @@ function modeOf(env: Env): { mode: InferenceMode; warnings: string[] } {
   throw new Error(`INFERENCE_MODE=${raw}: openai 또는 vllm이어야 합니다`);
 }
 
-/** VLM 한 장 분석 제한 시간(VLM_TIMEOUT_MS, 기본 20000). 동시 요청 풀과 OpenAI 호환 호출이 같은 값을 쓴다. */
+/** VLM 한 장 분석 제한 시간(VLM_TIMEOUT_MS, 기본 10000). 동시 요청 풀과 OpenAI 호환 호출이 같은 값을 쓴다.
+ *  2초마다 사진을 보내니 10초 넘게 걸린 답은 이미 다섯 장 뒤라 버린다. */
 export function vlmTimeoutMs(env: Env): number {
   const v = Number(env.VLM_TIMEOUT_MS);
-  return env.VLM_TIMEOUT_MS?.trim() && Number.isFinite(v) && v >= 1000 ? Math.floor(v) : 20_000;
+  return env.VLM_TIMEOUT_MS?.trim() && Number.isFinite(v) && v >= 1000 ? Math.floor(v) : 10_000;
 }
 
 function extraBodyOf(raw: string): Record<string, unknown> {

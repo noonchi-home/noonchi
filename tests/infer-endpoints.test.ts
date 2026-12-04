@@ -78,11 +78,11 @@ describe("추론 모드", () => {
 });
 
 describe("VLM 제한 시간", () => {
-  it("기본 20초, 1초 이상 숫자만 받는다", () => {
-    expect(vlmTimeoutMs({})).toBe(20_000);
+  it("기본 10초, 1초 이상 숫자만 받는다", () => {
+    expect(vlmTimeoutMs({})).toBe(10_000);
     expect(vlmTimeoutMs({ VLM_TIMEOUT_MS: "5000" })).toBe(5000);
-    expect(vlmTimeoutMs({ VLM_TIMEOUT_MS: "10" })).toBe(20_000);
-    expect(vlmTimeoutMs({ VLM_TIMEOUT_MS: "x" })).toBe(20_000);
+    expect(vlmTimeoutMs({ VLM_TIMEOUT_MS: "10" })).toBe(10_000);
+    expect(vlmTimeoutMs({ VLM_TIMEOUT_MS: "x" })).toBe(10_000);
   });
 });
 

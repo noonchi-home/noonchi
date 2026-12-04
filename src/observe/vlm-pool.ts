@@ -63,7 +63,7 @@ export class VlmPool {
     this.sent++;
     const ac = new AbortController();
     this.controllers.add(ac);
-    const timer = setTimeout(() => ac.abort(new Error("시간 초과")), this.o.timeoutMs ?? 20_000);
+    const timer = setTimeout(() => ac.abort(new Error("시간 초과")), this.o.timeoutMs ?? 10_000);
     timer.unref?.();
     let settled = false;
     let freed = false;
