@@ -44,9 +44,16 @@ describe("VLM 어댑터", () => {
     expect(content.map((p) => p.text ?? p.type)).toEqual(["p", "c1", "image_url", "c2", "image_url"]);
   });
 
-  it("형식이 틀리면 한 번 다시 묻고 그래도 틀리면 value null", async () => {
+  it("형식이 틀리면 기본으로 다시 묻지 않고 value null", async () => {
     f = await startFakeOpenAI({ reply: () => "not json" });
-    const r = await new VlmClient(ep(`${f.url}/v1`)).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: (t) => JSON.parse(t) });
+    const r = await new VlmClient(ep(`${f.url}/v1`)).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: JSON.parse });
+    expect(r).toMatchObject({ value: null, attempts: 1, error: "형식이 1번 틀림" });
+    expect(f.requests.filter((q) => q.method === "POST")).toHaveLength(1);
+  });
+
+  it("maxAttempts 2면 형식이 틀릴 때 한 번 다시 묻고 그래도 틀리면 value null", async () => {
+    f = await startFakeOpenAI({ reply: () => "not json" });
+    const r = await new VlmClient(ep(`${f.url}/v1`)).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: (t) => JSON.parse(t), maxAttempts: 2 });
     expect(r).toMatchObject({ value: null, attempts: 2, error: "형식이 2번 틀림" });
     expect(f.requests.filter((q) => q.method === "POST")).toHaveLength(2);
   });
@@ -61,7 +68,7 @@ describe("VLM 어댑터", () => {
     let n = 0;
     const fetchImpl = (async () => (n++ === 1 ? new Response("down", { status: 500 })
       : new Response(JSON.stringify({ model: "gpt-5.4-mini", choices: [{ message: { content: "nope" } }], usage: { prompt_tokens: 1000, completion_tokens: 10 } }), { status: 200 }))) as unknown as typeof fetch;
-    const r = await new VlmClient(ep("http://127.0.0.1:9/v1"), { fetchImpl }).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: JSON.parse });
+    const r = await new VlmClient(ep("http://127.0.0.1:9/v1"), { fetchImpl }).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: JSON.parse, maxAttempts: 2 });
     expect(r).toMatchObject({ value: null, attempts: 2, model: "gpt-5.4-mini" });
     expect(r.costUsd).toBeGreaterThan(0);
     expect(r.error).toMatch(/HTTP 500/);

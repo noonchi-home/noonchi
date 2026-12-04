@@ -1,4 +1,5 @@
-// VLM 사진 분석 어댑터(모델 호출 하나에 어댑터 하나). 형식이 틀리면 한 번만 다시 묻는다(maxAttempts, 기본 2).
+// VLM 사진 분석 어댑터(모델 호출 하나에 어댑터 하나). 형식이 틀리면 기본으로 다시 묻지 않는다(maxAttempts 기본 1, 2면 한 번 더 묻는다).
+// 다시 물으면 그 사진 답이 한 장 시간만큼 더 늦어 다음 사진과 겹친다: 답 틀(JSON Schema)로 묻는 35B-A3B는 모양 깨짐 0%였다(2026-12-04 실험).
 // signal이 끊기면 HTTP 요청도 끊고 다시 묻지 않는다(aborted: true). 다시 묻는 요청도 같은 signal·같은 제한 시간 안에서 한다.
 import { estimateCostUsd } from "./cost.js";
 import type { ModelEndpoint } from "./endpoints.js";
@@ -38,7 +39,7 @@ export class VlmClient {
       if (caption) content.push({ type: "text", text: caption });
       content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${img.toString("base64")}`, detail: "high" } });
     });
-    const max = Math.max(1, Math.min(2, o.maxAttempts ?? 2));
+    const max = Math.max(1, Math.min(2, o.maxAttempts ?? 1));
     let cost = 0, model = this.ep.model, attempts = 0;
     while (attempts < max && !o.signal?.aborted) {
       attempts++;
