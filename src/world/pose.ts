@@ -39,7 +39,7 @@ export interface PoseInfo {
   level: "high" | "mid" | "low";
   /** 보이는 손목(원본 픽셀). */
   wrists: Partial<Record<"left" | "right", Pt>>;
-  /** 얼굴 점: 보이는 코·눈·귀(0~4)의 평균(원본 픽셀). 하나도 안 보이면 null. 마시기 사건(src/world/sip.ts)이 쓴다. */
+  /** 얼굴 점: 보이는 코·눈·귀(0~4)의 평균(원본 픽셀). 하나도 안 보이면 null. */
   face: Pt | null;
   /** 거리 기준 길이(픽셀). */
   scale: number;
