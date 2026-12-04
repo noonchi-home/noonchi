@@ -165,9 +165,9 @@ const KEYWORD_CROP_SCHEMA = z.toJSONSchema(KeywordSchema.omit({household:true}).
 const inPhoto = (b: { x: number; y: number; w: number; h: number }) =>
   b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 1.001 && b.y + b.h <= 1.001;
 
-/** 그 면·대상의 값 목록(설명이 있으면 「값 (설명)」). 관절만 정하는 값(쓰러짐 의심)은 묻지 않는다. */
+/** 그 면·대상의 값 목록(설명이 있으면 「값 (설명)」). */
 const values = (facet: Facet, target: Target, keyword = false) => (Object.keys(STATES) as StateKey[])
-  .filter((k) => STATES[k].facet === facet && (STATES[k].for as readonly Target[]).includes(target) && !("pose" in STATES[k]) && (keyword || !KEYWORD_STATES.includes(k)))
+  .filter((k) => STATES[k].facet === facet && (STATES[k].for as readonly Target[]).includes(target) && (keyword || !KEYWORD_STATES.includes(k)))
   .map((k) => { const h = (STATES[k] as { hint?: string }).hint; return h ? `${k} (${h})` : k; }).join(", ");
 
 /** keyword: 키워드 실험 모드. 물건 순간 동작·사람 하는 일·순간 동작·들고 있음 문장을 빼고, 가장 새 사진 한 장의 사람 → 물건 관계(contact·gaze)를 묻는다.

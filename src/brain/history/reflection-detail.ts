@@ -1,5 +1,5 @@
 // 반성 하나 읽기(GET /api/reflection/:day): 밤 반성 화면이 단계마다 쓰는 자료. 읽기만 한다.
-// 채택 검사가 없어 후보마다 발생 판정(moments)만 싣는다. 예전 기록의 검사 숫자 칸(n·k·비율·통과·p0·base_rate·p_value), 모델이 쓴 글(덩어리 text, 후보 사건 on·when, 거절 까닭, 기록 줄 글, 새 상태 설명)은 싣지 않는다.
+// 채택 검사가 없어 후보마다 발생 판정(moments)만 싣는다. 예전 기록의 검사 숫자 칸, 모델이 쓴 글(덩어리 text, 후보 사건 on·when, 거절 까닭, 기록 줄 글, 새 상태 설명)은 싣지 않는다.
 import type { CheckMoment, DropReason, FsmGraphData, HabitRuleId, ReflectionCheck, ReflectionDetail } from "../../contract/reflection.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../decision.js";
 import type { HistoryDb } from "./db.js";

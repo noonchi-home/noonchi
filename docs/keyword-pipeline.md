@@ -37,7 +37,7 @@
 | 사람 줄 `{person}{방}` | 방 | World State 사람 방(트윈). 모르면 `unknown`. 사람이 안 보이면 `{person}{left_seat}{마지막 방}`·`{person}{seat_out_of_view}{마지막 방}`·`{person}{not_visible}{unknown}` |
 | 물건·가전 줄 `{물건 번호}{상태}{방}` | 상태 | 사진 AI(contents·open·screen·use). 그릇인데 확정된 내용물이 없으면 `contents_unknown`, 상태가 하나도 없으면 `visible` |
 | | 방 | World State 물건·가전 방(트윈). 사진 AI의 놓인 곳(on_table·in_sink)과 사람 자세(standing·sitting·lying)는 판단 글에 쓰지 않는다 |
-| 자세 관계 줄 `{person}{sitting_on\|lying_on\|standing_at}{대상}` | 관계·대상 | 사진 AI가 목록 낱말 하나(`sitting_on.chair`·`lying_on.sofa`·`standing_at.sink` 등 12개)로 답한 것을 관계와 대상으로 나눠 씀. 쓰러짐 의심(관절)은 `{person}{fallen_on}{floor}` |
+| 자세 관계 줄 `{person}{sitting_on\|lying_on\|standing_at}{대상}` | 관계·대상 | 사진 AI가 목록 낱말 하나(`sitting_on.chair`·`lying_on.sofa`·`standing_at.sink` 등 12개)로 답한 것을 관계와 대상으로 나눠 씀. |
 | 관계 줄 `{person}{관계}{물건 번호}` | 관계 | `holding`은 물건 자리 in_hand(또는 관절로 든 물건). 나머지는 사진 AI가 그 물건의 사실로 답한 값 그대로(drinking_from·mouth_on·pouring_into·rinsing·wiping·stirring·cutting·touching·pressing·reaching_into·looking_at) |
 
 시간 규칙:

@@ -186,6 +186,11 @@ describe("계획 모드: 컵 치우기", () => {
     expect(bodies[0].max_output_tokens).toBe(6000);
   });
 
+  it("지시문에 지운 코치 모드 이름과, 만드는 곳이 없는 [지난 수업] 입력 안내가 없다", () => {
+    expect(PLANNER_PROMPT).not.toContain("코치");
+    expect(PLANNER_PROMPT).not.toContain("[지난 수업]");
+  });
+
   it("지시문은 놓기 until을 자리 사실 또는 트윈 자리(놓을 자리에 있고 손에 없음)의 any와 사람이 들고 있지 않음을 all로 묶게 하고, 위에 놓기는 면 위, 안에 넣기는 싱크볼 안으로 나눈다. 예의 컵 놓기 조건은 시험 대본과 같다", () => {
     const lines = PLANNER_PROMPT.split("\n");
     const place = lines.find((l) => l.startsWith("- place:"))!;

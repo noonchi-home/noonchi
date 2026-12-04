@@ -71,7 +71,6 @@ export const TRIGGER_DEFS: readonly TriggerDef[] = [
 
 /** 온톨로지 변화로 적을 수 없어 목록에서 뺀 Trigger와, 적으려면 필요한 새 낱말(결정 4-7). */
 export const NEW_WORD_CANDIDATES: Readonly<Record<string, string>> = {
-  "fall suspected": "관계 fallen_on(쓰러짐)",
   "poured into cup": "관계 pouring_into(따름)",
   ...Object.fromEntries(([
     ["cooking", "관계 cooking_at(조리 기구 앞 조리)"],

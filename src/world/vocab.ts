@@ -22,7 +22,7 @@ export interface ClassEntry {
   /** 같은 물체로 볼 거리(m). 없으면 World State 기본값(0.25). */
   identityM?: number;
   /** VLM 종류 기준(프롬프트에 「종류 = 이 글」로 그대로 싣는다). 이 글이 있는 물건이 VLM이 상자로 찾는 물건(VLM_FIND)이다.
-   *  행동이 쓰는 종류(src/act/tasks.ts 대상·집는 것·코치 물건)는 모두 있어야 한다(tests/act-tasks.test.ts). */
+   *  행동이 쓰는 종류(src/act/tasks.ts 대상·집는 것)는 모두 있어야 한다(tests/act-tasks.test.ts). */
   vlm?: string;
   /** 영상 근거 검토(scripts/footage-evidence.ts)가 VLM에 그 물체로 받아들이는 모양. 사람·컵·TV만 있다. */
   footage?: "human" | "drinking_vessel" | "television_set";
@@ -64,7 +64,7 @@ export const CLASSES = {
   pizza: { label: "피자", role: "object", coco: { 53: "pizza" }, minScore: 0.5, facets: ["place"] },
   donut: { label: "도넛", role: "object", coco: { 54: "donut" }, minScore: 0.5, facets: ["place"] },
   cake: { label: "케이크", role: "object", coco: { 55: "cake" }, minScore: 0.5, facets: ["place"] },
-  // 코치 물건(라면 끓이기): YOLO 종류가 없어 VLM으로만 찾는다
+  // YOLO 종류가 없어 VLM으로만 찾는다
   pot: { label: "냄비", role: "object", coco: {}, minScore: 0.5, facets: ["place", "open", "use"], vlm: "a cooking pot or saucepan for boiling water or noodles" },
   ramen: { label: "라면", role: "object", coco: {}, minScore: 0.5, facets: ["place", "open"], vlm: "an instant noodle (ramen) packet, opened or not" },
   cat: { label: "고양이", role: "object", coco: { 15: "cat" }, minScore: 0.5, facets: ["place"], identityM: 1.5 },
