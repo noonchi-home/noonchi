@@ -60,7 +60,7 @@ describe("배포 파일", () => {
     expect(run).toContain("HOST=0.0.0.0 PHONE_HOST=0.0.0.0");
   });
 
-  it("compose: 포트는 127.0.0.1만, gpu 프로필 vLLM 두 개(태그 고정·내건 이름·GPU 몫·캐시·차례로 뜸), 볼륨·env_file·상태 검사", () => {
+  it("compose: 포트는 127.0.0.1만, gpu 프로필 vLLM 하나(태그 고정·내건 이름 vlm·pam·GPU 몫·캐시), 볼륨·env_file·상태 검사", () => {
     const c = parse(read("deploy/compose.yaml"), { merge: true }) as { services: Record<string, any>; volumes: Record<string, unknown> };
     for (const [name, s] of Object.entries(c.services)) {
       for (const p of s.ports ?? []) expect(String(p), name).toMatch(/^127\.0\.0\.1:/);
@@ -72,20 +72,19 @@ describe("배포 파일", () => {
     const run = read("deploy/Dockerfile").slice(read("deploy/Dockerfile").lastIndexOf("FROM "));
     expect(run.replace(/\\\r?\n/g, " ")).toMatch(/^ENV .*\bPHONE_VIDEO_DIR=\/data\/videos\b/m);
     expect(c.services.noonchi.profiles).toBeUndefined();
-    for (const [name, served] of [["vllm-vlm", "vlm"], ["vllm-pam", "pam"]] as const) {
-      const s = c.services[name];
-      expect(s.profiles).toEqual(["gpu"]);
-      expect(s.image).toBe("${VLLM_IMAGE:-vllm/vllm-openai:v0.17.0}");
-      const cmd = s.command.join(" ");
-      expect(cmd).toMatch(/--gpu-memory-utilization \$\{VLLM_\w+_GPU_SHARE:-0\.\d+\}/);
-      expect(cmd).toContain(`--served-model-name ${served}`);
-      expect(s.volumes).toContain("model-cache:/root/.cache/huggingface");
-    }
-    expect(c.services["vllm-pam"].command.join(" ")).toContain("--max-model-len ${PAM_MAX_MODEL_LEN:-32768}");
-    // 판단 LLM: Qwen3.5-27B 4비트. 생각 글은 reasoning_content로 빼서 content에는 답만 남긴다
-    expect(c.services["vllm-pam"].command.join(" ")).toContain("--model ${PAM_LIVE_MODEL:-Qwen/Qwen3.5-27B-GPTQ-Int4}");
-    expect(c.services["vllm-pam"].command.join(" ")).toContain("--reasoning-parser qwen3");
-    expect(c.services["vllm-pam"].depends_on).toEqual({ "vllm-vlm": { condition: "service_healthy" } });
+    // 사진 AI·판단 LLM이 같은 Qwen3.5-35B-A3B 서버 하나다(내건 이름 vlm·pam 둘)
+    expect(Object.keys(c.services).filter((n) => n.startsWith("vllm"))).toEqual(["vllm"]);
+    const s = c.services.vllm;
+    expect(s.profiles).toEqual(["gpu"]);
+    expect(s.image).toBe("${VLLM_IMAGE:-vllm/vllm-openai:v0.17.0}");
+    const cmd = s.command.join(" ");
+    expect(cmd).toContain("--gpu-memory-utilization ${VLLM_GPU_SHARE:-0.92}");
+    expect(cmd).toContain("--served-model-name vlm pam");
+    expect(cmd).toContain("--model ${LIVE_MODEL:-Qwen/Qwen3.5-35B-A3B-FP8}");
+    expect(cmd).toContain("--max-model-len ${PAM_MAX_MODEL_LEN:-32768}");
+    // 생각 글은 reasoning_content로 빼서 content에는 답만 남긴다
+    expect(cmd).toContain("--reasoning-parser qwen3");
+    expect(s.volumes).toContain("model-cache:/root/.cache/huggingface");
     expect(Object.keys(c.volumes)).toEqual(expect.arrayContaining(["noonchi-data", "model-cache"]));
   });
 
@@ -193,7 +192,7 @@ describe("배포 파일", () => {
   it("배포 문서: GPU 서버 크기·Tailscale 인증서·두 모드의 에이전트 키·두 모델 확인·호출량", () => {
     const d = read("docs/deploy.md");
     for (const s of ["g6e.2xlarge", "MagicDNS", "HTTPS Certificates", "tailscale serve --bg --https=443 http://127.0.0.1:8200", "tailscale serve --bg --https=8443 http://127.0.0.1:8210",
-      "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`", "curl -s http://127.0.0.1:8410/v1/models", "curl -s http://127.0.0.1:8420/v1/models", "`ENGINE_FRAME_MS` (default 100)", "`VLM_FRAME_MS` (default 2000)", "1,800", "vllm/vllm-openai:v0.17.0",
+      "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`", "curl -s http://127.0.0.1:8410/v1/models", "`ENGINE_FRAME_MS` (default 100)", "`VLM_FRAME_MS` (default 2000)", "1,800", "vllm/vllm-openai:v0.17.0",
       "`PAM_LLM_BASE_URL`", "fake-openai"]) expect(d).toContain(s);
     expect(d).not.toMatch(/PAM_URL|PAM_HOST_PORT|:8300|OPENROUTER/);
     // VLM 프레임 기본 간격 2초(src/observe/pipeline.ts loadObserveConfig)와 같은 값·호출량

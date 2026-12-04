@@ -61,8 +61,8 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 | `ANDROID_TWA_SHA256_FINGERPRINTS` | Public signing certificate SHA-256 fingerprints for the Android camera TWA. |
 | `BRAIN` | Use `1` to enable perception and decisions. |
 | `PLAN_TOKEN` | Bearer token for external plan submissions. Generate a long random value, for example with `openssl rand -hex 32`. |
-| `VLM_LIVE_MODEL` | Defaults to `Qwen/Qwen3-VL-8B-Instruct-FP8`, served as `vlm`. |
-| `PAM_LIVE_MODEL` | Defaults to `Qwen/Qwen3.5-27B-GPTQ-Int4`, served as `pam`. |
+| `LIVE_MODEL` | Defaults to `Qwen/Qwen3.5-35B-A3B-FP8`. One vLLM server serves it as both `vlm` (vision) and `pam` (decision LLM). |
+| `VLLM_GPU_SHARE` | GPU memory share of that server. Default 0.92. |
 | `PAM_MAX_MODEL_LEN` | Context limit shared with the decision LLM input budget. Default 32768. |
 | `PAM_LLM_BASE_URL`, `PAM_LLM_MODEL` | Override the decision LLM endpoint and model selected by the inference mode. |
 | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The voice and planning agent needs a supported provider key in either mode. OpenAI mode also uses an OpenAI key for vision and the FSM decision model. |
@@ -73,7 +73,7 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 Each container receives only the variables listed for its service in `deploy/compose.yaml`. The ownership rules are in `scripts/compose-keys.ts`.
 
 - NOONCHI uses `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `VLM_API_KEY`, `PAM_LLM_API_KEY`, `THINQ_TOKEN`, `THINQ_API_KEY`, `TV_RELAY_TOKEN` and `PLAN_TOKEN`.
-- The vLLM services use `HF_TOKEN` for downloads. NOONCHI and both model services can use `VLLM_API_KEY` to authenticate inference traffic.
+- The vLLM services use `HF_TOKEN` for downloads. NOONCHI and the model service can use `VLLM_API_KEY` to authenticate inference traffic.
 - Compose sets the internal host and ports, `RUNTIME_DIR=/data`, `PHONE_VIDEO_DIR=/data/videos`, and `MATTER_TRANSPORT=local`. To change published ports, use `NOONCHI_PORT` (8200) and `NOONCHI_PHONE_PORT` (8210). Shell values take precedence over the selected environment file.
 
 ## 4. Start and check the services
@@ -87,13 +87,12 @@ docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --buil
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu ps
 curl -s http://127.0.0.1:8200/api/health
 
-# Expect the served model IDs vlm and pam respectively
+# Expect the served model IDs vlm and pam on the same server
 curl -s http://127.0.0.1:8410/v1/models
-curl -s http://127.0.0.1:8420/v1/models
-docker compose --env-file .env -f deploy/compose.yaml --profile gpu logs --tail 50 vllm-vlm vllm-pam
+docker compose --env-file .env -f deploy/compose.yaml --profile gpu logs --tail 50 vllm
 ```
 
-If the model endpoints require a key, pass `-H "Authorization: Bearer $VLLM_API_KEY"`. The default image is `vllm/vllm-openai:v0.17.0`. The decision model starts after the vision endpoint is healthy. The first run downloads the models. The default GPU memory shares are 0.30 and 0.60. If the decision model cannot start, review available memory and the context limit.
+If the model endpoints require a key, pass `-H "Authorization: Bearer $VLLM_API_KEY"`. The default image is `vllm/vllm-openai:v0.17.0`. The first run downloads the model. The default GPU memory share is 0.92. If the model cannot start, review available memory and the context limit.
 
 Check `ready.ok` in `/api/health`. The response includes `vlm.reachable`, `llm.reachable`, `agent.key`, `agent.reachable` and database readiness. The served decision model uses the Qwen reasoning parser so reflection text and the final answer are reported separately.
 

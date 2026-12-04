@@ -11,7 +11,9 @@ describe("추론 모드", () => {
     expect(e.vlm).toMatchObject({ baseUrl: VLM_PRESETS.openai.baseUrl, model: VLM_PRESETS.openai.model, apiKey: "k" });
   });
   it("vllm은 같은 서버 vLLM 주소와 vLLM이 내건 이름 vlm을 고른다", () => {
-    expect(loadEndpoints({ INFERENCE_MODE: "vllm" }).vlm).toMatchObject({ baseUrl: "http://vllm-vlm:8000/v1", model: "vlm" });
+    expect(loadEndpoints({ INFERENCE_MODE: "vllm" }).vlm).toMatchObject({ baseUrl: "http://vllm:8000/v1", model: "vlm", extraBody: { chat_template_kwargs: { enable_thinking: false } } });
+    // 판단 LLM도 같은 서버(내건 이름 pam)
+    expect(loadEndpoints({ INFERENCE_MODE: "vllm" }).llm).toMatchObject({ baseUrl: "http://vllm:8000/v1", model: "pam" });
   });
   it("두 모드는 같은 모양이고 주소·모델 이름·키 자리·요청 칸만 다르다", () => {
     expect(Object.keys(VLM_PRESETS.openai).sort()).toEqual(Object.keys(VLM_PRESETS.vllm).sort());
