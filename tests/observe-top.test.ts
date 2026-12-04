@@ -8,7 +8,7 @@ import type { CameraView, Detection, SceneObservation } from "../src/contract/ob
 import type { WorldObject } from "../src/contract/world.js";
 import { VlmClient } from "../src/infer/vlm.js";
 import { sha256 } from "../src/observe/ring.js";
-import { TOP_NOTE } from "../src/observe/scene.js";
+import { graphText, TOP_NOTE } from "../src/observe/scene.js";
 import { topDropOf } from "../src/observe/top.js";
 import { WorldState } from "../src/world/state/world.js";
 import { cylinderBox, eyeOfView, frameJpeg, viewLooking } from "./helpers/camera.js";
@@ -39,7 +39,7 @@ function topReply(states: string[][], gate?: (n: number) => Promise<void> | unde
     const i = n++;
     sent.push(body);
     await gate?.(i);
-    return JSON.stringify({ relations: (states[i] ?? states.at(-1)!).filter((state) => state !== "not_visible").map((state) => ({ subject: "d1", relation: state, object: "none", place: "unknown" })) });
+    return graphText((states[i] ?? states.at(-1)!).filter((state) => state !== "not_visible").map((state) => ({ subject: "d1", relation: state, object: "none", place: "unknown" })));
   };
   return { reply, sent };
 }

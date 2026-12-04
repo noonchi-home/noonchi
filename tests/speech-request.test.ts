@@ -2,6 +2,7 @@
 // 말 요청 에이전트의 할 일 부탁 도구(request_task)가 실행 추적의 말 부탁 길(onRequest)로 넘긴다. 계획 전 검사·계획 모드·실행은 FSM 판단과 같다.
 // 한양목련 집(수납장·싱크대·인덕션). 말 요청 에이전트·계획 모드·VLM은 같은 가짜 OpenAI 호환 서버, 판단은 늘 화살표 없음.
 import { graphRelations } from "./helpers/graph-answer.js";
+import { graphText } from "../src/observe/scene.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,7 +52,7 @@ async function speechSetup(o: { personState?: string; agentCalls: { name: string
       const parts = (body.messages as { role: string; content: unknown }[]).filter((m) => m.role === "user").flatMap((m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]));
       const text = parts.map((p: { text?: unknown }) => (typeof p.text === "string" ? p.text : "")).join("\n");
       const seen = JSON.parse(/Detections: (\[.*\])/.exec(text)?.[1] ?? "[]") as { id: string; class: string }[];
-      return JSON.stringify({ relations: graphRelations(seen, (d) => facts[d.class]) });
+      return graphText(graphRelations(seen, (d) => facts[d.class]));
     },
     respond: (body): FakeResponse | null => {
       const planned = planning(body);

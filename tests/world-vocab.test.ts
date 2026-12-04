@@ -31,9 +31,10 @@ describe("World State 낱말 표", () => {
     expect(STATE_TEXT).toEqual(Object.fromEntries(stateKeys.map((k) => [k, STATES[k as keyof typeof STATES].label])));
   });
 
-  it("VLM 장면 그래프 enum은 온톨로지의 관계·속성 값·방·가구이고, 가구 자리 값·비전 상태 사실은 낱말 표의 사실 값이다", () => {
+  it("VLM 장면 그래프 enum은 온톨로지의 관계·속성 값·방(번호로, 질문 글에 낱말)·가구이고, 가구 자리 값·비전 상태 사실은 낱말 표의 사실 값이다", () => {
     const schema = JSON.stringify(graphSchema([]));
-    for (const k of [...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES), ...Object.keys(ROOMS), ...Object.keys(FURNITURE)]) expect(schema, k).toContain(`"${k}"`);
+    for (const k of Object.keys(FURNITURE)) expect(schema, k).toContain(`"${k}"`);
+    for (const k of [...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES), ...Object.keys(ROOMS)]) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\d+ ${k}\\b`));
     for (const k of Object.keys(ATTRIBUTE_VALUES).filter(k => ATTRIBUTE_VALUES[k as keyof typeof ATTRIBUTE_VALUES].attribute === "contents")) expect(STATES[k as keyof typeof STATES].facet, k).toBe("contents");
     for (const [k, v] of Object.entries(FURNITURE)) if ("state" in v) expect(STATES[v.state].facet, k).toBe("place");
     for (const v of Object.values(VISION_FACT)) for (const s of Object.values(v)) expect(Object.keys(STATES)).toContain(s);
@@ -42,8 +43,8 @@ describe("World State 낱말 표", () => {
 
   it("기본 장면 그래프 스키마·지시문에는 키워드 실험 값(KEYWORD_STATES)이 없고 키워드 실험 스키마에는 있다", () => {
     // 기본 길의 관계 칸 enum은 온톨로지의 관계·속성 값뿐이다(키워드 실험 값이 끼면 기본 동작이 바뀐다)
-    const graph = graphSchema([]) as { properties: { relations: { items: { properties: { relation: { enum: string[] } } } } } };
-    expect(graph.properties.relations.items.properties.relation.enum).toEqual([...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)]);
+    const graph = graphSchema([]) as { properties: { relations: { items: { properties: { r: { enum: number[] } } } } } };
+    expect(graph.properties.relations.items.properties.r.enum).toEqual([...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)].map((_, i) => i + 1));
     const keywordSchema = JSON.stringify(KEYWORD_SCENE_JSON_SCHEMA);
     for (const k of KEYWORD_STATES) {
       expect(keywordSchema, k).toContain(`"${k}"`);

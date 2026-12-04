@@ -9,7 +9,7 @@ import { VlmClient } from "../src/infer/vlm.js";
 import { cropJpeg } from "../src/observe/crop.js";
 import { closerSpanMs, closerStaleMs, createPipeline } from "../src/observe/pipeline.js";
 import { sha256 } from "../src/observe/ring.js";
-import { CLOSER_NOTE } from "../src/observe/scene.js";
+import { CLOSER_NOTE, graphText } from "../src/observe/scene.js";
 import { WorldState } from "../src/world/state/world.js";
 import { AWAY_VIEW, frameJpeg, LOOK_SIZE, LOOK_VIEW } from "./helpers/camera.js";
 import { cropAware, cropTurns, det } from "./helpers/detectors.js";
@@ -637,7 +637,7 @@ describe("찾기의 비추기 끝(spotReady): 가까이 보기와 같은 프레�
 describe("가까이 보기 found를 VLM 답으로", () => {
   it("잘라 본 장의 YOLO 감지가 없어도 VLM이 컵을 싱크대 안이라 답하면 그 잘라 본 자리의 컵을 World State에 넣고 found에 싣는다(via vlm)", async () => {
     fake = await startFakeOpenAI({ reply: (body) => (JSON.stringify(body).includes(CLOSER_NOTE)
-      ? JSON.stringify({ relations: [{ subject: "cup_1", relation: "inside", object: "sink", place: "kitchen" }] }) : null) });
+      ? graphText([{ subject: "cup_1", relation: "inside", object: "sink", place: "kitchen" }]) : null) });
     const s = setup({ vlm: fakeVlm(fake), detector: (engine) => cropAware(engine, { crop: [] }) });
     for (let i = 1; i <= 3; i++) s.frame(i * 2000);
     await s.p.idle();

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
+import { graphText } from "../src/observe/scene.js";
 import { fetchRetry } from "../src/shared/net.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -19,7 +20,7 @@ describe("가짜 OpenAI 호환 서버", () => {
     const body = { model: "m", response_format: { type: "json_schema", json_schema: { name: "scene_graph", schema: {} } },
       messages: [{ role: "user", content: [{ type: "text", text: 'Detections: [{"id":"d1","class":"cup","box":[1,2,3,4]},{"id":"d2","class":"person","box":[5,6,7,8]},{"id":"d3","class":"bottle","box":[1,2,3,4]}]' }] }] };
     const r = await chat(body);
-    expect(JSON.parse(r.choices[0].message.content)).toEqual({ relations: ["d1", "d3"].map((subject) => ({ subject, relation: "contents_unknown", object: "none", place: "unknown" })) });
+    expect(r.choices[0].message.content).toBe(graphText(["d1", "d3"].map((subject) => ({ subject, relation: "contents_unknown", object: "none", place: "unknown" }))));
   });
 
   it("FSM 판단이면 대기, 반성이면 받은 기억을 그대로 낸다", async () => {

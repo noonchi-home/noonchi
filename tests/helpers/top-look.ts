@@ -9,7 +9,7 @@ import { alignOnServer } from "./align.js";
 import type { CameraView, Detection } from "../../src/contract/observe.js";
 import { encodeFramePacket } from "../../src/phone/packet.js";
 import { sha256 } from "../../src/observe/ring.js";
-import { TOP_NOTE } from "../../src/observe/scene.js";
+import { graphText, TOP_NOTE } from "../../src/observe/scene.js";
 import { LOOK_SIZE, frameJpeg, viewLooking } from "./camera.js";
 import { det } from "./detectors.js";
 
@@ -56,7 +56,7 @@ export function topLook(o: { contents?: "empty" | "has_contents" } = {}) {
       if (body?.response_format?.json_schema?.name !== "scene_graph") return null;
       const text = (Array.isArray(body.messages) ? body.messages : []).map((m: { content: unknown }) => textOf(m.content)).join("\n");
       if (!text.includes(TOP_NOTE)) return null;
-      return JSON.stringify({ relations: [{ subject: "d1", relation: o.contents ?? "empty", object: "none", place: "unknown" }] });
+      return graphText([{ subject: "d1", relation: o.contents ?? "empty", object: "none", place: "unknown" }]);
     },
   };
 }

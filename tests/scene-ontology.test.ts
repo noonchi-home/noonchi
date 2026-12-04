@@ -2,7 +2,7 @@
 // 클래스 셋(사람·물건·가구가전), 속성 셋(장소·내용물·비전 상태), 관계 일곱과 그 주어 → 대상 조합만 둔다. 목록 밖 묶음은 형식 검사가 버린다.
 import { describe, expect, it } from "vitest";
 import type { SceneGraph, SceneObservation } from "../src/contract/observe.js";
-import { graphSchema, graphWords, parseGraph, SCENE_PROMPT } from "../src/observe/scene.js";
+import { graphSchema, graphText, graphWords, parseGraph, SCENE_PROMPT } from "../src/observe/scene.js";
 import { SceneGraphReader, relationText, type GraphPhoto } from "../src/world/index.js";
 import { ATTRIBUTE_VALUES, ATTRIBUTES, FURNITURE, graphGroupOf, ontologyAllows, RELATIONS, ROOMS } from "../src/world/vocab.js";
 
@@ -56,10 +56,11 @@ describe("낱말장 = 기획서 온톨로지", () => {
   });
 
   it("장소 칸은 방이고, 질문은 일곱 관계와 속성 값만 싣는다", () => {
-    const schema = graphSchema([{ id: "d1" }]) as { properties: { relations: { items: { properties: Record<string, { enum: string[] }> } } } };
+    const schema = graphSchema([{ id: "d1" }]) as { properties: { relations: { items: { properties: Record<string, { enum: number[] }> } } } };
     const item = schema.properties.relations.items.properties;
-    expect(item.place!.enum).toEqual(Object.keys(ROOMS));
-    expect(item.relation!.enum).toEqual([...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)]);
+    // 방·관계는 번호로 답한다(1부터, 질문 글이 번호마다 낱말을 적는다)
+    expect(item.p!.enum).toEqual(Object.keys(ROOMS).map((_, i) => i + 1));
+    expect(item.r!.enum).toEqual([...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)].map((_, i) => i + 1));
     for (const k of [...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)]) expect(SCENE_PROMPT, k).toMatch(new RegExp(`\\b${k}\\b`));
     expect(SCENE_PROMPT).toMatch(/only what is visible/i);
   });
@@ -69,10 +70,10 @@ describe("낱말장 = 기획서 온톨로지", () => {
     const ok = [R("d1", "holding", "d2"), R("d2", "placed_on", "dining_table"), R("d2", "empty"), R("d3", "turned_off"), R("d1", "sitting_on", "couch"), R("d1", "living_room")];
     const bad = [R("d2", "holding", "d1"), R("d1", "placed_on", "dining_table"), R("d3", "empty"), R("d2", "turned_on"), R("d1", "holding", "none"),
       R("d1", "sitting_on", "d2"), R("couch", "inside", "d3"), R("d2", "mouth_on", "d1")];
-    expect(parseGraph(JSON.stringify({ relations: [...ok, ...bad] }), dets)).toEqual({ relations: ok });
+    expect(parseGraph(graphText([...ok, ...bad]), dets)).toEqual({ relations: ok });
     // 칸·낱말 자체가 틀린 답은 다시 묻는다
-    expect(() => parseGraph(JSON.stringify({ relations: [R("d1", "looking_at", "d3")] }), dets)).toThrow();
-    expect(() => parseGraph(JSON.stringify({ relations: [R("d1", "holding", "d2", "hand")] }), dets)).toThrow();
+    expect(() => parseGraph(graphText([R("d1", "looking_at", "d3")]), dets)).toThrow();
+    expect(() => parseGraph(graphText([R("d1", "holding", "d2", "hand")]), dets)).toThrow();
   });
 
   it("에어컨(air_conditioner)은 가구·가전이다: 관계 대상·속성 주어로 쓰고, 비전 상태 켜짐·꺼짐은 작동 사실이다", () => {
@@ -83,7 +84,7 @@ describe("낱말장 = 기획서 온톨로지", () => {
     expect(SCENE_PROMPT).toContain("air_conditioner");
     const ok = [R("air_conditioner", "turned_on"), R("air_conditioner", "vision_unknown"), R("air_conditioner", "living_room"), R("d1", "standing_at", "air_conditioner")];
     const bad = [R("air_conditioner", "empty"), R("air_conditioner", "holding", "d1")];
-    expect(parseGraph(JSON.stringify({ relations: [...ok, ...bad] }), [P])).toEqual({ relations: ok });
+    expect(parseGraph(graphText([...ok, ...bad]), [P])).toEqual({ relations: ok });
     const [on, off] = run([at(0, [P], [R("air_conditioner", "turned_on"), R("d1", "standing_at", "air_conditioner")]), at(2000, [P], [R("air_conditioner", "turned_off")])]);
     expect(states(on!, "air_conditioner")).toEqual(["in_use"]);
     expect(states(on!, "d1")).toEqual(["standing"]);

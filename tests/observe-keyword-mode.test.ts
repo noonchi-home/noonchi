@@ -5,7 +5,7 @@ import { BusNode, MemoryBus, VirtualClock, type TopicName } from "../src/bus/ind
 import type { VlmClient } from "../src/infer/vlm.js";
 import { startPerceptionNode } from "../src/observe/index.js";
 import { loadObserveConfig, ObservationPipeline } from "../src/observe/pipeline.js";
-import { KEYWORD_SCENE_JSON_SCHEMA, KEYWORD_SCENE_PROMPT, SCENE_PROMPT } from "../src/observe/scene.js";
+import { graphText, KEYWORD_SCENE_JSON_SCHEMA, KEYWORD_SCENE_PROMPT, SCENE_PROMPT } from "../src/observe/scene.js";
 import { settle } from "../src/record/replay.js";
 import { ScriptedDetector, det } from "./helpers/detectors.js";
 
@@ -15,7 +15,7 @@ const person = det("person", 0.9, [150, 20, 120, 330], 0);
 const KEYWORD_ANSWER = { scene: "kitchen", summary: "A person drinks from a cup.", objects: [],
   observations: [{ object_id: "d1", state: "sitting_on.chair" }, { object_id: "d2", state: "drinking_from" }],
   household: { seats: "unknown", people: [], dining_food: "unknown" } };
-const GRAPH_ANSWER = { relations: [{ subject: "d1", relation: "sitting_on", object: "chair", place: "kitchen" }] };
+const GRAPH_ANSWER = graphText([{ subject: "d1", relation: "sitting_on", object: "chair", place: "kitchen" }]);
 
 async function run(keyword: boolean) {
   const bus = new MemoryBus({ warn: () => {} });
@@ -29,7 +29,7 @@ async function run(keyword: boolean) {
   const asked: { prompt: string; schema: { name: string; schema: unknown }; captions?: string[] }[] = [];
   const vlm = { model: "v", json: async (q: { prompt: string; schema: { name: string; schema: unknown }; captions?: string[]; parse: (t: string) => unknown }) => {
     asked.push(q);
-    return { value: q.parse(JSON.stringify(q.schema.name === "scene_graph" ? GRAPH_ANSWER : KEYWORD_ANSWER)), costUsd: 0, model: "v", attempts: 1 };
+    return { value: q.parse(q.schema.name === "scene_graph" ? GRAPH_ANSWER : JSON.stringify(KEYWORD_ANSWER)), costUsd: 0, model: "v", attempts: 1 };
   } } as unknown as VlmClient;
   const p = new ObservationPipeline({
     config: { engineMs: 1000, vlmMaxInflight: 4, vlmTimeoutMs: 5000, detectQueueMax: 8, keepMs: 20_000, ...(keyword ? { keyword: true } : {}) },

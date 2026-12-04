@@ -1,5 +1,6 @@
 // VLM 장면 질문: 최근 엔진 프레임 여러 장(오래된 것부터, 장마다 촬영 시각) + 가장 새 프레임의 YOLO 감지 목록
 // → 가장 새 프레임(CURRENT)의 장면 그래프 {subject, relation, object, place}(사용자 결정 2026-12-02). 자유 글은 없다.
+// 답은 짧은 칸 {s, r, o, p}로 받고 관계(r)·방(p)은 번호로 받는다(2026-12-04 실험 결정: 답 글자가 줄어 한 장 시간이 준다). 읽을 때 낱말로 되돌린다.
 // 낱말은 기획서 온톨로지(src/world/vocab.ts: 관계 일곱·속성 셋·방)에서만 나온다. 주어·대상은 그 사진 감지 번호, 감지에 없는 것은 「종류_번호」나 가구 낱말.
 // 목록 밖 조합은 형식 검사(keepOntology)가 버린다. 답을 World State 사실로 바꾸는 것은 읽기 층(src/world/state/scene-graph.ts)이다.
 // 키워드 실험 모드(VLM_FACTS_ONLY=1, 석준 PR #6)는 아래 askKeywordScene으로 옛 장면 답 꼴(물건 상태·자세 관계·사람 → 물건 관계)을 묻는다. 지시문·스키마·사진 앞 글은 PR #6 그대로다.
@@ -25,31 +26,42 @@ export function graphWords(dets: readonly Pick<SceneDetection, "id">[]): { subje
   return { subjects, objects: [...subjects, GRAPH_NONE.id] };
 }
 
-/** 보내는 JSON Schema(엄격 모드): relations 하나, 묶음마다 네 칸, 값은 모두 enum. */
+/** 번호 1부터: 관계 번호 i는 RELATION_WORDS[i-1], 방 번호 i는 PLACE_WORDS[i-1]. */
+const numbers = (words: readonly string[]) => words.map((_, i) => i + 1);
+const numbered = (words: readonly string[]) => words.map((w, i) => `${i + 1} ${w}`).join(", ");
+
+/** 보내는 JSON Schema(엄격 모드): relations 하나, 묶음마다 네 칸 {s 주어, r 관계 번호, o 대상, p 방 번호}, 값은 모두 enum. */
 export function graphSchema(dets: readonly Pick<SceneDetection, "id">[]): Record<string, unknown> {
   const { subjects, objects } = graphWords(dets);
   return {
     type: "object", additionalProperties: false, required: ["relations"],
-    properties: { relations: { type: "array", items: { type: "object", additionalProperties: false, required: ["subject", "relation", "object", "place"], properties: {
-      subject: { type: "string", enum: subjects }, relation: { type: "string", enum: RELATION_WORDS },
-      object: { type: "string", enum: objects }, place: { type: "string", enum: PLACE_WORDS },
+    properties: { relations: { type: "array", items: { type: "object", additionalProperties: false, required: ["s", "r", "o", "p"], properties: {
+      s: { type: "string", enum: subjects }, r: { type: "integer", enum: numbers(RELATION_WORDS) },
+      o: { type: "string", enum: objects }, p: { type: "integer", enum: numbers(PLACE_WORDS) },
     } } } },
   };
 }
 
-/** 칸·낱말이 스키마 밖이면 던진다(VlmClient가 한 번 다시 묻는다). 낱말은 맞지만 온톨로지 밖 조합인 묶음은 버린다. 같은 묶음은 하나로 둔다. */
+/** 낱말 관계 묶음 → 보내는 답 꼴 글({s, r, o, p}, 관계·방은 번호). 낱말장 밖 낱말은 번호 0이 되어 읽기(parseGraph)가 던진다. 확인용 가짜 서버(scripts/fake-openai.ts)가 쓴다. */
+export function graphText(relations: readonly SceneRelation[]): string {
+  return JSON.stringify({ relations: relations.map((x) => ({ s: x.subject, r: RELATION_WORDS.indexOf(x.relation) + 1, o: x.object, p: PLACE_WORDS.indexOf(x.place) + 1 })) });
+}
+
+/** 칸·낱말·번호가 스키마 밖이면 던진다. 낱말은 맞지만 온톨로지 밖 조합인 묶음은 버린다. 같은 묶음은 하나로 둔다. */
 export function parseGraph(text: string, dets: readonly Pick<SceneDetection, "id" | "class">[]): SceneGraph {
   const raw = JSON.parse(text) as unknown;
   const { subjects, objects } = graphWords(dets);
-  if (!raw || typeof raw !== "object" || Object.keys(raw).join() !== "relations" || !Array.isArray((raw as SceneGraph).relations))
+  if (!raw || typeof raw !== "object" || Object.keys(raw).join() !== "relations" || !Array.isArray((raw as { relations: unknown }).relations))
     throw new Error("relations 하나만 있어야 합니다");
   const out: SceneRelation[] = [];
-  for (const r of (raw as SceneGraph).relations) {
-    if (!r || typeof r !== "object" || Object.keys(r).sort().join() !== "object,place,relation,subject") throw new Error("관계 칸이 다릅니다");
-    if (!subjects.includes(r.subject) || !RELATION_WORDS.includes(r.relation) || !objects.includes(r.object) || !PLACE_WORDS.includes(r.place))
+  for (const r of (raw as { relations: { s: string; r: number; o: string; p: number }[] }).relations) {
+    if (!r || typeof r !== "object" || Object.keys(r).sort().join() !== "o,p,r,s") throw new Error("관계 칸이 다릅니다");
+    const relation = Number.isInteger(r.r) ? RELATION_WORDS[r.r - 1] : undefined;
+    const place = Number.isInteger(r.p) ? PLACE_WORDS[r.p - 1] : undefined;
+    if (!subjects.includes(r.s) || relation === undefined || !objects.includes(r.o) || place === undefined)
       throw new Error(`낱말장 밖 값: ${JSON.stringify(r)}`);
-    if (!out.some(o => o.subject === r.subject && o.relation === r.relation && o.object === r.object && o.place === r.place))
-      out.push({ subject: r.subject, relation: r.relation, object: r.object, place: r.place });
+    if (!out.some(o => o.subject === r.s && o.relation === relation && o.object === r.o && o.place === place))
+      out.push({ subject: r.s, relation, object: r.o, place });
   }
   return { relations: keepOntology(out, new Map(dets.map(d => [d.id, d.class]))) };
 }
@@ -60,6 +72,7 @@ const groupText = { person: "person", object: "object", furniture: "furniture or
 export const SCENE_PROMPT = [
   "You see one or more photos from a handheld phone camera in a home, oldest first, a few seconds apart. The line before each photo gives its capture time; the last photo is CURRENT.",
   "Describe CURRENT as a scene graph: a list of {subject, relation, object, place} using only the allowed words. There is no free text.",
+  `Write each line as {"s": subject, "r": relation number, "o": object, "p": place number}. Relation numbers: ${numbered(RELATION_WORDS)}. Place numbers: ${numbered(PLACE_WORDS)}.`,
   "Classes: person (a user, or the camera holder); object (a thing a person can pick up); furniture or appliance (chair, couch, bed, sink, dining table, floor, TV, air conditioner and the like).",
   "Detections lists the people and things found in CURRENT with ids and pixel boxes [x, y, w, h]. Name a detected person or thing by its id.",
   `Name a visible person, TV or ${VLM_FIND.join(", ")} missing from Detections as kind_1 or kind_2 (for example cup_1), the same name for the same thing. Name furniture missing from Detections by its word: ${Object.keys(FURNITURE).join(", ")}.`,
