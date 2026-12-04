@@ -117,7 +117,7 @@ function reflectionThoughts(r: Reflection): ThoughtMessage[] {
   ];
 }
 
-export function reduceDash(s: DashData, m: ServerMessage, now: number): DashData {
+export function reduceDash(s: DashData, m: ServerMessage): DashData {
   switch (m.type) {
     case "hello":
       return { ...EMPTY_DASH, traceEpoch: m.trace_epoch ?? null };
