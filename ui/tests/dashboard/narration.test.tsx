@@ -7,7 +7,7 @@ import { narrationOf } from "../../src/dashboard/narration";
 import narrationSource from "../../src/dashboard/narration.ts?raw";
 import { NarrationPane } from "../../src/dashboard/NarrationPane";
 
-const feed = (messages: ServerMessage[]) => messages.reduce((d, m) => reduceDash(d, m, 0), EMPTY_DASH);
+const feed = (messages: ServerMessage[]) => messages.reduce((d, m) => reduceDash(d, m), EMPTY_DASH);
 const messages = MOMENTS[2]!.messages;
 const cup = feed(messages);
 const command = messages.find(m => m.type === "phone_command")!.text;
@@ -44,7 +44,7 @@ it("폰 송신과 계획 단계를 구분하고 해제·예정·종료 상태에
 });
 
 it("접속 전과 연결 단절 중에는 보관된 판단·명령·말을 현재처럼 표시하지 않는다", () => {
-  const saved = reduceDash(cup, { type: "say", text: "기존 말" }, 0);
+  const saved = reduceDash(cup, { type: "say", text: "기존 말" });
   for (const connected of [null, false]) {
     const lines = narrationOf(saved, command, connected);
     expect(lines.status).toContain("연결");
@@ -62,7 +62,7 @@ it("늦은 판단과 다른 계획에 속한 판단으로 현재 행동을 설�
   expect(lines.execution).toContain("폰");
   const observed = reduceDash({ ...cup, decision: late }, {
     type: "person", state: "studying", name: "공부하는 중", source: "world", since_ms: late.at_ms + 1, decision_id: null,
-  }, 0);
+  });
   expect(narrationOf(observed, null, true).status).toMatch(/공부/);
   expect(narrationOf({ ...cup, plan: { ...cup.plan!, id: "다른 계획" } }, null, true).judgment).toBe("—");
   const fixed = { ...cup.decision!, fsm: { ...cup.decision!.fsm!, learned: false } };
@@ -74,9 +74,9 @@ it("판단 원문·사적 대화·승인 질문은 설명의 어느 줄에도 �
   const question = "개인 연락처로 전화할까요?";
   const plan = { ...cup.plan!, judgment: raw, steps: [{ ...cup.plan!.steps[1]!, kind: "ask" as const, label: question }] };
   const decision = { ...cup.decision!, text_sent: raw, prediction: { ...cup.decision!.prediction!, reasoning: raw, observation: raw } };
-  const dash = reduceDash({ ...cup, plan, decision }, { type: "thought", messages: [{ id: "private", at_ms: decision.at_ms + 1, decision: decision.id, text: raw }] }, 0);
+  const dash = reduceDash({ ...cup, plan, decision }, { type: "thought", messages: [{ id: "private", at_ms: decision.at_ms + 1, decision: decision.id, text: raw }] });
   for (const text of [question, null]) {
-    const lines = narrationOf(reduceDash(dash, { type: "say", text: raw }, 0), text, true);
+    const lines = narrationOf(reduceDash(dash, { type: "say", text: raw }), text, true);
     expect(JSON.stringify(lines)).not.toMatch(/원문|연락처/);
     expect(lines.execution).toContain(text ? "폰에 안내를 보냈어요." : "응답 확인");
   }
@@ -95,7 +95,7 @@ it("뒤늦게 받은 옛 계획이 새 계획의 실행 설명을 되돌리지 �
 it("서버가 공개한 활동의 이름을 표시하고, 식탁 밖에서도 확인된 앞 단계만 완료로 설명한다", () => {
   const observed = reduceDash(cup, {
     type: "person", state: "~new_activity", name: "책 정리하는 중", source: "world", since_ms: cup.decision!.at_ms + 1, decision_id: null,
-  }, 0);
+  });
   expect(narrationOf(observed, null, true).status).toContain("책 정리하는 중");
   const plan = { ...cup.plan!, steps: [
     { ...cup.plan!.steps[2]!, status: "done" as const }, { ...cup.plan!.steps[3]!, status: "active" as const },

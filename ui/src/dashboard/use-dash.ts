@@ -3,11 +3,11 @@ import type { ServerMessage } from "../../../src/contract/events.ts";
 import { EMPTY_DASH, reduceDash, type DashData } from "./data";
 import { createSeenStore } from "./masks";
 
-type DashEvent = { type: "message"; message: ServerMessage; now: number } | { type: "load"; messages: ServerMessage[]; now: number };
+type DashEvent = { type: "message"; message: ServerMessage } | { type: "load"; messages: ServerMessage[] };
 
 function dashEvent(s: DashData, e: DashEvent): DashData {
-  if (e.type === "load") return e.messages.reduce((x, m) => reduceDash(x, m, e.now), EMPTY_DASH);
-  return reduceDash(s, e.message, e.now);
+  if (e.type === "load") return e.messages.reduce((x, m) => reduceDash(x, m), EMPTY_DASH);
+  return reduceDash(s, e.message);
 }
 
 /**
@@ -25,13 +25,13 @@ export function useDash({ hold = false }: { hold?: boolean } = {}) {
       return;
     }
     if (message.type === "hello") seen.clear();
-    dispatch({ type: "message", message, now: Date.now() });
+    dispatch({ type: "message", message });
   }, [seen]);
   const load = useCallback((messages: ServerMessage[]) => {
     const last = [...messages].reverse().find((m) => m.type === "seen");
     if (last?.type === "seen") seen.set(last);
     else seen.clear();
-    dispatch({ type: "load", messages: messages.filter((m) => m.type !== "seen"), now: Date.now() });
+    dispatch({ type: "load", messages: messages.filter((m) => m.type !== "seen") });
   }, [seen]);
   return { dash, seen, onMessage, load };
 }

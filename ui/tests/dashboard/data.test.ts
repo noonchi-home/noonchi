@@ -9,7 +9,7 @@ import { currentStatusRowsOf } from "../../src/dashboard/timeline";
 import run from "../../src/dashboard/fake-run.json";
 import { BRANCHES, PLAN, REASON, branchDecision } from "./fixtures";
 
-const feed = (ms: ServerMessage[], now = 0) => ms.reduce((s, m) => reduceDash(s, m, now), EMPTY_DASH);
+const feed = (ms: ServerMessage[]) => ms.reduce((s, m) => reduceDash(s, m), EMPTY_DASH);
 const at = (i: number) => feed(run.moments[i]!.messages as ServerMessage[]);
 /** 서버 메시지 묶음 하나: 판단 id와 시각으로 id를 붙인 짧은 문장들. */
 const said = (decision: string, atMs: number, ...texts: string[]): ServerMessage =>
@@ -18,19 +18,19 @@ const textsOf = (s: ReturnType<typeof feed>) => talkOf(s)?.lines.map((m: { text:
 
 describe("대시보드 자료", () => {
   it("관찰 학습 메시지로 learning이 바뀌고(같은 값이면 그대로), hello에서 꺼짐으로 돌아간다", () => {
-    const s = reduceDash(EMPTY_DASH, { type: "learning", on: true }, 0);
+    const s = reduceDash(EMPTY_DASH, { type: "learning", on: true });
     expect(EMPTY_DASH.learning).toBe(false);
     expect(s.learning).toBe(true);
-    expect(reduceDash(s, { type: "learning", on: true }, 0)).toBe(s);
-    expect(reduceDash(s, { type: "learning", on: false }, 0).learning).toBe(false);
-    expect(reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null }, 0).learning).toBe(false);
+    expect(reduceDash(s, { type: "learning", on: true })).toBe(s);
+    expect(reduceDash(s, { type: "learning", on: false }).learning).toBe(false);
+    expect(reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null }).learning).toBe(false);
   });
 
   it("day 메시지를 받아 두고 hello에서 지운다", () => {
     const day = { today: "2026-11-28", real_today: "2026-11-27", shift: 1, finish: true, closing: false };
-    const s = reduceDash(EMPTY_DASH, { type: "day", day }, 0);
+    const s = reduceDash(EMPTY_DASH, { type: "day", day });
     expect(s.day).toEqual(day);
-    expect(reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null }, 0).day).toBeNull();
+    expect(reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null }).day).toBeNull();
   });
 
   it("Trace 재접속과 300회 실시간 갱신 뒤에도 진행 행을 보존하고 이전 판본과 집의 갱신을 걸러낸다", () => {
@@ -45,8 +45,8 @@ describe("대시보드 자료", () => {
     const cancelled: TraceRow = { ...pending, rev: 2, ended_ms: 20, output: "중단", state: "cancelled" };
     const reconnected = feed([hello, live(during.trace), live([cancelled]), live([pending]), live([{ ...pending, rev: 3 }])]);
     expect(reconnected.trace.filter(r => r.id === pending.id)).toEqual([cancelled]);
-    const changed = reduceDash(reconnected, { ...hello, trace_epoch: "e2" }, 0);
-    expect(reduceDash(changed, live([cancelled]), 0).trace).toEqual([]);
+    const changed = reduceDash(reconnected, { ...hello, trace_epoch: "e2" });
+    expect(reduceDash(changed, live([cancelled])).trace).toEqual([]);
   });
 
   it("진행 중 목표의 완료된 시작 근거를 긴 실시간 세션과 재접속에서 보존하고 종료 뒤 정리한다", () => {
@@ -63,7 +63,7 @@ describe("대시보드 자료", () => {
       refs: { goal_id: "g1", plan_id: "p1" } };
     const revived = feed([hello, live(open.trace), live([command])]);
     expect(revived.trace.filter(row => row.activity_id === goal.activity_id)).toEqual([goal, command]);
-    const released = reduceDash(revived, live([{ ...goal, retained: undefined, rev: 2 }]), 0);
+    const released = reduceDash(revived, live([{ ...goal, retained: undefined, rev: 2 }]));
     expect(released.trace.map(row => row.id)).toEqual(revived.trace.map(row => row.id));
     expect(feed([hello, live(revived.trace), live([{ ...goal, retained: undefined, rev: 2 }]), ...churn(300)]).trace)
       .not.toContainEqual(expect.objectContaining({ id: goal.id }));
@@ -95,8 +95,8 @@ describe("대시보드 자료", () => {
     expect(TALK_SHOWN).toBe(3);
     const s = feed([said("fsm-1", 10, "사람이 컵을 두고 떠났어요", "컵이 비어 보여요"), { type: "say", text: "컵을 치울게요." }, { type: "say", text: "컵을 치울게요." }]);
     expect(textsOf(s)).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
-    expect(textsOf(reduceDash(s, said("fsm-1", 10, "사람이 컵을 두고 떠났어요"), 0))).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
-    expect(textsOf(reduceDash(s, said("fsm-2", 1, "컵을 찾았어요"), 0))).toEqual(["컵이 비어 보여요", "컵을 치울게요.", "컵을 찾았어요"]);
+    expect(textsOf(reduceDash(s, said("fsm-1", 10, "사람이 컵을 두고 떠났어요")))).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
+    expect(textsOf(reduceDash(s, said("fsm-2", 1, "컵을 찾았어요")))).toEqual(["컵이 비어 보여요", "컵을 치울게요.", "컵을 찾았어요"]);
     expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), said("fsm-1", 10, "컵을 두고 자리를 뜨면 치워도 된다고 하셨어요")]))!)).not.toContain(REASON);
   });
   it("메시지 상자 자료는 줄만이다: 알약(상태·트리거·액션)·목표 알약이 없다(사람 상태·목표·단계의 때는 시간 줄 카드, timeline.ts)", () => {
@@ -121,17 +121,17 @@ describe("대시보드 자료", () => {
   });
   it("맞춤이 풀려 추정 눈이 오면 맞춘 눈을 지운다(시선 원뿔을 숨긴다). 같은 계획의 옛 번호는 버린다", () => {
     const s = at(2);
-    const eye = reduceDash(s, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } }, 0);
+    const eye = reduceDash(s, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } });
     expect(eye.eye).toBeNull();
-    expect(reduceDash(eye, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } }, 0)).toBe(eye);
-    const old = reduceDash(s, { type: "plan", plan: { ...s.plan!, revision: s.plan!.revision - 1 } }, 0);
+    expect(reduceDash(eye, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } })).toBe(eye);
+    const old = reduceDash(s, { type: "plan", plan: { ...s.plan!, revision: s.plan!.revision - 1 } });
     expect(old.plan).toBe(s.plan);
   });
   it("물체 모양(seen)은 대시보드 자료에 넣지 않는다(초당 10번 와도 화면 전체를 다시 그리지 않게, masks.ts 저장소가 든다). 가짜 단계에는 컵 모양 seen이 있다", () => {
     const s = at(1);
     const seen = (run.moments[1]!.messages as ServerMessage[]).find((m) => m.type === "seen")!;
     expect(seen).toMatchObject({ type: "seen", frame: { width: 405, height: 228 }, shapes: [{ label: "cup" }] });
-    expect(reduceDash(s, seen, 5)).toBe(s);
+    expect(reduceDash(s, seen)).toBe(s);
     expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "people", "personFed", "plan", "plans", "reflection", "robots", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
   });
   describe("반성 뒤 메시지 상자", () => {
@@ -158,17 +158,17 @@ describe("대시보드 자료", () => {
       armed_ms: 1, ready_ms: 2, gone_ms: null, fired_ms: null, plan: null,
     };
     const habit = { version: 1, initial: "drinking", states: [{ id: "drinking", name: "먹거나 마시는 중", learned: false }], transitions: [] };
-    let s = reduceDash(EMPTY_DASH, { type: "goal", goal: g }, 0);
+    let s = reduceDash(EMPTY_DASH, { type: "goal", goal: g });
     expect(s.goal).toEqual(g);
     expect(talkOf(s)).toBeNull();
-    s = reduceDash(s, { type: "habit", habit }, 0);
+    s = reduceDash(s, { type: "habit", habit });
     expect(s.habit).toEqual(habit);
-    expect(reduceDash(s, { type: "habit", habit: { ...habit } }, 0)).toBe(s);
-    s = reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null }, 0);
+    expect(reduceDash(s, { type: "habit", habit: { ...habit } })).toBe(s);
+    s = reduceDash(s, { type: "hello", devices: 0, provider: null, hub: "memory", home: null });
     expect([s.goal, s.habit]).toEqual([null, null]);
   });
 
   it("hello면 처음으로 돌린다(접속 스냅숏이 뒤따름)", () => {
-    expect(reduceDash(at(3), { type: "hello", devices: 1, provider: null, hub: "memory", home: "mokryeon_180b" }, 0)).toEqual(EMPTY_DASH);
+    expect(reduceDash(at(3), { type: "hello", devices: 1, provider: null, hub: "memory", home: "mokryeon_180b" })).toEqual(EMPTY_DASH);
   });
 });

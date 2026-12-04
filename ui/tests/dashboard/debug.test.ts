@@ -8,7 +8,7 @@ import { twinFrame } from "../../src/dashboard/frame";
 import { anchorOf, CAM, HOME } from "./cup-run";
 
 /** 순간 메시지를 차례로 넣은 메시지 상자. */
-const talkAt = (m: Moment) => talkOf(m.messages.reduce((s, x, i) => reduceDash(s, x, i), EMPTY_DASH));
+const talkAt = (m: Moment) => talkOf(m.messages.reduce((s, x) => reduceDash(s, x), EMPTY_DASH));
 
 it("컵 시연은 현재 단계의 공개 폰 지시만 내보내고 대기 중에는 비운다", () => {
   const captions = MOMENTS.map((m) => m.messages.flatMap((event) => event.type === "phone_command" && event.text !== null ? [event.text] : []));
@@ -46,7 +46,7 @@ describe("가짜 단계 눈 그림은 가로(실제 폰도 영상도 가로만 �
 describe("가짜 단계 Agent Trace와 트윈 길", () => {
   /** 그 순간 메시지를 차례로 넣은 대시보드 자료로 그린 트윈 한 순간. */
   const frameOf = (n: number) => {
-    const dash = MOMENTS[n]!.messages.reduce((s, x, i) => reduceDash(s, x, i), EMPTY_DASH);
+    const dash = MOMENTS[n]!.messages.reduce((s, x) => reduceDash(s, x), EMPTY_DASH);
     const eye = MOMENTS[n]!.messages.find((x) => x.type === "eye");
     const world = MOMENTS[n]!.messages.find((x) => x.type === "world");
     return { dash, frame: twinFrame({ plan: dash.plan, eye: eye?.type === "eye" ? eye.eye : null, checks: [], anchor: anchorOf, home: HOME, cam: CAM,
@@ -75,7 +75,7 @@ describe("가짜 단계 메시지 상자 상태(&talk)", () => {
   it("find: 최신 줄이 찾기 상태 줄이고 판단은 컵 치우기(1번 순간의 판단)다", () => {
     const find = talkAt(talkMoment(MOMENTS[0]!, "find"))!;
     expect(find.lines.at(-1)!.text).toBe(FIND_LINE);
-    const decided = talkMoment(MOMENTS[0]!, "find").messages.reduce((s, x, i) => reduceDash(s, x, i), EMPTY_DASH).decision;
+    const decided = talkMoment(MOMENTS[0]!, "find").messages.reduce((s, x) => reduceDash(s, x), EMPTY_DASH).decision;
     expect(decided?.action).toBe("컵 치우기");
     expect(talkMoment(MOMENTS[1]!, null)).toBe(MOMENTS[1]);
   });

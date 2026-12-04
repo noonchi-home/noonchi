@@ -8,7 +8,7 @@ import { EMPTY_DASH, reduceDash } from "../../src/dashboard/data";
 import { timelineLast, timelineOf } from "../../src/dashboard/timeline";
 import { HABIT, planAt } from "./fixtures";
 
-const feed = (ms: ServerMessage[]) => ms.reduce((s, m) => reduceDash(s, m, 0), EMPTY_DASH);
+const feed = (ms: ServerMessage[]) => ms.reduce((s, m) => reduceDash(s, m), EMPTY_DASH);
 const habit: ServerMessage = { type: "habit", habit: HABIT };
 
 it("서버가 보낸 로봇 단계와 복귀 시각을 시간 줄에 이어 놓는다", () => {
@@ -53,7 +53,7 @@ it("확인 중에는 옛 TV 상태를 닫고 확인 뒤 실제 사람·복귀·�
     {type:"robot",state:"return_room",since_ms:400,step:null}]);
   expect(current(confirmed,"person")).toEqual(["TV 보는 중"]);
   expect(current(confirmed,"robot")).toEqual(["대기 자리로 가는 중"]);
-  expect(current(reduceDash(confirmed,{type:"robot",state:"standby",since_ms:450,step:null},0),"robot")).toEqual(["대기 중"]);
+  expect(current(reduceDash(confirmed,{type:"robot",state:"standby",since_ms:450,step:null}),"robot")).toEqual(["대기 중"]);
 });
 
 function running(): PlanView {

@@ -7,7 +7,7 @@ import type { RobotMessage } from "../../../src/contract/machines";
 import { planAt } from "./fixtures";
 import { MOMENTS } from "../../src/dashboard/debug";
 
-const feed = (...messages: ServerMessage[]) => messages.reduce((dash, m) => reduceDash(dash, m, 0), EMPTY_DASH);
+const feed = (...messages: ServerMessage[]) => messages.reduce((dash, m) => reduceDash(dash, m), EMPTY_DASH);
 const robot = (state: RobotMessage["state"], at: number): RobotMessage => ({ type: "robot", state, since_ms: at, step: null });
 const person = (name: string, at: number): ServerMessage => ({ type: "person", state: name, name, source: "world", since_ms: at, decision_id: null });
 
