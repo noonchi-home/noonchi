@@ -37,7 +37,7 @@ export interface IrLearnView {
   duplicate_of?: string;
 }
 
-/** 리모컨을 달 수 있는 트윈 가전(위험 켜기 종류·도어록·이미 리모컨이 있는 가전은 뺀다). */
+/** 리모컨을 달 수 있는 트윈 가전(이미 리모컨이 있는 가전은 뺀다). */
 export interface IrDeviceChoice { id: string; label: string; roomLabel: string; kind: string }
 
 /** GET /api/setup/ir?home=<id> 와 바꾸기 API 대부분의 답. */

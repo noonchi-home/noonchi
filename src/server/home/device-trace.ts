@@ -17,7 +17,7 @@ export function tracedRun(o: { trace: () => TracePort | undefined; plans: { curr
       const refs = why === "tv_rule" ? byRequest : open ? { plan_id: open.id, step_id: step?.id, object_id: deviceId } : byRequest;
       // 시험 모드 리모컨 단추(sent 없음)는 신호를 보내지 않았으니 확인 못 함으로 닫는다. 계획 단계는 결과(ok) 그대로 끝난다
       return measuredTrace(o.trace(), why === "tv_rule" ? "tv_off_run" : "device_tool", refs, undefined, () => devices.run(tool, deviceId, args, live, commandId, why),
-        result => result.needsConfirmation ? "approval_needed" : result.data === "recording_received" ? "command_received"
+        result => result.data === "recording_received" ? "command_received"
           : result.unverified ? "unconfirmed" : !result.ok ? null
           : tool === PRESS_REMOTE && result.sent !== true ? "unconfirmed" : "device_ack",
         { device: o.kindOf(deviceId) });

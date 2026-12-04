@@ -29,7 +29,6 @@ import { managerRoutes } from "../src/manage/node.js";
 import { goalRoutes } from "../src/goal/node.js";
 import type { ManagerDirective } from "../src/contract/machines.js";
 import { PlanHub } from "../src/act/hub.js";
-import { memoryApprovals } from "../src/agent/approval.js";
 import type { PlannedCommandMessage, PlannedCommand } from "../src/contract/phone.js";
 
 const scene = loadScene(resolveHome(DEFAULT_TWIN_DIR, "mokryeon_180b"))!;
@@ -224,7 +223,7 @@ describe("시나리오 2 판단 기능", () => {
     const decided: DecisionRecord[] = [];
     const records: HelpRecord[] = [];
     const t = testTracker({
-      plans, world: w, check: () => ({ ok: true }), floor: () => floor, planGapMs: 0, approvals: memoryApprovals(), offsetMinutes: 540,
+      plans, world: w, check: () => ({ ok: true }), floor: () => floor, planGapMs: 0, offsetMinutes: 540,
       planner: (d, signal) => planner.plan({ ...planContext({ decision: d, world: w(), floor }), ...(d.action === CALL_ACTION ? { call: callDestination(w(), map, floor, clock.t) } : {}) }, signal), onSpeech: (d) => decided.push(d),
       toPhone: (m) => phone.push(m), emit: () => {}, clock, sentSeq: () => 0, help: (r) => records.push(r),
       locate: (id) => { const o = floor.objects.get(id); return o ? { label: id === DESK ? "책상" : id, position: [o.position[0], 0.8, o.position[1]] } : undefined; },

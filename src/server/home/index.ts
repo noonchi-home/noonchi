@@ -1,5 +1,4 @@
 // 집 하나의 실행 묶음: twin 데이터 → 허브(신호 출처로 감쌈) → 정책·에이전트 → 배치·기준점 → 관찰 흐름·World State·판단·실행 추적·보기 담당(관찰 모드)·계획 → 앱 → 폰 서버.
-// 승인 기억(runtime/homes/<집>/approvals.json, src/agent/approval.ts)은 집마다 하나이고 정책(가전 명령)과 실행 추적(판단 계획)이 같이 쓴다.
 // 집을 바꾸면 이 묶음을 통째로 닫고 새로 만든다(src/server/start.ts). 앱은 직접 듣지 않고, 껍데기 서버가 요청을 넘긴다(shell.ts).
 // 파일 나눔(src/server/home/): index.ts 조립(도메인별 잇기를 차례대로 부름)·앱·닫기 차례, core.ts 안쪽 공유 객체 HomeCore, devices.ts 가전·허브·ThinQ,
 // agent.ts 정책·에이전트·외부 연락·계획 모드·관찰 모드·초점, phone.ts 실제 폰, act.ts 계획·판단·실행 추적·보기 담당, observe.ts World State·관찰 흐름·주기 타이머, say.ts 말풍선 카드.
@@ -68,8 +67,6 @@ export interface HomeContext {
   /** 시험용: 관찰 흐름의 감지기·VLM·시계. */
   brain?: PipelineInject;
   clock?: Clock;
-  /** 시험용: 처음 하는 일 묻기를 켜 본다. 없으면 ASK_FIRST_TIME(끔). */
-  askFirst?: boolean;
   /** 폰 포트로 이어진 https 주소 찾기(tailscale serve). */
   servedPhoneUrls?: (phonePort: number) => Promise<string[]>;
   /** 지금 운영 모드(/api/health). 없으면 시험 모드. */

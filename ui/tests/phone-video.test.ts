@@ -667,16 +667,14 @@ describe("영상 입력 모드: 명령 시각 기록·화면", () => {
     expect(doc).toMatch(/window\.__noonchiVideo = \{ t0, ended, hold, commands: .*clips: .*, at \}/);
   });
 
-  it("말의 at 기록(at)은 화면이 바뀔 때마다 실제 폰 말과 같은 heardAtOf로 다시 쓴다: 승인 카드가 명령을 가린 동안에는 명령을 싣지 않는다", async () => {
+  it("말의 at 기록(at)은 화면이 바뀔 때마다 실제 폰 말과 같은 heardAtOf로 다시 쓴다", async () => {
     const { ws, startAr } = make();
     await startAr();
-    const DOOR = { token: "t1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }] };
-    ws.push({ type: "reply", text: "", pending: [DOOR] });
-    expect(window.__noonchiVideo!.at).toEqual({ kind: "none", pending: ["t1"] });
+    expect(window.__noonchiVideo!.at).toEqual({ kind: "none" });
     ws.push(command({ id: "plan:fsm-0", step: "plan:fsm-0:1", text: "컵을 들어 주세요" }));
-    expect(window.__noonchiVideo!.at).toEqual({ kind: "none", pending: ["t1"] });
-    ws.push({ type: "reply", text: "", pending: [] });
-    expect(window.__noonchiVideo!.at).toEqual({ kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:1", pending: [] });
+    expect(window.__noonchiVideo!.at).toEqual({ kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:1" });
+    ws.push({ type: "command_clear" });
+    expect(window.__noonchiVideo!.at).toEqual({ kind: "none" });
   });
 
   it("t0: 시계를 맞추기 전에는 폰 시계의 재생 시작 시각, 맞춘 뒤 첫 프레임에서 서버 시계(오프셋 1000 ms)로 고친다", async () => {
@@ -1509,14 +1507,14 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       closeTo(lastPose(sent).orientation, yawPitchQuat(want.yaw, want.pitchDeg));
     });
 
-    it("맞는 단계 영상이 없는 새 명령(승인 질문 등)이 와도 줄에 든 조각은 튼다(원본을 자르지 않는다). 길이를 모르는 조각의 걷기(조각 없는 걷기처럼)는 새 명령에 멈추고, 같은 명령이 다시 오면(비전 상태만 바뀜) 멈추지 않는다", async () => {
+    it("맞는 단계 영상이 없는 새 명령(질문 등)이 와도 줄에 든 조각은 튼다(원본을 자르지 않는다). 길이를 모르는 조각의 걷기(조각 없는 걷기처럼)는 새 명령에 멈추고, 같은 명령이 다시 오면(비전 상태만 바뀜) 멈추지 않는다", async () => {
       fakeTimers();
       const { ws, urls, startAr } = makeEnded({}, PEEK_STEPS);
       await startAr();
       ws.push(ALIGNED);
       ws.push(goCup());
       await after(1000);
-      ws.push(command({ step: "plan:fsm-1:approve", text: "물 채우기를 할까요?", vision: null, choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null }));
+      ws.push(command({ step: "plan:fsm-1:2", text: "물을 더 채울까요?", vision: null, choices: [{ id: "yes", label: "네" }, { id: "no", label: "아니요" }], target: null }));
       await after(3000);
       expect(urls).toEqual(["/phone/videos/cup-empty.mp4", "/phone/videos/go-cup.mp4"]);
       const w = makeEnded({}, PEEK_STEPS);
@@ -1527,7 +1525,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       w.ws.push(goCup({ vision: "컵까지 1.0m", speak: false }));
       await after(200);
       const mid = lastPose(w.sent).position;
-      w.ws.push(command({ step: "plan:fsm-1:approve", text: "물 채우기를 할까요?", vision: null, choices: [], target: null }));
+      w.ws.push(command({ step: "plan:fsm-1:2", text: "물을 더 채울까요?", vision: null, choices: [], target: null }));
       await after(2000);
       expect(flatTo(mid, CUP.ar)).toBeLessThan(flatTo([0, 1.4, 0], CUP.ar));
       closeTo(lastPose(w.sent).position, lastPose(w.sent).position);
@@ -2031,12 +2029,12 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
       expect(flatTo(lastPose(sent).position, SPOT.ar)).toBeCloseTo(0.6, 6);
     });
 
-    it("질문·승인(대상 없음)은 자세를 바꾸지 않는다", async () => {
+    it("질문(대상 없음)은 자세를 바꾸지 않는다", async () => {
       fakeTimers();
       const { ws, sent, startAr } = make({}, NO_STEPS);
       await startAr();
       ws.push(ALIGNED);
-      ws.push(command({ id: "plan:fsm-1", step: "plan:fsm-1:approve", text: "컵 치우기를 할까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], target: null, speak: true }));
+      ws.push(command({ id: "plan:fsm-1", step: "plan:fsm-1:1", text: "남은 음료를 버리고 치울까요?", choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], target: null, speak: true }));
       await after(3000);
       expect(lastPose(sent).position).toEqual([0, 1.4, 0]);
       expect(lastPose(sent).orientation).toEqual(pitchQuat(-25));

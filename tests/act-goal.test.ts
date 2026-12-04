@@ -2,16 +2,12 @@
 // 사람이 떠나면 판단을 바로 부르게 하고, FSM 판단이 같은 행동을 고르면 미리 만든 계획을 다시 검사해 첫 명령을 낸다(계획 모드를 다시 부르지 않는다).
 // 계획 모델은 같은 주소 자리의 가짜 OpenAI 서버(tests/helpers/planner.ts), 시계는 시험 시계(clock.t)다. smallFloor: 식탁 table_1 [7, 3], 싱크대 sink_1 [5, 1].
 import { testTracker, type TrackerFixture } from "./helpers/tracker-ports.js";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TrackCore } from "../src/act/track/core.js";
 import { PlanHub } from "../src/act/hub.js";
 import { checkPlan } from "../src/act/check.js";
 import { TASK_NAMES } from "../src/act/tasks.js";
-import { APPROVAL_TEXT, CHECK_TEXT, EXEC_TEXT, FIND_TEXT, USE_THOUGHT } from "../src/act/labels.js";
-import { ApprovalStore } from "../src/agent/approval.js";
+import { CHECK_TEXT, EXEC_TEXT, FIND_TEXT, USE_THOUGHT } from "../src/act/labels.js";
 import { resubmit, type PlanAhead } from "../src/agent/planTools.js";
 import type { PlanResult } from "../src/agent/index.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
@@ -53,8 +49,7 @@ const judged = (id: string, seq: number, atMs: number, action: string | null = "
 });
 
 /** 실행 추적 + 미리 세운 목표. person(who)로 사람을 바꾸고(나타나면 since_ms, 사라지면 그때가 since_ms), setObjects로 물건을 바꾼다.
- *  tick은 시계를 ms 움직이고, 있는 물건을 지금 본 것으로 고친 뒤 tracker.tick을 부른다. gone은 World State 사람 사라짐 변화처럼 onWorld를 부른다.
- *  승인 기억은 비어 있다(처음 하는 일): 목표로 시작한 실행은 묻지 않는다. */
+ *  tick은 시계를 ms 움직이고, 있는 물건을 지금 본 것으로 고친 뒤 tracker.tick을 부른다. gone은 World State 사람 사라짐 변화처럼 onWorld를 부른다. */
 function goalSetup(o: { over?: Partial<TrackerFixture>; state?: string | null; memory?: FsmMemory; objects?: WorldObject[]; where?: [number, number]; floor?: FloorPlan; trace?: HomeTrace } = {}) {
   const clock = { t: 10_000, now() { return this.t; } };
   let who: Who = null;
@@ -82,10 +77,9 @@ function goalSetup(o: { over?: Partial<TrackerFixture>; state?: string | null; m
   const plans = new PlanHub(o.floor ?? smallFloor(), m => { if (m.type === "plan" && m.plan) o.trace?.plan(m.plan); }, () => "t");
   const planner = testPlanner(llm);
   const submittedCups: (string | undefined)[] = [];
-  const approvals = new ApprovalStore(join(mkdtempSync(join(tmpdir(), "goal-")), "homes", "h", "approvals.json"), () => "t");
   const ctx = (d: DecisionRecord, ahead?: PlanAhead) => ({ ...planContext({ decision: d, world: w(), floor: plans.floor() }), ...(ahead ? { ahead } : {}) });
   const t = testTracker({
-    plans, world: w, floor: () => plans.floor(), planGapMs: 0, approvals, clock, tasks: () => NOONCHI, locate: (id) => PLACES[id],
+    plans, world: w, floor: () => plans.floor(), planGapMs: 0, clock, tasks: () => NOONCHI, locate: (id) => PLACES[id],
     planner: (d, signal, ahead) => {
       submittedCups.push(ahead?.object);
       return planner.plan(ctx(d, ahead), signal);
@@ -416,8 +410,8 @@ describe("미리 세운 목표: 사람이 떠나면 판단 확인 뒤 바로 시
     expect(s.commands()).toEqual([]);
   });
 
-  it("FSM 판단이 떠난 뒤 컵 치우기를 고르면 계획 모드를 다시 부르지 않고 미리 만든 계획을 그 판단 id로 내, 승인을 묻지 않고(처음 하는 일 묻기를 켜도) 판단을 받은 그 자리에서 「식탁으로 이동해 주세요」를 보낸다", async () => {
-    const s = await ready({ over: { askFirst: true } });
+  it("FSM 판단이 떠난 뒤 컵 치우기를 고르면 계획 모드를 다시 부르지 않고 미리 만든 계획을 그 판단 id로 내, 판단을 받은 그 자리에서 「식탁으로 이동해 주세요」를 보낸다", async () => {
+    const s = await ready();
     s.tick();
     s.gone();
     s.tick();
@@ -426,7 +420,6 @@ describe("미리 세운 목표: 사람이 떠나면 판단 확인 뒤 바로 시
     expect(s.planCalls()).toBe(before);
     expect(s.commands()).toHaveLength(1);
     expect(s.commands()[0]).toMatchObject({ id: "plan:fsm-2", text: "식탁으로 이동해 주세요", speak: true });
-    expect(s.commands().some((c) => c.text === APPROVAL_TEXT.ask("컵 치우기"))).toBe(false);
     expect(s.goals.at(-1)).toMatchObject({ status: "used", reason: null });
     expect(s.t.goal()).toBeNull();
   });
@@ -483,12 +476,6 @@ describe("미리 세운 목표: 사람이 떠나면 판단 확인 뒤 바로 시
     await s.decide(judged("fsm-2", 2, s.clock.t));
     expect(s.goals.at(-1)).toMatchObject({ status: "used" });
     expect(s.plans.current()!.steps[0]).toMatchObject({ status: "active", started_ms: at });
-  });
-
-  it("처음 하는 일 묻기를 켜면(ASK_FIRST_TIME) 목표가 아닌 보통 판단의 처음 하는 컵 치우기는 첫 단계 전에 승인을 묻는다(목표 실행만 묻지 않는다)", async () => {
-    const s = goalSetup({ over: { habit: () => null, askFirst: true } });
-    await s.decide(judged("fsm-1", 1, s.clock.t - 1));
-    expect(s.commands()[0]).toMatchObject({ text: APPROVAL_TEXT.ask("컵 치우기") });
   });
 
   it("떠나기 전에 보낸 판단은 받지 않는다: 같은 행동이어도 사람이 떠난 때보다 앞선 판단은 목표가 맡아 기록만 하고, 떠난 뒤 판단으로 시작한다(Codex 26bff0f Task 5:1252)", async () => {

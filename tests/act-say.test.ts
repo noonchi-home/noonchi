@@ -47,9 +47,6 @@ describe("말풍선 카드 글", () => {
     }
     expect(SAY_TEXT.will("물병을 정리해 주세요", "물병 정리")).toBe("물병 정리를 할게요.");
   });
-  it("승인 질문 중에는 정한 것만 말한다", () => {
-    expect(say({ plan: plan("planned"), command: cmd("plan:d1:approve", [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }]) })).toBe("컵을 치울게요.");
-  });
   it("질문 명령이면 물어봤다고 한다", () => {
     expect(say({ plan: plan("running", "사용자에게 물어보기"), command: cmd("plan:d1:1", [{ id: "a", label: "네" }, { id: "b", label: "아니요" }]) })).toBe("폰으로 물어봤어요.");
   });
@@ -65,23 +62,16 @@ describe("말풍선 카드 글", () => {
         { id: "plan:d1:1", kind: "act", label: "물병 꺼내기", status: "active" }, { id: "plan:d1:2", kind: "act", label: "냉장고 문 닫기", status: "pending" },
       ],
     });
-    const YESNO = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
     it("사람 단계는 실제 폰 명령을 클로이드 말로, 끝을 모르는 명령은 단계 이름으로 한다", () => {
       expect(say({ plan: doPlan(), command: { ...cmd("plan:d1:1"), text: "물병을 꺼내 주세요" } })).toBe("물병을 꺼낼게요.");
       expect(say({ plan: doPlan(), command: cmd("plan:d1:1") })).toBe("물병 꺼내기를 할게요.");
     });
-    it("손 조작 전 질문 명령(단계 id :hand)은 승인이라 말풍선 카드에 보이지 않는다: 정한 것만 말한다", () => {
-      const asking = cmd("plan:d1:2:hand", YESNO);
-      expect(say({ plan: doPlan(), command: { ...asking, text: "냉장고 문을 닫을까요?" } })).toBe("컵에 물을 채울게요.");
-      expect(say({ plan: doPlan(), command: asking })).not.toBe("폰으로 물어봤어요.");
-    });
   });
-  it("가까이 보는 중이면 6초 동안 계획이 있든 없든 「싱크대를 가까이 보고 있어요.」, 승인 질문 중에도 같다. 6초가 지나면 앞 글로 돌아간다", () => {
+  it("가까이 보는 중이면 6초 동안 계획이 있든 없든 「싱크대를 가까이 보고 있어요.」. 6초가 지나면 앞 글로 돌아간다", () => {
     const look = { place: "싱크대", atMs: T };
     expect(SAY_LOOK_MS).toBe(6000);
     expect(say({ look })).toBe("싱크대를 가까이 보고 있어요.");
     expect(say({ plan: plan("running"), command: cmd("plan:d1:4"), look, nowMs: T + SAY_LOOK_MS })).toBe("싱크대를 가까이 보고 있어요.");
-    expect(say({ plan: plan("planned"), command: cmd("plan:d1:approve", [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }]), look })).toBe("싱크대를 가까이 보고 있어요.");
     expect(say({ look: { place: "컵", atMs: T } })).toBe("컵을 가까이 보고 있어요.");
     expect(say({ plan: plan("running"), command: cmd("plan:d1:4"), look, nowMs: T + SAY_LOOK_MS + 1 })).toBe("컵을 놓을게요.");
     expect(say({ world: world("식탁"), look, nowMs: T + SAY_LOOK_MS + 1 })).toBe("식탁을 보고 있어요.");

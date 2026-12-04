@@ -9,8 +9,8 @@ describe("실제 폰 질문은 말로 답할 수 있다", () => {
   it.each(Object.entries(QUESTION_CHOICES))("%s: 답마다 그 글자로 말하면 그 답이다", (_, choices) => {
     for (const c of choices) expect(matchChoice(c.label, choices)?.id, c.label).toBe(c.id);
   });
-  it("묶음에는 지금 쓰는 질문 답이 다 있다(물어보기 답 묶음·승인·다시 묻기·남은 음료 질문·도울 일 질문)", () => {
-    expect(Object.keys(QUESTION_CHOICES).sort()).toEqual(["again", "approve", "clear_keep", "help", "leftover", "yes_no"]);
+  it("묶음에는 지금 쓰는 질문 답이 다 있다(물어보기 답 묶음·다시 묻기·남은 음료 질문·도울 일 질문)", () => {
+    expect(Object.keys(QUESTION_CHOICES).sort()).toEqual(["again", "clear_keep", "help", "leftover", "yes_no"]);
     // 시나리오 2: 부름에 응한 뒤 「무엇을 도와드릴까요?」에 「물 한 잔만 가져다줘」·「괜찮아」로 답한다
     expect(matchChoice("물 한 잔만 가져다줘", QUESTION_CHOICES.help!)?.id).toBe("water");
     expect(matchChoice("괜찮아", QUESTION_CHOICES.help!)?.id).toBe("none");
@@ -19,10 +19,5 @@ describe("실제 폰 질문은 말로 답할 수 있다", () => {
     expect(matchChoice("치워 주세요", QUESTION_CHOICES.leftover!)?.id).toBe("clear");
     expect(matchChoice("그대로 둬요", QUESTION_CHOICES.leftover!)?.id).toBe("keep");
     expect(QUESTION_CHOICES.yes_no).toBe(ASK_CHOICES.yes_no);
-  });
-  it("「응」「네」만으로는 승인이 아니다(승인 말에 없음)", () => {
-    expect(matchChoice("응", QUESTION_CHOICES.approve!)).toBeNull();
-    expect(matchChoice("네", QUESTION_CHOICES.approve!)).toBeNull();
-    expect(matchChoice("응 승인", QUESTION_CHOICES.approve!)?.id).toBe("approve");
   });
 });

@@ -1,6 +1,6 @@
 // 실행 추적의 사람 단계 명령 줄: 계획의 지금 명령 줄 또는 계획 밖 칸 하나와, 그 줄로 보내는 사람 단계 명령의 같은 규칙.
 // 내용물 보류의 가까이 가서 보기(contents.ts)와 안 보이는 대상 찾기(find.ts)가 함께 쓴다.
-// - 막힘(phoneBlocked): 맞춘 눈이 지금 것이 아님(다시 맞추는 중이거나 EYE_MS 넘게 안 옴), 판본이 맞는 폰 없음, 승인 대기, 폰 대화, 계획의 질문.
+// - 막힘(phoneBlocked): 맞춘 눈이 지금 것이 아님(다시 맞추는 중이거나 EYE_MS 넘게 안 옴), 판본이 맞는 폰 없음, 폰 대화, 계획의 질문.
 // - 보내기(sendLine): 새 명령을 소리로 읽게 띄운다. 되풀이(refreshLine): 비전 줄이 바뀌면 visionMs에 한 번까지 보내고 repeatMs마다 소리로 다시 읽는다.
 import type { PlannedCommand } from "../../contract/phone.js";
 import type { Run, TrackCore } from "../track/core.js";
@@ -81,10 +81,10 @@ export function eyeNow(core: TrackCore, now: number): { position: [number, numbe
   return e && e.at > core.eyeLostAt && now - e.at <= EYE_MS ? e : null;
 }
 
-/** 사람 단계 명령을 보내지 않을 때(어느 명령 줄이든 같다). asking: 계획에 승인·다시 묻기 질문이 떠 있다. */
+/** 사람 단계 명령을 보내지 않을 때(어느 명령 줄이든 같다). asking: 계획에 다시 묻기·남은 음료 질문이 떠 있다. */
 export function phoneBlocked(core: TrackCore, now: number, asking: boolean): boolean {
   return !eyeNow(core, now) || !core.start.phoneOk()
-    || (core.o.phone.approvalsWaiting?.() ?? false) || (core.o.phone.talking?.() ?? false) || asking;
+    || (core.o.phone.talking?.() ?? false) || asking;
 }
 
 /** 새 명령을 그 줄에 띄운다(소리로 읽기): 읽은 때·비전 줄을 보낸 때를 지금으로 둔다. */

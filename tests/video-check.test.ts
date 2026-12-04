@@ -349,7 +349,7 @@ describe("video-check", () => {
     });
   });
 
-  // Codex(2f54d81): 짝 넘침 뒤에도 마지막 짝에서 1:1로 이어 세어 --say를 보냈다(영상이 멈추면 예정보다 먼저 승인·완료 말이 나가고, 끝 코드로 되돌릴 수 없다)
+  // Codex(2f54d81): 짝 넘침 뒤에도 마지막 짝에서 1:1로 이어 세어 --say를 보냈다(영상이 멈추면 예정보다 먼저 완료 말이 나가고, 끝 코드로 되돌릴 수 없다)
   it("짝 넘침을 읽으면 판정 루프를 그 자리에서 멈춘다: 루프는 읽은 바로 뒤 mustStop을 보고, 말·누름 보내기는 그 뒤에 있다", () => {
     expect(mustStop(null)).toBeNull();
     expect(mustStop({ syncFull: false })).toBeNull();
@@ -671,19 +671,19 @@ describe("video-check", () => {
       const a = parseArgs(["--clip", "tv-hot-say.mp4", "--say", "5:아 덥다", "--say", "12.5:이거 어떻게 하지"]);
       if (typeof a === "string") throw new Error(a);
       expect(a.says).toEqual([{ atMs: 5000, text: "아 덥다" }, { atMs: 12_500, text: "이거 어떻게 하지" }]);
-      expect([a.tailMs, a.maxMs, a.startAt, a.home, a.approveAfterMs, a.doneOn]).toEqual([30_000, 1_800_000, null, "mokryeon_180b", 0, []]);
-      const b = parseArgs(["--clip", "a.mp4", "--start-at", "microwave", "--tail", "120", "--max", "600", "--approve", "2", "--done-on", "8:그릇을 전자레인지에 넣어 주세요"]);
+      expect([a.tailMs, a.maxMs, a.startAt, a.home, a.doneOn]).toEqual([30_000, 1_800_000, null, "mokryeon_180b", []]);
+      const b = parseArgs(["--clip", "a.mp4", "--start-at", "microwave", "--tail", "120", "--max", "600", "--done-on", "8:그릇을 전자레인지에 넣어 주세요"]);
       if (typeof b === "string") throw new Error(b);
-      expect([b.startAt, b.tailMs, b.maxMs, b.approveAfterMs, b.doneOn]).toEqual(["microwave", 120_000, 600_000, 2000, [{ afterMs: 8000, text: "그릇을 전자레인지에 넣어 주세요" }]]);
+      expect([b.startAt, b.tailMs, b.maxMs, b.doneOn]).toEqual(["microwave", 120_000, 600_000, [{ afterMs: 8000, text: "그릇을 전자레인지에 넣어 주세요" }]]);
     });
-    it("틀린 --say·--tail 5·--max 0·--start-at·--done-on 8:(빈 글)·--approve -1은 쓰는 법 글이다", () => {
-      for (const bad of [["--say", "다섯:아 덥다"], ["--say", "5:"], ["--say", `5:${"가".repeat(61)}`], ["--tail", "5"], ["--max", "0"], ["--start-at", "garage"], ["--done-on", "8:"], ["--approve", "-1"]]) {
+    it("틀린 --say·--tail 5·--max 0·--start-at·--done-on 8:(빈 글)은 쓰는 법 글이다", () => {
+      for (const bad of [["--say", "다섯:아 덥다"], ["--say", "5:"], ["--say", `5:${"가".repeat(61)}`], ["--tail", "5"], ["--max", "0"], ["--start-at", "garage"], ["--done-on", "8:"]]) {
         expect(parseArgs(["--clip", "a.mp4", ...bad]), bad.join(" ")).toMatch(/쓰는 법/);
       }
     });
     it("시각표에 말 줄과 누름 줄이 그 시각에 있다", () => {
-      const rows = timeline(0, [], [], null, { says: [{ atMs: 5000, text: "아 덥다" }], clicks: [{ ms: 9000, label: "승인", text: "인덕션을 켤까요?" }] });
-      expect(rows.map((r) => [r.ms, r.kind, r.text])).toEqual([[5000, "말", "아 덥다"], [9000, "누름", "승인 · 인덕션을 켤까요?"]]);
+      const rows = timeline(0, [], [], null, { says: [{ atMs: 5000, text: "아 덥다" }], clicks: [{ ms: 9000, label: "치워 주세요", text: "남은 음료를 버리고 치울까요?" }] });
+      expect(rows.map((r) => [r.ms, r.kind, r.text])).toEqual([[5000, "말", "아 덥다"], [9000, "누름", "치워 주세요 · 남은 음료를 버리고 치울까요?"]]);
     });
   });
 
@@ -718,16 +718,10 @@ describe("video-check", () => {
   });
 
   describe("골라서 답하기(plannedClicks·clickChoice)", () => {
-    const rule = (o: Partial<ClickRule> = {}): ClickRule => ({ approveAfterMs: 0, doneOn: [], doneAfterMs: 0, answers: [], ...o });
+    const rule = (o: Partial<ClickRule> = {}): ClickRule => ({ doneOn: [], doneAfterMs: 0, answers: [], ...o });
     const cmd = (step: string, text: string, id = "plan:fsm-3"): VideoCommand => ({ video_ms: 0, id, step, text });
-    it("--approve 2면 :hand·:approve 질문에만 2초 뒤 「승인」, 전자레인지 문 명령에는 없음", () => {
-      expect(plannedClicks(cmd("plan:fsm-3:5:hand", "그릇이 뜨거워져요. 전자레인지를 켤까요?"), rule({ approveAfterMs: 2000 }), 100))
-        .toEqual([{ at: 2100, label: "승인", id: "plan:fsm-3", step: "plan:fsm-3:5:hand", text: "그릇이 뜨거워져요. 전자레인지를 켤까요?" }]);
-      expect(plannedClicks(cmd("plan:fsm-3:approve", "라면 끓이기 알려 주기를 할까요?"), rule({ approveAfterMs: 2000 }), 0)).toHaveLength(1);
-      expect(plannedClicks(cmd("plan:fsm-3:2", "전자레인지 문을 열어 주세요"), rule({ approveAfterMs: 2000 }), 0)).toEqual([]);
-    });
     // 2026-11-20: 머그는 컵 안에 음료가 남아 「남은 음료를 버리고 치울까요?」가 나온다. 영상 시험은 「치워 주세요」로 답해 끝까지 간다
-    it("--answer 2:치워 주세요면 질문(「?」로 끝나는 글, 승인·켜기 질문은 --approve)에만 2초 뒤 그 답 단추를 누른다. 있으면 --done-after 기본은 0이다", () => {
+    it("--answer 2:치워 주세요면 질문(「?」로 끝나는 글)에만 2초 뒤 그 답 단추를 누른다. 있으면 --done-after 기본은 0이다", () => {
       const a = parseArgs(["--clip", "a.mp4", "--answer", "2:치워 주세요"]);
       if (typeof a === "string") throw new Error(a);
       expect(a.answers).toEqual([{ afterMs: 2000, label: "치워 주세요" }]);
@@ -735,7 +729,6 @@ describe("video-check", () => {
       const r = rule({ answers: a.answers });
       expect(plannedClicks(cmd("plan:fsm-3:2:leftover", "남은 음료를 버리고 치울까요?"), r, 100)).toEqual([{ at: 2100, label: "치워 주세요", id: "plan:fsm-3", step: "plan:fsm-3:2:leftover", text: "남은 음료를 버리고 치울까요?" }]);
       expect(plannedClicks(cmd("plan:fsm-3:2", "컵 안이 보이게 위에서 비춰 주세요"), r, 0)).toEqual([]);
-      expect(plannedClicks(cmd("plan:fsm-3:approve", "컵 치우기를 할까요?"), r, 0)).toEqual([]);
       expect(parseArgs(["--clip", "a.mp4", "--answer", "치워 주세요"])).toMatch(/--answer는 <초>:<답 단추 글>/);
       expect(parseArgs(["--clip", "a.mp4"])).toMatchObject({ answers: [] });
     });
@@ -751,15 +744,15 @@ describe("video-check", () => {
       expect(isWaitStep("plan:fsm-1:1")).toBe(false);
       expect(plannedClicks(cmd("wait:userfsm-w1:1", "사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요", "wait:userfsm-w1"), rule({ doneAfterMs: 3000 }), 0)).toEqual([]);
     });
-    it("단계 영상 없이 --approve나 --done-on만 주면 --done-after 기본은 0이다: :again 같은 다른 질문에는 예약이 없다", () => {
-      for (const flags of [["--approve", "2"], ["--done-on", "8:그릇을 꺼내 주세요"]]) {
+    it("단계 영상 없이 --done-on만 주면 --done-after 기본은 0이다: :again 같은 다른 질문에는 예약이 없다", () => {
+      for (const flags of [["--done-on", "8:그릇을 꺼내 주세요"]]) {
         const a = parseArgs(["--clip", "a.mp4", ...flags]);
         if (typeof a === "string") throw new Error(a);
         expect(a.doneAfterMs, flags.join(" ")).toBe(0);
-        const r = { approveAfterMs: a.approveAfterMs, doneOn: a.doneOn, doneAfterMs: a.doneAfterMs, answers: a.answers };
+        const r = { doneOn: a.doneOn, doneAfterMs: a.doneAfterMs, answers: a.answers };
         expect(plannedClicks(cmd("plan:fsm-3:4:again", "물 받기를 계속할까요?"), r, 0), flags.join(" ")).toEqual([]);
       }
-      const given = parseArgs(["--clip", "a.mp4", "--approve", "2", "--done-after", "3"]);
+      const given = parseArgs(["--clip", "a.mp4", "--done-on", "8:그릇을 꺼내 주세요", "--done-after", "3"]);
       if (typeof given === "string") throw new Error(given);
       expect(given.doneAfterMs).toBe(3000);
       const plain = parseArgs(["--clip", "a.mp4"]);
@@ -778,7 +771,7 @@ describe("video-check", () => {
     it("계획이 끝난 뒤 오는 충전 자리 명령(dock:)에는 어떤 누르기도 예약하지 않아, 단계 영상이 없어도 계획이 끝나면 판정이 끝난다", () => {
       const dock = cmd(`${dockId(1)}:1`, "충전 자리로 가 주세요", dockId(1));
       expect(isDockStep(dock.step)).toBe(true);
-      for (const r of [rule({ doneAfterMs: 3000 }), rule({ approveAfterMs: 2000, doneOn: [{ afterMs: 1000, text: "충전 자리로 가 주세요" }] })]) expect(plannedClicks(dock, r, 0)).toEqual([]);
+      for (const r of [rule({ doneAfterMs: 3000 }), rule({ doneOn: [{ afterMs: 1000, text: "충전 자리로 가 주세요" }] })]) expect(plannedClicks(dock, r, 0)).toEqual([]);
       const due = plannedClicks(dock, rule({ doneAfterMs: 3000 }), 0).length;
       expect(judgeState({ stillForMs: null, clipPlayedMs: 5_000, clipDurationMs: 60_000, due, planStatus: "done", tailMs: 30_000, totalMs: 60_000, maxMs: 1_800_000 })).toBe("done");
     });
@@ -801,26 +794,26 @@ describe("video-check", () => {
     }
     const planned = { id: "plan:fsm-3", step: "plan:fsm-3:3", text: "그릇을 전자레인지에 넣어 주세요", label: "완료" };
 
-    it("--say의 at은 페이지가 화면에 맞춰 남긴 at 기록(__noonchiVideo.at) 그대로다. 마지막 명령·따로 남은 대기 목록으로 만들지 않는다. 기록이 없으면 none", () => {
+    it("--say의 at은 페이지가 화면에 맞춰 남긴 at 기록(__noonchiVideo.at) 그대로다. 마지막 명령으로 만들지 않는다. 기록이 없으면 none", () => {
       const sent: string[] = [];
       const sockets = [{ readyState: 1, url: "ws://pc/phone/events?video=a.mp4", send: (d: string) => sent.push(d) }, { readyState: 1, url: "ws://pc/api/events", send: () => {} }];
       const g = globalThis as Record<string, unknown>;
       const keep = g.window;
       try {
         const send = (0, eval)(`(${SEND_SAY})`) as (this: unknown[], text: string) => boolean;
-        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:fsm-1", step: "plan:fsm-1:1", text: "a" }, { video_ms: 1, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "b" }], at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } } };
+        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:fsm-1", step: "plan:fsm-1:1", text: "a" }, { video_ms: 1, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "b" }], at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" } } };
         expect(send.call(sockets, "완료")).toBe(true);
-        // 기록의 at이 마지막 명령과 달라도 그 기록 그대로다: 따로 남은 승인 token은 기록에 없어 싣지 않는다
-        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "b" }], at: { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:3", pending: [] }, pending: ["t1"] } };
-        expect(send.call(sockets, "승인")).toBe(true);
+        // 기록의 at이 마지막 명령과 달라도 그 기록 그대로다
+        g.window = { __noonchiVideo: { commands: [{ video_ms: 0, id: "plan:fsm-1", step: "plan:fsm-1:2", text: "b" }], at: { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:3" } } };
+        expect(send.call(sockets, "다 했어")).toBe(true);
         g.window = {};
         expect(send.call(sockets, "불 꺼 줘")).toBe(true);
         expect(send.call([], "완료")).toBe(false);
       } finally { g.window = keep; }
       expect(sent.map((s) => JSON.parse(s))).toEqual([
-        { type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } },
-        { type: "say", text: "승인", at: { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:3", pending: [] } },
-        { type: "say", text: "불 꺼 줘", at: { kind: "none", pending: [] } },
+        { type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" } },
+        { type: "say", text: "다 했어", at: { kind: "command", id: "plan:fsm-0", step: "plan:fsm-0:3" } },
+        { type: "say", text: "불 꺼 줘", at: { kind: "none" } },
       ]);
     });
 
@@ -844,9 +837,9 @@ describe("video-check", () => {
       expect(p.run(clickChoice(planned))).toBeNull();
       expect(p.run(clickChoice(again))).toBe("완료");
     });
-    it("취소 뒤 새 승인 질문(다른 계획 id, 같은 글)은 앞 「승인」 예약이 누르지 않는다", () => {
-      const ask = { id: "plan:fsm-3", step: "plan:fsm-3:approve", text: "전자레인지로 데우기 알려 주기를 할까요?", label: "승인" };
-      const p = page({ last: { ...ask, id: "plan:fsm-5", step: "plan:fsm-5:approve" }, top: ask.text, buttons: ["승인", "거절"] });
+    it("취소 뒤 새 질문(다른 계획 id, 같은 글)은 앞 예약이 누르지 않는다", () => {
+      const ask = { id: "plan:fsm-3", step: "plan:fsm-3:2:leftover", text: "남은 음료를 버리고 치울까요?", label: "치워 주세요" };
+      const p = page({ last: { ...ask, id: "plan:fsm-5", step: "plan:fsm-5:2:leftover" }, top: ask.text, buttons: ["치워 주세요", "그대로 둬요"] });
       expect(p.run(clickChoice(ask))).toBeNull();
       expect(p.clicked).toEqual([]);
     });

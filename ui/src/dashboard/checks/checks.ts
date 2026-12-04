@@ -3,7 +3,7 @@
 // 판단·확인 표시(두뇌 줄 하나)는 판단을 내린 자리가 아니라 지금 그 대상이 있는 자리(spotOf)를 따라간다(2026-11-18 사용자 지적):
 // 열린 판단 계획이면 지금 단계의 자리에 「확인」, 계획이 없으면 관찰 기록이 오는 동안 지켜보는 대상의 지금 자리에 「지켜봄」(메모는 마지막 YOLO 글).
 // 마지막 기록 뒤 30초가 지나면 「지켜봄」을 지운다. 접속 때 다시 온 옛 기록(replay)은 넣지 않는다.
-import type { AgentAction, BrainLog, PendingView, ServerMessage } from "../../../../src/contract/events.ts";
+import type { AgentAction, BrainLog, ServerMessage } from "../../../../src/contract/events.ts";
 import type { PlanView } from "../../../../src/contract/plan.ts";
 import type { EyeEvent } from "../../../../src/contract/events.ts";
 import type { TraceState } from "../../../../src/contract/trace.ts";
@@ -12,7 +12,7 @@ import { STATE_TEXT } from "../../../../src/world/labels.ts";
 import { CLASSES } from "../../../../src/world/vocab.ts";
 import { TASKS } from "../../../../src/act/tasks.ts";
 
-export type CheckVerb = "확인" | "바꿈" | "승인 대기" | "실패" | "취소" | "지켜봄";
+export type CheckVerb = "확인" | "바꿈" | "실패" | "지켜봄";
 
 export type Check = {
   key: string;
@@ -32,8 +32,6 @@ export type Check = {
   /** 로봇이 믿는 상태 한 줄(숫자 없음, beliefOf). */
   belief?: string;
   at: number;
-  /** 승인 대기 표(취소 알림은 표만 온다). */
-  token?: string;
   /** 이 가전에 붙은 트레이스 줄(트윈에 그린 가장 최근 활동의 가전 도구·가전 상태 변화): 말풍선 칩 글은 그 결과다. */
   trace?: { rowId: string; text: string; state: TraceState };
 };
@@ -68,29 +66,17 @@ export const BRAIN_TTL_MS = 30_000;
 const READ_TOOLS = new Set(["list_rooms", "list_devices", "find_devices", "get_state", "find_objects", "find_object_types"]);
 
 function verbOf(a: AgentAction): CheckVerb {
-  if (a.needsConfirmation) return "승인 대기";
   if (!a.ok) return "실패";
   return READ_TOOLS.has(a.tool) ? "확인" : "바꿈";
 }
 
-/** 기기 한 줄을 더하거나 고친다. 같은 기기는 번호를 두고 verb만 바꾼다. 바꾼·기다리는·실패한 기기를 다시 읽기만 하면 verb를 그대로 둔다. */
+/** 기기 한 줄을 더하거나 고친다. 같은 기기는 번호를 두고 verb만 바꾼다. 바꾼·실패한 기기를 다시 읽기만 하면 verb를 그대로 둔다. */
 function touch(turn: Check[], deviceId: string, verb: CheckVerb, now: number): Check[] {
   const i = turn.findIndex((c) => c.deviceId === deviceId);
   if (i === -1) return [...turn, { key: `device:${deviceId}`, order: turn.length + 1, source: "agent", deviceId, verb, at: now }];
   const c = turn[i]!;
   if (verb === "확인" && c.verb !== "확인") return turn;
   return turn.map((x, j) => (j === i ? { ...c, verb, at: now } : x));
-}
-
-function withToken(turn: Check[], p: PendingView): Check[] {
-  return turn.map((c) => (c.deviceId === p.deviceId && c.verb === "승인 대기" ? { ...c, token: p.token } : c));
-}
-
-/** 승인 결과: 표가 같거나(취소는 표만 온다) 기기가 같은 승인 대기 줄을 바꾼다. */
-function settle(turn: Check[], match: (c: Check) => boolean, verb: CheckVerb, now: number): Check[] {
-  return turn.some((c) => c.verb === "승인 대기" && match(c))
-    ? turn.map((c) => (c.verb === "승인 대기" && match(c) ? { ...c, verb, at: now } : c))
-    : turn;
 }
 
 /** 메모: 관찰 기록의 YOLO 글(감지 없음 포함). 다른 기록이면 null. */
@@ -140,15 +126,8 @@ function onAgent(s: ChecksState, m: Extract<ServerMessage, { type: "agent" }>, n
       let turn = s.open === m.sessionId ? s.turn : [];
       const known = new Set(turn.map((c) => c.deviceId));
       for (const a of m.actions) if (a.deviceId && !known.has(a.deviceId)) turn = touch(turn, a.deviceId, verbOf(a), now);
-      for (const p of m.pendingConfirmations) turn = withToken(turn, p);
       return { ...s, open: null, turn };
     }
-    case "pending":
-      return { ...s, turn: withToken(s.turn, m.pending) };
-    case "confirmed":
-      return { ...s, turn: settle(s.turn, (c) => c.token === m.token || (!!m.deviceId && c.deviceId === m.deviceId), m.ok ? "바꿈" : "실패", now) };
-    case "cancelled":
-      return { ...s, turn: settle(s.turn, (c) => c.token === m.token, "취소", now) };
   }
 }
 
@@ -241,9 +220,4 @@ export function checkList(s: ChecksState, spot: Spot | null): Check[] {
   };
   const known = new Set(s.turn.map((c) => c.deviceId));
   return [...s.turn, ...(placed.deviceId && known.has(placed.deviceId) ? [] : [placed])];
-}
-
-/** 대시보드에 그릴 목록: 승인 대기 줄을 뺀다. 대시보드에는 승인을 기다리는 것을 보이지 않는다(승인은 실제 폰에서 한다). */
-export function dashboardChecks(list: Check[]): Check[] {
-  return list.filter((c) => c.verb !== "승인 대기");
 }

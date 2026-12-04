@@ -381,14 +381,12 @@ describe("설정 흐름 서버", () => {
     expect(existsSync(join(dir, "homes", "oneroom", "phone-start.json"))).toBe(false);
   });
 
-  it("신호 없는 기기는 승인 뒤 실행해도 결과를 모른다고 답한다", async () => {
+  it("신호 없는 기기는 실행해도 결과를 모른다고 답한다", async () => {
     srv = await startServer({ env: env(runtime(), { HOME_ID: "apartment" }), log: () => {} });
     await post("/api/setup/devices", { home: "apartment", sources: { microwave_1: "none" } });
     const chat = await post("/api/agent/chat", { message: "전자레인지 시작해줘", sessionId: "s-mw" });
-    const token = chat.json.pendingConfirmations?.[0]?.token;
-    expect(token).toBeTruthy();
-    const ok = await post("/api/agent/confirm", { token });
-    expect(ok.json.reply).toMatch(/보냈어요.*확인하지 못했어요/);
+    expect(chat.json).not.toHaveProperty("pendingConfirmations");
+    expect((chat.json.actions as { message?: string }[]).some((a) => /보냈어요.*확인하지 못했어요/.test(a.message ?? ""))).toBe(true);
   });
 
   it("집을 바꾸는 중에 서버를 끄면 새로 만든 허브도 닫는다", async () => {

@@ -1,4 +1,4 @@
-// 초점: 클로이드가 방금 다룬 물건(에이전트 도구가 성공했거나 승인을 기다리는 대상). 대시보드 3D·폰 화면에 고리로 보인다.
+// 초점: 클로이드가 방금 다룬 물건(에이전트 도구가 성공한 대상). 대시보드 3D·폰 화면에 고리로 보인다.
 // 화면 표시 전용이다(엔진 입력 아님).
 
 import type { AgentAction, FocusTarget } from "../contract/events.js";
@@ -12,7 +12,7 @@ const MAX_TARGETS = 6;
 export function focusFromActions(actions: AgentAction[], locate: (id: string) => FocusTarget | undefined): FocusTarget[] {
   const out: FocusTarget[] = [];
   for (const a of actions) {
-    if (!a.deviceId || (!a.ok && !a.needsConfirmation) || out.some((t) => t.id === a.deviceId)) continue;
+    if (!a.deviceId || !a.ok || out.some((t) => t.id === a.deviceId)) continue;
     const t = locate(a.deviceId);
     if (t) out.push(t);
     if (out.length >= MAX_TARGETS) break;

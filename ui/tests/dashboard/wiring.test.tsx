@@ -1,5 +1,5 @@
 // 대시보드가 서버 자료(/events·health)를 화면에 잇는다: 할 일 진행도·말풍선 카드·마스코트 방향·시간 줄 카드·대시보드 폰 칸 영상과 YOLO 상자·설정의 연결 상태.
-// 승인 대기는 대시보드에 보이지 않는다(D37). 서버 메시지는 가짜 단계(fake-run.json) 순간 2(컵 집기)를 쓴다.
+// 서버 메시지는 가짜 단계(fake-run.json) 순간 2(컵 집기)를 쓴다.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { DeviceView, HealthView, ServerMessage } from "../../../src/contract/events.ts";
@@ -49,20 +49,6 @@ function stubServer(eye: boolean, twin = true) {
 
 const moment = (n: number) => run.moments[n]!.messages as ServerMessage[];
 const statusCells = (label: string) => within(screen.getByRole("rowheader", { name: label }).closest("tr")!).getAllByRole("cell");
-const turnedOn: ServerMessage = {
-  type: "agent", event: "action", sessionId: "phone",
-  action: { tool: "turn_on", args: {}, ok: true, deviceId: "lamp", deviceLabel: "플로어 스탠드", reason: "켜 달라고 해서", at: "t" },
-};
-const unlockAsked: ServerMessage = {
-  type: "agent", event: "reply", sessionId: "phone", message: "현관문 열어줘", reply: "폰에서 답해 주세요",
-  actions: [{ tool: "unlock", args: {}, ok: false, needsConfirmation: true, deviceId: "lock", deviceLabel: "현관 도어록", reason: "열어 달라고 해서", at: "t" }],
-  pendingConfirmations: [{ token: "k", deviceId: "lock", deviceLabel: "현관 도어록", command: { type: "unlock" }, reason: "문을 열어요", choices: [], expiresAt: "t" }],
-};
-const pending: ServerMessage = {
-  type: "agent", event: "pending", sessionId: "phone",
-  pending: { token: "k", deviceId: "lock", deviceLabel: "현관 도어록", command: { type: "unlock" }, reason: "문을 열어요", choices: [], expiresAt: "t" },
-};
-
 const called = (path: string) => vi.mocked(fetch).mock.calls.some((c) => c[0] === path);
 const phonePane = () => screen.getByRole("region", { name: "폰 카메라" });
 
@@ -215,17 +201,6 @@ describe("대시보드 자료 연결", () => {
     await waitFor(() => expect(FakeSocket.last).not.toBe(old), { timeout: 4000 });
     act(() => FakeSocket.last!.onopen?.());
     expect(hub.getByText("실시간 연결됨")).toBeVisible();
-  });
-
-  it("승인 대기 메시지와 「승인 대기」 확인 줄이 와도 화면에 「승인」 글이 없다: 승인 대기 기기는 말풍선도 없다", async () => {
-    await mount(false);
-    await waitFor(() => expect(called("/api/devices")).toBe(true));
-    await act(async () => { await Promise.resolve(); });
-    send([turnedOn, unlockAsked, pending, ...moment(2)]);
-    await waitFor(() => expect(document.querySelector("[data-check=lamp]")).not.toBeNull());
-    expect(document.querySelector("[data-check=lock]")).toBeNull();
-    expect(document.body.textContent).not.toContain("승인");
-    expect(document.querySelector('[aria-label*="승인"]')).toBeNull();
   });
 
   it("관찰 학습 메시지가 오면 명령이 없는 Vision 위 줄이 「관찰 학습 중」이고, 설정 창 「끝내기」는 POST /api/learning {on:false}를 보낸다", async () => {

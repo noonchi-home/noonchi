@@ -1,4 +1,4 @@
-// 대시보드(허브 화면)에는 입력창이 없다. 요청·질문·답·승인은 폰 음성으로 오간다.
+// 대시보드(허브 화면)에는 입력창이 없다. 요청·질문·답은 폰 음성으로 오간다.
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,9 +20,8 @@ class FakeSocket {
 }
 
 const waiting: ServerMessage = {
-  type: "agent", event: "reply", sessionId: "phone", message: "현관문 열어줘", reply: "폰에서 승인해 주세요",
-  actions: [{ tool: "unlock", args: {}, ok: false, needsConfirmation: true, deviceId: "lock", deviceLabel: "현관 도어록", reason: "열어 달라고 해서", at: "t" }],
-  pendingConfirmations: [{ token: "k", deviceId: "lock", deviceLabel: "현관 도어록", command: { type: "unlock" }, reason: "문을 열어요", choices: [], expiresAt: "t" }],
+  type: "agent", event: "reply", sessionId: "phone", message: "현관문 열어줘", reply: "현관문을 열었어요",
+  actions: [{ tool: "unlock", args: {}, ok: true, deviceId: "lock", deviceLabel: "현관 도어록", reason: "열어 달라고 해서", at: "t" }],
 };
 
 const health: HealthView = {
@@ -46,12 +45,12 @@ afterEach(() => {
 });
 
 describe("대시보드", () => {
-  it("입력창·폼이 하나도 없다: 처음, 폰 요청·승인 대기 메시지가 온 뒤, 설정 창을 연 뒤", async () => {
+  it("입력창·폼이 하나도 없다: 처음, 폰 요청 답이 온 뒤, 설정 창을 연 뒤", async () => {
     const { container } = render(<Dashboard />);
     expect(document.querySelectorAll(FIELDS)).toHaveLength(0);
     act(() => FakeSocket.last!.push(waiting));
     expect(container.querySelectorAll(FIELDS)).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /보내기|승인$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /보내기/ })).toBeNull();
     await within(screen.getByRole("region", { name: "폰 카메라" })).findByRole("img", { name: "폰 연결 QR" });
     // 화면에 설정 단추가 없다: 설정 창은 Ctrl+1로 연다
     await userEvent.keyboard("{Control>}1{/Control}");
@@ -61,7 +60,7 @@ describe("대시보드", () => {
     expect(settings.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent("집 다시 설정하기");
     expect(dialog.querySelector('a[href="/setup/"], a[href="/mobile/settings/"]')).toBeNull();
-    expect(settings.queryByRole("button", { name: /집.*설정|보내기|승인$/ })).toBeNull();
+    expect(settings.queryByRole("button", { name: /집.*설정|보내기/ })).toBeNull();
     expect(document.querySelectorAll(FIELDS)).toHaveLength(0);
   });
 });

@@ -88,7 +88,7 @@ async function start() {
       { kind: "place", act: "놓기", target: DESK, object: CUP, timeout_s: 60 },
     ])],
   });
-  return assistanceReplay({ ...studio, home: HOME, askFirst: false, model: {
+  return assistanceReplay({ ...studio, home: HOME, model: {
     respond: body => body.tools?.some((tool: { name: string }) => tool.name === "wait_for_new_photo")
       ? { calls: [{ name: "wait_for_new_photo", args: {} }] } : planner(body),
     reply: () => JSON.stringify({ observation: "장면 관찰", reasoning: "대기", state: "away", from: null, next_index: -1 }),

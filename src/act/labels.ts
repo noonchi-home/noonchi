@@ -4,7 +4,6 @@ import type { CloserMiss, TopDrop } from "../contract/events.js";
 import type { GoalDrop } from "../contract/goal.js";
 import type { RobotState } from "../contract/machines.js";
 import type { TraceCheck } from "../contract/trace.js";
-import { KINDS, KIND_ORDER } from "../devices/kinds.js";
 import { OBJECT_NAME } from "../world/labels.js";
 import { TASK_SAY } from "./tasks.js";
 
@@ -31,9 +30,6 @@ export const VISION_TEXT = {
   /** 관찰 모드에 주는 변화 줄: 폰이 지금 단계 자리를 떠나 다른 자리 가까이로 감. */
   movedNear: (place: string) => `폰이 ${place} 가까이로 감`,
 };
-
-/** 가전 이름을 하나도 못 찾았을 때 묻는 글에 쓰는 말(src/act/track/core.ts handLabel). */
-export const DEVICE_UNKNOWN = "가전";
 
 export const GOAL = { clearCup: "컵 치우기", askUser: "사용자에게 물어보기" };
 
@@ -151,12 +147,6 @@ export const GOAL_LOG = {
   },
 } as const;
 
-/** 승인(src/act/robot/approval.ts): 처음 하는 계획을 실제 폰에 묻는 글, 「거절」을 받은 계획의 실행 기록. */
-export const APPROVAL_TEXT = {
-  ask: (task: string) => `${josa(task, "을/를")} 할까요?`,
-  refused: "사용자가 거절한 일",
-};
-
 /** 사람 단계 동작(act): 단계 종류마다 고를 수 있는 것. 모델은 동작·대상·물건(item)만 고르고, 단계 이름과 폰 명령은 아래 글 틀로 서버가 만든다
  *  (src/agent/planTools.ts). 모델이 쓴 문장은 폰으로 나가지 않는다. */
 export const STEP_ACTS = {
@@ -209,16 +199,8 @@ export const noticeLabel = (key: string) => `${key} 알림`;
 /** 관찰 모드의 사람 부탁 글: 가까이 볼 곳 이름으로 그 곳이 보이게 폰을 가까이 대 달라고 한다. */
 export const CLOSER_TEXT = (place: string) => `${josa(place, "이/가")} 보이게 폰을 가까이 대 주세요`;
 
-/** 위험 가전을 켜는 단계에서 켜기 전 질문 앞에 읽는 안전 한 줄(가전 종류마다, 서버 글, 등록부 riskyOn.caution). 열쇠는 가전 종류다. */
-export const CAUTION_LINE: Record<string, string> = Object.fromEntries(KIND_ORDER.flatMap((k) => { const r = KINDS[k].riskyOn; return r ? [[k, r.caution]] : []; }));
-
 /** 판본이 다른(옛) 폰 탭에 보내는 명령 줄 글(src/phone/server.ts). 옛 탭도 그리는 보통 명령으로 간다. */
 export const REFRESH_TEXT = "화면을 새로 고쳐 주세요";
-
-/** 손으로 켜는 위험 가전(src/act/robot/approval.ts): 켜기 전에 안전 문구와 함께 묻는 글. */
-export const CAUTION_TEXT = {
-  ask: (caution: string, label: string) => `${caution} ${josa(label, "을/를")} 켤까요?`.trim(),
-};
 
 /** 시간 안에 끝나지 않은 단계를 실제 폰에 다시 묻는 글(src/act/robot/steps.ts timeout, 답은 계속·그만). */
 export const AGAIN_TEXT = { ask: (label: string) => `${josa(label, "을/를")} 계속할까요?` };
@@ -247,7 +229,7 @@ export const EXEC_TEXT = {
   phoneOld: "폰 화면 새로 고침 전이라 새 일을 미룸",
   phoneGone: "폰이 없어 물을 수 없어 그만둠",
   staleAnswer: "늦은 답이라 쓰지 않음",
-  /** 내용물 보류에서 풀렸지만 폰 대화·승인 대기로 첫 명령을 holdMs 넘게 미뤄 닫음. */
+  /** 내용물 보류에서 풀렸지만 폰 대화로 첫 명령을 holdMs 넘게 미뤄 닫음. */
   phoneBusy: "폰을 쓰는 중이라 실행하지 않아요",
   /** 찾기(src/act/robot/find.ts): 대상이 안 보여 마지막 자리로 찾으러 감, 찾는 동안 받은 같은 행동 판단, 실행 전 찾기에서 다른 물건을 찾아 계획을 닫음. */
   finding: (item: string) => `${josa(item, "을/를")} 찾으러 가요`,

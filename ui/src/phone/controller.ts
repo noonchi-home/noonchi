@@ -1,15 +1,15 @@
 // 실제 폰 제어: 연결(core/link.js)·AR(core/ar.js)·늘 듣기와 소리(core/talk.js)를 묶고, 서버 메시지와 단추를 화면 상태(state.ts)로 바꾼다.
 // 듣기는 AR 중 늘 켜 두고(끝나면 다시 켬), 명령·답을 소리로 읽는 동안은 멈췄다가 다 읽으면(끝 알림, 오지 않으면 정해진 시간 뒤) 다시 켠다.
 // 들은 말은 그대로 서버로 간다(say: 명령의 답이면 서버가 그 답으로 받고, 아니면 에이전트로). 명령·질문(command, src/contract/phone.ts)이 speak로 오면 읽는다.
-// 말에는 at(말하기 시작할 때 떠 있던 명령·보인 승인 대기 token)을 싣는다: 인식이 말 시작(speechstart)을 알리면 그때 잡아 두고, 알림 없이 온 말·글 입력은 보낼 때 것.
-// 서버는 그 명령·token에만 답으로 받는다(말하는 사이 명령이 바뀌면 버린다). 서버 판본이 다르면 core/link.js가 다시 읽고, 못 읽으면 「새로 고침이 필요해요」.
-// 답 단추는 받은 명령의 id·step으로 answer를, 승인 대기 답 단추는 그 토큰과 답(승인·거절)으로 confirm을 보낸다.
+// 말에는 at(말하기 시작할 때 떠 있던 명령)을 싣는다: 인식이 말 시작(speechstart)을 알리면 그때 잡아 두고, 알림 없이 온 말·글 입력은 보낼 때 것.
+// 서버는 그 명령에만 답으로 받는다(말하는 사이 명령이 바뀌면 버린다). 서버 판본이 다르면 core/link.js가 다시 읽고, 못 읽으면 「새로 고침이 필요해요」.
+// 답 단추는 받은 명령의 id·step으로 answer를 보낸다.
 // 말의 답(reply)이 빈 글이면 보이지도 읽지도 않는다. 빈 글이 아니면 소리로 읽고 잠깐 알림 줄에 20초 남긴다(명령 줄은 그대로). 그 밖의 잠깐 알릴 말은 4초.
 // 소리는 차례로 읽는다(sayAloud 줄): 앞 말이 끝난 뒤(끝 알림, 오지 않으면 speakMs) 다음 말을 읽는다. 명령 말에는 그 명령(계획 id·단계 id)을 붙이고,
 // 새 명령·그 명령의 command_clear가 오면 지난 명령 말과 대기열을 버린다. 읽기 바로 앞에는 화면 엄지 자리에 실제로 보이는 대상(handOf, 말의 at과 같은 길)과
-// 견줘 다르면 건너뛴다(승인 대기 뒤에 숨은 명령은 읽지 않는다). 그렇게 못 읽은 명령 말은 가림(맞추기·승인 대기)이 풀려 그 명령이 보이는 순간 바로 읽는다.
-// reply를 읽은 뒤 보이는 명령·승인 대기가 있고 줄에 그 말이 없으면 한 번 다시 읽는다(승인 대기는 위 줄 「기기: 까닭」). 듣기는 줄이 빌 때까지 멈춘다(읽는 동안 들으면 폰 스피커 소리를 인식이 듣고 그 글이 말로 서버에 간다).
-// 말에는 등급이 있다: 질문(승인·물음, 승인 대기)은 서버가 붙이고(grade), 그 밖은 명령·일반 reply다.
+// 견줘 다르면 건너뛴다(맞추기 뒤에 숨은 명령은 읽지 않는다). 그렇게 못 읽은 명령 말은 가림(맞추기)이 풀려 그 명령이 보이는 순간 바로 읽는다.
+// reply를 읽은 뒤 보이는 명령이 있고 줄에 그 말이 없으면 한 번 다시 읽는다. 듣기는 줄이 빌 때까지 멈춘다(읽는 동안 들으면 폰 스피커 소리를 인식이 듣고 그 글이 말로 서버에 간다).
+// 말에는 등급이 있다: 질문(물음)은 서버가 붙이고(grade), 그 밖은 명령·일반 reply다.
 // 질문 말은 서버 글 틀이라 짧아 자르지 않고 끝까지 읽고, 처음 읽는 것은 시간이 모자라도 건너뛰지 않는다(듣기 멈춤이 그만큼 길어진다).
 // 명령·reply는 말 하나에 많아야 TALK_MAX_MS(15초), 듣기 멈춤은 멈춘 때부터 많아야 LISTEN_PAUSE_MAX_MS(20초)다: 먼저 받는 말(질문 → 명령·다시 읽기 →
 // reply, 같은 차례면 뒤에 온 말) 시간을 남기고 일찍 끊거나 건너뛴다. 다 쓰면 소리를 끊고 다시 듣는다. 끊은 말의 글은 답 줄·알림 줄에 남는다.
@@ -30,7 +30,7 @@ import { createLink, phoneSocketUrl } from "./core/link.js";
 import { createListener, hush as hushAloud, recognition, speak as speakAloud, type RecognitionCtor } from "./core/talk.js";
 import {
   createStore, handOf, heardAtOf, initialView, isStartWord, onStatus,
-  type FocusMark, type Pending, type PhoneActions, type PhoneView, type SyncWire,
+  type FocusMark, type PhoneActions, type PhoneView, type SyncWire,
 } from "./state";
 
 const NOTE_MS = 4000;
@@ -86,14 +86,13 @@ export interface PhoneController {
 }
 
 type Msg = Record<string, any>;
-/** 소리 줄의 대상: 화면 엄지 자리에 보이는 명령(계획 id·단계 id)이나 승인 대기(token). */
-type TalkTarget = { kind: "command"; id: string; step: string } | { kind: "pending"; token: string };
-/** 소리 등급: 질문(승인·물음, 승인 대기)은 서버가 붙이고(src/contract/phone.ts TalkGrade), 그 밖은 명령·일반 reply. */
+/** 소리 줄의 대상: 화면 엄지 자리에 보이는 명령(계획 id·단계 id). */
+type TalkTarget = { kind: "command"; id: string; step: string };
+/** 소리 등급: 질문(물음)은 서버가 붙이고(src/contract/phone.ts TalkGrade), 그 밖은 명령·일반 reply. */
 type Grade = TalkGrade | "command" | "reply";
 /** 소리 줄 하나: 읽을 글, 화면 대상의 말이면 그 대상(reply는 null), 등급, again: reply 뒤 다시 읽는 말. */
 type Talk = { text: string; target: TalkTarget | null; grade: Grade; again?: boolean };
-const sameTarget = (a: TalkTarget, b: TalkTarget | null) =>
-  a.kind === "command" ? b?.kind === "command" && a.id === b.id && a.step === b.step : b?.kind === "pending" && a.token === b.token;
+const sameTarget = (a: TalkTarget, b: TalkTarget | null) => !!b && a.id === b.id && a.step === b.step;
 /** 질문 말: 자르지 않고 끝까지 읽는다. 처음 읽는 말이면 듣기 멈춤 시간과 상관없이 늘 읽고(sure), 다시 읽는 말이면 끝까지 읽을 시간이 있을 때만 읽는다. */
 const whole = (t: Talk) => t.grade === "question";
 const sure = (t: Talk) => whole(t) && !t.again;
@@ -134,7 +133,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
   let talkEnd = 0;
   let pauseEnd = 0;
   let cutTalk = () => {};
-  /** 아직 읽지 못한 지금 명령의 말(speak로 왔는데 맞추기·승인 대기에 가려 건너뛴 말). 읽으면·명령이 바뀌면 비운다. */
+  /** 아직 읽지 못한 지금 명령의 말(speak로 왔는데 맞추기에 가려 건너뛴 말). 읽으면·명령이 바뀌면 비운다. */
   let owed: Talk | null = null;
   /** 화면에 보이던 대상(가림이 풀렸는지 본다). */
   let shownBefore: TalkTarget | null = null;
@@ -144,14 +143,13 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
   /** 말 시작 때 잡아 둔 at(그 말을 보내면 비운다). */
   let heardAt: HeardAt | null = null;
 
-  /** 화면에 실제로 보이는 대상과 그 말(handOf, 말의 at과 같은 길): 명령이면 명령 글(받은 등급), 승인 대기면 위 줄(기기: 까닭, 질문). 맞추기 중·빈 자리면 없음. */
+  /** 화면에 실제로 보이는 대상과 그 말(handOf, 말의 at과 같은 길): 명령이면 명령 글(받은 등급). 맞추기 중·빈 자리면 없음. */
   function shownTalk(v: PhoneView): Talk | null {
-    const { top, thumb } = handOf(v);
+    const { thumb } = handOf(v);
     if (thumb?.kind === "command") {
       const { id, step, text } = thumb.command;
       return { text, target: { kind: "command", id, step }, grade: lastGrade?.id === id && lastGrade.step === step ? lastGrade.grade : "command" };
     }
-    if (thumb?.kind === "pending") return { text: top ?? "", target: { kind: "pending", token: thumb.item.token }, grade: "question" };
     return null;
   }
 
@@ -164,7 +162,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     aim = on;
     draw.aim(on);
   });
-  // 가림(맞추기·승인 대기)이 풀려 보이는 대상이 아직 못 읽은 명령이 되면 reply를 기다리지 않고 바로 줄에 넣는다.
+  // 가림(맞추기)이 풀려 보이는 대상이 아직 못 읽은 명령이 되면 reply를 기다리지 않고 바로 줄에 넣는다.
   store.subscribe(() => {
     const shown = shownTalk(store.get())?.target ?? null;
     if (shown === shownBefore || (shown && sameTarget(shown, shownBefore))) return;
@@ -246,7 +244,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     },
     visibleMark:(id)=>{const hand=handOf(store.get()).thumb;return hand?.kind==="command" && hand.command.target===id;},
     onMarks: (marks) => {
-      // 위 줄·엄지 자리에 명령이 보일 때만(승인 대기·시작 위치·물건 자리 맞추기가 차지하면 그리지 않는다), 그 명령 대상 하나만
+      // 위 줄·엄지 자리에 명령이 보일 때만(시작 위치·물건 자리 맞추기가 차지하면 그리지 않는다), 그 명령 대상 하나만
       const t = handOf(store.get()).thumb;
       const target = t?.kind === "command" ? t.command.target : null;
       draw.marks(target ? marks.filter((m) => m.id === target).slice(0, 1) : []);
@@ -386,7 +384,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
         talkTurn += 1;
         clearTimeout(talkTimer);
         talking = null;
-        // reply를 읽은 뒤: 화면에 보이는 명령·승인 대기가 있고 줄에 그 말이 없으면 한 번 다시 읽는다(뒤에 숨은 명령은 읽지 않는다)
+        // reply를 읽은 뒤: 화면에 보이는 명령이 있고 줄에 그 말이 없으면 한 번 다시 읽는다(뒤에 숨은 명령은 읽지 않는다)
         const shown = shownTalk(store.get());
         if (!item.target && shown && !talkQueue.some((t) => t.target && sameTarget(t.target, shown.target))) talkQueue.push({ ...shown, again: true });
         playNext(cutting);
@@ -409,15 +407,12 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
       ar.syncStatus?.(msg.sync);
       if (msg.error) showNote(msg.error);
     } else if (msg.type === "reply") {
-      // pending 칸이 없으면(명령의 답·승인·취소의 답) 승인 대기 목록을 그대로 둔다
-      const pending: Pending[] | undefined = msg.pending;
       const text = String(msg.text ?? "");
-      // 글을 먼저 줄에 넣는다: 승인 대기가 풀려 숨었던 명령이 보이면 그 말은 reply 뒤에 읽는다
       if (text) {
         showNote(text, REPLY_NOTE_MS);
         sayAloud(text, null, "reply");
       }
-      set((v) => ({ ...v, reply: text || null, pending: pending ?? v.pending }));
+      set((v) => ({ ...v, reply: text || null }));
     } else if (msg.type === "focus") {
       if (!store.get().command) ar.setFocus(msg.targets, msg.ttl_ms);
     } else if (msg.type === "command") {
@@ -466,7 +461,7 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     }
   }
 
-  /** 들은 말·글 입력을 보낸다. at: 말할 때 떠 있던 명령·보인 승인 대기(src/contract/phone.ts HeardAt). */
+  /** 들은 말·글 입력을 보낸다. at: 말할 때 떠 있던 명령(src/contract/phone.ts HeardAt). */
   function say(text: string, at: HeardAt) {
     const t = text.trim();
     if (!t) return;
@@ -507,10 +502,6 @@ export function createPhoneController(deps: ControllerDeps): PhoneController {
     setSettings: (open) => set((v) => ({ ...v, settingsOpen: open })),
     micOn: () => listener?.start(),
     say: (text) => say(text, heardAtOf(store.get())),
-    confirm(token, choice) {
-      set((v) => ({ ...v, pending: v.pending.filter((p) => p.token !== token) }));
-      link.send({ type: "confirm", token, choice });
-    },
     answer(id, step, choice) {
       if (!link.send({ type: "answer", id, step, choice })) showNote("서버와 연결이 끊겨 답을 보내지 못했어요");
     },

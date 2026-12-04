@@ -525,8 +525,9 @@
     },
     {
       "path": "apartment/viewer/live.mjs",
-      "bytes": 16116,
-      "sha256": "af2ee63a7bc24e9ea2437b2d9b96e17d6454635d7468104abc14f3c5a5d3f910"
+      "bytes": 14599,
+      "sha256": "f758be2fb8e6f4ae14c8204633fe5263b798c06d987ec5c00cdd7471e336652e",
+      "patched": "35ce6eaf"
     },
     {
       "path": "apartment/viewer/main.mjs",

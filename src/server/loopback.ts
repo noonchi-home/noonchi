@@ -1,5 +1,5 @@
 // 서버가 들을 주소: 와이파이 직접 연결은 쓰지 않는다. 대시보드(HOST)·폰 서버(PHONE_HOST)는 이 PC(루프백)에서만 듣고,
-// 폰·다른 기기는 Tailscale serve HTTPS로 들어온다. 폰 서버는 인증이 없어 같은 와이파이 기기가 승인 token을 받고 confirm을 보낼 수 있었다.
+// 폰·다른 기기는 Tailscale serve HTTPS로 들어온다. 폰 서버는 인증이 없어 같은 와이파이 기기가 명령을 받고 답을 보낼 수 있다.
 // 컨테이너(Dockerfile의 NOONCHI_IN_CONTAINER=1)는 안에서 0.0.0.0·::로 듣고 compose가 호스트의 127.0.0.1로만 낸다.
 import { isLoopbackHost } from "../shared/net.js";
 

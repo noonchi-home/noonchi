@@ -1,9 +1,9 @@
-// 가전 종류 등록부: 하나뿐인 원본. 가전 종류마다 이름·찾기 말·Matter 연결(프로필)·트윈 type·승인·위험 가전 이름·손 조작·카메라 낱말·ThinQ·사건·상태 글을 여기에만 둔다.
-// 흩어진 곳(src/devices/mapping.ts KIND_PROFILES·KIND_LABELS·TYPE_RULES, src/agent/search.ts KIND_SYNONYMS, src/agent/policy.ts CONFIRM_RULES·RISKY_ON_NAMES,
-// src/act/labels.ts CAUTION_LINE, src/agent/planTools.ts DEVICE_ACTS, src/devices/thinq/appliance.ts PAIRABLE_KINDS, src/world/sight.ts·state/·relations.ts)은 여기서 파생해 읽는다.
+// 가전 종류 등록부: 하나뿐인 원본. 가전 종류마다 이름·찾기 말·Matter 연결(프로필)·트윈 type·손 조작·카메라 낱말·ThinQ·사건·상태 글을 여기에만 둔다.
+// 흩어진 곳(src/devices/mapping.ts KIND_PROFILES·KIND_LABELS·TYPE_RULES, src/agent/search.ts KIND_SYNONYMS,
+// src/agent/planTools.ts DEVICE_ACTS, src/devices/thinq/appliance.ts PAIRABLE_KINDS, src/world/sight.ts·state/·relations.ts)은 여기서 파생해 읽는다.
 // 새 종류는 여기 한 줄 + 집 파일(twin/data/homes/<집>/added_devices.json) 한 줄(docs/reference.md 「새 종류 추가하는 법」). 등록부 밖 종류별 표는 tests/kinds-registry.test.ts가 막는다.
 // 런타임 import 없음(type import만). ui 타입 검사가 src/contract/devices.ts를 거쳐 읽으므로 deploy/Dockerfile ui 단계가 이 파일과 src/world/vocab.ts를 COPY한다.
-import type { Capability, ClimateMode, CommandType, FanSpeed } from "../contract/devices.js";
+import type { Capability, ClimateMode, FanSpeed } from "../contract/devices.js";
 import type { ThinqAdapter } from "./types.js";
 import type { DeviceLongKey, DeviceStateKey, FixtureClass, SightRule } from "../world/vocab.js";
 
@@ -55,16 +55,8 @@ export interface KindEntry {
   synonyms: readonly string[];
   profile: KindProfile;
   twinTypes: readonly TwinTypeRule[];
-  /** 그 명령 하나를 늘 승인(잠금 해제처럼 정규화해도 이름이 하나뿐인 명령)과 까닭 글. 위험 켜기 종류(riskyOn)에는 쓰지 않는다(src/devices/kinds-check.ts). */
-  confirm?: { command: CommandType; reason: (label: string) => string };
-  /** 위험 가전: 부르는 이름(별명·흔한 오타·영어 포함, 이름 기본 거부)과 켜기 전 안전 문구. 끄기 말고 상태를 바꾸는 명령은 모두 승인을 묻는다(src/agent/policy.ts needsConfirm). */
-  riskyOn?: { names: readonly string[]; caution: string };
-  /** 위험 켜기 종류(riskyOn)의 승인 까닭 글. */
-  riskyReason?: (label: string) => string;
   /** 사람이 손으로 하는 동작. */
   hand?: readonly HandAct[];
-  /** 다 되면 스스로 멈춤(Task 12가 더한다). */
-  selfStop?: true;
   /** 카메라 설비 종류와 맞추는 규칙(같은 방의 이 종류 가전에 넘긴다). */
   camera?: { fixture: FixtureClass; sight: readonly SightRule[] };
   /** ThinQ 짝짓기: ThinQ deviceType과 읽기·제어·반영을 맡는 어댑터(src/devices/thinq/appliance.ts THINQ_ADAPTERS). */
@@ -135,22 +127,13 @@ const ENTRIES = {
     label: "인덕션", synonyms: ["인덕션", "쿡탑", "가스레인지", "화구"],
     profile: { model: "onoff", matterDeviceType: "CooktopDevice", capabilities: ["onoff"], control: POWER, sensors: [] },
     twinTypes: [{ types: ["induction_counter"] }],
-    riskyOn: {
-      // 세 글자 이상인 이름은 띄어 써도 찾는다. 「레인지」만 쓰면 전자레인지로 본다(가스레인지·전기레인지는 긴 이름이 먼저 맞는다)
-      names: ["인덕션", "인덕선", "인덕숀", "전기레인지", "전기렌지", "가스레인지", "가스렌지", "하이라이트", "가스불", "화구", "버너", "쿡탑", "쿡톱", "induction", "cooktop"],
-      caution: "냄비와 상판이 뜨거워져요.",
-    },
-    riskyReason: (l) => `${l} 켜기는 화재 위험이 있어 사용자 승인이 필요합니다.`,
     hand: ["켜기", "끄기"],
   },
   microwave: {
     label: "전자레인지", synonyms: ["전자레인지", "전자렌지"],
     profile: { model: "operation", matterDeviceType: "MicrowaveOvenDevice", capabilities: ["operation"], control: POWER, sensors: [] },
     twinTypes: [{ types: ["microwave"] }],
-    riskyOn: { names: ["전자레인지", "전자렌지", "레인지", "microwave"], caution: "그릇이 뜨거워져요." },
-    riskyReason: (l) => `${l} 시작은 사용자 승인이 필요합니다.`,
     hand: ["열기", "닫기", "켜기", "끄기"],
-    selfStop: true,
     camera: {
       fixture: "microwave",
       sight: [
@@ -203,7 +186,6 @@ const ENTRIES = {
     label: "도어록", synonyms: ["현관문", "도어락", "도어록", "문", "현관"],
     profile: { model: "lock", matterDeviceType: "DoorLockDevice", capabilities: ["lock"], control: { attrs: ["lock"], active: "locked", inactive: "unlocked" }, sensors: ["door"] },
     twinTypes: [{ types: ["door_main"] }],
-    confirm: { command: "unlock", reason: (l) => `${l} 잠금 해제는 사용자 승인이 필요합니다.` },
     longEvents: ["door_open_long"],
   },
   contact: {
@@ -254,16 +236,12 @@ export function kindEntry(kind: string | null | undefined): KindEntry | undefine
 
 export const kindLabel = (kind: DeviceKind): string => KINDS[kind].label;
 
-/** 위험 가전 종류인가(riskyOn이 있는 종류). */
-export const isRiskyKind = (kind: string | null | undefined): kind is DeviceKind => !!kindEntry(kind)?.riskyOn;
 
-/** 적외선 리모컨을 달 수 있는 종류인가: 위험 켜기 종류·승인 종류(도어록 등)는 뺀다(src/server/ir-setup.ts 등록, src/act/tasks.ts 리모컨 단추 누르기). */
-export const remoteKind = (kind: string | null | undefined): boolean => !!kindEntry(kind) && !isRiskyKind(kind) && !kindEntry(kind)?.confirm;
+/** 적외선 리모컨을 달 수 있는 종류인가: 등록부에 있는 종류(src/server/ir-setup.ts 등록, src/act/tasks.ts 리모컨 단추 누르기). */
+export const remoteKind = (kind: string | null | undefined): boolean => !!kindEntry(kind);
 /** 리모컨을 달 수 있는 종류 전부(등록부 차례). */
 export const REMOTE_KINDS: readonly DeviceKind[] = KIND_ORDER.filter(remoteKind);
 
-/** 다 되면 스스로 멈추는 가전 종류인가(등록부 selfStop). 켠 뒤 그 가전이 꺼짐을 기다리는 wait를 끄는 단계로 인정한다(src/agent/plan-rules.ts selfStopWait). */
-export const isSelfStop = (kind: string | null | undefined): boolean => kindEntry(kind)?.selfStop === true;
 
 /** 카메라 설비 종류 → 그 설비로 맞추는 가전 종류(camera.fixture). 없으면 null. */
 export function cameraKindOf(fixture: FixtureClass): DeviceKind | null {

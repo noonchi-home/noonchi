@@ -57,12 +57,10 @@ it("포트를 고르고 TV 리모컨에 단추를 배우고, 겹치는 신호는
   const first = await view();
   expect(first).toMatchObject({ home: HOME, mode: "test", port: { name: null, state: "none" }, remotes: [], learning: null });
   expect(first.devices.map((d) => d.id)).toContain("tv_1");
-  expect(first.devices.map((d) => d.id)).not.toContain("induction_1");
-  expect(first.devices.map((d) => d.id)).not.toContain("door_main");
+  expect(first.devices.map((d) => d.id)).toEqual(expect.arrayContaining(["induction_1", "door_main"]));
   expect((await get("/api/setup/ir/ports")).json.ports).toEqual([{ name: "COM7", label: "USB-SERIAL CH340", firmware: "ir_bridge" }]);
   await post("/api/setup/ir/port", { home: HOME, port: "COM7" });
   expect((await until(view, (v) => v.port.state === "connected")).port).toEqual({ name: "COM7", state: "connected" });
-  expect(await post("/api/setup/ir/remote", { home: HOME, label: "인덕션 리모컨", device: "induction_1" })).toEqual({ status: 400, json: { ok: false, error: "리모컨을 달 수 없는 가전이에요." } });
   const made = (await post("/api/setup/ir/remote", { home: HOME, label: "거실 TV 리모컨", device: "tv_1" })).json as IrView;
   const remote = made.remotes[0]!.id;
   expect((await post("/api/setup/ir/learn", { home: HOME, remote, label: "전원", role: "toggle" })).json.learning).toMatchObject({ state: "waiting", presses: 0 });

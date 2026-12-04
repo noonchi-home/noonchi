@@ -37,7 +37,6 @@ type Msg = Record<string, any>;
 /** 6×5 네모 방과 그 가운데 시작 위치(tests/helpers/align.ts). 맞추면 AR = 평면 그대로다. */
 const SYNC = { landmarks: [], walls: BOX_WALLS, start: BOX_START };
 const sendAlign = (ws: WebSocket) => { for (const m of alignMessages(BOX_WALLS, BOX_START)) ws.send(JSON.stringify(m)); };
-const BOTH = [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }];
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   while (cleanups.length) await cleanups.pop()!();
@@ -424,23 +423,19 @@ describe("phone server", () => {
 
 describe("폰 판본(hello)과 옛 탭", () => {
   const REFRESH = { type: "command", id: "refresh", step: "refresh", text: "화면을 새로 고쳐 주세요", choices: [], vision: null, target: null, speak: true };
-  const PENDING = [{ token: "tok1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: BOTH }];
   const CMD: PlannedCommand = {
     type: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", text: "컵을 들어 주세요", vision: "컵 · 식탁 위", choices: [{ id: "done", label: "완료" }],
     target: { id: "cup_1", label: "컵", position: [1, 0.9, 3.7] }, speak: true, kind: "pick",
   };
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   async function protoSetup(onNavigationPose?: (p:import("../src/contract/phone.js").NavigationPose)=>void) {
-    const got = { choices: [] as string[][], said: [] as string[], confirmed: [] as string[], cancelled: [] as string[], answered: [] as [string, unknown][], engine: 0 };
+    const got = { choices: [] as string[][], said: [] as string[], answered: [] as [string, unknown][], engine: 0 };
     const phone = createPhoneServer({
       sync: SYNC, onEye: () => {}, onNavigationPose, log: () => {},
       onChoice: (id, step, choice) => got.choices.push([id, step, choice]),
-      onSay: async (text) => { got.said.push(text); return { reply: "에이전트", pending: [] }; },
+      onSay: async (text) => { got.said.push(text); return { reply: "에이전트" }; },
       onAnswer: (text, at) => { got.answered.push([text, at]); return { handled: false }; },
-      onConfirm: async (token) => { got.confirmed.push(token); return { reply: "확정" }; },
-      onCancel: async (token) => { got.cancelled.push(token); return { reply: "취소" }; },
       onEngine: () => { got.engine++; },
-      pending: () => PENDING,
     });
     const { port } = await phone.listen(0, "127.0.0.1");
     cleanups.push(() => phone.close());
@@ -499,12 +494,10 @@ describe("폰 판본(hello)과 옛 탭", () => {
 
   const answers = (ws: WebSocket) => {
     ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: "done" }));
-    ws.send(JSON.stringify({ type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: [] } }));
-    ws.send(JSON.stringify({ type: "confirm", token: "tok1", choice: "approve" }));
-    ws.send(JSON.stringify({ type: "cancel", token: "tok1" }));
+    ws.send(JSON.stringify({ type: "say", text: "완료", at: { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" } }));
   };
 
-  it("판본 없는 폰 탭은 상태(protocol)만 받고 2초 뒤 「화면을 새로 고쳐 주세요」를 받는다. 계획 명령은 받지 않고 그 탭의 answer·say·confirm·cancel은 받지 않는다(관찰 사진은 받는다)", async () => {
+  it("판본 없는 폰 탭은 상태(protocol)만 받고 2초 뒤 「화면을 새로 고쳐 주세요」를 받는다. 계획 명령은 받지 않고 그 탭의 answer·say는 받지 않는다(관찰 사진은 받는다)", async () => {
     const { phone, got, base } = await protoSetup();
     phone.command(CMD);
     const old = await tab(base);
@@ -517,7 +510,7 @@ describe("폰 판본(hello)과 옛 탭", () => {
     old.ws.send(encodeFramePacket({ kind: "engine", width: 4, height: 3 }, JPEG));
     phone.command({ ...CMD, step: "plan:fsm-1:3", text: "싱크대로 이동해 주세요" });
     await wait(300);
-    expect(got).toMatchObject({ choices: [], said: [], confirmed: [], cancelled: [], answered: [], engine: 1 });
+    expect(got).toMatchObject({ choices: [], said: [], answered: [], engine: 1 });
     expect(old.box.slice(1)).toEqual([REFRESH]);
   });
 
@@ -537,12 +530,12 @@ describe("폰 판본(hello)과 옛 탭", () => {
     const old = await tab(base);
     old.ws.send(JSON.stringify({ type: "hello", protocol: 3 }));
     await wait(300);
-    expect(PHONE_PROTOCOL).toBe(5);
+    expect(PHONE_PROTOCOL).toBe(6);
     expect(old.box.slice(1)).toEqual([REFRESH]);
     expect(phone.ready()).toBe(false);
   });
 
-  it("늦은 hello는 연결을 정상으로 되돌린다: 새로 고침 안내를 지우고 처음 보낸 명령 전체(kind·target(AR)·vision)와 승인 대기 목록을 다시 보내며, 그 뒤 답을 받는다", async () => {
+  it("늦은 hello는 연결을 정상으로 되돌린다: 새로 고침 안내를 지우고 처음 보낸 명령 전체(kind·target(AR)·vision)를 다시 보내며, 그 뒤 답을 받는다", async () => {
     const { phone, got, base } = await protoSetup();
     const late = await tab(base);
     const aligned = next(late.ws, (m) => m.type === "status" && m.aligned);
@@ -553,11 +546,10 @@ describe("폰 판본(hello)과 옛 탭", () => {
     expect(late.box.filter((m) => m.type !== "status")).toEqual([REFRESH]);
     const n = late.box.length;
     late.ws.send(JSON.stringify({ type: "hello", protocol: PHONE_PROTOCOL }));
-    for (const end = Date.now() + 2000; late.box.length < n + 3 && Date.now() < end; ) await wait(20);
+    for (const end = Date.now() + 2000; late.box.length < n + 2 && Date.now() < end; ) await wait(20);
     expect(late.box.slice(n)).toEqual([
       { type: "command_clear", id: "refresh" },
       { ...CMD, target: { id: "cup_1", label: "컵", ar: [1, 0.9, 3.7] }, speak: false },
-      { type: "reply", text: "", pending: PENDING },
     ]);
     expect(phone.ready()).toBe(true);
     late.ws.send(JSON.stringify({ type: "answer", id: "plan:fsm-1", step: "plan:fsm-1:2", choice: "done" }));
@@ -569,34 +561,34 @@ describe("폰 판본(hello)과 옛 탭", () => {
     await more;
   });
 
-  it("판본이 맞는 첫 hello마다 지금 명령과 지금 승인 대기 목록을 보낸다(새로 연 폰도 대기 중인 질문을 본다)", async () => {
+  it("판본이 맞는 첫 hello마다 지금 명령을 보낸다(새로 연 폰도 떠 있는 명령을 본다)", async () => {
     const { phone, base } = await protoSetup();
     phone.command(CMD);
     const box: Msg[] = [];
     const ws = await openPhone(`${base.replace(/^http/, "ws")}/phone/events`, { options: { origin: base }, setup: (s) => s.on("message", (d, bin) => { if (!bin) box.push(JSON.parse(String(d)) as Msg); }) });
     cleanups.push(() => ws.close());
-    for (const end = Date.now() + 2000; box.length < 3 && Date.now() < end; ) await wait(20);
-    expect(box).toEqual([expect.objectContaining({ type: "status" }), { ...CMD, target: null, speak: false }, { type: "reply", text: "", pending: PENDING }]);
+    for (const end = Date.now() + 2000; box.length < 2 && Date.now() < end; ) await wait(20);
+    await wait(100);
+    expect(box).toEqual([expect.objectContaining({ type: "status" }), { ...CMD, target: null, speak: false }]);
   });
 
   it("말(say)의 at을 onAnswer에 넘긴다. at 칸이 없거나 모양이 틀리면 at 없이 넘긴다(옛 탭과 같다)", async () => {
     const { got, base } = await protoSetup();
     const ws = await openPhone(`${base.replace(/^http/, "ws")}/phone/events`, { options: { origin: base } });
     cleanups.push(() => ws.close());
-    const at = { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2", pending: ["tok1"] };
+    const at = { kind: "command", id: "plan:fsm-1", step: "plan:fsm-1:2" };
     ws.send(JSON.stringify({ type: "say", text: "완료", at }));
-    ws.send(JSON.stringify({ type: "say", text: "다 했어", at: { kind: "none", pending: [] } }));
-    ws.send(JSON.stringify({ type: "say", text: "승인" }));
-    ws.send(JSON.stringify({ type: "say", text: "그만", at: { kind: "command", id: 3, pending: [] } }));
+    ws.send(JSON.stringify({ type: "say", text: "다 했어", at: { kind: "none" } }));
+    ws.send(JSON.stringify({ type: "say", text: "계속" }));
+    ws.send(JSON.stringify({ type: "say", text: "그만", at: { kind: "command", id: 3 } }));
     for (const end = Date.now() + 2000; got.answered.length < 4 && Date.now() < end; ) await wait(20);
-    expect(got.answered).toEqual([["완료", at], ["다 했어", { kind: "none", pending: [] }], ["승인", undefined], ["그만", undefined]]);
+    expect(got.answered).toEqual([["완료", at], ["다 했어", { kind: "none" }], ["계속", undefined], ["그만", undefined]]);
   });
 });
 
-describe("폰 대화·승인·초점", () => {
+describe("폰 대화·초점", () => {
   async function talkSetup(onCommandSent?: (command: PlannedCommand) => void) {
     const said: string[] = [];
-    const confirmed: [string, string][] = [];
     const picked: string[][] = [];
     const phone = createPhoneServer({
       sync: SYNC, onEye: () => {}, log: () => {},
@@ -604,17 +596,12 @@ describe("폰 대화·승인·초점", () => {
       onChoice: (id, step, choice) => picked.push([id, step, choice]),
       onSay: async (text) => {
         said.push(text);
-        return { reply: "현관문 잠금 해제는 승인이 필요해요.", pending: [{ token: "tok1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: BOTH }] };
-      },
-      onConfirm: async (token, choice) => {
-        confirmed.push([token, choice]);
         return { reply: "현관문을 열었어요." };
       },
-      onCancel: async (token) => ({ reply: `취소했어요(${token}).` }),
     });
     const { port } = await phone.listen(0, "127.0.0.1");
     cleanups.push(() => phone.close());
-    return { phone, said, confirmed, picked, phoneBase: `http://127.0.0.1:${port}` };
+    return { phone, said, picked, phoneBase: `http://127.0.0.1:${port}` };
   }
 
   it("answer(답 단추)는 id·step·choice를 onChoice로 넘기고, 모양이 틀리거나 너무 길면 버린다", async () => {
@@ -630,41 +617,16 @@ describe("폰 대화·승인·초점", () => {
     expect(picked).toEqual([["plan:fsm-1", "plan:fsm-1:2", "done"], ["plan:fsm-1", "plan:fsm-1:3", "done"]]);
   });
 
-  it("say는 에이전트 답과 승인 대기를 reply로 돌려주고, confirm·cancel은 그대로 넘긴다", async () => {
-    const { phoneBase, said, confirmed } = await talkSetup();
+  it("say는 에이전트 답을 reply로 돌려준다. 빈 말은 비었다고 답한다", async () => {
+    const { phoneBase, said } = await talkSetup();
     const ws = await alignedPhone(phoneBase);
     let got = next(ws, (m) => m.type === "reply");
     ws.send(JSON.stringify({ type: "say", text: "  현관문 열어줘 " }));
-    expect(await got).toEqual({ type: "reply", text: "현관문 잠금 해제는 승인이 필요해요.", pending: [{ token: "tok1", deviceLabel: "현관문", reason: "현관문 잠금 해제", choices: BOTH }] });
-    expect(said).toEqual(["현관문 열어줘"]);
-    got = next(ws, (m) => m.type === "reply");
-    ws.send(JSON.stringify({ type: "confirm", token: "tok1" }));
-    // 승인·취소의 답은 승인 대기 칸을 싣지 않는다(남은 승인 대기를 실제 폰이 지우지 않게)
     expect(await got).toEqual({ type: "reply", text: "현관문을 열었어요." });
-    // 답(choice)이 없으면 승인
-    expect(confirmed).toEqual([["tok1", "approve"]]);
-    got = next(ws, (m) => m.type === "reply");
-    ws.send(JSON.stringify({ type: "cancel", token: "tok2" }));
-    expect((await got).text).toBe("취소했어요(tok2).");
+    expect(said).toEqual(["현관문 열어줘"]);
     got = next(ws, (m) => m.type === "reply");
     ws.send(JSON.stringify({ type: "say", text: "   " }));
     expect((await got).text).toMatch(/말이 비어/);
-  });
-
-  it("confirm의 답(승인·거절)을 onConfirm에 그대로 넘기고, 모르는 답(예전 이번만·앞으로도·하지 마 포함)은 넘기지 않는다", async () => {
-    const { phoneBase, confirmed } = await talkSetup();
-    const ws = await alignedPhone(phoneBase);
-    for (const choice of ["reject", "approve"]) {
-      const got = next(ws, (m) => m.type === "reply");
-      ws.send(JSON.stringify({ type: "confirm", token: `tok-${choice}`, choice }));
-      await got;
-    }
-    for (const choice of ["forever", "once", "always", "never"]) {
-      const got = next(ws, (m) => m.type === "reply");
-      ws.send(JSON.stringify({ type: "confirm", token: "tok-x", choice }));
-      expect((await got).text, choice).toBe("승인할 작업을 찾지 못했어요.");
-    }
-    expect(confirmed).toEqual([["tok-reject", "reject"], ["tok-approve", "approve"]]);
   });
 
   /** 붙자마자 받는 메시지 n개. */
@@ -776,7 +738,7 @@ describe("폰 대화·승인·초점", () => {
     const first = await connect(phoneBase, 2);
     const base: PlannedCommand = { type: "command", id: "plan:fsm-1", step: "plan:fsm-1:1", text: "식탁으로 이동해 주세요", vision: null, choices: [{ id: "done", label: "완료" }], target: null, speak: true };
     const cases: PlannedCommand[] = [
-      { ...base, step: "plan:fsm-1:7:hand", text: "냄비와 상판이 뜨거워져요. 인덕션을 켤까요?", choices: [{ id: "approve", label: "승인" }, { id: "reject", label: "거절" }], grade: "question" },
+      { ...base, step: "plan:fsm-1:2:leftover", text: "남은 음료를 버리고 치울까요?", choices: [{ id: "clear", label: "치워 주세요" }, { id: "keep", label: "그대로 둬요" }], grade: "question" },
       base,
     ];
     for (const cmd of cases) {

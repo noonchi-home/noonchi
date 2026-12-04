@@ -4,7 +4,7 @@ import type { PlanView } from "../../../src/contract/plan.ts";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { BubbleLayer } from "./bubbles/BubbleLayer";
-import { checkList, dashboardChecks, type ChecksState } from "./checks/checks";
+import { checkList, type ChecksState } from "./checks/checks";
 import { useChecks } from "./checks/use-checks";
 import { useDevices } from "../lib/use-devices";
 import { useEvents } from "../lib/use-events";
@@ -51,11 +51,11 @@ declare global {
 /** 트윈 위에 얹힌 것: 말풍선이 덮지 않을 자리. */
 const AVOID = "[data-mascot], [data-phone]";
 
-/** 확인 목록만 말풍선으로(승인 대기 줄은 뺀다). 두뇌 줄은 장면의 식탁(dining_table)에 붙는다. 자리는 확인한 것만 센다. 말풍선은 트윈 위에 얹힌 것(AVOID)을 비킨다. */
+/** 확인 목록만 말풍선으로. 두뇌 줄은 장면의 식탁(dining_table)에 붙는다. 자리는 확인한 것만 센다. 말풍선은 트윈 위에 얹힌 것(AVOID)을 비킨다. */
 function Overlay({ devices, checks, focusId }: { devices: ReturnType<typeof useDevices>["devices"]; checks: ChecksState; focusId: string | null }) {
   const v = useViewer();
   const table = useMemo(() => v?.objects().find((o) => o.type === "dining_table") ?? null, [v]);
-  const list = useMemo(() => dashboardChecks(checkList(checks, table ? { id: table.id } : null)), [checks, table]);
+  const list = useMemo(() => checkList(checks, table ? { id: table.id } : null), [checks, table]);
   const objects = useMemo(() => new Map<string, string>(table ? [[table.id, table.name ?? "식탁"]] : []), [table]);
   const points = useAnchors(list.map((c) => c.deviceId ?? c.objectId!));
   return <BubbleLayer checks={list} devices={devices} objects={objects} points={points} focusId={focusId} avoid={AVOID} />;
@@ -149,7 +149,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   const v = home ? BAKE_VIEWS[home] : undefined;
   const [engine, setEngine] = useState<TwinEngine | null>(null);
   // 트윈 말풍선은 에이전트가 다룬 가전만(두뇌 「지켜봄」·「확인」 말풍선은 그리지 않는다, 2026-11-25 사용자 결정 5-1)
-  const list = useMemo(() => dashboardChecks(checks.turn), [checks.turn]);
+  const list = checks.turn;
   // 말풍선·이름표가 비킬 클로이드 자리는 부채꼴을 그리는 자리(방 안·벽에서 떨어진 자리)다. 엔진에는 받은 눈을 그대로 넣는다
   const drawn = useMemo(() => (eye && engine && !eye.estimated ? { ...eye, position: engine.stand(eye.position) } : eye), [eye, engine]);
   const frame = useMemo(() => {
@@ -212,7 +212,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
  * 다른 집은 iframe 뷰어(TwinStage)와 그 위 확인 목록 말풍선.
  * 구운 트윈의 가전 상태·배치는 같은 소켓 메시지로 바꾸고, 엔진이 뜨기 전에 온 메시지는 모아 두었다가 엔진이 뜨면 넣는다.
  * 대시보드 폰 칸은 폰 서버가 켜져 있으면 실시간 영상, 아니면 연결 QR이다. health 전에는 빈 칸이다.
- * 대시보드에는 입력이 없다: 요청·승인은 폰에서 음성으로 온다. 승인 대기는 보이지 않는다. 설정에서 집을 바꾸면 다시 불러온다.
+ * 대시보드에는 입력이 없다: 요청은 폰에서 음성으로 온다. 설정에서 집을 바꾸면 다시 불러온다.
  * ?debug=steps(debug.ts)면 대시보드 자료·확인 목록·대시보드 폰 칸·연결은 가짜 단계 순간 것이고, 트윈과 health는 서버 것이다.
  */
 export function Dashboard() {

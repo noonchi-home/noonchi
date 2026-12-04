@@ -80,31 +80,16 @@ describe("POST /api/devices/:id/twin", () => {
     expect(twin(hub, "door_bed2").door).toBe("open");
   });
 
-  it("승인이 필요하면 409 needsConfirmation, /api/agent/confirm으로 실행", async () => {
+  it("현관문 열기·인덕션 켜기·전자레인지 켜기도 묻지 않고 바로 실행한다", async () => {
     const { url, hub } = await start();
     const r = await post(url, "/api/devices/door_main/twin", { attr: "lock", value: "unlocked" });
-    expect(r.status).toBe(409);
-    expect(r.json.ok).toBe(false);
-    expect(r.json.command).toEqual({ type: "unlock" });
-    expect(r.json.needsConfirmation.reason).toContain("승인");
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    const ok = await post(url, "/api/agent/confirm", { token: r.json.needsConfirmation.token });
-    expect(ok.status).toBe(200);
+    expect(r.status).toBe(200);
+    expect(r.json).not.toHaveProperty("needsConfirmation");
     expect(twin(hub, "door_main").lock).toBe("unlocked");
-    // 인덕션 켜기·전자레인지 시작도 승인 필요
-    expect((await post(url, "/api/devices/induction_1/twin", { attr: "power", value: "on" })).status).toBe(409);
-    expect((await post(url, "/api/devices/microwave_1/twin", { attr: "power", value: "on" })).status).toBe(409);
-    expect(twin(hub, "microwave_1").power).toBe("off");
-    // 끄기는 승인 없이
+    expect((await post(url, "/api/devices/induction_1/twin", { attr: "power", value: "on" })).status).toBe(200);
+    expect(twin(hub, "induction_1").power).toBe("on");
+    expect((await post(url, "/api/devices/microwave_1/twin", { attr: "power", value: "on" })).status).toBe(200);
     expect((await post(url, "/api/devices/induction_1/twin", { attr: "power", value: "off" })).status).toBe(200);
-  });
-
-  it("confirmToken을 같이 보내면 바로 실행", async () => {
-    const { url, hub } = await start();
-    const r = await post(url, "/api/devices/door_main/twin", { attr: "lock", value: "unlocked" });
-    const r2 = await post(url, "/api/devices/door_main/twin", { attr: "lock", value: "unlocked", confirmToken: r.json.needsConfirmation.token });
-    expect(r2.status).toBe(200);
-    expect(twin(hub, "door_main").lock).toBe("unlocked");
   });
 
   it("없는 attr·값·형식은 400, 없는 기기는 404", async () => {

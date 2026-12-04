@@ -86,7 +86,6 @@ export interface CommandResult {
   ok: boolean;
   state?: DeviceState;
   error?: string;
-  needsConfirmation?: { token: string; reason: string };
   /** 실제 가전(ThinQ·TV 중계)으로 보낸 명령의 결과. done: 다시 읽어 같음, unverified: 받았지만 확인 안 됨(ok: true), failed: 거부, not_sent: 보내지 않음. */
   outcome?: "done" | "unverified" | "failed" | "not_sent";
   /** 실제 가전 실행 기록(실행 id·경로·출처 쪽 기기 id). */

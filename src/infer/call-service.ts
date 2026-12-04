@@ -1,7 +1,7 @@
-// 외부 연락 통로(전화 에이전트): 사용자가 승인한 연락 하나를 CALL_SERVICE_URL에 JSON 하나로 POST한다(요청 모양 docs/reference.md 「외부 연락」).
-// 주소가 없으면 통로를 만들지 않는다(callServiceFrom이 null): 에이전트는 승인돼도 부르지 않고 「연결 없음」으로 남긴다. http(s) 주소가 아니면 시작하지 않는다.
+// 외부 연락 통로(전화 에이전트): 에이전트가 부른 연락 하나를 CALL_SERVICE_URL에 JSON 하나로 POST한다(요청 모양 docs/reference.md 「외부 연락」).
+// 주소가 없으면 통로를 만들지 않는다(callServiceFrom이 null): 에이전트는 부르지 않고 「연결 없음」으로 남긴다. http(s) 주소가 아니면 시작하지 않는다.
 // 2xx면 보냄, 2xx가 아닌 답과 보내기 전에 닿지 못한 것(연결 거부·주소 못 찾음·TLS 실패)은 실패다.
-// 보낸 뒤 답이 없거나(제한 시간 10초) 연결이 끊기면 접수했는지 모르므로 확인 불가(unknown)다: 에이전트가 다시 승인된 같은 요청을 같은 id로 보낸다.
+// 보낸 뒤 답이 없거나(제한 시간 10초) 연결이 끊기면 접수했는지 모르므로 확인 불가(unknown)다: 에이전트가 다시 부른 같은 요청을 같은 id로 보낸다.
 // 연결 단계 EFAULT만 다시 보낸다(fetchRetry). 같은 요청을 스스로 다시 보내지 않는다.
 import type { ServiceCall, ServiceContact, ServiceKind } from "../contract/service.js";
 import { fetchRetry } from "../shared/net.js";
@@ -23,8 +23,8 @@ export interface CallServiceBody {
   device: { id: string; label: string; kind: string } | null;
   problem: string | null;
   error_code: string | null;
-  /** 사용자가 승인한 때(ISO). */
-  approved_at: string;
+  /** 에이전트가 연락을 부른 때(ISO). */
+  requested_at: string;
 }
 
 /** 보낸 결과. unknown: 보낸 뒤 답이 없거나 끊겨 접수했는지 모른다. */
@@ -44,17 +44,17 @@ function notSent(e: unknown): boolean {
   });
 }
 
-export function callServiceBody(call: ServiceCall, meta: { id: string; approvedAt: string }, home: CallServiceHome | null): CallServiceBody {
+export function callServiceBody(call: ServiceCall, meta: { id: string; requestedAt: string }, home: CallServiceHome | null): CallServiceBody {
   return {
     version: 1, id: meta.id, kind: call.kind, to: call.to, home, device: call.device, problem: call.problem, error_code: call.errorCode,
-    approved_at: meta.approvedAt,
+    requested_at: meta.requestedAt,
   };
 }
 
 export class CallServiceClient {
   constructor(readonly url: string, private readonly opts: { home?: CallServiceHome | null; fetchImpl?: typeof fetch; timeoutMs?: number } = {}) {}
 
-  async send(call: ServiceCall, meta: { id: string; approvedAt: string }): Promise<CallServiceSent> {
+  async send(call: ServiceCall, meta: { id: string; requestedAt: string }): Promise<CallServiceSent> {
     try {
       const res = await fetchRetry(this.url, {
         method: "POST", headers: { "content-type": "application/json" },

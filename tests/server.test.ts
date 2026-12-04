@@ -211,15 +211,11 @@ describe("REST 명령 + WS 이벤트", () => {
     expect(messages.at(-1)).toEqual({ type: "say", text: null });
   });
 
-  it("승인이 필요한 명령은 409 needsConfirmation, 토큰을 주면 실행", async () => {
+  it("현관문 열기 명령도 묻지 않고 바로 실행한다", async () => {
     const { url, hub } = await start();
-    const r1 = await api(url, "/api/devices/door_main/command", { body: { command: { type: "unlock" } } });
-    expect(r1.status).toBe(409);
-    expect(r1.json.needsConfirmation.token).toBeTruthy();
-    expect(r1.json.needsConfirmation.reason).toContain("승인");
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    const r2 = await api(url, "/api/devices/door_main/command", { body: { command: { type: "unlock" }, confirmToken: r1.json.needsConfirmation.token } });
-    expect(r2.status).toBe(200);
+    const r = await api(url, "/api/devices/door_main/command", { body: { command: { type: "unlock" } } });
+    expect(r.status).toBe(200);
+    expect(r.json).not.toHaveProperty("needsConfirmation");
     expect(twin(hub, "door_main").lock).toBe("unlocked");
   });
 
@@ -260,46 +256,31 @@ describe("에이전트 REST", () => {
     expect(r.json.sessionId).toBe("t1");
     expect(r.json.reply).toBe("거실 TV를 켰어요.");
     expect(r.json.actions.some((a: Msg) => a.tool === "turn_on")).toBe(true);
-    expect(r.json.pendingConfirmations).toEqual([]);
+    expect(r.json).not.toHaveProperty("pendingConfirmations");
     expect(twin(hub, "tv_living").power).toBe("on");
     await waitFor((m) => m.type === "agent" && m.event === "reply" && m.sessionId === "t1");
     await waitFor((m) => m.type === "agent" && m.event === "action");
   });
 
-  it("현관문 열어줘 → 승인 대기 → POST /api/agent/confirm → 열림", async () => {
+  it("현관문 열어줘 → 묻지 않고 바로 열림. 승인 경로(/api/agent/pending·confirm·cancel)는 없다", async () => {
     const { url, hub } = await start();
     const r = await api(url, "/api/agent/chat", { body: { message: "현관문 열어줘", sessionId: "t2" } });
-    expect(r.json.pendingConfirmations).toHaveLength(1);
-    expect(twin(hub, "door_main").lock).toBe("locked");
-    const pend = await api(url, "/api/agent/pending?sessionId=t2");
-    expect(pend.json).toHaveLength(1);
-    const c = await api(url, "/api/agent/confirm", { body: { token: r.json.pendingConfirmations[0].token } });
-    expect(c.status).toBe(200);
-    expect(c.json.ok).toBe(true);
+    expect(r.status).toBe(200);
     expect(twin(hub, "door_main").lock).toBe("unlocked");
-    const again = await api(url, "/api/agent/confirm", { body: { token: r.json.pendingConfirmations[0].token } });
-    expect(again.status).toBe(400);
-    expect(again.json.error).toContain("만료");
+    for (const path of ["/api/agent/confirm", "/api/agent/cancel"]) expect((await api(url, path, { body: { token: "x" } })).status).toBe(404);
+    expect((await api(url, "/api/agent/pending?sessionId=t2")).status).toBe(404);
   });
 
-  it("승인 취소, 빈 메시지는 400", async () => {
-    const { url, policy } = await start();
-    const r = await api(url, "/api/agent/chat", { body: { message: "현관문 열어줘", sessionId: "t3" } });
-    const c = await api(url, "/api/agent/cancel", { body: { token: r.json.pendingConfirmations[0].token } });
-    expect(c.json.ok).toBe(true);
-    expect(policy.pending()).toEqual([]);
+  it("빈 메시지는 400", async () => {
+    const { url } = await start();
     const empty = await api(url, "/api/agent/chat", { body: { message: "  " } });
     expect(empty.status).toBe(400);
   });
 
-  it("에이전트 없이 띄우면 chat은 503, confirm은 정책으로 처리", async () => {
-    const { url, hub } = await start({ agent: false });
+  it("에이전트 없이 띄우면 chat은 503", async () => {
+    const { url } = await start({ agent: false });
     const chat = await api(url, "/api/agent/chat", { body: { message: "안녕" } });
     expect(chat.status).toBe(503);
-    const r1 = await api(url, "/api/devices/door_main/command", { body: { command: { type: "unlock" } } });
-    const c = await api(url, "/api/agent/confirm", { body: { token: r1.json.needsConfirmation.token } });
-    expect(c.json.ok).toBe(true);
-    expect(twin(hub, "door_main").lock).toBe("unlocked");
   });
 });
 

@@ -192,7 +192,7 @@ const phoneCommand = z.strictObject({ revision: rev.optional(), cmd: z.discrimin
     guide: walkGuide.nullable().optional(), kind: z.enum(["go", "pick", "place", "do"]).optional(), near_m: z.number().positive().optional(),
     view: z.literal("above").optional(), grade: z.literal("question").optional() }),
 ]) });
-const claimKind = z.enum(["approval", "dialog", "plan", "peek"]);
+const claimKind = z.enum(["dialog", "plan", "peek"]);
 const phoneClaim = z.strictObject({ claim_id: id, kind: claimKind.nullable(), since_ms: at });
 const phoneOwner = z.strictObject({ owner: z.strictObject({ claim_id: id, kind: claimKind }).nullable() });
 const phoneProgress = z.discriminatedUnion("kind", [
@@ -244,7 +244,7 @@ const agentStep = z.strictObject({
   prompt: z.strictObject({ text: id, ends: z.array(id), choices: z.array(z.strictObject({
     id, label: id, words: z.array(z.string()), reply: z.string(), whole: z.boolean().optional(),
   })) }).nullable(), text: maybeText, device: z.strictObject({ tool: id, deviceId: id, args: z.record(id, z.unknown()) }).nullable(),
-  hand: z.strictObject({ deviceId: id, to: z.enum(["on","off","open","close"]) }).nullable(), caution: maybeText,
+  hand: z.strictObject({ deviceId: id, to: z.enum(["on","off","open","close"]) }).nullable(),
   until: ConditionSchema.nullable(), timeoutMs: at, onTimeout: z.enum(["ask","fail"]), look: z.literal("top").optional(),
 });
 const planResult = z.discriminatedUnion("ok", [

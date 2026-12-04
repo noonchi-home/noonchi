@@ -22,10 +22,8 @@ export interface AgentStep {
   /** say: 알릴 글. */
   text: string | null;
   device: { tool: string; deviceId: string; args: Record<string, unknown> } | null;
-  /** do: 사람이 손으로 켜거나 끄는 가전(없으면 null). 위험 목록 가전을 켜는 단계는 실행 추적이 명령 전에 묻는다(riskyHand). */
+  /** do: 사람이 손으로 켜거나 끄는 가전(없으면 null). */
   hand: { deviceId: string; to: "on" | "off" | "open" | "close" } | null;
-  /** do: 위험한 단계 앞에 폰이 읽을 안전 한 줄(없으면 null). */
-  caution: string | null;
   /** 끝나는 조건(World State 낱말 조건). 사람 단계는 없으면 「완료」로만 넘긴다. */
   until: Condition | null;
   timeoutMs: number;

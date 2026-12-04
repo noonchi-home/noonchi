@@ -8,7 +8,7 @@ import { lanBindingError } from "./loopback.js";
 export function preflight(env: Record<string, string | undefined>): void {
   const lanBinding = lanBindingError(env);
   if (lanBinding) throw new Error(lanBinding);
-  // 가전 종류 등록부가 틀린 조합이면(승인·ThinQ 어댑터·손 조작) 까닭과 함께 시작을 막는다
+  // 가전 종류 등록부가 틀린 조합이면(ThinQ 어댑터·손 조작) 까닭과 함께 시작을 막는다
   const kindProblems = checkKinds(KINDS);
   if (kindProblems.length) throw new Error(`가전 종류 등록부가 틀렸어요(src/devices/kinds.ts): ${kindProblems.join(" / ")}`);
 }
