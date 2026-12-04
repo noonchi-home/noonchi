@@ -66,7 +66,7 @@ const msListOf = (raw: string | undefined, fallback: number[]) => {
 export interface StartServerOptions {
   /** Optional scheduler shared by household nodes and the in-memory replay bus. */
   clock?: Clock;
-  /** 적외선 보드 직렬 열기(기본 hardware/ir-bridge/serial.ps1). 시험은 가짜 보드(fakeBoard)를 넣는다. */
+  /** 적외선 보드 직렬 열기(기본 src/devices/hub/ir-serial.ps1). 시험은 가짜 보드(fakeBoard)를 넣는다. */
   irPort?: IrPort;
   /** USB 직렬 포트 목록(기본 Windows PowerShell로 읽음). 시험은 고정 목록을 넣는다. */
   irPorts?: () => Promise<SerialPortInfo[]>;
