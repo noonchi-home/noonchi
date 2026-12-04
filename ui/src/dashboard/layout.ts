@@ -69,8 +69,6 @@ export const LIFT = 8;
 export const MASCOT_SHARE = 0.3;
 /** 단추 위 끝에서 머리 꼭대기까지(px): 그림이 올라와도 머리가 잘리지 않게. */
 const HEAD_ROOM = LIFT + 2;
-/** 부품 원래 글(text-sm 14px)의 줄 높이(px). 화면 너비로 커지지 않는다. */
-export const TEXT_LINE = 20;
 /** 메시지 상자 높이(px, 마스코트 목 높이): Item 위아래 여백(py-3) 24 + 테두리 2 + 문장 세 줄(16px 글 줄 24씩)과 사이 둘(4씩) 80 + 둘레 여유 22 = 128.
  *  세 줄은 상자 가운데 높이에 선다. 화면 크기·글 길이와 상관없다. */
 export const TALK_H = 128;

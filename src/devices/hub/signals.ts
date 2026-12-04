@@ -24,7 +24,6 @@ import type { RemoteBrief, RemoteRuntime } from "./ir-remotes.js";
 
 /** virtual: 트윈 시뮬레이터, none: 신호 없음, thinq: 실제 가전(ThinQ 기기 id), relay: TV 중계로 잇는 실제 TV(중계 쪽 기기 이름). */
 export type SignalSource = { kind: "virtual" } | { kind: "none" } | { kind: "thinq"; deviceId: string } | { kind: "relay"; deviceId: string };
-export type SignalKind = SignalSource["kind"];
 
 /** SignalHub가 쓰는 ThinQ 연결 부분. */
 export type ThinqLinkLike = Pick<ThinqLink, "readback" | "command" | "onUpdate">;
