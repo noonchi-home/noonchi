@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { startFakeOpenAI, type FakeServer } from "../scripts/fake-openai.js";
 import { estimateCostUsd } from "../src/infer/cost.js";
 import { OpenAICompatClient } from "../src/infer/openai-compat.js";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { VlmClient } from "../src/infer/vlm.js";
 
 let f: FakeServer | undefined;
@@ -108,5 +111,29 @@ describe("호출 비용 어림", () => {
     expect(estimateCostUsd("gpt-5.4-nano", { prompt: 1_000_000, completion: 0, cached: 0 })).toBeCloseTo(0.2);
     expect(estimateCostUsd("gpt-5.4-nano-2026-03-17", { prompt: 1_000_000, completion: 1_000_000, cached: 1_000_000 })).toBeCloseTo(0.02 + 1.25);
     expect(estimateCostUsd("vlm", { prompt: 1_000_000, completion: 1_000_000, cached: 0 })).toBe(0);
+  });
+});
+
+describe("속도 기록(VLM_RAW_LOG)", () => {
+  it("경로가 있으면 호출마다 시간·성공·답 글을 한 줄씩 더하고, 비우면 쓰지 않는다", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vlm-raw-"));
+    const file = join(dir, "raw.jsonl");
+    const before = process.env.VLM_RAW_LOG;
+    try {
+      f = await startFakeOpenAI({ reply: () => '{"a":1}' });
+      process.env.VLM_RAW_LOG = file;
+      await new VlmClient(ep(`${f.url}/v1`)).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: JSON.parse });
+      const rows = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ kind: "call", attempt: 1, ok: true, images: 1, text: '{"a":1}' });
+      expect(typeof rows[0].ms).toBe("number");
+      process.env.VLM_RAW_LOG = "";
+      await new VlmClient(ep(`${f.url}/v1`)).json({ prompt: "p", images: [JPEG], schema: { name: "s", schema: {} }, parse: JSON.parse });
+      expect(readFileSync(file, "utf8").trim().split("\n")).toHaveLength(1);
+    } finally {
+      if (before === undefined) delete process.env.VLM_RAW_LOG;
+      else process.env.VLM_RAW_LOG = before;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

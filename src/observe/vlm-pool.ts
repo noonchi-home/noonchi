@@ -6,6 +6,7 @@
 import type { VlmMissing } from "../contract/world.js";
 import type { EngineFrame, SceneObservation } from "../contract/observe.js";
 import type { SceneDetection } from "./scene.js";
+import { rawLog } from "../infer/vlm.js";
 
 export type { VlmMissing } from "../contract/world.js";
 /** 풀이 내는 분석 없음(늦게 온 프레임 stale은 풀에 오기 전에 관찰 흐름이 남긴다). */
@@ -30,6 +31,7 @@ export class VlmPool {
 
   private miss(frame: EngineFrame, why: PoolMissing, costUsd = 0): VlmResult {
     if (!this.stopped) this.missing[why]++;
+    if (!this.stopped) rawLog({ kind: "photo", capturedAtMs: frame.capturedAtMs, result: why });
     return { frameId: frame.id, capturedAtMs: frame.capturedAtMs, scene: null, missing: why, costUsd };
   }
 
@@ -104,6 +106,7 @@ export class VlmPool {
         if (settled) return release(); // 부른 쪽이 끊은 요청: 답은 이미 넘겼다
         if (ac.signal.aborted) return settle(this.miss(frame, "timeout", r.costUsd));
         if (!r.scene) return settle(this.miss(frame, r.error?.includes("형식") ? "format" : "error", r.costUsd));
+        rawLog({ kind: "photo", capturedAtMs: frame.capturedAtMs, result: "ok", observations: r.scene.observations.length, objects: r.scene.objects?.length ?? 0 });
         settle({ frameId: frame.id, capturedAtMs: frame.capturedAtMs, scene: r.scene, costUsd: r.costUsd });
       },
       () => (settled ? release() : settle(this.miss(frame, !this.stopped && ac.signal.aborted ? "timeout" : "error"))),

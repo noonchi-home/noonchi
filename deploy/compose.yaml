@@ -82,6 +82,7 @@ services:
       VLM_API_KEY:
       VLM_EXTRA_BODY:
       VLM_TIMEOUT_MS:
+      VLM_RAW_LOG:
       VLM_FACTS_ONLY:
       VLLM_API_KEY:
       PAM_LLM_BASE_URL:
