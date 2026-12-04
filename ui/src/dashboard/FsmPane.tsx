@@ -1,4 +1,4 @@
-// 「FSM 바뀜」 칸: 밤 반성 동안 Agent Trace 자리에 사람 상태 FSM 그림을 그린다. 그리기는 RelationGraph.tsx와 같다(선 LineDrawSvg, 이름·칩 Status).
+// 「FSM 바뀜」 칸: 밤 반성 동안 Agent Trace 자리에 사람 상태 FSM 그림을 그린다. 선은 LineDrawSvg, 이름·칩은 Status로 그린다.
 // 실선은 지금 FSM 화살표, 점선은 후보(채택되지 않으면 회색). 어느 상태로든(*) 화살표는 「자리에 없음」 원으로 간다.
 // 자리는 fsm-graph.ts, 단계마다 무엇을 그릴지는 reflection.ts가 정한다.
 import { useLayoutEffect, useRef, useState } from "react";
