@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { repoPath } from "../../shared/paths.js";
 import type { IrPort } from "./ir.js";
 
-/** hardware/ir-bridge/serial.ps1이 다른 프로그램이 쥔 포트(UnauthorizedAccessException)에서 내는 끝 코드. 오류 글은 Windows 표시 언어를 따라 보지 않는다. */
+/** ir-serial.ps1이 다른 프로그램이 쥔 포트(UnauthorizedAccessException)에서 내는 끝 코드. 오류 글은 Windows 표시 언어를 따라 보지 않는다. */
 export const BUSY_EXIT = 3;
 
 /** 줄 단위 직렬 중계 프로세스 하나를 포트 하나로 쓴다. 끝 코드가 BUSY_EXIT면 lost("busy"). */
@@ -37,7 +37,7 @@ export function serialProcess(command: string, args: (port: string) => string[])
 }
 
 const powershellSerial = serialProcess("powershell.exe", port => ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-  "-File", repoPath("hardware/ir-bridge/serial.ps1"), port]);
+  "-File", repoPath("src/devices/hub/ir-serial.ps1"), port]);
 
 /** Windows PowerShell ships the .NET SerialPort driver on the home laptop. */
 export const openIrPort: IrPort = (port, received, lost) => {
