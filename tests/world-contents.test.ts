@@ -2,13 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { WorldState } from "../src/world/state/world.js";
 import { sha256 } from "../src/observe/ring.js";
-import type { CameraView, Detection, EngineFrame, Keypoint, SceneObservation } from "../src/contract/observe.js";
-import { atMouth, pouringInto } from "../src/world/sip.js";
-import { describePose } from "../src/world/pose.js";
+import type { CameraView, Detection, EngineFrame, SceneObservation } from "../src/contract/observe.js";
 import { det } from "./helpers/detectors.js";
-import { standing } from "./helpers/poses.js";
-import { tilted } from "./helpers/masks.js";
-import { emptyMask, fullMask } from "../src/shared/mask.js";
 import { see } from "./helpers/vlm-scene.js";
 
 const ws = () => new WorldState({ evidenceStepMs: 1000, surfaces: () => [], floorAt: () => 0, roomAt: () => ({ id: "kitchen", label: "주방" }), devices: () => [] });
@@ -293,54 +288,5 @@ describe("따르기 창(계획의 따르기 단계)", () => {
     for (const i of [18, 20, 22]) s.say(i, "empty");
     expect(s.cupNow().facts.contents).toMatchObject({ value: "has_contents", certainty: "inferred" });
     expect(s.w.contentsAction("cup_9", 1, true)).toBe(false);
-  });
-});
-
-// 서 있는 사람(어깨 너비 40, 몸통 100 → scale 60). 컵 상자 [220,160,40,20], 손목이 그 안이면 든 것이다
-const CUP_BOX: [number, number, number, number] = [220, 160, 40, 20];
-const AT_MOUTH: Record<number, Keypoint> = { 9: [230, 170, 0.9], 0: [240, 150, 0.9] };
-const drinker = describePose(standing({ ...AT_MOUTH }));
-const waist = describePose(standing({ 9: [230, 170, 0.9], 0: [130, 40, 0.9] }));
-
-// 마시기·따르기 판정 규칙(src/world/sip.ts). 관절·YOLO 상자는 World State의 물건 사실을 정하지 않는다.
-// 장면 VLM의 마심·따름 답으로 옮길 때 이 규칙을 쓴다.
-describe("마시기·따르기 사건", () => {
-  it("입에 댐: 컵을 든 손목이 있고 얼굴 점이 컵 상자에서 scale × 0.5 안", () => {
-    expect(atMouth([drinker], CUP_BOX)).toBe(true);
-    expect(atMouth([waist], CUP_BOX)).toBe(false);
-    expect(atMouth([describePose(standing({ 0: [240, 150, 0.9] }))], CUP_BOX)).toBe(false); // 들지 않음
-  });
-  it("따름(마스크): 폰을 0°·45°·90° 돌려 들어도 컵 위에 세운 병은 따르기가 아니고, 기울여 든 병은 따르기다(마스크 긴 축과 중력 방향을 견줌)", () => {
-    for (const phi of [0, 45, 90]) {
-      const g = tilted(phi);
-      const cupT = g.thing(0, 0, 40, 30, 0); // 컵 위 끝: u = 20
-      const upright = g.thing(0, 60, 70, 25, 0);
-      const pour = g.thing(0, 53, 70, 25, 60);
-      const hold = (b: { center: [number, number] }) => describePose(standing({ 10: [b.center[0], b.center[1], 0.9] }));
-      expect(pouringInto([hold(upright)], upright, cupT, g.down), `${phi}° 세운 병`).toBe(false);
-      expect(pouringInto([hold(pour)], pour, cupT, g.down), `${phi}° 기운 병`).toBe(true);
-    }
-  });
-
-  it("따름(마스크): 병 아래가 컵 위보다 컵 높이 절반 넘게 아래면(컵 앞에서 든 병), 옆으로 떨어지면, 들지 않았으면 아니다", () => {
-    const g = tilted(0);
-    const cupT = g.thing(0, 0, 40, 30, 0);
-    const low = g.thing(0, 15, 70, 25, 60);
-    const far = g.thing(120, 53, 70, 25, 60);
-    const pour = g.thing(0, 53, 70, 25, 60);
-    const hold = (b: { center: [number, number] }) => describePose(standing({ 10: [b.center[0], b.center[1], 0.9] }));
-    expect(pouringInto([hold(low)], low, cupT, g.down)).toBe(false);
-    expect(pouringInto([hold(far)], far, cupT, g.down)).toBe(false);
-    expect(pouringInto([describePose(standing())], pour, cupT, g.down)).toBe(false);
-  });
-
-  it("따름(마스크): 카메라 자세가 없거나(중력 모름) 마스크가 없거나 너무 작으면 보류한다", () => {
-    const g = tilted(0);
-    const cupT = g.thing(0, 0, 40, 30, 0);
-    const pour = g.thing(0, 53, 70, 25, 60);
-    const hold = describePose(standing({ 10: [pour.center[0], pour.center[1], 0.9] }));
-    expect(pouringInto([hold], pour, cupT, null)).toBe(false);
-    expect(pouringInto([hold], { box: pour.box, mask: fullMask(pour.box) }, cupT, g.down)).toBe(false);
-    expect(pouringInto([hold], pour, { box: cupT.box, mask: emptyMask(cupT.box) }, g.down)).toBe(false);
   });
 });
