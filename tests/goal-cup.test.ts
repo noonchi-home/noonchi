@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import { CupObservation, CUP_WINDOW_MS } from "../src/goal/cup.js";
 import type { CupEvent } from "../src/contract/cup.js";
-import { cupChecks, type CupDay } from "../src/brain/history/cup-rules.js";
 import type { MealEvidence } from "../src/goal/triggers.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 

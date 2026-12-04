@@ -11,9 +11,6 @@ export function recentChecks(checks: Check[], groups = 2): Check[] {
   return checks.filter((c) => ats.includes(c.at)).sort((a, b) => b.at - a.at || a.order - b.order);
 }
 
-/** 확인 목록 전체를 최신 것부터. */
-export const newestFirst = (checks: Check[]) => [...checks].sort((a, b) => b.at - a.at || a.order - b.order);
-
 /** 겹치는 말풍선 빼기: 앞(최신)부터 두고, 이미 둔 것과 꼬리 끝이 가로 dx·세로 dy 안이면 뺀다. 자리가 없는 것도 뺀다. */
 export function spread(checks: Check[], points: Map<string, ScreenPoint>, dx = 112, dy = 46): Check[] {
   const kept: { c: Check; p: ScreenPoint }[] = [];

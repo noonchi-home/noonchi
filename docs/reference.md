@@ -31,13 +31,13 @@ The Agent Trace lists activities oldest first, so the newest activity is at the 
 | `BRAIN_YOLO_PATH`, `BRAIN_POSE_PATH` | Segmentation and pose ONNX files under `models/` | Local perception models. `BRAIN_POSE_EVERY` controls pose sampling. |
 | `HISTORY_TZ_MINUTES`, `REFLECT_AT` | `540`, `23:30` | Local day boundary and scheduled reflection time. |
 | `KEEP_HEARD_TEXT` | Off | Controls retention of speech text. |
-| `VOICE_REQUESTS` | Off | `1` sends phone speech that is not an answer to the shown command, question or approval to the decision input and the dialog agent. Off drops that speech with an empty reply. |
+| `VOICE_REQUESTS` | Off | `1` sends phone speech that is not an answer to the shown command or question to the decision input and the dialog agent. Off drops that speech with an empty reply. |
 | `PHONE_VIDEO_DIR` | Repository `runtime/videos` | Source directory for phone video mode. Compose sets it to `/data/videos`. |
 | `HUB`, `MATTER_TRANSPORT` | `matter`, `network` | Device hub and Matter transport. Compose uses local transport. |
 | `THINQ_TOKEN` | Unset | Credentials for live appliances. Additional ThinQ settings control region, polling and readback. |
 | `TV_RELAY_URL`, `TV_RELAY_TOKEN`, `TV_RELAY_DEVICE` | Unset | In live mode, the TV with ID `TV_RELAY_DEVICE` is controlled and read through the TV relay. The URL must use `https`, or `http` with a loopback or Tailscale IP (`100.64.0.0/10`). A partial setting, another `http` address, or a learned TV power key in `remotes.json` for the same TV stops startup. `TV_RELAY_TARGET`, `TV_RELAY_POLL_MS` (2000), `TV_RELAY_TIMEOUT_MS` (3000) and `TV_RELAY_COMMAND_TIMEOUT_MS` (60000) are optional. [TV relay](../hardware/ir-bridge/README.md#tv-relay) |
 | `IR_FAKE` | Unset | `1` adds a simulated IR board (`FAKE`) to the IR port list, so the app registration flow works without the kit. [IR board](../hardware/ir-bridge/README.md) |
-| `CALL_SERVICE_URL` | Unset | Optional external service for approved contact requests. |
+| `CALL_SERVICE_URL` | Unset | Optional external service for contact requests. |
 
 Set `INFERENCE_MODE` to `openai` for hosted inference or `vllm` for local model endpoints. Use `VLM_BASE_URL` and `PAM_LLM_BASE_URL` to override them independently. The voice and planning agent uses the configured OpenAI or Anthropic provider. See the [deployment settings](deploy.md) and the [example configuration](../.env.example) for provider, GPU, Matter and retention settings.
 
@@ -54,7 +54,7 @@ Routes are implemented under [src/server/routes](../src/server/routes) and [src/
 | `POST /api/mobile/client-error` | The Android app reports a screen it could not draw. The hub writes an `[앱 오류]` line with the stack to its log. Accepts only `message`, `stack`, `component_stack`, `app_version` and `at_ms`, up to 16KB and 10 reports a minute. |
 | `GET /api/rooms`, `GET /api/devices`, `GET /api/devices/:id` | Inspect room and device IDs, capabilities and current state. Filter the list by `room` or `kind`. |
 | `POST /api/devices/:id/command`, `POST /api/devices/:id/twin`, `POST /api/sensors/:id` | Request a device action, submit a twin attribute or update a sensor. Controllable attributes go through command policy. |
-| `POST /api/agent/chat`, `GET /api/agent/pending`, `POST /api/agent/confirm`, `POST /api/agent/cancel` | Start or continue a conversation and resolve its pending approvals. |
+| `POST /api/agent/chat` | Start or continue a conversation. |
 | `GET /api/matter`, `POST /api/matter/commissioning-window` | Inspect the bridge and open a commissioning window. |
 | `GET /api/brain`, `GET /api/world`, `GET /api/decisions` | Read perception and inference status, the current World State and recent decisions. |
 | `GET /api/history`, `GET /api/history/day/:day`, `GET /api/memory/day/:day` | Read events, one day's records or its active memory. Use `YYYY-MM-DD` for dates. |
@@ -64,7 +64,7 @@ Routes are implemented under [src/server/routes](../src/server/routes) and [src/
 | `GET /api/tv-check?day=YYYY-MM-DD` | TV power rows of that system day and who changed the power: the resident's remote, the empty-seat TV rule (`tv:` command ID), an FSM decision plan (`plan:`) or unknown. |
 | `GET /api/phone/start-pose`, `POST /api/phone/start-pose` | Read or set the phone's starting pose. Other controls are `POST /api/phone/start-pose/preview`, `POST /api/phone/start-pose/clear` and `GET /api/phone/sync`. |
 | `GET /api/plan`, `POST /api/plan`, `POST /api/plan/:id/steps/:stepId` | Read, publish and advance a plan. See the [plan contract](plan-contract.md) for write authorization and revisions. |
-| `/events` (WebSocket) | Sends an initial home snapshot and then changes to devices, plans, observations, approvals, goals, robot activity, and dashboard messages. `hello.trace_epoch` scopes the public `trace` snapshot and subsequent revisions. See [event types](../src/contract/events.ts). |
+| `/events` (WebSocket) | Sends an initial home snapshot and then changes to devices, plans, observations, goals, robot activity, and dashboard messages. `hello.trace_epoch` scopes the public `trace` snapshot and subsequent revisions. See [event types](../src/contract/events.ts). |
 
 Before filming, `npx tsx scripts/demo-check.ts cup --to D [--from D]` and `npx tsx scripts/demo-check.ts tv --day D` print these two reads line by line. Dates are system days; `--api` sets the server (default `http://127.0.0.1:8200`).
 
@@ -92,9 +92,9 @@ For prerecorded input, open `/phone/?clip=<file>`. The phone server serves suppo
 
 The video checker reads page telemetry, including `window.__noonchiVideo = { t0, ended, hold, commands: [{ video_ms, id, step, text }], clips: [{ video_ms, clip, duration_ms }], sync: [[server_ms, video_ms]], at }`. Capture timestamps synchronize the video timeline with server events. Use `npx tsx scripts/video-check.ts --help` for the supported options.
 
-## Appliances and approvals
+## Appliances
 
-During setup, pair live devices with supported ThinQ adapters. The [device registry](../src/devices/kinds.ts) defines names, profiles, camera evidence, and confirmation rules. Twin commands and voice requests both pass through policy checks. An approval applies to the displayed request. A plan that turns on a risky appliance continues tracking it until valid off evidence arrives. The current plan response lists open switch-off reminders.
+During setup, pair live devices with supported ThinQ adapters. The [device registry](../src/devices/kinds.ts) defines names, profiles, and camera evidence. Twin commands and voice requests both pass through policy checks and run without asking.
 
 ### Connect an MCP client
 
@@ -110,5 +110,5 @@ For a physical controller on the local network, run the Matter bridge with netwo
 - **Android camera launch is blocked.** Check the `android_twa` URLs and package in `GET /api/setup`. Fetch `assetlinks_url` on the exact `/phone/` origin and port and verify the installed APK's public certificate fingerprint. The TWA uses `/phone/events` on the camera origin. Confirm the address bar is absent and WebXR starts on the physical phone. [TWA deployment](deploy.md#android-camera-twa)
 - **The Android app shows 「화면을 열지 못했어요」.** Read the `[앱 오류]` lines in the hub log for the error, stack and screen components, then press 「다시 시도」 in the app. The app reports only while it is connected to a hub.
 - **A model is unavailable.** Check `/api/health`, endpoint URLs and credentials. In GPU mode check the model IDs returned by each endpoint.
-- **Device state does not change.** Check the selected home, device ID, supported commands and pending approvals. For a paired appliance, inspect ThinQ readback before retrying.
+- **Device state does not change.** Check the selected home, device ID and supported commands. For a paired appliance, inspect ThinQ readback before retrying.
 - **Runtime is locked.** Stop the server or setup process holding the same runtime directory before restarting or running a fresh demo.

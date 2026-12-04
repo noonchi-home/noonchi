@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type WebSocket from "ws";
-import type { SceneObject, Vec2 } from "../src/contract/layout.js";
+import type { SceneObject } from "../src/contract/layout.js";
 import { loadCatalog } from "../src/layout/catalog.js";
 import { resolveHome } from "../src/layout/homes.js";
 import { loadScene } from "../src/layout/scene.js";

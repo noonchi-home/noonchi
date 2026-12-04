@@ -6,13 +6,17 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackStart, CameraTrackVideo } from "../../src/contract/camera-track.ts";
+import type { CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackReplay, CameraTrackStart, CameraTrackVideo } from "../../src/contract/camera-track.ts";
+import type { CloidWay } from "../../src/layout/timed-walk.ts";
 import { CalibrateApp } from "../src/setup/CalibrateApp";
 
 // 옆 트윈: 집 이름이 있어 CalibrateTwin이 뜨고, /events 눈은 onEvent로 넣고, 엔진에 들어간 눈은 engine.setEye로 본다
 const engine = { setEye: vi.fn() };
 let onEvent: ((m: unknown) => void) | null = null;
 vi.mock("../src/lib/use-health", () => ({ useHealth: () => ({ home: { id: "mokryeon_180b" } }) }));
+// 걷기 길(장면에서 만드는 CloidWay): 걷기 길 영상 시험에서만 넣는다
+let walkWay: CloidWay | null = null;
+vi.mock("../src/setup/use-walk-way", () => ({ useWalkWay: () => walkWay }));
 vi.mock("../src/lib/use-events", () => ({ useEvents: (h: (m: unknown) => void) => { onEvent = h; } }));
 vi.mock("../src/twin", async (load) => {
   const real = await load<typeof import("../src/twin")>();
@@ -41,6 +45,7 @@ let saved: { position: [number, number]; yaw_deg: number } | null;
 let answer: (body: { ms: number; run: string }) => CameraTrackRecord;
 let startAnswer: (body: { ms: number }) => CameraTrackStart;
 let trackPoints: CameraTrackPoint[];
+let replay: CameraTrackReplay | undefined;
 let t: number;
 
 /** api()가 쓰는 것만 가진 답(본문을 바로 준다: 가짜 타이머와 얽히지 않게). */
@@ -62,6 +67,8 @@ beforeEach(() => {
   answer = () => ({ recorded: true, points: ++points });
   startAnswer = ({ ms }) => ({ started: true, start: { ms, position: [10.2, 3.1], yaw_deg: 121 } });
   trackPoints = [];
+  replay = undefined;
+  walkWay = null;
   engine.setEye.mockClear();
   onEvent = null;
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => {});
@@ -79,7 +86,7 @@ beforeEach(() => {
     }
     if (path === `/api/phone/camera-track/${A}` && method === "POST") return reply({ ok: true, ...answer(body as { ms: number; run: string }) });
     if (path === `/api/phone/camera-track/${A}` && method === "GET") {
-      return reply({ ok: true, track: trackPoints.length ? { version: 1, sha: A, home: "mokryeon_180b", points: trackPoints } : null });
+      return reply({ ok: true, track: trackPoints.length ? { version: 1, sha: A, home: "mokryeon_180b", points: trackPoints } : null, ...(replay ? { replay } : {}) });
     }
     if (path === `/api/phone/camera-track/${A}/start` && method === "POST") return reply({ ok: true, ...startAnswer(body as { ms: number }) });
     return reply({ ok: false }, 404);
@@ -335,6 +342,34 @@ describe("폰 보정 화면", () => {
     expect(within(twin).queryByText("다음 구간 준비")).toBeNull();
     act(() => { onEvent!(eyeAt(10.4)); });
     expect(engine.setEye).toHaveBeenLastCalledWith(eyeAt(10.4).eye);
+  });
+
+  it("걷기 길 영상(track video)이면 트윈 눈 자리는 지금 영상 시각의 걷기 길 자리(방향 · 숙임 · 높이는 폰 눈)이고, 칸 시작 자리도 걷기 길 자리다", async () => {
+    walkWay = { place: (target) => (target === "table" ? { stop: [14.77, 2.59], look: [14.77, 0] } : null), route: () => null };
+    replay = { use: "video", walks: [{ fromMs: 30000, toMs: 35000, to: "table" }] };
+    trackPoints = [{ ms: 39750, position: [10.3, 3.2], yaw_deg: 121, pitch_deg: -10, height_m: 1.2 }];
+    const { video } = await open();
+    const lastEye = () => engine.setEye.mock.calls.at(-1)![0] as { position: [number, number]; yaw_deg: number };
+    // 영상 처음: 폰이 어디 있든 눈 자리는 영상 시작 자리, 방향은 폰 눈
+    act(() => { onEvent!(eyeAt(9.0)); });
+    expect(lastEye()).toEqual({ ...eyeAt(9.0).eye, position: [10.77, 2.59] });
+    // 32.5초: 식탁 앞자리로 걷는 가운데
+    t = 32.5; fireEvent(video, new Event("timeupdate")); await settle();
+    expect(lastEye().position[0]).toBeCloseTo(12.77, 6);
+    expect(lastEye().position[1]).toBeCloseTo(2.59, 6);
+    expect(lastEye().yaw_deg).toBe(120);
+    // 40초 칸의 시작 자리: 방향은 앞 칸 끝 점(121°), 자리는 걷기 길(식탁 앞) — 이름도 그 자리로 묻는다
+    const asked = calls.filter((c) => c.path === "/api/phone/start-pose/preview").map((c) => c.body);
+    expect(asked).toContainEqual({ position: [14.77, 2.59], yaw_deg: 121 });
+    expect(asked).not.toContainEqual({ position: [10.3, 3.2], yaw_deg: 121 });
+  });
+
+  it("걷기 길이 아닌 영상(설정 없음 · pose · yaw)이면 트윈 눈은 폰 눈 그대로다", async () => {
+    walkWay = { place: () => ({ stop: [14.77, 2.59], look: [14.77, 0] }), route: () => null };
+    replay = { use: "yaw", walks: [] };
+    await open();
+    act(() => { onEvent!(eyeAt(9.0)); });
+    expect(engine.setEye).toHaveBeenLastCalledWith(eyeAt(9.0).eye);
   });
 
   it("폰 상태는 1초마다 다시 읽는다", async () => {

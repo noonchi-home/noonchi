@@ -13,11 +13,11 @@ import { kindEntry } from "../../devices/kinds.js";
 import type { TvOfferNote } from "../../goal/index.js";
 import type { TvHabitEvent } from "../../contract/tv-habit.js";
 import { TRACE_OUTPUT, TraceJournal } from "../../record/index.js";
-import { ACTIVITY_SHORT, FSM_STATE_TEXT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
+import { ACTIVITY_SHORT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
 import { cupRuleOf } from "../../brain/index.js";
 import { becameKey, deviceText, type PlaneSurface } from "../../world/index.js";
 import type { UserFsmJudgment } from "../../contract/userfsm.js";
-import { ACTION_TASKS, APPLIANCE_TRIGGERS } from "../../brain/keyword/lists.js";
+import { APPLIANCE_TRIGGERS } from "../../brain/keyword/lists.js";
 import { evidenceLine, evidenceText, triggerText, userStateText, USER_FSM_TRACE_TEXT } from "../../brain/userfsm/labels.js";
 
 const goalPrep = { waiting: "goal_armed", planning: "goal_planning", ready: "goal_ready", failed: "failed" } satisfies Record<PendingGoal["prep"], TraceOutput>;

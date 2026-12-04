@@ -4,7 +4,7 @@ import type { ManualDecision, ManualEntry, ManualObservation, ManualSnapshot, Ma
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { clipObservation, runningDecision } from "../../src/dashboard/monitor-view";
-import { recentSessionTraceRows } from "../../src/dashboard/session-trace";
+import { recentSessionTraceRows, userFsmRecord } from "../../src/dashboard/session-trace";
 import { USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels.ts";
 import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 import { ManualSessionPane, type SessionController } from "../../src/dashboard/ManualSessionPane";
@@ -144,6 +144,30 @@ it("사용자 FSM 줄이 있으면 Agent Trace는 Trigger 인식·사용자 FSM 
   expect(screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row"))).toEqual(["trigger", "fsm", "move", "tool", "guard"]);
 });
 
+it("사용자 FSM 기록은 처음부터 사용자 FSM 흐름 줄만 보인다: 첫 Trigger 인식 줄 전에 기록된 OBSERVATION 줄도 안 보인다(control 12-03, U1203t30 08 영상 5.5~9.1초)", () => {
+  // U1203t30 08-1 첫 trace 줄 모양: 사람 등장 · 컵 손에 있음 · 컵 식탁 위 관찰이 첫 Trigger 인식 줄보다 먼저 기록됐다
+  const early = [row("person-in", { kind: "person_appeared", subject: "person" }), row("cup-hand", { kind: "state", subject: "cup_1", state: "in_hand" }),
+    row("cup-table", { kind: "state", subject: "cup_1", state: "on_table" })];
+  const trigger: TraceRow = { ...row("trigger", undefined, "AGENT"), name: USER_FSM_TRACE_ROWS.trigger };
+  const revisions = [...early, trigger].map((r, i) => ({ id: i + 1, seq: 1, session: "s", atMs: 1000 + i, row: r }));
+  // 기록 어디에든 사용자 FSM 줄이 있으면 사용자 FSM 기록이다
+  expect(userFsmRecord(revisions)).toBe(true);
+  expect(userFsmRecord(revisions.slice(0, 3))).toBe(false);
+  expect(recentSessionTraceRows(early, ["cup_1"], [], true)).toEqual([]);
+  expect(recentSessionTraceRows([...early, trigger], ["cup_1"], [], true).map(r => r.id)).toEqual(["trigger"]);
+  // 사용자 FSM 줄이 없는 옛 기록은 예전처럼 보인다
+  expect(recentSessionTraceRows(early, ["cup_1"]).map(r => r.id)).toEqual(["person-in", "cup-hand", "cup-table"]);
+  const view = render(<SessionAgentTrace rows={early} targets={["cup_1"]} userFsmRecord />);
+  expect(screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row")).filter(Boolean)).toEqual([]);
+  view.unmount();
+  // 녹화 재생 칸도 세션의 사용자 FSM 기록 여부를 카드에 넘긴다
+  const traced = () => within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row")).filter(Boolean);
+  const pane = render(<ManualSessionPane session={{ ...controller(8, 26, "idle", early), userFsmRecord: true }} />);
+  expect(traced()).toEqual([]);
+  pane.rerender(<ManualSessionPane session={{ ...controller(8, 26, "idle", early), userFsmRecord: false }} />);
+  expect(traced()).toEqual(["person-in", "cup-hand", "cup-table"]);
+});
+
 it("Agent Trace 카드는 판단 대상을 받아 걸러진 줄만 그린다", () => {
   render(<SessionAgentTrace rows={traceRows04.slice(0, 12)} targets={["cup_1"]} />);
   const shown = screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row"));
@@ -166,7 +190,7 @@ function controller(seconds: number, shownSeq: number, robot: StoredNodeDelivery
     latest: snapshot(entries04, entries04.at(-1)!), shown: snapshot(entries, last), seq: shownSeq,
     point: { key: "p", seq: shownSeq, atMs: CLIP_START + seconds * 1000, segment: "entry-27", archiveStartSeq: 26, playback: { url, seconds } },
     through: [], stateDeliveries: [robotState], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: seconds * 1000,
+    live: false, playing: false, error: "", traceRows, userFsmRecord: false, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: seconds * 1000,
     clipStartMs: CLIP_START, clipRange: range, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as SessionController;
 }

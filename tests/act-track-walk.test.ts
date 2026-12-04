@@ -36,9 +36,9 @@ function standingCore(stations: StationMap = scene.stations) {
 
 it("guides a go step to an object with no furniture front (the fridge) to the kitchen standby spot, where the plan line ends, and names that spot", () => {
   const nav = standingCore().walk("go-fridge", fridge);
-  // 냉장고는 가구 앞자리가 없다: 주방 대기 자리 kitchen_entry (8.15, 2.9), 이름 「주방 입구」, 폰에서 곧은 거리 3.67m
-  expect(nav?.guide?.remaining.at(-1)).toMatchObject({ kind: "stand", room: "kitchen", position: [8.15, 0, 2.9] });
-  expect(nav?.vision).toBe("주방 입구까지 3.7m");
+  // 냉장고는 가구 앞자리가 없다: 주방 대기 자리 kitchen_entry (8.15, 2.9)를 가장 가까운 걷기 격자 점 (8.1, 3.0)으로(사용자 12-03), 이름 「주방 입구」
+  expect(nav?.guide?.remaining.at(-1)).toMatchObject({ kind: "stand", room: "kitchen", position: [8.1, 0, 3] });
+  expect(nav?.vision).toBe("주방 입구까지 3.6m");
 });
 
 it("says 「설 자리까지」 when the room has no standby spot and the guide goes to the nearest grid point", () => {

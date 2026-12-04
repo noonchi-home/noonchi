@@ -112,13 +112,14 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
   const traceRows = session.live ? liveTrace : session.traceRows;
   const causes = cancelCauses(session.through);
   const fsmDecision = userFsmDecision(session.through, entries, tvResult?.power === "off", traceRows.flatMap(row => cancelledRun(row, causes) ?? []));
-  const robotState = robot ? WORDS.system.robot[robot] : null;
+  // 오른쪽 열은 코드 원래 이름이다(사용자 12-03 「원래 영어면 그냥 원래대로 영어로」): 로봇 상태 코드 그대로
+  const robotState = robot ?? null;
   // 오른쪽 열 차례: 상태 카드 → 장면 그래프 → Agent Trace → 현재 판단(+마스코트). Node Bus 카드는 없다(대시보드 오른쪽 열 시안 2026-12-03)
   return <div data-system-state className="flex h-full flex-col gap-4 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
-    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} />
+    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} userFsmRecord={session.userFsmRecord} />
     <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
       lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}

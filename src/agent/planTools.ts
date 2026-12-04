@@ -26,7 +26,7 @@ import { OBJECT_NAME } from "../world/labels.js";
 import { CLASSES, DEVICE_STATES, type DeviceStateKey } from "../world/vocab.js";
 import { ConditionSchema, checkCondition, conditionProblems, type Condition, type ConditionHome } from "../world/index.js";
 import { RISKY_NAME_PROBLEM, riskyNames } from "./policy.js";
-import { PRESS_REMOTE, TOOLS, type ToolDef, type ToolResult } from "./tools.js";
+import { PRESS_REMOTE, TOOLS, type ToolDef } from "./tools.js";
 import { HUMAN_KINDS, riskyHand, selfStopWait } from "./plan-rules.js";
 
 

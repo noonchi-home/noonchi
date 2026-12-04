@@ -86,13 +86,17 @@ describe("인식 노드", () => {
       await p.idle(); await r.flush();
       const inputs=r.got.filter(e=>e.topic==="/perception/scene").map(e=>e.body);
       const outcomes=inputs.filter(e=>e.kind==="scene");
-      // The saved graph goes through the same reader as a live answer.
-      expect(outcomes.map(e=>e.scene.household?.cup_drinking)).toEqual([{cup:"d2",by:"d1"},{cup:"d2",by:"d1"}]);
-      expect(outcomes[1].scene.relations).toContainEqual({subject:"person",relation:"mouth_on",object:"cup",place:"living_room"});
+      // 저장한 그래프는 실시간 답과 같은 읽기 층을 지난다: 두 장 모두 관계를 그대로 읽고, 마시는 중은 주장하지 않는다
+      // (읽기 층은 사람이 하는 일을 정하지 않음, 2026-12-03 슬라이드 v7 · 19a1acd6. 판단 AI가 관계 변화로 Trigger를 고른다)
+      for (const o of outcomes) {
+        expect(o.scene.relations).toContainEqual({subject:"person",relation:"holding",object:"cup",place:"living_room"});
+        expect(o.scene.relations).toContainEqual({subject:"person",relation:"mouth_on",object:"cup",place:"living_room"});
+      }
+      expect(outcomes.map(e=>e.scene.household?.cup_drinking)).toEqual([null,null]);
       expect(outcomes[1]).toMatchObject({observed_ms:start+1550,from_ms:start});
       expect(outcomes.every(e=>!e.look)).toBe(true);
       const world=r.perception.port.view();
-      expect(world?.household_photo).toMatchObject({at_ms:start+1550, image_drinking_cup:"cup_1",proof:null});
+      expect(world?.household_photo).toMatchObject({at_ms:start+1550, image_drinking_cup:null,proof:null});
       expect(world?.objects[0]).toMatchObject({id:"cup_1",position:null,surface:null});
       for(const f of frames) expect(phone.videoRun(phone.cameraInput("boot",start+f.offsetMs).evidence!)).toBeTruthy();
       client.send(encodeFramePacket({kind:"engine",width:480,height:360,media:{clip,offsetMs:1550},captured_at:Date.now(),time_err_ms:0},Buffer.from([0xff,0xd8,99,0xff,0xd9])));

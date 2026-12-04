@@ -1,0 +1,1099 @@
+{
+"made": "2026-12-03: resident-run-U1203a·U1203t 02·04·08·09 판 39개 기록(noonchi.db household agent_trace)의 서로 다른 줄 글. 글만(사진·영상 없음).",
+"rows": [
+{
+"kind": "OBSERVATION",
+"name": "사용자 상태 변화",
+"input": "사용자 관찰",
+"output": "사용자 관찰",
+"state": "done",
+"observation": {
+"kind": "person_appeared",
+"subject": "person"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "대상 관찰",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "fixture",
+"subject": "tv_room",
+"state": "screen_off"
+}
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 장소 안 보임",
+"output": "사람 사라짐",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 앉아 있다 sofa 시작",
+"output": "앉음(소파)",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "대상 관찰",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "fixture",
+"subject": "tv_room",
+"state": "screen_on"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "가전 상태 변화",
+"input": "TV",
+"output": "켜짐",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "대기",
+"output": "TV 시청 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 앉아 있다 sofa 끝",
+"output": "자리 떠남(소파)",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "TV 시청 중",
+"output": "TV 끄기",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "TV 시청 중",
+"output": "TV 시청 끝",
+"state": "done"
+},
+{
+"kind": "TOOL",
+"name": "끄기 실행",
+"input": "TV",
+"output": "결과 대기 중",
+"state": "pending"
+},
+{
+"kind": "TOOL",
+"name": "끄기 실행",
+"input": "TV",
+"output": "명령 수신",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "사용자 상태 변화",
+"input": "사용자 관찰",
+"output": "시야에서 사용자 미확인",
+"state": "done",
+"observation": {
+"kind": "person_gone",
+"subject": "person"
+}
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 장소 모름 → 안 보임",
+"output": "사람 사라짐",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "가전 상태 변화",
+"input": "TV",
+"output": "꺼짐",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 장소 안 보임 → 거실",
+"output": "사람 나타남",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 장소 거실 → 안 보임",
+"output": "사람 사라짐",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "대기",
+"output": "휴식 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "휴식 중",
+"output": "TV 시청 중",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "cup_1"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_1",
+"state": "in_hand"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "bottle_1"
+}
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 들고 있다 컵 시작",
+"output": "컵을 듦",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_1",
+"state": "on_table"
+}
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "대기",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "bottle_1",
+"state": "in_hand"
+}
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 앉아 있다 의자 시작",
+"output": "앉음(의자)",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "bottle_1",
+"state": "on_table"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_1",
+"state": "mouth_on"
+}
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 입에 대고 있다 컵 끝",
+"output": "마시기 멈춤",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "음수 중",
+"output": "음수 끝",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "음수 끝",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 앉아 있다 의자 끝",
+"output": "자리 떠남(의자)",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "음수 중",
+"output": "컵 치우기",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "미리 계획 작성 중",
+"state": "done"
+},
+{
+"kind": "LLM",
+"name": "실행 계획 작성",
+"input": "선택 행동 · 집 상태",
+"output": "결과 대기 중",
+"state": "pending"
+},
+{
+"kind": "LLM",
+"name": "실행 계획 작성",
+"input": "선택 행동 · 집 상태",
+"output": "중단",
+"state": "cancelled"
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "실패",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 들고 있다 컵 끝",
+"output": "컵을 내려놓음",
+"state": "done"
+},
+{
+"kind": "LLM",
+"name": "실행 계획 작성",
+"input": "선택 행동 · 집 상태",
+"output": "응답 받음",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "대상 관찰",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "fixture",
+"subject": "microwave_room",
+"state": "not_in_use"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "bottle_1"
+}
+},
+{
+"kind": "GUARDRAIL",
+"name": "실행 전 검사",
+"input": "컵 1",
+"output": "같은 컵 · 아무도 안 듦 · 통과",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "시연자 수행 대기",
+"state": "pending"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 2",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "bottle_2"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_1",
+"state": "empty"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 2",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "cup_2"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 2",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_2",
+"state": "in_hand"
+}
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "컵 내용물 안 보임 → 비어 있음",
+"output": "컵이 빔",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 2",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "bottle_2"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 2",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_2",
+"state": "has_contents"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "cup_1"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "대상 관찰",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "fixture",
+"subject": "oven_room",
+"state": "not_in_use"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 3",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "cup_3"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "대상 관찰",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "fixture",
+"subject": "sink_room",
+"state": "not_in_use"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 3",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "bottle_3"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 3",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "bottle_3",
+"state": "on_counter"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 3",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "cup_3"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 3",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "bottle_3"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 2",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_2",
+"state": "in_sink"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 4",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "cup_4"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 5",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "cup_5"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 6",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "bottle_6"
+}
+},
+{
+"kind": "EXECUTION",
+"name": "활동 종료",
+"input": "컵 치우기 · 병 1",
+"output": "활동 취소",
+"state": "cancelled"
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "중단",
+"state": "cancelled"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 장소 안 보임 → 주방",
+"output": "사람 나타남",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "미리 만든 계획 준비됨",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "준비한 목표 사용",
+"state": "done"
+},
+{
+"kind": "GUARDRAIL",
+"name": "실행 보류",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "대상 사용 중",
+"state": "done"
+},
+{
+"kind": "GUARDRAIL",
+"name": "실행 전 검사",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "같은 컵 · 아무도 안 듦 · 통과",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_1",
+"state": "has_contents"
+}
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "도착 확인",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "집기 안내",
+"input": "컵 1",
+"output": "시연자 수행 대기",
+"state": "pending"
+},
+{
+"kind": "EXECUTION",
+"name": "집기 안내",
+"input": "컵 1",
+"output": "수행 확인",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "컵 1 · 주방·식당 싱크대",
+"output": "시연자 수행 대기",
+"state": "pending"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 장소 주방 → 안 보임",
+"output": "사람 사라짐",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "컵 1 · 주방·식당 싱크대",
+"output": "도착 확인",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "배치 안내",
+"input": "컵 1 · 주방·식당 싱크대",
+"output": "시연자 수행 대기",
+"state": "pending"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 4",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "bottle_4"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 4",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "bottle_4",
+"state": "on_counter"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 4",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "bottle_4"
+}
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "state",
+"subject": "cup_1",
+"state": "in_sink"
+}
+},
+{
+"kind": "EXECUTION",
+"name": "배치 안내",
+"input": "컵 1 · 주방·식당 싱크대",
+"output": "배치 확인",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "활동 종료",
+"input": "컵 치우기 · 컵 1",
+"output": "컵 정리 완료",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "컵 안에 있다 싱크대 시작",
+"output": "컵을 싱크대에 넣음",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "병 7",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "appeared",
+"subject": "bottle_7"
+}
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1",
+"output": "목표 종료",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 들고 있다 병 끝",
+"output": "컵을 내려놓음",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "음수 끝",
+"output": "컵 치우기",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "거실·복도 식탁",
+"output": "시연자 수행 대기",
+"state": "pending"
+},
+{
+"kind": "EXECUTION",
+"name": "활동 종료",
+"input": "컵 치우기",
+"output": "활동 취소",
+"state": "cancelled"
+},
+{
+"kind": "EXECUTION",
+"name": "이동 안내",
+"input": "거실·복도 식탁",
+"output": "중단",
+"state": "cancelled"
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1",
+"output": "미리 만든 계획 준비됨",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "목표 준비",
+"input": "컵 1 · 거실·복도 식탁",
+"output": "목표 종료",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 들고 있다 병 시작",
+"output": "컵을 듦",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 입에 대고 있다 컵 시작",
+"output": "마시기 시작",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "음수 중",
+"output": "타이머 시작 · 16초",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "타이머",
+"output": "타이머 끝남",
+"state": "done"
+},
+{
+"kind": "EXECUTION",
+"name": "활동 종료",
+"input": "컵 치우기 · 컵 1 · 거실·복도 식탁",
+"output": "활동 취소",
+"state": "cancelled"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람 서 있다 fridge 시작",
+"output": "냉장고 앞에 섬",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "가전 신호",
+"output": "TV 켜짐",
+"state": "done"
+},
+{
+"kind": "OBSERVATION",
+"name": "물건 상태 변화",
+"input": "컵 1",
+"output": "상태 변화 확인",
+"state": "done",
+"observation": {
+"kind": "gone",
+"subject": "cup_1"
+}
+},
+{
+"kind": "AGENT",
+"name": "FSM 이동",
+"input": "음수 끝",
+"output": "TV 시청 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 들고 있다 컵1 시작",
+"output": "컵을 듦",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 들고 있다 컵1 끝",
+"output": "컵을 내려놓음",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 앉아 있다 의자1 시작",
+"output": "앉음(의자)",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 들고 있다 병1 시작",
+"output": "컵을 듦",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "컵을 듦",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 입에 대고 있다 컵1 시작",
+"output": "마시기 시작",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 앉아 있다 의자1 끝",
+"output": "자리 떠남(의자)",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "자리 떠남(의자)",
+"output": "타이머 시작 · 30초",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "사람 나타남",
+"output": "타이머 멈춤",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 앉아 있다 소파1 시작",
+"output": "앉음(소파)",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "대기",
+"output": "TV 시청 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 앉아 있다 소파1 끝",
+"output": "자리 떠남(소파)",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "자리 떠남(소파)",
+"output": "TV 시청 끝",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "사람 나타남",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "자리 떠남(의자)",
+"output": "음수 끝",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "자리 떠남(의자)",
+"output": "타이머 시작 · 16초",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "타이머 끝남",
+"output": "음수 끝",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "대기",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1 서 있다 fridge 시작",
+"output": "냉장고 앞에 섬",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "TV 켜짐",
+"output": "TV 시청 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "컵1 안에 있다 싱크대1 시작",
+"output": "컵을 싱크대에 넣음",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "TV 시청 끝",
+"output": "TV 시청 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "냉장고 앞에 섬",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1.장소 → 안 보임",
+"output": "사람 사라짐",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1.장소 → 주방",
+"output": "사람 나타남",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "사람1.장소 → 거실",
+"output": "사람 나타남",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "TV 켜짐",
+"output": "음수 중",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "사용자 FSM 판단",
+"input": "TV 켜짐",
+"output": "타이머 멈춤",
+"state": "done"
+},
+{
+"kind": "AGENT",
+"name": "Trigger 인식",
+"input": "컵1.내용물 → 비어 있음",
+"output": "컵이 빔",
+"state": "done"
+}
+]
+}

@@ -14,7 +14,7 @@
 
 ## 브랜드 그림
 
-- 마스코트 전신·얼굴: noonchi-home/wiki `site/public/brand/`의 팀 브랜드 그림. 만든 파일과 쓰는 법은 `ui/public/brand/README.md`.
+- 마스코트 전신·얼굴: noonchi-home/blog `site/public/brand/`의 팀 브랜드 그림. 만든 파일과 쓰는 법은 `ui/public/brand/README.md`.
 
 ## 아이콘
 

@@ -17,8 +17,6 @@ import { AGENT_TOOLS, LEAVE_IT, MCP_TOOLS, TOOLS, localBackend, runTool, toolJso
 import { MemoryHub } from "../src/devices/hub/memory.js";
 import { loadTwin, resolveTwinStudioDir } from "../src/layout/twin-files.js";
 import { ROOMS, homeDevices, makeHome, twin } from "./helpers/home.js";
-import { CUP_FSM_MEMORY, CUP_TASKS } from "../src/brain/decision.js";
-import { WorldState } from "../src/world/state/world.js";
 import { HOME_SCRIPT, startFakeLlm, toolOutputs, type FakeLlm } from "./helpers/llm.js";
 
 const ids = (r: { devices: { id: string }[] }) => r.devices.map((d) => d.id).sort();

@@ -5,8 +5,11 @@
 // 신호는 출발 상태들(켜진 활동들의 상태 + 마지막으로 들어간 상태 `state`)의 화살표를 모두 탄다. 도착 활동이 같은 화살표가 둘이면 먼저 나온 하나만 탄다.
 // 화살표는 도착 상태의 활동만 바꾼다. 앞 활동은 그 활동의 「~ done」으로 갈 때만 끝난다(명세 3·4).
 // LLM은 2초마다 「지금 상태 + 트리거」를 말한다(2026-11-30 사용자 결정: 둘 다 쓴다). 먼저 트리거로 화살표를 탄다(없으면 무시하고 기록).
-// 그다음 LLM이 두 번 연속 같은 상태를 말했는데 그 활동의 지금 상태와 다르면 그 상태로 맞춘다: 그 활동 자기 상태(꺼진 활동이면 `state`)에서
-// 「→ 그 상태」 화살표가 있으면 그 행동도 하고, 없으면 행동 없이 옮기고 기록한다(밤 자기반성 재료). FSM에 없는 상태면 무시하고 기록한다.
+// 그다음 LLM이 두 번 연속 같은 상태를 말했는데 그 활동의 지금 상태와 다르면: 그 활동 자기 상태(꺼진 활동이면 `state`)에서
+// 「→ 그 상태」 화살표가 있으면 맞추지 않고 그 화살표의 Trigger를 기다린다(control 12-03, 04: 대본 C-2 마시기 시작으로 음수 중).
+// 화살표가 없으면 행동 없이 옮기고 기록한다(밤 자기반성 재료, 02: 대기 → TV 시청 중). FSM에 없는 상태면 무시하고 기록한다.
+// 대기(처음 상태)의 화살표: FSM이 「<활동> ongoing」으로 들어가는 화살표에 그 활동의 시작 Trigger(「<활동> started」, 예: drinking started)를 쓰면
+// 대기에서도 그 Trigger로 그 상태에 들어간다. 대기는 아무 활동도 시작하지 않은 때라, 다른 Trigger(의자 앉음 · 컵 듦)는 대기에서 타지 않는다.
 // 타이머는 활동마다 따로이고 켠 상태의 것이다. 켠 상태를 떠나면 멈춘다(plans/2026-12-03-demo-expectations.md 7절, 12-03 17:30 사용자 결정):
 // 그 상태의 Stop_Timer 화살표, 켠 상태에서 다른 상태로 가는 화살표·LLM 상태 맞추기, 그 활동의 상태가 다른 상태로 바뀜 모두 같다.
 // 켠 상태를 떠나지 않는 다른 활동의 화살표는 그 타이머를 건드리지 않는다(명세 5). 다 되면 켠 상태의 Timeout 화살표를 탄다.
@@ -61,6 +64,15 @@ const seatOf = (trigger: string): [string, boolean] | null => {
   const m = /^(sat down|left seat)\((.+)\)$/.exec(trigger);
   return m ? [m[2]!, m[1] === "sat down"] : null;
 };
+/** 활동의 시작 Trigger 이름(src/brain/keyword/triggers.ts 「drinking started」 · 「eating started」). */
+const startOf = (activity: string) => `${activity} started`;
+/** 대기의 화살표: 「<활동> ongoing」으로 들어가는 FSM 화살표가 그 활동의 시작 Trigger를 쓰면 그 Trigger 하나로 그 상태에 간다. */
+const idleArrows = (fsm: UserFsm): Edge[] =>
+  fsm.states.filter((s) => isDoing(s.id)).flatMap((s) => {
+    const start = startOf(activityOf(s.id));
+    return fsm.states.some((x) => x.next.some((e) => e.to === s.id && e.on.includes(start))) ? [{ on: [start], to: s.id }] : [];
+  });
+
 /** 그 가전의 마지막 트리거가 이것이면 이미 된 행동(공통 규칙 2). */
 const ALREADY: Record<string, string> = { "turn on tv": "tv on", "turn off tv": "tv off" };
 
@@ -77,8 +89,11 @@ export class UserFsmRunner {
   private seats = new Map<string, boolean>();
   /** 바로 앞 카메라 결과에서 LLM이 말한 활동 → 상태. 판단마다 통째로 바꾼다(말하지 않은 활동은 이어지지 않는다). */
   private lastSaid = new Map<string, string>();
+  private readonly idle: Edge[];
 
-  constructor(private readonly fsm: UserFsm) {}
+  constructor(private readonly fsm: UserFsm) {
+    this.idle = idleArrows(fsm);
+  }
 
   /** 가전 트리거. 카메라 시각이 이 시각을 지날 때까지 기다린다. */
   appliance(x: Trigger): void {
@@ -146,15 +161,10 @@ export class UserFsmRunner {
     // 「시간 다 됨」 화살표는 「기다렸다가」 돕는 화살표라 상태 맞추기로 타지 않는다(2026-12-01 실험: 낮 AI가 「음수 끝」을 두 번 말하자
     // 「시간 다 됨 / 컵 치우기」를 기다림 없이 해서 사람이 직접 치우려던 컵을 치움). 출발 상태 활동의 타이머가 돌고 있고 그 화살표가 가는 상태를
     // 말했으면 맞추지 않고 타이머를 기다린다.
-    const next = this.stateOf(from)?.next ?? [];
+    const next = this.arrowsOf(from);
     if (this.timers.has(activityOf(from)) && next.some((e) => e.on.includes(TIMEOUT) && e.to === said)) return;
-    const edges = next.filter((e) => e.to === said && !e.on.includes(TIMEOUT));
-    const edge = edges.find((e) => this.met(e));
-    if (edge) {
-      this.take(edge, { t, trigger: ALIGN }, out, from);
-      return;
-    }
-    if (edges.length) return;
+    // 「→ 그 상태」 화살표가 있으면 그 Trigger를 기다린다(조건이 안 된 화살표도 같다: 09 소파에 앉았지만 TV가 안 켜졌으면 타이머를 기다린다)
+    if (next.some((e) => e.to === said && !e.on.includes(TIMEOUT))) return;
     const got: [Happened, string][] = [];
     this.leave(t, ALIGN, from, said, got);
     got.push([{ t, kind: "align", trigger: ALIGN, from, to: said }, a]);
@@ -182,6 +192,11 @@ export class UserFsmRunner {
   /** 활동의 지금 상태: 켜져 있으면 그 상태, 아니면 마지막으로 들어간 상태가 그 활동의 것일 때 그 상태. */
   private activityState(a: string): string | undefined {
     return this.activities.get(a) ?? (activityOf(this.state) === a ? this.state : undefined);
+  }
+
+  /** 그 상태의 화살표(대기면 대기의 화살표). */
+  private arrowsOf(id: string): Edge[] {
+    return id === IDLE ? this.idle : this.stateOf(id)?.next ?? [];
   }
 
   private pause(t: number): void {
@@ -228,7 +243,7 @@ export class UserFsmRunner {
     // 출발 상태마다 탈 첫 화살표를 모은다. 도착 활동이 같은 화살표는 먼저 나온 하나만(명세 「빈칸 하나」). 다 모은 뒤 탄다.
     const picked: [Edge, string][] = [];
     for (const f of this.fromStates()) {
-      const edge = this.stateOf(f)?.next.find((e) => e.on.includes(x.trigger) && this.met(e));
+      const edge = this.arrowsOf(f).find((e) => e.on.includes(x.trigger) && this.met(e));
       if (edge && !picked.some(([e]) => activityOf(e.to) === activityOf(edge.to))) picked.push([edge, f]);
     }
     for (const [edge, f] of picked) this.take(edge, x, out, f);

@@ -139,7 +139,6 @@ export class ContentsHold extends Part {
     const recent = this.peeked.get(h.objectId);
     if (!h.tried && recent && recent.gen === h.gen && now - recent.at < PEEK.retryMs) return this.over(line, h);
     const core = this.core;
-    const world = this.o.state.view();
     // 컵이 옮겨졌다(자리 바뀜): 거두고 처음부터. 옮김 표시가 남아 있으면 새 대상이 정해질 때까지 막힘으로 둔다(같은 옛 컵으로 다시 보내지 않는다)
     if (h.peek && o?.position && !o.followed_by && dist3(o.position, h.peek.at) > PEEK.movedM) {
       this.withdraw(line, h);

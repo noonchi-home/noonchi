@@ -73,7 +73,7 @@ const px = (v: number | string) => (typeof v === "number" ? `${v}px` : v);
 const cssName = (css: string) => css.replace(/^--/, "");
 
 /** 그림자 틀: {shade/0.05} → rgb(… / 0.05), {line} → var(--line). */
-function shadow(t: Tokens, value: (n: string) => string, tpl: string): string {
+function shadow(value: (n: string) => string, tpl: string): string {
   return tpl.replace(/\{([\w-]+)(?:\/([\d.]+))?\}/g, (_, name: string, alpha?: string) => (alpha ? rgb(value(name), Number(alpha)) : `var(--${name})`));
 }
 
@@ -105,7 +105,7 @@ function uiCss(t: Tokens, value: (n: string) => string): string {
     // Tailwind 기본 굵기 변수(thin~medium)도 덮어서 font-normal·font-medium 같은 class가 바닥 밑으로 내려가지 않게 한다
     ...Object.entries(t.font.weights).map(([k, v]) => `  --font-weight-${k}: ${v};`),
     ...Object.entries(t.radius).map(([k, v]) => `  --${k}: ${px(v)};`),
-    ...Object.entries(t.shadow).map(([k, v]) => `  --${k}: ${shadow(t, value, v)};`),
+    ...Object.entries(t.shadow).map(([k, v]) => `  --${k}: ${shadow(value, v)};`),
     "}",
     "",
     "@theme inline {",

@@ -66,16 +66,16 @@
     <span class="label" style="align-self:flex-start">System Monitor</span>
 
     <div class="states">
-      <div class="state"><div class="k">사용자 상태</div><div class="v brand">음수 중</div></div>
-      <div class="state"><div class="k">로봇 상태</div><div class="v">대기</div></div>
+      <div class="state"><div class="k">User state</div><div class="v brand">drinking ongoing</div></div>
+      <div class="state"><div class="k">Robot state</div><div class="v">idle</div></div>
     </div>
 
     <div class="card">
-      <h3>장면 그래프</h3>
-      <div class="row"><span class="chip">사람1</span><span class="chip rel">앉아 있다</span><span class="chip">의자1</span><span class="place">주방</span></div>
-      <div class="row"><span class="chip">사람1</span><span class="chip rel">입에 대고 있다</span><span class="chip">컵1</span><span class="tag">바뀜</span><span class="place">주방</span></div>
-      <div class="row"><span class="chip">컵1</span><span class="chip rel">위에 있다</span><span class="chip">식탁1</span><span class="place">주방</span></div>
-      <div class="trigger"><span class="k">Trigger</span><span class="v">마시기 시작</span></div>
+      <h3>Scene graph</h3>
+      <div class="row"><span class="chip">person</span><span class="chip rel">sitting_on</span><span class="chip">chair</span><span class="place">kitchen</span></div>
+      <div class="row"><span class="chip">person</span><span class="chip rel">mouth_on</span><span class="chip">cup_1</span><span class="tag">changed</span><span class="place">kitchen</span></div>
+      <div class="row"><span class="chip">cup_1</span><span class="chip rel">placed_on</span><span class="chip">dining_table</span><span class="place">kitchen</span></div>
+      <div class="trigger"><span class="k">Trigger</span><span class="v">drinking started</span></div>
     </div>
 
     <div class="card">
@@ -83,9 +83,9 @@
       <table class="trace">
         <thead><tr><th>KIND</th><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead>
         <tbody>
-          <tr><td>AGENT</td><td>Trigger 인식</td><td><span class="chip">사람1</span> <span class="chip rel">입에 대고 있다</span> <span class="chip">컵1</span> <span class="tag">시작</span></td><td>마시기 시작</td></tr>
-          <tr><td>AGENT</td><td>사용자 FSM 판단</td><td>마시기 시작</td><td>음수 중</td></tr>
-          <tr><td>AGENT</td><td>계획 준비</td><td>컵 치우기</td><td>준비됨</td></tr>
+          <tr><td>AGENT</td><td>Trigger</td><td><span class="chip">person</span> <span class="chip rel">mouth_on</span> <span class="chip">cup_1</span> <span class="tag">start</span></td><td>drinking started</td></tr>
+          <tr><td>AGENT</td><td>User FSM</td><td>drinking started</td><td>drinking ongoing</td></tr>
+          <tr><td>AGENT</td><td>Plan ready</td><td>clear cup</td><td>ready</td></tr>
         </tbody>
       </table>
     </div>

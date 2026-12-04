@@ -10,7 +10,7 @@ import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmRunner } from "../src/brain/userfsm/run.js";
 import { UserFsmAct, WAIT_TEXT, type FsmCancel, type FsmJudgment } from "../src/brain/userfsm/exec.js";
 import { WATCH_EDGE } from "../src/brain/manual/reflection.js";
-import { fsmCupOnTable, oldManualCup } from "../src/server/home/act.js";
+import { fsmCupOnTable, fsmPlanWorld, oldManualCup } from "../src/server/home/act.js";
 
 // Trigger 이름: src/brain/keyword/triggers.ts TRIGGER_DEFS
 const LEAVE = "left seat(chair)", SIT = "sat down(chair)", SOFA = "sat down(sofa)", APPEAR = "person appeared", HOLD = "picked up cup", DRINK = "drinking started", SINK = "put cup in sink";
@@ -216,6 +216,22 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(r.submitted[0]!.manualCup?.episode).toBe(ahead.manualCup?.episode);
   });
 
+  it("04(U1203u 04-1): 대기에서 31.1초 마시기 시작으로 음수 중에 들어갈 때 컵이 입에 있어 면이 지워졌어도, 12.7초에 놓였던 식탁으로 바로 미리 계획을 만든다", () => {
+    const r = rig("idle", { now: [cup()] }, V2_LOOP);
+    r.act.onWorld();
+    r.objects.now = [cup({ surface: null, surface_label: null, facts: place("in_hand") } as Partial<WorldObject>)];
+    r.act.onWorld();
+    r.judge(31_100, DRINK);
+    expect(r.runner.state).toBe("drinking ongoing");
+    expect(r.prepared).toHaveLength(1);
+    expect(r.prepared[0]![1]).toBe("dining_table");
+    r.objects.now = [cup()];
+    r.act.onWorld();
+    r.judge(38_700, LEAVE);
+    expect(r.submitted[0]!.manualCup?.episode).toBe(r.prepared[0]![0].manualCup?.episode);
+    expect(r.prepared).toHaveLength(1);
+  });
+
   it("판단 사이에 컵이 면에 놓여도 집 상태 변화(onWorld) 때 만든다(실제 04-4: 판단 간격 4초 동안 놓인 컵의 계획이 컵 치우기 판단과 같은 때 시작했다)", () => {
     const r = rig("drinking done", { now: [cup({ surface: null, facts: place("in_hand") } as Partial<WorldObject>)] });
     r.judge(34_700, HOLD);
@@ -282,6 +298,40 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
     expect(fsmCupOnTable(d, sink, 50_000)).toBe(sink);
     const old = { ...d, manualCup: { target: "cup_1", episode: "e", policyVersion: 1, selection: "carry_cup" } } as DecisionRecord;
     expect(fsmCupOnTable(old, held, 50_000)).toBe(held);
+  });
+
+  it("04(U1203u 04-4): 녹화 모드에서 컵을 들어 면 값이 지워져도 미리 계획 입력의 컵은 마지막으로 놓였던 식탁 위다(35.2초 계획이 컵을 손에 든 것으로 보고 집기를 빼 버림)", () => {
+    const r = rig("idle", { now: [cup({ surface: "dining_table_978b20c7", surface_label: "거실·복도 식탁" } as Partial<WorldObject>)] }, V2_LOOP);
+    r.act.onWorld();
+    const held = cup({ surface: null, surface_label: null, facts: place("in_hand") } as Partial<WorldObject>);
+    r.objects.now = [held];
+    r.act.onWorld();
+    r.judge(31_200, DRINK);
+    const d = r.prepared[0]![0];
+    const planned = fsmCupOnTable(d, held, 35_200, r.act.placedSurface("cup_1"));
+    expect(planned.facts.place?.value).toBe("on_table");
+    expect(planned.surface).toBe("dining_table_978b20c7");
+    expect(planned.surface_label).toBe("거실·복도 식탁");
+  });
+
+  it("04(U1203u 04-6): 미리 계획 입력에서 식탁 위로 둔 컵은 사람이 든 물건에서도 빠진다(사람 줄 「든 물건 cup_1」 때문에 계획 모드가 집기를 빼 버림). 다른 든 물건은 그대로", () => {
+    const r = rig("idle", { now: [cup({ surface: "dining_table_978b20c7", surface_label: "거실·복도 식탁" } as Partial<WorldObject>)] }, V2_LOOP);
+    r.act.onWorld();
+    const held = cup({ surface: null, surface_label: null, facts: place("in_hand") } as Partial<WorldObject>);
+    r.objects.now = [held];
+    r.act.onWorld();
+    r.judge(31_200, DRINK);
+    const d = r.prepared[0]![0];
+    const holdingFact = { value: "holding_object", certainty: "confirmed" as const, at_ms: 35_000, since_ms: 31_700 };
+    const person = (holding: string[]) => ({ visible: true, count: 1, holding, facts: { holding: holdingFact } });
+    const world = { ...worldOf([held]), person: person(["cup_1"]) } as unknown as WorldView;
+    const planned = fsmPlanWorld(d, world, 35_400, (id) => r.act.placedSurface(id));
+    expect(planned.objects[0]!.facts.place?.value).toBe("on_table");
+    expect(planned.person.holding).toEqual([]);
+    expect(planned.person.facts.holding).toBeUndefined();
+    const two = fsmPlanWorld(d, { ...world, person: person(["cup_1", "bottle_1"]) } as unknown as WorldView, 35_400, (id) => r.act.placedSurface(id));
+    expect(two.person.holding).toEqual(["bottle_1"]);
+    expect(two.person.facts.holding).toEqual(holdingFact);
   });
 });
 

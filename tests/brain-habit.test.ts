@@ -5,7 +5,6 @@ import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { habitView } from "../src/brain/habit.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 
-import type { HabitFsm } from "../src/contract/habit.js";
 import { FSM_STATE_TEXT, NEXT_ON, RULE_IF } from "../src/world/labels.js";
 
 describe("습관 FSM 그림 자료(habitView)", () => {

@@ -41,6 +41,22 @@ describe("폰 보정 실시간 트윈", () => {
     expect(engine.setEye).toHaveBeenLastCalledWith(null);
   });
 
+  it("걷기 길 자리(place)가 있으면 엔진 눈 자리는 그 자리이고 방향 · 숙임 · 높이는 폰 눈, 카메라도 그 자리 둘레를 담는다", () => {
+    const v = BAKE_VIEWS[HOME]!;
+    const { rerender } = render(<CalibrateTwin home={HOME} place={[14.2, 2.4]} />);
+    const aligned = eye();
+    act(() => { onMessage!(aligned); });
+    expect(engine.setEye).toHaveBeenLastCalledWith({ ...aligned.eye, position: [14.2, 2.4] });
+    const [u, w] = planToPixel(v, [14, 2]);
+    expect(views.at(-1)).toEqual({ cx: u, cy: w, scale: 450 / (5 * (v.width / v.orthoScale)) });
+    // 영상 시각이 흘러 걷기 길 자리가 바뀌면 같은 폰 눈의 자리만 따라간다
+    rerender(<CalibrateTwin home={HOME} place={[12, 2.6]} />);
+    expect(engine.setEye).toHaveBeenLastCalledWith({ ...aligned.eye, position: [12, 2.6] });
+    // 추정 눈이면 자리가 있어도 지운다
+    act(() => { onMessage!(eye({ estimated: true })); });
+    expect(engine.setEye).toHaveBeenLastCalledWith(null);
+  });
+
   it("카메라: 눈이 없으면 그림 전체, 눈이 오면 1m 칸으로 반올림한 눈 자리 둘레 5m를 담는다", () => {
     const v = BAKE_VIEWS[HOME]!;
     render(<CalibrateTwin home={HOME} />);

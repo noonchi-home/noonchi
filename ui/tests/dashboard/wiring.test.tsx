@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { DeviceView, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import { Dashboard } from "../../src/dashboard/Dashboard";
 import run from "../../src/dashboard/fake-run.json";
-import { EMPTY_DASH, reduceDash } from "../../src/dashboard/data";
-import { timelineLast } from "../../src/dashboard/timeline";
-import { branchDecision, PLAN } from "./fixtures";
 
 const SPOT = new Map<string, { x: number; y: number; visible: boolean }>();
 vi.mock("../../src/twin/use-anchors", () => ({
@@ -51,8 +48,6 @@ function stubServer(eye: boolean, twin = true) {
 }
 
 const moment = (n: number) => run.moments[n]!.messages as ServerMessage[];
-/** 그 순간 자료의 가장 늦은 때(시간 줄의 지금으로 쓴다). */
-const lastOf = (n: number) => timelineLast(moment(n).reduce((s, m) => reduceDash(s, m, 0), EMPTY_DASH))!;
 const statusCells = (label: string) => within(screen.getByRole("rowheader", { name: label }).closest("tr")!).getAllByRole("cell");
 const turnedOn: ServerMessage = {
   type: "agent", event: "action", sessionId: "phone",
@@ -70,11 +65,6 @@ const pending: ServerMessage = {
 
 const called = (path: string) => vi.mocked(fetch).mock.calls.some((c) => c[0] === path);
 const phonePane = () => screen.getByRole("region", { name: "폰 카메라" });
-const talk = () => document.querySelector<HTMLElement>("[data-talk]")!;
-/** 메시지 상자에 보이는 줄 글(오래된 것부터). */
-const messageTexts = () => [...talk().querySelectorAll("[data-talk-line]")].map((l) => l.textContent);
-/** 메시지 상자 최신 줄. */
-const sayLine = () => talk().querySelector<HTMLElement>('[data-talk-line="new"]')!;
 
 /** 대시보드를 그리고 health·소켓이 붙을 때까지 기다린 뒤 연결을 연다. */
 async function mount(eye: boolean) {

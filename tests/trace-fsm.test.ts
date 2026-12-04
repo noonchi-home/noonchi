@@ -1,9 +1,7 @@
 // Agent Trace가 사람 상태 FSM이 한 일을 고정 낱말로 보인다: FSM 판단 줄의 상태·화살표, 행동 선택 줄의 화살표 조건과 배운 화살표,
 // 목표를 버린 까닭, 실행 전 검사 통과 항목, 사람이 떠난 뒤 첫 명령 시간. 모델이 쓴 글·기억의 사건 글은 줄에 싣지 않는다.
 import { describe, expect, it } from "vitest";
-import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
-import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
-import { CUP_LEAVE_ON, CUP_NEXT_ON, withCupRule } from "../src/brain/history/cup-rules.js";
+import { CUP_LEAVE_ON, CUP_NEXT_ON } from "../src/brain/history/cup-rules.js";
 import { ACTIVITY_SHORT, FSM_STATE_SHORT } from "../src/world/labels.js";
 import type { AttemptKey } from "../src/contract/assistance.js";
 import type { GoalDrop, PendingGoal } from "../src/contract/goal.js";

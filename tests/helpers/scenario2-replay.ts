@@ -35,7 +35,7 @@ import { callDestination, callPlaces, withChosenStation } from "../../src/agent/
 /** 관찰 모드 자리 고르기(chooseStation, LLM)의 재생 대역: 사람 말 「클로이드!」만 있고 사용자 자리를 모를 때 책상 관찰 자리를 고른다. */
 const chooseForCall = (places: { id: string; name: string }[]) => places.find((p) => p.id === "desk_watch")?.id ?? null;
 import { textFromWorld } from "../../src/world/text.js";
-import { PHONE, POSE_MS, REACT_MS, VLM_STEP_MS, WALK_MPS, cameraAt, center, fact, floor, heldCupAt, map, nextVlmCapture, personSight, scene, walkMap } from "./home-realism.js";
+import { PHONE, POSE_MS, REACT_MS, VLM_STEP_MS, WALK_MPS, cameraAt, center, fact, floor, heldCupAt, map, nextVlmCapture, personSight, walkMap } from "./home-realism.js";
 
 import type { S2Event, S2Kind } from "../../scripts/scenario2-judge.js";
 export type { S2Event, S2Kind } from "../../scripts/scenario2-judge.js";

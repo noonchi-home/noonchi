@@ -8,7 +8,6 @@ import type { Detection, EngineFrame } from "../src/contract/observe.js";
 import { sha256 } from "../src/observe/ring.js";
 import { WorldState } from "../src/world/state/world.js";
 import { det } from "./helpers/detectors.js";
-import { see } from "./helpers/vlm-scene.js";
 import { cameraAt } from "./helpers/home-realism.js";
 
 const T = (h: number, m: number, s: number) => Date.UTC(2026, 10, 7, h - 9, m, s);

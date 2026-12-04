@@ -1,10 +1,10 @@
 // API 경로: 기록·반성·기억 판본·판단(기록 DB, src/brain/history/).
 import type { HistoryKind } from "../../contract/history.js";
 import { HISTORY_KINDS } from "../../brain/index.js";
-import { DAY_TEXT, daySummary, isDay, reflectionDetail } from "../../brain/index.js";
+import { daySummary, isDay, reflectionDetail } from "../../brain/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import { leaveCompare, tvCheck } from "../home/leave.js";
-import { HttpError, readJson, type RouteKit } from "./kit.js";
+import { HttpError, type RouteKit } from "./kit.js";
 
 export function brainRoutes({ route, opts, hub }: RouteKit): void {
   // ── 기록 ──
