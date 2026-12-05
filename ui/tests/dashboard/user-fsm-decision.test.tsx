@@ -183,8 +183,8 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
   const trace = screen.getByRole("region", { name: "Agent Trace" });
   const last = [...trace.querySelectorAll("tbody tr")].at(-1)!;
   const cells = [...last.querySelectorAll("td")];
-  expect(cells.map(td => td.textContent)).toEqual(["EXECUTION", "Cancel", "personholdingbottle_1start", "rest cancelled"]);
-  expect([...cells[2]!.querySelectorAll("[data-graph-node], [data-graph-relation]")].map(el => el.textContent)).toEqual(["person", "holding", "bottle_1"]);
+  expect(cells.map(td => td.textContent)).toEqual(["Cancel", "personholdingbottle_1start", "rest cancelled"]);
+  expect([...cells[1]!.querySelectorAll("[data-graph-node], [data-graph-relation]")].map(el => el.textContent)).toEqual(["person", "holding", "bottle_1"]);
   expect(trace).not.toHaveTextContent("activity_cancelled");
   // 멈춤은 「Cancel」 한 줄로만 보인다: 취소된 실행 단계 줄(move | stopped)은 없다
   expect(trace).not.toHaveTextContent("move");

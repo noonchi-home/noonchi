@@ -12,7 +12,7 @@ type Stored = Pick<TraceRow, "kind" | "name" | "input" | "output" | "state" | "o
 const { rows } = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-rows-1203.json"), "utf8")) as { rows: Stored[] };
 const hangul = /[가-힣]/;
 
-it("실제 기록의 모든 Agent Trace 줄(관찰·실행·도구·LLM 포함)은 KIND·NAME·INPUT·OUTPUT 칸에 한국어가 없다", () => {
+it("실제 기록의 모든 Agent Trace 줄(관찰·실행·도구·LLM 포함)은 NAME·INPUT·OUTPUT 칸에 한국어가 없다", () => {
   expect(rows.length).toBeGreaterThan(100);
   const shown: string[][] = [];
   rows.forEach((row, i) => {
@@ -21,7 +21,7 @@ it("실제 기록의 모든 Agent Trace 줄(관찰·실행·도구·LLM 포함)�
     shown.push(...lines.map(line => [...line.querySelectorAll("td")].map(td => td.textContent ?? "")));
     cleanup();
   });
-  // 줄마다 보인다(숨는 줄이 없어 모든 글을 본다)
+  // 숨긴 사건은 같은 표의 빈 상태로 표시된다.
   expect(shown).toHaveLength(rows.length);
   expect(shown.filter(cells => cells.some(text => hangul.test(text)))).toEqual([]);
 });

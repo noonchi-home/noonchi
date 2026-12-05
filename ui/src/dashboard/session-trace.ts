@@ -1,5 +1,6 @@
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace";
 import { TRACE_KEPT } from "../../../src/shared/trace";
+import { TRACE_LABELS } from "../../../src/record/trace-labels";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
 import { USER_FSM_CANCEL_ROW, USER_FSM_PLAN_ROW, USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
 import { cancelledRun, type CancelCause } from "./user-fsm";
@@ -22,6 +23,7 @@ function classOf(id: string) {
  *  보이는 모양(불투명·속이 비침), 화면 켜짐·꺼짐, 대상이 아닌 설비·물건, 등장·사라짐은 뺀다. 구조화된 관찰이 없는 사건 줄과 다른 종류 줄은 그대로 둔다.
  *  화면 켜짐·꺼짐은 사진마다 흔들리는 답이다. 확인된 가전 전원은 「가전 상태 변화」 줄(구조화된 관찰 없음)이 보인다. */
 function shownRow(row: TraceRow, targets: ReadonlySet<string>) {
+  if (row.kind === "LLM" && row.name === TRACE_LABELS.vlm[1]) return false;
   const o = row.observation;
   if (row.kind !== "OBSERVATION" || !o) return true;
   if (PERSON.has(o.kind)) return true;
@@ -38,20 +40,27 @@ const FSM_ROWS: ReadonlySet<string> = new Set([...Object.values(USER_FSM_TRACE_R
 const RUN_KINDS: ReadonlySet<TraceRow["kind"]> = new Set(["EXECUTION", "TOOL", "GUARDRAIL"]);
 
 const TASK_TEXT: ReadonlySet<string> = new Set(Object.values(ACTION_TASKS));
+export type SessionTraceRow = TraceRow & { pairedTrigger?: TraceRow };
+
+/** TraceJournal numbers rows within each epoch. A retained row can sit beside a much older row after eviction. */
+function consecutive(left: TraceRow, right: TraceRow) {
+  const numbered = /^(.*:)(\d+)$/.exec(left.id);
+  return numbered ? right.id === numbered[1] + String(Number(numbered[2]) + 1) : true;
+}
 /** 사용자 FSM 판단 줄은 Trigger 하나에 한 줄이다:
  *  INPUT은 바로 앞 Trigger 인식 줄의 Trigger 이름, OUTPUT은 새 상태(타이머)만이다(행동은 계획 준비·TOOL 줄과 현재 판단 카드가 보인다).
  *  앞서 찍은 기록의 행동 글(「컵 치우기」)은 빼고, 행동만 있던 줄은 그때 상태(옛 INPUT)를 낸다.
  *  한 판단의 줄은 Trigger 인식 줄 바로 뒤에 붙어 기록된다: 사이에 다른 줄이 있으면 다른 판단이다(앞에 Trigger 줄이 없는 LLM 상태 맞추기는 INPUT 그대로).
  *  앞서 찍은 기록(이름 FSM 이동, INPUT 그때 상태, 행동 줄이 이동 줄과 따로)도 같게 보인다. */
-function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[]): TraceRow[] {
-  const out: TraceRow[] = [];
+function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[]): SessionTraceRow[] {
+  const out: SessionTraceRow[] = [];
   let trigger: TraceRow | undefined;
   // 마지막 Trigger 인식 줄(다른 줄에 끊기지 않음): 바로 앞 Trigger 줄이 없는 판단 줄(LLM 상태 맞춤)의 입력이다
   let lastTrigger: TraceRow | undefined;
   let decision = -1;
   let kept: string[] = [];
   const reset = () => { decision = -1; kept = []; };
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     // 취소된 활동 종료 줄 → 「명령 취소 | 원인 Trigger 근거 | 남은 단계 취소」
     const cancelled = cancelledRun(row, causes);
     if (cancelled) {
@@ -75,7 +84,13 @@ function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[])
     const named = { ...row, name: USER_FSM_TRACE_ROWS.move, output: states.length ? states.join(" · ") : old || row.output };
     if (!trigger) { out.push(lastTrigger ? { ...named, input: lastTrigger.output } : named); continue; }
     kept = [...kept, ...states.filter(o => !kept.includes(o))];
-    const merged = { ...named, input: trigger.output, output: kept.length ? kept.join(" · ") : named.output };
+    const previous: SessionTraceRow = decision >= 0 ? out[decision]! : trigger;
+    const paired = (decision < 0 || previous.pairedTrigger?.id === trigger.id)
+      && rows[index - 1]?.id === previous.id && previous.activity_id === row.activity_id && consecutive(previous, row)
+      && (Object.hasOwn(USER_FSM_TRACE_OLD, row.name) || row.input === trigger.output)
+      && (!row.cause_id || row.cause_id === trigger.id);
+    const merged = { ...named, input: trigger.output, output: kept.length ? kept.join(" · ") : named.output,
+      ...(paired ? { pairedTrigger: trigger } : {}) };
     if (decision >= 0) out[decision] = merged;
     else { decision = out.length; out.push(merged); }
   }
@@ -90,7 +105,7 @@ export function userFsmRecord(revisions: readonly SessionTraceRevision[]) {
 /** 보일 줄(오래된 것부터). 카드는 높이에 드는 최근 줄만 그린다(SessionAgentTrace). targets는 지금 판단·실행 중 판단의 대상 id다.
  *  사용자 FSM 기록(fsmRecord)이거나 줄에 사용자 FSM 줄이 있으면 Trigger 인식·사용자 FSM 판단(Trigger 하나에 한 줄)·계획 준비·실행 단계 줄만 보인다
  *. 사용자 FSM 기록은 첫 Trigger 인식 줄 전의 관찰 줄도 보이지 않는다. */
-export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = [], causes: readonly CancelCause[] = [], fsmRecord = false) {
+export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = [], causes: readonly CancelCause[] = [], fsmRecord = false): SessionTraceRow[] {
   if (fsmRecord || rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows, causes).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind));
   const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));
   return rows.filter(row => shownRow(row, kinds));
