@@ -313,8 +313,7 @@ it("Agent Trace가 남는 높이를 차지하고 장면·Trace 칩의 기존 서
   expect(cssValue(".monitor-agent-trace", "flex")).toBe("1 1 0");
   expect(cssValue(".monitor-agent-trace", "min-height")).toBe("0");
   expect(cssValue(".monitor-agent-trace > div", "height")).toBeUndefined();
-  // 칸 글은 한 줄이다(OUTPUT만 낱말 사이에서 접는다). INPUT 칩 셋은 칸보다 길 때만 칩 사이에서 둘째 줄로 내린다
-  expect(cssValue(".monitor-trace-table td", "white-space")).toBe("nowrap");
+  expect(cssValue(".monitor-trace-table td", "white-space")).toBe("normal");
   expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("wrap");
   // Agent Trace INPUT 칩 글만 한 단계 작다(label → caption). 장면 그래프 칩 글·칩 여백은 그대로다.
   // 장면 그래프 속성 칩도 노드 · 관계 칩과 같은 칩이다: 속성 줄 높이가 관계 줄과 같다
