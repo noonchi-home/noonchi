@@ -4,13 +4,11 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { SceneRelation } from "../../../src/contract/observe";
 import { ATTRIBUTE_VALUES, CLASSES, GRAPH_ACTOR, GRAPH_NONE, type AttributeValue, type RoomKey } from "../../../src/world/vocab";
 
-/** 카드가 먼저 잡아 보는 줄 자리 수. 카드는 열의 남는 높이를 받고(크기 고정), 들어가지 않는 줄 자리는 뺀다(SceneGraphCard). */
-export const SCENE_MAX = 8;
+export const SCENE_MAX = 5;
 
 /** rank: 넘칠 때 남기는 차례(작을수록 먼저). 바뀐 관계 → 사람 관계 → 물건 관계.
  *  attribute: 속성 줄(관계가 아니라 노드 속성 값)의 노드 · 속성 · 값(슬라이드 표기 「tv_1.vision = turned_on」의 세 칸). 관계 줄이면 null이고, 속성 줄이면 관계·대상은 빈 글이다. */
 export interface SceneRow { key: string; subject: string; relation: string; object: string; attribute: SceneAttribute | null; place: string; changed: boolean; rank: number }
-/** 속성 줄 세 칸: 카드는 [node]. [name] = [value] 칩으로 그린다. */
 export interface SceneAttribute { node: string; name: string; value: string }
 
 /** 「cup_1」 → 「cup」. 낱말 표에 있는 낱말(dining_table 등)은 그대로. */

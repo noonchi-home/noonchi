@@ -16,7 +16,7 @@ import { ATTRIBUTE_VALUES, ATTRIBUTES, CLASSES, DEVICE_STATES, FURNITURE, GRAPH_
 /** 영어 원본이 없는 고정 글의 화면 낱말. */
 export const EN = {
   person: "User state", robot: "Robot state", sceneGraph: "Scene graph", changed: "changed", noScene: "no scene", trigger: "Trigger",
-  noTrace: "no trace", timer: (sec: number) => `timer ${sec}s`, seconds: (sec: string) => `${sec}s`,
+  noTrace: "no trace", seconds: (sec: string | number) => `${sec}s`,
   /** Agent Trace 사용자 FSM 흐름 줄 이름. */
   rows: {
     [USER_FSM_TRACE_ROWS.trigger]: "Trigger", [USER_FSM_TRACE_ROWS.move]: "User FSM", [USER_FSM_PLAN_ROW.name]: "Plan ready", [USER_FSM_CANCEL_ROW.name]: "Cancel",

@@ -12,11 +12,9 @@ export function GraphChips({ subject, relation, object, change }: { subject: str
   </span>;
 }
 
-/** 장면 그래프 속성 줄: 노드 칩 · 「.」 · 속성 칩(강조 칩) · 「=」 · 값 칩(노드 칩 모양). 「.」 · 「=」는 칩이 아닌 작은 글이다. */
 export function AttributeChips({ node, name, value }: SceneAttribute) {
   return <span data-graph-chips className="monitor-graph-chips">
     <Status data-graph-node>{node}</Status>
-    <small data-graph-mark>.</small>
     <Status variant="brand" data-graph-attribute>{name}</Status>
     <small data-graph-mark>=</small>
     <Status data-graph-node>{value}</Status>

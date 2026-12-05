@@ -11,7 +11,7 @@ import { MonitorMascot } from "./MonitorMascot";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
 import { filmClock, lastWhere } from "./manual-timeline";
-import { cancelCauses, cancelledRun, userFsmDecision, userFsmState, userFsmTrigger } from "./user-fsm";
+import { cancelCauses, cancelledRun, userFsmDecision, userFsmState, userFsmTimer, userFsmTrigger } from "./user-fsm";
 import { sceneGraphRows } from "./scene-graph";
 import { SceneGraphCard } from "./SceneGraphCard";
 import { clipObservation, runningDecision } from "./monitor-view";
@@ -114,21 +114,24 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
   const fsmDecision = userFsmDecision(session.through, entries, tvResult?.power === "off", traceRows.flatMap(row => cancelledRun(row, causes) ?? []));
   // 오른쪽 열은 코드 원래 이름이다: 로봇 상태 코드 그대로
   const robotState = robot ?? null;
-  // 오른쪽 열 차례: 상태 카드 → 장면 그래프 → Agent Trace → 현재 판단(+마스코트). Node Bus 카드는 없다
   return <div data-system-state className="flex h-full flex-col gap-4 overflow-y-auto pt-5 [&>section]:shrink-0">
     {session.error && <p role="alert">{session.error}</p>}
-    <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
-    <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
-    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} userFsmRecord={session.userFsmRecord} />
     <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
+      timerSeconds={userFsmTimer(session.through)}
       lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
       mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
         receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
           session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />
+    <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
+    <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
+    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} userFsmRecord={session.userFsmRecord} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogTitle>{dialog && W[dialog]}</DialogTitle>
-        {snapshot && (dialog === "person" ? <StateDetails snap={snapshot}/> : <RobotDetails events={session.stateDeliveries}/>)}
+        {snapshot && (dialog === "person" ? <>
+          {activity && <p>{activity}</p>}
+          <StateDetails snap={snapshot}/>
+        </> : <RobotDetails events={session.stateDeliveries}/>)}
       </DialogContent>
     </Dialog>
   </div>;

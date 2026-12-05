@@ -32,9 +32,6 @@ function shownRow(row: TraceRow, targets: ReadonlySet<string>) {
   return kind !== undefined && targets.has(kind);
 }
 
-/** Agent Trace 카드가 늘 담는 줄 수(카드 최소 높이). 열의 남는 높이를 받아 더 많은 줄을 보인다. */
-export const TRACE_ROWS = 3;
-
 /** 앞서 찍은 기록의 옛 줄 이름(FSM 이동)도 사용자 FSM 줄이다. */
 const FSM_ROWS: ReadonlySet<string> = new Set([...Object.values(USER_FSM_TRACE_ROWS), ...Object.keys(USER_FSM_TRACE_OLD), USER_FSM_PLAN_ROW.name]);
 /** 실행 단계 줄: 실행 안내·활동 종료(EXECUTION), 가전·근접 도구(TOOL), 실행 전 검사·보류(GUARDRAIL). */
