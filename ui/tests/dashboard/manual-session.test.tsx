@@ -36,9 +36,9 @@ it("shows the records in order (the card keeps as many as fit), replacing an ear
   const at = (ms: number) => recordedTraceAt(revisions, {key:"test",seq:2,atMs:ms,archiveStartSeq:2}, 1230);
   const view = render(<SessionAgentTrace rows={at(1233)} />);
   expect(screen.getByRole("cell", {name:"no trace"})).toBeVisible();
-  expect(screen.getAllByRole("columnheader").map(c => c.textContent)).toEqual(["KIND","NAME","INPUT","OUTPUT"]);
+  expect(screen.getAllByRole("columnheader").map(c => c.textContent)).toEqual(["NAME","INPUT","OUTPUT"]);
   // 결과가 오기 전 줄의 출력은 「pending」이다(기록 글 「결과 대기 중」). 표에 없는 글은 받은 그대로다
-  const shown = (row: TraceRow) => [row.kind, row.name, row.input, row.state === "pending" ? "pending" : row.output];
+  const shown = (row: TraceRow) => [row.name, row.input, row.state === "pending" ? "pending" : row.output];
   for (let count = 1; count <= 6; count++) {
     const visible = [pending, ...later].slice(0, count);
     view.rerender(<SessionAgentTrace rows={at(1233+count)} />);
@@ -132,21 +132,21 @@ it("writes each observation's own subject and result inline and preserves legacy
     within(row).getAllByRole("cell").map(cell => cell.textContent));
   // 관찰 줄은 대상 id와 상태 키 그대로, 옛 줄·실행 줄은 같은 표의 원래 이름이다(사용자 12-03 「원래 영어면 그냥 원래대로 영어로」). 표에 없는 글은 받은 그대로다
   expect(cells()).toEqual([
-    ["OBSERVATION","object_changed","oven_room","not_in_use"],
-    ["OBSERVATION","object_changed","cup_1","in_hand"],
-    ["OBSERVATION","person_changed","person","person_gone"],
-    ["OBSERVATION","object_changed","target watch","changed"],
-    ["EXECUTION","turn off tv","TV 전원 확인","카메라 확인 실패"],
+    ["object_changed","oven_room","not_in_use"],
+    ["object_changed","cup_1","in_hand"],
+    ["person_changed","person","person_gone"],
+    ["object_changed","target watch","changed"],
+    ["turn off tv","TV 전원 확인","카메라 확인 실패"],
   ]);
   view.rerender(<SessionAgentTrace rows={[oven, cup, person]} targets={["oven_room"]} />);
   expect(cells()).toEqual([
-    ["OBSERVATION","object_changed","oven_room","not_in_use"],
-    ["OBSERVATION","object_changed","cup_1","in_hand"],
-    ["OBSERVATION","person_changed","person","person_gone"],
+    ["object_changed","oven_room","not_in_use"],
+    ["object_changed","cup_1","in_hand"],
+    ["person_changed","person","person_gone"],
   ]);
   const goal: TraceRow = {...legacy, id:"goal", kind:"AGENT", name:"목표 준비", input:"컵 치우기 · 컵 12 · 식탁", output:"다음 활동 관찰 중"};
   view.rerender(<SessionAgentTrace rows={[goal]} />);
-  expect(cells()).toEqual([["AGENT","goal","clear cup · cup_12 · dining_table","goal_checking"]]);
+  expect(cells()).toEqual([["goal","clear cup · cup_12 · dining_table","goal_checking"]]);
   view.rerender(<SessionAgentTrace rows={[oven, cup, person, legacy, failed]} targets={["oven_room"]} />);
   const cancelled: TraceRow = {...failed, state:"cancelled", output:"사용자 요청으로 중단"};
   view.rerender(<SessionAgentTrace rows={[cancelled]} />);

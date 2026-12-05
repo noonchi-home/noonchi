@@ -124,7 +124,8 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
           session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />
     <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
     <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
-    <SessionAgentTrace rows={traceRows} targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} userFsmRecord={session.userFsmRecord} />
+    <SessionAgentTrace key={JSON.stringify([session.latest?.session, session.point.segment, session.live])} rows={traceRows}
+      targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} deliveries={session.through} userFsmRecord={session.userFsmRecord} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogTitle>{dialog && W[dialog]}</DialogTitle>

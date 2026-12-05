@@ -122,7 +122,7 @@ it("0번 스케치에서 장면 세 줄은 두 줄을 비워 두고 다섯째 �
   expect(cssValue(".monitor-scene-graph [data-scene-trigger]", "height")).toBe("calc(var(--text-label--line-height) + 20px)");
 });
 
-it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목표 준비 줄도 KIND·NAME·INPUT(칩)·OUTPUT 글이 확정 시안과 같다(기록된 한국어 글은 원래 이름으로)", () => {
+it("앞서 찍은 기록에서도 NAME·INPUT(칩)·OUTPUT은 시안의 글을 보존하고 KIND 칸을 생략한다", () => {
   // 08 기록에 저장된 꼴: 근거의 사람은 번호 없이, 상태 이동 줄은 옛 이름 「FSM 이동」과 입력 그때 상태,
   // 미리 계획은 「목표 준비」 줄(작성 중 → 준비됨), 그 사이 LLM 계획 작성 줄
   const row = (id: string, name: string, input: string, output: string, kind: TraceRow["kind"] = "AGENT"): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind,
@@ -132,19 +132,19 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목�
     row("g2", "목표 준비", "컵 1 · 거실·복도 식탁", "미리 만든 계획 준비됨")]} />);
   const table = screen.getByRole("table", { name: "Agent Trace" });
   const sketchTable = sketch.querySelector(".trace")!;
-  expect(within(table).getAllByRole("columnheader").map(text)).toEqual([...sketchTable.querySelectorAll("th")].map(text));
+  expect(within(table).getAllByRole("columnheader").map(text)).toEqual([...sketchTable.querySelectorAll("th")].slice(1).map(text));
   // 칸 글: 칩이 있는 칸은 칩 글을 차례대로(시안의 .chip·.tag, 화면의 그래프 칩)
   const cells = (row: Element, chips: string) => [...row.querySelectorAll("td")].map(td =>
     td.querySelector(chips) ? [...td.querySelectorAll(chips)].map(text).join("|") : text(td));
   const shown = within(table).getAllByRole("row").slice(1).map(row => cells(row, "[data-graph-node], [data-graph-relation], [data-graph-change]"));
-  const drawn = [...sketchTable.querySelectorAll("tbody tr")].map(row => cells(row, ".chip, .tag"));
+  const drawn = [...sketchTable.querySelectorAll("tbody tr")].map(row => cells(row, ".chip, .tag").slice(1));
   // 시안 세 줄: Trigger → User FSM → Plan ready(미리 만든 계획이 준비된 때 한 줄)
   expect(drawn).toHaveLength(3);
   expect(shown).toEqual(drawn);
 });
 
 const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
-  { table: number; words: Record<"KIND" | "NAME" | "OUTPUT", Record<string, number>>; input: { text: Record<string, number>; chips: Record<string, number> } };
+  { table: number; words: Record<"NAME" | "OUTPUT", Record<string, number>>; input: { text: Record<string, number>; chips: Record<string, number> } };
 function traceAt(columnWidth: number) {
   const execution: TraceRow = { ...latestTrigger, id: "m", kind: "EXECUTION", name: "activity_result",
     input: "person.place → not_visible", output: "command_received" };
@@ -163,21 +163,20 @@ function columnWidth(table: HTMLTableElement, name: string, tableWidth: number) 
   return value.endsWith("%") ? tableWidth * parseFloat(value) / 100 : parseFloat(value);
 }
 
-it("1920에서 KIND·NAME을 줄여도 긴 단어가 들어가고 OUTPUT은 175px이며 INPUT의 관계 칩과 시작·끝 표가 한 줄에 들어간다", () => {
+it("1920에서 KIND의 폭은 INPUT으로 가고 OUTPUT은 175px이며 관계 칩과 시작·끝 표가 한 줄에 들어간다", () => {
   const table = traceAt(711);
-  const kind = columnWidth(table, "KIND", widths.table);
+  expect(table.querySelectorAll("col")).toHaveLength(3);
   const name = columnWidth(table, "NAME", widths.table);
   const output = columnWidth(table, "OUTPUT", widths.table);
-  const [kindCell, nameCell, inputCell] = table.tBodies[0]!.rows[0]!.cells;
+  const [nameCell, inputCell] = table.tBodies[0]!.rows[0]!.cells;
   expect(getComputedStyle(table).tableLayout).toBe("fixed");
   expect(getComputedStyle(table.querySelector('col[data-trace-col="INPUT"]')!).width).toBe("auto");
   expect(output).toBe(175);
-  expect.soft(kind).toBeLessThan(95);
   expect.soft(name).toBeLessThan(135);
-  expect(kind - horizontalPadding(kindCell!)).toBeGreaterThanOrEqual(Math.max(...Object.values(widths.words.KIND)));
   expect(name - horizontalPadding(nameCell!)).toBeGreaterThanOrEqual(Math.max(...Object.values(widths.words.NAME)));
 
-  const room = widths.table - kind - name - output - horizontalPadding(inputCell!);
+  const room = widths.table - name - output - horizontalPadding(inputCell!);
+  expect(room).toBeGreaterThanOrEqual(widths.table - 124 - 175 - horizontalPadding(inputCell!));
   const group = inputCell!.querySelector("[data-graph-chips]")!;
   const spacing = getComputedStyle(group);
   const gap = parseFloat(spacing.columnGap === "normal" ? spacing.gap : spacing.columnGap);
@@ -201,15 +200,15 @@ it("Trace가 빈 상태에서 긴 관계 행으로 바뀌어도 표 머리와 �
   expect(columns()).toEqual(initial);
 });
 
-it("1280에서 긴 KIND·NAME·INPUT은 셀 안에서 줄바꿈하고, INPUT보다 긴 칩은 칩 안에서도 이어 읽을 수 있다", () => {
+it("1280에서 긴 NAME·INPUT은 셀 안에서 줄바꿈하고, INPUT보다 긴 칩은 칩 안에서도 이어 읽을 수 있다", () => {
   const table = traceAt(468);
-  const [kind, name, input] = table.tBodies[0]!.rows[1]!.cells;
-  expect([kind!.textContent, name!.textContent, input!.textContent]).toEqual(["EXECUTION", "activity_result", "person.place → not_visible"]);
+  const [name, input] = table.tBodies[0]!.rows[1]!.cells;
+  expect([name!.textContent, input!.textContent]).toEqual(["activity_result", "person.place → not_visible"]);
   // 1280 화면에서 오른쪽 열 468px, 테두리와 양쪽 3% 여백을 뺀 표는 약 438px.
   const tableWidth = 438;
-  const fixedWidth = ["KIND", "NAME", "OUTPUT"].reduce((sum, col) => sum + columnWidth(table, col, tableWidth), 0);
+  const fixedWidth = ["NAME", "OUTPUT"].reduce((sum, col) => sum + columnWidth(table, col, tableWidth), 0);
   expect.soft(tableWidth - fixedWidth - horizontalPadding(input!)).toBeGreaterThanOrEqual(widths.input.text["left seat(chair)"]!);
-  for (const cell of [kind!, name!, input!]) {
+  for (const cell of [name!, input!]) {
     const css = getComputedStyle(cell);
     expect([css.whiteSpace, css.overflowWrap]).toEqual(["normal", "anywhere"]);
     expect(css.overflow).not.toBe("hidden");

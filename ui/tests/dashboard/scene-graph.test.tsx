@@ -337,10 +337,9 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(판�
     traceRow("t5", "Trigger 인식", "사람1.장소 → 주방", "사람 나타남"),
   ]} />);
   const table = screen.getByRole("table", { name: "Agent Trace" });
-  // 머리줄 KIND · NAME · INPUT · OUTPUT
-  expect(within(table).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["KIND", "NAME", "INPUT", "OUTPUT"]);
+  expect(within(table).getAllByRole("columnheader").map(c => c.textContent)).toEqual(["NAME", "INPUT", "OUTPUT"]);
   const lines = within(table).getAllByRole("row").slice(1);
-  const input = (r: Element) => r.querySelectorAll("td")[2]!;
+  const input = (r: Element) => r.querySelectorAll("td")[1]!;
   const chips = (r: Element) => [...input(r).querySelectorAll("[data-graph-node], [data-graph-relation], [data-graph-change]")].map(el => [el.textContent, el.getAttribute("data-variant")]);
   // 관계 근거: [person][mouth_on][cup_1][start] — 관계 칩은 강조 칩, start/end는 brand 바탕 표. 사람·가구 낱말은 판단 근거처럼 번호가 없다
   expect(chips(lines[0]!)).toEqual([["person", "default"], ["mouth_on", "brand"], ["cup_1", "default"], ["start", "delivery"]]);
@@ -362,9 +361,9 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   ]} />);
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
   expect(lines.map(r => [...r.querySelectorAll("td")].map(td => td.textContent))).toEqual([
-    ["AGENT", "Trigger", "personsitting_onsofaend", "left seat(sofa)"],
-    ["AGENT", "User FSM", "left seat(sofa)", "watching_tv done"],
-    ["TOOL", "tv_off_run", "tv", "command_received"],
+    ["Trigger", "personsitting_onsofaend", "left seat(sofa)"],
+    ["User FSM", "left seat(sofa)", "watching_tv done"],
+    ["tv_off_run", "tv", "command_received"],
   ]);
   // 한 판단의 줄은 Trigger 줄 바로 뒤에 붙는다: 사이에 다른 줄이 있는 이동(LLM 상태 맞추기)은 따로 한 줄이고,
   // INPUT은 그 전 마지막 Trigger 이름이다(control 12-03 「맞춤 근거 Trigger」)
@@ -408,5 +407,5 @@ it("LLM 상태 맞춤으로 옮긴 판단 줄(바로 앞 Trigger 줄 없음)의 
     traceRow("m1", "사용자 FSM 판단", "대기", "TV 시청 중"),
   ]} />);
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
-  expect([...lines.at(-1)!.querySelectorAll("td")].map(td => td.textContent)).toEqual(["AGENT", "User FSM", "sat down(sofa)", "watching_tv ongoing"]);
+  expect([...lines.at(-1)!.querySelectorAll("td")].map(td => td.textContent)).toEqual(["User FSM", "sat down(sofa)", "watching_tv ongoing"]);
 });
