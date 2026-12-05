@@ -18,6 +18,15 @@ const sketch = new DOMParser().parseFromString(
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/right-column-sketch-1203.html"), "utf8"), "text/html");
 const text = (el: Element) => el.textContent!.trim();
 const monitorCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/dashboard/monitor-mascot.css"), "utf8");
+/** jsdom에는 배치가 없어 지정한 오른쪽 열 너비에 맞는 컨테이너 규칙을 직접 적용한다. */
+function applyContainerWidth(sheet: CSSStyleSheet, width: number) {
+  for (const rule of [...sheet.cssRules]) {
+    if (!(rule instanceof CSSContainerRule) || rule.containerName !== "system-monitor") continue;
+    const max = /max-width:\s*(\d+)px/.exec(rule.containerQuery);
+    if (max && width <= Number(max[1]))
+      for (const nested of rule.cssRules) sheet.insertRule(nested.cssText, sheet.cssRules.length);
+  }
+}
 /** monitor-mascot.css에서 그 선택자의 마지막 선언 값. */
 function cssValue(selector: string, property: string) {
   const css = monitorCss.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -71,11 +80,7 @@ it("좁은 열에서 Trigger 칩 넷이 세로로 쌓여도 08의 61초에 남�
   style.textContent = monitorCss;
   document.head.append(style);
   try {
-    // jsdom에는 배치가 없어 1280 화면에서 맞는 오른쪽 열 규칙을 직접 적용한다.
-    const compact = [...style.sheet!.cssRules].find((rule): rule is CSSContainerRule =>
-      rule instanceof CSSContainerRule && rule.containerName === "system-monitor" &&
-      Number(/max-width:\s*(\d+)px/.exec(rule.containerQuery)?.[1]) >= 480);
-    for (const rule of compact?.cssRules ?? []) style.sheet!.insertRule(rule.cssText, style.sheet!.cssRules.length);
+    applyContainerWidth(style.sheet!, 480);
     render(<SessionAgentTrace rows={[latestTrigger]} />);
     const table = screen.getByRole("table", { name: "Agent Trace" });
     const chips = table.querySelector<HTMLElement>("[data-graph-chips]")!;
@@ -139,41 +144,81 @@ it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목�
 });
 
 const widths = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/trace-widths-1920.json"), "utf8")) as
-  { table: number; padding: number; words: Record<"KIND" | "NAME" | "OUTPUT", Record<string, number>>; input: { text: Record<string, number>; chips: Record<string, number> } };
-/** 칸에 나오는 가장 긴 낱말 + 칸 안쪽 여백(px). */
-const fitted = (name: "KIND" | "NAME" | "OUTPUT") => Math.ceil(Math.max(...Object.values(widths.words[name]))) + widths.padding;
+  { table: number; words: Record<"KIND" | "NAME" | "OUTPUT", Record<string, number>>; input: { text: Record<string, number>; chips: Record<string, number> } };
+function traceAt(columnWidth: number) {
+  const execution: TraceRow = { ...latestTrigger, id: "m", kind: "EXECUTION", name: "activity_result",
+    input: "person.place → not_visible", output: "command_received" };
+  const { container } = render(<><style>{monitorCss}</style><SessionAgentTrace rows={[latestTrigger, execution]} /></>);
+  applyContainerWidth(container.querySelector("style")!.sheet!, columnWidth);
+  return container.querySelector("table")!;
+}
 
-it("Agent Trace 열 너비는 고정이다: KIND·NAME·OUTPUT은 그 칸에 나오는 가장 긴 낱말 + 칸 여백, INPUT은 남는 너비 전부. 줄 글이 바뀌어도 열 선언이 같다(control 12-03)", () => {
-  expect(cssValue(".monitor-trace-table", "table-layout")).toBe("fixed");
-  // 1920 폭 렌더 기록에서 잰 가장 긴 낱말: KIND 「EXECUTION」, NAME 「activity_result」, OUTPUT 「command_received」
-  for (const name of ["KIND", "NAME", "OUTPUT"] as const)
-    expect([name, cssValue(`.monitor-trace-table col[data-trace-col="${name}"]`, "width")]).toEqual([name, `${fitted(name)}px`]);
-  expect(cssValue('.monitor-trace-table col[data-trace-col="INPUT"]', "width")).toBeUndefined();
-  const row = (id: string, input: string, output: string): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind: "AGENT",
-    name: "사용자 FSM 판단", input, output, started_ms: null, ended_ms: null, state: "done" });
-  const cols = () => [...screen.getByRole("table", { name: "Agent Trace" }).querySelectorAll("colgroup > col")].map(c => c.getAttribute("data-trace-col") + "|" + c.getAttribute("style"));
-  const view = render(<SessionAgentTrace rows={[row("a", "마시기 시작", "음수 중")]} />);
-  const short = cols();
-  expect(short).toEqual(["KIND|null", "NAME|null", "INPUT|null", "OUTPUT|null"]);
-  view.rerender(<SessionAgentTrace rows={[row("b", "자리 떠남(소파)", "TV 시청 끝")]} />);
-  expect(cols()).toEqual(short);
+function horizontalPadding(el: Element) {
+  const css = getComputedStyle(el);
+  return parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+}
+
+function columnWidth(table: HTMLTableElement, name: string, tableWidth: number) {
+  const value = getComputedStyle(table.querySelector(`col[data-trace-col="${name}"]`)!).width;
+  return value.endsWith("%") ? tableWidth * parseFloat(value) / 100 : parseFloat(value);
+}
+
+it("1920에서 KIND·NAME을 줄여도 긴 단어가 들어가고 OUTPUT은 175px이며 INPUT의 관계 칩과 시작·끝 표가 한 줄에 들어간다", () => {
+  const table = traceAt(711);
+  const kind = columnWidth(table, "KIND", widths.table);
+  const name = columnWidth(table, "NAME", widths.table);
+  const output = columnWidth(table, "OUTPUT", widths.table);
+  const [kindCell, nameCell, inputCell] = table.tBodies[0]!.rows[0]!.cells;
+  expect(getComputedStyle(table).tableLayout).toBe("fixed");
+  expect(getComputedStyle(table.querySelector('col[data-trace-col="INPUT"]')!).width).toBe("auto");
+  expect(output).toBe(175);
+  expect.soft(kind).toBeLessThan(95);
+  expect.soft(name).toBeLessThan(135);
+  expect(kind - horizontalPadding(kindCell!)).toBeGreaterThanOrEqual(Math.max(...Object.values(widths.words.KIND)));
+  expect(name - horizontalPadding(nameCell!)).toBeGreaterThanOrEqual(Math.max(...Object.values(widths.words.NAME)));
+
+  const room = widths.table - kind - name - output - horizontalPadding(inputCell!);
+  const group = inputCell!.querySelector("[data-graph-chips]")!;
+  const spacing = getComputedStyle(group);
+  const gap = parseFloat(spacing.columnGap === "normal" ? spacing.gap : spacing.columnGap);
+  // 캡처 측정 당시 좌우 여백은 칩 셋이 각각 24px, 시작·끝 표가 16px이고 간격은 세 번에 6px씩이었다.
+  const oldSpacing = 3 * 24 + 16 + 3 * 6;
+  const newSpacing = [...group.children].reduce((total, chip) => total + horizontalPadding(chip), 3 * gap);
+  for (const [evidence, measured] of Object.entries(widths.input.chips))
+    expect(measured - oldSpacing + newSpacing, evidence).toBeLessThanOrEqual(room);
+  expect(Math.max(...Object.values(widths.input.text))).toBeLessThanOrEqual(room);
 });
 
-it("Agent Trace 글은 낱말 중간에서 끊기지 않고 잘리지 않는다: OUTPUT은 낱말 사이에서만 줄을 바꾸고, INPUT 글은 남는 너비에 들며, 칸보다 긴 칩 셋만 칩 사이에서 둘째 줄로 내린다(control 12-03)", () => {
-  const cell = { KIND: ".monitor-trace-table td:first-child:not([colspan])", td: ".monitor-trace-table td", OUTPUT: ".monitor-trace-table td:nth-child(4)" };
-  // KIND·NAME은 가장 긴 낱말이 드는 칸이라 한 줄이다
-  expect([cssValue(cell.KIND, "white-space"), cssValue(cell.KIND, "word-break"), cssValue(cell.KIND, "overflow-wrap")]).toEqual(["nowrap", "keep-all", undefined]);
-  expect(cssValue(cell.td, "white-space")).toBe("nowrap");
-  // OUTPUT은 낱말 사이에서만 줄을 바꾼다: 낱말 안에서 끊는 선언(overflow-wrap anywhere·break-word, word-break break-all)이 없다
-  expect([cssValue(cell.OUTPUT, "white-space"), cssValue(cell.OUTPUT, "word-break"), cssValue(cell.OUTPUT, "overflow-wrap")]).toEqual(["normal", "keep-all", undefined]);
-  // INPUT 칸 = 표 너비 − 세 칸. 칩 없는 INPUT 글은 한 줄로 든다
-  const room = widths.table - fitted("KIND") - fitted("NAME") - fitted("OUTPUT") - widths.padding;
-  expect(Object.entries(widths.input.text).filter(([, px]) => px > room)).toEqual([]);
-  // 칸보다 긴 칩 셋(1920 폭 관계 근거 줄)은 칩 사이에서 둘째 줄로 내린다. 칩 글은 칩 안에서 나뉘지 않는다(Status whitespace-nowrap)
-  expect(Object.values(widths.input.chips).some(px => px > room)).toBe(true);
-  expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("wrap");
-  for (const selector of new Set(Object.values(cell))) {
-    expect(cssValue(selector, "overflow")).toBeUndefined();
-    expect(cssValue(selector, "text-overflow")).toBeUndefined();
+it("Trace가 빈 상태에서 긴 관계 행으로 바뀌어도 표 머리와 열 너비를 유지한다", () => {
+  const contents = (rows: TraceRow[]) => <><style>{monitorCss}</style><SessionAgentTrace rows={rows} /></>;
+  const view = render(contents([]));
+  const table = view.container.querySelector("table")!;
+  const header = table.tHead;
+  const columns = () => [...table.querySelectorAll("col")].map(col => [col.dataset.traceCol, getComputedStyle(col).width]);
+  const initial = columns();
+  view.rerender(contents([latestTrigger]));
+  expect(table.tHead).toBe(header);
+  expect(columns()).toEqual(initial);
+});
+
+it("1280에서 긴 KIND·NAME·INPUT은 셀 안에서 줄바꿈하고, INPUT보다 긴 칩은 칩 안에서도 이어 읽을 수 있다", () => {
+  const table = traceAt(468);
+  const [kind, name, input] = table.tBodies[0]!.rows[1]!.cells;
+  expect([kind!.textContent, name!.textContent, input!.textContent]).toEqual(["EXECUTION", "activity_result", "person.place → not_visible"]);
+  // 1280 화면에서 오른쪽 열 468px, 테두리와 양쪽 3% 여백을 뺀 표는 약 438px.
+  const tableWidth = 438;
+  const fixedWidth = ["KIND", "NAME", "OUTPUT"].reduce((sum, col) => sum + columnWidth(table, col, tableWidth), 0);
+  expect.soft(tableWidth - fixedWidth - horizontalPadding(input!)).toBeGreaterThanOrEqual(widths.input.text["left seat(chair)"]!);
+  for (const cell of [kind!, name!, input!]) {
+    const css = getComputedStyle(cell);
+    expect([css.whiteSpace, css.overflowWrap]).toEqual(["normal", "anywhere"]);
+    expect(css.overflow).not.toBe("hidden");
+    expect(css.textOverflow).not.toBe("ellipsis");
+  }
+  const group = table.querySelector("[data-graph-chips]")!;
+  expect(getComputedStyle(group).flexWrap).toBe("wrap");
+  for (const chip of group.children) {
+    const css = getComputedStyle(chip);
+    expect([css.maxWidth, css.whiteSpace, css.overflowWrap]).toEqual(["100%", "normal", "anywhere"]);
   }
 });

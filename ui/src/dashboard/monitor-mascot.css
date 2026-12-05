@@ -74,27 +74,33 @@
   overflow: auto;
 }
 .monitor-trace-table { table-layout: fixed; border-collapse: collapse; text-align: left; font-size: var(--text-label); line-height: var(--text-label--line-height); }
-/* 열 너비는 고정이다: 줄 글이 바뀌어도 칸이 흔들리지 않는다(control 12-03). KIND·NAME·OUTPUT은 그 칸에 나오는 가장 긴 낱말 + 칸 안쪽 여백 20px이고
-   INPUT은 남는 너비 전부다(1920 폭에서 렌더 기록 글을 잰 값: ui/tests/fixtures/trace-widths-1920.json).
-   낱말은 중간에서 끊기지 않는다: OUTPUT은 낱말 사이에서만 줄을 바꾸고, INPUT 칩 셋이 칸보다 길면 칩 사이에서 둘째 줄로 내린다 */
-.monitor-trace-table col[data-trace-col="KIND"] { width: 95px; }
-.monitor-trace-table col[data-trace-col="NAME"] { width: 135px; }
+.monitor-trace-table col[data-trace-col="KIND"] { width: 84px; }
+.monitor-trace-table col[data-trace-col="NAME"] { width: 124px; }
 .monitor-trace-table col[data-trace-col="OUTPUT"] { width: 175px; }
 .monitor-trace-table thead { height: 1px; position: sticky; top: 0; z-index: 1; }
 .monitor-trace-table tr { border: 0; }
-.monitor-trace-table :is(th, td) { padding: 6px 10px; vertical-align: middle; }
+.monitor-trace-table :is(th, td) { padding: 6px 4px; vertical-align: middle; }
+.monitor-trace-table :is(th, td):nth-child(4) { padding-left: 10px; padding-right: 10px; }
 .monitor-trace-table th { background: var(--brand); color: var(--on-brand); font-weight: 700; white-space: nowrap; }
-.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); white-space: nowrap; }
-.monitor-trace-table td:nth-child(4) { white-space: normal; word-break: keep-all; }
-.monitor-trace-table .monitor-graph-chips { flex-wrap: wrap; }
-/* Agent Trace INPUT 칩 글은 장면 그래프 칩보다 한 단계 작다(label → caption, 사용자 12-03). 칩 여백·시작/끝 표는 그대로 */
+.monitor-trace-table td { border-bottom: var(--ppt-table-rule) solid var(--rule); white-space: normal; overflow-wrap: anywhere; }
+.monitor-trace-table td:nth-child(4) { word-break: keep-all; }
+.monitor-trace-table .monitor-graph-chips { display: flex; flex-wrap: wrap; }
+.monitor-trace-table .monitor-graph-chips > [data-slot="status"] {
+  max-width: 100%;
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .monitor-trace-table .monitor-graph-chips :is([data-graph-node], [data-graph-relation]) { font-size: var(--text-caption); line-height: var(--text-caption--line-height); }
-.monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); white-space: nowrap; word-break: keep-all; }
+.monitor-trace-table td:first-child:not([colspan]) { font-size: var(--text-caption); color: var(--ink-3); }
 .monitor-trace-table tr[aria-current="true"] td { font-weight: 700; }
 
 @container system-monitor (max-width: 600px) {
-  .monitor-trace-table :is(th, td) { padding: 2px 10px; }
-  .monitor-trace-table .monitor-graph-chips { display: flex; row-gap: 1px; }
+  .monitor-trace-table col[data-trace-col="NAME"] { width: 20%; }
+  .monitor-trace-table col[data-trace-col="OUTPUT"] { width: 28%; }
+  .monitor-trace-table :is(th, td) { padding: 2px 4px; }
+  .monitor-trace-table .monitor-graph-chips { row-gap: 1px; }
   .monitor-trace-table .monitor-graph-chips > [data-slot="status"] { padding-top: 0; padding-bottom: 0; }
 }
 
