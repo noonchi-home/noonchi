@@ -4,7 +4,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
 import { recentSessionTraceRows, recordedTraceAt, userFsmRecord } from "./session-trace";
 import { api } from "../lib/api";
-import { userFsmState, userFsmTrigger } from "./user-fsm";
+import { userFsmState, userFsmTimer, userFsmTrigger } from "./user-fsm";
 import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, lastWhere, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
 import { sceneGraphRows } from "./scene-graph";
 import { runningDecision } from "./monitor-view";
@@ -127,7 +127,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const person=userFsmState(through);
         const scene=sceneGraphRows(through);
         const trigger=userFsmTrigger(through);
-        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,scene,trigger,archivedNodAge(acknowledgements[index], ms)]);
+        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,userFsmTimer(through),scene,trigger,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }
     };

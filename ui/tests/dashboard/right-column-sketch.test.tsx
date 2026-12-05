@@ -17,9 +17,10 @@ import { SessionAgentTrace } from "../../src/dashboard/SessionAgentTrace";
 const sketch = new DOMParser().parseFromString(
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/right-column-sketch-1203.html"), "utf8"), "text/html");
 const text = (el: Element) => el.textContent!.trim();
+const monitorCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/dashboard/monitor-mascot.css"), "utf8");
 /** monitor-mascot.css에서 그 선택자의 마지막 선언 값. */
 function cssValue(selector: string, property: string) {
-  const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/dashboard/monitor-mascot.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = monitorCss.replace(/\/\*[\s\S]*?\*\//g, "");
   let value: string | undefined;
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!m[1]!.split(",").some(part => part.trim() === selector)) continue;
@@ -43,6 +44,55 @@ const answer = (offsetMs: number, lines: string[]): StoredNodeDelivery => ({ id:
 const before = answer(1000, ["person sitting_on chair kitchen", "cup_1 placed_on dining_table kitchen"]);
 const now = answer(3000, ["person sitting_on chair kitchen", "person mouth_on cup_1 kitchen", "cup_1 placed_on dining_table kitchen"]);
 
+const latestTrigger: TraceRow = { id: "t", activity_id: "a", rev: 1, refs: {}, kind: "AGENT", name: "Trigger 인식",
+  input: "사람 입에 대고 있다 컵1 시작", output: "마시기 시작", started_ms: null, ended_ms: null, state: "done" };
+
+it("최신 한 행이 높이를 넘으면 키보드로 표를 스크롤해 끝까지 읽고 표 머리는 고정된다", () => {
+  const style = document.createElement("style");
+  style.textContent = monitorCss;
+  document.head.append(style);
+  try {
+    render(<SessionAgentTrace rows={[latestTrigger]} />);
+    const table = screen.getByRole("table", { name: "Agent Trace" });
+    const viewport = table.parentElement!;
+    expect(getComputedStyle(viewport).overflow).toBe("auto");
+    expect(getComputedStyle(viewport).minHeight).toBe("0px");
+    expect(table.tabIndex).toBe(0);
+    table.focus();
+    expect(table).toHaveFocus();
+    const header = getComputedStyle(table.querySelector("thead")!);
+    expect([header.position, header.top]).toEqual(["sticky", "0px"]);
+    expect(table.querySelector("[aria-current=true]")).toHaveTextContent("drinking started");
+  } finally { style.remove(); }
+});
+
+it("좁은 열에서 Trigger 칩 넷이 세로로 쌓여도 08의 61초에 남는 높이에 들어간다", () => {
+  const style = document.createElement("style");
+  style.textContent = monitorCss;
+  document.head.append(style);
+  try {
+    // jsdom에는 배치가 없어 1280 화면에서 맞는 오른쪽 열 규칙을 직접 적용한다.
+    const compact = [...style.sheet!.cssRules].find((rule): rule is CSSContainerRule =>
+      rule instanceof CSSContainerRule && rule.containerName === "system-monitor" &&
+      Number(/max-width:\s*(\d+)px/.exec(rule.containerQuery)?.[1]) >= 480);
+    for (const rule of compact?.cssRules ?? []) style.sheet!.insertRule(rule.cssText, style.sheet!.cssRules.length);
+    render(<SessionAgentTrace rows={[latestTrigger]} />);
+    const table = screen.getByRole("table", { name: "Agent Trace" });
+    const chips = table.querySelector<HTMLElement>("[data-graph-chips]")!;
+    const padding = (el: Element) => {
+      const css = getComputedStyle(el);
+      return parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+    };
+    // 08 실측에서 표 머리 위부터 카드 바닥까지 116px. 기존 머리 글 22px, 칩 글 18px, 노드·관계 칩은 1px 테두리.
+    const chipHeight = [...chips.children].reduce((sum, chip) => sum + 18 + padding(chip) + (chip.hasAttribute("data-graph-change") ? 0 : 2), 0);
+    const spacing = getComputedStyle(chips);
+    const gap = parseFloat(spacing.rowGap === "normal" ? spacing.gap : spacing.rowGap);
+    const row = 1 + padding(chips.closest("td")!) + chipHeight + (chips.children.length - 1) * gap;
+    expect(chips.children).toHaveLength(4);
+    expect(22 + padding(table.querySelector("th")!) + row).toBeLessThanOrEqual(116);
+  } finally { style.remove(); }
+});
+
 it("Scene graph 카드: 제목·줄(칩 셋·changed 표·장소)·Trigger 띠 글이 확정 시안과 같다", () => {
   render(<SceneGraphCard rows={sceneGraphRows([before, now])} trigger={{ trigger: "drinking started", evidence: null }} />);
   const card = screen.getByRole("region", { name: "Scene graph" });
@@ -52,12 +102,19 @@ it("Scene graph 카드: 제목·줄(칩 셋·changed 표·장소)·Trigger 띠 �
     [...row.querySelectorAll("[data-graph-node], [data-graph-relation], [data-graph-attribute], [data-scene-changed], [data-scene-place]")].map(text)))
     .toEqual([...sketchCard.querySelectorAll(".row")].map(row => [...row.children].map(text)));
   expect([...card.querySelector("[data-scene-trigger]")!.children].map(text)).toEqual([...sketchCard.querySelector(".trigger")!.children].map(text));
-  // 비율: Trigger 띠는 마지막 관계 줄 바로 아래다(빈 줄 자리 없음). 카드는 줄 수만큼이고 남는 높이는 Agent Trace가 받는다(control 12-03)
-  expect(card.querySelectorAll("li").length).toBe(sketchCard.querySelectorAll(".row").length);
-  expect(card.querySelector("ul")!.nextElementSibling!.hasAttribute("data-scene-trigger")).toBe(true);
-  expect([...sketchCard.querySelectorAll(".row")].at(-1)!.nextElementSibling!.classList.contains("trigger")).toBe(true);
-  expect(cssValue(".monitor-scene-graph", "flex")).toBe("0 1 auto");
-  expect(cssValue(".monitor-agent-trace", "flex")).toBe("1 1 0");
+});
+
+it("0번 스케치에서 장면 세 줄은 두 줄을 비워 두고 다섯째 줄 아래에 고정 높이 Trigger 띠를 둔다", () => {
+  render(<SceneGraphCard rows={sceneGraphRows([before, now])} trigger={null} />);
+  const list = screen.getByRole("list", { name: "Scene graph" });
+  expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  expect(list.style.getPropertyValue("--scene-rows")).toBe("5");
+  expect(cssValue(".monitor-scene-graph", "flex")).toBe("none");
+  expect(cssValue(".monitor-scene-rows", "display")).toBe("grid");
+  expect(cssValue(".monitor-scene-rows", "grid-template-rows"))
+    .toBe("repeat(var(--scene-rows), calc(var(--text-label--line-height) + 24px + 3 * var(--ppt-table-rule)))");
+  expect(list.nextElementSibling).toHaveAttribute("data-scene-trigger");
+  expect(cssValue(".monitor-scene-graph [data-scene-trigger]", "height")).toBe("calc(var(--text-label--line-height) + 20px)");
 });
 
 it("Agent Trace 카드: 앞서 찍은 기록의 Trigger 인식·FSM 이동·목표 준비 줄도 KIND·NAME·INPUT(칩)·OUTPUT 글이 확정 시안과 같다(기록된 한국어 글은 원래 이름으로)", () => {

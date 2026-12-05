@@ -69,31 +69,50 @@ it("재생 시점의 Agent Trace는 장면 그래프·현재 판단 카드와 �
     .map(r => r.output)).toEqual(["앉음(소파)", "자리 떠남(소파)"]);
 });
 
-it("Agent Trace 카드가 넘치면 넘친 높이만큼 가장 오래된 줄부터 빼고 최신 줄을 남긴다. 카드가 크면 더 많은 줄을 보인다", () => {
+it("Agent Trace는 들어가는 최신 행을 시간순으로 선택하고, 폭이 넓어져 줄바꿈이 풀리면 이전 행도 다시 보인다", () => {
   const base: TraceRow = {id:"r0", rev:1, activity_id:"a", refs:{}, kind:"OBSERVATION", name:"물건 상태 변화",
     input:"컵", output:"불투명", state:"done", started_ms:1, ended_ms:1};
-  const rows = [0,1,2,3,4].map(i => ({...base, id:"r"+i}));
-  // jsdom에는 배치가 없다: 카드 글 높이는 머리 60px + 줄마다 50px(줄 높이 50px), 카드가 보여 주는 높이는 180px로 둔다
-  let room = 180;
+  const rows = Array.from({ length: 10 }, (_, i) => ({ ...base, id: "r" + i }));
+  let width = 480, height = 380;
+  const rowHeight = () => width < 800 ? 80 : 40;
   const card = (el: Element) => el.classList.contains("monitor-agent-trace");
+  let resize = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
   const scroll = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
-    return card(this) ? 60 + this.querySelectorAll("tbody tr").length * 50 : 0;
+    return card(this) ? 60 + this.querySelectorAll("tbody tr").length * rowHeight() : 0;
   });
   const client = vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
-    return card(this) ? room : 0;
+    return card(this) ? height : 0;
+  });
+  const clientWidth = vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) {
+    return card(this) ? width : 0;
   });
   const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    return { height: this.tagName === "TR" ? 50 : 0 } as DOMRect;
+    return DOMRect.fromRect({ height: this.tagName === "TR" ? rowHeight() : 0 });
   });
   const shown = () => screen.getAllByRole("row").slice(1).map(r => r.getAttribute("data-trace-row"));
   try {
-    const view = render(<SessionAgentTrace rows={rows} />);
-    expect(shown()).toEqual(["r3","r4"]);
+    render(<SessionAgentTrace rows={rows} />);
+    expect(shown()).toEqual(["r6", "r7", "r8", "r9"]);
+    width = 806;
+    height = 600;
+    act(resize);
+    expect(shown()).toEqual(["r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9"]);
     expect(screen.getAllByRole("row").at(-1)).toHaveAttribute("aria-current", "true");
-    room = 400;
-    view.rerender(<SessionAgentTrace rows={[...rows.slice(1), {...base, id:"r5"}]} />);
-    expect(shown()).toEqual(["r1","r2","r3","r4","r5"]);
-  } finally { scroll.mockRestore(); client.mockRestore(); box.mockRestore(); }
+    height = 180;
+    act(resize);
+    expect(shown()).toEqual(["r7", "r8", "r9"]);
+    height = 80;
+    act(resize);
+    expect(shown()).toEqual(["r9"]);
+  } finally {
+    scroll.mockRestore(); client.mockRestore(); clientWidth.mockRestore(); box.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
 
 it("writes each observation's own subject and result inline and preserves legacy and action results", () => {

@@ -7,7 +7,7 @@ import { FSM_CANCEL_TEXT } from "../../../src/act/labels.ts";
 import type { UserFsmEvent } from "../../../src/contract/userfsm";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
 import { evidenceLine, evidenceText, triggerText, USER_FSM_CANCEL_ROW, USER_FSM_CANCEL_TRIGGERS, type TriggerEvidence } from "../../../src/brain/userfsm/labels";
-import { EN } from "./english";
+import { lastWhere } from "./manual-timeline";
 import { WORDS } from "./words";
 
 const U = WORDS.manual.userFsm;
@@ -20,7 +20,8 @@ export const triggerName = triggerText;
 export type { TriggerEvidence };
 export interface TriggerLine { trigger: string; evidence: TriggerEvidence | null }
 
-const judgments = (through: readonly StoredNodeDelivery[]) => through.filter(e => e.topic === "/userfsm/happened" && e.userfsm);
+const isJudgment = (e: StoredNodeDelivery) => e.topic === "/userfsm/happened" && !!e.userfsm;
+const judgments = (through: readonly StoredNodeDelivery[]) => through.filter(isJudgment);
 
 /** 실행 중 취소 Trigger 판단(앉음(의자)·컵을 듦): 받은 시각, 취소 종류, 근거 글(Trigger 인식 줄 INPUT과 같은 글). */
 export interface CancelCause { receivedMs: number; kind: keyof typeof FSM_CANCEL_TEXT; evidence: string }
@@ -47,15 +48,19 @@ function timerLeft(j: StoredNodeDelivery): number | null {
   return end === undefined || j.observed_ms === undefined ? null : Math.max(0, Math.ceil((end - j.observed_ms) / 1000));
 }
 
-/** 사용자 상태 카드: 마지막 판단 뒤 켜진 활동들의 상태 이름 그대로(「, 」로 이음, drinking ongoing, 사용자 12-03 「원래 영어면 그냥 원래대로 영어로」),
- *  타이머가 세는 중이면 남은 초. 판단이 없으면 null. 켜진 활동이 없거나 옛 기록이라 activities가 없으면 마지막으로 들어간 상태.
+export function userFsmTimer(through: readonly StoredNodeDelivery[]): number | null {
+  const last = lastWhere(through, isJudgment);
+  return last ? timerLeft(last) : null;
+}
+
+/** 사용자 상태 카드: 마지막 판단 뒤 켜진 활동들의 상태 이름 그대로(「, 」로 이음, drinking ongoing, 사용자 12-03 「원래 영어면 그냥 원래대로 영어로」).
+ *  판단이 없으면 null. 켜진 활동이 없거나 옛 기록이라 activities가 없으면 마지막으로 들어간 상태.
  *  까닭: state는 마지막으로 들어간 상태라, 음수 타이머가 끝나도 TV는 켜져 있는 09 흐름에서 「음수 끝」으로 잘못 보인다(명세 2026-12-03, 계획 Ruling 12). */
 export function userFsmState(through: readonly StoredNodeDelivery[]): string | null {
-  const last = judgments(through).at(-1);
+  const last = lastWhere(through, isJudgment)?.userfsm;
   if (!last) return null;
-  const left = timerLeft(last);
-  const on = Object.values(last.userfsm!.activities ?? {});
-  return (on.length ? on.join(", ") : last.userfsm!.state) + (left === null ? "" : ` · ${EN.timer(left)}`);
+  const on = Object.values(last.activities ?? {});
+  return on.length ? on.join(", ") : last.state;
 }
 
 export interface FsmDecision { action: string; lines: string[] }

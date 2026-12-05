@@ -1,7 +1,7 @@
-// 현재 판단 카드·사용자 상태 카드의 타이머: 사용자 FSM 판단(/userfsm/happened)과 실행 기록(실행 영수증)으로 정답 표 장면을 보인다
+// 현재 판단 카드의 타이머: 사용자 FSM 판단(/userfsm/happened)과 실행 기록(실행 영수증)으로 정답 표 장면을 보인다
 // (plans/2026-12-03-demo-expectations.md 4·5절: 08 자리 떠남 → Start_Timer → Timeout → 컵 치우기 → 다시 앉음 → 취소, 02 자리 떠남 → TV 끄기 → 꺼짐).
 import { expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ManualEntry, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { UserFsmEvent } from "../../../src/contract/userfsm.ts";
@@ -32,10 +32,8 @@ const timeout = judged(36, 12, "drinking done", [
   { t: at(35), kind: "action", trigger: "Timeout", action: "clear cup" }]);
 const sat = judged(52, 14, "drinking done", [{ t: at(52), kind: "ignore", trigger: "sat down", from: "drinking done" }], undefined, "sat down");
 
-it("사용자 상태 카드: 타이머가 세는 동안 FSM 상태 뒤에 남은 초(판단한 사진 시각 기준, 올림)를 붙인다", () => {
-  expect(userFsmState([left])).toBe("drinking ongoing · timer 5s");
-  expect(userFsmState([left, quiet])).toBe("drinking ongoing · timer 3s");
-  expect(userFsmState([left, quiet, judged(33.5, 11, "drinking ongoing", [], at(35))])).toBe("drinking ongoing · timer 2s");
+it("사용자 상태 값에는 타이머가 켜져 있어도 활동 이름만 남는다", () => {
+  expect(userFsmState([left])).toBe("drinking ongoing");
   expect(userFsmState([left, quiet, timeout])).toBe("drinking done");
 });
 
@@ -71,30 +69,52 @@ it("현재 판단 카드(02): 「turn off tv」 → TV를 끌게요, 영상·카
   expect(userFsmDecision([off], [], true)).toEqual({ action: "TV 끄기", lines: ["TV가 꺼진 걸 확인했어요."] });
 });
 
-it("대시보드: 사용자 FSM 판단이 있으면 현재 판단 카드는 그 행동과 실행 말을 보이고, 상태 카드는 타이머 남은 초를 보인다", () => {
+it.each([true, false])("live=%s에서 현재 판단과 상태 카드를 위에 두고 타이머가 꺼져도 마스코트 옆 칸을 유지한다", live => {
   const snapshot = { session: "s", home: "test", seq: 15, versions: { fsm: 0, policy: 0 }, fsm: { states: [], edges: [] },
     catalog: { states: [], signals: [], actions: [] }, runtime: { current: null, decision: null }, entries: [executed(13, "running", "실행 중")],
   } as unknown as ManualSnapshot;
   const session = (through: StoredNodeDelivery[]) => ({
     latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(40) },
     through, stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
-    live: false, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
+    live, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: live ? undefined : 0,
     clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   }) as unknown as SessionController;
-  const view = render(<ManualSessionPane session={session([left, quiet])} />);
-  const card = () => screen.getByRole("region", { name: "현재 판단" });
-  expect(screen.getByRole("region", { name: "현재 상태" }).querySelector("strong")).toHaveTextContent(/^drinking ongoing · timer 3s$/);
-  expect(card().querySelector("[data-decision-action]")).toHaveTextContent(/^대기$/);
-  expect(card().querySelector("[data-dialogue]")).toHaveTextContent(/^“3초 기다릴게요\.”$/);
+  const view = render(<ManualSessionPane session={session([])} />);
+  const card = screen.getByRole("region", { name: "현재 판단" });
+  const states = screen.getByRole("region", { name: "현재 상태" });
+  expect(card.parentElement?.firstElementChild).toBe(card);
+  expect(card.nextElementSibling).toBe(states);
+  const slot = card.querySelector<HTMLElement>('[role="timer"]')!;
+  expect(slot.nextElementSibling).toBe(card.querySelector("[data-monitor-mascot]"));
+  expect(slot).toBeEmptyDOMElement();
+  const active = { ...quiet, userfsm: { ...quiet.userfsm!, activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } } };
+  view.rerender(<ManualSessionPane session={session([left, active])} />);
+  const fullActivity = "drinking ongoing, watching_tv ongoing";
+  const person = within(states).getByRole("button", { name: "User state " + fullActivity });
+  expect(within(states).getByRole("button", { name: "Robot state —" })).toBeInTheDocument();
+  fireEvent.click(person);
+  expect(within(screen.getByRole("dialog")).getByText(fullActivity)).toBeVisible();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(within(card).getByRole("timer")).toBe(slot);
+  expect(within(slot).getByText("timer")).toBeVisible();
+  expect(within(slot).getByText("3s")).toBeVisible();
+  expect(card.querySelector("[data-decision-action]")).toHaveTextContent(/^대기$/);
+  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^“3초 기다릴게요\.”$/);
+  view.rerender(<ManualSessionPane session={session([left, judged(33.5, 11, "drinking ongoing", [], at(35))])} />);
+  expect(slot).toHaveTextContent("2s");
+  view.rerender(<ManualSessionPane session={session([left, judged(35, 11, "drinking ongoing", [], at(35))])} />);
+  expect(slot).toHaveTextContent("0s");
   view.rerender(<ManualSessionPane session={session([left, quiet, timeout])} />);
-  expect(card().querySelector("[data-decision-action]")).toHaveTextContent(/^컵 치우기$/);
-  expect(card().querySelector("[data-dialogue]")).toHaveTextContent(/^“컵을 치우고 있어요\.”$/);
+  expect(card.querySelector("[data-monitor-mascot]")?.previousElementSibling).toBe(slot);
+  expect(slot).toBeEmptyDOMElement();
+  expect(card.querySelector("[data-decision-action]")).toHaveTextContent(/^컵 치우기$/);
+  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^“컵을 치우고 있어요\.”$/);
 });
 
 it("사용자 상태 카드: 켜진 활동(activities)이 있으면 그 상태들을, 없거나 비었으면 마지막으로 들어간 상태를 보인다(여러 활동, 명세 2026-12-03)", () => {
   const on = (j: StoredNodeDelivery, activities: Record<string, string>): StoredNodeDelivery => ({ ...j, userfsm: { ...j.userfsm!, activities } });
   expect(userFsmState([on(judged(44, 20, "drinking done"), { watching_tv: "watching_tv ongoing" })])).toBe("watching_tv ongoing");
-  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("drinking ongoing, watching_tv ongoing · timer 6s");
+  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("drinking ongoing, watching_tv ongoing");
   expect(userFsmState([on(judged(36, 12, "drinking done"), {})])).toBe("drinking done");
 });
 
