@@ -62,17 +62,18 @@ it("preserves a numbered cup's representative point when another cup leaves and 
   expect(at(largeId)).toEqual(points[2]);
 });
 
-it("reveals the occupied seat during its activity shot and restores overview visibility afterwards", () => {
+it("selects the occupied seat for an activity shot and clears the selection afterwards", () => {
   const seat = new THREE.Group();
-  seat.visible = false;
-  const engine = {find: () => seat,anchor: () => [1,.44,2],requestRender: vi.fn(),setResident:vi.fn()} as unknown as TwinEngine;
+  const setActivitySeat = vi.fn<TwinEngine["setActivitySeat"]>();
+  const engine = {find: (id: string) => id === "chair" ? seat : null,anchor: () => [1,.44,2],
+    setActivitySeat,setResident:vi.fn()} as unknown as TwinEngine;
   const evidence = {resident:{id:"chair",posture:"seated" as const,label:"식탁 의자"}};
   const screen = render(<SurfaceObservations engine={engine} evidence={evidence}/>);
-  expect(seat.visible).toBe(false);
+  expect(setActivitySeat).not.toHaveBeenCalled();
   screen.rerender(<SurfaceObservations engine={engine} evidence={evidence} showActivitySeat/>);
-  expect(seat.visible).toBe(true);
+  expect(setActivitySeat).toHaveBeenLastCalledWith("chair");
   screen.rerender(<SurfaceObservations engine={engine} evidence={evidence}/>);
-  expect(seat.visible).toBe(false);
+  expect(setActivitySeat).toHaveBeenLastCalledWith(null);
 });
 
 it("finds a level contact inside a basin and a different contact on a counter with an opening", () => {
