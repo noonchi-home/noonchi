@@ -328,6 +328,7 @@ export interface RobotDestinationView {
   id?: string;
   position: [number, number, number];
   label: string;
+  route?: Plan2[];
 }
 
 export interface DecisionRecord {

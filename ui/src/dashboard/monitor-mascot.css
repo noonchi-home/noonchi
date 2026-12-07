@@ -81,6 +81,28 @@
   .monitor-vision { left: 8px; top: 8px; }
 }
 
+.twin-change-tag {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  visibility: hidden;
+  line-height: var(--text-caption--line-height);
+}
+.twin-change-tag .monitor-graph-chips { display: flex; flex-wrap: nowrap; gap: 3px; }
+.twin-change-tag [data-graph-chips] :is([data-graph-node], [data-graph-relation], [data-graph-attribute]) {
+  padding: 2px 6px;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.twin-change-tag [data-graph-mark] { padding-inline: 2px; background: var(--paper); color: var(--ink); }
+.twin-change-leader {
+  visibility: hidden;
+  stroke: var(--brand);
+  stroke-width: 1.25;
+  stroke-dasharray: 1.5 3;
+  stroke-linecap: round;
+}
+
 /* 오른쪽 열: 글 크기·색·선은 토큰 변수만 쓴다(src/design/tokens.json → tokens.css).
    카드 = 위 강조선(brand) + paper 바탕, 제목 componentTitle(title-sm), 줄 글 table(label), 작은 글 caption */
 .monitor-scene-graph,

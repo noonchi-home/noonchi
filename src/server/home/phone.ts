@@ -251,7 +251,9 @@ export async function startPhone(core: HomeCore): Promise<void> {
 export function robotDestinationOf(command: PlannedCommand | null): RobotDestinationView | null {
   if (command?.kind !== "go" || !command.target) return null;
   const stop = command.guide?.remaining.at(-1);
-  return { id:command.target.id, label:command.target.label, position:stop?.kind === "stand" ? stop.position : command.target.position };
+  const route = command.guide?.remaining.map(({position:[x,,z]}): [number, number] => [x,z]);
+  return { id:command.target.id, label:command.target.label, position:stop?.kind === "stand" ? stop.position : command.target.position,
+    ...(route && {route}) };
 }
 
 export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void {
@@ -266,7 +268,9 @@ export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void
   if (text !== shown) core.app?.broadcast({ type: "phone_command", text });
   const destination = robotDestinationOf(core.command);
   if (destination?.id !== previousDestination?.id || destination?.label !== previousDestination?.label ||
-      destination?.position.some((value, i) => value !== previousDestination?.position[i])) {
+      destination?.position.some((value, i) => value !== previousDestination?.position[i]) ||
+      destination?.route?.length !== previousDestination?.route?.length ||
+      destination?.route?.some(([x,z],i) => x !== previousDestination?.route?.[i]?.[0] || z !== previousDestination?.route?.[i]?.[1])) {
     core.app?.broadcast({ type:"robot_destination", destination });
   }
   syncPhoneClaims(core);

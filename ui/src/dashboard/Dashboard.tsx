@@ -31,7 +31,7 @@ import { hubOf, useMobileUrl } from "../lib/hub";
 import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
 import { markTone, type MarkTone } from "./trace-marks";
-import { rowsFromRelations } from "./scene-graph";
+import { SCENE_CHANGE_DWELL_MS, rowsFromRelations, sceneChanges } from "./scene-graph";
 import { REFLECT_CAMERA_MS, useReducedMotionNow } from "./motion";
 import type { PhoneSlot } from "./PhonePane";
 import { useDash } from "./use-dash";
@@ -41,7 +41,9 @@ import { selectedReplay } from "../lib/replay-source";
 import { TwinControls } from "./ReplayControls";
 import { Button } from "../components/ui/button";
 import { useLivePovGaze } from "./use-live-pov-gaze";
-import { RobotDestination } from "./RobotDestination";
+import { TwinRoute } from "./TwinRoute";
+import { TwinChanges } from "./TwinChanges";
+import { liveRoute } from "./route-arrow";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
 import type { LeaveCompare } from "../../../src/contract/leave.ts";
@@ -259,6 +261,16 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
     toReady();
   }, [diagnostics, toReady]);
   const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
+  const changes = useMemo(() => !moment && connected && residentFrame?.graph
+    ? sceneChanges(Object.values(residentFrame.graph), Date.now()) : [], [moment,connected,residentFrame?.graph,expiryTick]);
+  const changeExpires = changes.length ? Math.min(...changes.map(change => change.since + SCENE_CHANGE_DWELL_MS)) : null;
+  useEffect(() => {
+    if (changeExpires === null) return;
+    const timer = setTimeout(() => setExpiryTick(n => n + 1), Math.max(0,changeExpires-Date.now()));
+    return () => clearTimeout(timer);
+  }, [changeExpires]);
+  const remainingRoute = useMemo(() => !moment && connected && destination ? liveRoute(destination, plan, measured?.position) : [],
+    [moment,connected,destination,plan,measured?.position]);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
       {home && cam && <Twin3D key={home} home={home} box={size} view={cam} evidence={evidence}
@@ -267,9 +279,12 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
           devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}
+          foregroundRoute={remainingRoute.length > 1}
         />
       )}
-      {!moment && destination && v && cam && <RobotDestination destination={destination} projection={v} cam={cam} box={size} engine={engine}/>}
+      {destination && remainingRoute.length > 1 && v && cam &&
+        <TwinRoute route={remainingRoute} label={destination.label} projection={v} cam={cam} box={size} engine={engine}/>}
+      {engine && homeData && <TwinChanges changes={changes} engine={engine} evidence={evidence} home={homeData.index} box={size}/>}
       <TwinControls>{!diagnostics && !moment && navigation}</TwinControls>
     </section>
   );

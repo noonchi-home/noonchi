@@ -492,23 +492,26 @@ describe("대시보드 구운 트윈 위 표시", () => {
     await waitFor(() => expect(engine.setResident).toHaveBeenLastCalledWith(null, false));
   });
 
-  it("shows the actual live destination and clears it when the command ends", async () => {
+  it("draws a flat arrow along the actual live guide and clears it with the command", async () => {
     const {findByRole, queryByRole} = render(<Dashboard/>);
     await waitFor(() => expect(load).toHaveBeenCalled());
     const socket = FakeSocket.last!;
+    const destination = {position:[8,0,7] as [number,number,number], label:"충전 자리"};
     act(() => {
       socket.onopen?.();
-      socket.push({type:"robot_destination", destination:{position:[8,0,7], label:"충전 자리"}});
+      socket.push({type:"robot_destination", destination});
     });
-    const marker = await findByRole("img", {name:"로봇 이동 목적지 · 충전 자리"});
-    expect(marker).toBeVisible();
+    const name = "로봇 이동 목적지 · 충전 자리";
+    expect(queryByRole("img", {name})).toBeNull();
+    act(() => socket.push({type:"robot_destination", destination:{...destination,route:[[7,7],[8,7]]}}));
+    const path = await findByRole("img", {name});
+    expect(path).toBeVisible();
     act(() => engine.draw());
-    const destination = toScreen(engine.current(), SIZE, planToPixel(CAM,[8,7]));
-    if (!(marker instanceof SVGElement)) throw new Error("The arrow must be an SVG element");
-    expect(parseFloat(marker.style.left)).toBeCloseTo(destination.x);
-    expect(parseFloat(marker.style.top)).toBeCloseTo(destination.y);
+    const tip = toScreen(engine.current(), SIZE, planToPixel(CAM,[8,7]));
+    const end = `${Math.round(tip.x * 10) / 10},${Math.round(tip.y * 10) / 10}`;
+    expect(path.querySelector("path")?.getAttribute("d")).toMatch(new RegExp(`L${end.replaceAll(".", "\\.")}M.+L${end.replaceAll(".", "\\.")}L`));
     act(() => socket.push({type:"robot_destination", destination:null}));
-    expect(queryByRole("img", {name:"로봇 이동 목적지 · 충전 자리"})).toBeNull();
+    expect(queryByRole("img", {name})).toBeNull();
   });
 
   it("keeps the arrived table in view during a live handoff while the robot is still there", async () => {

@@ -249,6 +249,14 @@ export class ResidentView {
     this.requestRender();
   }
 
+  anchor(): [number, number, number] | null {
+    if (this.marker.visible) return this.marker.getWorldPosition(new THREE.Vector3()).toArray();
+    if (!this.group.visible || this.model.kind !== "ready" || !this.model.pelvis) return null;
+    const at = this.model.pelvis.getWorldPosition(new THREE.Vector3());
+    at.y += .28;
+    return at.toArray();
+  }
+
   recordedMoving(): boolean {
     return this.placement?.kind === "walking" || this.placement?.kind === "rising" || this.placement?.kind === "sitting";
   }

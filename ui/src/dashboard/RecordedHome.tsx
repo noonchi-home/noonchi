@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { STEP_LABEL } from "../../../src/act/labels";
 import type { Zone } from "../../../src/contract/stations.ts";
 import type { XZ } from "../../../src/contract/plan";
-import type { RobotDestinationView } from "../../../src/contract/events";
 import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
@@ -19,13 +18,14 @@ import { cloidNow, filmAt } from "./cloid-track";
 import { recordedCloidMotion } from "../twin/3d/cloid";
 import { TAKE09_FILM, take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
-import { lineLayers } from "./marks";
 import { api } from "../lib/api";
 import { filmClock, lastWhere } from "./manual-timeline";
 import { nativePoseAt } from "./native-pose";
 import { recordedGaze, recordedPovEye } from "./pov-gaze";
 import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence";
-import { RobotDestination } from "./RobotDestination";
+import { TwinRoute } from "./TwinRoute";
+import { TwinChanges } from "./TwinChanges";
+import { recordedSceneChanges } from "./scene-graph";
 import { ReplayControls, ReplayFeedback, TwinControls } from "./ReplayControls";
 
 function recordedDestinationLabel(target?: CameraTrackReplay["walks"][number]["to"]) {
@@ -137,23 +137,6 @@ export function trackSpots(track: CameraTrack): RecordedLocation[] {
   return corners.map((p): RecordedLocation => ({ id: "robot", spot: { position: p, height: CLOID.height_m } }));
 }
 
-/** 클로이드가 걷는 중 남은 길: 21st.dev Line Draw SVG 경로 선(계획 선과 같은 route 색·굵기). 엔진 카메라가 움직이면 따라간다. 격자 점은 그리지 않는다. */
-function CloidRoute({ route, projection, cam, box, engine }: {
-  route: [number, number][]; projection: OrthoCamera; cam: MapCamera; box: { width: number; height: number }; engine: TwinEngine | null;
-}) {
-  const [drawn, setDrawn] = useState<MapCamera | null>(null);
-  useLayoutEffect(() => {
-    setDrawn(engine?.current() ?? null);
-    return engine?.onView(setDrawn);
-  }, [engine]);
-  const view = engine && drawn ? drawn : cam;
-  const points = route.map((p) => toScreen(view, box, planToPixel(projection, p)));
-  if (points.length < 2) return null;
-  const d = `M${points.map((s) => `${s.x.toFixed(1)},${s.y.toFixed(1)}`).join("L")}`;
-  return <div data-cloid-route className="absolute inset-0">
-    {lineLayers("route", d, 1).map((l, i) => <LineDrawSvg key={i} tone={l.tone} path={l.d} strokeWidth={l.width} width={box.width} height={box.height} className="absolute inset-0 h-full w-full"/>)}
-  </div>;
-}
 const zero = {top:6, right:16, bottom:6, left:16};
 
 type Surfaces = Pick<TwinEngine, "anchor">;
@@ -272,11 +255,9 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const occupant = filmMs === null ? null : residentTrack?.(filmMs);
   const registeredWalk = filmMs === null ? undefined : replay?.walks.find(walk => walk.fromMs <= filmMs && filmMs < walk.toMs);
   const recordedMove = filmMs === null ? undefined : moves.find(move => move.atMs <= filmMs && (move.endMs === null || filmMs < move.endMs));
-  const stop = cloid?.route?.at(-1);
-  const destination: RobotDestinationView | null = stop && cloid?.route && cloid.route.length > 1 ? {
-    position:[stop[0],0,stop[1]],
-    label: recordedDestinationLabel(registeredWalk?.to ?? recordedMove?.target),
-  } : null;
+  const routeLabel = recordedDestinationLabel(registeredWalk?.to ?? recordedMove?.target);
+  const changes = useMemo(() => filmSha && filmMs !== null ? recordedSceneChanges(session.through, filmSha, filmMs) : [],
+    [session.through,filmSha,filmMs]);
   const arrival = filmMs === null || !replay ? undefined : lastWhere(replay.walks, walk => !!walk.path?.length && walk.toMs <= filmMs);
   // Robot state changes may arrive after the film shows the robot already working at a surface.
   const workspace = arrival?.to === "table" ? matching?.tableId : arrival?.to === "sink" ? matching?.sinkId : null;
@@ -353,9 +334,9 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
         {!engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
-        {cloid?.route && <CloidRoute route={cloid.route} projection={projection} cam={cam} box={box} engine={engine}/>}
+        {cloid?.moving && cloid.route && <TwinRoute route={cloid.route} label={routeLabel} projection={projection} cam={cam} box={box} engine={engine}/>}
         <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>
-        {destination && <RobotDestination destination={destination} projection={projection} cam={cam} box={box} engine={engine}/>}
+        {engine && <TwinChanges changes={changes} engine={engine} evidence={evidence} home={matching.index} box={box}/>}
       </>}
       <TwinControls>{!exporting && (replaySelected || navigation) && <>
         {replaySelected && <ReplayControls session={session} ms={filmMs ?? 0} duration={duration}/>}

@@ -7,12 +7,14 @@ import { FACT_FRESH_MS, FRESH_MS } from "../../../src/world/vocab";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { HomeIndex } from "./home";
 import { lastWhere } from "./manual-timeline";
+import { updateSceneChanges, type SceneChangeHistory } from "./scene-graph";
 import { cupEvidence, mergeCups, sceneCups, worldCup, type CupSample, type CupSamples } from "./twin-cup-evidence";
 
 type ResidentScene = {at: number; relations: readonly SceneRelation[]};
 export type ResidentFrame = {
   scene?: ResidentScene;
   previousScene?: ResidentScene;
+  graph?: SceneChangeHistory;
   spatial?: { at: number; visible: boolean; position: XZ | null; positionAt: number | null; room: string | null;
     count?: number; visibleSince?: number | null };
   saidRoom?: { at_ms: number; room: string };
@@ -144,11 +146,14 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
     if (relations) {
       const at = e.captured_at_ms;
       const cups = mergeCups(previous.cups,sceneCups(relations,at,at,!!e.closer));
+      const kind = e.closer ? "closer" : "scene";
+      const source = updateSceneChanges(previous.graph?.[kind], at, relations);
+      const graph = {...previous.graph, [kind]:source};
       if (!e.closer && at >= (previous.scene?.at ?? -Infinity)) {
-        return {...previous,cups,previousScene:at === previous.scene?.at ? previous.previousScene : previous.scene,
+        return {...previous,cups,graph,previousScene:at === previous.scene?.at ? previous.previousScene : previous.scene,
           scene:{at,relations}};
       }
-      if (cups !== previous.cups) return {...previous,cups};
+      if (source !== previous.graph?.[kind] || cups !== previous.cups) return {...previous,cups,graph};
     }
   }
   if (message.type === "world") {

@@ -27,6 +27,63 @@ const isPlace = (relation: string) => Object.hasOwn(ATTRIBUTE_VALUES, relation) 
 const isPerson = (word: string) => kind(word) === "person" || word === GRAPH_ACTOR.id;
 const keyOf = (r: SceneRelation) => [kind(r.subject), r.relation, kind(r.object), r.place].join(" ");
 
+function graphRow(r: SceneRelation, key: string, changed: boolean): SceneRow {
+  const value = Object.hasOwn(ATTRIBUTE_VALUES, r.relation) ? ATTRIBUTE_VALUES[r.relation as keyof typeof ATTRIBUTE_VALUES] : undefined;
+  const attribute = value ? { node: node(r.subject), name: value.attribute, value: r.relation } : null;
+  return { key, subject: node(r.subject), relation: value ? "" : r.relation, object: value ? "" : node(r.object), attribute,
+    place: isPlace(r.relation) ? "" : placeWord(r.place), changed,
+    rank: (changed ? 0 : 2) + (isPerson(r.subject) || isPerson(r.object) ? 0 : 1) };
+}
+
+export const SCENE_CHANGE_DWELL_MS = 6500;
+export type SceneChange = { row: SceneRow; since: number };
+type SceneChangesAt = { at: number; present: ReadonlyMap<string, SceneChange> };
+export type SceneChangeHistory = Partial<Record<"scene" | "closer", SceneChangesAt>>;
+
+export function updateSceneChanges(previous: SceneChangesAt | undefined, at: number, relations: readonly SceneRelation[]): SceneChangesAt {
+  if (previous && at < previous.at) return previous;
+  const present = new Map<string, SceneChange>();
+  for (const relation of relations) {
+    if (UNSEEN.has(relation.relation) || relation.relation === "not_visible") continue;
+    const key = [relation.subject, relation.relation, relation.object, relation.place].join(" ");
+    present.set(key, {row:graphRow(relation,key,true),since:previous?.present.get(key)?.since ?? at});
+  }
+  return {at, present};
+}
+
+const INTERACTIONS = new Set(["holding","mouth_on","placed_on","inside","stirring"]);
+const changePriority = (row: SceneRow) => row.attribute?.name === "vision" || INTERACTIONS.has(row.relation) ? 0
+  : row.attribute?.name === "place" ? 2 : 1;
+
+export function sceneChanges(samples: readonly (SceneChangesAt | undefined)[], now: number): SceneChange[] {
+  const changes = new Map<string, SceneChange>();
+  for (const sample of samples) {
+    if (!sample || sample.at > now) continue;
+    for (const [key, change] of sample.present) {
+      if ((changes.get(key)?.since ?? Infinity) > change.since) changes.set(key, change);
+    }
+  }
+  return [...changes.values()].filter(change => now - change.since < SCENE_CHANGE_DWELL_MS)
+    .sort((a,b) => changePriority(a.row) - changePriority(b.row) || b.since - a.since);
+}
+
+export function recordedSceneChanges(through: readonly StoredNodeDelivery[], sha: string, ms: number) {
+  const seen = new Set<string>();
+  const samples = through.filter(row => row.topic === "/perception/scene" && row.relations && row.recording &&
+    row.recording.ref.replace(/^sha256:/, "") === sha && row.recording.offsetMs <= ms)
+    .sort((a,b) => (a.recording?.offsetMs ?? 0) - (b.recording?.offsetMs ?? 0));
+  const history: SceneChangeHistory = {};
+  for (const {recording, frame_id, observed_ms, scene_kind, relations} of samples) {
+    if (!relations || !recording) continue;
+    const kind = scene_kind === "closer_scene" ? "closer" : "scene";
+    const key = [kind, frame_id, observed_ms, recording.offsetMs].join(" ");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    history[kind] = updateSceneChanges(history[kind], recording.offsetMs, relations);
+  }
+  return sceneChanges(Object.values(history), ms);
+}
+
 /** 같은 사진의 답이 여러 노드에 전달돼도 한 답이다. */
 const sameAnswer = (a: StoredNodeDelivery, b: StoredNodeDelivery) => a.frame_id === b.frame_id && a.observed_ms === b.observed_ms;
 
@@ -65,11 +122,7 @@ export function rowsFromRelations(current?: readonly SceneRelation[], previous?:
     const key = keyOf(r);
     if (rows.some(row => row.key === key)) continue;
     const changed = !before.has(key);
-    // 속성 값(비전 상태·내용물)은 관계가 아니라 노드 · 속성 · 값이다(받은 키 그대로, tv_1 · vision · turned_off)
-    const value = Object.hasOwn(ATTRIBUTE_VALUES, r.relation) ? ATTRIBUTE_VALUES[r.relation as keyof typeof ATTRIBUTE_VALUES] : undefined;
-    const attribute = value ? { node: node(r.subject), name: value.attribute, value: r.relation } : null;
-    rows.push({ key, subject: node(r.subject), relation: value ? "" : r.relation, object: value ? "" : node(r.object), attribute, place: location ? "" : placeWord(r.place), changed,
-      rank: (changed ? 0 : 2) + (isPerson(r.subject) || isPerson(r.object) ? 0 : 1) });
+    rows.push(graphRow(r, key, changed));
   }
   return keepRows(rows, limit);
 }

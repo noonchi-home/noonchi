@@ -124,6 +124,7 @@ export class TwinEngine {
   private cloidBodyYaw: number | null = null;
   private cloidMotion: CloidMotion | null = null;
   private readonly views = new Set<(c: MapCamera) => void>();
+  private readonly draws = new Set<() => void>();
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
   private readonly contacts = new Map<string, Map<string, readonly Anchor[]>>();
   private box: Box;
@@ -245,6 +246,15 @@ export class TwinEngine {
   onView(cb: (c: MapCamera) => void): () => void {
     this.views.add(cb);
     return () => { this.views.delete(cb); };
+  }
+
+  onDraw(cb: () => void): () => void {
+    this.draws.add(cb);
+    return () => { this.draws.delete(cb); };
+  }
+
+  residentAnchor(): Anchor | null {
+    return this.resident.anchor();
   }
 
   /** 구운 메시의 화면 중앙 또는 지지면 윗면. 소파 좌판은 쿠션 전체를 한 자리로 본다. */
@@ -388,6 +398,7 @@ export class TwinEngine {
     this.disposed = true;
     this.loop.stop();
     this.views.clear();
+    this.draws.clear();
     this.resident.dispose();
     this.cloid.dispose();
     this.layout.dispose();
@@ -441,6 +452,7 @@ export class TwinEngine {
       this.sent = this.cur;
       for (const cb of this.views) cb({ ...this.cur });
     }
+    for (const cb of this.draws) cb();
     const more = moving || walking || residentMoving || this.states.spinning();
     this.archiveMoving=more || this.resident.recordedMoving();
     if (!more) this.last = 0;
