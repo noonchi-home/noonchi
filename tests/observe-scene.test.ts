@@ -62,7 +62,7 @@ describe("VLM 장면 분석", () => {
     expect(CLASSES.bowl.vlm).toMatch(/never a bowl/);
   });
 
-  // 0af95a1·키 큰 컵 q1·q2: 「모든 컵을 답하라」에 창턱·선반 장식(트로피 모양 잔 등)도 컵으로 답해 식탁 위 컵이 여러 id로 갈라졌다. VLM 답 시간도 물건 하나에 약 0.25초 늘었다
+  // 2e8c7fc·키 큰 컵 q1·q2: 「모든 컵을 답하라」에 창턱·선반 장식(트로피 모양 잔 등)도 컵으로 답해 식탁 위 컵이 여러 id로 갈라졌다. VLM 답 시간도 물건 하나에 약 0.25초 늘었다
   it("프롬프트는 컵·병·그릇 모양이어도 장식품(트로피·꽃병·장식 유리잔)은 물건 목록에 넣지 말라고 한다", () => {
     expect(SCENE_PROMPT).toContain(VLM_SKIP);
     expect(VLM_SKIP).toMatch(/trophies/);
