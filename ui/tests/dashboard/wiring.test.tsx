@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import type { DeviceView, HealthView, ServerMessage } from "../../../src/contract/events.ts";
+import type { DeviceView, EyeEvent, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import { Dashboard } from "../../src/dashboard/Dashboard";
+import { TwinEngine } from "../../src/twin/3d/engine";
 import { BOX, observedWorld, planAt, seenEvent } from "./fixtures";
 
 const SPOT = new Map<string, { x: number; y: number; visible: boolean }>();
@@ -117,7 +118,7 @@ describe("대시보드 자료 연결", () => {
     expect(screen.queryByRole("navigation", {name:"저장된 재생"})).toBeNull();
   });
 
-  it("라이브 보정 eye만 POV를 열고 측정이 끊기면 좌표를 숨긴다", async () => {
+  it("라이브 트윈은 3인칭을 유지하고 보정된 시선을 보간하며 오래된 측정을 무시한다", async () => {
     const health = stubServer(true);
     const ordinary = fetch;
     vi.stubGlobal("fetch", vi.fn(async (p: string) => {
@@ -125,51 +126,64 @@ describe("대시보드 자료 연결", () => {
       if (p === "/twin/bake/manifest.json") return new Response(null,{status:200});
       return ordinary(p);
     }));
-    render(<Dashboard/>);
-    await waitFor(() => expect(called("/twin/bake/manifest.json")).toBe(true));
-    fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
-    const toggle = await screen.findByRole("button",{name:"로봇 1인칭"});
-    act(() => FakeSocket.last!.onopen?.());
-    expect(toggle).toBeDisabled();
-    const eye = {position:[3.1,4.2],height_m:1.3,yaw_deg:15,pitch_deg:-2,at:"t",tracking:"ok"} as const;
-    send([{type:"eye",eye:{...eye,position:[3.1,4.2],estimated:true}}]);
-    expect(toggle).toBeDisabled();
-    send([{type:"eye",eye:{...eye,position:[3.1,4.2]}}]);
-    fireEvent.click(toggle);
-    const coords = screen.getByRole("group",{name:"로봇 좌표와 각도"});
-    expect(coords).toHaveTextContent("X 3.10 m · Y 1.30 m · Z 4.20 m");
-    expect(coords).toHaveTextContent("방향 15° · 기울기 -2°");
-    vi.useFakeTimers();
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(820);
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(560);
+    const engine = {
+      setEye: vi.fn<(eye: EyeEvent | null, motion: null, registered: boolean) => void>(),
+      setFirstPersonPose: vi.fn(),
+      resize: vi.fn(), setView: vi.fn(), dispose: vi.fn(), onView: () => () => {},
+      states: { getState: vi.fn(), getAttrs: vi.fn(), setState: vi.fn() },
+    };
+    const load = vi.spyOn(TwinEngine, "load").mockResolvedValue(engine as unknown as TwinEngine);
+    const shown = () => engine.setEye.mock.lastCall?.[0];
+    const registered = () => engine.setEye.mock.lastCall?.[2];
+    const view = render(<Dashboard/>);
     try {
+      await waitFor(() => expect(engine.setEye).toHaveBeenCalledWith(null, null, false));
+      act(() => FakeSocket.last!.onopen?.());
+      fireEvent.keyDown(window, {key:"1", code:"Digit1", ctrlKey:true});
+      const settings = screen.getByRole("dialog", {name:"설정"});
+      expect(within(settings).queryByRole("button", {name:"로봇 1인칭"})).toBeNull();
+      expect(within(settings).queryByRole("group", {name:"로봇 좌표와 각도"})).toBeNull();
+
+      vi.useFakeTimers();
       const at = (ms: number) => new Date(1730000000000 + ms).toISOString();
-      send([{type:"eye",eye:{...eye,position:[3.1,4.2],tracking:"limited"}}]);
-      expect(toggle).toBeDisabled();
-      expect(screen.queryByRole("group",{name:"로봇 좌표와 각도"})).toBeNull();
-      send([{type:"eye",eye:{...eye,at:at(0),position:[3.1,4.2],yaw_deg:350}}]);
-      const angles = screen.getByRole("group",{name:"로봇 좌표와 각도"});
-      expect(angles).toHaveTextContent("방향 350°");
+      const measure = (ms: number, fields: Partial<EyeEvent> = {}) => send([{type:"eye",eye:{
+        position:[3.1,4.2],height_m:1.3,yaw_deg:350,pitch_deg:-2,at:at(ms),tracking:"ok",...fields,
+      }}]);
+      measure(0,{estimated:true});
+      expect(shown()).toBeNull();
+      measure(0);
+      expect(shown()).toMatchObject({position:[3.1,4.2],yaw_deg:350,pitch_deg:-2});
+      expect(registered()).toBe(true);
+
       act(() => vi.advanceTimersByTime(250));
-      send([{type:"eye",eye:{...eye,at:at(250),position:[3.5,4.2],yaw_deg:110}}]);
-      expect(angles).toHaveTextContent("X 3.50 m");
-      expect(angles).toHaveTextContent("방향 350°");
+      measure(250,{position:[3.5,4.2],yaw_deg:110});
+      expect(shown()).toMatchObject({position:[3.5,4.2],yaw_deg:350});
       act(() => vi.advanceTimersByTime(250));
-      const yaw = Number(/방향 (\d+)°/.exec(angles.textContent!)![1]);
+      const yaw = Math.round(shown()?.yaw_deg ?? NaN);
       expect(yaw).toBeGreaterThanOrEqual(18);
       expect(yaw).toBeLessThanOrEqual(20);
-      send([{type:"eye",eye:{...eye,at:at(125),position:[9,9],yaw_deg:90}}]);
-      expect(angles).toHaveTextContent("X 3.50 m");
+      measure(125,{position:[9,9],yaw_deg:90});
+      expect(shown()?.position).toEqual([3.5,4.2]);
       act(() => vi.advanceTimersByTime(751));
-      expect(toggle).toBeDisabled();
-      expect(screen.queryByRole("group",{name:"로봇 좌표와 각도"})).toBeNull();
-      send([{type:"eye",eye:{...eye,at:at(1500),position:[1,2],yaw_deg:190}}]);
-      expect(screen.getByRole("group",{name:"로봇 좌표와 각도"})).toHaveTextContent("방향 190°");
-      send([{type:"eye",eye:{...eye,at:at(1510),position:[1,2],tracking:"limited"}}]);
-      send([{type:"eye",eye:{...eye,at:at(1500),position:[1,2],yaw_deg:190}}]);
-      expect(toggle).toBeDisabled();
-      send([{type:"eye",eye:{...eye,at:at(1520),position:[1,2],yaw_deg:70}}]);
-      expect(screen.getByRole("group",{name:"로봇 좌표와 각도"})).toHaveTextContent("방향 70°");
+      expect(shown()).toBeNull();
+
+      measure(1500,{yaw_deg:190});
+      expect(shown()?.yaw_deg).toBe(190);
+      measure(1510,{tracking:"limited"});
+      expect(registered()).toBe(false);
+      measure(1500,{yaw_deg:190});
+      expect(shown()).toBeNull();
+      measure(1520,{yaw_deg:70});
+      expect(shown()?.yaw_deg).toBe(70);
+      expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
     } finally {
+      view.unmount();
       vi.useRealTimers();
+      load.mockRestore();
+      width.mockRestore();
+      height.mockRestore();
     }
   });
 
