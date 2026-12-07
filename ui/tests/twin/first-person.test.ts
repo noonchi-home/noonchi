@@ -26,7 +26,7 @@ async function start(eye?: TwinEye) {
   const rail = part(Object.values(manifest.view.rails)[0]!);
   const body = part("robot");
   const render = vi.fn();
-  const renderer = { setPixelRatio() {}, setSize() {}, shadowMap: {}, info: { reset() {} },
+  const renderer = { setDrawingBufferSize() {}, shadowMap: {}, info: { reset() {} },
     capabilities: { getMaxAnisotropy: () => 1 }, compileAsync: async () => {}, render, dispose() {}, forceContextLoss() {} };
   const io: EngineIo = {
     renderer: () => renderer as unknown as THREE.WebGLRenderer,

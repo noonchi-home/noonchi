@@ -30,8 +30,14 @@ import { between, ease, placeCamera, placeEyeCamera, viewTarget, type Box, type 
 /** 구운 자산 주소. 서버는 /twin/<경로>를 지금 집 폴더에서 찾는다. */
 const BAKE = "/twin/bake/";
 const ANISO = 16;
+const SUPERSAMPLE_PIXEL_BUDGET = 1920 * 1080;
 type Surface = "object" | "screen" | "basin" | "top" | "seat";
 type Anchor = [number, number, number];
+
+function renderScale({ width, height }: Box, dpr: number): number {
+  const supersampling = Math.min(1.5, Math.sqrt(SUPERSAMPLE_PIXEL_BUDGET / (width * height)));
+  return Math.max(Math.min(dpr, 2), supersampling);
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -137,8 +143,7 @@ export class TwinEngine {
     installAgxHighContrast();
     const renderer = io.renderer(o.canvas);
     try {
-      renderer.setPixelRatio(Math.min(o.dpr, 2));
-      renderer.setSize(o.box.width, o.box.height, false);
+      renderer.setDrawingBufferSize(o.box.width, o.box.height, renderScale(o.box, o.dpr));
       renderer.toneMapping = THREE.CustomToneMapping;
       renderer.toneMappingExposure = 1;
       renderer.shadowMap.enabled = false;
@@ -152,7 +157,7 @@ export class TwinEngine {
         ...manifest.lightmaps.map((lm) => io.texture(BAKE + lm.webp)),
       ]);
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
-      const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json },
+      const engine = new TwinEngine(renderer, view, light, o.box, o.dpr, { data, layout, manifest, gltf, ground, maps, json: io.json },
         name => io.gltf(`/models/${name}.glb`));
       await renderer.compileAsync(engine.scene, engine.camera);
       // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
@@ -171,6 +176,7 @@ export class TwinEngine {
     readonly view: OrthoCamera,
     light: (typeof HOME_LIGHTS)[string],
     box: Box,
+    private readonly dpr: number,
     { data, layout, manifest, gltf, ground, maps, json }: Loaded,
     loadActor: (name: "resident" | "cloid") => Promise<ResidentAsset>,
   ) {
@@ -300,7 +306,7 @@ export class TwinEngine {
     if (this.disposed || (box.width === this.box.width && box.height === this.box.height) || !box.width || !box.height) return;
     this.box = { width: box.width, height: box.height };
     this.resizePerspective(this.eyeCamera);
-    this.renderer.setSize(box.width, box.height, false);
+    this.renderer.setDrawingBufferSize(box.width, box.height, renderScale(box, this.dpr));
     this.sent = null;
     this.loop.request();
   }

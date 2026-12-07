@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { routeLayout } from "@viewer/layout.mjs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { SceneObject } from "../../../src/contract/layout.ts";
 import { loadCatalog } from "../../../src/layout/catalog.ts";
 import { LayoutEditor } from "../../../src/layout/editor.ts";
@@ -113,8 +113,12 @@ describe("배치 편집으로 뺀 구운 물건", () => {
         meshes.set(id, mesh);
       }
       expect([manifest.nodes["coffee_table_38536572_top"], manifest.nodes["wardrobe_0358a8fe_carcass"], manifest.nodes["sofa_a848b595_back"], manifest.nodes["stand_ac_dc22b8f3_body"]]).toEqual(["lm0", "lm2", "lm0", undefined]);
+      let drawingBuffer = [0,0];
       const renderer = {
-        setPixelRatio() {}, setSize() {}, toneMapping: 0, toneMappingExposure: 1, shadowMap: { enabled: false }, localClippingEnabled: false, autoClear: true,
+        setDrawingBufferSize(width: number,height: number,ratio: number) {
+          drawingBuffer = [Math.floor(width*ratio),Math.floor(height*ratio)];
+        },
+        toneMapping: 0, toneMappingExposure: 1, shadowMap: { enabled: false }, localClippingEnabled: false, autoClear: true,
         info: { autoReset: true, reset() {} }, capabilities: { getMaxAnisotropy: () => 1 }, compileAsync: async () => {}, render() {}, dispose() {}, forceContextLoss() {},
       } as unknown as THREE.WebGLRenderer;
       const io: EngineIo = {
@@ -126,7 +130,15 @@ describe("배치 편집으로 뺀 구운 물건", () => {
         gltf: async () => ({ scene: root }),
         texture: async () => new THREE.Texture(),
       };
-      const engine = await TwinEngine.load({ canvas: {} as HTMLCanvasElement, home: home.id, box: { width: 1920, height: 1080 }, dpr: 1, io });
+      vi.stubGlobal("requestAnimationFrame", () => 1);
+      vi.stubGlobal("cancelAnimationFrame", () => {});
+      onTestFinished(() => { vi.unstubAllGlobals(); });
+      const engine = await TwinEngine.load({ canvas: {} as HTMLCanvasElement, home: home.id, box: { width: 860, height: 630 }, dpr: 1, io });
+      expect(drawingBuffer).toEqual([1290,945]);
+      engine.resize({width:1920,height:1080});
+      expect(drawingBuffer).toEqual([1920,1080]);
+      engine.resize({width:3840,height:2160});
+      expect(drawingBuffer).toEqual([3840,2160]);
       // 대시보드가 연결될 때 서버가 보내는 맞추기 메시지
       for (const m of editor.syncMessages()) routeLayout(m, engine.layout);
 

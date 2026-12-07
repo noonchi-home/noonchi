@@ -49,7 +49,7 @@ const glowing = (m: AnyMat) =>
 
 /**
  * 나무 안 메시 재질을 구운 재질로 바꾼다. 구운 메시·벽 윗면은 userData.baked = true(정적 합치기 후보), userData.atlas = 빛 지도 이름.
- * 재질 그림(나무결·타일)은 비등방 거르기를 aniso로. 빛 지도는 밉맵 없는 선형 그대로.
+ * 재질 그림의 비등방 거르기는 aniso로. 빛 지도는 밉맵 없는 선형 그대로.
  */
 export function bakeMaterials(root: THREE.Object3D, manifest: Pick<Manifest, "nodes" | "transparent">, maps: Lightmaps, o: { aniso: number }): MaterialCount {
   const nodes = new Map(Object.entries(manifest.nodes));
@@ -100,7 +100,14 @@ export function bakeMaterials(root: THREE.Object3D, manifest: Pick<Manifest, "no
   });
   root.traverse((n) => {
     if (!(n instanceof THREE.Mesh)) return;
-    for (const m of [n.material].flat() as AnyMat[]) if (m.map && m.map.anisotropy !== o.aniso) { m.map.anisotropy = o.aniso; m.map.needsUpdate = true; }
+    for (const m of [n.material].flat()) {
+      const textures = [(m as AnyMat).map];
+      if (m instanceof THREE.MeshStandardMaterial) textures.push(m.normalMap, m.roughnessMap, m.metalnessMap);
+      for (const tex of textures) if (tex && tex.anisotropy !== o.aniso) {
+        tex.anisotropy = o.aniso;
+        tex.needsUpdate = true;
+      }
+    }
   });
   return count;
 }
