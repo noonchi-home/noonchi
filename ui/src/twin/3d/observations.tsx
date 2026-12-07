@@ -18,7 +18,7 @@ export interface TwinEvidence {
 const CUP_CONTACT_LIMIT = 16;
 
 function Resident({engine, placement, animate, continuity}: {
-  engine: TwinEngine; placement: ResidentPlacement | null; animate: boolean; continuity: number;
+  engine: TwinEngine; placement: ResidentPlacement; animate: boolean; continuity: number;
 }) {
   const previous = useRef(continuity);
   useLayoutEffect(() => {
@@ -66,7 +66,7 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
     : evidence?.residentRoomLabel ? `사람 · ${evidence.residentRoomLabel} 관찰 · 세부 위치 미확인` : null;
   return <>
     {cups.map(({cup,at}) => <CupModel key={cup.subject} engine={engine} subject={cup.subject} at={at}/>)}
-    <Resident engine={engine} placement={placement} animate={!frame && animateResident} continuity={residentContinuity}/>
+    {placement && <Resident engine={engine} placement={placement} animate={!frame && animateResident} continuity={residentContinuity}/>}
     {status && <Status className="pointer-events-none absolute right-2 bottom-2 z-10"><StatusLabel>{status}</StatusLabel></Status>}
   </>;
 }
