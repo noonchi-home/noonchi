@@ -12,6 +12,8 @@ export type ResidentTrack = (ms: number) => Frame;
 const CHAIR = "dining_chair_78d2a498";
 const SOFA = "sofa_a848b595";
 const EAST = Math.PI / 2;
+const DINING_SIT = {start:9550,end:11367};
+const SOFA_SIT = {start:35900,end:37300};
 const empty: Frame = {placement:null};
 const floor = (at: Point, heading: number): ResidentPose => ({kind:"standing",at:[at[0],0,at[1]],heading});
 const xz = ({at}: ResidentPose): Point => [at[0],at[2]];
@@ -96,18 +98,25 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   const walkToSofa = walking(diningExit,pastArmchairs,sofaFront);
   const walkAway = walking(sofaFront,[[8.35,8.85],[10.31,8.85],[10.35,7.55]],floor([11,6.48],2.6));
 
-  // Source review at 1.8–7.9 s (arrive), 10–11.3 s (sit), 25.7–27.4 s (rise), 29–37 s (walk/sit),
+  // Source review at 1.8–7.9 s (arrive), 9.55–11.367 s (dining sit), 25.7–27.4 s (rise), 28.9–37.3 s (walk/sofa sit),
   // and 98.4–105 s (rise and leave view). Empty viewing area is independently reviewed at 108.517 s.
   const at = (ms: number): Frame => {
     if (!Number.isFinite(ms) || ms < 1800 || ms >= 105000) return empty;
     if (ms < 7900) return walkToChair((ms-1800)/6100);
-    if (ms < 10000) return {placement:diningEntry,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
-    if (ms < 11300) return {...changeSeat(dining,diningEntry,(ms-10000)/1300,false,.19),focusSeat:CHAIR};
+    if (ms < DINING_SIT.start) return {placement:diningEntry,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
+    if (ms < DINING_SIT.end) {
+      const progress = (ms-DINING_SIT.start)/(DINING_SIT.end-DINING_SIT.start);
+      return {...changeSeat(dining,diningEntry,progress ** 1.25,false,.19),focusSeat:CHAIR};
+    }
     if (ms < 25700) return {placement:dining,focusSeat:CHAIR,label:"식탁 의자 · 앉음"};
     if (ms < 27400) return {...changeSeat(dining,diningExit,(ms-25700)/1700,true,.19),focusSeat:CHAIR};
     if (ms < 28900) return {placement:diningExit,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
     if (ms < 35450) return walkToSofa((ms-28900)/6550);
-    if (ms < 37000) return {...changeSeat(sofa,sofaFront,(ms-35450)/1550,false),focusSeat:SOFA};
+    if (ms < SOFA_SIT.start) return {placement:sofaFront,focusSeat:SOFA,label:"소파 앞 · 서 있음"};
+    if (ms < SOFA_SIT.end) return {
+      ...changeSeat(sofa,sofaFront,(ms-SOFA_SIT.start)/(SOFA_SIT.end-SOFA_SIT.start),false),
+      focusSeat:SOFA,
+    };
     if (ms < 98400) return {placement:sofa,focusSeat:SOFA,
       label:ms >= 49000 && ms < 89000 ? "소파 · 마지막 관찰 위치" : "소파 · 앉음"};
     if (ms < 100000) return {...changeSeat(sofa,sofaFront,(ms-98400)/1600,true),focusSeat:SOFA};

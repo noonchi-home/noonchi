@@ -3,6 +3,7 @@ import type { TwinEngine } from "./engine";
 import { CupModel, type TwinCup } from "./ObservedCup";
 import { residentPlacement, type ResidentLandmark, type ResidentPlacement } from "./resident";
 import { take09ResidentTrack } from "./resident-replay";
+import { resolveCupPlacements } from "./cup-placement";
 
 export interface TwinEvidence {
   cups?: readonly TwinCup[];
@@ -13,8 +14,6 @@ export interface TwinEvidence {
   residentRoomLabel?: string | null;
   grip?: boolean | null;
 }
-
-const CUP_CONTACT_LIMIT = 16;
 
 function Resident({engine, placement, animate, continuity}: {
   engine: TwinEngine; placement: ResidentPlacement; animate: boolean; continuity: number;
@@ -31,16 +30,7 @@ function Resident({engine, placement, animate, continuity}: {
 export function SurfaceObservations({ engine, evidence, showActivitySeat, animateResident = true, residentContinuity = 0 }: {
   engine: TwinEngine; evidence: TwinEvidence; showActivitySeat?: boolean; animateResident?: boolean; residentContinuity?: number;
 }) {
-  const observed = evidence.cups ?? [];
-  const cups = observed.flatMap(cup => {
-    const points = engine.contactPoints(cup.id,cup.surface,CUP_CONTACT_LIMIT);
-    if (!points.length) return [];
-    const id = /^cup_(\d+)$/.exec(cup.subject)?.[1];
-    const count = BigInt(points.length);
-    const index = id ? Number((BigInt(id) + count - 1n) % count) : 0;
-    const at = points[index];
-    return at ? [{cup,at}] : [];
-  });
+  const cups = resolveCupPlacements(engine,evidence);
   const person = evidence?.person?.every(Number.isFinite) ? evidence.person : null;
   const landmark = evidence?.resident;
   const replay = evidence.residentReplay;

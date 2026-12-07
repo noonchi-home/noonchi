@@ -22,7 +22,7 @@ import { BAKE_VIEWS, type OrthoCamera } from "./projection";
 import { ResidentView, type ResidentAsset, type ResidentPlacement } from "./resident";
 import { RenderLoop } from "./schedule";
 import { TwinStates } from "./states";
-import { surfaceContacts } from "./surface-contact";
+import { surfaceContacts, type SurfaceLocation } from "./surface-contact";
 import { installAgxHighContrast } from "./tone";
 import { liveWalkGuide, type LiveWalkGuide } from "./walk";
 import { between, ease, placeCamera, placeEyeCamera, viewTarget, type Box, type MapCamera, type TwinEye } from "./view";
@@ -281,18 +281,18 @@ export class TwinEngine {
     else { this.anchors.delete(id); this.contacts.delete(id); }
   }
 
-  contactPoints(id: string, surface: "top" | "basin", count: number): readonly Anchor[] {
+  contactPoints(id: string, surface: "top" | "basin", count: number, location?: SurfaceLocation): readonly Anchor[] {
     if (this.layout.isRemoved(id)) return [];
     let byId = this.contacts.get(id);
     if (!byId) {
       byId = new Map();
       this.contacts.set(id,byId);
     }
-    const key = `${surface}/${count}`;
+    const key = `${surface}/${count}/${location?.join(",") ?? ""}`;
     const cached = byId.get(key);
     if (cached) return cached;
     const part = this.find(id)?.getObjectByName(`${id}_${surface}`);
-    const points = part ? surfaceContacts(part,count) : [];
+    const points = part ? surfaceContacts(part,count,{location,interior:surface === "basin"}) : [];
     byId.set(key,points);
     return points;
   }

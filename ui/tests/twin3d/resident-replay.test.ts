@@ -132,3 +132,25 @@ it("moves the shipped rig with alternating feet and arms and reproduces a paused
   expect(Math.max(...steps.map(p => p.arms))).toBeGreaterThan(.12);
   expect(await sample(31300)).toEqual(first);
 });
+
+it("waits for the source sofa turn before lowering into the cushion", async () => {
+  const {seek,bone} = await rig();
+  await seek(35500);
+  const standing = bone("Pelvis").y;
+  expect((await seek(35700))?.placement?.kind).toBe("standing");
+  expect(bone("Pelvis").y).toBeCloseTo(standing, 2);
+  expect((await seek(36600))?.placement?.kind).toBe("sitting");
+  expect(bone("Pelvis").y).toBeLessThan(standing - .08);
+  expect((await seek(37300))?.placement?.kind).toBe("seated");
+});
+
+it("follows the source dining descent through the last settling frame", async () => {
+  const {seek,bone} = await rig();
+  expect((await seek(9300))?.placement?.kind).toBe("standing");
+  const standing = bone("Pelvis").y;
+  expect((await seek(9800))?.placement?.kind).toBe("sitting");
+  expect((await seek(10800))?.placement?.kind).toBe("sitting");
+  expect(bone("Pelvis").y).toBeLessThan(standing - .13);
+  expect((await seek(11325))?.placement?.kind).toBe("sitting");
+  expect((await seek(11500))?.placement?.kind).toBe("seated");
+});
