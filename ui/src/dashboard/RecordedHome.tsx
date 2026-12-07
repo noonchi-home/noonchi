@@ -277,8 +277,12 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     position:[stop[0],0,stop[1]],
     label: recordedDestinationLabel(registeredWalk?.to ?? recordedMove?.target),
   } : null;
+  const arrival = filmMs === null || !replay ? undefined : lastWhere(replay.walks, walk => !!walk.path?.length && walk.toMs <= filmMs);
+  // Robot state changes may arrive after the film shows the robot already working at a surface.
+  const workspace = arrival?.to === "table" ? matching?.tableId : arrival?.to === "sink" ? matching?.sinkId : null;
+  const lead = workspace ? 0 : ACTIVITY_CAMERA_MS;
   const walkWindow = filmMs === null ? -1 : replay?.walks.findIndex(walk =>
-    walk.fromMs - ACTIVITY_CAMERA_MS <= filmMs && filmMs <= walk.toMs + ACTIVITY_CAMERA_MS) ?? -1;
+    walk.fromMs - lead <= filmMs && filmMs <= walk.toMs + ACTIVITY_CAMERA_MS) ?? -1;
   const cameraWalk = replay?.walks[walkWindow];
   const walkStart = replay?.walks[walkWindow - 1]?.path?.at(-1) ?? replay?.start;
   const travel: readonly XZ[] = cameraWalk?.path?.length
@@ -288,8 +292,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const cameraStep = filmMs === null ? undefined : lastWhere(session.points, point =>
     !!point.playback && point.segment === session.point.segment && point.playback.url === session.point.playback?.url &&
     point.playback.seconds * 1000 <= filmMs && point.delivery?.topic === "/robot/changes")?.delivery?.step?.label;
-  const actionFocus = cameraStep === STEP_LABEL.pickCup ? matching?.tableId
-    : cameraStep === STEP_LABEL.placeCup ? matching?.sinkId : null;
+  const actionFocus = workspace ?? (cameraStep === STEP_LABEL.pickCup ? matching?.tableId
+    : cameraStep === STEP_LABEL.placeCup ? matching?.sinkId : null);
   const seat = occupant?.focusSeat;
   const seatFocus = seat && matching?.index.objects.get(seat)?.type === "dining_chair" ? matching.tableId : seat;
   const focusId = travel.length

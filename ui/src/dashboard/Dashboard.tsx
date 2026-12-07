@@ -20,6 +20,7 @@ import { ACTIVITY_CAMERA_MS, activityFurniture, cameraForActivity } from "./acti
 import { cloidWay, type CloidWay } from "./cloid-walk";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
+import { lastWhere } from "./manual-timeline";
 import { useManualSession } from "./use-manual-session";
 import { liveResidentMessage, liveResidentEvidence, type ResidentFrame } from "./recorded-twin-evidence";
 import { goalOf, type GoalNow } from "./goal";
@@ -205,17 +206,25 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
     const timer = setTimeout(() => setExpiryTick(n => n + 1),Math.max(0,expires-Date.now()));
     return () => clearTimeout(timer);
   },[expires]);
-  const activePlan = plan?.status === "running" && !plan.dryRun && plan.origin !== "mock" ? plan : null;
+  const realPlan = plan && !plan.dryRun && plan.origin !== "mock" ? plan : null;
+  const activePlan = realPlan?.status === "running" ? realPlan : null;
   const step = activePlan?.steps.find(step => step.status === "active");
+  const position = frame?.robot?.position;
+  const reachablePlan = activePlan ?? (realPlan?.status === "done" ? realPlan : null);
+  const arrived = reachablePlan && lastWhere(reachablePlan.steps, step => step.kind === "move" && step.status === "done");
+  const end = arrived && reachablePlan?.legs.find(leg => leg.stepId === arrived.id)?.end;
+  const stop = typeof end === "number" ? reachablePlan?.path[end] : null;
+  const surface = arrived && arrived.target?.objectId;
+  const workspace = surface && (surface === homeData?.tableId || surface === homeData?.sinkId) &&
+    position && stop && Math.hypot(position[0] - stop[0], position[1] - stop[1]) <= 1.2 ? surface : null;
   const actionFocus = step?.label === STEP_LABEL.pickCup ? homeData?.tableId
-    : step?.label === STEP_LABEL.placeCup ? homeData?.sinkId : null;
+    : step?.label === STEP_LABEL.placeCup ? homeData?.sinkId : workspace;
   const focus = destination ? destination.id ?? null : actionFocus ?? evidence?.activity?.id ?? null;
   const route: XZ[] = destination ? [...activePlan?.path ?? [], [destination.position[0], destination.position[2]]] : [];
   if (!focus && homeData?.dock) route.push(homeData.dock);
   const actor = evidence?.person ?? evidence?.resident?.floor ??
     (evidence?.resident && homeData?.index.objects.get(evidence.resident.id)?.position);
   const resident = !focus || evidence?.activity?.id === focus ? actor : null;
-  const position = frame?.robot?.position;
   const anchor = focus ? homeData?.index.objects.get(focus)?.position : null;
   const robot = !focus || destination || actionFocus || (anchor && position && Math.hypot(position[0] - anchor[0], position[1] - anchor[1]) <= 2)
     ? position : null;
