@@ -103,6 +103,11 @@ export class DeviceSight extends Part {
     return on.length === 1 ? on[0]!.id : undefined;
   }
 
+  tvTarget(frameId: string, detection: string, requireRegistered: boolean): string | undefined {
+    const tv = this.links.get(frameId)?.dets.get(detection);
+    if (tv?.cls === "tv" && (!requireRegistered || tv.registered)) return tv.link.device ?? undefined;
+  }
+
   litTv(frameId: string, scene: SceneObservation, requireRegistered=false): string | undefined {
     const frame = this.links.get(frameId);
     if (!frame) return;

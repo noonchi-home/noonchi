@@ -18,7 +18,7 @@ it("opens the recorded 08 seat observation from the Trigger or its FSM decision,
   const seat = { ...trigger, id: "run:21", activity_id: "activity-1", input: "사람1 앉아 있다 의자1 끝" };
   const timer = { ...move, id: "run:22", activity_id: seat.activity_id, name: "사용자 FSM 판단", input: seat.output };
   render(<SessionAgentTrace rows={[seat, timer]} />);
-  for (const name of [/Trigger/i, /User FSM/i]) {
+  for (const name of [/Trigger/i, /^Timer .*Start_Timer/i]) {
     const opener = button(name);
     opener.focus();
     await user.keyboard("{Enter}");
@@ -29,6 +29,30 @@ it("opens the recorded 08 seat observation from the Trigger or its FSM decision,
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener).toHaveFocus();
   }
+});
+
+it("closes trace details before full history and returns focus to the originating row", async () => {
+  const user = userEvent.setup();
+  const filler: TraceRow[] = Array.from({ length: 9 }, (_, i) => ({ ...judgment, id: `fill:${i}`, kind: "EXECUTION" }));
+  const view = render(<SessionAgentTrace history="replay" rows={[trigger, move, ...filler]} />);
+  await user.click(screen.getByRole("button", { name: "전체 기록" }));
+  const history = screen.getByRole("dialog", { name: "Agent Trace 전체 기록" });
+  const opener = within(history).getByRole("button", { name: /^Timer .*Start_Timer/ });
+  await user.click(opener);
+  expect(screen.getByRole("dialog", { name: "Observation" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Observation" })).toBeNull();
+  expect(history).toBeVisible();
+  expect(opener).toHaveFocus();
+
+  await user.keyboard("{Enter}");
+  view.rerender(<SessionAgentTrace history="replay" rows={filler} />);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Observation" })).toBeNull();
+  expect(history.contains(document.activeElement)).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "전체 기록" })).toHaveFocus();
 });
 
 it("keeps the selected observation while playback advances and returns focus to the trace when its row has gone", async () => {
@@ -46,11 +70,11 @@ it("does not offer an old Trigger observation for an alignment, missing trace in
   const hidden = { ...judgment, id: "run:3", kind: "LLM" as const, name: "VLM 장면 해석" };
   const view = render(<SessionAgentTrace rows={[trigger, hidden, { ...move, id: "run:4" }]} />);
   expect(screen.getAllByRole("row")).toHaveLength(3);
-  expect(screen.queryByRole("button", { name: /User FSM/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Timer .*Start_Timer/ })).toBeNull();
   view.rerender(<SessionAgentTrace rows={[trigger, { ...move, id: "run:6" }]} />);
-  expect(screen.queryByRole("button", { name: /User FSM/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Timer .*Start_Timer/ })).toBeNull();
   view.rerender(<SessionAgentTrace rows={[trigger, { ...move, activity_id: "other-run" }]} />);
-  expect(screen.queryByRole("button", { name: /User FSM/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Timer .*Start_Timer/ })).toBeNull();
   view.rerender(<SessionAgentTrace rows={[{ ...trigger, input: "판단 글" }, move]} />);
   expect(screen.queryAllByRole("button")).toHaveLength(0);
 });
@@ -61,7 +85,7 @@ it("keeps recurring VLM scene reads out of a legacy trace while letting a judgme
     refs: { evidence: { source: "photo", originId: "frame-1", subjectId: "cup_1", observedMs: 9000 } } };
   render(<SessionAgentTrace rows={[read, { ...read, id: "read-2", refs: {} }, { ...judgment, cause_id: read.id }]} />);
   expect(screen.getAllByRole("row")).toHaveLength(2);
-  await user.click(button(/action/));
+  await user.click(button(/^Select ?/));
   expect(screen.getByRole("dialog")).toHaveTextContent("frame-1");
 });
 
@@ -71,12 +95,12 @@ it("opens structured observations and follows the exact world-change origin even
   const rows = [observation, ...Array.from({ length: 8 }, (_, i) => ({ ...judgment, id: "fill" + i })),
     { ...judgment, refs: { evidence, decision_id: "decision-08" } }];
   const view = render(<SessionAgentTrace rows={[observation]} />);
-  await user.click(button(/person_changed/));
+  await user.click(button(/^Trigger .*person_gone/));
   expect(screen.getByRole("dialog")).toHaveTextContent("person_gone");
   await user.keyboard("{Escape}");
   view.rerender(<SessionAgentTrace rows={rows} />);
   expect(screen.queryByText("person_gone")).toBeNull();
-  await user.click(button(/action/));
+  await user.click(button(/^Select ?/));
   const dialog = screen.getByRole("dialog");
   for (const detail of ["world_change", "resident", "person_gone", "34123", "decision-08"])
     expect(dialog).toHaveTextContent(detail);
@@ -91,12 +115,12 @@ it("shows a photo reference with its recorded clip only when frame ID and captur
     recording: { ref, offsetMs: 34000 } };
   const others = [{ ...frame, frame_id: "other" }, { ...frame, observed_ms: 34124 }];
   const view = render(<SessionAgentTrace rows={[row]} deliveries={others} />);
-  await user.click(button(/action/));
+  await user.click(button(/^Select ?/));
   expect(screen.getByRole("dialog")).toHaveTextContent("f8");
   expect(screen.getByRole("dialog").querySelector("video")).toBeNull();
   await user.keyboard("{Escape}");
   view.rerender(<SessionAgentTrace rows={[row]} deliveries={[...others, frame]} />);
-  await user.click(button(/action/));
+  await user.click(button(/^Select ?/));
   expect(screen.getByRole("dialog").querySelector("video")).toHaveAttribute("src", "/api/manual-learning/video/" + ref + ".mp4#t=34");
 });
 
@@ -105,7 +129,7 @@ it("opens a modern FSM decision's paired Trigger reference when there is no rela
   const evidence = { source: "photo", originId: "recorded-frame", subjectId: "cup_1", observedMs: 41000 };
   const current = { ...move, name: "사용자 FSM 판단", input: trigger.output };
   render(<SessionAgentTrace rows={[{ ...trigger, input: "판단 글", refs: { evidence } }, current]} />);
-  await user.click(button(/User FSM/));
+  await user.click(button(/^Timer .*Start_Timer/));
   const dialog = screen.getByRole("dialog");
   for (const text of ["left seat(chair)", "recorded-frame", "cup_1", "41000"]) expect(dialog).toHaveTextContent(text);
 });
@@ -113,7 +137,7 @@ it("opens a modern FSM decision's paired Trigger reference when there is no rela
 it("identifies a reference-only row and does not present its object ID as an observed change", async () => {
   const user = userEvent.setup();
   render(<SessionAgentTrace rows={[{ ...judgment, refs: { object_id: "cup_5" } }]} />);
-  await user.click(button(/action/));
+  await user.click(button(/^Select ?/));
   const dialog = screen.getByRole("dialog", { name: /references/i });
   expect(dialog).toHaveTextContent("cup_5");
   expect(within(dialog).queryByText("Change")).toBeNull();

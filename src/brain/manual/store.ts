@@ -5,6 +5,7 @@ import { propose } from "./reflection.js";
 import { advance, basePolicy, emptyFsm, idle, recordingRef, sourceKey } from "./runtime.js";
 import type { Built } from "../userfsm/night.js";
 import type { UserFsm } from "../userfsm/fsm.js";
+import { withTvVacancyTimer } from "../userfsm/tv-vacancy-policy.js";
 import type { FsmJudgment } from "../userfsm/exec.js";
 
 export class StaleManualCursor extends Error {}
@@ -232,7 +233,7 @@ export class ManualLearning {
 }
 
 /** 밤 자기반성이 만든 사용자 FSM 판본 하나. 판본 0은 첫날의 빈 FSM이다. */
-export interface UserFsmVersion { version: number; day: number; fsm: UserFsm; tries: number; kept: boolean; errors: string[]; atMs: number }
+export interface UserFsmVersion { version: number; day: number; fsm: UserFsm; tries: number; kept: boolean; errors: string[]; atMs: number; migration?: "tv_vacancy_timer" }
 const EMPTY_VERSION: UserFsmVersion = { version: 0, day: 0, fsm: { states: [] }, tries: 0, kept: false, errors: [], atMs: 0 };
 
 /** 집마다 사용자 FSM 판본과 그날 판단 기록. 날은 밤마다 넘어간다: 지금 날 = 마지막 판본의 날 + 1(처음은 1일, 빈 FSM). */
@@ -254,6 +255,22 @@ export class UserFsmVersions {
     const row = this.db.prepare("SELECT body FROM userfsm_versions WHERE home=? ORDER BY version DESC LIMIT 1").get(this.home);
     return row ? JSON.parse(String(row.body)) : structuredClone(EMPTY_VERSION);
   }
+  migrateTvVacancyTimer(atMs: number): UserFsmVersion {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const previous = this.latest();
+      const fsm = withTvVacancyTimer(previous.fsm);
+      const version = fsm === previous.fsm ? previous : {
+        ...previous, version: previous.version + 1, fsm, atMs, migration: "tv_vacancy_timer" as const,
+      };
+      if (version !== previous) this.insert(version);
+      this.db.exec("COMMIT");
+      return version;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
   versions(): UserFsmVersion[] {
     return this.db.prepare("SELECT body FROM userfsm_versions WHERE home=? ORDER BY version").all(this.home).map((r) => JSON.parse(String(r.body)));
   }
@@ -270,8 +287,11 @@ export class UserFsmVersions {
   save(built: Built, atMs: number): UserFsmVersion {
     const last = this.latest();
     const v: UserFsmVersion = { version: last.version + 1, day: last.day + 1, fsm: built.fsm, tries: built.tries, kept: built.kept, errors: built.errors, atMs };
-    this.db.prepare("INSERT INTO userfsm_versions VALUES(?,?,?)").run(this.home, v.version, JSON.stringify(v));
+    this.insert(v);
     return v;
+  }
+  private insert(version: UserFsmVersion): void {
+    this.db.prepare("INSERT INTO userfsm_versions VALUES(?,?,?)").run(this.home, version.version, JSON.stringify(version));
   }
   close(): void { this.db.close(); }
 }

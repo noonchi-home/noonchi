@@ -1,18 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ManualObservation, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
+import type { RobotStep } from "../../../src/contract/machines";
 import { VisionPhoneLine } from "../components/phone-top-line";
+import { replayResource } from "../lib/replay-source";
 import { DecisionCard, StatePair } from "./MonitorPane";
 import { SessionAgentTrace } from "./SessionAgentTrace";
 import type { TraceRow } from "../../../src/contract/trace";
 import { latestTvResult } from "./observed-tv-result";
 import { decisionDialogue } from "./decision-dialogue";
 import { MonitorMascot } from "./MonitorMascot";
+import { MonitorLayout } from "./MonitorLayout";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
 import { filmClock, lastWhere } from "./manual-timeline";
-import { cancelCauses, cancelledRun, userFsmDecision, userFsmState, userFsmTimer, userFsmTrigger } from "./user-fsm";
-import { sceneGraphRows } from "./scene-graph";
+import { cancelCauses, cancelledRun, displayTimerEnd, lastUserFsmJudgment, tvVacancyWait, userFsmDecision, userFsmState, userFsmTrigger } from "./user-fsm";
+import { useCountdown } from "./use-countdown";
+import { sceneGraphRows, type SceneRow } from "./scene-graph";
 import { SceneGraphCard } from "./SceneGraphCard";
 import { clipObservation, runningDecision } from "./monitor-view";
 import type { useManualSession } from "./use-manual-session";
@@ -59,7 +63,7 @@ function RobotDetails({ events }: { events: StoredNodeDelivery[] }) {
 
 export type SessionController = ReturnType<typeof useManualSession>;
 
-export function ManualFilm({ session }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> & Partial<Pick<SessionController,"videoClock"|"phoneCommand">> }) {
+export function ManualFilm({ session, showCommand = true }: { session:Pick<SessionController,"point"|"latest"|"playing"|"seekKey"> & Partial<Pick<SessionController,"videoClock"|"phoneCommand">>; showCommand?: boolean }) {
   const localVideo = useRef<HTMLVideoElement>(null);
   const video = session.videoClock ?? localVideo;
   const previous = useRef<{url:string;seconds:number;point:string|null;segment?:string} | null>(null);
@@ -80,15 +84,19 @@ export function ManualFilm({ session }: { session:Pick<SessionController,"point"
     return () => el.removeEventListener("loadedmetadata", sync);
   }, [clip?.url, clip?.seconds, session.playing, session.seekKey, session.point.segment]);
   return clip ? <div className="relative size-full overflow-hidden">
-    <video ref={video} aria-label={W.replayVideo} src={clip.url} muted playsInline className="size-full object-cover" />
-    {session.phoneCommand && <VisionPhoneLine text={session.phoneCommand} />}
+    <video ref={video} aria-label={W.replayVideo} src={replayResource(clip.url)} muted playsInline className="size-full object-cover" />
+    {showCommand && session.phoneCommand && <VisionPhoneLine text={session.phoneCommand} />}
   </div> : <p>{W.noVideo}</p>;
 }
 
-export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionController; liveTrace?:readonly TraceRow[] }) {
+export function ManualSessionPane({ session, liveTrace=[], liveStep, liveCommand, liveSceneRows, liveTimerEndMs, liveTvVacancyTimer, stage }: {
+  session: SessionController; liveTrace?:readonly TraceRow[]; liveStep?: RobotStep | null; liveCommand?: string | null;
+  liveSceneRows?:readonly SceneRow[] | null; liveTimerEndMs?: number | null; liveTvVacancyTimer?: boolean; stage?: ReactNode;
+}) {
   const [dialog, setDialog] = useState<"person" | "robot" | null>(null);
   const snapshot = session.shown;
-  const robot = lastWhere(session.stateDeliveries, e => e.robot_state !== undefined)?.robot_state;
+  const robotEvent = lastWhere(session.stateDeliveries, e => e.robot_state !== undefined);
+  const robot = robotEvent?.robot_state;
   const archiveStart = session.point.archiveStartSeq ?? 0;
   const entries = snapshot?.entries.filter(e => e.seq >= archiveStart) ?? [];
   const observation = clipObservation(entries, archiveStart, session.live ? undefined : session.clipStartMs);
@@ -111,29 +119,44 @@ export function ManualSessionPane({ session, liveTrace=[] }: { session: SessionC
   // 현재 판단 카드는 사용자 FSM 행동과 그 실행 기록을 따른다. 사용자 FSM 판단이 없는 옛 기록만 옛 학습 판단을 보인다
   const traceRows = session.live ? liveTrace : session.traceRows;
   const causes = cancelCauses(session.through);
-  const fsmDecision = userFsmDecision(session.through, entries, tvResult?.power === "off", traceRows.flatMap(row => cancelledRun(row, causes) ?? []));
-  // 오른쪽 열은 코드 원래 이름이다: 로봇 상태 코드 그대로
-  const robotState = robot ?? null;
-  return <div data-system-state className="flex h-full flex-col gap-4 overflow-y-auto pt-5 [&>section]:shrink-0">
-    {session.error && <p role="alert">{session.error}</p>}
-    <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
-      timerSeconds={userFsmTimer(session.through)}
-      lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
-      mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
-        receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
-          session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />
-    <StatePair person={activity} robot={robotState} onOpen={snapshot ? setDialog : undefined} />
-    <SceneGraphCard rows={sceneGraphRows(session.through)} trigger={trigger} />
-    <SessionAgentTrace key={JSON.stringify([session.latest?.session, session.point.segment, session.live])} rows={traceRows}
-      targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} deliveries={session.through} userFsmRecord={session.userFsmRecord} />
+  const judgment = lastUserFsmJudgment(session.through);
+  const detailedActivities = Object.values(judgment?.userfsm?.activities ?? {}).join(", ") || activity;
+  const end = session.live && liveTimerEndMs !== undefined ? liveTimerEndMs : displayTimerEnd(judgment?.userfsm?.timer_ends, judgment?.userfsm?.timer_end_ms);
+  const clip = !session.live && filmClock(session);
+  const start = session.clipStartMs;
+  const film = clip && start !== undefined ? { startMs: start, source: replayResource(clip.url), video: session.videoClock } : undefined;
+  const frame = session.live ? undefined : film && clip ? film.startMs + (session.exportTime ?? clip.seconds * 1000) : judgment?.observed_ms;
+  const timer = useCountdown(session.live || frame !== undefined ? end : null, frame, session.exportTime === undefined ? film : undefined);
+  const liveVacancy = session.live && liveTvVacancyTimer && timer !== null;
+  const fsmDecision = liveVacancy ? tvVacancyWait(timer)
+    : userFsmDecision(session.through, entries, tvResult, traceRows.flatMap(row => cancelledRun(row, causes) ?? []), timer, traceRows);
+  const history = session.live ? "live" : "replay";
+  return <>
+    <MonitorLayout stage={stage} summary={<>
+      {session.error && <p role="alert">{session.error}</p>}
+      <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
+        step={session.live && liveStep !== undefined ? liveStep : robotEvent?.step}
+        command={session.live ? liveCommand : session.phoneCommand} trace={traceRows}
+        timerSeconds={timer}
+        lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
+        mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}
+          receipt={session.phoneAcknowledgement} active={session.exportTime === undefined && !session.error &&
+            session.seekKey === null && (session.live || session.playing)} archiveAge={session.archivedNodAge} />} />
+      <StatePair person={activity} robot={robot ?? null} onOpen={snapshot ? setDialog : undefined} />
+    </>} evidence={<>
+      <SceneGraphCard rows={sceneGraphRows(session.through) ?? (session.live ? liveSceneRows ?? null : null)} trigger={trigger} />
+      <SessionAgentTrace key={JSON.stringify([session.latest?.session, session.point.segment, session.live])} rows={traceRows} history={history}
+        archiveStartMs={session.live ? undefined : session.clipStartMs ?? 0}
+        targets={[decision?.target, snapshot?.runtime.decision?.target]} causes={causes} deliveries={session.through} userFsmRecord={session.userFsmRecord} />
+    </>} />
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogTitle>{dialog && W[dialog]}</DialogTitle>
         {snapshot && (dialog === "person" ? <>
-          {activity && <p>{activity}</p>}
+          {detailedActivities && <p>{detailedActivities}</p>}
           <StateDetails snap={snapshot}/>
         </> : <RobotDetails events={session.stateDeliveries}/>)}
       </DialogContent>
     </Dialog>
-  </div>;
+  </>;
 }

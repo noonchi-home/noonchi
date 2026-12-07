@@ -24,7 +24,10 @@ export const picturedCupFields = {
     motion:z.enum(["person_moves_away_without_cup","person_approaches_and_reaches_for_cup","person_returns_with_pouring_vessel","unresolved"]),
   }).nullable(),
 };
-export const recordedHouseholdObservation = householdObservation.extend(picturedCupFields).partial({
+export const recordedHouseholdObservation = householdObservation.extend({
+  ...picturedCupFields,
+  tv_attention: z.strictObject({ person: z.string(), target: z.string().nullable() }).optional(),
+}).partial({
   cup_motion:true, cup_pouring:true, held_cup_over_basin:true,
   remote_off_tv:true, cup_drinking:true, cup_on_dining_table:true, cup_handling:true, cup_free_table_arrival:true, cup_missing_on_return:true,
 });

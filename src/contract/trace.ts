@@ -1,10 +1,13 @@
 import type { AttemptKey, EvidenceRef } from "./assistance.js";
+import type { Command } from "./devices.js";
 import type { GoalDrop } from "./goal.js";
+import type { AgentStepKind } from "./plan-work.js";
 import type { DeviceStateKey, WorldChange } from "./world.js";
 
 export type TraceKind = "AGENT" | "OBSERVATION" | "LLM" | "TOOL" | "EXECUTION" | "GUARDRAIL";
 export type TraceState = "pending" | "done" | "failed" | "cancelled";
 export type TraceObservation = Pick<WorldChange, "kind" | "subject" | "state">;
+export type TraceFsmOperation = "move" | "check" | "action" | "timer_start" | "timer_stop" | "timer_pause" | "timer_resume" | "timer_defer" | "timer_end";
 
 /** IDs of the production messages that led to a public row. Free-form model and user text have no field here. */
 export interface TraceRefs {
@@ -14,6 +17,8 @@ export interface TraceRefs {
   step_id?: string;
   request_id?: string;
   object_id?: string;
+  previous_state?: string;
+  timer_activity?: string;
   attempt?: AttemptKey;
   evidence?: EvidenceRef;
 }
@@ -24,6 +29,7 @@ export interface TraceTarget {
   action?: string;
   destination?: string;
   device?: string;
+  deviceCommand?: Command;
   deviceState?: DeviceStateKey;
   /** FSM 판단·행동 선택: 사람 상태 FSM 상태 id(지금 상태와 일어난 화살표의 출발 상태). 화살표가 없으면 personFrom이 없다. */
   personState?: string;
@@ -48,7 +54,11 @@ export interface TraceTarget {
    *  사용자 FSM 판단 줄의 상태는 personFrom → personState, 행동은 action(목록 이름). */
   trigger?: string;
   triggerEvidence?: Record<string, string>;
-  fsm?: "move" | "timer_start" | "timer_stop" | "action";
+  verifiedSofaViewing?: true;
+  fsm?: TraceFsmOperation;
+  step?: AgentStepKind;
+  choices?: readonly string[];
+  phoneReason?: "retry" | "leftover" | "timer" | "completion";
   timerSec?: number;
 }
 
@@ -56,6 +66,9 @@ export interface TraceTarget {
 export type TraceCheck = "same" | "empty" | "free";
 
 export interface TraceRow {
+  event?: TraceEvent;
+  fsm?: TraceFsmOperation;
+  step?: AgentStepKind;
   observation?: TraceObservation;
   id: string;
   activity_id: string;
@@ -82,8 +95,8 @@ export type TraceEvent =
   | "closer" | "top" | "device_tool" | "move" | "pick" | "place" | "work" | "activity_result"
   | "person_left" | "person_changed" | "object_changed" | "device" | "guard"
   | "remote_sent" | "remote_pressed"
-  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "watch_end" | "person_moved" | "activity_changed"
-  | "trigger" | "fsm_move";
+  | "viewer_left" | "seat_empty" | "tv_on_seen" | "tv_off_run" | "tv_evidence" | "watch_end" | "person_moved" | "activity_changed"
+  | "trigger" | "heard" | "fsm_move";
 export type TraceOutput =
   | "goal_armed" | "goal_planning" | "goal_ready" | "goal_checking" | "goal_fired" | "goal_used" | "goal_dropped" | "check_passed"
   | "model_answer" | "scene_people" | "scene_objects" | "scene_people_objects" | "scene_no_target"
@@ -91,7 +104,9 @@ export type TraceOutput =
   | "failed" | "stopped" | "found" | "unconfirmed" | "cup_empty" | "cup_contents"
   | "step_done" | "place_done" | "move_done" | "activity_done" | "activity_cancelled" | "activity_failed"
   | "guard_busy" | "guard_changed" | "guard_target" | "guard_placed" | "guard_plan"
-  | "device_ack" | "command_received" | "person_seen" | "person_not_seen" | "person_room_changed" | "changed"
+  | "device_ack" | "command_received" | "person_seen" | "person_not_seen" | "person_room_changed" | "speech_heard" | "changed"
+  | "question_answered" | "notice_sent" | "condition_met" | "device_step_done"
+  | "device_online" | "device_offline" | "device_no_signal" | "viewer_watching" | "viewer_present" | "viewing_area_empty"
   | "remote_signal_sent" | "remote_key_pressed"
   | "viewer_left" | "seat_empty" | "screen_on" | "user_off" | "user_on" | "goal_confirmed" | "guard_checking";
 

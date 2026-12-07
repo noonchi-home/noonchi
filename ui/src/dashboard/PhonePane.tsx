@@ -26,10 +26,11 @@ const QR_MIN = 96;
  * 주소가 없으면 앱 연결용 HTTPS 안내를 표시한다. 실행 중인 영상이 첫 장을 기다릴 때는 폰에서 AR 시작을 안내한다.
  */
 function ConnectQr({ url, live, slot }: { url: string; live: boolean; slot: { width: number; height: number } }) {
+  const compact = slot.width > 0 && slot.width < 260;
   if (!url) {
     return (
-      <div className="flex size-full items-center justify-center p-6">
-        <Item size="sm" className="w-auto min-w-0">
+      <div className="flex size-full items-center justify-center">
+        <Item size="sm" className={compact ? "p-2 text-center" : "w-auto min-w-0"}>
           <ItemContent className="min-w-0">
             <ItemTitle>{live ? WORDS.startAr : WORDS.appQrUnavailable}</ItemTitle>
           </ItemContent>
@@ -37,11 +38,12 @@ function ConnectQr({ url, live, slot }: { url: string; live: boolean; slot: { wi
       </div>
     );
   }
-  const size = Math.max(QR_MIN, Math.floor(Math.min(slot.width, slot.height) - QR_PAD));
+  const edge = Math.floor(Math.min(slot.width, slot.height));
+  const size = compact ? Math.max(1, edge - 8) : Math.max(QR_MIN, edge - QR_PAD);
   return (
-    <div className="flex size-full items-center justify-center gap-4 p-6">
+    <div className={compact ? "grid size-full place-items-center" : "flex size-full items-center justify-center gap-4 p-6"}>
       <QRCode value={url} size={size} variant="squares" aria-label="폰 연결 QR" className="shrink-0" />
-      <Item size="sm" className="w-auto min-w-0 shrink">
+      <Item size="sm" className={compact ? "sr-only" : "w-auto min-w-0 shrink"}>
         <ItemContent className="min-w-0">
           <ItemTitle>{WORDS.connectApp}</ItemTitle>
           <ItemDescription className="break-all">{url}</ItemDescription>
@@ -67,7 +69,7 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
   /** 마지막 물체 모양(seen) 저장소. 마스크 층만 듣는다. */
   seen: SeenStore;
   /** 칸 자리(화면 px). */
-  box: Rect;
+  box?: Rect;
   /** 서버와 실시간으로 이어져 있는가(다시 붙으면 실시간 영상도 다시 붙인다). */
   connected: boolean | null;
   /** 일반 대시보드의 공개 폰 명령. null은 명령이 없는 상태, 생략은 녹화용 영상만 보기다. */
@@ -110,7 +112,8 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
         </div>
   );
   return (
-    <section aria-label="폰 카메라" data-phone className="pointer-events-none absolute z-50" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+    <section aria-label="폰 카메라" data-phone className="pointer-events-none absolute inset-0 z-50"
+      style={{ left: box?.left, top: box?.top, width: box?.width, height: box?.height }}>
       {command !== undefined ? content : <LiquidGlass mode="opaque" radius={16} className="size-full">{content}</LiquidGlass>}
     </section>
   );

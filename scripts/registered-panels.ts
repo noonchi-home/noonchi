@@ -7,6 +7,10 @@ const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const coordinate = z.number().finite();
 const sourcePhoto = z.object({ index: z.int().nonnegative(), offsetMs: z.int().nonnegative(), sha: digest });
 const detectionId = z.string().regex(/^d[1-9]\d*$/);
+const vacancyReview = z.object({
+  source: digest, device: z.string(), watched: sourcePhoto,
+  departure: sourcePhoto, wide: sourcePhoto, seat: sourcePhoto.extend({ alsoWide: z.boolean() }), empty: z.array(sourcePhoto).min(3),
+});
 const remoteReview = z.object({
   source: digest, profile: digest,
   readings: z.array(z.object({
@@ -30,7 +34,7 @@ const report = z.object({
 });
 
 /** The registration is per original photo. Never carry a match to another time or clip. */
-export function readRegisteredPanels(file:string, home:string, viewerFile?:string, remoteFile?:string) {
+export function readRegisteredPanels(file:string, home:string, viewerFile?:string, remoteFile?:string, vacancyFile?:string) {
   const data = report.parse(JSON.parse(readFileSync(file,"utf8")));
   assert.equal(data.home,home);
   const frames = new Map(data.originalFrameChecks.map(row=>[row.index,row]));
@@ -88,12 +92,38 @@ export function readRegisteredPanels(file:string, home:string, viewerFile?:strin
       remote.set(current.offsetMs, entry);
     }
   }
+  const vacancy = vacancyFile ? vacancyReview.parse(JSON.parse(readFileSync(vacancyFile, "utf8"))) : undefined;
+  if (vacancy) {
+    assert.equal(vacancy.source, data.source);
+    assert.ok(data.homeTvInventory.includes(vacancy.device));
+    const sequence = [vacancy.watched, vacancy.departure, vacancy.wide, vacancy.seat, ...vacancy.empty];
+    const departureShot = frames.get(vacancy.departure.index)?.shot;
+    for (const [index, photo] of sequence.entries()) {
+      const frame = frames.get(photo.index);
+      assert.ok(frame?.matchesPhoneImage && frame.at === photo.offsetMs);
+      if (index > 0) assert.ok(frame.shot === departureShot && sequence[index - 1]!.offsetMs < photo.offsetMs);
+    }
+    for (const photo of [vacancy.wide, vacancy.seat, ...vacancy.empty]) {
+      const panel = byTime.get(photo.offsetMs);
+      assert.ok(panel?.sha === photo.sha && panel.panel.device === vacancy.device);
+    }
+    const seat = observed.get(vacancy.seat.offsetMs);
+    assert.ok(seat?.reading === "same_position_empty" && seat.sha === vacancy.seat.sha && seat.device === vacancy.device);
+  }
   return (clip:string, ms:number, sha:string, received:readonly number[], frameSha:(ms:number)=>string|undefined) => {
     if (clip!==data.source+".mp4") return {};
     const row=byTime.get(ms), sight=observed.get(ms);
     const registeredPanel=row?.sha===sha ? row.panel : undefined;
-    const viewingPosition=sight?.sha===sha && received.includes(sight.anchor) && frameSha(sight.anchor)===sight.anchorSha
+    let viewingPosition=sight?.sha===sha && received.includes(sight.anchor) && frameSha(sight.anchor)===sight.anchorSha
       ? {device:sight.device,anchorOffsetMs:sight.anchor,reading:sight.reading} : undefined;
+    const empty = vacancy?.seat.alsoWide && vacancy.seat.offsetMs === ms ? vacancy.seat : vacancy?.empty.find(photo => photo.offsetMs === ms);
+    if (vacancy && registeredPanel?.device === vacancy.device && empty?.sha === sha &&
+        [vacancy.watched, vacancy.departure, vacancy.wide, vacancy.seat].every(photo =>
+          (photo.offsetMs === ms || received.includes(photo.offsetMs)) && frameSha(photo.offsetMs) === photo.sha)) {
+      const seat = observed.get(vacancy.seat.offsetMs)!;
+      if (received.includes(seat.anchor) && frameSha(seat.anchor) === seat.anchorSha)
+        viewingPosition = { device: vacancy.device, anchorOffsetMs: vacancy.watched.offsetMs, reading: "viewing_area_empty" };
+    }
     const operation = remote.get(ms);
     const prior = operation?.request.inputs.slice(0, -1);
     const remoteOperation = operation && registeredPanel && prior?.every(photo =>

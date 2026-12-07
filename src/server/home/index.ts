@@ -33,7 +33,7 @@ import { deliveries, traceRevisions } from "./node-deliveries.js";
 import { listHomes, validateStations, withFootprints } from "../../layout/index.js";
 import { createApp, type TwinHomeApp } from "../app.js";
 import { HomeTrace } from "./trace.js";
-import { startUserFsmAct, userFsmNight } from "./userfsm.js";
+import { startUserFsmAct, userFsmNight, userFsmTimerSnapshot } from "./userfsm.js";
 import { eyeWalkerOf } from "./walking.js";
 
 export { phoneVideoDir } from "./phone.js";
@@ -231,6 +231,7 @@ function startApp(core: HomeCore): void {
     bakedScene: () => core.scene && withFootprints(core.scene, (type) => layout?.catalog.get(type)?.footprint),
     brainLast: () => [...todayReflection(history.db), ...(core.lastDecision ? [core.lastDecision] : [])], thoughtLast: () => core.thoughts?.last() ?? null, seenLast: () => core.lastSeen, say: () => ({ text: core.said }),
     goalLast: () => core.goal,
+    userFsmTimer: () => userFsmTimerSnapshot(core),
     habitLast: () => core.habit,
     personLast: () => core.person?.last() ?? null,
     robotLast: () => {

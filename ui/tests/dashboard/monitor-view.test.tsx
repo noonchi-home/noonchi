@@ -191,7 +191,7 @@ function controller(seconds: number, shownSeq: number, robot: StoredNodeDelivery
     point: { key: "p", seq: shownSeq, atMs: CLIP_START + seconds * 1000, segment: "entry-27", archiveStartSeq: 26, playback: { url, seconds } },
     through: [], stateDeliveries: [robotState], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
     live: false, playing: false, error: "", traceRows, userFsmRecord: false, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: seconds * 1000,
-    clipStartMs: CLIP_START, clipRange: range, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
+    clipStartMs: CLIP_START, clipRange: range, seek: () => {}, seekFilmMs: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as SessionController;
 }
 const person = () => within(screen.getByRole("region", { name: "현재 상태" })).getAllByRole("button")[0]!;
@@ -208,10 +208,10 @@ it("04 확인 시각마다 현재 판단 말을 맞추고, 사용자 상태 카�
   // 63초: 컵을 옮기는 중. FSM은 대기를 냈지만 현재 판단은 컵 정리다
   view.rerender(<ManualSessionPane session={controller(63, 47, "move", traceRows04)} />);
   expect(screen.getByRole("region", { name: "현재 판단" })).toHaveTextContent("컵 정리 시작");
-  expect(said()).toBe("“컵을 옮기고 있어요.”");
+  expect(said()).toBe("컵을 옮기고 있어요");
   expect(said()).not.toMatch(/다른 분이|기다릴게요/);
   expect(screen.getAllByRole("row").map(r => r.getAttribute("data-trace-row"))).not.toContain("bottle-opaque");
   // 실행이 끝나면(로봇 idle) 최근 판단으로 돌아간다
   view.rerender(<ManualSessionPane session={controller(85, 50, "idle")} />);
-  expect(said()).toBe("“컵을 싱크대에 놓았어요. 다음 변화를 기다릴게요.”");
+  expect(said()).toBe("컵을 싱크대에 놓았어요. 다음 변화를 기다릴게요");
 });

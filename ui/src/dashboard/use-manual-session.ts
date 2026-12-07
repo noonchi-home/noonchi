@@ -4,6 +4,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { SessionTraceRevision } from "../../../src/contract/trace.ts";
 import { recentSessionTraceRows, recordedTraceAt, userFsmRecord } from "./session-trace";
 import { api } from "../lib/api";
+import { replayResource, selectedReplay } from "../lib/replay-source";
 import { userFsmState, userFsmTimer, userFsmTrigger } from "./user-fsm";
 import { archiveFrameAt, deliveriesThrough, filmClock, filmSegment, historyAt, lastWhere, sessionTimeline, START, stateDeliveriesAt } from "./manual-timeline";
 import { sceneGraphRows } from "./scene-graph";
@@ -27,6 +28,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   const videoClock = useRef<HTMLVideoElement>(null);
   const exportClock = !!film && new URLSearchParams(location.search).get("archiveExport") === "1";
   const [frameMs,setFrameMs] = useState(0);
+  const [scrub,setScrub] = useState<{key:string;ms:number}|null>(null);
   useEffect(() => {
     if (!exportClock) return;
     const move=(event:Event) => {
@@ -47,7 +49,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     let revisions:SessionTraceRevision[]=[];
     async function poll() {
       try {
-        const r = await api<ManualSnapshot>(BASE);
+        const r = await api<ManualSnapshot>(replayResource(BASE));
         if (!active) return;
         if (!r.ok || !r.json?.session) {
           if (r.status === 404) { setLatest(null); setEvents([]); setTraceHistory([]); return; }
@@ -59,7 +61,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
           current = snapshot.session; afterId = 0; deliveries = []; traceAfterId=0; revisions=[];
         }
         for (;;) {
-          const page = await api<{ events: StoredNodeDelivery[]; trace?:SessionTraceRevision[] }>(BASE + "/bus?seq=" + snapshot.seq + "&afterId=" + afterId + "&limit=200&traceAfterId="+traceAfterId);
+          const page = await api<{ events: StoredNodeDelivery[]; trace?:SessionTraceRevision[] }>(replayResource(BASE + "/bus?seq=" + snapshot.seq + "&afterId=" + afterId + "&limit=200&traceAfterId="+traceAfterId));
           if (!active) return;
           if (!page.ok || !page.json) throw new Error();
           const next = page.json.events.filter(e => e.session === current && e.id > afterId);
@@ -74,7 +76,7 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         setEvents(deliveries);
         setTraceHistory(revisions);
         setError(msg => msg === WORDS.manual.unavailable ? "" : msg);
-        if (exportClock) return;
+        if (exportClock || selectedReplay()) return;
       } catch { if (active) setError(WORDS.manual.unavailable); }
       if (active) timer = setTimeout(poll, 1000);
     }
@@ -122,12 +124,15 @@ export function useManualSession(enabled: boolean, connection: number, film: str
         const known=entries.filter(row=>row.seq<=history.seq);
         const decision=known.at(-1)?.runtime.decision;
         const running=runningDecision(known,lastWhere(visible,e=>e.robot_state!==undefined)?.robot_state);
-        const trace=recentSessionTraceRows(rows,[running?.target,decision?.target],[],fsmRecord).map(row=>[row.id,row.rev]);
+        const trace=recentSessionTraceRows(rows,[running?.target,decision?.target],[],fsmRecord,through,clipStarts.get(point.segment??"")??0)
+          .map(row=>[row.id,row.rev,row.outputIndex,row.fsm]);
         // 사용자 상태 카드·장면 그래프 카드(받은 장면 답)·Trigger 줄도 화면처럼 센다(ManualSessionPane)
         const person=userFsmState(through);
         const scene=sceneGraphRows(through);
         const trigger=userFsmTrigger(through);
-        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,userFsmTimer(through),scene,trigger,archivedNodAge(acknowledgements[index], ms)]);
+        const command=recordedPhoneCommand(points,index,false,point);
+        const start = clipStarts.get(point.segment ?? "");
+        const state=JSON.stringify([point.key,history.seq,visible.length,space,trace,person,userFsmTimer(through,start === undefined ? undefined : start+ms),scene,trigger,command,archivedNodAge(acknowledgements[index], ms)]);
         if (state!==previous) { updates.push(i); previous=state; }
       }
     };
@@ -143,20 +148,21 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     setPlaying(!exportClock);
   }, [session, film, first, pinned, exportClock]);
   const live = key === null && film === null;
-  const fixed = useMemo(()=>exportClock ? archiveFrameAt(points,frameMs) : null,[exportClock,points,frameMs]);
+  const fixed = useMemo(()=>exportClock ? archiveFrameAt(points,frameMs)
+    : scrub && scrub.key === key ? archiveFrameAt(points,scrub.ms) : null,[exportClock,points,frameMs,scrub,key]);
   const index = fixed?.index ?? (live ? points.length - 1 : Math.max(0, points.findIndex(p => p.key === key)));
   const point = fixed?.point ?? points[index] ?? START;
   const traceRows=useMemo(()=>live ? [] : recordedTraceAt(traceHistory,point,clipStarts.get(point.segment??"")??0),
     [live,traceHistory,point,clipStarts]);
-  const phoneCommand = useMemo(() => live ? null : recordedPhoneCommand(points, index, seekKey === point.key),
-    [live, points, index, seekKey, point.key]);
+  const phoneCommand = useMemo(() => live ? null : recordedPhoneCommand(points, index, seekKey === point.key, point),
+    [live, points, index, seekKey, point]);
   const latestSeq = latest?.seq;
   const {seq, captureMs} = useMemo(() => live ? {seq:point.seq,captureMs:undefined}
     : historyAt(latest?.entries ?? [],point,seekKey === point.key), [live, latest, point, seekKey]);
   useEffect(() => {
     let active = true;
     if (session && seq !== latestSeq) {
-      void api<ManualSnapshot>(BASE + "?seq=" + seq).then(r => {
+      void api<ManualSnapshot>(replayResource(BASE + "?seq=" + seq)).then(r => {
         if (!active) return;
         if (r.ok && r.json?.session === session) setPast(r.json);
         else setError(WORDS.manual.unavailable);
@@ -219,8 +225,18 @@ export function useManualSession(enabled: boolean, connection: number, film: str
   }, [playing, next?.key, next?.timeMs, point.key, point.timeMs]);
   const seek = (i: number) => {
     const target=points[i];
+    setScrub(null);
     clock.current={offset:target?.timeMs??0,started:null};
     setPlaying(false); setKey(target?.key??null); setSeekKey(target?.key??null);
+  };
+  const seekFilmMs = (request: number) => {
+    const video=videoClock.current;
+    if (!film || !video || !first?.playback || !Number.isFinite(request) || !Number.isFinite(video.duration)) return;
+    const ms=Math.min(Math.max(0,request),video.duration*1000);
+    const {point:at} = archiveFrameAt(points,ms);
+    video.currentTime=ms/1000;
+    clock.current={offset:(first.timeMs ?? 0) + ms - first.playback.seconds*1000,started:null};
+    setPlaying(false); setSeekKey(null); setKey(at.key); setScrub({key:at.key,ms});
   };
   const toggle = () => {
     if (playing) {
@@ -228,7 +244,10 @@ export function useManualSession(enabled: boolean, connection: number, film: str
       if (current.started !== null) current.offset+=performance.now()-current.started;
       current.started=null; setPlaying(false); return;
     }
-    if (!next) { setKey(START.key); clock.current.offset=0; }
+    if (!next && (!film || !videoClock.current || videoClock.current.ended)) {
+      if (film && videoClock.current) videoClock.current.currentTime=0;
+      setScrub(null); setKey(film ? first?.key ?? START.key : START.key); clock.current.offset=0;
+    }
     else if (seekKey !== null) clock.current.offset=point.timeMs??0;
     clock.current.started=performance.now(); setSeekKey(null); setPlaying(true);
   };
@@ -240,5 +259,5 @@ export function useManualSession(enabled: boolean, connection: number, film: str
     clipStartMs: clipStarts.get(point.segment ?? ""),
     /** 지금 클립의 순번 범위. 영상 밖이면 undefined. */
     clipRange: clipRanges.get(point.segment ?? ""),
-    seek, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); }, toggle };
+    seek, seekFilmMs, seekKey, goLive: () => { setPlaying(false); setKey(null); setSeekKey(null); setScrub(null); }, toggle };
 }

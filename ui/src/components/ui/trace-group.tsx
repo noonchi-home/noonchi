@@ -638,6 +638,7 @@ export function TraceStep({
         <span className="sr-only">{STATUS_TEXT[status]}: </span>
         {label ? (
           <span
+            data-slot="trace-step-label"
             className={cn(
               "shrink-0",
               density === "compact" ? "font-normal" : "font-medium",
@@ -649,6 +650,7 @@ export function TraceStep({
         ) : null}
         {detail ? (
           <span
+            data-slot="trace-step-detail"
             className={cn(
               "truncate font-mono",
               label
@@ -684,6 +686,7 @@ export function TraceStep({
           className="group/trace-step"
         >
           <Collapsible.Trigger
+            data-trace-header=""
             className={cn(
               rowBase,
               "ease-(--chatcn-ease-standard) transition-colors duration-150 outline-none",
@@ -720,7 +723,7 @@ export function TraceStep({
           </Collapsible.Panel>
         </Collapsible.Root>
       ) : (
-        <div className={rowBase}>
+        <div data-trace-header="" className={rowBase}>
           {body}
           {/* Holds the chevron's slot when any row in the trace has one, so durations line up. */}
           <span
@@ -814,6 +817,7 @@ export function TraceGroup({
       >
         <Collapsible.Trigger
           id={triggerId}
+          data-trace-header=""
           className={cn(
             "rounded-(--chatcn-radius-md) flex h-(--trace-row) w-full min-w-0 items-center gap-2.5 px-2 text-start outline-none select-none",
             "ease-(--chatcn-ease-standard) transition-colors duration-150",
@@ -823,6 +827,7 @@ export function TraceGroup({
           <TraceStatusGlyph status={status} icon={icon ?? <ListTreeIcon />} />
           <span className="flex min-w-0 flex-1 items-baseline gap-2">
             <span
+              data-slot="trace-group-label"
               className={cn(
                 "shrink-0 font-medium tabular-nums",
                 status === "cancelled" || status === "skipped"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DeviceView, EyeEvent, ServerMessage } from "../../../src/contract/events.ts";
 import type { PlanView } from "../../../src/contract/plan.ts";
 import type { DayView } from "../../../src/contract/reflection.ts";
@@ -19,6 +19,7 @@ import { cloidWay, type CloidWay } from "./cloid-walk";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { useManualSession } from "./use-manual-session";
+import { liveResidentMessage, liveResidentEvidence, type ResidentFrame } from "./recorded-twin-evidence";
 import { currentStatusRowsOf } from "./timeline";
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
@@ -28,11 +29,17 @@ import { hubOf, useMobileUrl } from "../lib/hub";
 import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
 import { markTone, type MarkTone } from "./trace-marks";
+import { rowsFromRelations } from "./scene-graph";
 import { CAMERA_MS, REFLECT_CAMERA_MS, useReducedMotionNow } from "./motion";
 import type { PhoneSlot } from "./PhonePane";
 import { useDash } from "./use-dash";
 import { usePhoneCommand } from "./use-phone-command";
 import { api } from "../lib/api";
+import { selectedReplay } from "../lib/replay-source";
+import { RobotViewControls, TwinControls } from "./ReplayControls";
+import { Button } from "../components/ui/button";
+import { useLivePovGaze } from "./use-live-pov-gaze";
+import { RobotLocator } from "./RobotLocator";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
 import type { LeaveCompare } from "../../../src/contract/leave.ts";
@@ -40,6 +47,26 @@ import type { CompareDays } from "./SettingsDialog";
 
 /** 시청 전원 가전 종류(src/devices/kinds.ts HOUSEHOLD_KINDS.viewerPower): 반성 TV 습관 표시 자리. */
 const HOUSEHOLD_TV = "tv";
+
+interface InstalledReplay { id: string; title: string; home: string; film: string }
+
+function useReplayLinks(home: string | null, epoch: number) {
+  const [installed, setInstalled] = useState<InstalledReplay[]>([]);
+  const selected = selectedReplay();
+  useEffect(() => {
+    if (!home || selected) return;
+    let current = true;
+    api<{replays: InstalledReplay[]}>("/api/replays").then(result => {
+      if (current) setInstalled(result.ok && Array.isArray(result.json?.replays) ? result.json.replays : []);
+    }, () => { if (current) setInstalled([]); });
+    return () => { current = false; };
+  }, [home, epoch, selected]);
+  if (selected) return [{href: "/", label: "실시간으로 돌아가기"}];
+  return installed.filter(take => take.home === home).map(take => ({
+    href: "/?" + new URLSearchParams({replay: take.id, film: take.film}),
+    label: take.title + " 재생",
+  }));
+}
 
 declare global {
   interface Window { __twin3d?: { engine: TwinEngine | null; ready: boolean } }
@@ -118,7 +145,9 @@ function useHomeData(home: string | null): HomeData | null {
  * 바뀌면 CAMERA_MS 동안 옮긴다(움직임 줄이기면 바로). 종류를 정하기 전(home null)에는 캔버스 없이 틀만.
  * 엔진이 뜨고 버려질 때 onEngine, 첫 그림을 그리면 onReady.
  */
-function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout }: {
+function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, residentFrame, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout, navigation }: {
+  navigation?: ReactNode;
+  residentFrame: ResidentFrame | null;
   manual?: SessionController; recordedLayout?: RecordedLayout;
   home: string | null;
   homeData: HomeData | null;
@@ -129,6 +158,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   layout: PageLayout;
   plan: PlanView | null;
   eye: EyeEvent | null;
+  livePov: boolean;
   /** 미리 세운 목표(goal.ts): 선 동안 치울 물건 위 빨간 고리. */
   goal: GoalNow | null;
   checks: ChecksState;
@@ -145,6 +175,11 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   const size = useLayoutBox(box);
   const v = home ? BAKE_VIEWS[home] : undefined;
   const [engine, setEngine] = useState<TwinEngine | null>(null);
+  const [firstPerson, setFirstPerson] = useState(false);
+  const measured = livePov && eye?.tracking === "ok" && !eye.estimated && Array.isArray(eye.position) &&
+    [eye.position[0],eye.position[1],eye.height_m,eye.yaw_deg,eye.pitch_deg].every(Number.isFinite) ? eye : null;
+  const displayEye = useLivePovGaze(home, measured, !moment && firstPerson);
+  const pov = !moment && firstPerson ? displayEye : null;
   // 트윈 말풍선은 에이전트가 다룬 가전만(두뇌 「지켜봄」·「확인」 말풍선은 그리지 않는다)
   const list = checks.turn;
   // 말풍선·이름표가 비킬 클로이드 자리는 부채꼴을 그리는 자리(방 안·벽에서 떨어진 자리)다. 엔진에는 받은 눈을 그대로 넣는다
@@ -178,7 +213,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
   })), [layout]);
   const debug = useMemo(() => new URLSearchParams(location.search).has("debug"), []);
   // 맞춘 눈은 시야각 부채꼴로(엔진이 뜬 뒤에도 마지막 눈을 넣는다). 밤 반성 동안은 부채꼴을 그리지 않는다
-  useEffect(() => { engine?.setEye(moment ? null : eye); }, [engine, eye, moment]);
+  useEffect(() => { engine?.setEye(moment || firstPerson ? null : eye); }, [engine, eye, moment, firstPerson]);
   const onEngine = useCallback((e: TwinEngine | null) => {
     setEngine(e);
     toLive(e);
@@ -189,15 +224,31 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, goal, che
     toReady();
   }, [debug, toReady]);
   const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine);
+  const [expiryTick, setExpiryTick] = useState(0);
+  const evidence = useMemo(() => residentFrame && homeData && !moment
+    ? liveResidentEvidence(residentFrame,homeData.index,homeData.zones,Date.now()) : null,
+    [residentFrame,homeData,moment,expiryTick]);
+  const expires = evidence?.expiresAt;
+  useEffect(() => {
+    if (expires == null) return;
+    const timer = setTimeout(() => setExpiryTick(n => n + 1),Math.max(0,expires-Date.now()));
+    return () => clearTimeout(timer);
+  },[expires]);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
-      {home && cam && <Twin3D key={home} home={home} box={size} view={cam} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
-      {v && cam && frame && homeData && (
+      {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
+      {!pov && v && cam && frame && homeData && (
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
           devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}
         />
       )}
+      <TwinControls>{!debug && !moment && (home || navigation) && <>
+        {home && <RobotViewControls eye={displayEye} active={!!pov} toggle={() => setFirstPerson(value => !value)}
+          status={displayEye ? "측정된 위치" : "로봇 위치 측정 전"} />}
+        {pov && homeData && <div className="[&>*]:static"><RobotLocator home={homeData.index} eye={pov} residentRoom={evidence?.residentRoom}/></div>}
+        {navigation}
+      </>}</TwinControls>
     </section>
   );
 }
@@ -217,6 +268,8 @@ export function Dashboard() {
   const { devices, apply } = useDevices();
   // 서버에 다시 붙을 때(hello)마다 health를 다시 받는다: 서버를 다른 설정(기록 시간대 등)으로 다시 띄웠을 수 있다
   const [hellos, setHellos] = useState(0);
+  const [residentFrame, setResidentFrame] = useState<ResidentFrame>({});
+  const sceneRows = useMemo(() => rowsFromRelations(residentFrame.scene?.relations, residentFrame.previousRelations), [residentFrame.scene, residentFrame.previousRelations]);
   const film = useMemo(() => new URLSearchParams(location.search).get("film"), []);
   const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
   const tvId = televisions.length === 1 ? televisions[0]!.id : null;
@@ -236,6 +289,11 @@ export function Dashboard() {
     return same ? old : marks;
   }), []);
   const homeId = health?.home?.id ?? null;
+  const replayLinks = useReplayLinks(scene ? homeId : null, hellos);
+  const replayNavigation = manual.exportTime === undefined && replayLinks.length > 0
+    ? <nav aria-label="저장된 재생" className="flex flex-wrap gap-2">
+        {replayLinks.map(link => <Button key={link.href} asChild size="sm" variant="outline"><a href={link.href}>{link.label}</a></Button>)}
+      </nav> : null;
   const homeData = useHomeData(homeId);
   const { command, onMessage: toPhone, onDelay: onPhoneDelay, reset: clearPhone } = usePhoneCommand();
   const live = useRef<ReturnType<typeof attachLive> | null>(null);
@@ -251,6 +309,9 @@ export function Dashboard() {
       setAwaitingHello(false);
     }
     apply(m);
+    if (m.type === "hello" || m.type === "world" || (m.type === "brain" && m.event.type === "observe")) {
+      setResidentFrame(current => liveResidentMessage(current,m));
+    }
     toChecks(m);
     toDash(m);
     toPhone(m);
@@ -261,6 +322,7 @@ export function Dashboard() {
   const onConnection = useCallback((open: boolean) => {
     setConnected(open);
     if (!open) {
+      setResidentFrame({});
       setAwaitingHello(true);
       clearPhone();
     }
@@ -288,17 +350,6 @@ export function Dashboard() {
   const phone: PhoneSlot = health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
   const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,projection:homeData.projection,
     tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three",source:manual.space?.source,way:homeData.way} : undefined;
-  const map = kind === "iframe"
-    ? (
-      <TwinStage>
-        <Overlay devices={devices} checks={checks} focusId={focusId} />
-        <MapReady onReady={setViewerReady} />
-      </TwinStage>
-    )
-    : (layout: PageLayout) => (
-      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
-        moment={reflection.active ? reflection.moment : null} momentRooms={momentRooms} />
-    );
   // 하루 마치기: 응답은 반성이 끝나야 온다. 진행은 day 메시지로 보인다. closing을 못 받고 실패하면(반성 전에 막힘) 설정 창을 다시 연다
   const [finish, setFinish] = useState({ failed: false, reopen: 0 });
   const sawClosing = useRef(false);
@@ -357,19 +408,33 @@ export function Dashboard() {
   const tracePlans = useMemo(() => [goal?.plan, ...dash.plans], [goal?.plan, dash.plans]);
   // 시스템 상태 세 줄: 받은 사람 상태 · 마지막 판단 · 목표 · 로봇 · 지금 폰 명령 · 트레이스 줄
   const system = useMemo(() => systemState({ people: dash.people, decision: dash.decision, goal: dash.goal, learning: dash.learning,
-    robot: dash.robots.at(-1) ?? null, command: command ?? null, step: currentStep(plan)?.label ?? null, trace: dash.trace }),
-  [dash.people, dash.decision, dash.goal, dash.learning, dash.robots, command, plan, dash.trace]);
+    robot: dash.robots.at(-1) ?? null, command: command ?? null, step: currentStep(plan)?.label ?? null, trace: dash.trace,
+    timerEndMs: dash.timerEndMs, tvVacancyTimer: dash.tvVacancyTimer }),
+  [dash.people, dash.decision, dash.goal, dash.learning, dash.robots, command, plan, dash.trace, dash.timerEndMs, dash.tvVacancyTimer]);
+  const map = kind === "iframe"
+    ? (
+      <TwinStage>
+        <Overlay devices={devices} checks={checks} focusId={focusId} />
+        <MapReady onReady={setViewerReady} />
+        <TwinControls>{!reflection.active && replayNavigation}</TwinControls>
+      </TwinStage>
+    )
+    : (layout: PageLayout) => (
+      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} livePov={scene && online === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
+        navigation={replayNavigation} residentFrame={online === true && !selectedReplay() ? residentFrame : null}
+        moment={reflection.active ? reflection.moment : null} momentRooms={momentRooms} />
+    );
   return (
     <DashboardScreen
-      index={stepIndex(plan)} plan={plan} step={currentStep(plan)} connected={online} map={map} mapReady={mapReady}
+      index={stepIndex(plan)} plan={plan} step={currentStep(plan)} connected={online} map={map} mapProvidesSettings mapReady={mapReady}
       phone={phone} command={command} onPhoneDelay={onPhoneDelay} 
-      trace={dash.trace} onTwin={onTwin} seen={seen} statusRows={statusRows}
+      trace={dash.trace} onTwin={onTwin} seen={seen} statusRows={statusRows} sceneRows={sceneRows}
       hub={hub}   tzMinutes={health?.tz_minutes ?? null}
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
       learning={dash.learning} onLearning={scene ? onLearning : null}
       compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null} manual={scene && (manual.latest || film !== null) ? manual : undefined}
-      recordedLayout={recordedLayout}
+      recordedLayout={recordedLayout} replayNavigation={replayNavigation}
     />
   );
 }

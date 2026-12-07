@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
+import { liveResidentMessage, liveResidentEvidence, recordedTwinEvidence, recordedTvState } from "../../src/dashboard/recorded-twin-evidence";
+import type { WorldView } from "../../../src/contract/world";
+import { HOME, SCENE, SINK, TABLE } from "./cup-run";
+
+const sha = "23".repeat(32);
+const ref = "sha256:" + sha;
+const row = (ms: number, fields: Partial<StoredNodeDelivery> = {}): StoredNodeDelivery => ({
+  id:ms, session:"s", seq:0, event:"node_delivery", from:"perception", to:"world", topic:"/perception/scene", scene_kind:"scene",
+  message:"", received_ms:1000000+ms, issued_ms:1000000+ms, recording:{ref,offsetMs:ms}, ...fields,
+});
+const scene = (ms: number, subject: string, relation: string, object: string) => row(ms,{relations:[{subject,relation,object,place:"kitchen"}]});
+
+describe("09-7 관찰에서 가져온 트윈 표시", () => {
+  it("anchors the observed posture to registered furniture, scopes ambiguous chairs, and clears on loss and rewind", () => {
+    const rows = [scene(100,"person","standing_at","refrigerator"), row(220,{relations:[
+      {subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}), row(270,{relations:[
+      {subject:"person",relation:"sitting_on",object:"chair",place:"living_room"},
+      {subject:"cup",relation:"placed_on",object:"dining_table",place:"living_room"}]}),row(310,{relations:[]})];
+    const at = (ms:number) => recordedTwinEvidence(rows,sha,ms,HOME,SCENE.stations.zones);
+    expect(at(100).resident).toMatchObject({id:"fridge_bbc363a3",posture:"standing"});
+    expect(at(220).resident).toMatchObject({id:"sofa_a848b595",posture:"seated"});
+    expect(at(270).resident?.id).toMatch(/^dining_chair_/);
+    expect(recordedTwinEvidence(rows,sha,270,HOME,[]).resident).toBeNull();
+    expect(at(310).resident).toBeNull();
+    expect(recordedTwinEvidence([...rows, rows[1]!],sha,315,HOME).resident).toBeNull();
+    expect(at(220).resident?.id).toBe("sofa_a848b595");
+  });
+  it("uses live /events full-scene and world payloads, prefers measured XZ and clears on loss, expiry and reconnect", () => {
+    const graph = {type:"brain" as const,event:{type:"observe" as const,at_ms:1050,captured_at_ms:1000,frame_id:"f",
+      yolo:null,vlm:"ok",scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}};
+    const input = liveResidentMessage({},graph);
+    const read = (v:typeof input,now=1100) => liveResidentEvidence(v,HOME,SCENE.stations.zones,now);
+    expect(read(input).resident?.posture).toBe("seated");
+    const world = {at_ms:1060,frame_ms:1050,person:{visible:true,count:1,position:[8,9],position_ms:1050,last_seen_ms:1050,room:"living"}} as WorldView;
+    const placed = liveResidentMessage(input,{type:"world",world});
+    expect(read(placed).person).toEqual([8,9]);
+    const roomOnly = liveResidentMessage({},{type:"world",world:{...world,person_said_room:{at_ms:1050,room:"kitchen"},
+      person:{...world.person,position:null,position_ms:null}}});
+    expect(read(roomOnly)).toMatchObject({person:null,resident:null,residentRoom:"kitchen"});
+    const gone = liveResidentMessage(placed,{type:"world",world:{...world,frame_ms:1100,person:{...world.person,visible:false}}});
+    expect(read(gone)).toMatchObject({person:null,resident:null});
+    expect(read(gone,6200).resident).toBeNull();
+    expect(read(liveResidentMessage(gone,graph),6200).resident).toBeNull();
+    const crop = liveResidentMessage(input,{...graph,event:{...graph.event,captured_at_ms:1099,closer:[0,0,50,50],scene:{observations:[],relations:[]}}});
+    expect(read(crop).resident?.id).toBe("sofa_a848b595");
+    expect(read(input,30000).resident).toBeNull();
+    expect(read(liveResidentMessage(input,{type:"hello",home:null,devices:0,hub:"",provider:null})).resident).toBeNull();
+  });
+  it("사람 좌표가 없어도 관찰된 방만 표시하고 관찰이 비면 지운다", () => {
+    const rows = [scene(100,"person","standing_at","refrigerator"), row(220,{relations:[
+      {subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}), row(310,{relations:[]})];
+    const at = (ms: number) => recordedTwinEvidence(rows,sha,ms,HOME);
+    expect([at(100),at(220),at(310),at(100)].map(e => e.residentRoom)).toEqual(["kitchen","living",null,"kitchen"]);
+    expect(at(220).person).toBeNull();
+  });
+  it("현재 영상의 관찰에 따라 식탁, 사람, 카메라, 싱크대를 구별하고 되감는다", () => {
+    const rows = [scene(100,"cup","placed_on","dining_table"), scene(200,"person","holding","cup"),
+      scene(300,"camera_holder","holding","cup"), row(350,{scene_kind:"frame"}),
+      scene(400,"cup","inside","sink"), row(450,{relations:[]}), {...scene(460,"camera_holder","holding","cup"),recording:{ref:"another",offsetMs:460}}];
+    const at = (ms: number) => recordedTwinEvidence(rows,sha,ms,HOME);
+    expect(at(0)).toMatchObject({cup:null,person:null,grip:false});
+    expect(at(100).cup).toEqual({id:TABLE,surface:"top"});
+    expect(at(200)).toMatchObject({cup:null,person:null,grip:false});
+    expect(at(355)).toMatchObject({cup:null,person:null,grip:true});
+    expect(at(400)).toMatchObject({cup:{id:SINK,surface:"basin"},grip:false});
+    expect(at(470)).toMatchObject({cup:null,grip:false});
+    expect(at(310).grip).toBe(true);
+    const objects = new Map(HOME.objects);
+    objects.set("other-sink", HOME.objects.get(SINK)!);
+    expect(recordedTwinEvidence(rows,sha,401,{...HOME,objects}).cup).toBeNull();
+  });
+  it("위치가 측정된 사람만 전달하고 단순 in_hand로 그리퍼를 만들지 않는다", () => {
+    const spatial = {person:{visible:true,position:null,room_label:null},objects:[
+      {id:"cup_1",cls:"cup" as const,position:null,surface:null,surface_label:null,status:"present" as const,place:{ref,offsetMs:40,at_ms:1000040,value:"in_hand"}},
+    ]};
+    const world = row(40,{topic:"/world/state",spatial});
+    const at = (e: StoredNodeDelivery) => recordedTwinEvidence([e],sha,100,HOME);
+    expect(at(world)).toMatchObject({cup:null,person:null,grip:false});
+    expect(recordedTwinEvidence([scene(30,"cup","placed_on","dining_table"),world],sha,100,HOME).cup).toBeNull();
+    expect(at({...world,spatial:{...spatial,person:{...spatial.person,position:[1,3]}}}).person).toEqual([1,3]);
+  });
+  it("기록 참조가 없는 초기 OFF와 수신된 ON을 따르고 결과 미상의 OFF 명령은 전원 상태를 바꾸지 않는다", () => {
+    const id = "tv_62442cb3", start = 1000000;
+    const base = {recording:null,device_id:id,topic:"/device/changes"};
+    const rows = [row(-100,{...base,status:"simulated",state_source:"twin",power:"off"}),
+      row(40090,{...base,status:"confirmed",state_source:"relay",power:"on"}),
+      row(100636,{...base,topic:"/device/command",power:"off"}),
+      row(100900,{...base,status:"unknown",power:"off"})];
+    const at = (ms:number) => recordedTvState(rows,id,start,ms)?.value;
+    expect([at(0),at(40089),at(40090),at(100901),at(30000)]).toEqual(["off","off","on","on","off"]);
+  });
+});

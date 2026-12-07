@@ -70,11 +70,13 @@ export class WorldInputs {
         const { viewing_position:position, verified_source_image:stream, registered_panel:panel, capturedAtMs }=b.frame;
         if (!position || !stream || position.anchor_ms>=capturedAtMs) return {changes};
         // A visible person precludes certifying vacancy from the photo pair.
-        const reading=position.reading==="same_position_empty" && b.dets.some(d=>d.label==="person" && this.world.accepts(d))
+        const occupied=b.dets.some(d=>d.label==="person" && this.world.accepts(d));
+        const reading=position.reading==="same_position_empty" && occupied
           ? "uncertain" : position.reading;
         const tvs=b.dets.filter(d=>d.label==="tv" && this.world.accepts(d));
-        const matched=panel?.device===position.device && tvs.length===1 && tvs[0]!.box.every((v,i)=>v===panel.box[i]);
-        return {changes,viewingPosition:{...position,reading,stream,observed_ms:capturedAtMs,panel_matched:matched}};
+        const matched=!(position.reading==="viewing_area_empty" && occupied) &&
+          panel?.device===position.device && tvs.length===1 && tvs[0]!.box.every((v,i)=>v===panel.box[i]);
+        return {changes,viewingPosition:{...position,reading,stream,observed_ms:capturedAtMs,panel_matched:matched,frame_id:b.frame.id}};
       }
       case "yolo_missing":
         return { changes: this.world.applyMissing(b.frame_id, b.observed_ms, { yolo: b.yolo, ...(b.vlm ? { vlm: b.vlm } : {}) }, this.now()) };

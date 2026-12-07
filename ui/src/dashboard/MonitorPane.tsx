@@ -4,6 +4,10 @@ import { Item, ItemTitle } from "../components/ui/item";
 import { MonitorMascot } from "./MonitorMascot";
 import { EN } from "./english";
 import { WORDS } from "./words";
+import type { RobotStep } from "../../../src/contract/machines";
+import type { TraceRow } from "../../../src/contract/trace";
+import { cupStepKey, STEP_LABEL } from "../../../src/act/labels";
+import { lastWhere } from "./manual-timeline";
 
 const W = WORDS.manual;
 
@@ -23,21 +27,32 @@ export function StatePair({ person, robot, onOpen }: {
   </Item>;
 }
 
-export function DecisionCard({ action, lines, timerSeconds = null, mascot = <MonitorMascot /> }: {
-  action?: string | null; lines: readonly string[]; timerSeconds?: number | null; mascot?: ReactNode;
+export function DecisionCard({ action, lines, step, command, trace = [], timerSeconds = null, mascot = <MonitorMascot /> }: {
+  action?: string | null; lines: readonly string[]; step?: RobotStep | null; command?: string | null;
+  trace?: readonly TraceRow[]; timerSeconds?: number | null; mascot?: ReactNode;
 }) {
-  return <Item asChild variant="verdict" size="decision" className="monitor-thought monitor-dialogue-box">
-    <section aria-label={W.decision}>
+  const operation = lastWhere(trace, row => row.state === "pending" &&
+    (row.kind === "TOOL" || (row.kind === "EXECUTION" && !!row.refs.step_id)));
+  const commandKey = command && cupStepKey(undefined, command);
+  const execution = step?.label || (commandKey && STEP_LABEL[commandKey]) ||
+    (!command && operation && [operation.input, operation.name].filter(Boolean).join(" · "));
+  const active = !!(execution || command);
+  const judgment = active ? execution : action;
+  const dialogue = (command || (active ? "" : lines.join(" "))).trim()
+    .replace(/^(?:"([^"]*)"|“([^“”]*)”)[.。]?$/, "$1$2").trim()
+    .replace(/(?<![.。])[.。]$/, "");
+  return <Item asChild variant="verdict" size="decision" className="monitor-dialogue-box">
+    <section aria-label={W.decision} data-executing={active || undefined}>
+      {mascot}
       <div className="monitor-decision-copy">
-        <ItemTitle className="flex-wrap items-baseline gap-x-3">
-          <h2>{W.decision}</h2>{action && <span data-decision-action>{action}</span>}
+        <ItemTitle className="flex-wrap items-baseline gap-x-2 gap-y-0">
+          <h2>{W.decision}</h2>{judgment && judgment !== dialogue && <span data-decision-action>{judgment}</span>}
         </ItemTitle>
-        <p data-dialogue aria-label={W.speaker}>{'“'+lines.join(" ")+'”'}</p>
+        {dialogue && <p data-dialogue aria-label={W.speaker}>{dialogue}</p>}
       </div>
       <div className="monitor-timer" role="timer" aria-hidden={timerSeconds === null}>
         {timerSeconds !== null && <><small>{EN.timerTrigger}</small><strong>{EN.seconds(timerSeconds)}</strong></>}
       </div>
-      {mascot}
     </section>
   </Item>;
 }

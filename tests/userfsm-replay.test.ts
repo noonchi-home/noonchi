@@ -39,13 +39,38 @@ describe("영상 다시 돌리기", () => {
     const day2 = await replayDay(fakeLlm([say("drinking ongoing", "컵으로 마심"), say("drinking ongoing", "none"), say("unknown", "none")], night), lists, day1.night.fsm, [
       { t: s(100), text: "21:01:40 사람 마시는 중" },
       { t: s(102), text: "21:01:40 사람 마시는 중" },
-      { t: s(103), appliance: "tv on" },
+      { t: s(103), appliance: "tv on", device_id: "tv" },
       { t: s(104), text: "21:01:43 tv on" },
     ]);
-    expect(day2.happened.filter((h) => h.kind === "action" || h.kind === "move")).toEqual([
-      { t: s(103), kind: "action", trigger: "tv on", action: "clear cup", activity: "watching_tv" },
-      { t: s(103), kind: "move", trigger: "tv on", from: "drinking ongoing", to: "watching_tv ongoing", activity: "watching_tv" },
-    ]);
+    expect(day2.happened.filter((h) => h.kind === "action" || h.kind === "move")).toEqual([]);
     expect(day2.picked.map((p) => p.text)).toEqual(["21:01:40 사람 마시는 중", "21:01:40 사람 마시는 중", "21:01:43 tv on"]);
+
+    const withViewing = await replayDay(fakeLlm([say("drinking ongoing", "none"), say("drinking ongoing", "none")], night),
+      lists, day1.night.fsm, [
+        { t: s(100), text: "드링킹" },
+        { t: s(102), text: "드링킹" },
+        { t: s(103), appliance: "tv on", device_id: "tv" },
+        { t: s(104), text: "사용자 관찰", sofa_viewing: { frame_id: "photo-104",
+          observation: { kind: "watching", device_id: "tv", person_id: "person" } } },
+      ]);
+    expect(withViewing.happened.filter(h => h.kind === "action")).toMatchObject([{
+      t: s(104), trigger: "watching tv from sofa", action: "clear cup",
+      viewing: { device_id: "tv", person_id: "person", frame_id: "photo-104", power_on_ms: s(103), watching_ms: s(104) },
+    }]);
+  });
+
+  it("accepts verified power after the last sofa-viewing photo without another camera frame", async () => {
+    const replay = await replayDay(fakeLlm([say("drinking ongoing", "none"), say("drinking ongoing", "none")], night),
+      lists, night, [
+        { t: s(100), text: "드링킹" },
+        { t: s(102), text: "드링킹" },
+        { t: s(103), text: "사용자 관찰", sofa_viewing: { frame_id: "photo-103",
+          observation: { kind: "watching", device_id: "tv", person_id: "person" } } },
+        { t: s(104), appliance: "tv on", device_id: "tv" },
+      ]);
+    expect(replay.happened.filter(h => h.kind === "action")).toMatchObject([{
+      t: s(104), trigger: "watching tv from sofa", action: "clear cup",
+      viewing: { device_id: "tv", power_on_ms: s(104), watching_ms: s(103) },
+    }]);
   });
 });

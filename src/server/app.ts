@@ -9,7 +9,7 @@ import { extname, join, resolve } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 import type { Agent } from "../agent/index.js";
 import { Policy } from "../agent/index.js";
-import type { BrainLog, HealthView, PersonMessage, ReadyView, SeenEvent, ThoughtEvent } from "../contract/events.js";
+import type { BrainLog, HealthView, PersonMessage, ReadyView, SeenEvent, ServerMessage, ThoughtEvent } from "../contract/events.js";
 import { MOKRYEON_FLOOR_PLAN_PATH } from "../shared/home-floor-plan.js";
 import { MOBILE_PHONE_EVENTS } from "../shared/mobile-phone.js";
 import type { WorldView } from "../contract/world.js";
@@ -24,6 +24,7 @@ import { repoPath } from "../shared/paths.js";
 import type { PlanHub } from "../act/index.js";
 import { listenRetry } from "../shared/net.js";
 import { serveFile, serveRange } from "../shared/static.js";
+import { replayRoutes, serveReplayVideo } from "./routes/replays.js";
 import { HttpError, type Handler, type RouteKit } from "./routes/kit.js";
 import { agentRoutes } from "./routes/agent.js";
 import { brainRoutes } from "./routes/brain.js";
@@ -101,6 +102,7 @@ export interface AppOptions {
   thoughtLast?: () => ThoughtEvent | null;
   /** 마지막 물체 모양(BRAIN=1). /events 접속 때 그대로 replay:true를 붙여 보낸다. */
   seenLast?: () => SeenEvent | null;
+  userFsmTimer?: () => Extract<ServerMessage, { type: "userfsm_timer" }>;
   /** 지금 대시보드 말풍선 말(src/act/say.ts). /events 접속 때 {type:"say"}. */
   say?: () => { text: string | null };
   /** 마지막 미리 세운 목표(src/goal/watch.ts). /events 접속 때 {type:"goal"}. 없거나 null이면 보내지 않는다. */
@@ -214,6 +216,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
   observeRoutes(kit);
   brainRoutes(kit);
   manualRoutes(kit);
+  replayRoutes(kit);
   userFsmRoutes(kit);
   layoutRoutes(kit);
   phoneRoutes(kit);
@@ -256,6 +259,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
       return;
     }
     const path = url.pathname;
+    if ((req.method === "GET" || req.method === "HEAD") && serveReplayVideo(req,res,path,opts.sceneRuntimeDir)) return;
     if (opts.manualVideoDir && (req.method === "GET" || req.method === "HEAD")) {
       const clip = /^\/api\/manual-learning\/video\/([a-f0-9]{64}\.mp4)$/.exec(path);
       if (clip && serveRange(req, res, opts.manualVideoDir, clip[1]!, req.method === "HEAD")) return;
@@ -379,6 +383,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
     if (thought) send(ws, { ...thought, replay: true });
     const seen = opts.seenLast?.();
     if (seen) send(ws, { ...seen, replay: true });
+    if (opts.userFsmTimer) send(ws, opts.userFsmTimer());
     send(ws, { type: "say", ...(opts.say?.() ?? { text: null }) });
     if (opts.learning) send(ws, { type: "learning", on: opts.learning() });
     const goal = opts.goalLast?.();

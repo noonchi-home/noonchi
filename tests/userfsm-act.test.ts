@@ -13,8 +13,12 @@ import { WATCH_EDGE } from "../src/brain/manual/reflection.js";
 import { fsmCupOnTable, fsmPlanWorld, oldManualCup } from "../src/server/home/act.js";
 
 // Trigger 이름: src/brain/keyword/triggers.ts TRIGGER_DEFS
+function watchFromSofa(runner: UserFsmRunner, t: number): void {
+  runner.observeSofa({ t, frame_id: "photo-" + t, observation: { kind: "watching", device_id: "tv_living", person_id: "person" } });
+}
+
 const LEAVE = "left seat(chair)", SIT = "sat down(chair)", SOFA = "sat down(sofa)", APPEAR = "person appeared", HOLD = "picked up cup", DRINK = "drinking started", SINK = "put cup in sink";
-/** 시연 기준 V3 꼴: 음수 중 자리 떠남(의자) → 타이머, 앉음(의자)·사람 나타남 → 타이머 끔, Timeout → 컵 치우기, TV 켜짐 + 소파에 앉음 → 컵 치우기 · 시청 중. */
+/** 시연 기준 V3 꼴: 음수 중 자리 떠남(의자) → 타이머, 앉음(의자)·사람 나타남 → 타이머 끔, Timeout → 컵 치우기, TV 켜짐 + 소파에서 시청 → 컵 치우기 · 시청 중. */
 const V3: UserFsm = { states: [
   { id: "drinking ongoing", timerSec: 16, next: [
     { on: [LEAVE], action: "Start_Timer", to: "drinking ongoing" },
@@ -35,7 +39,7 @@ const cup = (o: Partial<WorldObject> = {}): WorldObject => ({
 }) as unknown as WorldObject;
 const inHand = () => cup({ facts: place("in_hand") } as Partial<WorldObject>);
 const worldOf = (objects: WorldObject[]): WorldView => ({
-  objects, fixtures: [], person: { visible: false, count: 0, holding: [], facts: {} }, household_photo: null,
+  objects, fixtures: [], devices: [], person: { visible: false, count: 0, holding: [], facts: {} }, household_photo: null,
 }) as unknown as WorldView;
 
 /** 실제 U1203t V2(03 밤 LLM이 만든 꼴): 음수 끝에도 자리 떠남(의자) / 컵 치우기 화살표가 있다. */
@@ -127,6 +131,22 @@ describe("사용자 FSM 행동 → 컵 치우기 판단 기록", () => {
 });
 
 describe("컵이 면에 놓이기를 기다리는 컵 치우기", () => {
+  it.each(["sofa leave", "matching TV off"])("withdraws queued TV cleanup after %s before plan dispatch", (withdrawal) => {
+    const r = rig("drinking done", { now: [inHand()] });
+    r.judge(10_000, DRINK);
+    r.judge(20_000, LEAVE);
+    watchFromSofa(r.runner, 22_000);
+    r.runner.appliance({ t: 23_000, trigger: "tv on", deviceId: "tv_living" });
+    r.judge(24_000, "none");
+    expect(r.runner.state).toBe("watching_tv ongoing");
+    expect(r.submitted).toEqual([]);
+    if (withdrawal === "matching TV off") r.runner.appliance({ t: 24_500, trigger: "tv off", deviceId: "tv_living" });
+    r.judge(25_000, withdrawal === "sofa leave" ? "left seat(sofa)" : "none");
+    r.objects.now = [cup()];
+    r.act.onWorld();
+    expect(r.submitted).toEqual([]);
+  });
+
   // 실제 07: 판단 답(녹화 재생은 저장한 답이라 곧바로 온다)이 같은 VLM 답의 「컵 식탁 위」 반영보다 0.2초 먼저 와서 컵 치우기가 버려졌다
   it("컵 치우기 행동 때 컵이 아직 면 위로 안 바뀌었으면 컵이 면에 놓인 첫 집 상태 변화 때 그 회차로 한 번 낸다", () => {
     const r = rig("drinking done", { now: [inHand()] });
@@ -167,7 +187,8 @@ describe("컵이 면에 놓이기를 기다리는 컵 치우기", () => {
     r.judge(10_000, DRINK);
     r.judge(20_000, LEAVE);
     r.judge(22_000, SOFA);
-    r.runner.appliance({ t: 23_000, trigger: "tv on" });
+    watchFromSofa(r.runner, 22_500);
+    r.runner.appliance({ t: 23_000, trigger: "tv on", deviceId: "tv_living" });
     r.judge(24_000, "none");
     expect(r.runner.state).toBe("watching_tv ongoing");
     expect(r.submitted).toEqual([]);
@@ -336,7 +357,7 @@ describe("미리 계획: 음수 중이 시작될 때 컵 치우기 계획", () =
 });
 
 describe("하루 한 흐름", () => {
-  it("09: 27초 떠남(타이머) → 37초 소파에 앉음 → 37.9초 TV 켜짐이면 Timeout을 기다리지 않고 미리 만든 계획(같은 회차)으로 컵 치우기 → 시청 중. 소파를 떠나면 TV를 끈다", () => {
+  it("09: 27초 떠남(타이머) → 37초 소파에서 시청 → 37.9초 TV 켜짐이면 Timeout을 기다리지 않고 미리 만든 계획(같은 회차)으로 컵 치우기 → 시청 중. 소파를 떠나면 TV를 끈다", () => {
     const r = rig("drinking done", { now: [inHand()] });
     r.judge(20_000, DRINK);
     const ahead = r.prepared[0]![0];
@@ -344,11 +365,16 @@ describe("하루 한 흐름", () => {
     r.judge(27_000, LEAVE);
     r.judge(37_000, SOFA);
     expect(r.submitted).toEqual([]);
-    r.runner.appliance({ t: 37_900, trigger: "tv on" });
+    r.runner.appliance({ t: 37_900, trigger: "tv on", deviceId: "tv_living" });
     r.judge(38_000, "none");
+    expect(r.submitted).toEqual([]);
+    expect(r.runner.timerEnd()).toBe(43_000);
+    watchFromSofa(r.runner, 38_100);
+    r.judge(38_200, "none");
+    expect(r.runner.timerEnd()).toBeNull();
     expect(r.runner.state).toBe("watching_tv ongoing");
     expect(r.submitted).toHaveLength(1);
-    expect(r.submitted[0]).toMatchObject({ action: "컵 치우기", textSent: "drinking ongoing · tv on → clear cup",
+    expect(r.submitted[0]).toMatchObject({ action: "컵 치우기", textSent: "drinking ongoing · TV power on + watching TV from the sofa → clear cup",
       manualCup: { target: "cup_1", episode: ahead.manualCup!.episode, userFsm: true } });
     r.judge(44_000, "none");
     expect(r.submitted).toHaveLength(1);

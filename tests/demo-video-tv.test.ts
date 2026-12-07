@@ -35,7 +35,7 @@ describe("시나리오 2 ③ TV 규칙(실제 모드, 관찰 학습 끔)", () =>
     expect(`${act[1]!.name} · ${act[1]!.input}`).toBe("시청 자리 비어 있음 · YOLO 프레임");
     const empty = Number(/^(\d+\.\d)초 이어 비어 있음$/.exec(act[1]!.output)?.[1]);
     expect(empty).toBeGreaterThanOrEqual(2.5);
-    expect(act.slice(2).map(line)).toEqual(["TV 켜짐 확인 · TV 전원 → 화면 켜짐", "끄기 실행 · TV → 가전 응답 확인", "가전 상태 변화 · TV → 꺼짐"]);
+    expect(act.slice(2).map(line)).toEqual(["TV 켜짐 확인 · TV 전원 → 화면 켜짐", "끄기 실행 · TV · 끄기 → 가전 응답 확인", "가전 상태 변화 · TV → 꺼짐"]);
   });
 
   it("실제 끄기 명령은 빈 자리 TV 규칙이 낸다(명령 id tv:), 사용자가 끈 것이 아니고, 떠난 뒤 5초 안에 꺼진다", () => {

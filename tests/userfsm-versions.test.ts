@@ -49,6 +49,30 @@ function day(fsm: UserFsm, rows: { t: number; trigger: string; said?: string }[]
 const open = (dir = mkdtempSync(join(tmpdir(), "userfsm-"))) => ({ dir, v: new UserFsmVersions(join(dir, "userfsm.db"), "h") });
 
 describe("사용자 FSM 판본: 밤마다 저장하고 날을 나눈다", () => {
+  it("keeps independent timers and re-normalizes a new nightly sofa-off proposal", async () => {
+    const v = new UserFsmVersions(join(mkdtempSync(tmpdir() + "/userfsm-tv-migrate-"), "userfsm.db"), "h");
+    const proposal: UserFsm = { states: [
+      { id: "drinking ongoing", timerSec: 30, next: V2.states[0]!.next },
+      V2.states[1]!,
+      { id: "watching_tv ongoing", next: [{ on: ["left seat(sofa)", "turn off requested"], when: ["tv on"],
+        action: "turn off tv", to: "watching_tv done" }] },
+      { id: "watching_tv done", next: [] },
+    ] };
+    v.save({ fsm: proposal, tries: 1, kept: false, errors: [] }, s(1));
+    const migration = v.migrateTvVacancyTimer(s(2));
+    expect(migration.fsm.states[2]?.next).toEqual([
+      { on: ["turn off requested"], when: ["tv on"], action: "turn off tv", to: "watching_tv done" },
+      { on: ["left seat(sofa)"], when: ["tv on"], to: "watching_tv done" },
+    ]);
+    const learned = await reflectUserFsm(fakeLlm([JSON.stringify(proposal)]), v, lists, { atMs: s(3) });
+    expect(learned.fsm.states[0]?.timerSec).toBe(30);
+    expect(learned.fsm.states[2]?.next).toContainEqual({ on: ["left seat(sofa)"], when: ["tv on"], to: "watching_tv done" });
+    expect(learned.fsm.states[2]?.next.some(edge => edge.on.includes("left seat(sofa)") && edge.action === "turn off tv")).toBe(false);
+    expect(learned.fsm.states[3]).toMatchObject({ timerSec: 2, timerEvidence: "tv_viewing_area" });
+    expect(v.migrateTvVacancyTimer(s(4)).version).toBe(learned.version);
+    v.close();
+  });
+
   it("처음은 1일이고 빈 FSM(판본 0)으로 돈다", () => {
     const { v } = open();
     expect(v.day()).toBe(1);
@@ -125,9 +149,8 @@ ${first}`);
     expect(r.camera({ t: s(221), trigger: "none" })).toContainEqual({ t: s(220), kind: "action", trigger: "Timeout", action: "clear cup" });
   });
 
-  // 타이머를 쓰는 음수 중(V3)에 TV 켜짐 신호가 있고 사람이 소파에 앉으면 바로 컵을 치우고 시청 중으로 전환한다.
-  it("타이머를 쓰는 음수 중 판본(V3)에는 「음수 중 —tv on · sat down(sofa) [둘 다] / clear cup→ 시청 중」을 넣고, 그 Trigger는 다른 화살표에서 뺀다. 타이머가 없는 판본에는 넣지 않는다", async () => {
-    expect(WATCH_EDGE).toEqual({ on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" });
+  it("음수 타이머를 쓰는 판본에는 확인된 소파 시청으로 컵을 치우는 전이를 넣는다", async () => {
+    expect(WATCH_EDGE).toEqual({ on: ["watching tv from sofa"], action: "clear cup", to: "watching_tv ongoing" });
     const tv = [
       { id: "watching_tv ongoing", next: [{ on: ["left seat(sofa)"], action: "turn off tv", to: "watching_tv done" }] },
       { id: "watching_tv done", next: [{ on: ["tv on"], to: "watching_tv ongoing" }] },
@@ -148,18 +171,29 @@ ${first}`);
     expect(saved.fsm.states[0]).toEqual({ id: "drinking ongoing", timerSec: TIMER_SEC, next: [
       { on: ["left seat(chair)"], action: "Start_Timer", to: "drinking ongoing" },
       { on: ["sat down(chair)"], action: "Stop_Timer", to: "drinking ongoing" },
+      { on: ["tv on"], to: "drinking ongoing" },
       { on: ["Timeout"], action: "clear cup", to: "drinking done" },
       WATCH_EDGE,
     ] });
-    expect(saved.fsm.states.slice(1)).toEqual(V3.states.slice(1));
-    // 다음 날 09: 떠남 → 소파에 앉음 → TV 켜짐이면 타이머를 끄고 바로 컵 치우기
+    expect(saved.fsm.states[1]).toEqual(V3.states[1]);
+    expect(saved.fsm.states.find(state => state.id === "watching_tv ongoing")?.next).toContainEqual({
+      on: ["left seat(sofa)"], to: "watching_tv done",
+    });
+    expect(saved.fsm.states.find(state => state.id === "watching_tv done")).toMatchObject({
+      timerEvidence: "tv_viewing_area", timerSec: 2,
+      next: expect.arrayContaining([{ on: ["Timeout"], action: "turn off tv", to: "watching_tv done" }]),
+    });
+    // 다음 날 09: 소파에서 시청한 사진과 같은 TV의 전원 신호로 타이머를 끄고 컵을 치운다.
     const r = new UserFsmRunner(v.latest().fsm);
     r.camera({ t: s(200), trigger: "drinking started", state: "drinking ongoing" });
     r.camera({ t: s(202), trigger: "none", state: "drinking ongoing" });
     r.camera({ t: s(204), trigger: "left seat(chair)" });
     r.camera({ t: s(206), trigger: "sat down(sofa)" });
-    r.appliance({ t: s(207), trigger: "tv on" });
-    expect(r.camera({ t: s(208), trigger: "none" })).toContainEqual({ t: s(207), kind: "action", trigger: "tv on", action: "clear cup", activity: "watching_tv" });
+    r.appliance({ t: s(207), trigger: "tv on", deviceId: "tv" });
+    expect(r.camera({ t: s(208), trigger: "none" }).filter(h => h.kind === "action")).toEqual([]);
+    r.observeSofa({ t: s(209), frame_id: "photo-209", observation: { kind: "watching", device_id: "tv", person_id: "person" } });
+    expect(r.camera({ t: s(209), trigger: "none" })).toContainEqual(expect.objectContaining({ t: s(209), kind: "action",
+      trigger: "watching tv from sofa", action: "clear cup", viewing: { device_id: "tv", person_id: "person", frame_id: "photo-209", power_on_ms: s(207), watching_ms: s(209) } }));
     expect(r.state).toBe("watching_tv ongoing");
     // 타이머 없는 판본(V2 꼴)과 시청 중이 없는 판본에는 넣지 않는다
     const V2tv: UserFsm = { states: [
@@ -169,7 +203,9 @@ ${first}`);
     ] };
     const w = open().v;
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat(chair)" }])) w.record(j);
-    expect((await reflectUserFsm(fakeLlm([JSON.stringify(V2tv)]), w, lists, { atMs: s(100) })).fsm).toEqual(V2tv);
+    const noCupTimer = (await reflectUserFsm(fakeLlm([JSON.stringify(V2tv)]), w, lists, { atMs: s(100) })).fsm;
+    expect(noCupTimer.states.slice(0, 2)).toEqual(V2tv.states.slice(0, 2));
+    expect(noCupTimer.states.find(state => state.id === "watching_tv done")?.timerSec).toBe(2);
     const x = open().v;
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) x.record(j);
     expect((await reflectUserFsm(fakeLlm([JSON.stringify(V2)]), x, lists, { atMs: s(100) })).fsm.states[0]!.next).toEqual(V2.states[0]!.next);

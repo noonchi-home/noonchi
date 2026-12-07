@@ -1,0 +1,20 @@
+{
+  "film": "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594",
+  "review": "Independent visual review of the original scene packets. The only visible user is seated on the sofa. Their head faces the known TV beside the curtain. At 39.605 s they point the remote in the same direction. The recorded TV-on signal starts at 37.867 s. The TV panel is mostly outside these photos.",
+  "frames": [
+    {
+      "index": 1248,
+      "offsetMs": 41607,
+      "jpegSha": "8cd249d2742a49346f383b49caf257bbc7af2c6a52b14528bc0793c43fb10b34",
+      "device": "tv_62442cb3",
+      "person": "d1"
+    },
+    {
+      "index": 1296,
+      "offsetMs": 43207,
+      "jpegSha": "502fecdde3fd112117ac3c5969af0410b5560578dc2a94414f7e1708a3587d03",
+      "device": "tv_62442cb3",
+      "person": "d1"
+    }
+  ]
+}

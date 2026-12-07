@@ -131,6 +131,7 @@ export class SceneGraphReader {
     r.tableCup = tableCupOf(r);
     r.carry = this.carryOf(r);
     const household = this.household(r, previous, photo.memory === true);
+    if (photo.graph.tv_attention) household.tv_attention = photo.graph.tv_attention;
     // 싱크대에 놓은 컵을 이 사진이 다른 이름으로 적었으면(실제 03 48.5초 「그릇」) 놓은 컵을 이 사진의 싱크대 안 물건으로 낸다.
     // World는 놓음을 같은 사진의 그 컵 자리 사실로만 받는다. 앞 사진의 감지 번호는 이 사진에서 다른 물건일 수 있어 VLM 이름(종류_번호)만.
     const put = household.cup_handling;

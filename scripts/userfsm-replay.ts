@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACTIONS, APPLIANCE_TRIGGERS, CAMERA_TRIGGERS, SPEECH_TRIGGERS, STATES } from "../src/brain/keyword/lists.js";
 import { FsmLlm } from "../src/brain/llm/index.js";
+import { sofaViewingPhoto } from "../src/bus/topics.js";
 import { fsmLlmSettings } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { replayDay, type DayInput, type ReplayLists } from "../src/brain/userfsm/replay.js";
@@ -29,11 +30,15 @@ const lists: ReplayLists = listsPath
   ? (JSON.parse(readFileSync(listsPath, "utf8")) as ReplayLists)
   : { states: [...STATES], cameraTriggers: [...toList(CAMERA_TRIGGERS), ...toList(SPEECH_TRIGGERS)], applianceTriggers: [...APPLIANCE_TRIGGERS], actions: [...ACTIONS] };
 const readDay = (path: string): DayInput[] => readFileSync(path, "utf8").split(/\r?\n/).filter((l) => l.trim()).map((l, i) => {
-  const x = JSON.parse(l) as { t: string; text?: string; appliance?: string };
+  const x = JSON.parse(l) as { t: string; text?: string; appliance?: string; device_id?: unknown; sofa_viewing?: unknown };
   const t = Date.parse(x.t);
   if (!Number.isFinite(t)) throw new Error(`${path} ${i + 1}줄: 시각을 읽을 수 없다`);
-  if (typeof x.appliance === "string") return { t, appliance: x.appliance };
-  if (typeof x.text === "string") return { t, text: x.text };
+  if (typeof x.appliance === "string")
+    return { t, appliance: x.appliance, ...(typeof x.device_id === "string" && x.device_id ? { device_id: x.device_id } : {}) };
+  if (typeof x.text === "string") {
+    const sofa = sofaViewingPhoto.optional().parse(x.sofa_viewing);
+    return { t, text: x.text, ...(sofa ? { sofa_viewing: sofa } : {}) };
+  }
   throw new Error(`${path} ${i + 1}줄: text나 appliance가 있어야 한다`);
 });
 

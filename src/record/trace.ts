@@ -7,7 +7,7 @@ const LABELS = TRACE_LABELS;
 export const OUTPUT = TRACE_OUTPUT;
 
 /** refs가 빈 관찰 줄. 부를 때마다 새 활동이 되지 않게 한 지켜보기 활동에 모은다. */
-const WATCH: ReadonlySet<TraceEvent> = new Set<TraceEvent>(["vlm", "person_changed", "trigger", "fsm_move"]);
+const WATCH: ReadonlySet<TraceEvent> = new Set<TraceEvent>(["vlm", "person_changed", "trigger", "heard", "fsm_move"]);
 const WATCH_KEY = "watch";
 
 const id = (value: string | undefined) => value && /^[a-zA-Z0-9#._:-]{1,180}$/.test(value) ? value : undefined;
@@ -21,6 +21,8 @@ function publicRefs(refs: TraceRefs): TraceRefs {
   return {
     goal_id: id(refs.goal_id), decision_id: id(refs.decision_id), plan_id: id(refs.plan_id),
     step_id: id(refs.step_id), request_id: id(refs.request_id), object_id: id(refs.object_id),
+    ...(refs.previous_state && /^[a-z_]+ (?:ongoing|done)$/.test(refs.previous_state) ? { previous_state: refs.previous_state } : {}),
+    ...(id(refs.timer_activity) ? { timer_activity: refs.timer_activity } : {}),
     attempt: attempt && id(attempt.boot) && id(attempt.homeEpoch) && id(attempt.attemptId) && Number.isSafeInteger(attempt.gen)
       ? { boot: attempt.boot, homeEpoch: attempt.homeEpoch, attemptId: attempt.attemptId, gen: attempt.gen } : undefined,
     evidence: publicEvidence(refs.evidence),
@@ -43,8 +45,6 @@ export class TraceJournal implements TracePort {
   private readonly rows = new Map<string, TraceRow>();
   private readonly keys = new Map<string, string>();
   private readonly outputDetails = new Map<string, string>();
-  /** 진행 중 줄의 사건: 닫을 때 받은 target으로 글을 다시 만든다(FSM 판단). */
-  private readonly pendingEvents = new Map<string, TraceEvent>();
 
   constructor(readonly epoch: string, private readonly now: () => number, private readonly publish: (msg: TraceMessage) => void) {}
 
@@ -64,13 +64,12 @@ export class TraceJournal implements TracePort {
     const row = this.rows.get(id);
     if (this.closed || row?.state !== "pending") return;
     const ended_ms = stamp(atMs);
-    const event = this.pendingEvents.get(id);
-    this.pendingEvents.delete(id);
-    const late = target && event ? this.describe(event, row.refs, target, OUTPUT[output]) : {};
+    const late = target && row.event ? this.describe(row.event, row.refs, target, OUTPUT[output]) : {};
     const detail = late.output ?? this.outputDetails.get(id);
     this.outputDetails.delete(id);
     const ref = publicEvidence(evidence);
     this.save({ ...row, ...(causeId ? { cause_id: causeId } : {}), ...(ref ? { refs: { ...row.refs, evidence: ref } } : {}),
+      ...(target?.fsm ? { fsm: target.fsm } : {}), ...(target?.step ? { step: target.step } : {}),
       ...(state === "done" && late.input ? { input: late.input } : {}),
       state, output: state === "done" && detail ? detail : OUTPUT[output], rev: row.rev + 1,
       ended_ms: ended_ms === null || row.started_ms === null ? ended_ms : Math.max(row.started_ms, ended_ms) });
@@ -108,8 +107,8 @@ export class TraceJournal implements TracePort {
   }
 
   protected terminal(event: TraceEvent, refs: TraceRefs, state: Exclude<TraceState, "pending">, output: TraceOutput,
-    startedMs: number, endedMs: number, causeId?: string, target?: TraceTarget): void {
-    this.add(event, refs, state, stamp(startedMs), output, causeId, target, undefined, stamp(Math.max(startedMs, endedMs)));
+    startedMs: number, endedMs: number, causeId?: string, target?: TraceTarget): TraceRow | undefined {
+    return this.add(event, refs, state, stamp(startedMs), output, causeId, target, undefined, stamp(Math.max(startedMs, endedMs)));
   }
 
   protected release(id: string): void {
@@ -138,12 +137,12 @@ export class TraceJournal implements TracePort {
       ?? (watch ? undefined : this.first(activity_id, refs.request_id)?.id);
     const observation = target?.observation;
     const row = { id: this.epoch + ":" + ++this.seq, activity_id, rev: 1, ...(parent ? { cause_id: parent } : {}), ...(retained ? { retained } : {}),
-      refs, kind, name, input: description.input ?? fallback,
+      refs, event, kind, name, input: description.input ?? fallback,
+      ...(target?.fsm ? { fsm: target.fsm } : {}), ...(target?.step ? { step: target.step } : {}),
       ...(observation && id(observation.subject) ? { observation: { kind: observation.kind, subject: observation.subject, state: observation.state } } : {}),
       output: output ? description.output ?? OUTPUT[output] : kind === "EXECUTION" ? TRACE_PENDING.execution : TRACE_PENDING.other,
       started_ms, ended_ms, state };
     if (description.output && state === "pending") this.outputDetails.set(row.id, description.output);
-    if (state === "pending") this.pendingEvents.set(row.id, event);
     this.save(row);
     return row;
   }
@@ -182,7 +181,6 @@ export class TraceJournal implements TracePort {
       const evicted = ended?.id ?? this.rows.keys().next().value!;
       this.rows.delete(evicted);
       this.outputDetails.delete(evicted);
-      this.pendingEvents.delete(evicted);
     }
     this.publish({ type: "trace", epoch: this.epoch, rows: [row] });
   }

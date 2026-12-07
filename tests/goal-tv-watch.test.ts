@@ -19,6 +19,22 @@ function rig(){
   return {tv,tick,note,jobs,result,manual:()=>{generation++;note("off");}};
 }
 describe("TV viewer and power ownership",()=>{
+  it("withdraws a legacy off offer when a learned TV-off policy takes authority", () => {
+    const requests: GoalIntent[] = [];
+    let learned = false;
+    const tv = new TvWatch(intent => requests.push(intent), { offHeld: () => learned });
+    const powered = { power: "on", generation: 4, command_id: null } as const;
+    const empty = { empty: true, watch: false, seen: true, photo: 3000, since: 1000 };
+    tv.observe("screen", powered);
+    tv.tick("screen", empty, 7, 3000);
+    const offer = requests[0]!;
+    expect(offer.op).toBe("offer");
+    if (offer.op !== "offer") throw Error("Expected a legacy off offer");
+    learned = true;
+    expect(tv.permits(offer, empty, powered, 3100)).toBe(false);
+    tv.tick("screen", empty, 7, 3100);
+    expect(requests).toEqual([offer, { op: "withdraw", id: offer.id, rev: 7 }]);
+  });
   it.each([true,false])("성공과 전원 확인 순서가 달라도 우리가 끈 TV만 다시 켠다 (%s)",echoFirst=>{
     const r=rig();r.tick(0,false,true);r.tick(2000,false);r.tick(4000,false,true);
     expect(r.jobs()).toHaveLength(0);

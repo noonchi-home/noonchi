@@ -51,18 +51,24 @@ export function keepRows(rows: readonly SceneRow[], limit: number): SceneRow[] {
 /** 카드 줄: 받은 답이 없으면 null. 줄은 답의 차례대로이고, limit을 넘치면 keepRows 차례로 남긴다. */
 export function sceneGraphRows(through: readonly StoredNodeDelivery[], limit = Infinity): SceneRow[] | null {
   const { current, previous } = latestAnswers(through);
-  if (!current?.relations) return null;
-  const before = new Set((previous?.relations ?? []).map(keyOf));
+  return rowsFromRelations(current?.relations, previous?.relations, limit);
+}
+
+export function rowsFromRelations(current?: readonly SceneRelation[], previous?: readonly SceneRelation[], limit = Infinity): SceneRow[] | null {
+  if (!current) return null;
+  const before = new Set((previous ?? []).map(keyOf));
+  const hasDetails = current.some(r => !isPlace(r.relation) && !UNSEEN.has(r.relation));
   const rows: SceneRow[] = [];
-  for (const r of current.relations) {
-    if (isPlace(r.relation) || UNSEEN.has(r.relation)) continue;
+  for (const r of current) {
+    const location = isPlace(r.relation);
+    if ((location && (hasDetails || !placeWord(r.place) || r.relation !== r.place)) || UNSEEN.has(r.relation)) continue;
     const key = keyOf(r);
     if (rows.some(row => row.key === key)) continue;
     const changed = !before.has(key);
     // 속성 값(비전 상태·내용물)은 관계가 아니라 노드 · 속성 · 값이다(받은 키 그대로, tv_1 · vision · turned_off)
     const value = Object.hasOwn(ATTRIBUTE_VALUES, r.relation) ? ATTRIBUTE_VALUES[r.relation as keyof typeof ATTRIBUTE_VALUES] : undefined;
     const attribute = value ? { node: node(r.subject), name: value.attribute, value: r.relation } : null;
-    rows.push({ key, subject: node(r.subject), relation: value ? "" : r.relation, object: value ? "" : node(r.object), attribute, place: placeWord(r.place), changed,
+    rows.push({ key, subject: node(r.subject), relation: value ? "" : r.relation, object: value ? "" : node(r.object), attribute, place: location ? "" : placeWord(r.place), changed,
       rank: (changed ? 0 : 2) + (isPerson(r.subject) || isPerson(r.object) ? 0 : 1) });
   }
   return keepRows(rows, limit);

@@ -1,9 +1,14 @@
 import type { SessionTraceRevision, TraceRow } from "../../../src/contract/trace";
+import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import { TRACE_KEPT } from "../../../src/shared/trace";
 import { TRACE_LABELS } from "../../../src/record/trace-labels";
-import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
-import { USER_FSM_CANCEL_ROW, USER_FSM_PLAN_ROW, USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS } from "../../../src/brain/userfsm/labels";
-import { cancelledRun, type CancelCause } from "./user-fsm";
+import {
+  DRINKING, evidenceLine, evidenceText, triggerText, USER_FSM_CANCEL_ROW, USER_FSM_PLAN_ROW, USER_FSM_STATE_TEXT,
+  USER_FSM_TRACE_OLD, USER_FSM_TRACE_ROWS, USER_FSM_TRACE_TEXT, WATCHING_TV,
+} from "../../../src/brain/userfsm/labels";
+import { evidenceEnglish, traceOutput } from "./english";
+import { archivedFsmOperation, FSM_STATES, isFsmTrace, traceEvent, traceName, TRACE_TASKS } from "./trace-names";
+import { cancelledRun, isLearnedTvOffer, type CancelCause } from "./user-fsm";
 import { CLASSES, STATES } from "../../../src/world/vocab";
 import type { SessionPoint } from "./manual-timeline";
 
@@ -23,7 +28,7 @@ function classOf(id: string) {
  *  보이는 모양(불투명·속이 비침), 화면 켜짐·꺼짐, 대상이 아닌 설비·물건, 등장·사라짐은 뺀다. 구조화된 관찰이 없는 사건 줄과 다른 종류 줄은 그대로 둔다.
  *  화면 켜짐·꺼짐은 사진마다 흔들리는 답이다. 확인된 가전 전원은 「가전 상태 변화」 줄(구조화된 관찰 없음)이 보인다. */
 function shownRow(row: TraceRow, targets: ReadonlySet<string>) {
-  if (row.kind === "LLM" && row.name === TRACE_LABELS.vlm[1]) return false;
+  if (traceEvent(row) === "vlm") return false;
   const o = row.observation;
   if (row.kind !== "OBSERVATION" || !o) return true;
   if (PERSON.has(o.kind)) return true;
@@ -34,84 +39,226 @@ function shownRow(row: TraceRow, targets: ReadonlySet<string>) {
   return kind !== undefined && targets.has(kind);
 }
 
-/** 앞서 찍은 기록의 옛 줄 이름(FSM 이동)도 사용자 FSM 줄이다. */
-const FSM_ROWS: ReadonlySet<string> = new Set([...Object.values(USER_FSM_TRACE_ROWS), ...Object.keys(USER_FSM_TRACE_OLD), USER_FSM_PLAN_ROW.name]);
 /** 실행 단계 줄: 실행 안내·활동 종료(EXECUTION), 가전·근접 도구(TOOL), 실행 전 검사·보류(GUARDRAIL). */
 const RUN_KINDS: ReadonlySet<TraceRow["kind"]> = new Set(["EXECUTION", "TOOL", "GUARDRAIL"]);
 
-const TASK_TEXT: ReadonlySet<string> = new Set(Object.values(ACTION_TASKS));
-export type SessionTraceRow = TraceRow & { pairedTrigger?: TraceRow };
+const WATCH_INPUTS = new Set(["tv on", triggerText("tv on"), USER_FSM_TRACE_TEXT.viewing]);
+export type SessionTraceRow = TraceRow & {
+  pairedTrigger?: TraceRow;
+  viewingObservation?: TraceRow;
+  outputIndex?: number;
+  recordedRevision?: Omit<SessionTraceRevision, "row">;
+  previousState?: string;
+};
 
 /** TraceJournal numbers rows within each epoch. A retained row can sit beside a much older row after eviction. */
 function consecutive(left: TraceRow, right: TraceRow) {
   const numbered = /^(.*:)(\d+)$/.exec(left.id);
   return numbered ? right.id === numbered[1] + String(Number(numbered[2]) + 1) : true;
 }
-/** 사용자 FSM 판단 줄은 Trigger 하나에 한 줄이다:
- *  INPUT은 바로 앞 Trigger 인식 줄의 Trigger 이름, OUTPUT은 새 상태(타이머)만이다(행동은 계획 준비·TOOL 줄과 현재 판단 카드가 보인다).
- *  앞서 찍은 기록의 행동 글(「컵 치우기」)은 빼고, 행동만 있던 줄은 그때 상태(옛 INPUT)를 낸다.
- *  한 판단의 줄은 Trigger 인식 줄 바로 뒤에 붙어 기록된다: 사이에 다른 줄이 있으면 다른 판단이다(앞에 Trigger 줄이 없는 LLM 상태 맞추기는 INPUT 그대로).
- *  앞서 찍은 기록(이름 FSM 이동, INPUT 그때 상태, 행동 줄이 이동 줄과 따로)도 같게 보인다. */
-function decisionRows(rows: readonly TraceRow[], causes: readonly CancelCause[]): SessionTraceRow[] {
+
+function sameFrame(left: StoredNodeDelivery, right: StoredNodeDelivery) {
+  if (left.session !== right.session || left.seq !== right.seq ||
+      left.observed_ms === undefined || left.observed_ms !== right.observed_ms) return false;
+  const frame = left.frame_id && right.frame_id ? left.frame_id === right.frame_id : undefined;
+  const recording = left.recording && right.recording
+    ? left.recording.ref === right.recording.ref && left.recording.offsetMs === right.recording.offsetMs : undefined;
+  return frame !== false && recording !== false && (frame === true || recording === true);
+}
+
+export function sofaViewingEvidence(row: SessionTraceRow, deliveries: readonly StoredNodeDelivery[], expectedDevice?: string) {
+  if (traceEvent(row) !== "trigger" || row.state !== "done" || traceOutput(row) !== "sat down(sofa)") return false;
+  const seat = evidenceEnglish(row.input);
+  if (!seat || !("parts" in seat) || seat.parts.relation !== "sitting_on" || seat.parts.object !== "sofa" || seat.parts.change !== "start") return false;
+  const revision = row.recordedRevision;
+  const photo = row.refs.evidence?.source === "photo" ? row.refs.evidence : undefined;
+  if (!revision && !photo) return false;
+
+  const [judgment, ...duplicates] = deliveries.filter(delivery => {
+    const j = delivery.userfsm;
+    if (delivery.topic !== "/userfsm/happened" || delivery.from !== "userfsm" || delivery.to !== "brain" ||
+        j?.trigger !== "sat down(sofa)" || !j.happened.some(event => event.trigger === j.trigger)) return false;
+    const evidence = evidenceText(j.evidence);
+    const change = evidence && evidenceEnglish(evidenceLine(evidence));
+    if (!change || !("parts" in change) || change.parts.subject !== seat.parts.subject || change.parts.relation !== seat.parts.relation ||
+        change.parts.object !== seat.parts.object || change.parts.change !== seat.parts.change) return false;
+    if (photo && (photo.observedMs !== delivery.observed_ms || (delivery.frame_id && photo.originId !== delivery.frame_id))) return false;
+    if (!revision) return !!delivery.frame_id;
+    // The judgment producer journals the trace between issuing and delivering the same event.
+    return delivery.session === revision.session && delivery.seq === revision.seq && revision.id < delivery.id &&
+      delivery.issued_ms <= revision.atMs && revision.atMs <= delivery.received_ms;
+  });
+  if (!judgment || duplicates.length) return false;
+  const devices = new Set(deliveries.filter(delivery =>
+    delivery.topic === "/world/tv_watching" && delivery.from === "world" && sameFrame(judgment, delivery)).map(delivery => delivery.device_id));
+  return expectedDevice ? devices.has(expectedDevice) : devices.size === 1;
+}
+
+const drinking = (output: string) => output === DRINKING || output === USER_FSM_STATE_TEXT[DRINKING];
+const watching = (output: string) => output === WATCHING_TV || output === USER_FSM_STATE_TEXT[WATCHING_TV];
+
+function fsmParts(row: TraceRow) {
+  const parts: { row: TraceRow; output: string; outputIndex?: number; fsm: TraceRow["fsm"] }[] = [];
+  if (row.fsm || !row.output.includes(" · ")) return [{ row, output: row.output, fsm: row.fsm ?? archivedFsmOperation(row.output) }];
+  for (const [outputIndex, output] of row.output.split(" · ").entries()) {
+    const fsm = archivedFsmOperation(output);
+    const previous = parts.at(-1);
+    if (!fsm && previous) previous.output += " · " + output;
+    else parts.push({ row, output, outputIndex, fsm });
+  }
+  return parts;
+}
+
+function decisionLines(rows: readonly TraceRow[], trigger?: TraceRow, legacyInput?: string, viewingObservation?: TraceRow): SessionTraceRow[] {
+  const last = rows.at(-1);
+  if (!last) return [];
+  const recorded = rows.flatMap(fsmParts);
+  const verified = trigger?.input === USER_FSM_TRACE_TEXT.viewing;
+  const archived = WATCH_INPUTS.has(last.input) && (viewingObservation ||
+    (recorded.some(part => watching(part.output)) && recorded.some(part => part.fsm === "timer_stop")));
+  const oldSnapshot = ({ row, output, fsm }: (typeof recorded)[number]) => !row.fsm && fsm === "move" &&
+    (row.input === output || row.refs.previous_state === output ||
+      ((verified || archived) && drinking(output) && (!row.refs.previous_state || drinking(row.refs.previous_state))));
+  const parts = recorded.filter(part => !oldSnapshot(part));
+  const oldDrinking = recorded.some(part => oldSnapshot(part) && drinking(part.output));
+  const ordered = (verified || archived) && parts.some(part => watching(part.output))
+    ? [...parts.filter(part => part.fsm === "move"), ...parts.filter(part => part.fsm === "timer_stop"),
+      ...parts.filter(part => part.fsm !== "move" && part.fsm !== "timer_stop")]
+    : parts;
+  return ordered.map(({ row, output, outputIndex, fsm }) => {
+    const oldTriggerInput = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) ? trigger?.output : undefined;
+    return {
+      ...row, name: USER_FSM_TRACE_ROWS.move, input: oldTriggerInput ?? legacyInput ?? row.input, output, outputIndex,
+      ...(fsm ? { fsm } : {}),
+      ...(trigger ? { pairedTrigger: trigger } : {}),
+      ...(viewingObservation && (watching(output) || fsm === "timer_stop") ? { viewingObservation } : {}),
+      ...(oldDrinking && watching(output) ? { previousState: DRINKING } : {}),
+      ...(oldDrinking && fsm === "timer_stop" && !row.refs.timer_activity
+        ? { refs: { ...row.refs, timer_activity: "drinking" } } : {}),
+    };
+  });
+}
+
+function decisionRows(rows: readonly SessionTraceRow[], causes: readonly CancelCause[], deliveries: readonly StoredNodeDelivery[]): SessionTraceRow[] {
   const out: SessionTraceRow[] = [];
   let trigger: TraceRow | undefined;
-  // 마지막 Trigger 인식 줄(다른 줄에 끊기지 않음): 바로 앞 Trigger 줄이 없는 판단 줄(LLM 상태 맞춤)의 입력이다
   let lastTrigger: TraceRow | undefined;
-  let decision = -1;
-  let kept: string[] = [];
-  const reset = () => { decision = -1; kept = []; };
+  let decision: TraceRow[] = [];
+  let viewingObservation: TraceRow | undefined;
+  const flush = () => {
+    const lines = decisionLines(decision, trigger, undefined, viewingObservation);
+    if (trigger) out.push(trigger);
+    out.push(...lines);
+    decision = [];
+    trigger = undefined;
+    viewingObservation = undefined;
+  };
   for (const [index, row] of rows.entries()) {
-    // 취소된 활동 종료 줄 → 「명령 취소 | 원인 Trigger 근거 | 남은 단계 취소」
+    const event = traceEvent(row);
     const cancelled = cancelledRun(row, causes);
     if (cancelled) {
-      trigger = undefined; reset();
+      flush();
       out.push({ ...row, name: USER_FSM_CANCEL_ROW.name, input: cancelled.cause?.evidence ?? "", output: USER_FSM_CANCEL_ROW.output });
       continue;
     }
-    // 취소된 실행 단계 줄(… | 중단)은 내지 않는다: 「명령 취소 | … | 남은 단계 취소」 한 줄이 말한다
-    if (RUN_KINDS.has(row.kind) && row.state === "cancelled") continue;
-    // 미리 만든 계획이 준비된 목표 준비 줄 → 시안 「계획 준비 | 컵 치우기 | 준비됨」(그 밖의 목표 준비 줄은 사용자 FSM 흐름에서 거른다)
-    if (row.name === USER_FSM_PLAN_ROW.goal && row.output === USER_FSM_PLAN_ROW.prepared) {
-      trigger = undefined; reset();
-      out.push({ ...row, name: USER_FSM_PLAN_ROW.name, input: USER_FSM_PLAN_ROW.task, output: USER_FSM_PLAN_ROW.ready });
+    if (event === "goal" && row.output === USER_FSM_PLAN_ROW.prepared) {
+      flush();
+      out.push({ ...row, name: USER_FSM_PLAN_ROW.name, output: USER_FSM_PLAN_ROW.ready });
       continue;
     }
-    if (row.name === USER_FSM_TRACE_ROWS.trigger) { trigger = row; lastTrigger = row; reset(); out.push(row); continue; }
-    if (!FSM_ROWS.has(row.name)) { trigger = undefined; reset(); out.push(row); continue; }
-    const states = row.output.split(" · ").filter(o => o && !TASK_TEXT.has(o));
-    // 행동만 있던 옛 줄(이름 FSM 이동, INPUT 그때 상태)은 상태가 그대로다: 그 판단에 다른 상태가 없을 때만 그 상태를 낸다
-    const old = Object.hasOwn(USER_FSM_TRACE_OLD, row.name) && !states.length ? row.input : "";
-    const named = { ...row, name: USER_FSM_TRACE_ROWS.move, output: states.length ? states.join(" · ") : old || row.output };
-    if (!trigger) { out.push(lastTrigger ? { ...named, input: lastTrigger.output } : named); continue; }
-    kept = [...kept, ...states.filter(o => !kept.includes(o))];
-    const previous: SessionTraceRow = decision >= 0 ? out[decision]! : trigger;
-    const paired = (decision < 0 || previous.pairedTrigger?.id === trigger.id)
-      && rows[index - 1]?.id === previous.id && previous.activity_id === row.activity_id && consecutive(previous, row)
-      && (Object.hasOwn(USER_FSM_TRACE_OLD, row.name) || row.input === trigger.output)
-      && (!row.cause_id || row.cause_id === trigger.id);
-    const merged = { ...named, input: trigger.output, output: kept.length ? kept.join(" · ") : named.output,
-      ...(paired ? { pairedTrigger: trigger } : {}) };
-    if (decision >= 0) out[decision] = merged;
-    else { decision = out.length; out.push(merged); }
+    const checkViewing = row.input === USER_FSM_TRACE_TEXT.viewing && row.fsm === "check";
+    if (event === "trigger" || checkViewing) {
+      flush();
+      trigger = lastTrigger = row;
+      const previous = rows[index - 1];
+      if (row.input === USER_FSM_TRACE_TEXT.appliance && WATCH_INPUTS.has(row.output) && previous &&
+        previous.activity_id === row.activity_id && consecutive(previous, row) &&
+        sofaViewingEvidence(previous, deliveries, row.refs.object_id))
+        viewingObservation = previous;
+      continue;
+    }
+    if (event !== "fsm_move") { flush(); out.push(row); continue; }
+
+    const old = Object.hasOwn(USER_FSM_TRACE_OLD, row.name);
+    const previous = decision.at(-1) ?? trigger;
+    if (trigger && previous && rows[index - 1]?.id === previous.id && consecutive(previous, row) &&
+      (row.cause_id ? row.cause_id === trigger.id : previous.activity_id === row.activity_id && (old || row.input === trigger.output))) {
+      decision.push(row);
+      continue;
+    }
+    flush();
+    const legacyInput = !row.event && !row.cause_id && lastTrigger?.activity_id === row.activity_id && (old || FSM_STATES.has(row.input))
+      ? lastTrigger.output : undefined;
+    out.push(...decisionLines([row], undefined, legacyInput));
+  }
+  flush();
+  return out;
+}
+
+function fsmLine(row: SessionTraceRow, index: number, rows: readonly SessionTraceRow[]) {
+  const event = traceEvent(row);
+  if (RUN_KINDS.has(row.kind) && row.state === "cancelled" && event !== "activity_result") return false;
+  if (row.input === USER_FSM_TRACE_TEXT.viewing && traceName(row) === "Check" &&
+    rows.slice(index + 1).some(next => next.pairedTrigger?.id === row.id && next.fsm === "move" && watching(next.output))) return false;
+  if (event === "device" && (row.input === "TV" || row.input === "tv")) {
+    const power = traceOutput(row);
+    const observed = rows.slice(index + 1, index + 3).find(next =>
+      traceEvent(next) === "trigger" && next.input === USER_FSM_TRACE_TEXT.appliance &&
+      traceOutput(next) === "tv " + power && (!next.refs.object_id || next.refs.object_id === row.refs.object_id));
+    if (observed) return false;
+  }
+  return isFsmTrace(row) || RUN_KINDS.has(row.kind) || row.name === USER_FSM_PLAN_ROW.name ||
+    event === "action" || event === "activity_changed" || event === "watch_end" || event === "device" ||
+    event === "heard" || event === "remote_pressed" || event === "tv_evidence" || event === "replan";
+}
+
+function archivedSelections(rows: SessionTraceRow[], deliveries: readonly StoredNodeDelivery[], archiveStartMs: number) {
+  const recorded = new Set(rows.filter(row => traceName(row) === "Select").flatMap(row => [row.refs.decision_id, row.refs.request_id]));
+  const first = rows.find(row => row.recordedRevision)?.recordedRevision;
+  const out = [...rows];
+  for (const delivery of deliveries) {
+    const { topic, from, message, status, task_id: task } = delivery;
+    const tv = isLearnedTvOffer(delivery);
+    if ((!tv && (topic !== "/brain/decision" || from !== "brain" || status !== "valid")) || !task ||
+      !TRACE_TASKS.has(message) || recorded.has(task) || delivery.received_ms < archiveStartMs) continue;
+    if (first && delivery.session !== first.session) continue;
+    const linked = (row: SessionTraceRow) => tv ? row.refs.request_id === task : row.refs.decision_id === task;
+    const step = rows.find(row => linked(row) && (tv || row.refs.step_id));
+    const refs = tv ? { request_id: task, object_id: delivery.device_id ?? step?.refs.object_id } : { decision_id: task };
+    const before = out.findIndex(row => row.recordedRevision
+      ? row.recordedRevision.id > delivery.id
+      : linked(row) || (row.started_ms ?? row.ended_ms ?? -Infinity) > delivery.received_ms);
+    out.splice(before < 0 ? out.length : before, 0, {
+      id: "decision:" + task, activity_id: step?.activity_id ?? "decision:" + task, rev: 1, kind: "AGENT", event: "action",
+      name: TRACE_LABELS.action[1], input: "", output: message, state: "done", refs,
+      started_ms: delivery.issued_ms, ended_ms: delivery.received_ms,
+    });
+    recorded.add(task);
   }
   return out;
 }
 
-/** 사용자 FSM 기록: 기록된 trace 판 어디에든 사용자 FSM 줄이 있다. */
+/** The archive uses the FSM trace view from its first frame. */
 export function userFsmRecord(revisions: readonly SessionTraceRevision[]) {
-  return revisions.some(revision => FSM_ROWS.has(revision.row.name));
+  return revisions.some(revision => isFsmTrace(revision.row) || revision.row.name === USER_FSM_PLAN_ROW.name);
 }
 
-/** 보일 줄(오래된 것부터). 카드는 높이에 드는 최근 줄만 그린다(SessionAgentTrace). targets는 지금 판단·실행 중 판단의 대상 id다.
- *  사용자 FSM 기록(fsmRecord)이거나 줄에 사용자 FSM 줄이 있으면 Trigger 인식·사용자 FSM 판단(Trigger 하나에 한 줄)·계획 준비·실행 단계 줄만 보인다
- *. 사용자 FSM 기록은 첫 Trigger 인식 줄 전의 관찰 줄도 보이지 않는다. */
-export function recentSessionTraceRows(rows: readonly TraceRow[], targets: readonly (string | null | undefined)[] = [], causes: readonly CancelCause[] = [], fsmRecord = false): SessionTraceRow[] {
-  if (fsmRecord || rows.some(row => FSM_ROWS.has(row.name))) return decisionRows(rows, causes).filter(row => FSM_ROWS.has(row.name) || RUN_KINDS.has(row.kind));
+export function sessionTraceRecords(rows: readonly SessionTraceRow[], targets: readonly (string | null | undefined)[] = [],
+  causes: readonly CancelCause[] = [], fsmRecord = false, deliveries: readonly StoredNodeDelivery[] = [], archiveStartMs?: number) {
+  if (fsmRecord || rows.some(isFsmTrace)) {
+    const decisions = decisionRows(rows, causes, deliveries);
+    const history = archiveStartMs === undefined ? decisions : archivedSelections(decisions, deliveries, archiveStartMs);
+    return { recent: history.filter(fsmLine), history };
+  }
   const kinds = new Set(targets.flatMap(id => (id && classOf(id)) || []));
-  return rows.filter(row => shownRow(row, kinds));
+  return { recent: rows.filter(row => shownRow(row, kinds)), history: rows };
 }
 
-export function applyTraceRow(rows:Map<string,TraceRow>, row:TraceRow) {
+export function recentSessionTraceRows(...args: Parameters<typeof sessionTraceRecords>) {
+  return sessionTraceRecords(...args).recent;
+}
+
+export function applyTraceRow<Row extends TraceRow>(rows: Map<string, Row>, row: Row) {
   const old=rows.get(row.id);
   if (old && (old.rev>=row.rev || (old.state!=="pending" && row.state==="pending"))) return false;
   if (old?.state==="pending" && row.state!=="pending") rows.delete(row.id);
@@ -119,7 +266,7 @@ export function applyTraceRow(rows:Map<string,TraceRow>, row:TraceRow) {
   return true;
 }
 
-export function keptTraceRows(rows:Map<string,TraceRow>) {
+export function keptTraceRows<Row extends TraceRow>(rows: Map<string, Row>) {
   const stored=[...rows.values()];
   const omit=new Set(stored.filter(row=>row.state!=="pending" && !row.retained)
     .slice(0,Math.max(0,rows.size-TRACE_KEPT)).map(row=>row.id));
@@ -132,11 +279,12 @@ export function recordedTraceAt(revisions: readonly SessionTraceRevision[], poin
   const end = point.playbackCaptureMs ?? point.atMs;
   const at = point.delivery?.id ?? point.trace?.id;
   const later = (revision: SessionTraceRevision) => at !== undefined ? revision.seq === point.seq && revision.id > at : revision.atMs > end;
-  const latest = new Map<string,TraceRow>();
+  const latest = new Map<string, SessionTraceRow>();
   for (const revision of revisions) {
     if (revision.atMs < startMs || later(revision) || revision.seq > point.seq ||
       (point.archiveStartSeq !== undefined && revision.seq < point.archiveStartSeq)) continue;
-    applyTraceRow(latest,revision.row);
+    const { row, ...recordedRevision } = revision;
+    applyTraceRow(latest, { ...row, recordedRevision });
   }
   return keptTraceRows(latest);
 }

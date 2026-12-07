@@ -55,7 +55,10 @@ export function phoneRoutes({ route, opts, sameHome }: RouteKit): void {
   // (404면 렌더 캡처가 자원 오류로 끝난다). replay: 그 길에서 자리 · 방향 중 무엇을 쓰는지(영상 폴더가 없으면 pose)
   route("GET", /^\/api\/phone\/camera-track\/([a-f0-9]{64})$/,async (_req, _url, [sha]) => {
     try {
-      return { ok: true, track: opts.cameraTrack?.walked(sha!) ?? null, replay: opts.cameraTrack?.replay(sha!) ?? { use: "pose", walks: [] } };
+      const store = opts.cameraTrack;
+      const replay = store?.replay(sha!) ?? { use: "pose", walks: [] };
+      const track = replay.walks.some(w => w.path) ? store?.get(sha!) : store?.walked(sha!);
+      return { ok: true, track: track ?? null, replay };
     } catch (e) {
       if (e instanceof CameraTrackError) throw new HttpError(400, e.message);
       throw e;

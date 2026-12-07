@@ -3,6 +3,7 @@ import { manualViewer, TvEvidencePublisher } from "../src/goal/tv-evidence.js";
 import { observedPower, powerEvidence, powerInputSource } from "../src/devices/power-evidence.js";
 import { cameraInput, VideoEvidence } from "../src/phone/video-evidence.js";
 import type { Body } from "../src/bus/index.js";
+import { HomeTrace } from "../src/server/home/trace.js";
 
 const vacant = {empty:true,watch:false,seen:true,since:40,photo:60};
 
@@ -55,7 +56,8 @@ describe("viewer evidence and learned authority", () => {
 
   it("emits distinct watching, departure and vacancy exactly once", () => {
     const send = vi.fn();
-    const feed = new TvEvidencePublisher(send);
+    const trace = new HomeTrace("b:h", () => 100, () => {});
+    const feed = new TvEvidencePublisher(event => { send(event); trace.tvEvidence(event); });
     feed.sample("screen","viewer_present",2,null,3);
     feed.sample("screen","viewing_area_empty",7,5,3);
     feed.sample("screen","watching",10,null,3);
@@ -63,6 +65,10 @@ describe("viewer evidence and learned authority", () => {
     feed.sample("screen","viewing_area_empty",60,40,3);
     expect(send.mock.calls.map(([e])=>[e.signal,e.observed_ms])).toEqual([
       ["viewer_present",2],["viewing_area_empty",7],["watching",10],["viewer_left",40],["viewing_area_empty",60],
+    ]);
+    expect(trace.snapshot().rows.map(row => [row.event, row.started_ms, row.output])).toEqual([
+      ["tv_evidence", 2, "시청 자리 사람 있음"], ["tv_evidence", 7, "시청 자리 비어 있음"], ["tv_evidence", 10, "TV 시청 확인"],
+      ["tv_evidence", 40, "자리 떠남"], ["tv_evidence", 60, "시청 자리 비어 있음"],
     ]);
   });
 

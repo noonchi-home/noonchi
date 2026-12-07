@@ -1,12 +1,15 @@
 import { TRACE_TEXT } from "../../act/labels.js";
+import { QUESTION_CHOICES } from "../../act/prompts.js";
 import { taskOf } from "../../act/tasks.js";
 import type { AttemptKey, EvidenceRef } from "../../contract/assistance.js";
 import type { AssistanceAttempt, AssistanceExecution } from "../../contract/assistance-outcome.js";
-import type { DeviceState } from "../../contract/devices.js";
+import type { Command, DeviceState } from "../../contract/devices.js";
 import type { RemoteEvent } from "../../contract/ir.js";
 import type { PendingGoal } from "../../contract/goal.js";
 import type { PlannedCommand } from "../../contract/phone.js";
 import type { PlanStep, PlanView } from "../../contract/plan.js";
+import type { AgentStep, AgentStepKind } from "../../contract/plan-work.js";
+import type { Body } from "../../bus/index.js";
 import type { TraceEvent, TraceOutput, TraceRefs, TraceState, TraceTarget } from "../../contract/trace.js";
 import type { WorldChange, WorldView } from "../../contract/world.js";
 import { kindEntry } from "../../devices/kinds.js";
@@ -14,29 +17,58 @@ import type { TvOfferNote } from "../../goal/index.js";
 import type { TvHabitEvent } from "../../contract/tv-habit.js";
 import { TRACE_OUTPUT, TraceJournal } from "../../record/index.js";
 import { ACTIVITY_SHORT, OBJECT_NAME, RULE_IF } from "../../world/labels.js";
-import { cupRuleOf } from "../../brain/index.js";
+import { ALIGN, cupRuleOf, TIMEOUT } from "../../brain/index.js";
 import { becameKey, deviceText, type PlaneSurface } from "../../world/index.js";
-import type { UserFsmJudgment } from "../../contract/userfsm.js";
-import { APPLIANCE_TRIGGERS } from "../../brain/keyword/lists.js";
+import type { FsmSelectionCause, FsmTimerTrace, UserFsmJudgment } from "../../contract/userfsm.js";
+import { TV_VACANCY_EMPTY } from "../../shared/userfsm.js";
+import { APPLIANCE_TRIGGERS, SPEECH_TRIGGERS } from "../../brain/keyword/lists.js";
 import { evidenceLine, evidenceText, triggerText, userStateText, USER_FSM_TRACE_TEXT } from "../../brain/userfsm/labels.js";
+import { traceDeviceCommand } from "./device-trace.js";
 
 const goalPrep = { waiting: "goal_armed", planning: "goal_planning", ready: "goal_ready", failed: "failed" } satisfies Record<PendingGoal["prep"], TraceOutput>;
 const goalState = { checking: "goal_checking", fired: "goal_fired", used: "goal_used", dropped: "goal_dropped" } as const;
 const activityResult = { done: "activity_done", cancelled: "activity_cancelled", failed: "activity_failed" } satisfies Record<AssistanceExecution, TraceOutput>;
 const attemptId = (key: AttemptKey) => JSON.stringify([key.boot, key.homeEpoch, key.attemptId]);
 /** 크기를 묶은 기억: 오래된 것부터 버린다. */
-function remember(map: Map<string, number>, key: string, value: number): void {
+function remember<T>(map: Map<string, T>, key: string, value: T): void {
   map.set(key, value);
   if (map.size > 240) map.delete(map.keys().next().value!);
+}
+
+const fsmSignalKey = (signal: FsmSelectionCause) => JSON.stringify([signal.t, signal.trigger, signal.device_id]);
+const timerRemaining = (label: string, sec?: number) => sec === undefined ? label : `${label} · ${sec}초 남음`;
+const stepEvents = { go: "move", pick: "pick", place: "place", do: "work", ask: "work", say: "work", wait: "work", device: "work" } satisfies Record<AgentStepKind, TraceEvent>;
+const stepResults = { go: "move_done", pick: "step_done", place: "place_done", do: "step_done", ask: "question_answered", say: "notice_sent", wait: "condition_met", device: "device_step_done" } satisfies Record<AgentStepKind, TraceOutput>;
+const choiceLabels = new Map(Object.values(QUESTION_CHOICES).flat().map(({ id, label }) => [id, label]));
+const phoneReasonText = { retry: "단계 시간 초과", leftover: "컵에 남은 음료", timer: "타이머 대기", completion: "활동 완료" } as const;
+const tvEvidenceOutput = { watching: "viewer_watching", viewer_present: "viewer_present", viewer_left: "viewer_left", viewing_area_empty: "viewing_area_empty" } satisfies Record<Body<"/goal/tv_evidence">["signal"], TraceOutput>;
+
+function deviceCommandText(command: Command): string {
+  switch (command.type) {
+    case "on": return "켜기";
+    case "off": return "끄기";
+    case "level": return `${command.percent}%`;
+    case "climate": return [command.mode, command.setpointC === undefined ? undefined : `${command.setpointC}°C`, command.fan].filter(Boolean).join(" · ");
+    case "covering": return `열림 ${command.openPercent}%`;
+    case "lock": return "잠그기";
+    case "unlock": return "잠금 해제";
+    case "start": return "시작";
+    case "stop": return "정지";
+    case "pause": return "일시 정지";
+    case "valve": return command.open ? "물 틀기" : "물 잠그기";
+  }
 }
 
 export class HomeTrace extends TraceJournal {
   private goalMark = "";
   /** 사용자 FSM이 마지막으로 받은 Trigger(무시한 것도). LLM 상태 맞춤(align)으로 옮긴 판단 줄의 입력이다. */
   private lastFsmTrigger: string | null = null;
-  private readonly commands = new Map<string, { id: string; event: TraceEvent }>();
+  private readonly fsmCauses = new Map<string, string>();
+  private readonly commands = new Map<string, { id: string; kind: AgentStepKind; answer?: string }>();
+  private readonly questions = new Map<string, { id: string; step: string }>();
   private readonly settled = new Set<string>();
   private readonly deviceValues = new Map<string, Map<string, unknown>>();
+  private readonly deviceConnection = new Map<string, "device_online" | "device_offline" | "device_no_signal">();
   private readonly contexts = new Map<string, TraceRefs>();
   private readonly goalAnchors = new Map<string, string>();
   private readonly attempts = new Map<string, TraceRefs>();
@@ -95,43 +127,65 @@ export class HomeTrace extends TraceJournal {
     if (context.goal_id) this.dropAnchor(context.goal_id);
   }
 
-  /** 사용자 FSM 판단 한 번(/userfsm/happened): FSM에 들어간 Trigger마다 「Trigger 인식」 줄(근거 → Trigger), 그 Trigger로 한 상태 이동·타이머·행동마다
-   *  「사용자 FSM 판단」 줄.
-   *  같은 Trigger·같은 활동의 이동과 행동은 앞뒤 차례와 상관없이 한 줄이다(다음 상태 · 행동). LLM 상태 맞추기만 한 판단은 입력이 FSM이 마지막으로 받은 Trigger다.
-   *  무시·넘김·모르는 상태는 이 줄이 아니다. */
-  userFsm(j: UserFsmJudgment): void {
-    const ALIGN = "align";
+  userFsm(j: UserFsmJudgment, timers?: readonly FsmTimerTrace[]): void {
     let lastTrigger: string | null = null;
-    let cause: { trigger: string } | Record<string, never> = {};
-    const paired = (a: UserFsmJudgment["happened"][number] | undefined, b: UserFsmJudgment["happened"][number], kind: string) =>
-      a?.kind === kind && a.trigger === b.trigger && a.t === b.t && a.activity === b.activity;
-    j.happened.forEach((h, i) => {
-      // 그 사건 때 상태: 뒤 사건의 첫 출발 상태(그때까지 바뀌지 않았다), 없으면 판단 뒤 상태
-      const at = h.from ?? j.happened.slice(i + 1).find((x) => x.from !== undefined)?.from ?? j.state;
-      const key = h.trigger + "@" + h.t;
-      if (h.trigger !== ALIGN) this.lastFsmTrigger = h.trigger;
+    let causeId: string | undefined;
+    let timerIndex = 0;
+    for (let i = 0; i <= j.happened.length; i++) {
+      let start: Extract<FsmTimerTrace, { kind: "timer_start" }> | undefined;
+      while (timers?.[timerIndex]?.before === i) {
+        const timer = timers[timerIndex++]!;
+        if (timer.kind === "timer_start") start = timer;
+        else {
+          const evidence = timer.device_id && timer.kind === "timer_end"
+            ? this.tvEvidence({ device_id: timer.device_id, signal: "viewing_area_empty", observed_ms: timer.t }, undefined, timer.frame_id) : undefined;
+          const row = this.terminal("fsm_move", { timer_activity: timer.activity, object_id: timer.device_id },
+            "done", "changed", timer.t, timer.t, evidence?.id, { fsm: timer.kind, timerSec: Math.round(timer.remainingMs / 1000) });
+          if (row && (timer.kind === "timer_end" || timer.kind === "timer_defer")) {
+            remember(this.fsmCauses, fsmSignalKey({ t: timer.t, trigger: TIMEOUT, device_id: timer.device_id }), row.id);
+          }
+        }
+      }
+      const h = j.happened[i];
+      if (!h) break;
+      const key = fsmSignalKey(h);
       if (h.trigger !== ALIGN && key !== lastTrigger) {
         lastTrigger = key;
-        cause = { trigger: h.trigger };
-        this.event("trigger", {}, "changed", undefined, { trigger: h.trigger, ...(h.trigger === j.trigger && j.evidence ? { triggerEvidence: j.evidence } : {}) });
+        if (h.trigger === TIMEOUT) {
+          causeId = this.fsmCauses.get(key);
+        } else if (h.trigger === TV_VACANCY_EMPTY && h.device_id) {
+          causeId = this.tvEvidence({ device_id: h.device_id, signal: "viewing_area_empty", observed_ms: h.t }, undefined, h.frame_id)?.id;
+        } else if (h.viewing) {
+          const power = this.fsmCauses.get(fsmSignalKey({ t: h.viewing.power_on_ms, trigger: "tv on" }));
+          causeId = this.event("fsm_move", {}, "changed", power,
+            { fsm: "check", trigger: h.trigger, verifiedSofaViewing: true })?.id;
+        } else {
+          this.lastFsmTrigger = h.trigger;
+          causeId = this.event("trigger", h.device_id ? { object_id: h.device_id } : {}, "changed", undefined, {
+            trigger: h.trigger, ...(h.trigger === j.trigger && j.evidence ? { triggerEvidence: j.evidence } : {}),
+          })?.id;
+        }
+        if (causeId) remember(this.fsmCauses, key, causeId);
       }
-      const prev = j.happened[i - 1], next = j.happened[i + 1];
-      // LLM 상태 맞춤(align)은 Trigger가 아니다: 입력은 맞추기 전 FSM이 마지막으로 받은 Trigger다
-      const why = h.trigger === ALIGN && !("trigger" in cause) && this.lastFsmTrigger ? { trigger: this.lastFsmTrigger } : cause;
-      if (h.kind === "move" || h.kind === "align") {
-        const action = [next, prev].find((x) => paired(x, h, "action"))?.action;
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "move", personFrom: h.from ?? at, ...why, ...(h.to ? { personState: h.to } : {}), ...(action ? { action } : {}) });
-      } else if (h.kind === "action" && !paired(prev, h, "move") && !paired(next, h, "move")) {
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "action", personFrom: at, ...why, ...(h.action ? { action: h.action } : {}) });
+      const trigger = h.trigger === ALIGN ? this.lastFsmTrigger ?? undefined : h.trigger;
+      const why = { trigger, ...(h.viewing ? { verifiedSofaViewing: true as const } : {}) };
+      if ((h.kind === "move" || h.kind === "align") && h.to) {
+        this.event("fsm_move", { previous_state: h.from }, "changed", causeId, { ...why, fsm: "move", personFrom: h.from, personState: h.to });
       } else if (h.kind === "timer_start") {
-        // 활동마다 타이머가 있으면 그 활동 타이머의 끝, 아니면 가장 이른 끝(명세)
         const end = (h.activity !== undefined ? j.timer_ends?.[h.activity] : undefined) ?? j.timer_end_ms;
-        const sec = end !== undefined ? Math.round((end - h.t) / 1000) : undefined;
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_start", personFrom: at, ...why, ...(sec !== undefined ? { timerSec: sec } : {}) });
+        const remainingMs = start?.remainingMs ?? (end === undefined ? undefined : end - h.t);
+        this.terminal("fsm_move", { timer_activity: start?.activity ?? h.activity, object_id: h.device_id }, "done", "changed",
+          h.t, h.t, causeId, { ...why, fsm: "timer_start", timerSec: remainingMs === undefined ? undefined : Math.round(remainingMs / 1000) });
       } else if (h.kind === "timer_stop") {
-        this.event("fsm_move", {}, "changed", undefined, { fsm: "timer_stop", personFrom: at, ...why });
+        this.terminal("fsm_move", { timer_activity: h.activity ?? (h.viewing ? "drinking" : undefined), object_id: h.device_id },
+          "done", "changed", h.t, h.t, causeId, { ...why, fsm: "timer_stop" });
       }
-    });
+    }
+  }
+
+  userFsmSelection(signal: FsmSelectionCause, refs: TraceRefs, action: string, atMs: number, causeId?: string): void {
+    this.terminal("fsm_move", refs, "done", "selected", atMs, atMs, causeId ?? this.fsmCauses.get(fsmSignalKey(signal)),
+      { fsm: "action", trigger: signal.trigger, ...(signal.viewing ? { verifiedSofaViewing: true } : {}), action });
   }
 
   private dropAnchor(goal: string): void {
@@ -150,7 +204,9 @@ export class HomeTrace extends TraceJournal {
         const output = change.kind === "person_gone" ? "person_not_seen" : change.kind === "person_appeared" ? "person_seen"
           : change.kind === "person_room" ? "person_room_changed" : "changed";
         row = this.event("person_changed", {}, output, undefined, target);
-      } else if (["appeared", "gone", "state", "fixture"].includes(change.kind)) {
+      } else if (change.kind === "heard") {
+        row = this.event("heard", {}, "speech_heard");
+      } else if (["appeared", "gone", "state", "fixture", "out_of_view", "back_in_view"].includes(change.kind)) {
         row = this.event("object_changed", { object_id: change.subject }, "changed", undefined, target);
       }
       if (row) {
@@ -173,6 +229,10 @@ export class HomeTrace extends TraceJournal {
   device(state: DeviceState, kind: string | undefined, initial = false, requestId?: string, who?: { by: "resident"; causeId?: string }): void {
     const entry = kindEntry(kind);
     if (!kind || !entry) return;
+    const connection = state.signal === "none" ? "device_no_signal" : state.online ? "device_online" : "device_offline";
+    const previousConnection = this.deviceConnection.get(state.id);
+    this.deviceConnection.set(state.id, connection);
+    if (!initial && previousConnection && previousConnection !== connection) this.event("device", { object_id: state.id }, connection, undefined, { device: kind });
     const attrs = new Set([...(entry.profile.control?.attrs ?? []), ...entry.profile.sensors]);
     const prior = this.deviceValues.get(state.id) ?? new Map();
     this.deviceValues.set(state.id, prior);
@@ -180,7 +240,7 @@ export class HomeTrace extends TraceJournal {
       const value = state.twin[attr];
       const key = becameKey(attr, value);
       if (!key) continue;
-      if (!initial && prior.has(attr) && prior.get(attr) !== value) {
+      if (!initial && previousConnection && prior.get(attr) !== value) {
         const run = attr === "power" ? this.runs.get(state.id) : undefined;
         const request = attr === "power" ? requestId ?? run?.request : undefined;
         const user = attr === "power" && who?.by === "resident" && (value === "off" || value === "on") ? who : undefined;
@@ -199,6 +259,14 @@ export class HomeTrace extends TraceJournal {
     this.terminal("viewer_left", refs, "done", "viewer_left", n.since, n.since);
     this.terminal("seat_empty", refs, "done", "seat_empty", n.since, n.at, undefined, { by: n.by, emptyMs: n.at - n.since });
     this.event("tv_on_seen", refs, "screen_on", undefined, kind ? { device: kind } : undefined);
+  }
+
+  tvEvidence(e: Pick<Body<"/goal/tv_evidence">, "device_id" | "signal" | "observed_ms">, requestId?: string, frameId?: string) {
+    const evidence: EvidenceRef | undefined = frameId ? {
+      source: "photo", subjectId: e.device_id, observedMs: e.observed_ms, originId: frameId,
+    } : undefined;
+    return this.terminal("tv_evidence", { object_id: e.device_id, ...(requestId ? { request_id: requestId } : {}), evidence },
+      "done", tvEvidenceOutput[e.signal], e.observed_ms, e.observed_ms);
   }
 
   /** TV 시청 종료(관찰 학습 중 TV ①): 「시청 종료 · <시청 구역> → 자리 떠남」, 다음 방이 하나로 정해지면 「사용자 이동 · <TV 방> → <그 방>」. 이름은 저장된 구역·방 이름. */
@@ -243,18 +311,60 @@ export class HomeTrace extends TraceJournal {
     }
   }
 
-  command(cmd: PlannedCommand, step: PlanStep): void {
-    if (!cmd.kind || step.status !== "active") return;
-    const key = JSON.stringify([cmd.id, cmd.step]);
-    if (this.commands.has(key) || this.settled.has(key)) return;
-    const event = cmd.kind === "go" ? "move" : cmd.kind === "pick" ? "pick" : cmd.kind === "place" ? "place" : "work";
+  command(cmd: PlannedCommand, step: PlanStep, kind: AgentStepKind | undefined = cmd.kind): void {
+    if (!kind || step.status !== "active") return;
     const destination = cmd.target?.id ?? step.target?.objectId;
-    const context = this.context({ plan_id: cmd.id });
-    if (event === "pick" && destination) this.rememberContext(cmd.id, { ...context, object_id: destination });
-    const object_id = event === "pick" ? destination : context?.object_id;
-    const id = this.start(event, { plan_id: cmd.id, step_id: cmd.step, ...(object_id ? { object_id } : {}) }, step.started_ms, { destination });
-    if (step.started_ms !== undefined && !this.firstCommands.has(cmd.id)) remember(this.firstCommands, cmd.id, step.started_ms);
-    this.commands.set(key, { id, event });
+    this.startStep(cmd.id, cmd.step, kind, step.started_ms,
+      { destination, ...(kind === "ask" ? { choices: cmd.choices.map(choice => choice.id) } : {}) }, true);
+  }
+
+  internalStep(plan: string, step: AgentStep, atMs: number, device?: string): void {
+    this.startStep(plan, step.id, step.kind, atMs, {
+      destination: step.target ?? undefined, object: step.device?.deviceId, device,
+      deviceCommand: step.device ? traceDeviceCommand(step.device.tool, step.device.deviceId, step.device.args) : undefined,
+      ...(step.kind === "wait" ? { timerSec: Math.round(step.timeoutMs / 1000) } : {}),
+    });
+  }
+
+  stepAnswer(plan: string, step: string, choice: string): void {
+    const question = this.questions.get(plan);
+    if (question?.step === step) {
+      this.questions.delete(plan);
+      this.finish(question.id, "done", "question_answered", undefined, undefined, undefined, { step: "ask", choices: [choice] });
+      return;
+    }
+    const current = this.commands.get(JSON.stringify([plan, step]));
+    if (current?.kind === "ask") current.answer = choice;
+  }
+
+  question(command: PlannedCommand, atMs: number): void {
+    const previous = this.questions.get(command.id);
+    if (previous?.step === command.step) return;
+    if (previous) this.finish(previous.id, "cancelled", "stopped", atMs);
+    const phoneReason = command.step.endsWith(":again") ? "retry" : command.step.endsWith(":leftover") ? "leftover" : undefined;
+    const id = this.start("work", { plan_id: command.id, step_id: command.step }, atMs,
+      { step: "ask", phoneReason, choices: command.choices.map(choice => choice.id) });
+    if (id) remember(this.questions, command.id, { id, step: command.step });
+  }
+
+  notice(command: PlannedCommand, atMs: number): void {
+    const key = JSON.stringify([command.id, command.step]);
+    if (this.settled.has(key)) return;
+    this.settle(key);
+    const phoneReason = command.id.startsWith("wait:") ? "timer" : command.id.startsWith("done:") ? "completion" : undefined;
+    this.terminal("work", { request_id: command.id, step_id: command.step }, "done", "notice_sent", atMs, atMs, undefined, { step: "say", phoneReason });
+  }
+
+  private startStep(plan: string, step: string, kind: AgentStepKind, atMs: number | undefined,
+    target: TraceTarget & { object?: string }, command = false): void {
+    const key = JSON.stringify([plan, step]);
+    if (this.commands.has(key) || this.settled.has(key)) return;
+    const context = this.context({ plan_id: plan });
+    if (kind === "pick" && target.destination) this.rememberContext(plan, { ...context, object_id: target.destination });
+    const object_id = target.object ?? (kind === "pick" ? target.destination : context?.object_id);
+    const id = this.start(stepEvents[kind], { plan_id: plan, step_id: step, ...(object_id ? { object_id } : {}) }, atMs, { ...target, step: kind });
+    if (command && atMs !== undefined && !this.firstCommands.has(plan)) remember(this.firstCommands, plan, atMs);
+    this.commands.set(key, { id, kind });
     if (this.commands.size > 240) this.commands.delete(this.commands.keys().next().value!);
   }
 
@@ -265,13 +375,21 @@ export class HomeTrace extends TraceJournal {
       const current = this.commands.get(key);
       if (!current) continue;
       this.commands.delete(key);
-      this.settled.add(key);
-      if (this.settled.size > 240) this.settled.delete(this.settled.values().next().value!);
+      this.settle(key);
       const state = step.status === "skipped" ? "cancelled" : step.status;
-      const output = state === "failed" ? "failed" : state === "cancelled" ? "stopped"
-        : current.event === "place" ? "place_done" : current.event === "move" ? "move_done" : "step_done";
-      this.finish(current.id, state, output, step.ended_ms);
+      const output = state === "failed" ? "failed" : state === "cancelled" ? "stopped" : stepResults[current.kind];
+      this.finish(current.id, state, output, step.ended_ms, undefined, undefined,
+        current.answer ? { step: "ask", choices: [current.answer] } : undefined);
     }
+    const question = this.questions.get(plan.id);
+    if (!question || plan.status === "planned" || plan.status === "running") return;
+    this.questions.delete(plan.id);
+    this.finish(question.id, plan.status === "failed" ? "failed" : "cancelled", plan.status === "failed" ? "failed" : "stopped");
+  }
+
+  private settle(key: string): void {
+    this.settled.add(key);
+    if (this.settled.size > 240) this.settled.delete(this.settled.values().next().value!);
   }
 
   private context(refs: TraceRefs): TraceRefs | undefined {
@@ -285,29 +403,46 @@ export class HomeTrace extends TraceJournal {
   }
 
   protected override describe(event: TraceEvent, refs: TraceRefs, target?: TraceTarget, said?: string): { input?: string; output?: string } {
-    // 사용자 FSM: Trigger 인식(근거 → Trigger 이름), 사용자 FSM 판단(바로 앞 Trigger 이름, 없으면 그때 상태 → 다음 상태·타이머·행동)
     if (event === "trigger" && target?.trigger) {
       const evidence = evidenceText(target.triggerEvidence);
       const t = target.trigger;
       const input = evidence ? evidenceLine(evidence) : (APPLIANCE_TRIGGERS as readonly string[]).includes(t) ? USER_FSM_TRACE_TEXT.appliance
-        : t === "Timeout" ? USER_FSM_TRACE_TEXT.timer : undefined;
+        : Object.hasOwn(SPEECH_TRIGGERS, t) ? "음성" : undefined;
       return { ...(input ? { input } : {}), output: triggerText(t) };
     }
     if (event === "fsm_move" && target?.fsm) {
-      // 사용자 FSM 판단 줄 OUTPUT은 새 상태만(확정 시안 「음수 중」): 행동은 계획 준비·TOOL 줄과 현재 판단 카드가 보인다.
-      // 행동만 낸 판단은 상태가 그대로라 그 상태다. 타이머 시작·멈춤은 그 글이다
-      const output = target.fsm === "timer_start" ? (target.timerSec !== undefined ? USER_FSM_TRACE_TEXT.timerStart(target.timerSec) : USER_FSM_TRACE_TEXT.timer)
-        : target.fsm === "timer_stop" ? USER_FSM_TRACE_TEXT.timerStop
-        : target.fsm === "action" ? (target.personFrom ? userStateText(target.personFrom) : undefined)
-        : target.personState ? userStateText(target.personState) : undefined;
-      const input = target.trigger ? triggerText(target.trigger) : target.personFrom ? userStateText(target.personFrom) : undefined;
-      return { ...(input ? { input } : {}), ...(output ? { output } : {}) };
+      const input = target.verifiedSofaViewing ? USER_FSM_TRACE_TEXT.viewing
+        : target.trigger ? triggerText(target.trigger) : target.personFrom ? userStateText(target.personFrom)
+        : refs.timer_activity === "watching_tv" ? "TV \uc2dc\uccad \uad6c\uc5ed"
+        : refs.timer_activity ? userStateText(`${refs.timer_activity} ongoing`) : USER_FSM_TRACE_TEXT.timer;
+      switch (target.fsm) {
+        case "move": return { input, output: target.personState && userStateText(target.personState) };
+        case "check": return { input, output: target.trigger && triggerText(target.trigger) };
+        case "action": return { input, output: target.action };
+        case "timer_start": return { input, output: target.timerSec === undefined ? "타이머 시작" : USER_FSM_TRACE_TEXT.timerStart(target.timerSec) };
+        case "timer_stop": return { input, output: USER_FSM_TRACE_TEXT.timerStop };
+        case "timer_pause": return { input: "자리 안 보임", output: timerRemaining("타이머 일시 정지", target.timerSec) };
+        case "timer_resume": return { input: "자리 관찰 재개", output: timerRemaining("타이머 재개", target.timerSec) };
+        case "timer_defer": return { input: "시청 확인 대기", output: "타이머 만료 보류" };
+        case "timer_end": return { input, output: triggerText(TIMEOUT) };
+      }
     }
     // 가전 상태 변화: 바뀐 상태 글, 사람이 리모컨으로 바꾼 것은 고정 출력(사용자가 끔·켬)
     if (event === "device" && target?.device) {
       return { input: kindEntry(target.device)?.label, ...(target.deviceState ? { output: deviceText(target.device, target.deviceState).label } : {}) };
     }
-    if (event === "device_tool" || event === "tv_off_run" || event === "remote_sent" || event === "remote_pressed") return { input: kindEntry(target?.device)?.label };
+    if (event === "device_tool" || event === "tv_off_run" || event === "remote_sent" || event === "remote_pressed" || target?.step === "device") {
+      const device = kindEntry(target?.device)?.label;
+      const command = target?.deviceCommand ? deviceCommandText(target.deviceCommand) : undefined;
+      return { input: [device, command].filter(Boolean).join(" · ") || undefined };
+    }
+    if (target?.step === "ask") {
+      const choices = target.choices?.map(choice => choiceLabels.get(choice)).filter(Boolean).join(" / ");
+      const reason = target.phoneReason ? phoneReasonText[target.phoneReason] : undefined;
+      return said ? { output: choices || said } : { input: [reason, choices].filter(Boolean).join(" · ") || "사용자 선택" };
+    }
+    if (target?.step === "say") return { input: target.phoneReason ? phoneReasonText[target.phoneReason] : "사용자 알림" };
+    if (target?.step === "wait") return { input: target.timerSec === undefined ? "완료 조건" : `완료 조건 · 최대 ${target.timerSec}초` };
     // 시청 종료 · 사용자 이동: 저장된 구역·방 이름
     if (event === "watch_end") return target?.place ? { input: target.place } : {};
     if (event === "person_moved") return { ...(target?.place ? { input: target.place } : {}), ...(target?.placeTo ? { output: target.placeTo } : {}) };

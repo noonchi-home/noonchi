@@ -6,16 +6,12 @@
 import type { PlannedCommandMessage } from "../contract/phone.js";
 import type { PlanView } from "../contract/plan.js";
 import type { WorldView } from "../contract/world.js";
-import { SAY_TEXT, STEP_COMMAND, STEP_LABEL } from "./labels.js";
+import { cupStepKey, SAY_TEXT, STEP_COMMAND, STEP_LABEL } from "./labels.js";
 import { planTargetId } from "./tasks.js";
 
 export const SAY_DONE_MS = 20_000;
 export const SAY_LOOK_MS = 6000;
 const OPEN = new Set<PlanView["status"]>(["planned", "running"]);
-
-/** 컵 치우기 단계(단계 이름이나 명령 글이 같다)면 그 열쇠(정한 폰 명령 STEP_COMMAND으로 말한다). */
-const cupKey = (label: string | undefined, text: string) =>
-  (Object.keys(STEP_COMMAND) as (keyof typeof STEP_COMMAND)[]).find((k) => STEP_LABEL[k] === label || STEP_COMMAND[k] === text) ?? null;
 
 /** look: 마지막으로 가까이 보기를 시작한 자리 이름과 그 시각.
  *  service: 마지막 외부 연락 결과 글과 그 시각(20초 동안 말한다). */
@@ -42,7 +38,7 @@ function restLine({ plan, command, world, nowMs, service = null, help = null }: 
     const sent = command?.type === "command" && command.id === plan.id ? command : null;
     if (sent && sent.choices.length > 1) return SAY_TEXT.asked;
     const step = sent ? plan.steps.find((s) => s.id === sent.step) : undefined;
-    const key = sent ? cupKey(step?.label, sent.text) : null;
+    const key = sent && cupStepKey(step?.label, sent.text);
     if (key) return SAY_TEXT.will(STEP_COMMAND[key], step?.label ?? STEP_LABEL[key]);
     // 컵 안 보기(위에서 비추기, src/act/robot/steps.ts topStep)
     if (step && sent!.view === "above") return SAY_TEXT.lookIn(sent!.target?.label ?? step.label);

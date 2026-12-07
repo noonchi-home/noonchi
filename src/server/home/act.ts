@@ -294,8 +294,10 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
   const walk=walkingCache(core);
   const walking=walk.map;
   const stationFloor = floorLookup(core.plan.rooms);
-  const events = {
+  const events: ConstructorParameters<typeof ExecutionTracker>[0]["events"] = {
     emit,
+    internalStep: (plan, step, atMs) => core.trace?.internalStep(plan, step, atMs, step.device ? core.specOf.get(step.device.deviceId)?.kind : undefined),
+    stepAnswer: (plan, step, choice) => core.trace?.stepAnswer(plan, step, choice),
     log: ctx.log,
     thought: (text: string, decisionId: string) => feed.note(text, decisionId),
     help: (record: import("../../contract/history.js").HelpRecord) => {
@@ -382,7 +384,6 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         return core.looker?.chooseStation(places,job.direction,visited,signal) ?? Promise.resolve(null);
       },
       tvAllowed:job=>{
-        // 사용자 FSM이 낸 「turn off tv」는 FSM이 게이트다: 그 요청이면 허락한다(src/server/home/userfsm.ts)
         if (job.kind === "tv_off" && job.source === "manual_fsm") return userFsmTvAllowed(core, job);
         const fact=viewerAt(core.goalFacts,job.target_id,now());
         const latest=view().household_photo;
@@ -391,7 +392,10 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
         return !!(fresh &&
           core.tvWatch?.permits(job,fact,signals.powerStamp(job.target_id),now()));
       },
-      result:r=>core.out.act?.push("/act/directive_result",r),
+      result:r=>{
+        core.userFsmTv?.complete(r.id);
+        core.out.act?.push("/act/directive_result",r);
+      },
     },
     plans,
     clock: ctx.brain?.clock,
@@ -448,13 +452,15 @@ export function startAct(core: HomeCore): (event: BrainLog) => void {
     },
     phone: {
       // 실제 폰 명령(src/contract/phone.ts). 폰 서버가 지금 명령을 기억해 새로 붙은 폰에도 보낸다. 명령 대상 자리는 배치(면이면 윗면 가운데)에서
-      toPhone: (m) => {
+      toPhone: (m, kind) => {
         if (core.out.act) {
           const queued = emitRobotCommand(core.out.act, m);
           const plan = core.plans.current();
-          if (queued && m.type === "command" && plan?.id === m.id) {
-            const step = plan.steps.find(candidate => candidate.id === m.step);
-            if (step) core.trace?.command(m, step);
+          if (queued && m.type === "command") {
+            const step = plan?.id === m.id ? plan.steps.find(candidate => candidate.id === m.step) : undefined;
+            if (step) core.trace?.command(m, step, kind);
+            else if (kind === "ask") core.trace?.question(m, now());
+            else if (kind === "say") core.trace?.notice(m, now());
           }
         }
       },

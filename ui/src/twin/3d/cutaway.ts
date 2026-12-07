@@ -88,6 +88,20 @@ export function raisedWalls(planWalls: PlanWall[], heading: [number, number]): s
 type Mats = THREE.Material | THREE.Material[];
 const flat = (m: Mats) => [m].flat();
 
+/** 실내에서는 원래의 벽과 창을 쓰고 지도용 대체 난간과 관찰자 자신의 모델만 숨긴다. */
+export function applyInteriorView(root: THREE.Object3D, data: SceneData, view: Manifest["view"]) {
+  const walls = collectWalls(root, data.plan.walls);
+  for (const wall of walls) if (wall.upper) wall.upper.visible = true;
+  const hidden = [...Object.values(view.rails ?? {}), "robot", "cloid", "클로이드"];
+  for (const e of data.objects) if (e.type === "robot" || e.type === "cloid") hidden.push(e.id);
+  for (const name of hidden) {
+    const node = root.getObjectByName(name) ?? root.getObjectByName(`drawn_${name}`);
+    if (node) node.visible = false;
+  }
+  return { raised: walls.filter(w => w.upper).map(w => w.id).sort(), actions: {},
+    uppers: [] as THREE.Object3D[], rails: [] as THREE.Object3D[] };
+}
+
 export function applyDefaultView(o: {
   root: THREE.Object3D;
   scene: THREE.Object3D;

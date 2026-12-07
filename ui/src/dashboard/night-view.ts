@@ -5,6 +5,7 @@
 // 화면 글은 사용자가 고른 시안을 따른다: Timeout·Start_Timer·Stop_Timer는 슬라이드 이름 그대로.
 import { triggerText, USER_FSM_ACTION_NOTATION, userStateText } from "../../../src/brain/userfsm/labels";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
+import { TV_VACANCY_EMPTY, TV_VACANCY_INTERRUPTED } from "../../../src/shared/userfsm";
 
 /** 저장된 FSM 판본(userfsm_versions 한 줄, src/brain/userfsm/fsm.ts UserFsm과 같은 꼴). */
 export interface UserFsm { states: { id: string; timerSec?: number; next: { on: string[]; when?: string[]; action?: string; to: string }[] }[] }
@@ -17,10 +18,10 @@ export interface TakeRecord {
 }
 export interface SessionRecord { versions: FsmVersion[]; takes: TakeRecord[] }
 
-export type EdgeKind = "straight" | "top" | "back" | "loopTop" | "loopLeft" | "rise";
+export type EdgeKind = "straight" | "top" | "back" | "loopTop" | "loopLeft" | "loopRight" | "loopLowerLeft" | "loopBottom" | "rise";
 export type Mark = "new" | "gone";
 export interface ViewEdge { from: string; to: string; kind: EdgeKind; label: string[]; mark?: Mark }
-export interface ViewFsm { version: number; states: string[]; edges: ViewEdge[]; timer?: { state: string; text: string } }
+export interface ViewFsm { version: number; states: string[]; edges: ViewEdge[]; timers?: Record<string, string> }
 export interface ViewGroup { take: string; rows: [string, string][] }
 export interface NightView { title: string; sub: string; before: ViewFsm & { head: string }; after: ViewFsm & { head: string }; day: string; events: ViewGroup[] }
 
@@ -43,6 +44,10 @@ const TV_ON = "watching_tv ongoing", TV_DONE = "watching_tv done", DRINK = "drin
 interface Shown { from: string; to: string; on: string[]; action?: string; kind: EdgeKind; lines?: 2; notation?: true }
 const SHOWN: readonly Shown[] = [
   { from: TV_ON, to: TV_DONE, on: ["left seat(sofa)"], action: "turn off tv", kind: "straight" },
+  { from: TV_ON, to: TV_DONE, on: ["left seat(sofa)"], kind: "straight" },
+  { from: TV_DONE, to: TV_DONE, on: [TV_VACANCY_EMPTY], action: "Start_Timer", kind: "loopRight", lines: 2 },
+  { from: TV_DONE, to: TV_DONE, on: [TV_VACANCY_INTERRUPTED], action: "Stop_Timer", kind: "loopLowerLeft", lines: 2 },
+  { from: TV_DONE, to: TV_DONE, on: ["Timeout"], action: "turn off tv", kind: "loopBottom" },
   { from: DRINK, to: DRINK, on: ["left seat(chair)"], action: "Start_Timer", kind: "loopTop" },
   { from: DRINK, to: DRINK, on: ["sat down(chair)", "person appeared"], action: "Stop_Timer", kind: "loopLeft", lines: 2 },
   { from: DRINK, to: DRUNK, on: ["left seat(chair)"], action: "clear cup", kind: "top" },
@@ -73,12 +78,12 @@ function viewOf(v: FsmVersion | null, other: FsmVersion | null, mark: Mark): Vie
     const changed = !other || !has(other.fsm, s);
     return { from: userStateText(s.from), to: userStateText(s.to), kind: s.kind, label: labelOf(s), ...(changed ? { mark } : {}) };
   });
-  const timed = fsm.states.find((st) => st.timerSec !== undefined);
+  const timers = fsm.states.flatMap(st => st.timerSec === undefined ? [] : [[userStateText(st.id), NIGHT_WORDS.timer(st.timerSec)]]);
   return {
     version: v?.version ?? 0,
     states: fsm.states.map((st) => userStateText(st.id)),
     edges,
-    ...(timed ? { timer: { state: userStateText(timed.id), text: NIGHT_WORDS.timer(timed.timerSec!) } } : {}),
+    ...(timers.length ? { timers: Object.fromEntries(timers) } : {}),
   };
 }
 

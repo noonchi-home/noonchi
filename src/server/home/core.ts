@@ -132,8 +132,7 @@ export class HomeCore {
   userFsmVersions: import("../../brain/index.js").UserFsmVersions | null = null;
   /** 사용자 FSM 행동 → 실행(src/brain/userfsm/exec.ts). */
   userFsmAct: import("../../brain/index.js").UserFsmAct | null = null;
-  /** 사용자 FSM이 마지막으로 낸 TV 끄기 요청(실행이 허락할 때 본다). */
-  userFsmTv: { id: string; target: string; until: number } | null = null;
+  userFsmTv: import("./userfsm-tv.js").UserFsmTv | null = null;
   brainPlans: BrainPlans | null = null;
   brainStatus: Body<"/act/status"> | null = null;
   makePlan!: MakePlan;
@@ -154,6 +153,8 @@ export class HomeCore {
   speak: () => void = () => {};
   command: PlannedCommand | null = null;
   lastDecision: BrainLog | null = null;
+  userFsmTimerEnd: number | null = null;
+  userFsmTimerEnds: Record<string, number> | undefined;
   lastSeen: SeenEvent | null = null;
   /** 마지막 폰 눈과 받은 시각, 그때 AR → 평면 변환이 있었는지(폰 보정 기록, src/phone/sync/track.ts). */
   lastEye: TrackEye | null = null;

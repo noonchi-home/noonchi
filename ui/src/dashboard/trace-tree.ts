@@ -1,21 +1,22 @@
 import type { TraceRow, TraceState } from "../../../src/contract/trace.ts";
+import { traceEvent, traceName } from "./trace-names";
 
 // These event labels are the fixed public vocabulary of the trace journal.
-const isGoal = (row: TraceRow) => row.kind === "AGENT" && row.name === "목표 준비";
-const isChoice = (row: TraceRow) => row.kind === "AGENT" && row.name === "행동 선택";
-const isWait = (row: TraceRow) => row.kind === "AGENT" && row.name === "대기 판단";
+const isGoal = (row: TraceRow) => traceEvent(row) === "goal";
+const isChoice = (row: TraceRow) => traceName(row) === "Select";
+const isWait = (row: TraceRow) => traceEvent(row) === "wait";
 const isJudge = (row: TraceRow) => row.kind === "LLM" && row.name === "FSM 판단";
 /** 행동 없이 끝난 판단 활동(판단 줄·대기 줄만). */
 const waitOnly = (rows: readonly TraceRow[]) => rows.some(isWait) && rows.every(row => isWait(row) || row.kind === "LLM" && row.state !== "pending");
 /** 아직 답을 기다리는 판단 활동(판단 줄 하나만): 앞 대기 묶음에 붙여 매초 새 활동이 생기지 않게 한다. */
 const judging = (rows: readonly TraceRow[]) => rows.every(row => isJudge(row) && row.state === "pending");
 const isResult = (row: TraceRow) =>
-  row.kind === "EXECUTION" && row.name === "활동 종료" && row.state !== "pending" && !row.refs.step_id;
+  traceEvent(row) === "activity_result" && row.state !== "pending" && !row.refs.step_id;
 
 // refs가 빈 관찰 줄(장면 해석·사용자 상태 변화)은 기록이 한 지켜보기 활동에 모은다.
-const WATCH_NAMES = new Set(["VLM 장면 해석", "사용자 상태 변화"]);
 const WATCH_TITLE = "지켜보기";
-const isWatch = (row: TraceRow) => WATCH_NAMES.has(row.name) && Object.values(row.refs).every(value => value == null);
+const isWatch = (row: TraceRow) => (traceEvent(row) === "vlm" || traceEvent(row) === "person_changed") &&
+  Object.values(row.refs).every(value => value == null);
 
 const actionIn = (input: string) => input.split(" · ", 1)[0];
 const sequence = (row: TraceRow) => /:(\d+)$/.exec(row.id)?.[1];
@@ -28,6 +29,7 @@ function oldestFirst(a: TraceRow, b: TraceRow): number {
 }
 
 export interface TraceCompletion {
+  name: ReturnType<typeof traceName>;
   title: string;
   output: string;
   state: TraceState;
@@ -79,7 +81,7 @@ function activityTitle(rows: readonly TraceRow[], result?: TraceRow): string {
   if (result && result.input !== "도움 시도") return actionIn(result.input);
   if (goal && goal.input !== "확인된 습관 · 대상") return actionIn(goal.input);
   // 행동 선택 줄 출력은 「일 · 배운 전이」일 수 있다: 제목은 일 이름만
-  return (choice && actionIn(choice.output)) ?? rows.find(row => row.kind !== "LLM")?.name ?? rows[0]!.name;
+  return (choice && actionIn(choice.output)) ?? traceName(rows.find(row => row.kind !== "LLM") ?? rows[0]!);
 }
 
 function completionOf(row: TraceRow, title: string, byId: ReadonlyMap<string, TraceRow>): TraceCompletion {
@@ -90,7 +92,7 @@ function completionOf(row: TraceRow, title: string, byId: ReadonlyMap<string, Tr
     ? chain.find(cause => cause.state === "done" && (cause.kind === "EXECUTION" || cause.kind === "TOOL"))?.output
     : guardReason || chain.find(cause => cause.state === "failed" || cause.state === "cancelled")?.output;
   const ms = row.started_ms !== null && row.ended_ms !== null ? Math.max(0, row.ended_ms - row.started_ms) : undefined;
-  return { title, output: row.output, state: row.state, reason: reason === row.output ? undefined : reason, ms };
+  return { name: traceName(row), title, output: row.output, state: row.state, reason: reason === row.output ? undefined : reason, ms };
 }
 
 function entriesOf(rows: TraceRow[], result: TraceRow | undefined, byId: ReadonlyMap<string, TraceRow>): BranchRow[] {

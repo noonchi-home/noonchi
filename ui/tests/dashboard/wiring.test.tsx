@@ -58,7 +58,7 @@ const device = (id: string, label: string, kind: DeviceView["kind"], twin: Recor
 const DEVICES = [device("lamp", "플로어 스탠드", "light", { power: "on" }), device("lock", "현관 도어록", "lock", { locked: true })];
 
 /** 구운 3D가 없는 집(id "h"): 트윈 칸 지도 자리는 iframe 트윈(시험에서는 첫 그림을 그리지 않는다)과 확인 목록 말풍선이다. eye는 폰 서버가 켜졌는가, twin은 트윈이 있는 집인가. */
-function stubServer(eye: boolean, twin = true) {
+function stubServer(eye: boolean, twin = true, replays?: {id: string; home: string; title: string; film: string}[]) {
   const health: HealthView = {
     ok: true, devices: 2, hub: "memory", transport: null, provider: "openai", model: "m", twin, eye,
     home: { id: "h", name: "우리 집" }, phone_urls: [PHONE_URL], brain: true, mode: "test",
@@ -67,6 +67,7 @@ function stubServer(eye: boolean, twin = true) {
   };
   vi.stubGlobal("fetch", vi.fn(async (path: string) => (
     path === "/api/health" ? Response.json(health) : path === "/api/devices" ? Response.json(DEVICES)
+      : path === "/api/replays" && replays ? Response.json({replays})
       : path === "/api/setup" ? Response.json({ ok: true, done: false, mobile_urls: [MOBILE_URL] }) : new Response("{}", { status: 404 }))));
   return health;
 }
@@ -105,6 +106,100 @@ describe("대시보드 자료 연결", () => {
     history.replaceState(null, "", "/");
   });
 
+  it("기본 화면은 설치된 같은 집 기록만 열고 재생 화면에서 실시간으로 돌아온다", async () => {
+    const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
+    stubServer(false, true, [{id:"09-7", home:"h", title:"09-7", film}, {id:"08-6", home:"other", title:"08-6", film}]);
+    const live = render(<Dashboard />);
+    await screen.findByTitle("3D 집 트윈");
+    fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
+    const link = await screen.findByRole("link", {name:"09-7 재생"});
+    expect(screen.getByRole("dialog", {name:"설정"})).toContainElement(link);
+    expect(link).toHaveAttribute("href", `/?replay=09-7&film=${film}`);
+    expect(screen.queryByRole("link", {name:"08-6 재생"})).toBeNull();
+    live.unmount();
+    history.replaceState(null, "", link.getAttribute("href")!);
+    render(<Dashboard />);
+    fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
+    expect(await screen.findByRole("link", {name:"실시간으로 돌아가기"})).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("link", {name:"09-7 재생"})).toBeNull();
+  });
+
+  it("수동 세션이 없는 라이브 대시보드는 소켓으로 받은 전체 장면을 표시하고 연결 해제 때 비운다", async () => {
+    await mount(false);
+    const card = screen.getByRole("region", {name:"Scene graph"});
+    expect(card).toHaveTextContent("no scene");
+    const event = {type:"observe" as const, frame_id:"camera-1", at_ms:100, captured_at_ms:90, yolo:null, vlm:"ok",
+      scene:{observations:[], relations:[{subject:"cup_1", relation:"inside", object:"sink", place:"kitchen"}]}};
+    send([{type:"brain",event}]);
+    expect(card).toHaveTextContent("inside");
+    send([{type:"brain",event:{...event, captured_at_ms:80,scene:{observations:[],relations:[]}}}]);
+    expect(card).toHaveTextContent("inside");
+    act(() => FakeSocket.last!.onclose?.());
+    expect(card).toHaveTextContent("no scene");
+  });
+
+  it("설치된 재생이 없으면 재생 탐색을 숨긴다", async () => {
+    stubServer(false, true, []);
+    render(<Dashboard />);
+    await waitFor(() => expect(called("/api/replays")).toBe(true));
+    expect(screen.queryByRole("navigation", {name:"저장된 재생"})).toBeNull();
+  });
+
+  it("라이브 보정 eye만 POV를 열고 측정이 끊기면 좌표를 숨긴다", async () => {
+    const health = stubServer(true);
+    const ordinary = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (p: string) => {
+      if (p === "/api/health") return Response.json({...health,home:{id:"mokryeon_180b",name:"한양목련"}});
+      if (p === "/twin/bake/manifest.json") return new Response(null,{status:200});
+      return ordinary(p);
+    }));
+    render(<Dashboard/>);
+    fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
+    const toggle = await screen.findByRole("button",{name:"로봇 1인칭"});
+    act(() => FakeSocket.last!.onopen?.());
+    expect(toggle).toBeDisabled();
+    const eye = {position:[3.1,4.2],height_m:1.3,yaw_deg:15,pitch_deg:-2,at:"t",tracking:"ok"} as const;
+    send([{type:"eye",eye:{...eye,position:[3.1,4.2],estimated:true}}]);
+    expect(toggle).toBeDisabled();
+    send([{type:"eye",eye:{...eye,position:[3.1,4.2]}}]);
+    fireEvent.click(toggle);
+    const coords = screen.getByRole("group",{name:"로봇 좌표와 각도"});
+    expect(coords).toHaveTextContent("X 3.10 m · Y 1.30 m · Z 4.20 m");
+    expect(coords).toHaveTextContent("방향 15° · 기울기 -2°");
+    vi.useFakeTimers();
+    try {
+      const at = (ms: number) => new Date(1730000000000 + ms).toISOString();
+      send([{type:"eye",eye:{...eye,position:[3.1,4.2],tracking:"limited"}}]);
+      expect(toggle).toBeDisabled();
+      expect(screen.queryByRole("group",{name:"로봇 좌표와 각도"})).toBeNull();
+      send([{type:"eye",eye:{...eye,at:at(0),position:[3.1,4.2],yaw_deg:350}}]);
+      const angles = screen.getByRole("group",{name:"로봇 좌표와 각도"});
+      expect(angles).toHaveTextContent("방향 350°");
+      act(() => vi.advanceTimersByTime(250));
+      send([{type:"eye",eye:{...eye,at:at(250),position:[3.5,4.2],yaw_deg:110}}]);
+      expect(angles).toHaveTextContent("X 3.50 m");
+      expect(angles).toHaveTextContent("방향 350°");
+      act(() => vi.advanceTimersByTime(250));
+      const yaw = Number(/방향 (\d+)°/.exec(angles.textContent!)![1]);
+      expect(yaw).toBeGreaterThanOrEqual(18);
+      expect(yaw).toBeLessThanOrEqual(20);
+      send([{type:"eye",eye:{...eye,at:at(125),position:[9,9],yaw_deg:90}}]);
+      expect(angles).toHaveTextContent("X 3.50 m");
+      act(() => vi.advanceTimersByTime(751));
+      expect(toggle).toBeDisabled();
+      expect(screen.queryByRole("group",{name:"로봇 좌표와 각도"})).toBeNull();
+      send([{type:"eye",eye:{...eye,at:at(1500),position:[1,2],yaw_deg:190}}]);
+      expect(screen.getByRole("group",{name:"로봇 좌표와 각도"})).toHaveTextContent("방향 190°");
+      send([{type:"eye",eye:{...eye,at:at(1510),position:[1,2],tracking:"limited"}}]);
+      send([{type:"eye",eye:{...eye,at:at(1500),position:[1,2],yaw_deg:190}}]);
+      expect(toggle).toBeDisabled();
+      send([{type:"eye",eye:{...eye,at:at(1520),position:[1,2],yaw_deg:70}}]);
+      expect(screen.getByRole("group",{name:"로봇 좌표와 각도"})).toHaveTextContent("방향 70°");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("미설정 허브는 health보다 먼저 폰 홈 QR을 보여 준다", async () => {
     vi.stubGlobal("fetch", vi.fn(async (path: string) => (
       path === "/api/setup" ? Response.json({ ok: true, done: false, mobile_urls: [MOBILE_URL] }) : new Response("{}", { status: 503 })
@@ -117,8 +212,12 @@ describe("대시보드 자료 연결", () => {
 
   it("기본 대시보드는 실제 계획과 Trace를 세 칸에 받아 집을 다시 열면 이전 줄을 지운다", async () => {
     await mount(false);
-    send(moment(2));
-    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "System Monitor", "Agent Trace"]);
+    const tracePlan = testPlanAt(2);
+    const hello = { type: "hello", devices: 0, provider: null, hub: "memory", home: "h", trace_epoch: "dashboard-socket" } as const;
+    const trace = { type: "trace", epoch: "dashboard-socket", rows: [{ id: "dashboard-socket:one", activity_id: "cup", rev: 1, kind: "EXECUTION", name: "집기 안내", input: "컵", output: "시연자 수행 대기", started_ms: 250, ended_ms: null, state: "pending", refs: { plan_id: tracePlan.id, step_id: tracePlan.steps[1]!.id } }] } as const;
+    send([hello, { type: "plan", plan: tracePlan }, trace as unknown as ServerMessage]);
+    expect(screen.getByRole("group", {name:"Digital Twin"})).toContainElement(screen.getByRole("group", {name:"Vision"}));
+    expect(screen.getByRole("complementary")).toContainElement(screen.getByRole("group", {name:"Agent Trace"}));
     const active = [...moment(2)].reverse().find(m => m.type === "plan");
     expect(active?.type).toBe("plan");
     if (active?.type !== "plan" || !active.plan) throw new Error("컵 집기 계획이 있어야 한다");
@@ -142,7 +241,7 @@ describe("대시보드 자료 연결", () => {
     history.replaceState(null, "", "/?view=overview");
     await mount(false);
     send(moment(2));
-    expect([...document.querySelectorAll("fieldset > legend")].map((e) => e.textContent)).toEqual(["Vision", "Digital Twin", "System Monitor", "Agent Trace"]);
+    expect(screen.getByRole("group", {name:"Digital Twin"})).toContainElement(screen.getByRole("group", {name:"Vision"}));
     expect(screen.queryByRole("link", { name: "집 전체" })).toBeNull();
     expect(screen.queryByRole("region", { name: "마스코트" })).toBeNull();
     expect(document.querySelector("[data-talk], [data-timeline-card], [data-mode-text]")).toBeNull();

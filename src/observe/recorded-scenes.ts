@@ -1,4 +1,4 @@
-import type { RegisteredPanel, SceneGraph, ViewingPositionReading } from "../contract/observe.js";
+import type { RegisteredPanel, SceneGraph, SceneObservation, ViewingPositionReading } from "../contract/observe.js";
 import type { PhoneRecordingSource } from "../contract/phone.js";
 import type { DetectResult } from "./detector.js";
 
@@ -14,6 +14,7 @@ export interface RecordedSceneFrame {
   /** Exact photos in this model request, in presentation order. Older recordings may omit this receipt. */
   sceneInputs?: { offsetMs: number; jpegSha: string }[];
   registeredPanel?: RegisteredPanel;
+  reviewedTvAttention?: SceneObservation["reviewed_tv_attention"];
   viewingPosition?: {device:string;anchorOffsetMs:number;reading:ViewingPositionReading};
 }
 

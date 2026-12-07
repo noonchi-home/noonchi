@@ -8,8 +8,9 @@
 // 시연자가 든 컵은 (camera_holder, 들고 있다, 컵)이라 picked up cup이 아니다(src/brain/keyword/triggers.ts).
 // 타이머를 켜면 폰 명령 줄에 대기 알림 한 줄을 낸다(같은 문서 8절).
 import { createHash } from "node:crypto";
+import type { FsmSelectionCause, SofaViewingObservation, TvViewingEvidence } from "../../contract/userfsm.js";
 import type { DecisionRecord } from "../../contract/events.js";
-import type { WorldObject, WorldView } from "../../contract/world.js";
+import type { SofaViewing, WorldObject, WorldView } from "../../contract/world.js";
 import { decisionWorld } from "../../world/index.js";
 import { ACTION_TASKS } from "../keyword/lists.js";
 import type { UserFsm } from "./fsm.js";
@@ -25,7 +26,7 @@ export const WAIT_TEXT = "사용자가 다시 돌아올 수 있으니 잠시 대
 
 /** 판단 한 번(/userfsm/happened 몸에서 쓰는 칸, node.ts). evidence: 고른 Trigger의 근거(온톨로지 변화, 영어 키),
  *  said: LLM이 말한 지금 상태, said_states: 활동마다 말한 상태들(둘 이상일 때), state: 판단 뒤 사용자 FSM 상태(마지막으로 들어간 상태). */
-export interface FsmJudgment { observed_ms: number; trigger: string; evidence?: Readonly<Record<string, string>>; said?: string; said_states?: readonly string[]; happened: readonly Happened[]; state: string }
+export interface FsmJudgment { observed_ms: number; trigger: string; sofa_viewing?: SofaViewingObservation; evidence?: Readonly<Record<string, string>>; said?: string; said_states?: readonly string[]; happened: readonly Happened[]; state: string }
 /** 실행 중 취소: sat_down 앉음(의자), picked_up (사람, 들고 있다, 그 컵) 시작. */
 export type FsmCancel = { kind: "sat_down" } | { kind: "picked_up" };
 /** 실행 중 취소 Trigger(이름은 src/brain/keyword/triggers.ts TRIGGER_DEFS). picked up cup은 근거의 대상이 치우던 그 컵일 때만이다. */
@@ -38,13 +39,13 @@ export interface UserFsmActPorts {
   fsm(): UserFsm;
   version(): number;
   /** 판단 기록을 실행 쪽(계획 전 검사 → 계획 모드 → 실행 추적)으로 낸다. */
-  submit(d: DecisionRecord): void;
+  submit(d: DecisionRecord, signal: FsmSelectionCause): void;
   /** 컵 치우기 계획을 미리 만든다(surface: 그 컵이 놓였던 식탁). */
   prepare(d: DecisionRecord, surface: string): void;
   /** 사용자 FSM이 낸 실행의 남은 단계를 멈춘다. */
   cancel(c: FsmCancel): void;
   /** 「turn off tv」: 기존 TV 끄기 길(/brain/tv_intent)로 보낸다. id: 이 행동의 판단 번호. */
-  tvOff(id: string): void;
+  tvOff(id: string, signal: FsmSelectionCause, observedMs: number): void;
   /** 폰 명령 줄에 알림 한 줄(답 단추 없음). id: 그 사건의 번호. */
   notice(id: string, text: string): void;
 }
@@ -62,6 +63,17 @@ const cupOfSurface = (world: WorldView, known: ReadonlyMap<string, PlacedSurface
 /** 컵이 마지막으로 놓였던 면(id · 이름). */
 export interface PlacedSurface { surface: string; label: string | null }
 
+function contradictsViewing(observation: SofaViewing, evidence: TvViewingEvidence): boolean {
+  return observation.kind === "not_watching" || (observation.kind === "screen_off" && observation.device_id === evidence.device_id)
+    || (observation.kind === "watching" && (observation.person_id !== evidence.person_id || observation.device_id !== evidence.device_id));
+}
+
+function viewingWithdrawn(j: FsmJudgment, evidence: TvViewingEvidence): boolean {
+  const photo = j.sofa_viewing;
+  return (!!photo && photo.t > evidence.watching_ms && contradictsViewing(photo.observation, evidence))
+    || j.happened.some(h => h.t >= evidence.watching_ms && (h.trigger === "left seat(sofa)" || (h.trigger === "tv off" && h.device_id === evidence.device_id)));
+}
+
 export class UserFsmAct {
   /** 마지막으로 본 상태. */
   private at: string | null = null;
@@ -70,7 +82,7 @@ export class UserFsmAct {
   /** 들어갈 때 컵이 놓였던 면을 몰라 아직 못 만든 미리 계획(그 회차). 컵이 면에 놓인 것을 본 판단 때 만든다. */
   private unprepared: { state: string; episode: string; t: number } | null = null;
   /** 컵 치우기 행동 때 컵이 아직 면 위가 아니어서 못 낸 판단(컵이 면에 놓인 첫 집 상태 변화 때 낸다). */
-  private waiting: { episode: string; t: number; text: string; seq: number } | null = null;
+  private waiting: { episode: string; signal: FsmSelectionCause; text: string; seq: number } | null = null;
   /** 낸 실행이 있으면 그 회차와 치우는 컵(취소 Trigger를 받는다). */
   private dispatched: { episode: string; cup: string } | null = null;
   /** 미리 계획의 컵(기다리던 컵 치우기를 그 컵을 들면 내지 않는다). */
@@ -86,7 +98,7 @@ export class UserFsmAct {
     this.remember();
     this.prepareLate();
     // 기다리던 컵 치우기는 내기 전에 사람이 다시 앉거나 그 컵을 들면 내지 않는다(실행 중 취소와 같은 Trigger)
-    if (this.cancelOf(j, this.planned)) this.waiting = null;
+    if (this.cancelOf(j, this.planned) || (this.waiting?.signal.viewing && viewingWithdrawn(j, this.waiting.signal.viewing))) this.waiting = null;
     this.sendLate();
     const cancel = this.dispatched ? this.cancelOf(j, this.dispatched.cup) : null;
     if (cancel) {
@@ -94,13 +106,13 @@ export class UserFsmAct {
       this.dispatched = null;
     }
     j.happened.forEach((h, i) => {
-      const key = JSON.stringify([h.t, h.kind, h.trigger, h.action ?? null, h.from ?? null, h.to ?? null]);
+      const key = JSON.stringify([h.t, h.kind, h.trigger, h.action ?? null, h.from ?? null, h.to ?? null, h.device_id ?? null]);
       if (this.done.has(key)) return;
       this.done.add(key);
       // 그 사건 때 상태: 뒤 사건(행동 밖)의 첫 from(그때까지 상태가 바뀌지 않았다), 없으면 판단 뒤 상태
       const state = j.happened.slice(i + 1).find((x) => x.from !== undefined && x.kind !== "action")?.from ?? j.state;
       if (h.kind === "action" && h.action) this.act(h, state, j);
-      else if (h.kind === "timer_start") this.p.notice(this.idOf(["wait", h.t, h.trigger]), WAIT_TEXT);
+      else if (h.kind === "timer_start" && h.activity !== "watching_tv") this.p.notice(this.idOf(["wait", h.t, h.trigger]), WAIT_TEXT);
       else if ((h.kind === "move" || h.kind === "align") && h.to) this.enter(h.to, h.t, j.happened.some((x) => this.clears(x) && x.t === h.t && x.trigger === h.trigger && x.activity === h.activity));
     });
     // 들어간 때를 못 본 상태(처음 본 판단)도 지금 들어간 것으로 본다
@@ -169,14 +181,16 @@ export class UserFsmAct {
   private act(h: Happened, state: string, j: FsmJudgment): void {
     const task = this.taskOf(h.action!);
     if (!task) return;
-    const text = `${state} · ${h.trigger} → ${h.action}`;
-    if (h.action === TV_OFF) return this.p.tvOff(this.idOf(["act", state, h.t, h.action]));
+    const trigger = h.viewing ? "TV power on + watching TV from the sofa" : h.trigger;
+    const text = `${state} · ${trigger} → ${h.action}`;
+    if (h.action === TV_OFF) return this.p.tvOff(this.idOf(["act", state, h.t, h.action, h.device_id ?? null]), h, j.observed_ms);
     // 컵 치우기 밖의 행동: 그 로봇 일 이름의 판단 기록(기존 계획 모드)
-    if (task !== CLEAR_CUP) return this.p.submit(this.record(task, null, "", ["act", state, h.t, h.action], this.p.view(), text, j.observed_ms));
+    if (task !== CLEAR_CUP) return this.p.submit(this.record(task, null, "", ["act", state, h.t, h.action], this.p.view(), text, j.observed_ms), h);
+    if (h.viewing && viewingWithdrawn(j, h.viewing)) return;
     const episode = this.armed ?? `${state}@${h.t}`;
     this.armed = null;
     this.unprepared = null;
-    this.waiting = { episode, t: h.t, text, seq: j.observed_ms };
+    this.waiting = { episode, signal: h, text, seq: j.observed_ms };
     this.sendLate();
   }
 
@@ -185,10 +199,21 @@ export class UserFsmAct {
     const w = this.waiting;
     if (!w) return;
     const world = this.p.view();
+    if (w.signal.viewing) {
+      const evidence = w.signal.viewing;
+      const photo = world.household_photo;
+      const device = world.devices.find(d => d.id === evidence.device_id);
+      const poweredOff = device?.history.some(h => h.attr === "power" && h.to === "off" && h.seen_ms === undefined && h.at_ms > evidence.power_on_ms);
+      const contradicted = photo?.sofa_viewing && photo.at_ms > evidence.watching_ms && contradictsViewing(photo.sofa_viewing, evidence);
+      if (poweredOff || contradicted) {
+        this.waiting = null;
+        return;
+      }
+    }
     const cup = cupOnSurface(world);
     if (!cup) return;
     this.waiting = null;
-    this.p.submit(this.record(CLEAR_CUP, cup.id, w.episode, ["act", w.episode, w.t], world, w.text, w.seq));
+    this.p.submit(this.record(CLEAR_CUP, cup.id, w.episode, ["act", w.episode, w.signal.t], world, w.text, w.seq), w.signal);
     this.dispatched = { episode: w.episode, cup: cup.id };
   }
 

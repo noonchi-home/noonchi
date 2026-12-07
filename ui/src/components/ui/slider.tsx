@@ -1,5 +1,6 @@
 // 21st.dev「Slider」(id 11668, coss.com/slider) 받은 코드.
 // 바꾼 것: 엄지 bg-white → bg-background, 엄지 그림자 --color-black/4% → --color-shade/4%(날 색 없음). 쓰지 않는 SliderValue와 SliderPrimitive 내보내기 뺌. "use client" 줄 뺌.
+// 원래 글 크기: 없음.
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import { cn } from "@/lib/utils";
 import * as React from "react";

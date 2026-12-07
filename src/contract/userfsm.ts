@@ -1,5 +1,21 @@
 // 사용자 FSM 판단 노드(src/brain/userfsm/node.ts)가 내는 것과 녹화 판단 답 저장소. 순수 타입만 둔다: ui/가 그대로 가져다 쓴다.
 
+import type { SofaViewing } from "./world.js";
+
+export interface TvViewingEvidence {
+  device_id: string;
+  person_id: string;
+  frame_id: string;
+  power_on_ms: number;
+  watching_ms: number;
+}
+
+export interface SofaViewingObservation {
+  t: number;
+  frame_id: string;
+  observation: SofaViewing;
+}
+
 /** 사용자 FSM이 한 일 하나(src/brain/userfsm/run.ts Happened와 같은 모양). */
 export interface UserFsmEvent {
   t: number;
@@ -12,12 +28,30 @@ export interface UserFsmEvent {
   action?: string;
   /** 그 일이 바꾼 활동. 켜진 활동이 둘 이상일 때만 싣는다(명세). */
   activity?: string;
+  viewing?: TvViewingEvidence;
+  /** Device that reported a verified TV power-off signal. */
+  device_id?: string;
+  frame_id?: string;
 }
+
+/** Trace-only timer changes that do not enter the published FSM judgment. */
+export type FsmTimerTrace = { before: number; t: number; activity: string; remainingMs: number; device_id?: string; frame_id?: string } & (
+  | { kind: "timer_pause" | "timer_resume" | "timer_defer" | "timer_end" }
+  | { kind: "timer_start"; trigger: string }
+);
+
+export type FsmSelectionCause = Pick<UserFsmEvent, "t" | "trigger" | "viewing" | "device_id">;
+
+export type TvVacancyObservation =
+  | { kind: "start"; t: number; device_id: string; frame_id?: string }
+  | { kind: "stop"; t: number; device_id: string; reason: "viewer" | "coverage" | "source" | "power" | "departure_expired" }
+  | { kind: "expire"; t: number; device_id: string; frame_id?: string };
 
 /** /userfsm/happened 몸: 새 집 사진(VLM 답) 하나에 대한 판단 한 번. */
 export interface UserFsmJudgment {
   /** 판단한 사진의 촬영 시각. */
   observed_ms: number;
+  sofa_viewing?: SofaViewingObservation;
   /** Trigger Perception이 고른 Trigger(없음·자리 안 보임 포함). 버린 답이면 none. */
   trigger: string;
   /** 고른 Trigger의 근거(온톨로지 변화). 답에 없으면 뺀다. */
@@ -44,7 +78,7 @@ export interface UserFsmJudgment {
 export interface SavedJudgment { key: string; offsetMs: number; raw: string; latencyMs: number }
 /** 녹화마다 판단 답을 두는 곳(ref = 녹화 영상). */
 export interface JudgmentStore {
-  get(ref: string, key: string): SavedJudgment | undefined;
+  get(ref: string, key: string, offsetMs: number): SavedJudgment | undefined;
   put(ref: string, saved: SavedJudgment): void;
 }
 /** 사진 시각 → 녹화 자리(녹화 재생이 아니면 null). */

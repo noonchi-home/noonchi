@@ -4,8 +4,11 @@ import { Conversation, ConversationContent } from "../components/ui/conversation
 import { ScrollToBottom } from "../components/ui/scroll-to-bottom";
 import { Status, StatusIndicator } from "../components/ui/status";
 import { Trace, TraceGroup, TraceStep, type TraceStatus } from "../components/ui/trace-group";
+import { traceInput } from "./english";
+import { TraceInputChips } from "./GraphChips";
 import type { MarkTone } from "./trace-marks";
 import { traceActivities, type BranchRow, type TraceActivity, type TraceCompletion } from "./trace-tree";
+import { traceName } from "./trace-names";
 
 const foldAfterMs = 2000;
 const STATUS: Record<TraceState, TraceStatus> = { pending: "running", done: "done", failed: "error", cancelled: "cancelled" };
@@ -17,9 +20,13 @@ const span = (row: TraceRow) =>
 const stepStatus = (row: TraceRow, running: boolean): TraceStatus =>
   row.state === "pending" && !running ? "pending" : STATUS[row.state];
 
-function detailOf(row: TraceRow, guard?: string): string {
-  const io = `${row.input} → ${row.output}`;
-  return guard ? `${io} · 관련 개입 · ${guard}` : io;
+function RecordedInput({ row }: { row: TraceRow }) {
+  const input = traceInput(row);
+  return input ? <span title={row.input}><TraceInputChips input={input} /></span> : null;
+}
+
+function detailOf(row: TraceRow, guard?: string) {
+  return <><RecordedInput row={row} />{" → "}{row.output}{guard && ` · 관련 개입 · ${guard}`}</>;
 }
 
 function groupStatus(activity: TraceActivity, completion: TraceCompletion | undefined, running: boolean): TraceStatus {
@@ -74,7 +81,8 @@ function useSeenActivities(activities: readonly TraceActivity[]) {
 
 /** 줄 이름. 지금 트윈에 그린 줄이면 그 트윈 표시와 같은 색 점(21st.dev Status 점)을 붙인다. */
 function StepLabel({ row, tone }: { row: TraceRow; tone?: MarkTone }) {
-  return tone ? <>{row.name} <Status data-twin-dot variant={tone}><StatusIndicator /></Status></> : row.name;
+  const name = traceName(row);
+  return tone ? <>{name} <Status data-twin-dot variant={tone}><StatusIndicator /></Status></> : name;
 }
 
 function ActivitySteps({ activity, running, live, onTwin }: { activity: TraceActivity; running: boolean; live: boolean; onTwin?: ReadonlyMap<string, MarkTone> }) {
@@ -111,7 +119,7 @@ export const TraceTable = memo(function TraceTable({ rows, onTwin }: { rows: rea
   return (
     <Conversation anchor={false} className="h-full">
       <ConversationContent label="Agent Trace" className="max-w-none gap-0 px-2.5 pt-4 pb-2 sm:px-2.5">
-        <Trace aria-label="Trace">
+        <Trace aria-label="Trace" className="monitor-trace-feed">
           {activities.map(activity => {
             const previous = seen.get(activity.id);
             const completion = activity.completion ?? previous?.completion;
@@ -120,12 +128,12 @@ export const TraceTable = memo(function TraceTable({ rows, onTwin }: { rows: rea
             const latest = activity.entries.at(-1)?.row;
             const now = running ? activity.entries.filter(entry => entry.current).at(-1)?.row ?? latest : undefined;
             const summary = completion
-              ? [completion.reason, completion.output].filter(Boolean).join(" · ")
-              : activity.wait ?? (activity.watch && latest ? `${latest.name} · ${latest.output}` : undefined);
+              ? [completion.name, completion.reason, completion.output].filter(Boolean).join(" · ")
+              : activity.wait ?? (activity.watch && latest ? `${traceName(latest)} · ${latest.output}` : undefined);
             const auto = !folded && !activity.wait && !activity.watch;
             return <TraceGroup key={activity.id} data-slot="message" data-activity={activity.id}
               status={groupStatus(activity, completion, running)} title={completion?.title ?? activity.title}
-              current={now && `${now.name} · ${now.input}`} summary={summary} durationMs={completion?.ms}
+              current={now && <>{traceName(now)}{" · "}<RecordedInput row={now} /></>} summary={summary} durationMs={completion?.ms}
               open={opened.get(activity.id) ?? auto} onOpenChange={open => toggle(activity.id, open)}>
               <ActivitySteps activity={activity} running={running} live={!completion} onTwin={onTwin} />
             </TraceGroup>;

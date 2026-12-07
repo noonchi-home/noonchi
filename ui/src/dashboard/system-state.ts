@@ -11,6 +11,8 @@ import { WORDS } from "./words";
 
 type Decision = Extract<BrainLog, { type: "decision" }>;
 export interface SystemStateInput {
+  timerEndMs?: number | null;
+  tvVacancyTimer?: boolean;
   people: readonly PersonAt[];
   decision: Pick<Decision, "fsm"> | null;
   goal: PendingGoal | null;
@@ -23,6 +25,9 @@ export interface SystemStateInput {
   trace: readonly TraceRow[];
 }
 export interface SystemStateView {
+  timerEndMs?: number | null;
+  tvVacancyTimer?: boolean;
+  activeStep?: RobotMessage["step"];
   person: { prev: string | null; now: string | null; edge: string | null };
   agent: { action: string | null; state: string; next: string[] };
   robot: { state: string | null; step: string | null; device: string | null };
@@ -50,6 +55,9 @@ export function systemState(i: SystemStateInput): SystemStateView {
     : { action: null, state: i.learning ? WORDS.learning : WORDS.system.watching, next: [] };
   const device = [...i.trace].reverse().find((r) => r.kind === "TOOL" && r.refs.object_id);
   return {
+    timerEndMs: i.timerEndMs,
+    tvVacancyTimer: i.tvVacancyTimer,
+    activeStep: i.robot?.step,
     person: { prev: nameOf(prev), now: nameOf(now), edge: edge ?? null },
     agent,
     robot: { state: i.robot ? WORDS.system.robot[i.robot.state] : null, step: i.command ?? i.step, device: device ? `${device.input} · ${device.output}` : null },

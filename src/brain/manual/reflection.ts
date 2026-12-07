@@ -1,9 +1,12 @@
 import type { ManualComparison, ManualEntry, ManualFsm, ManualObservation, ManualPolicy, ManualScores, ManualSignal, ManualVersions } from "../../contract/manual-learning.js";
 import { advance, idle, recordingRef, sourceKey, validateManualFsm } from "./runtime.js";
 import type { FsmLlm } from "../llm/index.js";
-import { TIMEOUT, type Edge, type Lang, type Lists, type UserFsm } from "../userfsm/fsm.js";
+import { START_TIMER, STOP_TIMER, TIMEOUT, type Lang, type Lists, type UserFsm } from "../userfsm/fsm.js";
 import { buildFsm } from "../userfsm/night.js";
+import { DRINKING, SOFA_WATCH, WATCHING_TV, WATCH_EDGE, isWatchCleanup, watchingSignal } from "../userfsm/sofa-viewing.js";
+export { WATCH_EDGE } from "../userfsm/sofa-viewing.js";
 import type { CameraResult } from "../userfsm/run.js";
+import { SOFA_DEPARTURE, tvVacancyState, withTvVacancyTimer } from "../userfsm/tv-vacancy-policy.js";
 import type { UserFsmVersion, UserFsmVersions } from "./store.js";
 
 type Episode = { target: string; kind: "tv" | "cup"; rows: ManualObservation[] };
@@ -235,17 +238,13 @@ export function propose(records: ManualEntry[], before: ManualVersions, fsm: Man
 /** 저장하는 판본의 타이머 초. 밤 LLM이 낸 전이는 그대로 두고 타이머 초만 이 값으로 저장한다. */
 export const TIMER_SEC = 16;
 
-/** 시청 중 파악 화살표.
- *  타이머를 쓰는 음수 중 판본(V3)에서 TV 켜짐 신호와 소파에 앉음이 둘 다 되면 Timeout을 기다리지 않고 바로 컵을 치우고 시청 중으로 간다.
- *  둘 중 하나만으로는 타지 않는다(조건 when). 음수 중을 떠나면 타이머는 멈춘다(src/brain/userfsm/run.ts). */
-export const WATCH_EDGE: Edge = { on: ["tv on", "sat down(sofa)"], when: ["tv on", "sat down(sofa)"], action: "clear cup", to: "watching_tv ongoing" };
-const DRINKING = "drinking ongoing";
-
 /** 타이머를 쓰는 음수 중과 시청 중이 있으면 음수 중에 WATCH_EDGE를 넣는다. 그 Trigger는 음수 중의 다른 화살표에서 뺀다(한 상태 한 Trigger 한 화살표). */
 function withWatchEdge(fsm: UserFsm): UserFsm {
   const from = fsm.states.find((x) => x.id === DRINKING);
   if (from?.timerSec === undefined || !fsm.states.some((x) => x.id === WATCH_EDGE.to)) return fsm;
-  const next = from.next.map((e) => ({ ...e, on: e.on.filter((x) => !WATCH_EDGE.on.includes(x)) })).filter((e) => e.on.length);
+  const next = from.next.filter(e => !isWatchCleanup(e))
+    .map(e => ({ ...e, on: e.on.filter(signal => signal !== SOFA_WATCH && (e.action !== STOP_TIMER || !watchingSignal(signal))) }))
+    .filter(e => e.on.length);
   return { states: fsm.states.map((x) => (x === from ? { ...x, next: [...next, WATCH_EDGE] } : x)) };
 }
 
@@ -262,8 +261,28 @@ export async function reflectUserFsm(llm: Pick<FsmLlm, "complete">, versions: Us
     // 타이머 끝 알람의 판단(trigger Timeout)은 카메라 결과가 아니다: 한 일(happened)만 남긴다
     if (j.trigger !== TIMEOUT) day.push({ t: j.observed_ms, trigger: j.trigger, ...(j.said_states ? { states: j.said_states } : j.said ? { state: j.said } : {}) });
   }
-  const built = await buildFsm(llm, { day, happened: rows.flatMap((j) => j.happened), previous: versions.latest().fsm, lists },
+  const previous = versions.latest().fsm;
+  const built = await buildFsm(llm, { day, happened: rows.flatMap((j) => j.happened), previous, lists: { ...lists, signals: [...new Set([...lists.signals, SOFA_WATCH])] } },
     { ...(o.offsetMinutes !== undefined ? { offsetMinutes: o.offsetMinutes } : {}), ...(o.lang ? { lang: o.lang } : {}), ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) });
-  const fsm = withWatchEdge({ states: built.fsm.states.map((x) => (x.timerSec === undefined ? x : { ...x, timerSec: TIMER_SEC })) });
-  return versions.save({ ...built, fsm }, o.atMs);
+  const vacancy = tvVacancyState(previous);
+  const drinkSeconds = vacancy ? previous.states.find(state => state.id === DRINKING)?.timerSec : undefined;
+  const previousDeparture = vacancy && previous.states.find(state => state.id === WATCHING_TV)?.next.find(edge =>
+    edge.to === vacancy.id && edge.on.includes(SOFA_DEPARTURE));
+  const fsm = withWatchEdge({ states: built.fsm.states.map(state => {
+    if (state.id === vacancy?.id) {
+      const reserved = new Set(vacancy.next.filter(edge => edge.action === START_TIMER || edge.action === STOP_TIMER || edge.on.includes(TIMEOUT))
+        .flatMap(edge => edge.on));
+      const next = state.next.flatMap(edge => {
+        const on = edge.on.filter(trigger => !reserved.has(trigger));
+        return on.length ? [{ ...edge, on }] : [];
+      });
+      return { ...state, timerSec: vacancy.timerSec, timerEvidence: vacancy.timerEvidence,
+        next: [...next, ...vacancy.next.filter(edge => edge.on.some(trigger => reserved.has(trigger)))] };
+    }
+    if (state.id === WATCHING_TV && previousDeparture && built.fsm.states.some(next => next.id === vacancy?.id) &&
+        !state.next.some(edge => edge.on.includes(SOFA_DEPARTURE))) return { ...state, next: [...state.next, previousDeparture] };
+    return state.timerSec === undefined || tvVacancyState({ states: [state] })
+      ? state : { ...state, timerSec: state.id === DRINKING ? drinkSeconds ?? TIMER_SEC : TIMER_SEC };
+  }) });
+  return versions.save({ ...built, fsm: withTvVacancyTimer(fsm) }, o.atMs);
 }

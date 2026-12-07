@@ -22,6 +22,9 @@ export const STEP_COMMAND = {
   goTable: "식탁으로 이동해 주세요", pickCup: "컵을 들어 주세요", goSink: "싱크대로 이동해 주세요", placeCup: "컵을 놓아 주세요",
 } as const;
 
+export const cupStepKey = (label: string | undefined, command: string) =>
+  (Object.keys(STEP_COMMAND) as (keyof typeof STEP_COMMAND)[]).find(k => STEP_LABEL[k] === label || STEP_COMMAND[k] === command);
+
 /** 실제 폰 「완료」 바로 위 비전 상태 한 줄: 이동은 남은 거리, 집기·내려놓기는 World State의 컵 자리. */
 export const VISION_TEXT = {
   table: "식탁", sink: "싱크대", cup: "컵", unseen: "안 보임",

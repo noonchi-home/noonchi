@@ -6,6 +6,8 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { z } from "zod";
+import { sofaViewingObservation, userFsmEvent } from "../src/bus/topics.js";
+import type { ApplianceTrigger } from "../src/brain/userfsm/sofa-viewing.js";
 import { cameraChanges } from "../src/brain/keyword/triggers.js";
 import { TIMEOUT, type UserFsm } from "../src/brain/userfsm/fsm.js";
 import { ApplianceTriggers, PICK_LISTS } from "../src/brain/userfsm/node.js";
@@ -18,11 +20,9 @@ import { cacheEntries, captureApi, captureOpening } from "./offline-bypass-captu
 const num = z.number().finite();
 const strings = z.array(z.string());
 const map = z.record(z.string(), z.string());
-const event = z.object({ t: num, kind: z.enum(["move", "align", "unknown_state", "ignore", "action", "skip", "timer_start", "timer_stop"]),
-  trigger: z.string(), from: z.string().optional(), to: z.string().optional(), action: z.string().optional(), activity: z.string().optional() });
 const row = z.object({ seq: num, observed_ms: num, trigger: z.string(), evidence: map.optional(), said: z.string().optional(),
-  said_states: strings.optional(), rejected: strings, happened: z.array(event), state: z.string(), activities: map.optional(),
-  timer_end_ms: num.optional(), timer_ends: z.record(z.string(), num).optional() });
+  said_states: strings.optional(), rejected: strings, happened: z.array(userFsmEvent), state: z.string(), activities: map.optional(),
+  timer_end_ms: num.optional(), timer_ends: z.record(z.string(), num).optional(), sofa_viewing: sofaViewingObservation.optional() });
 const fsmSchema = z.object({ states: z.array(z.object({ id: z.string(), timerSec: num.optional(),
   next: z.array(z.object({ on: strings, when: strings.optional(), action: z.string().optional(), to: z.string() })) })) });
 const take = z.object({ sha: z.string().regex(/^[a-f\d]{64}$/i), before: num, after: num,
@@ -48,8 +48,8 @@ export function replay(fsm: UserFsm) {
   const runner = new UserFsmRunner(fsm);
   const after = (happened: Happened[]) => ({ happened, state: runner.state, activities: Object.fromEntries(runner.activities),
     timer_end_ms: runner.timerEnd(), timer_ends: runner.timerEnds() });
-  return { camera: (x: CameraResult) => after(runner.camera(x)), clock: (t: number) => after(runner.clock(t)),
-    device: (x: { t: number; trigger: string }) => runner.appliance(x) };
+  return { camera: (x: CameraResult, observed?: number) => after(runner.camera(x, observed)), clock: (t: number) => after(runner.clock(t)),
+    device: (x: ApplianceTrigger) => runner.appliance(x), observeSofa: (x: NonNullable<Row["sofa_viewing"]>) => runner.observeSofa(x) };
 }
 
 // A self-loop can emit no event, losing the picker's effective t. Non-none camera changes are
@@ -176,8 +176,9 @@ async function evaluate(dir: string, cache: string | undefined, offsetMinutes: n
     const lane = replay(fsm);
     return steps.map(({ j, devices, times }, i) => {
       for (const x of devices) lane.device(x);
+      if (j.sofa_viewing) lane.observeSofa(j.sofa_viewing);
       if (j.trigger === TIMEOUT) return lane.clock(j.observed_ms);
-      return lane.camera(i === 0 && opening ? (gated ? opening.candidate : opening.baseline) : recorded(j, times[bound]));
+      return lane.camera(i === 0 && opening ? (gated ? opening.candidate : opening.baseline) : recorded(j, times[bound]), j.observed_ms);
     });
   }
   const baseline = run(0, false), candidate = run(0, true);

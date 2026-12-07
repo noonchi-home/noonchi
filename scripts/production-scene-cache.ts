@@ -39,8 +39,8 @@ export class ProductionSceneCache implements RecordingSceneSource {
   private readonly loaded = new Map<string, Map<number, Packet>>();
   private readonly received = new Map<string, number[]>();
   private readonly panelAt?: ReturnType<typeof readRegisteredPanels>;
-  constructor(private readonly root: string, registration?: {file:string;home:string;viewerFile?:string;remoteFile?:string}) {
-    if (registration) this.panelAt=readRegisteredPanels(registration.file,registration.home,registration.viewerFile,registration.remoteFile);
+  constructor(private readonly root: string, registration?: {file:string;home:string;viewerFile?:string;remoteFile?:string;vacancyFile?:string}) {
+    if (registration) this.panelAt=readRegisteredPanels(registration.file,registration.home,registration.viewerFile,registration.remoteFile,registration.vacancyFile);
   }
   private directory(clip: string) { return join(this.root, clip.slice(0, -4)); }
   has(clip: string) {

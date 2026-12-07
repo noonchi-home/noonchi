@@ -37,9 +37,11 @@ const PlacementsSchema = z.object({
 // 재생 설정(촬영 칸 track · walks). 걷기는 fromMs < toMs, fromMs 차례로 겹치지 않고, 대기 자리는 방이 있어야 한다.
 const WalkSchema = z.object({
   fromMs: z.number().int().min(0), toMs: z.number().int().min(0), to: z.enum(["table", "sink", "standby"]), room: z.string().min(1).optional(),
+  path: z.array(z.tuple([num,num])).min(1).optional(),
 }).strict().refine((w) => w.fromMs < w.toMs && (w.to !== "standby" || !!w.room));
 const ReplaySchema = z.object({
   track: z.enum(["pose", "yaw", "video"]).default("pose"),
+  yawLead: z.array(z.tuple([z.number().int().nonnegative(),num])).optional(),
   walks: z.array(WalkSchema).default([]).refine((ws) => ws.every((w, i) => i === 0 || ws[i - 1]!.toMs <= w.fromMs)),
 });
 const POSE: CameraTrackReplay = { use: "pose", walks: [] };
@@ -84,7 +86,9 @@ export function cameraTrackReplay(dir: string, sha: string): CameraTrackReplay {
   if (!take) return POSE;
   const parsed = ReplaySchema.safeParse(take);
   if (!parsed.success) throw new CameraTrackError(`placements.json 「${take.title}」 재생 설정(track · walks)이 틀렸습니다`);
-  return { use: parsed.data.track, walks: parsed.data.walks.map((w) => ({ ...w })) };
+  const {track,walks,yawLead} = parsed.data;
+  const calibrated = walks.some(w => w.path) || yawLead !== undefined;
+  return {use:track,walks,...(calibrated && {start:take.position,startYaw:take.yawDeg}),...(yawLead && {yawLead})};
 }
 
 /** 영상 시각 걷기(촬영 칸 track video)로 찍은 녹화면 그 걷기(없으면 빈 목록), 아니면 null. 설정이 틀려도 null(실시간 도착 규칙으로 간다).

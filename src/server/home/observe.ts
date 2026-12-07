@@ -25,7 +25,7 @@ import { routineReader } from "./history-writes.js";
 import { HEARD_MARK } from "../../world/labels.js";
 import { cameraSource } from "../../shared/manual-learning.js";
 import type { HomeCore } from "./core.js";
-import { onUserFsmJudgment } from "./userfsm.js";
+import { hasLearnedTvOff, onUserFsmJudgment } from "./userfsm.js";
 import { eyeWalkerOf } from "./walking.js";
 
 /** 트윈의 식탁·책상·조리대·싱크대 윗면(물건의 트윈 위치). 바닥 크기는 배치에 없으면 카탈로그 값(그 면의 실제 사각형). 싱크볼 점(도면 설비 anchors.basin)이 있으면 그 싱크볼도.
@@ -115,7 +115,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const bus = core.manual ? sessionBus(ctx.bus, epoch, core.manual, () => clock.now(), e => {
     void ctx.history.write.add("household", e.received_ms, e.message, {subject:e.session, data:{...e, home_id:core.twin.home.id}})
       .catch((err: Error) => log(`버스 수신 기록 실패: ${err.message}`));
-  }, at => core.phone?.recordingAt(at) ?? null, at => cameraAt(at)?.source, at => core.phone?.recordingRunAt(at)) : ctx.bus;
+  }, at => core.phone?.recordingAt(at) ?? null, at => cameraAt(at)?.source, at => core.phone?.recordingRunAt(at), id => specOf.get(id)?.kind) : ctx.bus;
   if (core.manual) core.manualTv = new ManualTv({videoRun:evidence => core.phone?.videoRun(evidence)});
   core.worldNode = await startWorldNode({ bus, epoch, world: core.world!, clock, log });
   core.perception = await startPerceptionNode({ bus, epoch, clock, log, routes: (n) => lookRoutes(n, () => core.pipeline, clock) });
@@ -139,6 +139,8 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       planningRoutes(node, core.makePlan, clock);
       // 사용자 FSM 판단 → 그날 기록 · 행동 실행(src/server/home/userfsm.ts)
       node.on("/userfsm/happened", (j) => { if (!core.closed) onUserFsmJudgment(core, j); });
+      node.on("/world/tv_watching", e => { if (!core.closed) core.userFsmTv?.watch(e.device_id, e.observed_ms); });
+      node.on("/world/viewing_position", photo => { if (!core.closed) core.userFsmTv?.picture(photo); });
       node.on("/act/status", (s) => { core.brainStatus = s; });
       if (core.manual) node.every(1000, () => { if (!core.closed) core.manual?.tick(core.nowMs(), core.phone?.videoRun()); });
     },
@@ -152,7 +154,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const judgments = ctx.env.NOONCHI_VIDEO_EXECUTION === "1" ? ctx.brain?.recordingJudgments : undefined;
   core.userFsmNode = await startUserFsmNode({
     bus, epoch, clock, log, llm: new FsmLlm(fsmLlmSettings(ctx.env)), lists: PICK_LISTS, fsm: () => core.userFsm,
-    offsetMinutes: ctx.history.db.offsetMinutes, lang: "en", judged: (b) => core.trace?.userFsm(b),
+    offsetMinutes: ctx.history.db.offsetMinutes, lang: "en", judged: (b, timers) => core.trace?.userFsm(b, timers),
     ...(judgments ? { recording: { store: judgments, at: (ms: number) => core.phone?.recordingAt(ms) ?? null } } : {}),
   });
   const manager = new BusNode({ name: "manager", bus, epoch, clock, log });
@@ -176,6 +178,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
     viewers: () => core.twin.devices.filter((d) => d.kind === HOUSEHOLD_KINDS.viewerPower).map((d) => d.id),
     checking: () => core.checkingVisit,
     learning: () => ctx.learning(),
+    learnedTvOff: () => hasLearnedTvOff(core),
     manualLearning: () => !!core.manual,
     cameraScreenOffAt: change => cameraPowerAt(change, "off"),
     cameraScreenOnAt: change => cameraPowerAt(change, "on"),
@@ -184,6 +187,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       return evidence ? core.phone?.videoRun(evidence) ?? evidence.ref : undefined;
     },
     onTvOffer: (n) => core.trace?.tvOffer(n, core.specOf.get(n.offer.target_id)?.kind),
+    onTvEvidence: (e) => core.trace?.tvEvidence(e),
     home: core.twin.home.id,
     // TV 시청 종료: 기록(「TV 시청 관측」, 밤 반성이 센다)과 Agent Trace 「시청 종료」·「사용자 이동」(저장된 구역·방 이름)
     onTvHabit: (e, view) => {
@@ -193,7 +197,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       core.trace?.tvHabit(e, { zone: place.zone, room: roomName(place.room), to: roomName(place.to) });
     },
     closed: () => core.closed,
-    onFacts: (facts) => { core.goalFacts = facts; },
+    onFacts: (facts, view) => { core.goalFacts = facts; core.userFsmTv?.observe(view, facts); },
     afterTick: () => { if (core.mirror?.view()) core.tracker?.updateGoal(); },
     routes: (node, afterRev, out) => {
       core.out.goal = out;

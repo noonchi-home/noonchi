@@ -17,10 +17,10 @@ const dets = [{ id: "d1", class: "person", box: [10, 20, 100, 200] as [number, n
 type Schema = { properties: { relations: { items: { properties: Record<string, { enum: (string | number)[] }> } } } };
 
 describe("VLM 장면 그래프 질문", () => {
-  it("답 꼴은 (주어 s, 관계 번호 r, 대상 o, 장소 번호 p)뿐이고 값은 모두 낱말장(src/world/vocab.ts) 번호와 그 사진 감지 번호에서 나온 enum이다", () => {
+  it("답의 관계 꼴은 (주어 s, 관계 번호 r, 대상 o, 장소 번호 p)이고 값은 모두 낱말장(src/world/vocab.ts) 번호와 그 사진 감지 번호에서 나온 enum이다", () => {
     const schema = graphSchema(dets) as unknown as Schema & Record<string, unknown>;
     const item = schema.properties.relations.items.properties;
-    expect(Object.keys(schema.properties)).toEqual(["relations"]);
+    expect(Object.keys(schema.properties)).toEqual(["tv_attention", "relations"]);
     expect(Object.keys(item)).toEqual(["s", "r", "o", "p"]);
     const relations = [...Object.keys(RELATIONS), ...Object.keys(ATTRIBUTE_VALUES)];
     expect(item.r!.enum).toEqual(relations.map((_, i) => i + 1));

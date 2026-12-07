@@ -28,4 +28,7 @@ export { reflectUserFsm } from "./manual/reflection.js";
 export { UserFsmAct, type FsmJudgment, type PlacedSurface } from "./userfsm/exec.js";
 export { ApplianceTriggers, PICK_LISTS, startUserFsmNode, UserFsmJudge } from "./userfsm/node.js";
 export { JudgmentFiles, judgmentKey } from "./userfsm/recorded.js";
-export type { UserFsm } from "./userfsm/fsm.js";
+export { TIMEOUT, WATCHING_DONE, type UserFsm } from "./userfsm/fsm.js";
+export { WATCHING_TV } from "./userfsm/labels.js";
+export { SOFA_DEPARTURE, tvVacancyState } from "./userfsm/tv-vacancy-policy.js";
+export { ALIGN } from "./userfsm/run.js";

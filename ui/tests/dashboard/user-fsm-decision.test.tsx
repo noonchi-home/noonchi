@@ -1,7 +1,7 @@
 // 현재 판단 카드의 타이머: 사용자 FSM 판단(/userfsm/happened)과 실행 기록(실행 영수증)으로 정답 표 장면을 보인다
 //.
-import { expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ManualEntry, ManualSnapshot } from "../../../src/contract/manual-learning.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
 import type { UserFsmEvent } from "../../../src/contract/userfsm.ts";
@@ -12,6 +12,7 @@ import { ManualSessionPane, type SessionController } from "../../src/dashboard/M
 
 const T0 = 1_796_000_000_000;
 const at = (sec: number) => T0 + sec * 1000;
+afterEach(() => vi.useRealTimers());
 let id = 1;
 /** seq: 그 판단을 받았을 때 세션 차례(그 뒤 실행 영수증은 더 큰 차례). */
 function judged(sec: number, seq: number, state: string, happened: UserFsmEvent[] = [], timerEnd?: number, trigger = "none"): StoredNodeDelivery {
@@ -38,38 +39,126 @@ it("사용자 상태 값에는 타이머가 켜져 있어도 활동 이름만 �
 });
 
 it("현재 판단 카드(08): 타이머 동안 기다림 → Timeout 행동 「컵 치우기」 → 실행 중 → 다시 앉음 취소 문구", () => {
-  expect(userFsmDecision([], [], false)).toBeNull();
-  expect(userFsmDecision([judged(20, 5, "drinking ongoing")], [], false)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
-  expect(userFsmDecision([left], [], false)).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
-  expect(userFsmDecision([left, quiet], [], false)).toEqual({ action: "대기", lines: ["3초 기다릴게요."] });
+  expect(userFsmDecision([], [], undefined)).toBeNull();
+  expect(userFsmDecision([judged(20, 5, "drinking ongoing")], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision([left], [], undefined)).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
+  expect(userFsmDecision([left, quiet], [], undefined)).toEqual({ action: "대기", lines: ["3초 기다릴게요."] });
   const through = [left, quiet, timeout];
-  expect(userFsmDecision(through, [], false)).toEqual({ action: "컵 치우기", lines: ["컵을 치울게요."] });
+  expect(userFsmDecision(through, [], undefined)).toEqual({ action: "컵 치우기", lines: ["컵을 치울게요."] });
   // 행동을 받기 전(같은 차례 이하)의 실행 영수증은 이 행동의 것이 아니다
-  expect(userFsmDecision(through, [executed(12, "running", "실행 중")], false)).toEqual({ action: "컵 치우기", lines: ["컵을 치울게요."] });
-  expect(userFsmDecision(through, [executed(13, "running", "실행 중")], false)).toEqual({ action: "컵 치우기", lines: ["컵을 치우고 있어요."] });
+  expect(userFsmDecision(through, [executed(12, "running", "실행 중")], undefined)).toEqual({ action: "컵 치우기", lines: ["컵을 치울게요."] });
+  expect(userFsmDecision(through, [executed(13, "running", "실행 중")], undefined)).toEqual({ action: "컵 치우기", lines: ["컵을 치우고 있어요."] });
   const cancelled = [executed(13, "running", "실행 중"), executed(15, "failed", "사용자가 돌아와 앉아서 멈췄어요.")];
   // 실행이 멈추면 기다림으로 돌아간다: 「대기」 + 실행 모듈의 까닭 글
-  expect(userFsmDecision([...through, sat], cancelled, false)).toEqual({ action: "대기", lines: ["사용자가 돌아와 앉아서 멈췄어요."] });
-  expect(userFsmDecision(through, [executed(13, "running", "실행 중"), executed(20, "done", "완료")], false))
+  expect(userFsmDecision([...through, sat], cancelled, undefined)).toEqual({ action: "대기", lines: ["사용자가 돌아와 앉아서 멈췄어요."] });
+  expect(userFsmDecision(through, [executed(13, "running", "실행 중"), executed(20, "done", "완료")], undefined))
     .toEqual({ action: "컵 치우기", lines: ["컵을 다 치웠어요."] });
   // 행동 뒤에 다시 타이머가 켜지면 기다림으로 돌아간다
   const again = judged(60, 16, "drinking ongoing", [{ t: at(60), kind: "timer_start", trigger: "left seat" }], at(65), "left seat");
-  expect(userFsmDecision([...through, sat, again], cancelled, false)).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
+  expect(userFsmDecision([...through, sat, again], cancelled, undefined)).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
   // 한 판단 안에서도 마지막 사건을 본다(앞선 가전 Trigger로 멈춘 타이머를 이 사진의 자리 떠남이 다시 켬)
   const restarted = judged(70, 17, "drinking ongoing", [{ t: at(69), kind: "timer_stop", trigger: "tv on" },
     { t: at(70), kind: "timer_start", trigger: "left seat" }], at(75), "left seat");
-  expect(userFsmDecision([restarted], [], false)).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
+  expect(userFsmDecision([restarted], [], undefined)).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
 });
 
-it("현재 판단 카드(02): 「turn off tv」 → TV를 끌게요, 영상·카메라로 꺼짐을 확인하면 확인 말", () => {
+it("follows the accepted cup plan in archived bus records without replaying the completed proposal", () => {
+  const clear = judged(43, 0, "watching_tv ongoing", [
+    { t: at(43), kind: "action", trigger: "watching tv from sofa", action: "clear cup" },
+  ]);
+  const decision: StoredNodeDelivery = { ...clear, id: id++, topic: "/brain/decision", from: "brain", to: "manager",
+    status: "valid", message: "컵 치우기", task_id: "userfsm-current-cup", userfsm: undefined };
+  const active: StoredNodeDelivery = { ...decision, id: id++, topic: "/act/phone_changes", from: "act", to: "world",
+    status: "running", task_id: "plan:userfsm-current-cup", received_ms: at(45) };
+  const other: StoredNodeDelivery = { ...active, id: id++, status: "done", task_id: "plan:userfsm-other-cup", received_ms: at(70) };
+  const complete: StoredNodeDelivery = { ...active, id: id++, status: "done", received_ms: at(80) };
+  const later = judged(99, 0, "watching_tv ongoing");
+  const rerun: StoredNodeDelivery = { ...active, id: id++, received_ms: at(102) };
+  const through = [clear, decision, active, other];
+  const result: TraceRow = {
+    id: "cup-result", activity_id: "cup", rev: 1, kind: "EXECUTION", event: "activity_result", name: "활동 종료",
+    input: "컵 치우기", output: "컵 정리 완료", state: "done", refs: { decision_id: decision.task_id },
+    started_ms: at(45), ended_ms: at(80),
+  };
+  expect(userFsmDecision(through, [], undefined)).toEqual({ action: "컵 치우기", lines: ["컵을 치우고 있어요."] });
+  expect(userFsmDecision([...through, complete], [], undefined)).toEqual({ action: "컵 치우기", lines: ["컵을 다 치웠어요."] });
+  expect(userFsmDecision([...through, complete, later], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision([...through, later], [], undefined, [], undefined, [result])).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision([...through, complete, later, rerun], [], undefined)).toEqual({ action: "컵 치우기", lines: ["컵을 치우고 있어요."] });
+});
+
+it("waits before the accepted TV request and matches visual confirmation to that request", () => {
   const off = judged(39, 8, "watching_tv done", [
     { t: at(39), kind: "move", trigger: "left seat", from: "watching_tv ongoing", to: "watching_tv done" },
     { t: at(39), kind: "action", trigger: "left seat", action: "turn off tv" }], undefined, "left seat");
-  expect(userFsmDecision([off], [], false)).toEqual({ action: "TV 끄기", lines: ["TV를 끌게요."] });
-  expect(userFsmDecision([off], [], true)).toEqual({ action: "TV 끄기", lines: ["TV가 꺼진 걸 확인했어요."] });
+  const offer: StoredNodeDelivery = { ...off, id: id++, topic: "/brain/tv_intent", from: "brain", to: "manager",
+    issued_ms: at(43), received_ms: at(43), status: "offer", message: "TV 끄기", task_id: "tv-request", userfsm: undefined };
+  const receipt: StoredNodeDelivery = { ...offer, id: id++, topic: "/device/result", from: "devices", to: "act",
+    status: "unknown", disposition: "recording_received", command_id: offer.task_id };
+  const withdraw: StoredNodeDelivery = { ...offer, id: id++, issued_ms: at(44), received_ms: at(44), status: "withdraw" };
+  expect(userFsmDecision([off], [], undefined)).toEqual({ action: "대기", lines: ["시청 구역이 비었는지 확인하고 있어요."] });
+  expect(userFsmDecision([off, offer], [], { power: "off", requestId: "other" })).toEqual({ action: "TV 끄기", lines: ["TV를 끌게요."] });
+  expect(userFsmDecision([off, offer], [], { power: "off", requestId: "tv-request" })).toEqual({ action: "TV 끄기", lines: ["TV가 꺼진 걸 확인했어요."] });
+  expect(userFsmDecision([off, offer, withdraw], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision([off, offer, receipt, withdraw], [], undefined)).toEqual({ action: "TV 끄기", lines: ["TV 끄기 명령이 접수됐어요."] });
+});
+
+it("shows the TV vacancy countdown, clears it on interruption and announces the recorded TV command", () => {
+  const done = "watching_tv done";
+  const departed = judged(103, 8, done, [
+    { t: at(103), kind: "move", trigger: "left seat(sofa)", from: "watching_tv ongoing", to: done },
+  ], undefined, "left seat(sofa)");
+  const empty = judged(109, 9, done, [
+    { t: at(109), kind: "timer_start", trigger: "tv viewing area empty", activity: "watching_tv", device_id: "tv_living" },
+  ], at(110), "tv viewing area empty");
+  const active = { ...empty, userfsm: { ...empty.userfsm!, timer_ends: { drinking: at(110), watching_tv: at(111) } } };
+  const interrupted = judged(110, 10, done, [
+    { t: at(110), kind: "timer_stop", trigger: "tv vacancy interrupted", activity: "watching_tv", device_id: "tv_living" },
+  ], undefined, "tv vacancy interrupted");
+  const expired = judged(111, 11, done, [
+    { t: at(111), kind: "action", trigger: "Timeout", action: "turn off tv", activity: "watching_tv", device_id: "tv_living" },
+  ]);
+  const offer = { ...expired, id: id++, topic: "/brain/tv_intent", from: "brain", to: "manager",
+    message: "TV 끄기", status: "offer", task_id: "tv-off", device_id: "tv_living", userfsm: undefined };
+  const receipt = { ...offer, id: id++, topic: "/device/result", from: "devices", to: "act", command_id: "tv-off",
+    status: "unknown", disposition: "recording_received" };
+  const other = { ...offer, id: id++, task_id: "other-tv-off", device_id: "tv_other" };
+
+  expect(userFsmDecision([departed], [], undefined)).toEqual({ action: "대기", lines: ["시청 구역이 비었는지 확인하고 있어요."] });
+  expect(userFsmDecision([departed, active], [], undefined)).toEqual({ action: "대기", lines: ["시청 구역이 계속 비어 있는지 2초 더 확인할게요."] });
+  expect(userFsmDecision([departed, active], [], undefined, [], 1)).toEqual({ action: "대기", lines: ["시청 구역이 계속 비어 있는지 1초 더 확인할게요."] });
+  expect(userFsmDecision([departed, active, interrupted], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision([departed, active, expired], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision([departed, active, expired, offer, receipt, other], [], undefined)).toEqual({ action: "TV 끄기", lines: ["TV 끄기 명령이 접수됐어요."] });
+});
+
+it("ends the vacancy wait when the resident switches the TV off without a command", () => {
+  const done = "watching_tv done";
+  const departed = judged(103, 8, done, [
+    { t: at(103), kind: "move", trigger: "left seat(sofa)", from: "watching_tv ongoing", to: done },
+  ], undefined, "left seat(sofa)");
+  const off = judged(109, 9, done, [{ t: at(109), kind: "skip", trigger: "tv off", device_id: "tv_living" }], undefined, "tv off");
+  expect(userFsmDecision([departed, off], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+});
+
+it("restores a missing archived selection from the accepted request at its recorded time", () => {
+  const offered: StoredNodeDelivery = {
+    id: 1000, event: "node_delivery", session: "s", seq: 7, topic: "/brain/tv_intent", from: "brain", to: "manager",
+    task_id: "tv-request", status: "offer", message: "TV 끄기", issued_ms: at(39), received_ms: at(40),
+  };
+  const executed: TraceRow = { id: "tv-execution", activity_id: "tv", rev: 1, kind: "TOOL", event: "tv_off_run", name: "끄기 실행",
+    input: "TV · 끄기", output: "명령 수신", state: "done", refs: { request_id: "tv-request", object_id: "tv_living" },
+    started_ms: at(41), ended_ms: at(42) };
+  expect(recentSessionTraceRows([], [], [], true, [], at(0))).toEqual([]);
+  expect(recentSessionTraceRows([executed], [], [], true, [offered], at(0))).toMatchObject([
+    { event: "action", output: "TV 끄기", refs: { request_id: "tv-request", object_id: "tv_living" }, started_ms: at(39), ended_ms: at(40) },
+    { event: "tv_off_run", output: "명령 수신", started_ms: at(41), ended_ms: at(42) },
+  ]);
 });
 
 it.each([true, false])("live=%s에서 현재 판단과 상태 카드를 위에 두고 타이머가 꺼져도 마스코트 옆 칸을 유지한다", live => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(at(32));
   const snapshot = { session: "s", home: "test", seq: 15, versions: { fsm: 0, policy: 0 }, fsm: { states: [], edges: [] },
     catalog: { states: [], signals: [], actions: [] }, runtime: { current: null, decision: null }, entries: [executed(13, "running", "실행 중")],
   } as unknown as ManualSnapshot;
@@ -77,7 +166,7 @@ it.each([true, false])("live=%s에서 현재 판단과 상태 카드를 위에 �
     latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(40) },
     through, stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
     live, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: live ? undefined : 0,
-    clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
+    clipStartMs: T0, clipRange: null, seek: () => {}, seekFilmMs: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   }) as unknown as SessionController;
   const view = render(<ManualSessionPane session={session([])} />);
   const card = screen.getByRole("region", { name: "현재 판단" });
@@ -85,12 +174,13 @@ it.each([true, false])("live=%s에서 현재 판단과 상태 카드를 위에 �
   expect(card.parentElement?.firstElementChild).toBe(card);
   expect(card.nextElementSibling).toBe(states);
   const slot = card.querySelector<HTMLElement>('[role="timer"]')!;
-  expect(slot.nextElementSibling).toBe(card.querySelector("[data-monitor-mascot]"));
+  expect(card.firstElementChild).toHaveAttribute("data-monitor-mascot");
   expect(slot).toBeEmptyDOMElement();
-  const active = { ...quiet, userfsm: { ...quiet.userfsm!, activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } } };
+  const active = { ...quiet, userfsm: { ...quiet.userfsm!, state: "watching_tv ongoing",
+    activities: { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" } } };
   view.rerender(<ManualSessionPane session={session([left, active])} />);
   const fullActivity = "drinking ongoing, watching_tv ongoing";
-  const person = within(states).getByRole("button", { name: "User state " + fullActivity });
+  const person = within(states).getByRole("button", { name: "User state watching_tv ongoing" });
   expect(within(states).getByRole("button", { name: "Robot state —" })).toBeInTheDocument();
   fireEvent.click(person);
   expect(within(screen.getByRole("dialog")).getByText(fullActivity)).toBeVisible();
@@ -99,23 +189,70 @@ it.each([true, false])("live=%s에서 현재 판단과 상태 카드를 위에 �
   expect(within(slot).getByText("timer")).toBeVisible();
   expect(within(slot).getByText("3s")).toBeVisible();
   expect(card.querySelector("[data-decision-action]")).toHaveTextContent(/^대기$/);
-  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^“3초 기다릴게요\.”$/);
+  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^3초 기다릴게요$/);
+  if (live) {
+    act(() => vi.advanceTimersByTime(1000));
+    expect(slot).toHaveTextContent("2s");
+    expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^2초 기다릴게요$/);
+  }
   view.rerender(<ManualSessionPane session={session([left, judged(33.5, 11, "drinking ongoing", [], at(35))])} />);
   expect(slot).toHaveTextContent("2s");
+  if (live) act(() => vi.advanceTimersByTime(2000));
   view.rerender(<ManualSessionPane session={session([left, judged(35, 11, "drinking ongoing", [], at(35))])} />);
   expect(slot).toHaveTextContent("0s");
   view.rerender(<ManualSessionPane session={session([left, quiet, timeout])} />);
-  expect(card.querySelector("[data-monitor-mascot]")?.previousElementSibling).toBe(slot);
+  expect(card.lastElementChild).toBe(slot);
   expect(slot).toBeEmptyDOMElement();
   expect(card.querySelector("[data-decision-action]")).toHaveTextContent(/^컵 치우기$/);
-  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^“컵을 치우고 있어요\.”$/);
+  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^컵을 치우고 있어요$/);
+
+  const pickup = { ...timeout, topic: "/robot/changes", robot_state: "run",
+    step: { plan_id: "cup-plan", number: 2, label: "컵 집기" } } satisfies StoredNodeDelivery;
+  const watching = { ...timeout, userfsm: { ...timeout.userfsm!, activities: { watching_tv: "watching_tv ongoing" } } };
+  const run = { ...session([left, active, watching]), stateDeliveries: [pickup] };
+  view.rerender(<ManualSessionPane session={{ ...run, phoneCommand: "녹화에서 컵을 들어 주세요" }} liveCommand="현재 컵을 들어 주세요" />);
+  expect(within(states).getByRole("button", { name: "User state watching_tv ongoing" })).toBeVisible();
+  const judgment = () => card.querySelector("[data-decision-action]")?.textContent;
+  const dialogue = () => card.querySelector("[data-dialogue]")?.textContent;
+  expect(judgment()).toBe("컵 집기");
+  expect(dialogue()).toBe(live ? "현재 컵을 들어 주세요" : "녹화에서 컵을 들어 주세요");
+  expect(card.querySelectorAll("p")).toHaveLength(1);
+  view.rerender(<ManualSessionPane session={run} liveCommand={null} />);
+  expect(judgment()).toBe("컵 집기");
+  expect(dialogue()).toBeUndefined();
+  view.rerender(<ManualSessionPane session={{ ...run, phoneCommand: "컵 집기" }} liveCommand="컵 집기" />);
+  expect(judgment()).toBeUndefined();
+  expect(dialogue()).toBe("컵 집기");
+  view.rerender(<ManualSessionPane session={session([])} liveCommand={null} />);
+  const idle = card.textContent;
+  expect(idle).not.toContain("컵 집기");
+  const tool: TraceRow = { id: "turn-off", activity_id: "tv", rev: 1, refs: { object_id: "tv_1" },
+    kind: "TOOL", name: "끄기 실행", input: "TV", output: "결과 대기 중", state: "pending", started_ms: at(45), ended_ms: null };
+  view.rerender(<ManualSessionPane session={{ ...session([]), traceRows: [tool] }} liveTrace={[tool]} />);
+  expect(judgment()).toBe("TV · 끄기 실행");
+  expect(dialogue()).toBeUndefined();
+  const result = { ...tool, rev: 2, state: "done" as const, ended_ms: at(46) };
+  view.rerender(<ManualSessionPane session={{ ...session([]), traceRows: [result] }} liveTrace={[result]} />);
+  expect(card.textContent).toBe(idle);
 });
 
-it("사용자 상태 카드: 켜진 활동(activities)이 있으면 그 상태들을, 없거나 비었으면 마지막으로 들어간 상태를 보인다(여러 활동)", () => {
+it("shows the latest active state and falls back to the last entered state when no activities remain", () => {
   const on = (j: StoredNodeDelivery, activities: Record<string, string>): StoredNodeDelivery => ({ ...j, userfsm: { ...j.userfsm!, activities } });
   expect(userFsmState([on(judged(44, 20, "drinking done"), { watching_tv: "watching_tv ongoing" })])).toBe("watching_tv ongoing");
-  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("drinking ongoing, watching_tv ongoing");
+  expect(userFsmState([on(judged(40, 19, "watching_tv ongoing", [], at(46)), { drinking: "drinking ongoing", watching_tv: "watching_tv ongoing" })])).toBe("watching_tv ongoing");
   expect(userFsmState([on(judged(36, 12, "drinking done"), {})])).toBe("drinking done");
+});
+
+it("prefers a re-entered activity over insertion order when another activity ends", () => {
+  const active = { working: "working ongoing", watching_tv: "watching_tv ongoing" };
+  const first = judged(39, 18, "watching_tv ongoing");
+  const finished = judged(40, 19, "drinking done", [
+    { t: at(40), kind: "move", trigger: "working started", from: "watching_tv ongoing", to: "working ongoing" },
+    { t: at(40), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done" },
+  ]);
+  const prior = { ...first, userfsm: { ...first.userfsm!, activities: { ...active, drinking: "drinking ongoing" } } };
+  const latest = { ...finished, userfsm: { ...finished.userfsm!, activities: active } };
+  expect(userFsmState([prior, latest])).toBe("working ongoing");
 });
 
 // 08 기록(resident-run-U1203a 08-4): 실행 영수증은 없고, 취소는 Agent Trace 「활동 종료 · 활동 취소」 줄로만 남는다.
@@ -151,18 +288,18 @@ it("취소 원인: 취소된 실행이 열린 동안 마지막으로 받은 취�
 it("현재 판단 카드(08 기록): 실행 영수증이 없어도 Agent Trace 취소 줄로 「대기」 + 실행 모듈과 같은 까닭 글을 보인다", () => {
   const through = [left, quiet, timeout, bottle, seatedAfter];
   const runs = (rows: TraceRow[]) => rows.flatMap(row => cancelledRun(row, cancelCauses(through)) ?? []);
-  expect(userFsmDecision(through, [], false, runs([cancelRow]))).toEqual({ action: "대기", lines: ["사람이 그 물건을 쓰는 중이라 멈췄어요."] });
+  expect(userFsmDecision(through, [], undefined, runs([cancelRow]))).toEqual({ action: "대기", lines: ["사람이 그 물건을 쓰는 중이라 멈췄어요."] });
   // 앉음(의자)이 원인이면 그 글
   const sitCancel = activity(at(38) + 30, seatedAfter.received_ms + 3);
-  expect(userFsmDecision([left, quiet, timeout, seatedAfter], [], false, [cancelledRun(sitCancel, cancelCauses([seatedAfter]))!]))
+  expect(userFsmDecision([left, quiet, timeout, seatedAfter], [], undefined, [cancelledRun(sitCancel, cancelCauses([seatedAfter]))!]))
     .toEqual({ action: "대기", lines: ["사용자가 돌아와 앉아서 멈췄어요."] });
   // 원인을 모르면 기다림 글
-  expect(userFsmDecision(through, [], false, runs([activity(at(38) + 30, null)]))).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+  expect(userFsmDecision(through, [], undefined, runs([activity(at(38) + 30, null)]))).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
   // 이 행동보다 먼저 열린 실행의 취소는 이 행동의 것이 아니다
-  expect(userFsmDecision(through, [], false, runs([activity(at(20), at(25))]))).toEqual({ action: "컵 치우기", lines: ["컵을 치울게요."] });
+  expect(userFsmDecision(through, [], undefined, runs([activity(at(20), at(25))]))).toEqual({ action: "컵 치우기", lines: ["컵을 치울게요."] });
   // 다시 자리를 떠 타이머가 켜지면 타이머 기다림
   const again = judged(60, 16, "drinking ongoing", [{ t: at(60), kind: "timer_start", trigger: "left seat" }], at(65), "left seat");
-  expect(userFsmDecision([...through, again], [], false, runs([cancelRow]))).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
+  expect(userFsmDecision([...through, again], [], undefined, runs([cancelRow]))).toEqual({ action: "대기", lines: ["5초 기다릴게요."] });
 });
 
 it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 글, Agent Trace는 「Cancel | 원인 근거 칩 | rest cancelled」 한 줄", () => {
@@ -174,12 +311,12 @@ it("대시보드(08 기록): 취소 뒤 현재 판단은 「대기」 + 까닭 �
   const session = { latest: snapshot, shown: snapshot, seq: 15, point: { key: "p", seq: 15, atMs: at(51) },
     through: [left, quiet, timeout, bottle, seatedAfter], stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
     live: false, playing: false, error: "", traceRows: [fsmRow, step("cancelled", "중단"), cancelRow], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: 0,
-    clipStartMs: T0, clipRange: null, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
+    clipStartMs: T0, clipRange: null, seek: () => {}, seekFilmMs: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as unknown as SessionController;
   render(<ManualSessionPane session={session} />);
   const card = screen.getByRole("region", { name: "현재 판단" });
   expect(card.querySelector("[data-decision-action]")).toHaveTextContent(/^대기$/);
-  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^“사람이 그 물건을 쓰는 중이라 멈췄어요\.”$/);
+  expect(card.querySelector("[data-dialogue]")).toHaveTextContent(/^사람이 그 물건을 쓰는 중이라 멈췄어요$/);
   const trace = screen.getByRole("region", { name: "Agent Trace" });
   const last = [...trace.querySelectorAll("tbody tr")].at(-1)!;
   const cells = [...last.querySelectorAll("td")];

@@ -1,0 +1,14 @@
+{
+  "source": "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594",
+  "device": "tv_62442cb3",
+  "watched": { "index": 1248, "offsetMs": 41607, "sha": "8cd249d2742a49346f383b49caf257bbc7af2c6a52b14528bc0793c43fb10b34" },
+  "departure": { "index": 3120, "offsetMs": 104015, "sha": "18e975283f57f63b631aad746248b9090145a54b68a0b7a7dbe4c4adeac7e432" },
+  "wide": { "index": 3240, "offsetMs": 108017, "sha": "b423f5de9cc4439f58cf4a078b5235442045738c5a71724373678a9436e491c7" },
+  "seat": { "index": 3255, "offsetMs": 108517, "sha": "1988c4f2ffb7e2a5f0832a7238116f205a9916c1423312ff2e84fdc66c6d1f27", "alsoWide": true },
+  "empty": [
+    { "index": 3276, "offsetMs": 109217, "sha": "1133c0255bc56544744f18224933ad7554c792ba5871bbf045b0e1a65220f5f0" },
+    { "index": 3311, "offsetMs": 110383, "sha": "2875cf743a20f6d73b2230b554fa706ff9af4efb12fa428e37d6deac3d8b1b18" },
+    { "index": 3326, "offsetMs": 110883, "sha": "80d5389c649ed10207acdc4c1b6f40e35f6f46c3187013ba1a7932a212153536" },
+    { "index": 3348, "offsetMs": 111617, "sha": "c5f04c68551ff8e0d9a8f4f3b5811e0c2929329a2d904fffc2359df5de8a2faf" }
+  ]
+}

@@ -25,10 +25,16 @@ export type CameraTrackUse = "pose" | "yaw" | "video";
 
 /** 영상 시각 걷기 한 번(placements.json 촬영 칸 walks): fromMs~toMs 동안 to 자리(식탁 앞 · 싱크대 앞 · room 방 대기 자리)로 고르게 걸어 toMs에 닿는다.
  *  walks는 fromMs 차례이고 겹치지 않는다. 그 밖의 때는 서 있다. */
-export interface CameraTrackWalk { fromMs: number; toMs: number; to: "table" | "sink" | "standby"; room?: string }
+export interface CameraTrackWalk { fromMs: number; toMs: number; to: "table" | "sink" | "standby"; room?: string; path?: [number, number][] }
 
 /** 영상 하나의 재생 설정(GET /api/phone/camera-track/<sha>의 replay). */
-export interface CameraTrackReplay { use: CameraTrackUse; walks: CameraTrackWalk[] }
+export interface CameraTrackReplay {
+  use: CameraTrackUse;
+  walks: CameraTrackWalk[];
+  start?: [number, number];
+  startYaw?: number;
+  yawLead?: [number, number][];
+}
 
 /** 보정 화면의 영상 하나(GET /api/phone/camera-track). start: 그 영상을 찍은 자리·방향(placements.json), 모르면 null. points: 기록 점 수. */
 export interface CameraTrackVideo {

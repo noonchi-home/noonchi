@@ -1,5 +1,5 @@
 import { Bot, CalendarDays, Eye, FlaskConical, GitCompare, House, Plug, Server, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
@@ -84,10 +84,11 @@ function CompareRow({ compare, onCompare }: { compare: CompareDays; onCompare: (
 
 /**
  * 연결·운영 상태와 폰 홈 QR을 보여 준다.
- * 상태를 보이고, 관찰 학습 켜기·끄기, 판단 비교 보기와 하루 마치기(FINISH_DAY=1인 서버)만 누를 수 있다. 입력칸이 없고, 모드를 바꾸는 일은 설정 화면에서 한다. Esc·바깥 누르기·닫기 단추로 닫힌다.
+ * 현재 트윈의 재생·시점 제어와 관찰 학습·판단 비교·하루 마치기를 함께 제공한다.
  */
-export function SettingsDialog({ hub, day = null, reflecting, failed = false, onFinish, learning = false, onLearning, compare = null, onCompare }: {
+export function SettingsDialog({ hub, twinControls, day = null, reflecting, failed = false, onFinish, learning = false, onLearning, compare = null, onCompare }: {
   hub: HubState;
+  twinControls?: ReactNode;
   /** 시스템 날짜 상태(day 메시지). 하루 마치기를 켠 서버면 날짜 줄이 보인다. */
   day?: DayView | null;
   /** 반성 화면이 도는 동안 누른 날의 날짜 상태(넘긴 뒤에도 재생이 끝날 때까지). 돌지 않으면 null. */
@@ -105,11 +106,24 @@ export function SettingsDialog({ hub, day = null, reflecting, failed = false, on
   onCompare?: (from: string) => Promise<LeaveCompare | null>;
 }) {
   const mode = MODE[hub.mode];
+  const previousFocus = useRef<HTMLElement | null>(null);
   return (
-    <DialogContent aria-describedby={undefined} className="sm:max-w-[560px]">
+    <DialogContent aria-describedby={undefined} className="sm:max-w-[560px]"
+      onOpenAutoFocus={() => { previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+      onCloseAutoFocus={event => {
+        const element = previousFocus.current;
+        if (element?.isConnected && element !== document.body) {
+          event.preventDefault();
+          element.focus();
+        }
+      }}>
       <DialogHeader>
         <DialogTitle>설정</DialogTitle>
       </DialogHeader>
+      {twinControls && <Item variant="monitor" role="group" aria-label="트윈 제어 항목" className="grid min-w-0 items-stretch gap-3 p-3">
+        <ItemTitle>트윈 제어</ItemTitle>
+        {twinControls}
+      </Item>}
       <ItemGroup role="list" aria-label="허브 상태">
         <Row icon={Plug} label="연결">
           <Status role="status" variant={hub.connected ? "success" : "error"}>

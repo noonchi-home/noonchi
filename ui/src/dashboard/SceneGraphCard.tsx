@@ -18,7 +18,7 @@ export function SceneGraphCard({ rows, trigger }: { rows: readonly SceneRow[] | 
             {row.changed && <Status variant="delivery" data-scene-changed>{EN.changed}</Status>}
             <small data-scene-place>{row.place}</small>
           </li>
-        )) : <li data-scene-empty>{EN.noScene}</li>}
+        )) : <li data-scene-empty>{rows === null ? EN.noScene : EN.noVisibleRelations}</li>}
       </ul>
       <p data-scene-trigger><small>{EN.trigger}</small>{trigger && <strong data-trigger-signal>{trigger.trigger}</strong>}</p>
     </section>

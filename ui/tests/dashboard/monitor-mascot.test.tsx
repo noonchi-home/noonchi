@@ -58,9 +58,10 @@ it("일반 모니터도 현재 판단을 먼저 두고 긴 상태 값과 판단 
   const card = screen.getByRole("region", { name: "현재 판단" });
   const states = screen.getByRole("region", { name: "현재 상태" });
   expect(card.nextElementSibling).toBe(states);
-  expect(card.querySelector("[data-monitor-mascot]")?.previousElementSibling).toBeEmptyDOMElement();
+  expect(card.firstElementChild).toHaveAttribute("data-monitor-mascot");
+  expect(card.lastElementChild).toBeEmptyDOMElement();
   const buttons = screen.getAllByRole("button", { name: /^(User|Robot) state/ });
-  const heights = () => [card, ...buttons].map(el => getComputedStyle(el).height);
+  const heights = () => [getComputedStyle(card).minHeight, ...buttons.map(el => getComputedStyle(el).height)];
   const idleHeights = heights();
   expect(idleHeights).toEqual(["150px", "84px", "84px"]);
   const long = "drinking ongoing, watching_tv ongoing";
@@ -89,4 +90,44 @@ it("타이머가 꺼져도 같은 열과 같은 높이의 빈칸이 남는다", 
   expect(timer).not.toBeVisible();
   expect(getComputedStyle(card).gridTemplateColumns).toBe(tracks);
   expect(getComputedStyle(timer).height).toBe(height);
+});
+
+it("일반 라이브 판단 제목과 대사는 실행 중인 동작을 따르고, 종료 뒤 원래 판단으로 돌아온다", () => {
+  const state = { agent: { action: "대기", state: "지켜봄", next: [] },
+    person: { prev: null, now: null, edge: null }, robot: { state: null, step: null, device: null } };
+  const run = { ...state, activeStep: { plan_id: "cup", number: 3, label: "싱크대로 가기" } };
+  const view = render(<SystemStatePane state={run} command="싱크대로 이동해 주세요" />);
+  const card = screen.getByRole("region", { name: "현재 판단" });
+  const judgment = () => card.querySelector("[data-decision-action]")?.textContent;
+  const dialogue = () => card.querySelector("[data-dialogue]")?.textContent;
+  expect(judgment()).toBe("싱크대로 가기");
+  expect(dialogue()).toBe("싱크대로 이동해 주세요");
+  expect(card.querySelectorAll("p")).toHaveLength(1);
+  view.rerender(<SystemStatePane state={run} command={null} />);
+  expect(judgment()).toBe("싱크대로 가기");
+  expect(dialogue()).toBeUndefined();
+  view.rerender(<SystemStatePane state={state} command="컵을 들어 주세요" />);
+  expect(judgment()).toBe("컵 집기");
+  expect(dialogue()).toBe("컵을 들어 주세요");
+  view.rerender(<SystemStatePane state={state} command="소파를 비춰 주세요" />);
+  expect(judgment()).toBeUndefined();
+  expect(dialogue()).toBe("소파를 비춰 주세요");
+  view.rerender(<SystemStatePane state={state} command={null} />);
+  expect(judgment()).toBe("대기");
+  expect(dialogue()).toContain("지켜봄");
+});
+
+it.each([
+  ['"1.5m 앞으로 이동해 주세요."', "1.5m 앞으로 이동해 주세요"],
+  ["“계속 진행할까요?”", "계속 진행할까요?"],
+  ['"멈춰 주세요!"', "멈춰 주세요!"],
+  ['모드 "자동"으로 바꿔 주세요.', '모드 "자동"으로 바꿔 주세요'],
+  ["TV를 확인했어요. 잠시 기다릴게요.", "TV를 확인했어요. 잠시 기다릴게요"],
+  ["잠시 기다릴게요...", "잠시 기다릴게요..."],
+])("‘%s’의 문장부호를 말풍선에 맞게 표시한다", (line, visible) => {
+  const { container, rerender } = render(<DecisionCard lines={[line]}/>);
+  const dialogue = () => container.querySelector("[data-dialogue]")?.textContent;
+  expect(dialogue()).toBe(visible);
+  rerender(<DecisionCard command={line} lines={[]}/>);
+  expect(dialogue()).toBe(visible);
 });

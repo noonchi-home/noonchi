@@ -15,9 +15,14 @@
 // 켠 상태를 떠나지 않는 다른 활동의 화살표는 그 타이머를 건드리지 않는다(명세 5). 다 되면 켠 상태의 Timeout 화살표를 탄다.
 // 화살표 조건(when): 그 Trigger들이 모두 지금 성립할 때만 탄다. 가전은 그 가전의 마지막 신호, 자리는 그 가구의 마지막 앉음 · 떠남이다.
 // 조건이 안 된 화살표가 가는 상태는 LLM 상태 맞추기로도 가지 않는다(09: 소파에 앉았지만 TV가 안 켜졌으면 시청 중으로 맞추지 않고 타이머를 기다린다).
+import type { SofaViewingObservation, TvVacancyObservation, TvViewingEvidence, UserFsmEvent } from "../../contract/userfsm.js";
+import { TV_VACANCY_EMPTY, TV_VACANCY_INTERRUPTED } from "../../shared/userfsm.js";
+import { SOFA_DEPARTURE, TV_OFF_ACTION, tvVacancyState } from "./tv-vacancy-policy.js";
+import { DRINKING, SOFA_WATCH, SofaViewingGate, WATCHING_TV, isWatchCleanup, watchingSignal, type ApplianceTrigger } from "./sofa-viewing.js";
 import { headWithin } from "../../shared/cut.js";
 import type { Evidence } from "../keyword/triggers.js";
-import { START_TIMER, STOP_TIMER, TIMEOUT, activityOf, isDoing, isDone, type Edge, type State, type UserFsm } from "./fsm.js";
+import { START_TIMER, STOP_TIMER, TIMEOUT, WATCHING_DONE, activityOf, isDoing, isDone, type Edge, type State, type UserFsm } from "./fsm.js";
+import type { FsmTimerTrace } from "../../contract/userfsm.js";
 
 /** 처음 상태. 맨 처음에만 있고 다시 돌아오지 않는다. 이름·답 낱말은 목록과 같은 영어다. */
 export const IDLE = "idle";
@@ -34,24 +39,13 @@ export interface Trigger { t: number; trigger: string; evidence?: Evidence }
 export interface CameraResult extends Trigger { state?: string; states?: readonly string[] }
 /** 이번 답이 말한 상태들: `states`가 있으면 그것, 아니면 `state` 하나, 둘 다 없으면 빈 목록. */
 export const saidStates = (x: Pick<CameraResult, "state" | "states">): readonly string[] => x.states ?? (x.state ? [x.state] : []);
-export interface Happened {
-  t: number;
-  /** move 화살표로 이동, align 화살표 없이 LLM 상태로 이동, unknown_state LLM이 FSM에 없는 상태를 말함, ignore 무시,
-   *  action 로봇 행동, skip 이미 되어 있어 넘어감, timer_start·timer_stop 타이머. */
-  kind: "move" | "align" | "unknown_state" | "ignore" | "action" | "skip" | "timer_start" | "timer_stop";
-  trigger: string;
-  /** 그때 상태. */
-  from?: string;
-  to?: string;
-  action?: string;
-  /** 어느 활동의 일인지(밤 AI가 읽음). 그 일 앞이나 뒤에 켜진 활동이 둘 이상일 때만 싣는다: 하나면 상태 이름으로 분명하고,
-   *  싣지 않아야 활동 하나 흐름의 결과가 그대로다. 화살표를 탄 일은 도착 상태의 활동,
-   *  타이머 끝·멈춤은 그 타이머의 활동, 맞추기·모르는 상태는 말한 상태의 활동. ignore에는 싣지 않는다. */
-  activity?: string;
-}
+export type Happened = UserFsmEvent;
 
 /** 활동 하나의 타이머: 켠 상태와 그 상태의 Timeout 화살표, 남은 밀리초와, 세는 중이면 다시 세기 시작한 시각(멈췄으면 null). */
-type Timer = { owner: string; edge: Edge | undefined; left: number; since: number | null };
+type Timer = { owner: string; edge: Edge | undefined; left: number; since: number | null; deferred?: true };
+type RunnerInput = { kind: "device"; t: number; device: ApplianceTrigger }
+  | { kind: "sofa"; t: number; photo: SofaViewingObservation }
+  | { kind: "camera"; t: number; camera: CameraResult };
 
 const DEVICE_WORDS = ["on", "off", "opened", "closed"];
 /** 가전 트리거의 가전 이름(「tv on」 → 「tv」). 가전 트리거가 아니면 null. */
@@ -83,7 +77,13 @@ export class UserFsmRunner {
   readonly activities = new Map<string, string>();
   /** 활동 → 그 활동의 타이머, 넣은 차례(명세 5). */
   private timers = new Map<string, Timer>();
-  private waiting: Trigger[] = [];
+  private vacancy: { end: number; device: string } | undefined;
+  private waiting: RunnerInput[] = [];
+  private readonly viewing = new SofaViewingGate();
+  private readonly watchEdge: Edge | undefined;
+  private drinkStarted = -Infinity;
+  private watchCleanupDone = false;
+  private advancedThrough = -Infinity;
   private devices = new Map<string, string>();
   /** 가구마다 마지막 자리 트리거가 앉음이었는가. */
   private seats = new Map<string, boolean>();
@@ -93,42 +93,135 @@ export class UserFsmRunner {
 
   constructor(private readonly fsm: UserFsm) {
     this.idle = idleArrows(fsm);
+    this.watchEdge = this.stateOf(DRINKING)?.next.find(isWatchCleanup);
   }
 
   /** 가전 트리거. 카메라 시각이 이 시각을 지날 때까지 기다린다. */
-  appliance(x: Trigger): void {
-    this.waiting.push(x);
+  appliance(x: ApplianceTrigger): void {
+    this.waiting.push({ kind: "device", t: x.t, device: x });
+  }
+
+  observeSofa(photo: SofaViewingObservation): void {
+    this.waiting.push({ kind: "sofa", t: photo.t, photo });
   }
 
   /** 카메라 결과(2초마다, 「없음」·「자리 안 보임」 포함). 이 시각까지 일어난 일을 시각 순서로 처리한 뒤 LLM 상태로 맞춘다. */
-  camera(x: CameraResult): Happened[] {
-    const out: Happened[] = [];
-    const due = this.waiting.filter((w) => w.t <= x.t).sort((a, b) => a.t - b.t);
-    this.waiting = this.waiting.filter((w) => w.t > x.t);
-    for (const w of due) {
-      this.timeout(w.t, out);
-      this.handle(w, out);
-    }
-    this.timeout(x.t, out);
-    if (x.trigger === SEAT_UNSEEN) this.pause(x.t);
-    else this.resume(x.t);
-    if (x.trigger !== NOTHING && x.trigger !== SEAT_UNSEEN) this.handle(x, out);
+  camera(x: CameraResult, observed = x.t, timers?: FsmTimerTrace[]): Happened[] {
+    const out = this.advance(observed, x, timers);
     this.align(x, out);
     return out;
   }
 
   /** 시각만 지남(카메라 결과 없이, 타이머 끝 알람): t까지 온 가전 트리거를 시각 순서로 처리하고 t까지 끝난 타이머의 Timeout을 처리한다.
    *  t 뒤 가전 트리거는 카메라 시각을 기다린다(실제 U1203t 09-1: 40.6초 TV 켜짐을 두고 41.6초 Timeout이 먼저 컵을 치웠다). */
-  clock(t: number): Happened[] {
+  clock(t: number, timers?: FsmTimerTrace[]): Happened[] {
+    return this.advance(t, undefined, timers);
+  }
+
+  private advance(t: number, camera?: CameraResult, timers?: FsmTimerTrace[]): Happened[] {
     const out: Happened[] = [];
-    const due = this.waiting.filter((w) => w.t <= t).sort((a, b) => a.t - b.t);
-    this.waiting = this.waiting.filter((w) => w.t > t);
-    for (const w of due) {
-      this.timeout(w.t, out);
-      this.handle(w, out);
+    const due = this.waiting.filter(w => w.t <= t);
+    this.waiting = this.waiting.filter(w => w.t > t);
+    if (camera) due.push({ kind: "camera", t: camera.t, camera });
+    due.sort((a, b) => a.t - b.t);
+    let i = 0;
+    let lateEvidence = false;
+    while (i < due.length) {
+      const at = due[i]!.t;
+      this.timeout(at, out, timers, false);
+      let checkViewing = false;
+      const start = i;
+      while (i < due.length && due[i]!.t === at) {
+        const input = due[i++]!;
+        if (input.kind === "device" && input.device.deviceId) {
+          this.viewing.device(input.device);
+          if (input.device.trigger === "tv on") checkViewing = true;
+        } else if (input.kind === "sofa") {
+          this.viewing.photo(input.photo);
+          checkViewing ||= input.photo.observation.kind === "watching";
+        } else if (input.kind === "camera") {
+          const seat = seatOf(input.camera.trigger);
+          if (seat && (seat[0] === "sofa" ? !seat[1] : seat[1])) this.viewing.left(at);
+        }
+      }
+      const batch = due.slice(start, i);
+      for (const input of batch) {
+        if (input.kind === "device" && input.device.deviceId) this.handleDevice(input.device, out, timers);
+      }
+      if (at < this.advancedThrough) lateEvidence ||= checkViewing;
+      else {
+        if (checkViewing) this.confirmViewing(at, out);
+        this.releaseDeferredDrink(at);
+      }
+      this.timeout(at, out, timers);
+      for (const input of batch) {
+        if (input.kind === "device" && !input.device.deviceId) this.handleDevice(input.device, out, timers);
+        if (input.kind === "camera") {
+          const x = input.camera;
+          if (x.trigger === SEAT_UNSEEN) this.pause(at, out.length, timers);
+          else this.resume(at, out.length, timers);
+          if (x.trigger !== NOTHING && x.trigger !== SEAT_UNSEEN) this.handle(x, out, timers);
+        }
+      }
     }
-    this.timeout(t, out);
+    this.advancedThrough = Math.max(this.advancedThrough, t);
+    if (lateEvidence) this.confirmViewing(this.advancedThrough, out);
+    this.releaseDeferredDrink(this.advancedThrough);
+    this.timeout(this.advancedThrough, out, timers);
     return out;
+  }
+
+  private releaseDeferredDrink(t: number): void {
+    const drink = this.timers.get("drinking");
+    if (!drink?.deferred || this.viewing.awaitingViewing(this.drinkStarted) || (drink.edge && isWatchCleanup(drink.edge))) return;
+    delete drink.deferred;
+    drink.since = t;
+    drink.left = 0;
+  }
+
+  private handleDevice(x: ApplianceTrigger, out: Happened[], timers?: FsmTimerTrace[]): void {
+    if (x.initial) {
+      const device = deviceOf(x.trigger);
+      if (device) this.devices.set(device, x.trigger);
+    } else {
+      const first = out.length;
+      this.handle(x, out, timers);
+      if (x.trigger === "tv off" && x.deviceId) {
+        for (let i = first; i < out.length; i++) out[i]!.device_id = x.deviceId;
+      }
+    }
+  }
+
+  private confirmViewing(t: number, out: Happened[]): void {
+    if (!this.watchEdge || this.watchCleanupDone || !this.fromStates().includes(DRINKING)) return;
+    const evidence = this.viewing.evidence(t, this.drinkStarted);
+    if (!evidence || !this.met(this.watchEdge, true)) return;
+    this.watchCleanupDone = true;
+    this.take(this.watchEdge, { t, trigger: SOFA_WATCH }, out, DRINKING, evidence);
+  }
+
+  tvVacancy(observation: TvVacancyObservation, timers?: FsmTimerTrace[]): Happened[] {
+    const state = tvVacancyState(this.fsm);
+    if (state?.timerSec === undefined) return [];
+    const { kind, t, device_id } = observation;
+    const activity = activityOf(state.id);
+    const trigger = kind === "start" ? TV_VACANCY_EMPTY : kind === "stop" ? TV_VACANCY_INTERRUPTED : TIMEOUT;
+    const action = kind === "start" ? START_TIMER : kind === "stop" ? STOP_TIMER : TV_OFF_ACTION;
+    if (!state.next.some(edge => edge.to === state.id && edge.action === action && edge.on.includes(trigger))) return [];
+    const frame_id = kind === "stop" ? undefined : observation.frame_id;
+    const event = { t, trigger, activity, device_id, ...(frame_id ? { frame_id } : {}) };
+    if (kind === "start") {
+      if (this.vacancy) return [];
+      const remainingMs = state.timerSec * 1000;
+      this.vacancy = { end: t + remainingMs, device: device_id };
+      timers?.push({ ...event, kind: "timer_start", before: 0, remainingMs });
+      return [{ ...event, kind: "timer_start" }];
+    }
+    if (this.vacancy?.device !== device_id || (kind === "expire" && t < this.vacancy.end)) return [];
+    this.vacancy = undefined;
+    if (kind === "stop") return [{ ...event, kind: "timer_stop" }];
+    timers?.push({ ...event, kind: "timer_end", before: 0, remainingMs: 0 });
+    return [{ ...event, kind: "action", action }];
   }
 
   /** 신호를 찾는 출발 상태: 켜진 활동들의 상태(넣은 차례) + 마지막으로 들어간 상태(맨 뒤), 겹치면 한 번. */
@@ -141,7 +234,12 @@ export class UserFsmRunner {
     const said = saidStates(x);
     const prev = this.lastSaid;
     this.lastSaid = new Map(said.map((s) => [activityOf(s), s]));
-    for (const s of said) if (prev.get(activityOf(s)) === s) this.alignOne(s, x.t, out);
+    for (const s of said) {
+      const activity = activityOf(s);
+      if (s === WATCHING_TV && tvVacancyState(this.fsm) && out.some(h => h.trigger === SOFA_DEPARTURE && h.to === WATCHING_DONE)) {
+        this.lastSaid.delete(activity);
+      } else if (prev.get(activity) === s) this.alignOne(s, x.t, out);
+    }
   }
 
   /** 말한 상태의 활동이 지금 그 상태가 아니면 맞춘다. 켜진 활동이면 그 활동 자기 상태에서, 꺼진 활동이면 마지막으로 들어간 상태에서 화살표를 찾는다(명세 7). */
@@ -149,6 +247,8 @@ export class UserFsmRunner {
     const a = activityOf(said);
     const cur = this.activityState(a);
     if (said === cur) return;
+    if (a === activityOf(WATCHING_TV) && this.watchEdge
+      && this.fromStates().includes(DRINKING) && !this.watchCleanupDone) return;
     const from = cur ?? this.state;
     const before = this.activities.size;
     if (!this.stateOf(said)) {
@@ -168,7 +268,7 @@ export class UserFsmRunner {
     const got: [Happened, string][] = [];
     this.leave(t, ALIGN, from, said, got);
     got.push([{ t, kind: "align", trigger: ALIGN, from, to: said }, a]);
-    this.enter(said);
+    this.enter(said, t);
     this.put(out, got, before);
   }
 
@@ -178,10 +278,16 @@ export class UserFsmRunner {
     return ends.length ? Math.min(...ends) : null;
   }
 
+  timerAlarmEnd(): number | null {
+    const ends = [...this.timers.values()].flatMap(tm => tm.since === null || tm.deferred ? [] : [tm.since + tm.left]);
+    return ends.length ? Math.min(...ends) : null;
+  }
+
   /** 세는 중인 타이머의 활동 → 끝 시각(ms). */
   timerEnds(): Record<string, number> {
     const ends: Record<string, number> = {};
     for (const [a, tm] of this.timers) if (tm.since !== null) ends[a] = tm.since + tm.left;
+    if (this.vacancy) ends.watching_tv = this.vacancy.end;
     return ends;
   }
 
@@ -199,35 +305,50 @@ export class UserFsmRunner {
     return id === IDLE ? this.idle : this.stateOf(id)?.next ?? [];
   }
 
-  private pause(t: number): void {
-    for (const tm of this.timers.values()) if (tm.since !== null) {
+  private pause(t: number, before: number, timers?: FsmTimerTrace[]): void {
+    for (const [activity, tm] of this.timers) if (tm.since !== null && !tm.deferred) {
       tm.left -= t - tm.since;
       tm.since = null;
+      timers?.push({ kind: "timer_pause", before, t, activity, remainingMs: tm.left });
     }
   }
 
-  private resume(t: number): void {
-    for (const tm of this.timers.values()) if (tm.since === null) tm.since = t;
+  private resume(t: number, before: number, timers?: FsmTimerTrace[]): void {
+    for (const [activity, tm] of this.timers) if (tm.since === null) {
+      tm.since = t;
+      timers?.push({ kind: "timer_resume", before, t, activity, remainingMs: tm.left });
+    }
   }
 
   /** t까지 끝난 타이머마다(이른 것부터, 같으면 넣은 차례) 끝난 시각에 켠 상태의 Timeout 화살표를 탄다. */
-  private timeout(t: number, out: Happened[]): void {
+  private timeout(t: number, out: Happened[], timers?: FsmTimerTrace[], inclusive = true): void {
     for (;;) {
       let first: [string, Timer, number] | null = null;
       for (const [a, tm] of this.timers) {
-        const end = tm.since === null ? Infinity : tm.since + tm.left;
-        if (end <= t && (!first || end < first[2])) first = [a, tm, end];
+        const end = tm.since === null || tm.deferred ? Infinity : tm.since + tm.left;
+        if ((end < t || (inclusive && end === t)) && (!first || end < first[2])) first = [a, tm, end];
       }
       if (!first) return;
-      const [a, { owner, edge }, end] = first;
+      const [a, timer, end] = first;
+      const { owner, edge } = timer;
+      const watchCleanup = owner === DRINKING && edge && isWatchCleanup(edge);
+      if (edge?.action === "clear cup" && owner === DRINKING && this.watchEdge
+        && (watchCleanup || this.viewing.awaitingViewing(this.drinkStarted))) {
+        timer.deferred = true;
+        timers?.push({ kind: "timer_defer", before: out.length, t: end, activity: a, remainingMs: 0 });
+        out.push({ t: end, kind: "ignore", trigger: TIMEOUT, from: owner });
+        continue;
+      }
       this.timers.delete(a);
-      if (edge) this.take(edge, { t: end, trigger: TIMEOUT }, out, owner);
+      timers?.push({ kind: "timer_end", before: out.length, t: end, activity: a, remainingMs: 0 });
+      if (edge && !(owner === DRINKING && isWatchCleanup(edge))) this.take(edge, { t: end, trigger: TIMEOUT }, out, owner, undefined, timers);
     }
   }
 
   /** 화살표 조건이 모두 지금 성립하는가(조건이 없으면 그렇다). */
-  private met(e: Edge): boolean {
+  private met(e: Edge, verifiedViewing = false): boolean {
     return (e.when ?? []).every((w) => {
+      if (verifiedViewing && watchingSignal(w)) return true;
       const device = deviceOf(w);
       if (device) return this.devices.get(device) === w;
       const seat = seatOf(w);
@@ -235,7 +356,8 @@ export class UserFsmRunner {
     });
   }
 
-  private handle(x: Trigger, out: Happened[]): void {
+  private handle(x: Trigger, out: Happened[], timers?: FsmTimerTrace[]): void {
+    if (x.trigger === TV_VACANCY_EMPTY || x.trigger === TV_VACANCY_INTERRUPTED) return;
     const device = deviceOf(x.trigger);
     if (device) this.devices.set(device, x.trigger);
     const seat = seatOf(x.trigger);
@@ -243,24 +365,27 @@ export class UserFsmRunner {
     // 출발 상태마다 탈 첫 화살표를 모은다. 도착 활동이 같은 화살표는 먼저 나온 하나만(명세 「빈칸 하나」). 다 모은 뒤 탄다.
     const picked: [Edge, string][] = [];
     for (const f of this.fromStates()) {
-      const edge = this.arrowsOf(f).find((e) => e.on.includes(x.trigger) && this.met(e));
+      const edge = this.arrowsOf(f).find((e) => e.on.includes(x.trigger) && this.met(e)
+        && !(f === DRINKING && (isWatchCleanup(e) || (this.watchEdge && e.action === STOP_TIMER && watchingSignal(x.trigger)))));
       if (edge && !picked.some(([e]) => activityOf(e.to) === activityOf(edge.to))) picked.push([edge, f]);
     }
-    for (const [edge, f] of picked) this.take(edge, x, out, f);
+    for (const [edge, f] of picked) this.take(edge, x, out, f, undefined, timers);
     if (!picked.length) out.push({ t: x.t, kind: "ignore", trigger: x.trigger, from: this.state });
   }
 
   /** from 상태에서 화살표를 탄다. 타이머는 도착 상태의 활동 것이다. */
-  private take(edge: Edge, x: Trigger, out: Happened[], from: string): void {
+  private take(edge: Edge, x: Trigger, out: Happened[], from: string, viewing?: TvViewingEvidence, timers?: FsmTimerTrace[]): void {
     const a = activityOf(edge.to);
     const before = this.activities.size;
     const got: [Happened, string][] = [];
     if (edge.action === START_TIMER) {
+      if (from === DRINKING && this.watchCleanupDone) return;
       const state = this.stateOf(from);
       if (this.timers.has(a)) got.push([{ t: x.t, kind: "skip", trigger: x.trigger, action: START_TIMER }, a]);
       // 0초 타이머는 켜지 않는다: Timeout 화살표가 다시 켜도 timeout()이 끝나게
       else if (state?.timerSec !== undefined && state.timerSec > 0) {
         this.timers.set(a, { owner: from, edge: state.next.find((e) => e.on.includes(TIMEOUT)), left: state.timerSec * 1000, since: x.t });
+        timers?.push({ kind: "timer_start", before: out.length, t: x.t, trigger: x.trigger, activity: a, remainingMs: state.timerSec * 1000 });
         got.push([{ t: x.t, kind: "timer_start", trigger: x.trigger }, a]);
       }
     } else if (edge.action === STOP_TIMER) {
@@ -270,15 +395,19 @@ export class UserFsmRunner {
         got.push([{ t: x.t, kind: "timer_stop", trigger: x.trigger }, a]);
       }
     } else {
+      if (viewing) {
+        if (this.timers.delete("drinking")) got.push([{ t: x.t, kind: "timer_stop", trigger: x.trigger }, "drinking"]);
+        this.leave(x.t, x.trigger, from, edge.to, got);
+      }
       const done = this.act(edge, x);
       if (done) got.push([done, a]);
     }
     if (edge.to !== from) {
-      this.leave(x.t, x.trigger, from, edge.to, got);
+      if (!viewing) this.leave(x.t, x.trigger, from, edge.to, got);
       got.push([{ t: x.t, kind: "move", trigger: x.trigger, from, to: edge.to }, a]);
-      this.enter(edge.to);
+      this.enter(edge.to, x.t);
     }
-    this.put(out, got, before);
+    this.put(out, viewing ? got.map(([h, activity]) => [{ ...h, viewing }, activity]) : got, before);
   }
 
   /** 화살표의 로봇 행동(없으면 undefined). */
@@ -307,7 +436,11 @@ export class UserFsmRunner {
   }
 
   /** 상태를 옮긴다. 「~ ongoing」이면 그 활동을 켜고, 아니면 끈다. */
-  private enter(to: string): void {
+  private enter(to: string, t: number): void {
+    if (to === DRINKING && this.activityState("drinking") !== DRINKING) {
+      this.drinkStarted = t;
+      this.watchCleanupDone = false;
+    }
     this.state = to;
     if (isDoing(to)) this.activities.set(activityOf(to), to);
     else this.activities.delete(activityOf(to));

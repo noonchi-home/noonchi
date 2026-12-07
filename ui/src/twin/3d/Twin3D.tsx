@@ -2,7 +2,10 @@ import { TriangleAlert } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Alert, AlertTitle } from "../../components/ui/alert";
 import { TwinEngine } from "./engine";
-import { CAMERA_MS, type Box, type MapCamera } from "./view";
+import { SurfaceObservations, type TwinEvidence } from "./observations";
+export type { TwinEvidence } from "./observations";
+import { CAMERA_MS, type Box, type MapCamera, type TwinEye } from "./view";
+export type { TwinEye } from "./view";
 
 /** 상자 레이아웃 크기(transform 앞, ResizeObserver). 처음에는 바로 읽고, 바뀌면 150 ms 동안 더 바뀌지 않을 때 한 번 읽는다. */
 export function useLayoutBox(ref: RefObject<HTMLElement | null>): Box {
@@ -21,24 +24,29 @@ export function useLayoutBox(ref: RefObject<HTMLElement | null>): Box {
   return box;
 }
 
-/**
- * 구운 집 3D 트윈 캔버스 하나. 상자(box)가 정해지면 엔진을 한 번 불러오고, view가 바뀌면 moveMs 동안 카메라를 옮긴다.
- * 그 view로 첫 그림을 그리면 캔버스에 data-twin3d="ready"를 단다. 캔버스는 마우스를 받지 않는다.
- */
-export function Twin3D({ home, box, view, moveMs = CAMERA_MS, onReady, onEngine }: {
+interface TwinProps {
   home: string;
   box: Box;
   view: MapCamera;
+  eye?: TwinEye | null;
+  evidence?: TwinEvidence | null;
   moveMs?: number;
   onReady?: () => void;
   onEngine?: (engine: TwinEngine | null) => void;
-}) {
+}
+
+export function Twin3D(props: TwinProps) {
+  // 모드 전환 중 이전 WebGL 문맥을 해제해도 새 캔버스에는 영향을 주지 않는다.
+  return <TwinCanvas key={props.home + (props.eye ? "/eye" : "/map")} {...props} />;
+}
+
+function TwinCanvas({ home, box, view, eye, evidence, moveMs = CAMERA_MS, onReady, onEngine }: TwinProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<TwinEngine | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const latest = useRef({ box, view, onReady, onEngine });
-  latest.current = { box, view, onReady, onEngine };
+  const latest = useRef({ box, view, eye, onReady, onEngine });
+  latest.current = { box, view, eye, onReady, onEngine };
   const sized = box.width > 0 && box.height > 0;
 
   useEffect(() => {
@@ -48,7 +56,7 @@ export function Twin3D({ home, box, view, moveMs = CAMERA_MS, onReady, onEngine 
     let made: TwinEngine | null = null;
     // StrictMode의 붙였다 떼기에서는 시작하지 않는다(같은 그림판에 엔진 둘이 붙지 않게)
     const start = setTimeout(() => {
-      TwinEngine.load({ canvas: el, home, box: latest.current.box, dpr: window.devicePixelRatio || 1 })
+      TwinEngine.load({ canvas: el, home, box: latest.current.box, dpr: window.devicePixelRatio || 1, eye: latest.current.eye })
         .then((e) => {
           if (!live) { e.dispose(); return; }
           made = e;
@@ -59,6 +67,7 @@ export function Twin3D({ home, box, view, moveMs = CAMERA_MS, onReady, onEngine 
             latest.current.onReady?.();
           });
           e.resize(latest.current.box);
+          if (latest.current.eye) e.setFirstPersonPose(latest.current.eye);
           e.setView(latest.current.view, 0);
           setEngine(e);
           latest.current.onEngine?.(e);
@@ -79,11 +88,15 @@ export function Twin3D({ home, box, view, moveMs = CAMERA_MS, onReady, onEngine 
   }, [home, sized]);
 
   useEffect(() => { engine?.resize(box); }, [engine, box.width, box.height]);
-  useEffect(() => { engine?.setView(latest.current.view, moveMs); }, [engine, view.cx, view.cy, view.scale, moveMs]);
+  useEffect(() => { if (!latest.current.eye) engine?.setView(latest.current.view, moveMs); }, [engine, view.cx, view.cy, view.scale, moveMs]);
+  useLayoutEffect(() => {
+    if (latest.current.eye) engine?.setFirstPersonPose(latest.current.eye);
+  }, [engine, eye?.position[0], eye?.position[1], eye?.height_m, eye?.yaw_deg, eye?.pitch_deg]);
 
   return (
     <>
       <canvas ref={canvas} data-twin3d={ready ? "ready" : "loading"} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
+      {engine && evidence && <SurfaceObservations engine={engine} evidence={evidence}/>}
       {failed && (
         <div className="absolute inset-0 grid place-items-center p-4">
           <Alert variant="error" className="w-auto max-w-md"><TriangleAlert aria-hidden="true" /><AlertTitle>3D 트윈을 불러오지 못했어요.</AlertTitle></Alert>

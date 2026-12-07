@@ -1,4 +1,4 @@
-export { TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
+export { NO_VIEWER_MS, TvWatch, viewerAt, type TvOfferNote } from "./tv-watch.js";
 export { GOAL_DEFAULTS, GoalWatch, type GoalPorts } from "./watch.js";
 export { goalRoutes } from "./node.js";
 export { RoomWatch, type CheckingVisit } from "./room-watch.js";
@@ -8,4 +8,4 @@ export { BeerObservation, viewerSurface, type BeerAction, type BeerPower } from 
 export { CUP_WINDOW_MS, CupObservation } from "./cup.js";
 export { TvHabitWatch, publishTvHabit, watchEndPlace } from "./tv-habit.js";
 export { startGoalNode, type GoalNode } from "./start.js";
-export { manualViewer } from "./tv-evidence.js";
+export { manualViewer, PicturedViewingPosition } from "./tv-evidence.js";

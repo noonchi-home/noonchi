@@ -8,12 +8,15 @@ import type { PlanStep, PlanView } from "../../../src/contract/plan.ts";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { applyTraceRow, keptTraceRows } from "./session-trace";
+import { displayTimerEnd } from "./user-fsm";
 import { WORDS } from "./words";
 
 type Decision = Extract<BrainLog, { type: "decision" }>;
 type Reflection = Extract<BrainLog, { type: "reflection" }>;
 
 export interface DashData {
+  timerEndMs?: number | null;
+  tvVacancyTimer?: boolean;
   traceEpoch: string | null;
   trace: TraceRow[];
   plan: PlanView | null;
@@ -117,10 +120,15 @@ function reflectionThoughts(r: Reflection): ThoughtMessage[] {
   ];
 }
 
-export function reduceDash(s: DashData, m: ServerMessage): DashData {
+export function reduceDash(s: DashData, m: ServerMessage, receivedMs?: number): DashData {
   switch (m.type) {
     case "hello":
       return { ...EMPTY_DASH, traceEpoch: m.trace_epoch ?? null };
+    case "userfsm_timer": {
+      const end = displayTimerEnd(m.timer_ends, m.end_ms);
+      return { ...s, timerEndMs: end === null ? null : (receivedMs ?? m.now_ms) + (end - m.now_ms),
+        tvVacancyTimer: m.timer_ends?.watching_tv !== undefined };
+    }
     case "trace": {
       if (m.epoch !== s.traceEpoch) return s;
       const rows = new Map(s.trace.map(row => [row.id, row]));

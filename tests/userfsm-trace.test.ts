@@ -1,7 +1,5 @@
-// Agent Trace의 사용자 FSM 줄(src/server/home/trace.ts HomeTrace.userFsm): 판단 한 번마다 FSM에 들어간 Trigger는 「Trigger 인식」(입력 근거 → 출력 Trigger 이름),
-// 상태 이동·타이머·행동은 「사용자 FSM 판단」(PPT 06 슬라이드 말, 옛 이름 FSM 이동) 줄이다.
-import { expect, it, vi } from "vitest";
-import type { UserFsmJudgment } from "../src/contract/userfsm.js";
+import { expect, it } from "vitest";
+import type { FsmTimerTrace, UserFsmJudgment } from "../src/contract/userfsm.js";
 import { evidenceLine, evidenceText } from "../src/brain/userfsm/labels.js";
 import { HomeTrace } from "../src/server/home/trace.js";
 
@@ -9,23 +7,47 @@ const T = (sec: number) => 1_796_000_000_000 + sec * 1000;
 const judgment = (j: Partial<UserFsmJudgment> & Pick<UserFsmJudgment, "happened" | "state">): UserFsmJudgment =>
   ({ observed_ms: T(0), trigger: "none", rejected: [], ...j });
 
-function rows(list: UserFsmJudgment[]) {
+it("검증된 시청과 선택된 컵 정리를 별개로 기록한다", () => {
   const trace = new HomeTrace("e", () => T(100), () => {});
-  for (const j of list) trace.userFsm(j);
+  const viewing = { device_id: "tv_1", person_id: "person", frame_id: "frame_1", power_on_ms: T(29), watching_ms: T(30) };
+  const signal = { t: T(30), trigger: "watching tv from sofa", viewing };
+  trace.userFsm(judgment({ observed_ms: T(30), happened: [
+    { t: T(29), kind: "ignore", trigger: "tv on", from: "drinking ongoing" },
+    { ...signal, kind: "timer_stop", activity: "drinking" },
+    { ...signal, kind: "action", action: "clear cup" },
+    { ...signal, kind: "move", from: "drinking ongoing", to: "watching_tv ongoing" },
+  ], state: "watching_tv ongoing" }));
+  const observations = trace.snapshot().rows;
+  expect(observations.map((row) => [row.event, row.fsm, row.output])).toEqual([
+    ["trigger", undefined, "TV 켜짐"],
+    ["fsm_move", "check", "소파에서 TV 시청"],
+    ["fsm_move", "timer_stop", "타이머 멈춤"],
+    ["fsm_move", "move", "TV 시청 중"],
+  ]);
+  trace.userFsmSelection(signal, { decision_id: "userfsm-clean", object_id: "cup_1" }, "컵 치우기", T(31));
+  expect(trace.snapshot().rows.at(-1)).toMatchObject({
+    event: "fsm_move", fsm: "action", cause_id: observations[1]?.id, refs: { decision_id: "userfsm-clean", object_id: "cup_1" },
+    input: "TV 켜짐 + 소파에서 TV 시청", output: "컵 치우기", started_ms: T(31), ended_ms: T(31),
+  });
+});
+
+function rows(list: UserFsmJudgment[], timers: FsmTimerTrace[][] = []) {
+  const trace = new HomeTrace("e", () => T(100), () => {});
+  list.forEach((judgment, index) => trace.userFsm(judgment, timers[index]));
   return trace.snapshot().rows.map((r) => [r.kind, r.name, r.input, r.output]);
 }
 
-it("08: 자리 떠남 → 타이머 시작(5초) → Timeout → 음수 끝(판단 줄 OUTPUT은 새 상태만, 행동은 빠진다)", () => {
+it("08: 자리 떠남 → 타이머 시작(5초) → 타이머 만료 → 음수 끝", () => {
   expect(rows([
     judgment({ observed_ms: T(30), trigger: "left seat(chair)", evidence: { subject: "person", relation: "sitting_on", object: "chair", change: "end" },
       happened: [{ t: T(30), kind: "timer_start", trigger: "left seat(chair)" }], state: "drinking ongoing", timer_end_ms: T(35) }),
     judgment({ observed_ms: T(32), happened: [], state: "drinking ongoing", timer_end_ms: T(35) }),
     judgment({ observed_ms: T(36), happened: [{ t: T(35), kind: "move", trigger: "Timeout", from: "drinking ongoing", to: "drinking done" },
       { t: T(35), kind: "action", trigger: "Timeout", action: "clear cup" }], state: "drinking done" }),
-  ])).toEqual([
+  ], [[], [], [{ kind: "timer_end", before: 0, t: T(35), activity: "drinking", remainingMs: 0 }]])).toEqual([
     ["AGENT", "Trigger 인식", "사람1 앉아 있다 의자1 끝", "자리 떠남(의자)"],
     ["AGENT", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 5초"],
-    ["AGENT", "Trigger 인식", "타이머", "타이머 끝남"],
+    ["AGENT", "사용자 FSM 판단", "음수 중", "타이머 끝남"],
     ["AGENT", "사용자 FSM 판단", "타이머 끝남", "음수 끝"],
   ]);
 });
@@ -52,8 +74,7 @@ it("마시기 시작(관계 근거)은 화살표 없이 LLM 상태로 맞춘 이
     .toEqual([["AGENT", "사용자 FSM 판단", "대기", "음수 중"]]);
 });
 
-// 02 렌더: 사용자 FSM이 행동(TV 끄기)을 이동(TV 시청 끝)보다 먼저 냈다. 같은 Trigger의 행동과 이동은 차례와 상관없이 한 줄이다
-it("02: 자리 떠남(소파) → 사용자 FSM 판단 한 줄 「TV 시청 끝」(행동이 이동보다 먼저 와도, OUTPUT은 새 상태만)", () => {
+it("02: 자리 떠남(소파) 다음 새 사용자 상태는 TV 시청 끝이다", () => {
   expect(rows([judgment({ observed_ms: T(30), trigger: "left seat(sofa)", evidence: { subject: "person", relation: "sitting_on", object: "sofa", change: "end" },
     happened: [{ t: T(30), kind: "action", trigger: "left seat(sofa)", action: "turn off tv" },
       { t: T(30), kind: "move", trigger: "left seat(sofa)", from: "watching_tv ongoing", to: "watching_tv done" }], state: "watching_tv done" })])).toEqual([
@@ -62,11 +83,14 @@ it("02: 자리 떠남(소파) → 사용자 FSM 판단 한 줄 「TV 시청 끝�
   ]);
 });
 
-// 행동만 낸 판단(상태 그대로)의 줄 OUTPUT은 그 상태다: 행동 이름(TV 끄기)은 판단 줄에 쓰지 않는다
-it("행동만 낸 판단의 사용자 FSM 판단 줄 OUTPUT은 그대로인 상태다", () => {
-  expect(rows([judgment({ observed_ms: T(40), trigger: "left seat(sofa)",
-    happened: [{ t: T(40), kind: "action", trigger: "left seat(sofa)", from: "watching_tv ongoing", action: "turn off tv" }], state: "watching_tv ongoing" })]).slice(1))
-    .toEqual([["AGENT", "사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"]]);
+it("상태가 그대로일 때 실행 요청으로 확인된 행동만 기록한다", () => {
+  const trace = new HomeTrace("e", () => T(100), () => {});
+  const cause = { t: T(40), trigger: "left seat(sofa)" };
+  trace.userFsm(judgment({ observed_ms: T(40), trigger: cause.trigger,
+    happened: [{ ...cause, kind: "action", from: "watching_tv ongoing", action: "turn off tv" }], state: "watching_tv ongoing" }));
+  expect(trace.snapshot().rows.map(row => row.event)).toEqual(["trigger"]);
+  trace.userFsmSelection(cause, { request_id: "tv:1" }, "TV 끄기", T(41));
+  expect(trace.snapshot().rows.at(-1)).toMatchObject({ fsm: "action", input: "자리 떠남(소파)", output: "TV 끄기" });
 });
 
 // 02 2배 렌더: 근거 대상 낱말 sofa(자세 관계 sitting_on.sofa)가 영어로 나왔다. 장면 그래프 카드 표처럼 가구 이름표(couch → 소파)로 낸다
@@ -95,18 +119,22 @@ it("여러 활동: 한 Trigger로 두 활동의 타이머가 켜지면 타이머
   ]);
 });
 
-it("여러 활동: 한 Trigger로 두 활동이 행동과 함께 옮기면 이동 줄마다 같은 활동의 행동만 짝짓는다(앞 활동 이동이 뒤 활동 행동을 가져가지 않는다)", () => {
+it("여러 활동: 한 Trigger가 만든 상태와 접수된 행동이 각각 자기 출력을 낸다", () => {
   const trace = new HomeTrace("e", () => T(100), () => {});
-  const event = vi.spyOn(trace, "event");
   trace.userFsm(judgment({ observed_ms: T(30), trigger: "left seat(sofa)", happened: [
     { t: T(30), kind: "action", trigger: "left seat(sofa)", action: "clear cup", activity: "drinking" },
     { t: T(30), kind: "move", trigger: "left seat(sofa)", from: "drinking ongoing", to: "drinking done", activity: "drinking" },
     { t: T(30), kind: "action", trigger: "left seat(sofa)", action: "turn off tv", activity: "watching_tv" },
     { t: T(30), kind: "move", trigger: "left seat(sofa)", from: "watching_tv ongoing", to: "watching_tv done", activity: "watching_tv" },
   ], state: "watching_tv done" }));
-  expect(event.mock.calls.filter((c) => c[0] === "fsm_move").map((c) => [c[4]?.fsm, c[4]?.personState, c[4]?.action])).toEqual([
-    ["move", "drinking done", "clear cup"],
-    ["move", "watching_tv done", "turn off tv"],
+  const cause = { t: T(30), trigger: "left seat(sofa)" };
+  trace.userFsmSelection(cause, { decision_id: "clean" }, "컵 치우기", T(31));
+  trace.userFsmSelection(cause, { request_id: "tv:1" }, "TV 끄기", T(31));
+  expect(trace.snapshot().rows.filter(row => row.event === "fsm_move").map(row => [row.fsm, row.output])).toEqual([
+    ["move", "음수 끝"],
+    ["move", "TV 시청 끝"],
+    ["action", "컵 치우기"],
+    ["action", "TV 끄기"],
   ]);
 });
 

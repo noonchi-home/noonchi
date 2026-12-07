@@ -7,7 +7,7 @@ import type { CupMotionClaim } from "./pictured-cup.js";
 export type Box = [number, number, number, number];
 /** A detected television matched against registered photographs of its physical panel. */
 export interface RegisteredPanel { device: string; box: Box }
-export type ViewingPositionReading = "watching" | "other_person_present" | "same_position_empty" | "uncertain";
+export type ViewingPositionReading = "watching" | "other_person_present" | "same_position_empty" | "viewing_area_empty" | "uncertain";
 export interface ViewingPositionPhoto { device: string; anchor_ms: number; offset_ms: number; reading: ViewingPositionReading }
 /** 물체 모양: 프로토 격자(160×160, 레터박스 4px = 1칸)에서 그 물체 상자만 잘라 낸 0/1 그림. */
 export interface Mask {
@@ -78,7 +78,9 @@ export interface EngineFrame {
  *  「종류_번호」, 폰을 든 사람은 camera_holder, 감지에 없는 가구는 가구 낱말, 속성 묶음은 대상 none이다. 장소 칸은 방이다. World State 입력(SceneObservation.relations)에서는 번호 대신 종류 낱말이다. */
 export interface SceneRelation { subject: string; relation: string; object: string; place: string }
 /** VLM 장면 답 한 번: 지금 사진(CURRENT)의 관계 묶음. 자유 글은 없다. */
-export interface SceneGraph { relations: SceneRelation[] }
+/** The detected person and TV they are visibly looking at. A null target means clearly looking elsewhere. */
+export interface TvAttention { person: string; target: string | null }
+export interface SceneGraph { relations: SceneRelation[]; tv_attention?: TvAttention }
 
 /** VLM이 그 사진에서 찾은 물건 하나(VLM 물건 목록): 번호(v1…), 종류(src/world/vocab.ts VLM_FIND), 상자(그 사진 너비·높이의 비율 0~1),
  *  같은 물건의 감지 번호(감지 목록에 있을 때만, 없으면 null). 가까이 본 사진이면 잘라 키운 사진 기준이다. */
@@ -86,6 +88,7 @@ export interface SceneObject { id: string; cls: string; box: { x: number; y: num
 
 /** 장면 VLM 답을 읽기 층(src/world/state/scene-graph.ts)이 바꾼 World State 입력: 감지 id마다 사실(낱말 표의 장면 상태), 물건, 집 신호, 관계. 자유 글은 없다. */
 export interface HouseholdObservation {
+  tv_attention?: TvAttention;
   seats: "clear" | "obscured" | "unknown";
   people: { id: string | null; attention: "toward_tv" | "elsewhere" | "unknown" }[];
   dining_food: "yes" | "no" | "unknown";
@@ -104,6 +107,7 @@ export interface HouseholdObservation {
 }
 export interface SceneObservation {
   household?: HouseholdObservation;
+  reviewed_tv_attention?: { person: string; device: string };
   observations: { object_id: string; state: (typeof SCENE_STATES)[number] }[];
   /** VLM 물건 목록(감지에 없는 물건도). 옛 답에는 없다(없으면 빈 목록과 같다). */
   objects?: SceneObject[];

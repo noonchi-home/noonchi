@@ -13,6 +13,7 @@ import { MASCOT } from "../lib/mascot-image";
 import { PreDrawing, useFontsLoaded, usePredecode, usePreDraw } from "./motion";
 import { PhonePane, type PhoneSlot } from "./PhonePane";
 import type { StatusRow } from "./timeline";
+import { TwinControls, TwinSettings } from "./ReplayControls";
 import { SettingsDialog } from "./SettingsDialog";
 import { StatusTable } from "./StatusTable";
 import { TraceTable } from "./TraceTable";
@@ -29,6 +30,7 @@ import { SystemStatePane } from "./SystemStatePane";
 import { RecordedHome, type RecordedLayout } from "./RecordedHome";
 import { ManualFilm, ManualSessionPane, type SessionController } from "./ManualSessionPane";
 import type { SystemStateView } from "./system-state";
+import type { SceneRow } from "./scene-graph";
 
 /** 대시보드 화면이 받는 것. 화면은 이것만 보고 배치·모양을 정한다. 입력창은 없다. */
 export interface ScreenProps {
@@ -40,6 +42,8 @@ export interface ScreenProps {
   connected: boolean | null;
   /** 트윈 칸을 꽉 채우는 지도(3D 트윈). 함수면 화면 배치(지도 카메라 칸·가린 자리)를 받아 그린다. */
   map: ReactNode | ((layout: PageLayout) => ReactNode);
+  /** 지도가 자체 트윈 제어와 함께 설정 창을 렌더한다. */
+  mapProvidesSettings?: boolean;
   
   narration?: ReactNode;
   trace?: readonly TraceRow[];
@@ -72,10 +76,11 @@ export interface ScreenProps {
   finishReopen?: number;
   /** 밤 반성 보기: 있으면 트윈이 왼쪽 열 전체(Vision 숨김)이고 오른쪽 칸은 「FSM 바뀜」이다. */
   reflection?: { pane: FsmPaneState } | null;
-  /** 「시스템 상태」 세 줄(라이브 보기 오른쪽 위 2/3). null이면 Agent Trace가 오른쪽 전체다. */
   system: SystemStateView | null;
+  sceneRows?: readonly SceneRow[] | null;
   manual?: SessionController;
   recordedLayout?: RecordedLayout;
+  replayNavigation?: ReactNode;
   /** 관찰 학습 중(명령이 없으면 Vision 위 줄에 알린다). */
   learning: boolean;
   /** 관찰 학습 켜기·끄기(설정 창 줄). null이면 그 줄이 없다. */
@@ -89,7 +94,8 @@ export interface ScreenProps {
 const NO_TRACE: readonly TraceRow[] = [];
 
 function ScenePanel({ name, box, children, hidden = false }: { name: string; box: Rect; children: ReactNode; hidden?: boolean }) {
-  return <fieldset data-scene-panel hidden={hidden} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+  return <fieldset data-scene-panel hidden={hidden}
+    style={{ left: box?.left, top: box?.top, width: box?.width, height: box?.height }}>
     <legend data-scene-legend>{name}</legend>
     {children}
   </fieldset>;
@@ -104,7 +110,8 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(initial);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isSettingsKey(e)) return;
+      if (e.defaultPrevented || !isSettingsKey(e)) return;
+      if (document.querySelector('dialog[open], :is([role="dialog"], [role="alertdialog"]):not([hidden], [aria-hidden="true"], [data-state="closed"])')) return;
       e.preventDefault();
       setOpen(true);
     };
@@ -115,19 +122,12 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
 }
 
 /**
- * 기본 라이브 보기(세 칸, sceneLayout): 왼쪽에 Vision과 트윈, 오른쪽에 시스템 모니터를 둔다.
+ * 라이브와 녹화 세션은 MonitorLayout에서 판단·트윈·관찰 기록을 배치한다.
 
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
-type Box = { left: number; top: number; width: number; height: number };
-const SPLIT_GAP = 16;
-/** 오른쪽 열 위 2/3(시스템 상태). */
-const systemBox = (b: Box): Box => ({ ...b, height: Math.round(((b.height - SPLIT_GAP) * 2) / 3) });
-/** 오른쪽 열 아래 1/3(Agent Trace). */
-const traceBelow = (b: Box): Box => { const top = systemBox(b).height + SPLIT_GAP; return { ...b, top: b.top + top, height: Math.max(0, b.height - top) }; };
-
-export function DashboardScreen({ index, plan, step, connected, map, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
-  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, learning, onLearning, compare, onCompare, system, manual, recordedLayout }: ScreenProps) {
+export function DashboardScreen({ index, plan, step, connected, map, mapProvidesSettings = false, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
+  day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, learning, onLearning, compare, onCompare, system, sceneRows, manual, recordedLayout, replayNavigation }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const tiled = narration !== undefined;
   const view = useBoxSize(main, !tiled);
@@ -150,7 +150,9 @@ export function DashboardScreen({ index, plan, step, connected, map, mapReady, n
   // 지금 화면 글이 쓰는 글꼴 조각을 받는다(처음 나오는 글자가 새 조각을 받으면 글을 다시 그린다)
   const text = JSON.stringify([plan?.goal, plan?.steps.map((s) => s.label), WORDS, "0123456789"]);
   const fonts = useFontsLoaded("Pretendard Variable", text);
-  const phase = usePreDraw(fonts && decoded && mapReady);
+  const [recordedReady, setRecordedReady] = useState(false);
+  const onRecordedReady = useCallback(() => setRecordedReady(true), []);
+  const phase = usePreDraw(fonts && decoded && (mapReady || (!!manual && !manual.live && recordedReady)));
   const ready = phase === "done";
   const report = useRef(onReady);
   report.current = onReady;
@@ -162,24 +164,37 @@ export function DashboardScreen({ index, plan, step, connected, map, mapReady, n
     </PreDrawing.Provider>
   );
   if (scene) {
-    const phoneBox = { left: 0, top: 0, width: Math.max(0, scene.video.width - 2), height: Math.max(0, scene.video.height - 2) };
+    const recording = manual && !manual.live;
+    const liveStep = system?.activeStep ?? (plan && step?.status === "active" ? {plan_id: plan.id, number: index, label: step.label} : system?.activeStep);
+    const vision = recording ? <ManualFilm session={manual} showCommand={false} /> :
+      <PhonePane slot={phone} seen={seen} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)}
+        onDelay={onPhoneDelay} onVideoSize={onVideoSize} />;
+    const stage = <section role="group" aria-label="Digital Twin" className="monitor-twin">
+      {recording ? <RecordedHome session={manual} layout={recordedLayout} onReady={onRecordedReady} navigation={replayNavigation} /> : twin}
+      <div role="group" aria-label="Vision" className="monitor-vision">
+        {vision}
+        <span aria-hidden="true" className="monitor-vision-label">Vision</span>
+      </div>
+    </section>;
+    const liveTrace = <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />;
     return (
       <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
-        <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>
-          {manual && !manual.live ? <ManualFilm session={manual} /> : <PhonePane slot={phone} seen={seen} box={phoneBox} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)} onDelay={onPhoneDelay} onVideoSize={onVideoSize} />}
-        </ScenePanel>
-        <ScenePanel name="Digital Twin" box={scene.twin}>
-          {manual && !manual.live ? <RecordedHome session={manual} layout={recordedLayout}/> : twin}
-        </ScenePanel>
-        {manual ? <ScenePanel name={WORDS.system.title} box={scene.trace}><ManualSessionPane session={manual} liveTrace={trace}/></ScenePanel> : reflection || !system ? <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
-          {reflection ? <FsmPane pane={reflection.pane} /> : <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />}
-        </ScenePanel> : <>
-          {/* 오른쪽 열: 위 2/3 시스템 상태, 아래 1/3 Agent Trace(칸 사이 16) */}
-          <ScenePanel name={WORDS.system.title} box={systemBox(scene.trace)}><SystemStatePane state={system} /></ScenePanel>
-          <ScenePanel name="Agent Trace" box={traceBelow(scene.trace)}><TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} /></ScenePanel>
-        </>}
         <Dialog open={settings} onOpenChange={setSettings}>
-          <SettingsDialog hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} compare={compare} onCompare={onCompare ?? undefined} />
+          <TwinSettings.Provider value={controls => (
+            <SettingsDialog twinControls={controls} hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} compare={compare} onCompare={onCompare ?? undefined} />
+          )}>
+            {!mapProvidesSettings && (!recording || inReflection) && <TwinControls/>}
+            {reflection || (!manual && !system) ? <>
+              <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>{vision}</ScenePanel>
+              <ScenePanel name="Digital Twin" box={scene.twin}>{twin}</ScenePanel>
+              <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
+                {reflection ? <FsmPane pane={reflection.pane} /> : liveTrace}
+              </ScenePanel>
+            </> : manual ? <ManualSessionPane session={manual} stage={stage} liveTrace={trace} liveCommand={command} liveStep={liveStep} liveSceneRows={sceneRows}
+              liveTimerEndMs={system?.timerEndMs} liveTvVacancyTimer={system?.tvVacancyTimer} /> :
+              system && <SystemStatePane state={system} command={command} liveStep={liveStep} stage={stage} sceneRows={sceneRows} trace={connected ? trace : undefined}
+                tracePanel={<section role="group" aria-label="Agent Trace" className="monitor-live-trace"><h2>Agent Trace</h2>{liveTrace}</section>} />}
+          </TwinSettings.Provider>
         </Dialog>
       </main>
     );

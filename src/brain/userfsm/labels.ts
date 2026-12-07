@@ -1,18 +1,23 @@
 // 사용자 FSM 화면 이름: 상태·Trigger·근거(온톨로지 변화)를 한국어로. 공용 표라 서버(Agent Trace 줄, src/server/home/trace.ts)와
 // 대시보드(사용자 상태 카드·장면 그래프 카드 Trigger 줄·현재 판단 카드, ui/src/dashboard/user-fsm.ts)가 같이 쓴다(scripts/lint-domains.ts TABLES).
 // 목록 이름은 영어다(결정 4-3, src/brain/keyword/lists.ts). 카메라 Trigger 이름은 Trigger 정의 표 label(triggers.ts)에서만 온다.
+import { TV_VACANCY_EMPTY, TV_VACANCY_INTERRUPTED } from "../../shared/userfsm.js";
 import { TRIGGER_DEFS } from "../keyword/triggers.js";
 import { ATTRIBUTES, CLASSES, FURNITURE, GRAPH_ACTOR, graphRelationWord, graphWord, RELATIONS } from "../../world/vocab.js";
 
 /** run.ts IDLE과 같은 낱말. */
 const IDLE = "idle";
 
+export const DRINKING = "drinking ongoing";
+export const WATCHING_TV = "watching_tv ongoing";
+export const SOFA_WATCH = "watching tv from sofa";
+
 /** 사용자 FSM 상태 이름(lists.ts STATES와 처음 상태 idle) → 화면 이름. */
 export const USER_FSM_STATE_TEXT: Readonly<Record<string, string>> = {
   idle: "대기",
-  "drinking ongoing": "음수 중", "drinking done": "음수 끝", "eating ongoing": "식사 중", "eating done": "식사 끝",
+  [DRINKING]: "음수 중", "drinking done": "음수 끝", "eating ongoing": "식사 중", "eating done": "식사 끝",
   "cooking ongoing": "요리 중", "cooking done": "요리 끝", "washing_dishes ongoing": "설거지 중", "washing_dishes done": "설거지 끝",
-  "watching_tv ongoing": "TV 시청 중", "watching_tv done": "TV 시청 끝", "using_phone ongoing": "휴대폰 사용 중", "using_phone done": "휴대폰 사용 끝",
+  [WATCHING_TV]: "TV 시청 중", "watching_tv done": "TV 시청 끝", "using_phone ongoing": "휴대폰 사용 중", "using_phone done": "휴대폰 사용 끝",
   "using_laptop ongoing": "노트북 사용 중", "using_laptop done": "노트북 사용 끝", "reading ongoing": "독서 중", "reading done": "독서 끝",
   "grooming ongoing": "몸단장 중", "grooming done": "몸단장 끝", "resting ongoing": "휴식 중", "resting done": "휴식 끝",
 };
@@ -21,6 +26,8 @@ export const USER_FSM_STATE_TEXT: Readonly<Record<string, string>> = {
 export const USER_FSM_TRIGGER_TEXT: Readonly<Record<string, string>> = {
   Timeout: "타이머 끝남", "said it is hot": "덥다고 말함", "asked for water": "물을 부탁함", "asked for beer": "맥주를 부탁함",
   "called the robot": "로봇을 부름", "other request": "다른 부탁", "tv on": "TV 켜짐", "tv off": "TV 꺼짐", "fridge opened": "냉장고 열림",
+  [TV_VACANCY_EMPTY]: "시청 구역이 빔", [TV_VACANCY_INTERRUPTED]: "시청 대기 중단",
+  [SOFA_WATCH]: "소파에서 TV 시청",
   "fridge closed": "냉장고 닫힘", "light on": "조명 켜짐", "light off": "조명 꺼짐", "aircon on": "에어컨 켜짐", "aircon off": "에어컨 꺼짐",
 };
 
@@ -129,6 +136,7 @@ export function evidenceParts(line: string): { subject: string; relation: string
 /** Agent Trace 사용자 FSM 줄 글(src/server/home/trace.ts): Trigger 인식 줄 입력(근거가 없을 때), 사용자 FSM 판단 줄 출력(타이머). */
 export const USER_FSM_TRACE_TEXT = {
   appliance: "가전 신호", timer: "타이머",
+  viewing: `${triggerText("tv on")} + ${triggerText(SOFA_WATCH)}`,
   timerStart: (sec: number) => `타이머 시작 · ${sec}초`, timerStop: "타이머 멈춤",
 } as const;
 

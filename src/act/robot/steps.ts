@@ -205,7 +205,10 @@ export class Steps extends Part {
     this.o.plans.setSteps(r.plan.view.id, { ...(prev ? { [prev.id]: "done" as const } : {}), [step.id]: "active" }, now);
     this.window(r, windowOf(step));
     this.focus(r, step);
-    if (step.kind === "wait" || step.kind === "device") this.core.quietFrom = now;
+    if (step.kind === "wait" || step.kind === "device") {
+      this.core.quietFrom = now;
+      this.o.events.internalStep?.(r.plan.view.id, step, now);
+    }
     if (step.kind === "wait") return this.clear(r);
     if (step.kind === "device") {
       this.clear(r);
@@ -241,7 +244,7 @@ export class Steps extends Part {
     };
     // 알림 글은 판본이 맞는 폰이 없으면 보내지 않는다(폰 없이 도는 가전 계획)
     if (step.kind === "say" && !this.core.start.phoneOk()) return;
-    this.core.robot.commands.show(r.sent);
+    this.core.robot.commands.show(r.sent, step.kind);
   }
 
   /** 기기 단계: 정책을 거쳐 기기 도구를 부른다. */

@@ -63,7 +63,7 @@ export function recordedComplete(complete: Complete, store: JudgmentStore, at: (
     const where = at();
     if (!where) return complete(messages, g, role, timeoutMs, call);
     const key = judgmentKey(messages, where, offsetMinutes, [g, role]);
-    const saved = store.get(where.ref, key);
+    const saved = store.get(where.ref, key, where.offsetMs);
     if (saved) return saved.raw;
     const started = Date.now();
     const raw = await complete(messages, g, role, timeoutMs, call);

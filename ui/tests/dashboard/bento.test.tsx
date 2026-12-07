@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,15 +46,21 @@ describe("장면 중심 대시보드", () => {
     expect(tokens).toContain("--on-brand: #ffffff");
   });
 
-  it("시스템 상태가 있으면 오른쪽 열 위 2/3이 「System Monitor」, 아래 1/3이 Agent Trace이고 칸 사이는 16이다", () => {
+  it("라이브 첫 화면은 같은 열에서 모니터 아래 남는 공간을 기록에 주고, 빈 상태와 수신한 로그를 표시한다", () => {
     size(1440, 900);
     const system = { person: { prev: "마시는 중", now: "자리에 없음", edge: "컵 치우기" }, agent: { action: "컵 치우기", state: "다음 활동 관찰 중", next: [] }, robot: { state: "지켜봄", step: null, device: null } };
-    render(<DashboardScreen {...scene()} system={system} />);
-    expect([...document.querySelectorAll("fieldset > legend")].map(e => e.textContent)).toEqual(["Vision", "Digital Twin", "System Monitor", "Agent Trace"]);
-    const top = box("System Monitor"), bottom = box("Agent Trace");
-    expect([bottom.x, bottom.w]).toEqual([top.x, top.w]);
-    expect(bottom.y).toBe(top.y + top.h + 16);
-    expect(Math.abs(top.h - 2 * bottom.h)).toBeLessThanOrEqual(2);
+    const view = render(<DashboardScreen {...scene()} system={system} />);
+    const trace = panel("Agent Trace");
+    expect(panel("Digital Twin")).toContainElement(panel("Vision"));
+    expect(panel("System Monitor")).toContainElement(screen.getByRole("region", {name:"현재 판단"}));
+    const evidence = screen.getByRole("complementary", {name:"관찰 및 실행 기록"});
+    expect(evidence.firstElementChild).toBe(screen.getByRole("region", {name:"Scene graph"}));
+    expect(evidence.lastElementChild).toBe(trace);
+    const log = within(trace).getByRole("log", { name: "Agent Trace" });
+    expect(log).toHaveAttribute("tabindex", "0");
+    expect(log).toHaveTextContent("아직 기록된 활동이 없어요.");
+    view.rerender(<DashboardScreen {...scene({ trace: [picking] })} system={system} />);
+    expect(log).toHaveTextContent("Pick");
   });
 
   it.each([[1440, 900], [1366, 768]])("%d×%d: 가로 영상이 들어와도 트윈이 왼쪽 열에서 Vision보다 작지 않다", (width, height) => {
@@ -151,6 +157,24 @@ describe("장면 중심 대시보드", () => {
     expect(screen.getByRole("dialog", { name: "설정" })).toBeVisible();
   });
 
+  it("다른 대화상자의 단축키를 가로채지 않고 설정을 닫으면 원래 위치로 초점을 돌린다", async () => {
+    const page = (modal: boolean) => <>
+      <button>기존 작업</button>
+      <DashboardScreen {...scene()}/>
+      {modal && <div role="dialog" aria-label="다른 작업"/>}
+    </>;
+    const view = render(page(true));
+    expect(ctrl1()).toBe(true);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", {name:"다른 작업"})).toBeVisible();
+    view.rerender(page(false));
+    const button = screen.getByRole("button", {name:"기존 작업"});
+    button.focus();
+    expect(ctrl1()).toBe(false);
+    fireEvent.keyDown(screen.getByRole("dialog", {name:"설정"}), {key:"Escape"});
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
   it("폰 연결을 모르는 첫 화면에는 QR과 폰 명령을 만들지 않는다", () => {
     size(390, 340);
     render(<DashboardScreen {...scene({ phone: { kind: "none" }, connected: null, command: null, plan: null, step: null })} />);
@@ -197,7 +221,7 @@ describe("장면 중심 대시보드", () => {
     expect(trace.getAllByText(/에어컨 켜기/).length).toBeGreaterThan(0);
     expect(trace.getAllByText(/대상 사용 중/).length).toBeGreaterThan(0);
     const steps = Array.from(panel("Agent Trace").querySelectorAll<HTMLElement>("[data-slot=trace-step]"));
-    expect(steps.find(row => /실행 보류.*근거가 달라져 실행 보류.*대상 사용 중/.test(row.textContent ?? ""))).toBeVisible();
+    expect(steps.find(row => /Check.*근거가 달라져 실행 보류.*대상 사용 중/.test(row.textContent ?? ""))).toBeVisible();
     const buttons = trace.getAllByRole("button", { hidden: true });
     expect(buttons.filter(button => button.getAttribute("data-slot") === "scroll-to-bottom")).toHaveLength(1);
     expect(buttons.filter(button => button.getAttribute("data-slot") !== "scroll-to-bottom")

@@ -35,6 +35,15 @@ const said = (decision: string, atMs: number, ...texts: string[]): ServerMessage
 const textsOf = (s: ReturnType<typeof feed>) => talkOf(s)?.lines.map((m: { text: string }) => m.text);
 
 describe("대시보드 자료", () => {
+  it("uses the browser clock for the TV timer while a cup timer is active and resumes the cup clock after a stop", () => {
+    const both = reduceDash(EMPTY_DASH, { type: "userfsm_timer", now_ms: 20_000, end_ms: 21_000,
+      timer_ends: { drinking: 21_000, watching_tv: 22_000 } }, 100_000);
+    expect(both).toMatchObject({ timerEndMs: 102_000, tvVacancyTimer: true });
+    const stopped = reduceDash(both, { type: "userfsm_timer", now_ms: 20_500, end_ms: 21_000,
+      timer_ends: { drinking: 21_000 } }, 100_500);
+    expect(stopped).toMatchObject({ timerEndMs: 101_000, tvVacancyTimer: false });
+    expect(reduceDash(stopped, { type: "userfsm_timer", now_ms: 21_000, end_ms: null }).timerEndMs).toBeNull();
+  });
   it("관찰 학습 메시지로 learning이 바뀌고(같은 값이면 그대로), hello에서 꺼짐으로 돌아간다", () => {
     const s = reduceDash(EMPTY_DASH, { type: "learning", on: true });
     expect(EMPTY_DASH.learning).toBe(false);

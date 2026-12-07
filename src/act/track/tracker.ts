@@ -168,7 +168,7 @@ export interface TrackerOptions {
   };
   phone: {
     /** 실제 폰으로 보낸다: 명령(command)·지우기(command_clear). 폰 서버가 명령 대상 자리를 AR 자리로 바꾼다. */
-    toPhone: (msg: PlannedCommandMessage) => void;
+    toPhone: (msg: PlannedCommandMessage, step?: import("../../contract/plan-work.js").AgentStepKind) => void;
     /** 판본이 맞는 실제 폰이 붙어 있는가(src/phone/server.ts ready). 없으면 늘 붙어 있다고 본다. */
     ready?: () => boolean;
     recordedPickPrecedes?: (plan:string,pickStep:string,goStep:string,carryAt:number,reachAt:number)=>boolean;
@@ -220,6 +220,8 @@ export interface TrackerOptions {
     spotReady?: (position: [number, number, number], sinceMs: number) => boolean;
   };
   events: {
+    internalStep?: (plan: string, step: import("../../contract/plan-work.js").AgentStep, atMs: number) => void;
+    stepAnswer?: (plan: string, step: string, choice: string) => void;
     /** 서버 로그 한 줄(계획 검사에서 버린 계획의 까닭 등). 없으면 남기지 않는다. */
     log?: (line: string) => void;
     emit: (l: BrainLog) => void;

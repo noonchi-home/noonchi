@@ -320,7 +320,9 @@ export class ObservationPipeline {
       if (!source || saved.stream !== source.clip.slice(0,-4) + "-" + this.recordedStream)
         throw Error("장면을 촬영한 원본 연결이 바뀌었습니다.");
       this.spanOf.set(f.id, first);
-      return { scene: this.readGraph(f, d, saved.graph, !!cleared), costUsd: 0, model: saved.model };
+      const scene = this.readGraph(f, d, saved.graph, !!cleared);
+      if (saved.reviewedTvAttention) scene.reviewed_tv_attention = saved.reviewedTvAttention;
+      return { scene, costUsd: 0, model: saved.model };
     }
     const frames = this.ring.window(f, count, count * vlmStepMs(this.o.config), {
       carried: frame => this.cupCarried.has(frame),

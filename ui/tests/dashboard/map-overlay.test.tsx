@@ -2,7 +2,8 @@
 // 선·점은 마우스를 받지 않고 점선이 없다. 확인한 기기·물건에만 말풍선이 있다. 클로이드는 SVG가 아니라 엔진의 3D 원뿔(setEye)이 맞춘 눈을 따른다.
 // 계획 길(지나온 길·지금 구간·남은 길)과 단계 번호(①②③④, 지금 단계 brand·끝난 단계 흐림)·지금 단계 이름표·사람 이름표를 그린다.
 // 목적지 고리는 그리지 않는다(지금 단계 번호가 그 자리다). 확인한 것 점은 그린다. 목표 글은 트윈에 없다.
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { Group, Scene } from "three";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 import type { DeviceView, EyeEvent, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import type { TraceEvent, TraceRefs, TraceRow } from "../../../src/contract/trace.ts";
@@ -415,7 +416,11 @@ const HEALTH: HealthView = {
 function dashEngine() {
   let cur: MapCamera = { cx: 0, cy: 0, scale: 1 };
   const views = new Set<(c: MapCamera) => void>();
+  const sofa = new Group();
   return {
+    scene: new Scene(),
+    find: (id: string) => id === "sofa_a848b595" ? sofa : null,
+    setFirstPersonPose: vi.fn(),
     states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
     layout: { move: vi.fn(() => true), add: vi.fn(async () => true), remove: vi.fn(() => true), restore: vi.fn(() => false), isRemoved: () => false, dispose: vi.fn() },
     requestRender: vi.fn(), layoutChanged: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
@@ -455,6 +460,32 @@ describe("대시보드 구운 트윈 위 표시", () => {
     history.replaceState(null, "", "/");
     Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
+  });
+
+  it("receives a live resident over /events on the default map and POV, uses the measured floor and removes it on loss", async () => {
+    const {container,getByRole} = render(<Dashboard/>);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    const socket = FakeSocket.last!;
+    expect(socket.url).toMatch(/\/events$/);
+    act(() => socket.onopen?.());
+    const t = Date.now();
+    act(() => socket.push({type:"brain",event:{type:"observe",at_ms:t,captured_at_ms:t,frame_id:"f",vlm:"ok",yolo:null,
+      scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}}));
+    await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 추정 위치")?.children.length).toBeGreaterThan(1));
+    expect(container).toHaveTextContent("소파 · 앉음 · 위치 추정");
+    const world = worldAt0();
+    const at = Date.now();
+    act(() => socket.push({type:"world",world:{...world,at_ms:at,frame_ms:at,
+      person:{...world.person,visible:true,count:1,position_ms:at,position:[8.1,9.6],room:"living"}}}));
+    await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 관찰 위치")?.position.x).toBe(8.1));
+    act(() => socket.push({type:"eye",eye:{position:[8,7],height_m:1.3,yaw_deg:20,pitch_deg:0,at:new Date().toISOString(),tracking:"ok"}}));
+    fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
+    fireEvent.click(getByRole("button",{name:"로봇 1인칭"}));
+    await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalled());
+    expect(engine.scene.getObjectByName("거주자 · 관찰 위치")?.position.z).toBe(9.6);
+    act(() => socket.push({type:"world",world:{...world,frame_ms:Date.now(),person:{...world.person,visible:false,count:0}}}));
+    await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 관찰 위치")).toBeUndefined());
+    expect(engine.scene.getObjectByName("거주자 · 추정 위치")).toBeUndefined();
   });
 
   it("단계가 바뀌면 엔진은 카메라만 옮기고(setView) 캔버스 크기(resize)는 다시 정하지 않는다", async () => {

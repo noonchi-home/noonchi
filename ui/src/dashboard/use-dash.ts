@@ -3,10 +3,10 @@ import type { ServerMessage } from "../../../src/contract/events.ts";
 import { EMPTY_DASH, reduceDash, type DashData } from "./data";
 import { createSeenStore } from "./masks";
 
-type DashEvent = { type: "message"; message: ServerMessage };
+type DashEvent = { type: "message"; message: ServerMessage; receivedMs: number };
 
 function dashEvent(s: DashData, e: DashEvent): DashData {
-  return reduceDash(s, e.message);
+  return reduceDash(s, e.message, e.receivedMs);
 }
 
 /**
@@ -24,7 +24,7 @@ export function useDash() {
       return;
     }
     if (message.type === "hello") seen.clear();
-    dispatch({ type: "message", message });
+    dispatch({ type: "message", message, receivedMs: Date.now() });
   }, [seen]);
   return { dash, seen, onMessage };
 }

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ManualDecision, ManualEntry, ManualObservation, ManualSnapshot, ManualState } from "../../../src/contract/manual-learning.ts";
 import type { SceneRelation } from "../../../src/contract/observe.ts";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts";
@@ -113,6 +113,15 @@ it("장소(방·안 보임)는 노드 속성이다: 장소 관계 줄은 내지 
   const card = screen.getByRole("region", { name: "Scene graph" });
   expect([...card.querySelectorAll("[data-graph-relation]")].map(el => el.textContent)).toEqual(["placed_on", "holding"]);
   expect(card).not.toHaveTextContent("not_visible");
+});
+
+it("09-7의 장소만 관찰한 프레임은 관찰한 노드와 장소를 표시한다", () => {
+  const rows = sceneGraphRows([answer(83212,[rel("microwave kitchen none kitchen"),rel("chair kitchen none kitchen")])]);
+  render(<SceneGraphCard rows={rows} trigger={null} />);
+  const card = screen.getByRole("region", {name:"Scene graph"});
+  expect(card).toHaveTextContent("microwave");
+  expect(card).toHaveTextContent("kitchen");
+  expect(card).not.toHaveTextContent("no scene");
 });
 
 it("장면이 없거나 줄이 적어도 다섯 줄 자리를 유지하고 바로 아래에 Trigger를 표시한다", () => {
@@ -237,15 +246,16 @@ function controller(seconds: number, through: StoredNodeDelivery[]): SessionCont
     point: { key: "p", seq: 39, atMs: CLIP_START + seconds * 1000, segment: "entry-27", archiveStartSeq: 26, playback: { url, seconds } },
     through, stateDeliveries: [], space: null, videoClock: { current: null }, phoneCommand: null, points: [], index: 0, count: 0,
     live: false, playing: false, error: "", traceRows: [], userFsmRecord: true, phoneAcknowledgement: undefined, archivedNodAge: undefined, exportTime: seconds * 1000,
-    clipStartMs: CLIP_START, clipRange: range, seek: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
+    clipStartMs: CLIP_START, clipRange: range, seek: () => {}, seekFilmMs: () => {}, seekKey: null, goLive: () => {}, toggle: () => {},
   } as SessionController;
 }
 
 it("현재 판단, 상태 카드, 장면 그래프, Agent Trace 순으로 표시하고 상태와 Trigger는 사용자 FSM 판단을 따른다", () => {
   const view = render(<ManualSessionPane session={controller(30, [answer(28003), answer(29538), quietJudged(29538), answer(29972), drinkJudged(29972)])} />);
-  const column = document.querySelector("[data-system-state]")!;
-  expect([...column.children].map(el => el.getAttribute("aria-label") ?? el.querySelector("[aria-label]")?.getAttribute("aria-label")))
-    .toEqual(["현재 판단", "현재 상태", "Scene graph", "Agent Trace"]);
+  const summary = screen.getByRole("group", {name:"System Monitor"});
+  expect([...summary.children].map(el => el.getAttribute("aria-label"))).toEqual(["현재 판단", "현재 상태"]);
+  const evidence = screen.getByRole("complementary", {name:"관찰 및 실행 기록"});
+  expect([...evidence.children].map(el => el.getAttribute("aria-label"))).toEqual(["Scene graph", "Agent Trace"]);
   expect(screen.getByRole("region", { name: "현재 상태" })).toHaveTextContent(/^User state.*Robot state/);
   const person = () => screen.getByRole("region", { name: "현재 상태" }).querySelector("strong")!;
   const trigger = () => document.querySelector("[data-scene-trigger]")!;
@@ -287,7 +297,7 @@ it("Agent Trace 줄은 위에 붙어 원래 줄 높이이고, 남는 카드 높�
     .replace(/\/\*[\s\S]*?\*\//g, "");
   // 카드 안(표를 감싼 칸·표·줄)을 고르는 선택자. 카드 자체(.monitor-agent-trace)는 열의 남은 높이를 받는다
   const inner = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].flatMap(m => m[1]!.split(",").map(part => ({ selector: part.trim(), body: m[2]! })))
-    .filter(r => r.selector !== ".monitor-agent-trace" && (r.selector.includes(".monitor-agent-trace") || r.selector.includes(".monitor-trace-table")));
+    .filter(r => !r.selector.endsWith(".monitor-agent-trace") && (r.selector.includes(".monitor-agent-trace") || r.selector.includes(".monitor-trace-table")));
   expect(inner.length).toBeGreaterThan(0);
   // 카드 남은 높이를 받아 표·줄을 늘리는 선언
   const stretch = /(^|;)\s*(flex(-grow)?\s*:\s*1\b|display\s*:\s*grid|height\s*:\s*100%|align-content\s*:\s*stretch)/;
@@ -317,7 +327,7 @@ it("Agent Trace가 남는 높이를 차지하고 장면·Trace 칩의 기존 서
   expect(cssValue(".monitor-trace-table .monitor-graph-chips", "flex-wrap")).toBe("wrap");
   // Agent Trace INPUT 칩 글만 한 단계 작다(label → caption). 장면 그래프 칩 글·칩 여백은 그대로다.
   // 장면 그래프 속성 칩도 노드 · 관계 칩과 같은 칩이다: 속성 줄 높이가 관계 줄과 같다
-  const traceChip = ".monitor-trace-table .monitor-graph-chips :is([data-graph-node], [data-graph-relation])";
+  const traceChip = ".monitor-trace-table .monitor-graph-chips :is([data-graph-node], [data-graph-relation], [data-graph-attribute], [data-trace-token])";
   const sceneChip = ".monitor-graph-chips :is([data-graph-node], [data-graph-relation], [data-graph-attribute])";
   expect([cssValue(traceChip, "font-size"), cssValue(traceChip, "line-height")]).toEqual(["var(--text-caption)", "var(--text-caption--line-height)"]);
   expect([cssValue(sceneChip, "font-size"), cssValue(sceneChip, "line-height"), cssValue(sceneChip, "padding")]).toEqual(["var(--text-label)", "var(--text-label--line-height)", "4px 12px"]);
@@ -326,6 +336,33 @@ it("Agent Trace가 남는 높이를 차지하고 장면·Trace 칩의 기존 서
 
 const traceRow = (id: string, name: string, input: string, output: string, kind: TraceRow["kind"] = "AGENT"): TraceRow => ({ id, activity_id: "a", rev: 1, refs: {}, kind,
   name, input, output, started_ms: 1, ended_ms: 2, state: "done" });
+
+it.each([true, false])("라이브와 09-7은 최신 판단을 바로 보여주고 전체 기록을 따로 열 수 있다 (live=%s)", live => {
+  const path = location.href;
+  const rows = Array.from({ length: 12 }, (_, i) => traceRow(String(i), "실행", "TV", String(i), "EXECUTION"));
+  const session = { ...controller(30, []), live };
+  const pane = (through: TraceRow[]) => <ManualSessionPane session={{ ...session, traceRows: live ? [] : through }}
+    liveTrace={live ? through : []} />;
+  try {
+    history.replaceState(null, "", live ? "/" : "/?replay=09-7");
+    const view = render(pane([]));
+    const card = screen.getByRole("region", { name: "Agent Trace" });
+    expect(within(card).queryByRole("log")).toBeNull();
+    expect(within(card).getByRole("cell")).toHaveTextContent(live ? "기다리고" : "이 시점까지");
+    view.rerender(pane(rows));
+    expect(card.querySelector("[aria-current=true]")).toHaveAttribute("data-trace-row", "11");
+    expect(card.querySelectorAll("[data-trace-row]").length).toBeLessThan(rows.length);
+    fireEvent.click(within(card).getByRole("button", {name:"전체 기록"}));
+    const full = screen.getByRole("dialog", {name:"Agent Trace 전체 기록"});
+    expect([...full.querySelectorAll("[data-trace-row]")].map(tr => tr.getAttribute("data-trace-row"))).toEqual(rows.map(row => row.id));
+    fireEvent.click(within(full).getByRole("button",{name:"닫기"}));
+    view.rerender(pane(rows.slice(0, 2)));
+    expect(card.querySelectorAll("[data-trace-row]")).toHaveLength(2);
+    expect(card.querySelector("[aria-current=true]")).toHaveAttribute("data-trace-row", "1");
+  } finally {
+    history.replaceState(null, "", path);
+  }
+});
 
 it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(판단 근거의 원래 낱말 person·cup_1·chair) + start/end 표이고, 앞서 찍은 기록의 영어 종류·번호 없는 이름도 같은 칩 글이다", () => {
   render(<SessionAgentTrace rows={[
@@ -344,16 +381,125 @@ it("Agent Trace: 관계 근거 INPUT은 장면 그래프와 같은 칩 셋(판�
   // 관계 근거: [person][mouth_on][cup_1][start] — 관계 칩은 강조 칩, start/end는 brand 바탕 표. 사람·가구 낱말은 판단 근거처럼 번호가 없다
   expect(chips(lines[0]!)).toEqual([["person", "default"], ["mouth_on", "brand"], ["cup_1", "default"], ["start", "delivery"]]);
   expect(chips(lines[1]!)).toEqual([["person", "default"], ["sitting_on", "brand"], ["sofa", "default"], ["end", "delivery"]]);
-  // 속성 근거는 칩이 아니라 슬라이드 10 표기 글 「노드.속성 → 값」이다. 앞서 찍은 기록의 「사람 장소 안 보임(→ 거실)」도 같은 글
-  expect(input(lines[2]!).querySelector("[data-graph-chips]")).toBeNull();
-  expect(input(lines[2]!)).toHaveTextContent(/^person\.place → not_visible$/);
-  expect(input(lines[3]!)).toHaveTextContent(/^person\.place → living_room$/);
-  expect(input(lines[4]!)).toHaveTextContent(/^person\.place → kitchen$/);
+  for (const [index, value] of ["not_visible", "living_room", "kitchen"].entries()) {
+    const cell = input(lines[index + 2]!);
+    expect([...cell.querySelectorAll('[data-slot="status"]')].map(el => el.textContent)).toEqual(["person", "place", value]);
+    expect(cell.querySelector("[data-graph-attribute]")).toHaveTextContent("place");
+    expect(cell.querySelector("[data-graph-value]")).toHaveTextContent(value);
+  }
 });
 
-it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 Trigger 이름, OUTPUT은 새 상태만이다(02 기록의 「FSM 이동」 두 줄도, 행동 글은 빠진다)", () => {
-  // 02 기록(resident-run-U1203a, 32.3초) 그대로: Trigger 인식 → FSM 이동(TV 시청 중 → TV 끄기) → FSM 이동(TV 시청 중 → TV 시청 끝) → 끄기 실행
+it("shows the 09-7 power, activity update and drinking timer as separate operations", () => {
   render(<SessionAgentTrace rows={[
+    traceRow("run:25", "Trigger 인식", "사람1 앉아 있다 의자1 끝", "자리 떠남(의자)"),
+    traceRow("run:26", "사용자 FSM 판단", "자리 떠남(의자)", "타이머 시작 · 16초"),
+    traceRow("run:27", "가전 상태 변화", "TV", "켜짐", "OBSERVATION"),
+    traceRow("run:28", "Trigger 인식", "사람1 앉아 있다 소파1 시작", "앉음(소파)"),
+    traceRow("run:29", "Trigger 인식", "가전 신호", "TV 켜짐"),
+    { ...traceRow("run:30", "사용자 FSM 판단", "TV 켜짐", "음수 중"), refs: { decision_id: "drinking-decision" } },
+    { ...traceRow("run:31", "사용자 FSM 판단", "TV 켜짐", "타이머 멈춤"), refs: { decision_id: "stop-decision" } },
+    { ...traceRow("run:32", "사용자 FSM 판단", "TV 켜짐", "TV 시청 중"), refs: { decision_id: "watching-decision" } },
+  ]} />);
+  const rows = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
+  expect(rows.map(row => [row.getAttribute("data-trace-row"), ...within(row).getAllByRole("cell").map(cell => cell.textContent)])).toEqual([
+    ["run:25", "Trigger", "personsitting_onchairend", "left seat(chair)"],
+    ["run:26", "Timer", "left seat(chair)", "Start_Timer · 16s"],
+    ["run:28", "Trigger", "personsitting_onsofastart", "sat down(sofa)"],
+    ["run:29", "Trigger", "appliance", "tv on"],
+    ["run:32", "State", "tv on", "watching_tv ongoing"],
+    ["run:31", "Timer", "tv on · drinking", "Stop_Timer"],
+  ]);
+  fireEvent.click(within(rows.at(-1)!).getByRole("button", { name: /Stop_Timer/ }));
+  const dialog = screen.getByRole("dialog", { name: "Trace references" });
+  expect(dialog).toHaveTextContent("stop-decision");
+  expect(dialog).not.toHaveTextContent("watching-decision");
+});
+
+it("a recorded combined FSM transition shows the state change and stop in both recent and full trace", () => {
+  const before = Array.from({ length: 7 }, (_, i) => traceRow(`run:${i + 1}`, "이동 안내", "식탁", "도착 확인", "EXECUTION"));
+  const combined = { ...traceRow("run:9", "사용자 FSM 판단", "TV 켜짐", "음수 중 · 타이머 멈춤 · TV 시청 중"), refs: { decision_id: "combined-decision" } };
+  render(<SessionAgentTrace history="replay" rows={[...before, traceRow("run:8", "Trigger 인식", "가전 신호", "TV 켜짐"), combined]} />);
+  const assertTransition = (table: HTMLElement, count: number) => {
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(count);
+    expect(rows.slice(-2).map(row => [row.getAttribute("data-trace-row"), within(row).getAllByRole("cell").at(-1)?.textContent])).toEqual([
+      ["run:9", "watching_tv ongoing"], ["run:9", "Stop_Timer"],
+    ]);
+  };
+  assertTransition(screen.getByRole("table", { name: "Agent Trace" }), 8);
+  fireEvent.click(screen.getByRole("button", { name: "전체 기록" }));
+  assertTransition(within(screen.getByRole("dialog")).getByRole("table", { name: "Agent Trace" }), 10);
+});
+
+it("keeps a recorded drinking transition with its own previous state in a TV-triggered batch", () => {
+  const signal = traceRow("run:1", "Trigger 인식", "가전 신호", "TV 켜짐");
+  const deciding = ["음수 중", "타이머 멈춤", "TV 시청 중"].map((output, i) => ({
+    ...traceRow(`run:${i + 2}`, "사용자 FSM 판단", signal.output, output),
+    refs: i === 0 ? { previous_state: "idle" } : {},
+  }));
+  render(<SessionAgentTrace rows={[signal, ...deciding]} />);
+  expect(screen.getByRole("cell", { name: "drinking ongoing" }).closest("tr")).toHaveAttribute("data-trace-row", "run:2");
+});
+
+it("shows modern viewing evidence once on the state update and retains the named timer stop", () => {
+  const input = "TV 켜짐 + 소파에서 TV 시청";
+  const appliance = traceRow("run:1", "Trigger 인식", "가전 신호", "TV 켜짐");
+  const sofa = { ...traceRow("run:2", "사용자 FSM 판단", input, "소파에서 TV 시청"), event: "fsm_move" as const, fsm: "check" as const };
+  const decisions = ["타이머 멈춤", "TV 시청 중"].map((output, i) => ({
+    ...traceRow(`run:${i + 3}`, "사용자 FSM 판단", input, output), cause_id: sofa.id,
+    event: "fsm_move" as const, fsm: i === 0 ? "timer_stop" as const : "move" as const,
+    refs: i === 0 ? { timer_activity: "drinking" } : { previous_state: "drinking ongoing" },
+  }));
+  const view = render(<SessionAgentTrace rows={[appliance, sofa]} />);
+  const trace = () => within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
+  expect(trace().at(-1)).toHaveTextContent("Check");
+  view.rerender(<SessionAgentTrace rows={[appliance, sofa, ...decisions]} />);
+  const rows = trace();
+  expect(rows.map(row => within(row).getAllByRole("cell").map(cell => cell.textContent))).toEqual([
+    ["Trigger", "appliance", "tv on"],
+    ["State", "tv on · watching tv from sofa", "watching_tv ongoing"],
+    ["Timer", "tv on · watching tv from sofa · drinking", "Stop_Timer"],
+  ]);
+  for (const row of rows.slice(1)) expect([...row.querySelectorAll('[data-trace-token="trigger"]')].map(chip => chip.textContent))
+    .toEqual(["tv on", "watching tv from sofa"]);
+  fireEvent.click(within(rows.at(-1)!).getByRole("button", { name: /Stop_Timer/ }));
+  const dialog = screen.getByRole("dialog", { name: "Trace references" });
+  expect(dialog).toHaveTextContent("Recorded Trigger · watching tv from sofa");
+  expect(dialog).toHaveTextContent(sofa.id);
+});
+
+it("shows an accepted archived task before its first recorded Move and deduplicates a journaled selection", () => {
+  const plan = "plan:cup-cleanup";
+  const decision = "cup-cleanup";
+  const base: StoredNodeDelivery = { id: 10, event: "node_delivery", seq: 0, session: "09-7", from: "brain", to: "manager",
+    topic: "/brain/decision", status: "valid", task_id: decision, message: "컵 치우기", issued_ms: 20, received_ms: 20 };
+  const planned: StoredNodeDelivery = { ...base, id: 11, from: "act", to: "world", topic: "/act/phone_changes", status: "planned", task_id: plan };
+  const rows = [traceRow("run:1", "목표 준비", "컵 1 · 식탁", "미리 만든 계획 준비됨"),
+    { ...traceRow("run:2", "이동 안내", "식탁", "시연자 수행 대기", "EXECUTION"), state: "pending" as const,
+      refs: { decision_id: decision, plan_id: plan, step_id: `${plan}:1` } },
+    { ...traceRow("run:3", "집기 안내", "컵", "수행 확인", "EXECUTION"), refs: { decision_id: decision, plan_id: plan, step_id: `${plan}:2` } }];
+  const view = render(<SessionAgentTrace rows={rows} deliveries={[planned]} history="replay" userFsmRecord />);
+  const visible = () => within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
+  expect(visible().map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Move", "Pick"]);
+  view.rerender(<SessionAgentTrace rows={rows} deliveries={[base, planned, { ...base, id: 12 }]} history="replay" userFsmRecord />);
+  expect(visible().map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Select", "Move", "Pick"]);
+  expect(visible()[1]).toHaveTextContent("clear cup");
+  expect(visible()[2]).toHaveAttribute("data-trace-row", "run:2");
+  expect(within(visible()[2]!).getByRole("cell", { name: "pending" })).toHaveAttribute("title", "pending");
+
+  const selection: TraceRow = {
+    ...traceRow("actual-select", "사용자 FSM 판단", "소파에서 TV 시청", "clear cup"), event: "fsm_move", fsm: "action",
+    refs: { decision_id: decision },
+  };
+  view.rerender(<SessionAgentTrace rows={[rows[0]!, selection, ...rows.slice(1)]} deliveries={[base]} history="replay" userFsmRecord />);
+  expect(visible().map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Select", "Move", "Pick"]);
+  expect(visible()[1]).toHaveAttribute("data-trace-row", "actual-select");
+  expect(visible()[1]).toHaveTextContent("watching tv from sofa");
+});
+
+it("keeps the recorded selection and inferred state in separate archived 02 rows", () => {
+  // 02 기록(resident-run-U1203a, 32.3초) 그대로: Trigger 인식 → FSM 이동(TV 시청 중 → TV 끄기) → FSM 이동(TV 시청 중 → TV 시청 끝) → 끄기 실행
+  render(<SessionAgentTrace history="replay" rows={[
     traceRow("t", "Trigger 인식", "사람 앉아 있다 sofa 끝", "자리 떠남(소파)"),
     traceRow("m1", "FSM 이동", "TV 시청 중", "TV 끄기"),
     traceRow("m2", "FSM 이동", "TV 시청 중", "TV 시청 끝"),
@@ -362,8 +508,9 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
   expect(lines.map(r => [...r.querySelectorAll("td")].map(td => td.textContent))).toEqual([
     ["Trigger", "personsitting_onsofaend", "left seat(sofa)"],
-    ["User FSM", "left seat(sofa)", "watching_tv done"],
-    ["tv_off_run", "tv", "command_received"],
+    ["Select", "left seat(sofa)", "turn off tv"],
+    ["State", "left seat(sofa)", "watching_tv done"],
+    ["Do", "tv", "command_received"],
   ]);
   // 한 판단의 줄은 Trigger 줄 바로 뒤에 붙는다: 사이에 다른 줄이 있는 이동(LLM 상태 맞추기)은 따로 한 줄이고,
   // INPUT은 그 전 마지막 Trigger 이름이다
@@ -375,15 +522,16 @@ it("사용자 FSM 판단 줄은 Trigger 하나에 한 줄: INPUT은 바로 앞 T
   ]).map(r => [r.name, r.input, r.output])).toEqual([
     ["Trigger 인식", "사람1 입에 대고 있다 컵1 시작", "마시기 시작"],
     ["사용자 FSM 판단", "마시기 시작", "음수 중"],
+    ["가전 상태 변화", "TV", "켜짐"],
     ["사용자 FSM 판단", "마시기 시작", "TV 시청 중"],
   ]);
-  // 행동만 있던 옛 줄(FSM 이동 | 그때 상태 | 행동)은 상태가 그대로라 그때 상태를 낸다. 행동 글은 쓰지 않는다
+  // The archived action-only row supplies the selected task but no activity change.
   expect(recentSessionTraceRows([
     traceRow("t1", "Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"),
     traceRow("k", "FSM 이동", "TV 시청 중", "TV 끄기"),
   ]).map(r => [r.name, r.input, r.output])).toEqual([
     ["Trigger 인식", "사람1 앉아 있다 소파1 끝", "자리 떠남(소파)"],
-    ["사용자 FSM 판단", "자리 떠남(소파)", "TV 시청 중"],
+    ["사용자 FSM 판단", "자리 떠남(소파)", "TV 끄기"],
   ]);
 });
 
@@ -407,5 +555,5 @@ it("LLM 상태 맞춤으로 옮긴 판단 줄(바로 앞 Trigger 줄 없음)의 
     traceRow("m1", "사용자 FSM 판단", "대기", "TV 시청 중"),
   ]} />);
   const lines = within(screen.getByRole("table", { name: "Agent Trace" })).getAllByRole("row").slice(1);
-  expect([...lines.at(-1)!.querySelectorAll("td")].map(td => td.textContent)).toEqual(["User FSM", "sat down(sofa)", "watching_tv ongoing"]);
+  expect([...lines.at(-1)!.querySelectorAll("td")].map(td => td.textContent)).toEqual(["State", "sat down(sofa)", "watching_tv ongoing"]);
 });

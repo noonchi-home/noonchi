@@ -16,7 +16,7 @@ function powerSight(event: StoredNodeDelivery): Sight | undefined {
 }
 
 export function observedTvResults(events: readonly StoredNodeDelivery[]) {
-  const results = new Map<number, { power: Power; elapsedMs: number }>();
+  const results = new Map<number, { power: Power; elapsedMs: number; requestId: string }>();
   const devices = new Map<string, Device>();
   for (const event of events) {
     if (!event.device_id || !event.session || !event.topic.startsWith("/device/")) continue;
@@ -65,7 +65,7 @@ export function observedTvResults(events: readonly StoredNodeDelivery[]) {
       (!next.clip || (before.clip && next.clip.offsetMs > before.clip.offsetMs));
     if (request && next.power === request.power && before?.power !== next.power && sameSource &&
         next.at > request.at && (!next.clip || request.acknowledged) && (!event.command_id || event.command_id === request.id))
-      results.set(event.id, { power: next.power, elapsedMs: next.at - request.at });
+      results.set(event.id, { power: next.power, elapsedMs: next.at - request.at, requestId: request.id });
     if (!sameSource || request?.power === next.power) device.request = undefined;
     device.sight = next;
   }
@@ -74,7 +74,7 @@ export function observedTvResults(events: readonly StoredNodeDelivery[]) {
 
 /** 보이는 시점의 마지막 가전 전달(명령 또는 전원 변화)의 TV 결과. 같은 전원 변화를 world·brain·goal이 따로 받아도
  *  그 변화의 결과다(결과는 첫 전달에 붙는다). 마지막 전달이 새 명령이거나 결과가 없는 변화면 없다. */
-export function latestTvResult(events: readonly StoredNodeDelivery[]): { device: string; power: Power; elapsedMs: number } | undefined {
+export function latestTvResult(events: readonly StoredNodeDelivery[]) {
   let last: StoredNodeDelivery | undefined;
   for (let i = events.length - 1; i >= 0 && !last; i--) {
     const e = events[i]!;

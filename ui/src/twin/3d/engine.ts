@@ -1,4 +1,4 @@
-// 대시보드 트윈 엔진 한 덩어리: 구운 GLB(r2b)를 고정 정사영 카메라(구운 보기)로 그린다. 카메라는 확대·이동만 하고, 바뀔 때만 그린다.
+// 같은 구운 GLB를 지도 정사영 또는 등록된 눈의 실내 투시로 그린다.
 // 불러오기 차례: 톤 → 렌더러 → 장면·자산 받기 → 구운 재질 → 빛 → 기본 보기 벽 → 땅 그림자 → 상태 → 정적 합치기 → 첫 그림.
 // 가전 상태(states)·배치 보정(layout)은 live.ts attachLive가 /events 메시지로 바꾼다.
 // 맞춘 눈(보는 방향 시야각 부채꼴, eye.ts)은 집을 그린 뒤 깊이를 보지 않고 따로 그린다: 벽·가구에 가리지 않는다. 대시보드가 setEye로 넣는다.
@@ -8,8 +8,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { EyeEvent, Plan2 } from "../../../../src/contract/events.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
+import type { CaptureSurface } from "./capture-surface";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
-import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
+import { applyDefaultView, applyInteriorView, viewHeading, type SceneData } from "./cutaway";
 import { FAN, createEyeFan, type EyeFan } from "./eye";
 import { bakedGround } from "./ground";
 import { HOME_LIGHTS, addLights } from "./light";
@@ -21,7 +22,7 @@ import { RenderLoop } from "./schedule";
 import { TwinStates } from "./states";
 import { installAgxHighContrast } from "./tone";
 import { liveWalkGuide, type LiveWalkGuide } from "./walk";
-import { between, ease, placeCamera, viewTarget, type Box, type MapCamera } from "./view";
+import { between, ease, placeCamera, placeEyeCamera, viewTarget, type Box, type MapCamera, type TwinEye } from "./view";
 
 /** 구운 자산 주소. 서버는 /twin/<경로>를 지금 집 폴더에서 찾는다. */
 const BAKE = "/twin/bake/";
@@ -82,8 +83,13 @@ export function bakedMerge(scene: THREE.Object3D, root: THREE.Object3D, objects:
 }
 
 export class TwinEngine {
+  private captureSurface: CaptureSurface | null = null;
+  setCaptureSurface(surface: CaptureSurface | null) {
+    this.captureSurface = surface;
+    this.requestRender();
+  }
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.OrthographicCamera();
+  readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
   readonly root: THREE.Group;
   readonly states: TwinStates;
   readonly merge: StaticMerge;
@@ -107,7 +113,7 @@ export class TwinEngine {
   private renders = 0;
   private disposed = false;
 
-  static async load(o: { canvas: HTMLCanvasElement; home: string; box: Box; dpr: number; io?: EngineIo }): Promise<TwinEngine> {
+  static async load(o: { canvas: HTMLCanvasElement; home: string; box: Box; dpr: number; eye?: TwinEye | null; io?: EngineIo }): Promise<TwinEngine> {
     const io = o.io ?? WEB_IO;
     const view = BAKE_VIEWS[o.home];
     const light = HOME_LIGHTS[o.home];
@@ -120,7 +126,7 @@ export class TwinEngine {
       renderer.toneMapping = THREE.CustomToneMapping;
       renderer.toneMappingExposure = 1;
       renderer.shadowMap.enabled = false;
-      renderer.localClippingEnabled = true;
+      renderer.localClippingEnabled = !o.eye;
       // 한 그림에 두 번(집, 맞춘 눈) 그리니 그림마다 직접 센다
       renderer.info.autoReset = false;
       const [{ baked: data, layout }, manifest] = await Promise.all([twinScenes(io.json), io.json<Manifest>(`${BAKE}manifest.json`)]);
@@ -130,10 +136,10 @@ export class TwinEngine {
         ...manifest.lightmaps.map((lm) => io.texture(BAKE + lm.webp)),
       ]);
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
-      const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json });
+      const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json }, o.eye);
       await renderer.compileAsync(engine.scene, engine.camera);
       // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
-      await renderer.compileAsync(engine.eyeLayer, engine.camera);
+      if (!o.eye) await renderer.compileAsync(engine.eyeLayer, engine.camera);
       engine.draw(performance.now());
       return engine;
     } catch (e) {
@@ -148,10 +154,18 @@ export class TwinEngine {
     light: (typeof HOME_LIGHTS)[string],
     box: Box,
     { data, layout, manifest, gltf, ground, maps, json }: Loaded,
+    eye?: TwinEye | null,
   ) {
     this.box = { width: box.width, height: box.height };
     this.cur = wholeCamera(view, this.box);
-    placeCamera(this.camera, view, this.cur, this.box);
+    if (eye) {
+      this.camera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
+      this.resizePerspective(this.camera);
+      placeEyeCamera(this.camera, eye);
+    } else {
+      this.camera = new THREE.OrthographicCamera();
+      placeCamera(this.camera, view, this.cur, this.box);
+    }
     this.scene.background = new THREE.Color(scene3d.background);
     this.root = gltf.scene;
     this.scene.add(this.root);
@@ -162,7 +176,8 @@ export class TwinEngine {
     addLights(this.scene, { light, sun: manifest.light.sun, target });
     const cut = data.plan.wall_cut_height ?? manifest.light.occluders.cut ?? 1.05;
     const find = (id: string) => this.find(id);
-    const shown = applyDefaultView({ root: this.root, scene: this.scene, data, view: manifest.view, dashboardFurniture: true, heading: viewHeading(view), cut, target, find });
+    const shown = eye ? applyInteriorView(this.root, data, manifest.view)
+      : applyDefaultView({ root: this.root, scene: this.scene, data, view: manifest.view, dashboardFurniture: true, heading: viewHeading(view), cut, target, find });
     if (ground && manifest.ground) this.scene.add(bakedGround(manifest.ground, ground));
     this.states = new TwinStates(this.scene, this.root);
     for (const e of data.objects) {
@@ -250,9 +265,23 @@ export class TwinEngine {
   resize(box: Box): void {
     if (this.disposed || (box.width === this.box.width && box.height === this.box.height) || !box.width || !box.height) return;
     this.box = { width: box.width, height: box.height };
+    if (this.camera instanceof THREE.PerspectiveCamera) this.resizePerspective(this.camera);
     this.renderer.setSize(box.width, box.height, false);
     this.sent = null;
     this.loop.request();
+  }
+
+  private resizePerspective(camera: THREE.PerspectiveCamera): void {
+    camera.aspect = this.box.width / this.box.height;
+    // 좁은 패널에서도 16:9 등록 카메라의 가로 시야를 담는다.
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FAN.spreadDeg / 2)) / Math.min(16 / 9, camera.aspect)));
+    camera.updateProjectionMatrix();
+  }
+
+  setFirstPersonPose(eye: TwinEye): void {
+    if (this.disposed || !(this.camera instanceof THREE.PerspectiveCamera)) return;
+    placeEyeCamera(this.camera, eye);
+    this.requestRender();
   }
 
   requestRender(): void {
@@ -266,7 +295,7 @@ export class TwinEngine {
 
   /** 맞춘 눈을 부채꼴로 보인다(null·추정 눈이면 숨김). 보이는 모양이 바뀔 때만 다시 그린다. */
   setEye(eye: EyeEvent | null): void {
-    if (!this.disposed && this.eye.setEye(eye)) this.requestRender();
+    if (!this.disposed && this.camera instanceof THREE.OrthographicCamera && this.eye.setEye(eye)) this.requestRender();
   }
 
   /** 부채꼴을 그리는 자리: 눈 자리를 방 안·벽에서 떨어진 자리로 옮긴 것. 화면 표시(말풍선·이름표가 비킬 자리)에만 쓴다. */
@@ -315,12 +344,13 @@ export class TwinEngine {
       if (t >= 1) { this.cur = this.anim.to; this.anim = null; }
       else { this.cur = between(this.anim.from, this.anim.to, this.box, ease(t)); moving = true; }
     }
-    placeCamera(this.camera, this.view, this.cur, this.box);
+    if (this.camera instanceof THREE.OrthographicCamera) placeCamera(this.camera, this.view, this.cur, this.box);
     this.states.beforeDraw(Math.min(dt, 0.1));
     const walking = this.eye.tick(now);
     this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
-    if (this.eye.group.visible) {
+    if (this.captureSurface) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
+    else this.renderer.render(this.scene, this.camera);
+    if (!this.captureSurface && this.eye.group.visible) {
       // 맞춘 눈은 집 위에: 그림을 지우지 않고 같은 카메라로 그린다
       this.renderer.autoClear = false;
       this.renderer.render(this.eyeLayer, this.camera);

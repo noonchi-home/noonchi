@@ -17,6 +17,6 @@ export class Questions extends Part {
       type: "command", id: r.plan.view.id, step: stepId, text, vision: null,
       choices: choicesOf(r, this.core.stepOf(r)).map(({ id, label }) => ({ id, label })), target: null, speak: true,
     };
-    this.core.robot.commands.show(r.sent);
+    this.core.robot.commands.show(r.sent, "ask");
   }
 }

@@ -1,10 +1,11 @@
+import { TV_VACANCY_SECONDS } from "../shared/userfsm.js";
 import type { PowerStamp } from "../contract/devices.js";
 import type { DirectiveResult, GoalIntent, HouseholdOffer } from "../contract/machines.js";
 
 import type { TriggerFacts } from "./triggers.js";
 
 /** 시청 구역이 이만큼(촬영 시각 기준) 이어서 비면 끈다. 떠남 → 다음 촬영(1초) + 2초 + VLM 답(약 1.7초)이 5초 안에 들게. */
-export const NO_VIEWER_MS = 2000;
+export const NO_VIEWER_MS = TV_VACANCY_SECONDS * 1000;
 /** 시청 구역을 본 사진의 촬영 시각부터 이만큼은 지켜보는 것으로 둔다: 1초 간격 사진 한 장이 처리 한도로 빠져(다음 촬영 2초 뒤)
  *  그 답이 2초 늦게 와도 2초 간격으로 돌아가지 않게. 같은 사진을 다시 평가해도 늘지 않는다. */
 export const WATCH_HOLD_MS = 4000;
@@ -38,7 +39,7 @@ export class TvWatch {
   private serial=0;
   /** held: 관찰 학습 중인가(src/server/learning.ts). 참이면 끄기·켜기를 내지 않는다(시청 자리를 보는지는 그대로 세어 VLM 1초 간격은 켜 둔다).
    *  note: 끄기 요청을 낼 때 그 근거(빈 자리 시작을 알 때만)를 한 번 알린다. */
-  constructor(private readonly send:(intent:GoalIntent)=>void, private readonly o:{held?:()=>boolean; note?:(n:TvOfferNote)=>void} = {}) {}
+  constructor(private readonly send:(intent:GoalIntent)=>void, private readonly o:{held?:()=>boolean; offHeld?:()=>boolean; note?:(n:TvOfferNote)=>void} = {}) {}
 
   observe(id:string,stamp:PowerStamp) {
     const screen=this.screens.get(id);
@@ -64,7 +65,7 @@ export class TvWatch {
   }
 
   private desired(s:Screen,e:ViewerEvidence) {
-    if (s.stamp.power==="on" && e.empty) return "off";
+    if (s.stamp.power==="on" && e.empty && !this.o.offHeld?.()) return "off";
     if (s.stamp.power==="off" && s.owner && e.watch && e.photo!==null && e.photo>s.owner.at) return "on";
     return null;
   }

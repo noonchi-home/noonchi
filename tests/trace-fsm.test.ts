@@ -6,6 +6,8 @@ import { ACTIVITY_SHORT, FSM_STATE_SHORT } from "../src/world/labels.js";
 import type { AttemptKey } from "../src/contract/assistance.js";
 import type { GoalDrop, PendingGoal } from "../src/contract/goal.js";
 import type { PlannedCommand } from "../src/contract/phone.js";
+import type { PlanStep, PlanView } from "../src/contract/plan.js";
+import type { AgentStep } from "../src/contract/plan-work.js";
 import type { WorldObject } from "../src/contract/world.js";
 import { HomeTrace } from "../src/server/home/trace.js";
 import type { PlaneSurface } from "../src/world/index.js";
@@ -21,6 +23,45 @@ function homeTrace() {
   trace.surfaces = () => [table];
   return trace;
 }
+
+it("질문·알림·대기·가전 단계는 실제 종류와 완료 결과를 유지한다", () => {
+  const trace = homeTrace();
+  const plan: PlanView = { id: "p", revision: 1, source: "agent", goal: "", judgment: "", dryRun: false, robot: { position: null, room: null },
+    path: [], legs: [], steps: [], status: "running", updatedAt: "" };
+  const step = (id: string, kind: PlanStep["kind"]): PlanStep => ({ id, kind, label: "", status: "active", started_ms: 100 });
+  const phone = (id: string): PlannedCommand => ({ type: "command", id: plan.id, step: id, text: "비공개 문장", vision: null, choices: [], target: null, speak: true });
+  const wait: AgentStep = { id: "wait", kind: "wait", label: "", target: null, object: null, command: null, prompt: null, text: null,
+    device: null, hand: null, until: null, timeoutMs: 20_000, onTimeout: "fail" };
+  const device: AgentStep = { ...wait, id: "light", kind: "device", target: "light_1", device: { tool: "set_level", deviceId: "light_1", args: { percent: 35 } } };
+  trace.command({ ...phone("ask"), choices: [{ id: "yes", label: "비공개 문장" }, { id: "no", label: "비공개 문장" }] }, step("ask", "ask"), "ask");
+  trace.stepAnswer(plan.id, "ask", "yes");
+  trace.command(phone("say"), step("say", "ask"), "say");
+  trace.internalStep(plan.id, wait, 100);
+  trace.internalStep(plan.id, device, 100, "light");
+  trace.plan({ ...plan, status: "done", steps: [step("ask", "ask"), step("say", "ask"), step("wait", "wait"), step("light", "device")]
+    .map(step => ({ ...step, status: "done", ended_ms: 300 })) });
+  expect(trace.snapshot().rows.map(row => [row.step, row.input, row.output, row.state])).toEqual([
+    ["ask", "네 / 아니요", "네", "done"], ["say", "사용자 알림", "알림 전송", "done"],
+    ["wait", "완료 조건 · 최대 20초", "대기 조건 충족", "done"], ["device", "조명 · 35%", "가전 단계 완료", "done"],
+  ]);
+  expect(JSON.stringify(trace.snapshot())).not.toContain("비공개 문장");
+});
+
+it("별도 재시도 질문과 알림은 한 번 전송되며 확인된 답은 질문에 연결된다", () => {
+  const trace = homeTrace();
+  const question: PlannedCommand = { type: "command", id: "p", step: "p:1:again", text: "비공개 문장", vision: null, target: null, speak: true,
+    choices: [{ id: "continue", label: "비공개 문장" }, { id: "stop", label: "비공개 문장" }] };
+  trace.question(question, 100);
+  trace.question(question, 110);
+  trace.stepAnswer(question.id, question.step, "continue");
+  const notice = { ...question, id: "wait:notice-1", step: "wait:notice-1:1", choices: [] };
+  trace.notice(notice, 200);
+  trace.notice(notice, 250);
+  expect(trace.snapshot().rows.map(row => [row.step, row.input, row.output, row.started_ms, row.state])).toEqual([
+    ["ask", "단계 시간 초과 · 계속 / 그만", "계속", 100, "done"], ["say", "타이머 대기", "알림 전송", 200, "done"],
+  ]);
+  expect(JSON.stringify(trace.snapshot())).not.toContain("비공개 문장");
+});
 const goal = (over: Partial<PendingGoal>): PendingGoal => ({
   id: "goal-1", action: "컵 치우기", state: "drinking", trigger: "t", object: "cup_1", cls: "cup", status: "armed", prep: "ready", reason: null,
   text: null, armed_ms: 0, ready_ms: 0, gone_ms: null, fired_ms: null, plan: null, ...over,

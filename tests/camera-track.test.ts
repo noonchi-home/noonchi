@@ -168,6 +168,17 @@ describe("폰 보정 기록", () => {
     }
   });
 
+  it("09에 저장된 경유점과 시선 보정 시각을 원래 순서와 정밀도로 읽는다", () => {
+    const dir = tempDir();
+    const walks = [{fromMs:48500,toMs:55500,to:"table",path:[[9.3,2.7],[9.3,4.5]]}];
+    const yawLead = [[10000,1900],[90000,1100]];
+    writeFileSync(join(dir,"sources.json"), JSON.stringify([{source:"09.MOV",ref:SHA}]));
+    writeFileSync(join(dir,"placements.json"), JSON.stringify({takes:{
+      t:{title:"09",source:"09.MOV",position:[10.8,2.7],yawDeg:117,track:"video",walks,yawLead}
+    }}));
+    expect(rig(dir).recorder.replay(SHA)).toEqual({use:"video",walks,yawLead,start:[10.8,2.7],startYaw:117});
+  });
+
   it("영상 목록: macOS에서 온 sources.json의 NFD 한글 이름도 placements.json의 NFC 이름과 짝짓는다", () => {
     const dir = tempDir();
     const nfd = "시나리오 2_(물컵)/물컵치우기(기다림x).MOV".normalize("NFD");

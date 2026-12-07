@@ -3,6 +3,7 @@
 // 명세 6(여러 활동): 밤 지시문은 done의 뜻과 여러 활동이 켜질 수 있음만 준다(규칙 10은 fsm.ts). 어느 트리거로 done에 가는지는 오늘 기록을 보고 AI가 정한다.
 // 어긴 곳은 errors에 남긴다. 답이 FSM 모양이 아니거나 LLM이 실패하면 전날 FSM을 그대로 쓴다.
 // 지시문에는 행동 이름만 넣는다(행동 설명의 「언제 하는지」는 정답 힌트라 넣지 않는다). LLM은 정오 쪽 FsmLlm을 빌려 쓴다(생각하기 켬, 원 논문 반성과 같음).
+import { TV_VACANCY_TIMER } from "../../shared/userfsm.js";
 import type { FsmLlm } from "../llm/index.js";
 import type { Generation, LlmMessage } from "../llm/index.js";
 import { checkFsm, rulesPrompt, START_TIMER, STOP_TIMER, TIMEOUT, type Edge, type Lang, type Lists, type State, type UserFsm } from "./fsm.js";
@@ -310,9 +311,16 @@ export function parseFsm(raw: string): UserFsm | string[] {
         errors.push(`화살표 ${o.id}[${j}]: on(글 목록), to(글), action(글, 없으면 뺌) 모양이어야 한다`);
         return;
       }
-      next.push({ on: [...(x.on as string[])], to: x.to, ...(x.action !== undefined ? { action: x.action as string } : {}) });
+      const when = x.when;
+      if (when !== undefined && (!Array.isArray(when) || !when.every(isText))) {
+        errors.push("when must list trigger names");
+        return;
+      }
+      next.push({ on: [...(x.on as string[])], to: x.to, ...(when ? { when: [...when] } : {}),
+        ...(x.action !== undefined ? { action: x.action as string } : {}) });
     });
-    states.push({ id: o.id, ...(typeof o.timerSec === "number" ? { timerSec: o.timerSec } : {}), next });
+    states.push({ id: o.id, ...(typeof o.timerSec === "number" ? { timerSec: o.timerSec } : {}),
+      ...(o.timerEvidence === TV_VACANCY_TIMER ? { timerEvidence: TV_VACANCY_TIMER } : {}), next });
   });
   return errors.length ? errors : { states };
 }

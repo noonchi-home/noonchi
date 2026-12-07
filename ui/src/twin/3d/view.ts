@@ -5,6 +5,18 @@ import { basis, type OrthoCamera } from "./projection";
 
 export interface MapCamera { cx: number; cy: number; scale: number }
 export interface Box { width: number; height: number }
+export interface TwinEye {
+  position: readonly [number, number];
+  yaw_deg: number;
+  height_m: number;
+  pitch_deg?: number;
+}
+
+export function placeEyeCamera(camera: THREE.PerspectiveCamera, eye: TwinEye): void {
+  camera.position.set(eye.position[0], eye.height_m, eye.position[1]);
+  camera.rotation.set(THREE.MathUtils.degToRad(eye.pitch_deg ?? 0), -THREE.MathUtils.degToRad(90 + eye.yaw_deg), 0, "YXZ");
+  camera.updateMatrixWorld();
+}
 export const CAMERA_MS = 380;
 /** Blender 좌표 → three(x, 높이, −y). */
 const b2t = ([x, y, z]: [number, number, number]) => new THREE.Vector3(x, z, -y);

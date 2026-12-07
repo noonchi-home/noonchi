@@ -34,7 +34,7 @@ export async function startGoalNode(o: {
   checking: () => (CheckingVisit & { cup: string; surface: string }) | null;
   closed?: () => boolean;
   /** 새로 매긴 조건 사실(실행 추적·TV 허락이 읽는다). */
-  onFacts?: (facts: TriggerFacts) => void;
+  onFacts?: (facts: TriggerFacts, view: WorldView) => void;
   /** 250ms 타이머·새 rev 판단의 끝(목표 갱신). */
   afterTick?: () => void;
   /** 목표 노드에 더 붙일 구독. */
@@ -47,12 +47,14 @@ export async function startGoalNode(o: {
   dayOf: (ms: number) => string;
   /** 관찰 학습 중인가(src/server/learning.ts). 참이면 TV 규칙이 끄기·켜기를 내지 않고 습관 방문을 하지 않는다. 관찰 방문(RoomWatch)은 그대로. */
   learning: () => boolean;
+  learnedTvOff?: () => boolean;
   manualLearning?: () => boolean;
   manualCameraSource?: (capturedAt: number) => string | undefined;
   cameraScreenOffAt?: (change:Body<"/device/changes">) => number | undefined;
   cameraScreenOnAt?: (change:Body<"/device/changes">) => number | undefined;
   /** TV 규칙이 끄기 요청을 낸 근거(Agent Trace TV 규칙 줄, src/server/home/trace.ts tvOffer). */
   onTvOffer: (n: TvOfferNote) => void;
+  onTvEvidence?: (e: Body<"/goal/tv_evidence">) => void;
   /** 이 집 id(TV 시청 종료 사건). */
   home: string;
   /** TV 시청 종료(시나리오 2 학습, src/goal/tv-habit.ts): 그때의 World State와 함께. 관찰 학습과 상관없이 낸다. */
@@ -61,8 +63,11 @@ export async function startGoalNode(o: {
   let out: Outbox | null = null, mirror: WorldMirror | null = null;
   let evaluateGoals: (() => void) | null = null, evaluateTv: (() => void) | null = null;
   const rooms = new RoomWatch((intent) => out?.push("/goal/intent", intent), o.portals);
-  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent), { held: () => !!o.manualLearning?.() || o.learning(), note: o.onTvOffer });
-  const tvEvidence = new TvEvidencePublisher(e => out?.push("/goal/tv_evidence", e));
+  const tv = new TvWatch((intent) => out?.push("/goal/intent", intent),
+    { held: () => !!o.manualLearning?.() || o.learning(), offHeld: o.learnedTvOff, note: o.onTvOffer });
+  const tvEvidence = new TvEvidencePublisher(e => {
+    if (out?.push("/goal/tv_evidence", e)) o.onTvEvidence?.(e);
+  });
   const picturedViewer=new PicturedViewingPosition();
   const habits = new HabitWatch((intent) => out?.push("/goal/intent", intent));
   let habitView: WorldView | null = null;
@@ -103,7 +108,7 @@ export async function startGoalNode(o: {
         if (o.closed?.() || !view || rev == null) return null;
         const map = o.map(), now = o.clock.now();
         const goalFacts = o.triggers.evaluateTriggers(view, rev, map, now);
-        o.onFacts?.(goalFacts);
+        o.onFacts?.(goalFacts, view);
         habitView = view;
         for (const id of o.viewers()) {
           const evidence = viewerAt(goalFacts, id, now);

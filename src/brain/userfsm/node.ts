@@ -9,8 +9,8 @@
 // 끝 전에 찍은 사진의 판단이 돌거나 기다리면 알람은 그 판단 뒤로 미룬다: 그 사진의 Trigger(Stop_Timer 등)가 사진 시각 순서로 먼저다.
 import { Outbox, realClock, type Bus, type Clock } from "../../bus/index.js";
 import type { Body } from "../../bus/index.js";
-import type { JudgmentStore, RecordingAt, UserFsmJudgment } from "../../contract/userfsm.js";
-import type { WorldChange, WorldView } from "../../contract/world.js";
+import type { FsmTimerTrace, JudgmentStore, RecordingAt, SofaViewingObservation, TvVacancyObservation, UserFsmJudgment } from "../../contract/userfsm.js";
+import type { HouseholdPhoto, WorldChange, WorldView } from "../../contract/world.js";
 import { observedPower } from "../../devices/index.js";
 import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import { cameraSource } from "../../shared/manual-learning.js";
@@ -22,6 +22,7 @@ import { TIMEOUT, type Lang, type UserFsm } from "./fsm.js";
 import { TriggerPicker, type PickLists } from "./pick.js";
 import { recordedComplete } from "./recorded.js";
 import { UserFsmRunner } from "./run.js";
+import type { ApplianceTrigger } from "./sofa-viewing.js";
 
 /** 판단 LLM이 고르는 목록: 상태와 카메라·말 Trigger(가전 Trigger는 허브에서 바로 온다). */
 export const PICK_LISTS: PickLists = {
@@ -42,6 +43,7 @@ export interface JudgeOptions {
   offsetMinutes: number;
   lang?: Lang;
   publish: (b: UserFsmJudgment) => void;
+  judged?: (b: UserFsmJudgment, timers: readonly FsmTimerTrace[]) => void;
   /** 녹화 재생: 판단 답 저장소와 사진 시각 → 녹화 자리. */
   recording?: { store: JudgmentStore; at: RecordingAt };
   log?: (s: string) => void;
@@ -63,7 +65,8 @@ export class UserFsmJudge {
   private fsmNow: UserFsm;
   private runner: UserFsmRunner;
   private lastSerial: number | null = null;
-  private waiting: { at: number; text: string } | null = null;
+  private waiting: { at: number; text: string; sofa?: SofaViewingObservation } | null = null;
+  private readonly power = new Map<string, ApplianceTrigger>();
   private running: Promise<void> | null = null;
   private heard: WorldChange[] = [];
   /** 지금 판단하는 사진의 촬영 시각(녹화 답 열쇠). */
@@ -96,14 +99,38 @@ export class UserFsmJudge {
   /** 지금 사용자 FSM 상태. */
   get state(): string { return this.runner.state; }
 
+  tvVacancy(observation: TvVacancyObservation): boolean {
+    if (this.abort.signal.aborted || this.o.fsm() !== this.fsmNow) return false;
+    const timers: FsmTimerTrace[] = [];
+    const happened = this.runner.tvVacancy(observation, timers);
+    const event = happened[0];
+    if (!event) return false;
+    const judgment: UserFsmJudgment = { observed_ms: observation.t, trigger: event.trigger, rejected: [], happened,
+      ...(observation.kind === "stop" ? { evidence: { reason: observation.reason } } : {}), ...this.after() };
+    this.o.judged?.(judgment, timers);
+    this.o.publish(judgment);
+    return true;
+  }
+
   /** 받은 집 상태 변화: 들은 말만 판단 글에 쓴다. */
   changes(list: readonly WorldChange[]): void {
     for (const c of list) if (c.kind === "heard") this.heard.push(c);
   }
 
   /** 가전 Trigger. runner가 카메라 시각이 이 시각을 지날 때 차례대로 처리한다. */
-  device(trigger: string, t: number): void {
-    this.runner.appliance({ t, trigger });
+  device(signal: ApplianceTrigger): void {
+    if (signal.deviceId) {
+      const previous = this.power.get(signal.deviceId);
+      if (!previous || previous.t <= signal.t) this.power.set(signal.deviceId, signal);
+    }
+    this.runner.appliance(signal);
+  }
+
+  observeSofa(shot: HouseholdPhoto): SofaViewingObservation | undefined {
+    if (!shot.sofa_viewing || this.abort.signal.aborted) return;
+    const photo = { t: shot.at_ms, frame_id: shot.id, observation: shot.sofa_viewing };
+    this.runner.observeSofa(photo);
+    return photo;
   }
 
   /** 집 상태. 새 집 사진(VLM 답)일 때만 판단한다(250ms 다시 냄·사진 없는 판본은 넘긴다). */
@@ -112,7 +139,7 @@ export class UserFsmJudge {
     if (this.abort.signal.aborted || !shot || shot.serial === this.lastSerial) return;
     this.lastSerial = shot.serial;
     this.heard = this.heard.filter((c) => c.at_ms >= shot.at_ms - HEARD_MS);
-    this.waiting = { at: shot.at_ms, text: this.graph.text(view, this.heard, shot.at_ms) };
+    this.waiting = { at: shot.at_ms, text: this.graph.text(view, this.heard, shot.at_ms), sofa: this.observeSofa(shot) };
     this.pump();
   }
 
@@ -139,21 +166,27 @@ export class UserFsmJudge {
       .finally(() => { this.running = null; this.judging = null; this.arm(); this.pump(); });
   }
 
-  private async judge(job: { at: number; text: string }): Promise<void> {
+  private async judge(job: { at: number; text: string; sofa?: SofaViewingObservation }): Promise<void> {
     const fsm = this.o.fsm();
     if (fsm !== this.fsmNow) {
       this.fsmNow = fsm;
       this.runner = new UserFsmRunner(fsm);
+      for (const signal of this.power.values()) this.runner.appliance({ ...signal, initial: true });
+      if (job.sofa) this.runner.observeSofa(job.sofa);
     }
     this.photoMs = job.at;
     let picked;
     try { picked = await this.picker.pick(job.text, job.at, this.runner.fromStates(), fsm); } finally { this.photoMs = null; }
-    const happened = this.runner.camera(picked.result);
+    const timers = this.o.judged ? [] : undefined;
+    const happened = this.runner.camera(picked.result, job.at, timers);
     const evidence = picked.result.trigger !== "none" ? evidenceOf(picked.result) : undefined;
-    this.o.publish({
+    const judgment: UserFsmJudgment = {
       observed_ms: job.at, trigger: picked.result.trigger, ...(evidence ? { evidence } : {}), ...(picked.result.state ? { said: picked.result.state } : {}),
-      ...(picked.result.states ? { said_states: [...picked.result.states] } : {}), rejected: picked.rejected, happened, ...this.after(),
-    });
+      ...(picked.result.states ? { said_states: [...picked.result.states] } : {}),
+      ...(job.sofa ? { sofa_viewing: job.sofa } : {}), rejected: picked.rejected, happened, ...this.after(),
+    };
+    this.o.publish(judgment);
+    if (timers) this.o.judged?.(judgment, timers);
   }
 
   /** 판단 뒤 사용자 FSM 칸: 마지막 상태·켜진 활동·가장 이른 타이머 끝·활동마다 타이머 끝(명세). */
@@ -166,7 +199,7 @@ export class UserFsmJudge {
 
   /** 세는 중인 타이머의 끝 시각에 알람을 건다. 타이머가 멈췄거나 없으면 걸어 둔 알람을 거둔다. */
   private arm(): void {
-    const end = this.runner.timerEnd();
+    const end = this.runner.timerAlarmEnd();
     if (this.alarm?.end === end) return;
     this.alarm?.cancel();
     this.alarm = null;
@@ -181,33 +214,37 @@ export class UserFsmJudge {
     this.alarm = null;
     if (this.abort.signal.aborted) return;
     if ([this.judging, this.waiting?.at].some((at) => at != null && at <= end)) return;
-    const happened = this.runner.clock(end);
-    if (happened.length) this.o.publish({ observed_ms: end, trigger: TIMEOUT, rejected: [], happened, ...this.after() });
+    const timers = this.o.judged ? [] : undefined;
+    const happened = this.runner.clock(end, timers);
+    const judgment = { observed_ms: end, trigger: TIMEOUT, rejected: [], happened, ...this.after() };
+    if (happened.length) this.o.publish(judgment);
+    if (timers && (happened.length || timers.length)) this.o.judged?.(judgment, timers);
     this.arm();
   }
 }
 
 /** /device/changes → 가전 Trigger. 시작 상태와 같은 전원의 다시 냄은 Trigger가 아니고, 카메라로 본 화면은 판단 글로 간다. */
 export class ApplianceTriggers {
-  private readonly power = new Map<string, "on" | "off">();
-  from(event: Body<"/device/changes">): { trigger: string; t: number } | null {
+  private readonly power = new Map<string, { power: "on" | "off"; verified: boolean; t: number }>();
+  from(event: Body<"/device/changes">): ApplianceTrigger | null {
     if (event.note.kind !== HOUSEHOLD_KINDS.viewerPower) return null;
     const fact = observedPower(event);
     if (!fact || cameraSource(fact.source)) return null;
     const before = this.power.get(event.id);
-    this.power.set(event.id, fact.power);
-    if (event.note.initial || before === fact.power) return null;
-    return { trigger: `${HOUSEHOLD_KINDS.viewerPower} ${fact.power}`, t: fact.observed };
+    const verified = fact.source !== "twin";
+    if (!before || fact.observed >= before.t) this.power.set(event.id, { power: fact.power, verified, t: fact.observed });
+    const initial = event.note.initial || before?.power === fact.power;
+    if (initial && (!verified || before?.verified)) return null;
+    return { trigger: `${HOUSEHOLD_KINDS.viewerPower} ${fact.power}`, t: fact.observed,
+      ...(verified ? { deviceId: event.id } : {}), ...(initial ? { initial: true } : {}) };
   }
 }
 
 /** 판단 노드를 준비한다(구독까지, 시작은 띄우는 곳이 모든 노드를 준비한 뒤). */
-export async function startUserFsmNode(o: Omit<JudgeOptions, "publish"> & { bus: Bus; epoch: { boot: string; home: string }; clock?: Clock; log: (s: string) => void;
-  /** 판단마다 같은 몸을 받는다(서버 Agent Trace 줄, src/server/home/trace.ts HomeTrace.userFsm). */
-  judged?: (b: Body<"/userfsm/happened">) => void }):
+export async function startUserFsmNode(o: Omit<JudgeOptions, "publish"> & { bus: Bus; epoch: { boot: string; home: string }; clock?: Clock; log: (s: string) => void }):
   Promise<{ mirror: WorldMirror; judge: UserFsmJudge; drain: (ms: number) => Promise<boolean> }> {
   let out: Outbox | undefined;
-  const judge = new UserFsmJudge({ ...o, publish: (b) => { out?.push("/userfsm/happened", b); o.judged?.(b); } });
+  const judge = new UserFsmJudge({ ...o, publish: (b) => { out?.push("/userfsm/happened", b); } });
   const appliances = new ApplianceTriggers();
   const mirror = await startWorldMirror({
     bus: o.bus, epoch: o.epoch, name: "userfsm", clock: o.clock, log: o.log,
@@ -215,8 +252,9 @@ export async function startUserFsmNode(o: Omit<JudgeOptions, "publish"> & { bus:
       out = new Outbox(node, { clock: o.clock ?? realClock, log: o.log });
       node.on("/device/changes", (event) => {
         const x = appliances.from(event);
-        if (x) judge.device(x.trigger, x.t);
+        if (x) judge.device(x);
       });
+      node.on("/world/household_photo", ({ photo }) => { judge.observeSofa(photo); });
     },
     onChanges: (changes) => judge.changes(changes),
     onView: (view) => judge.photo(view),

@@ -5,23 +5,29 @@ import type { NodeDelivery, SpatialFrame, StoredNodeDelivery } from "../../contr
 import type { CameraInput } from "../../contract/manual-learning.js";
 import type { WorldView } from "../../contract/world.js";
 import { observedPower } from "../../devices/index.js";
+import { HOUSEHOLD_KINDS, kindEntry } from "../../devices/kinds.js";
 import { cameraSource } from "../../shared/manual-learning.js";
 import type { HistoryDb } from "../../brain/index.js";
 import type { SessionTraceRevision } from "../../contract/trace.js";
 
 type Details = Pick<NodeDelivery, "message"> & Partial<NodeDelivery>;
-function details(e: Envelope<TopicName>, to: NodeName): Details | null {
+function details(e: Envelope<TopicName>, to: NodeName, kindOf?: (id: string) => string | undefined): Details | null {
   // A recorder subscribes to state transitions that have no other receiver. It does not represent a product node.
   if (to === "recorder" && e.topic !== "/robot/changes" && e.topic !== "/brain/goal_changes" && e.topic !== "/device/power_intent" && e.topic !== "/act/directive_result" && e.topic !== "/phone/command_sent" && e.topic !== "/userfsm/happened") return null;
   switch (e.topic) {
     case "/userfsm/happened": {
       const b = e.body as Body<"/userfsm/happened">;
-      return { observed_ms:b.observed_ms, userfsm:{ trigger:b.trigger, ...(b.evidence ? {evidence:b.evidence} : {}), happened:b.happened, state:b.state,
-        ...(b.activities ? {activities:b.activities} : {}), ...(b.timer_end_ms !== undefined ? {timer_end_ms:b.timer_end_ms} : {}) }, message:b.trigger };
+      return { observed_ms:b.observed_ms, userfsm:{ trigger:b.trigger, ...(b.evidence ? {evidence:b.evidence} : {}),
+        ...(b.sofa_viewing ? {sofa_viewing:b.sofa_viewing} : {}), happened:b.happened, state:b.state,
+        ...(b.activities ? {activities:b.activities} : {}), ...(b.timer_end_ms !== undefined ? {timer_end_ms:b.timer_end_ms} : {}), ...(b.timer_ends ? {timer_ends:b.timer_ends} : {}) }, message:b.trigger };
     }
     case "/device/command": {
       const b = e.body as Body<"/device/command">;
-      return { device_id:typeof b.device_id === "string" ? b.device_id : undefined, command_id:b.command_id, status:"requested", message:b.tool === "turn_on" ? "TV 켜기 요청" : "TV 끄기 요청" };
+      const device_id = typeof b.device_id === "string" ? b.device_id : undefined;
+      const kind = device_id ? kindOf?.(device_id) : undefined;
+      const device = kind === HOUSEHOLD_KINDS.viewerPower ? "TV" : kindEntry(kind)?.label ?? "가전";
+      const command = b.tool === "turn_on" ? "켜기" : b.tool === "turn_off" ? "끄기" : "제어";
+      return { device_id, command_id:b.command_id, status:"requested", message:`${device} ${command} 요청` };
     }
     case "/device/power_intent": {
       const b = e.body as Body<"/device/power_intent">;
@@ -54,7 +60,9 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     case "/goal/intent":
     case "/manager/directive": {
       const b = e.body as Body<"/manager/directive"> | Body<"/goal/intent">;
-      return { task_id:b.id, goal_id:"goal_id" in b ? b.goal_id ?? undefined : undefined, status:b.op, message:"kind" in b ? ({tv_off:"TV 끄기",tv_on:"TV 켜기",visit:"관찰 자리 방문",choose_station:"관찰 자리 선택"})[b.kind] : "요청 취소" };
+      return { task_id:b.id, goal_id:"goal_id" in b ? b.goal_id ?? undefined : undefined,
+        device_id: "kind" in b && (b.kind === "tv_off" || b.kind === "tv_on") ? b.target_id : undefined,
+        status:b.op, message:"kind" in b ? ({tv_off:"TV 끄기",tv_on:"TV 켜기",visit:"관찰 자리 방문",choose_station:"관찰 자리 선택"})[b.kind] : "요청 취소" };
     }
     case "/brain/goal_changes": {
       const { goal:g } = e.body as Body<"/brain/goal_changes">;
@@ -91,7 +99,8 @@ function details(e: Envelope<TopicName>, to: NodeName): Details | null {
     }
     case "/brain/decision": {
       const r = e.body as Body<"/brain/decision">;
-      return { task_id:r.decision.id, status:r.decision.status, message:r.decision.action ?? "대기" };
+      return { task_id:r.decision.id, status:r.decision.status, message:r.decision.action ?? "대기",
+        ...(r.decision.manualCup?.userFsm ? { observed_ms: r.decision.seq } : {}) };
     }
     case "/perception/scene": {
       const s = e.body as Body<"/perception/scene">;
@@ -126,7 +135,8 @@ function spatialState(view: WorldView, sourceAt: (at:number|null) => SpatialFram
 
 export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, session: { readonly session:string; readonly cursor:number }, now: () => number,
   write: (event: NodeDelivery) => void, recordingAt?: (captureMs:number) => NodeDelivery["recording"],
-  inputAt?: (captureMs:number) => CameraInput["source"] | undefined, runAt?: (captureMs:number) => string | undefined): Bus {
+  inputAt?: (captureMs:number) => CameraInput["source"] | undefined, runAt?: (captureMs:number) => string | undefined,
+  kindOf?: (id: string) => string | undefined): Bus {
   let previousSpatial: { source:string; run?:string; offset:number; start:number; value:string } | undefined;
   function worldDetails(body: Body<"/world/state">, to: NodeName): Details | null {
     if (to !== "brain" || !recordingAt || body.view.frame_ms === null) return null;
@@ -156,7 +166,7 @@ export function sessionBus(bus: Bus, epoch: { home:string; boot:string }, sessio
     didReceive(e, to) {
       bus.didReceive?.(e, to);
       if (e.header.home !== epoch.home || e.header.boot !== epoch.boot || e.header.node === to) return;
-      const d = e.topic === "/world/state" ? worldDetails(e.body as Body<"/world/state">, to) : details(e, to);
+      const d = e.topic === "/world/state" ? worldDetails(e.body as Body<"/world/state">, to) : details(e, to, kindOf);
       if (!d) return;
       // 카메라로 본 전원 변화는 사진처럼 그 사진의 녹화 자리를 단다(실시간 폰 사진이면 녹화 없음)
       const cameraPower = e.topic === "/device/changes" && cameraSource(d.state_source);

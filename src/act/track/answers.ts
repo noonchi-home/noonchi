@@ -52,6 +52,7 @@ export class Answers extends Part {
       steps.timeout(r, step);
       return false;
     }
+    if (a || step?.kind === "ask") this.o.events.stepAnswer?.(planId, stepId, picked.id);
     // The answer must belong to this exact shown question and an identified
     // current resident. A generic stop is not a preference.
     if (a?.why === "leftover") {

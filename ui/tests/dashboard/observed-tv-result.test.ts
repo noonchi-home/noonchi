@@ -22,14 +22,14 @@ describe("TV power seen after a command", () => {
     const events = [on, command, ack];
     expect(observedTvResults(events).size).toBe(0);
     expect([...observedTvResults([...events, off, { ...off, id: 11, to: "world" }])])
-      .toEqual([[10, { power: "off", elapsedMs: 6268 }]]);
+      .toEqual([[10, { power: "off", elapsedMs: 6268, requestId: "request-1" }]]);
   });
 
   it("recognizes a live camera seeing a previously off TV turn on", () => {
     const before: StoredNodeDelivery = { ...on, power: "off", state_source: "camera", status: "confirmed", recording: undefined };
     const after: StoredNodeDelivery = { ...off, power: "on", state_source: "camera", status: "confirmed", recording: undefined };
     expect([...observedTvResults([before, { ...command, message: "TV 켜기 요청" }, after])])
-      .toEqual([[10, { power: "on", elapsedMs: 6268 }]]);
+      .toEqual([[10, { power: "on", elapsedMs: 6268, requestId: "request-1" }]]);
   });
 
   it("requires a matching session, device, visible change and independently received video command", () => {
@@ -53,7 +53,7 @@ describe("TV power seen after a command", () => {
 describe("TV result for the latest device delivery", () => {
   it("finds the result when the same sighting reaches world and goal after brain (take 02: 742·743·744)", () => {
     const sight = [{ ...off, to: "world" }, { ...off, id: 11, to: "brain" }, { ...off, id: 12, to: "goal" }];
-    expect(latestTvResult([on, command, ack, ...sight])).toEqual({ device: "tv_living", power: "off", elapsedMs: 6268 });
+    expect(latestTvResult([on, command, ack, ...sight])).toEqual({ device: "tv_living", power: "off", elapsedMs: 6268, requestId: "request-1" });
   });
 
   it("has no result before the sighting, after a newer command, or for a later unrelated change", () => {

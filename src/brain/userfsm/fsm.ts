@@ -3,6 +3,7 @@
 // 정오 쪽 FSM(src/brain/decision.ts)과는 따로다.
 
 import { headWithin } from "../../shared/cut.js";
+import { TV_VACANCY_EMPTY, TV_VACANCY_INTERRUPTED, TV_VACANCY_SECONDS, TV_VACANCY_TIMER } from "../../shared/userfsm.js";
 
 export const START_TIMER = "Start_Timer";
 export const STOP_TIMER = "Stop_Timer";
@@ -18,7 +19,7 @@ export type Lang = "ko" | "en";
  *  when(조건): 이 Trigger들이 모두 지금 성립할 때만 탄다(가전은 그 가전의 마지막 신호, 자리는 그 가구의 마지막 앉음 · 떠남, run.ts). */
 export interface Edge { on: string[]; when?: string[]; action?: string; to: string }
 /** 상태 하나: 이름(「~ ongoing」·「~ done」), 「~ ongoing」이면 타이머 초, 나가는 화살표들. */
-export interface State { id: string; timerSec?: number; next: Edge[] }
+export interface State { id: string; timerSec?: number; timerEvidence?: typeof TV_VACANCY_TIMER; next: Edge[] }
 export interface UserFsm { states: State[] }
 /** LLM이 고를 수 있는 목록. 신호 목록은 keyword 쪽이 정한다. 행동 목록에 타이머 켜기·끄기는 넣지 않는다(규칙이 따로 더한다). */
 export interface Lists { states: readonly string[]; signals: readonly string[]; actions: readonly string[] }
@@ -34,6 +35,10 @@ export const isDoing = (id: string) => id.endsWith(DOING) && id.length > DOING.l
 export const isDone = (id: string) => id.endsWith(DONE) && id.length > DONE.length;
 /** 활동 이름: 「~ ongoing」·「~ done」이면 앞부분, 그 밖(idle·undone)은 이름 그대로(여러 활동 명세). */
 export const activityOf = (id: string) => isDoing(id) ? headWithin(id, id.length - DOING.length) : isDone(id) ? headWithin(id, id.length - DONE.length) : id;
+export const WATCHING_DONE = "watching_tv done";
+export const isTvVacancyState = (s: State): boolean =>
+  s.id === WATCHING_DONE && s.timerEvidence === TV_VACANCY_TIMER && s.timerSec === TV_VACANCY_SECONDS;
+const hasTimer = (s: State): boolean => s.timerSec !== undefined && (isDoing(s.id) || isTvVacancyState(s));
 const edges = (fsm: UserFsm) => fsm.states.flatMap((s) => s.next.map((e, i) => ({ s, e, where: `${s.id}[${i}]` })));
 /** 말마다 다른 문장. */
 const say = (lang: Lang, ko: string, en: string) => (lang === "en" ? en : ko);
@@ -61,9 +66,9 @@ export const RULES: readonly Rule[] = [
   {
     prompt: (l, lang) => say(lang, `화살표의 신호는 이 목록과 ${TIMEOUT}(타이머 시간 다 됨)에서만 고른다. 여러 개를 고르면 그중 하나만 와도 탄다: ${l.signals.join(", ")}`,
       `Pick an arrow's triggers only from this list and ${TIMEOUT} (the timer ran out). With several, any one of them fires the arrow: ${l.signals.join(", ")}`),
-    check: (fsm, l) => edges(fsm).flatMap(({ e, where }) => [
+    check: (fsm, l) => edges(fsm).flatMap(({ s, e, where }) => [
       ...(e.on.length ? [] : [`화살표 ${where}: 신호가 없다`]),
-      ...e.on.filter((x) => x !== TIMEOUT && !l.signals.includes(x)).map((x) => `화살표 ${where}: 신호 ${x}가 신호 목록에 없다`),
+      ...e.on.filter((x) => x !== TIMEOUT && !l.signals.includes(x) && !(isTvVacancyState(s) && (x === TV_VACANCY_EMPTY || x === TV_VACANCY_INTERRUPTED))).map((x) => `화살표 ${where}: 신호 ${x}가 신호 목록에 없다`),
     ]),
   },
   {
@@ -83,7 +88,7 @@ export const RULES: readonly Rule[] = [
   {
     prompt: (_, lang) => say(lang, `타이머 초(timerSec)는 「~${DOING}」 상태에만 두고, 0보다 큰 수로 쓴다.`, `Put timerSec only on "<activity>${DOING}" states, as a number above 0.`),
     check: (fsm) => fsm.states.filter((s) => s.timerSec !== undefined).flatMap((s) => [
-      ...(isDoing(s.id) ? [] : [`상태 ${s.id}: 「~${DOING}」이 아닌데 타이머 초가 있다`]),
+      ...((hasTimer(s) && (s.timerEvidence === undefined || isTvVacancyState(s))) ? [] : [`상태 ${s.id}: 「~${DOING}」이 아닌데 타이머 초가 있다`]),
       ...(Number.isFinite(s.timerSec) && s.timerSec! > 0 ? [] : [`상태 ${s.id}: 타이머 초 ${s.timerSec}는 0보다 큰 수가 아니다`]),
     ]),
   },
@@ -92,13 +97,13 @@ export const RULES: readonly Rule[] = [
       `Use ${START_TIMER} / ${STOP_TIMER} only on self-loop arrows (arrows back to the same state) of an "<activity>${DOING}" state that has timerSec.`),
     check: (fsm) => edges(fsm)
       .filter(({ e }) => e.action === START_TIMER || e.action === STOP_TIMER)
-      .filter(({ s, e }) => !(isDoing(s.id) && s.timerSec !== undefined && e.to === s.id))
+      .filter(({ s, e }) => !(hasTimer(s) && e.to === s.id))
       .map(({ e, where }) => `화살표 ${where}: ${e.action}는 타이머 있는 「~${DOING}」의 제자리 화살표에만 쓴다`),
   },
   {
     prompt: (_, lang) => say(lang, `${TIMEOUT} 신호는 타이머 초가 있는 「~${DOING}」 상태에서만 나간다.`, `${TIMEOUT} leaves only from an "<activity>${DOING}" state that has timerSec.`),
     check: (fsm) => edges(fsm)
-      .filter(({ s, e }) => e.on.includes(TIMEOUT) && !(isDoing(s.id) && s.timerSec !== undefined))
+      .filter(({ s, e }) => e.on.includes(TIMEOUT) && !hasTimer(s))
       .map(({ where }) => `화살표 ${where}: ${TIMEOUT}는 타이머 있는 「~${DOING}」에서만 나간다`),
   },
   {

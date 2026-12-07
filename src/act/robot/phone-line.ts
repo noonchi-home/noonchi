@@ -20,7 +20,7 @@ export function noticeTick(core: TrackCore, now: number): void {
       return;
     }
     n.sent = true;
-    core.robot.commands.show({ type: "command", id: n.id, step: `${n.id}:1`, text: n.text, vision: null, choices: [], target: null, speak: true });
+    core.robot.commands.show({ type: "command", id: n.id, step: `${n.id}:1`, text: n.text, vision: null, choices: [], target: null, speak: true }, "say");
   }
   // 다른 명령(충전 자리로 가기 등)이 그 줄을 덮었으면 지우기를 보내지 않는다
   if (core.shown() || core.docking?.sent) {

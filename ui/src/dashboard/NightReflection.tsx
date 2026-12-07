@@ -31,6 +31,9 @@ export function shapeOf(kind: EdgeKind, [ax, ay]: P, [bx, by]: P): Shape {
     // 음수 중 왼쪽 위 → 왼쪽으로 돌아 TV 시청 중 왼쪽 아래(고리 · 고리 글 왼쪽 빈 자리). 글은 화살촉 바로 오른쪽 아래, TV 시청 중 원과 Start_Timer 글 사이 띠.
     case "rise": return { d: `M ${ax - 28} ${ay - 28} C ${ax - 90} ${ay - 55} ${bx - 70} ${by + 90} ${bx - 28} ${by + 28}`, end: [bx - 28, by + 28], toward: [bx - 70, by + 90], at: [bx - 34, by + 63], anchor: "start" };
     case "loopLeft": return { d: `M ${ax - R + 4} ${ay + 18} C ${ax - 120} ${ay + 60} ${ax - 120} ${ay - 40} ${ax - R - 2} ${ay - 8}`, end: [ax - R - 2, ay - 8], toward: [ax - 120, ay - 40], at: [ax - 140, ay + 70], anchor: "start" };
+    case "loopRight": return { d: `M ${ax + 36} ${ay - 17} C ${ax + 100} ${ay - 41} ${ax + 100} ${ay + 37} ${ax + 38} ${ay + 12}`, end: [ax + 38, ay + 12], toward: [ax + 100, ay + 37], at: [ax + 65, ay - 50], anchor: "middle" };
+    case "loopLowerLeft": return { d: `M ${ax - 39} ${ay + 10} C ${ax - 90} ${ay + 14} ${ax - 62} ${ay + 85} ${ax - 28} ${ay + 29}`, end: [ax - 28, ay + 29], toward: [ax - 62, ay + 85], at: [ax - 128, ay + 49], anchor: "middle" };
+    case "loopBottom": return { d: `M ${ax - 15} ${ay + 37} C ${ax - 36} ${ay + 103} ${ax + 48} ${ay + 97} ${ax + 20} ${ay + 35}`, end: [ax + 20, ay + 35], toward: [ax + 48, ay + 97], at: [ax + 9, ay + 98], anchor: "middle" };
   }
 }
 
@@ -55,13 +58,13 @@ function Graph({ fsm }: { fsm: ViewFsm }) {
     <div role="img" aria-label={states.join(", ")} className="absolute" style={{ left: GRAPH.left, top: GRAPH.top, width: GRAPH.width, height: GRAPH.height }}>
       {lines.map(({ e, i, s }) => <Line key={i} i={i} e={e} s={s} />)}
       {states.map((id) => {
-        const timer = fsm.timer?.state === id ? fsm.timer.text : undefined;
+        const timer = fsm.timers?.[id];
         return <div key={id} data-state={id} data-timer={timer} className="pointer-events-none absolute inset-0">
           <LineDrawSvg {...svg} path={circle(SPOTS[id]!)} tone={timer ? "delivery" : "roomEdge"} strokeWidth={timer ? 2.5 : 1.5} />
         </div>;
       })}
       {states.map((id) => {
-        const timer = fsm.timer?.state === id ? fsm.timer.text : undefined;
+        const timer = fsm.timers?.[id];
         return <div key={`n:${id}`} data-state-label={id} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1" style={{ left: SPOTS[id]![0], top: SPOTS[id]![1] }}>
           <Status>{id}</Status>
           {timer && <Status variant="brand">{timer}</Status>}

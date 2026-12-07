@@ -17,6 +17,7 @@ import { CAMERA_TRIGGERS, STATES } from "../src/brain/keyword/lists.js";
 import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { ApplianceTriggers, startUserFsmNode, UserFsmJudge } from "../src/brain/userfsm/node.js";
+import { WATCH_EDGE } from "../src/brain/userfsm/sofa-viewing.js";
 import { JudgmentFiles, judgmentKey } from "../src/brain/userfsm/recorded.js";
 import type { PickLists } from "../src/brain/userfsm/pick.js";
 
@@ -215,6 +216,64 @@ describe("사용자 FSM 판단 노드", () => {
     }
   });
 
+  it.each([true, false])("accepts recorded capture times through the bus independently of arrival order (power delivered first: %s)", async (powerFirst) => {
+    const bus = new MemoryBus(), epoch = { boot: "test", home: "apartment#2" };
+    const clock = new VirtualClock(T(0));
+    const world = new BusNode({ name: "world", bus, epoch, clock, log: () => {} });
+    const devices = new BusNode({ name: "devices", bus, epoch, clock, log: () => {} });
+    const fsm = structuredClone(FSM);
+    fsm.states[0]!.next[3] = WATCH_EDGE;
+    const llm = scripted([say("drinking ongoing", "none"), say("drinking ongoing", "none"),
+      say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" })]);
+    const seen: Body<"/userfsm/happened">[] = [];
+    const reader = new BusNode({ name: "brain", bus, epoch, clock, log: () => {} });
+    reader.on("/userfsm/happened", b => { seen.push(b); });
+    const node = await startUserFsmNode({ bus, epoch, clock, log: () => {}, llm, lists, fsm: () => fsm, offsetMinutes: OFFSET });
+    const state = async (rev: number, view: WorldView) => {
+      await world.publish("/world/state", { rev, view });
+      await vi.waitFor(() => expect(node.mirror.rev()).toBe(rev));
+      await node.judge.idle();
+    };
+    const photoAt = T(8.1), powerAt = T(8.5);
+    const shot = { id: "viewing-photo", serial: 9, at_ms: photoAt, proof: null,
+      sofa_viewing: { kind: "watching", person_id: "person", device_id: "tv_living" } } satisfies NonNullable<WorldView["household_photo"]>;
+    const photograph = () => world.publish("/world/household_photo", { photo: shot });
+    const power = () => {
+      const at = new Date(powerAt).toISOString();
+      return devices.publish("/device/changes", { id: "tv_living", state: { id: "tv_living", online: true,
+        twin: { power: "on" }, matter: {}, updatedAt: at, readback: { source: "relay", deviceId: "tv_living", at } },
+        note: { source: "relay", kind: "tv", power: { power: "on", command_id: null, generation: 1 } } });
+    };
+    try {
+      for (const n of [world, devices, reader]) await n.prepare();
+      for (const n of [world, devices, reader, node.mirror.node]) n.start();
+      await state(1, drinking(0));
+      await state(2, drinking(2));
+      await state(3, left(4));
+      await vi.waitFor(() => expect(seen.at(-1)?.timer_end_ms).toBe(T(14)));
+      if (powerFirst) await power();
+      await photograph();
+      if (!powerFirst) await power();
+      await vi.waitFor(() => expect(seen).toHaveLength(3));
+      await state(4, { ...photo(8.1, {}), household_photo: shot });
+      await vi.waitFor(() => expect(seen).toHaveLength(4));
+      expect(seen.at(-1)?.sofa_viewing?.observation).toEqual(shot.sofa_viewing);
+      expect(seen.at(-1)?.timer_end_ms).toBe(T(14));
+      await state(5, photo(9, {}));
+      await vi.waitFor(() => expect(seen).toHaveLength(5));
+      const last = seen.at(-1)!;
+      expect(last.timer_end_ms).toBeUndefined();
+      expect(last.happened.filter(h => h.kind === "timer_stop" || h.kind === "action")).toMatchObject([
+        { t: powerAt, kind: "timer_stop", viewing: { power_on_ms: powerAt, watching_ms: photoAt } },
+        { t: powerAt, kind: "action", action: "clear cup", viewing: { device_id: "tv_living" } },
+      ]);
+    } finally {
+      node.judge.stop();
+      for (const n of [world, devices, reader, node.mirror.node]) await n.stop();
+      await bus.close();
+    }
+  });
+
   it("여러 활동: 활동마다 말한 상태로 맞추고, 켜진 활동·말한 상태들·활동마다 타이머 끝을 내며, 다음 판단의 [Current state]에 켜진 상태들을 적는다", async () => {
     const two = JSON.stringify({ observation: "-", reasoning: "-", state: ["drinking ongoing", "watching_tv ongoing"], trigger: "none" });
     const llm = scripted([two, two, say("unknown", "person disappeared", { class: "person", attribute: "place", to: "not_visible" })]);
@@ -245,10 +304,17 @@ describe("가전 Trigger", () => {
 
   it("시작 상태와 같은 전원 다시 냄은 Trigger가 아니고, 바뀐 전원만 그 관찰 시각의 「tv on」·「tv off」다", () => {
     const a = new ApplianceTriggers();
-    expect(a.from(tv("on", 0, { initial: true }))).toBeNull();
+    expect(a.from(tv("on", 0, { initial: true }))).toEqual({ trigger: "tv on", t: T(0), deviceId: "tv_living", initial: true });
     expect(a.from(tv("on", 1))).toBeNull();
-    expect(a.from(tv("off", 2))).toEqual({ trigger: "tv off", t: T(2) });
-    expect(a.from(tv("on", 3))).toEqual({ trigger: "tv on", t: T(3) });
+    expect(a.from(tv("off", 2))).toEqual({ trigger: "tv off", t: T(2), deviceId: "tv_living" });
+    expect(a.from(tv("on", 3))).toEqual({ trigger: "tv on", t: T(3), deviceId: "tv_living" });
+  });
+
+  it("a delayed read does not hide the next real power transition", () => {
+    const a = new ApplianceTriggers();
+    a.from(tv("on", 2));
+    a.from(tv("off", 1));
+    expect(a.from(tv("off", 3))).toEqual({ trigger: "tv off", t: T(3), deviceId: "tv_living" });
   });
 
   it("다른 가전 종류는 TV Trigger가 아니다", () => {

@@ -493,6 +493,29 @@ export class WorldState {
     if (!h && !old) return;
     this.priorPhotoAt = old?.at_ms ?? null;
     const photo: NonNullable<WorldView["household_photo"]> = {id, at_ms:at, serial:(old?.serial ?? 0)+1, proof:null, ...answered};
+    const attention = h?.tv_attention;
+    const reviewed = originalPhoto ? scene?.reviewed_tv_attention : undefined;
+    const darkScreens = new Set(scene?.observations.filter(o => o.state === "screen_off")
+      .flatMap(o => this.core.sight.tvTarget(id, o.object_id, !look?.fresh) ?? []));
+    const darkDevice = darkScreens.size === 1 ? [...darkScreens][0] : undefined;
+    if (darkDevice) photo.sofa_viewing = { kind: "screen_off", device_id: darkDevice };
+    if (match?.id && ids?.get(match.id) === PERSON && this.core.crowdAt !== at) {
+      const onSofa = states.includes("on_sofa") || states.includes("sitting_on.sofa");
+      const otherSeat = states.some(s => s.startsWith("sitting_on.") && s !== "sitting_on.sofa")
+        || states.some(s => s === "on_chair" || s === "on_bed" || s === "on_floor");
+      const gaze = attention?.person === match.id ? attention.target : undefined;
+      const lookingAway = gaze === null || (!scene?.relations && match.attention === "elsewhere");
+      const dark = gaze != null && scene?.observations.some(o => o.object_id === gaze && o.state === "screen_off");
+      if (seated === false || otherSeat || busy || lookingAway || dark) photo.sofa_viewing = { kind: "not_watching" };
+      else if (onSofa && seated === true) {
+        const target = gaze ? this.core.sight.tvTarget(id, gaze, !look?.fresh)
+          : reviewed?.person === match.id && reviewed.device === watching ? reviewed.device
+          : !scene?.relations && match.attention === "toward_tv" ? this.core.sight.litTv(id, scene!, !look?.fresh) : undefined;
+        if (target) photo.sofa_viewing = { kind: "watching", device_id: target, person_id: PERSON };
+      }
+    } else if (!scene?.relations && h?.seats === "clear" && h.people.length === 0 && personIds?.length === 0) {
+      photo.sofa_viewing = { kind: "not_watching" };
+    }
     // 이 답에 나온 앉는 자리(장면 그래프 답만 관계를 싣는다): 판단 글이 카메라가 자리를 벗어난 것과 자리를 비운 것을 가른다
     if (scene?.relations) photo.seats_seen = [...new Set(scene.relations.flatMap(r => [r.subject, r.object]).flatMap(w => SEAT_WORDS.has(w) ? [SEAT_WORDS.get(w)!] : []))];
     // 이 답이 사람 장소(place 속성)로 말한 방: 사람 → 방 줄이 먼저, 없으면 사람 관계 줄의 장소 칸. 방이 둘 이상이면(사람이 여럿) 싣지 않는다

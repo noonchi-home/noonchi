@@ -19,6 +19,22 @@ const chips = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>("
   (s) => Array.from(s.querySelectorAll("[data-line]"), (l) => l.textContent).join("\n")).join("|"));
 
 describe("NightReflection", () => {
+  it("shows the TV vacancy transitions and both per-activity timer labels", () => {
+    const revisions = record.versions.map(version => ({...version, fsm: { states: version.fsm.states.map(state => {
+      if (state.id === "watching_tv ongoing") return { ...state, next: [{ on: ["left seat(sofa)"], to: "watching_tv done" }] };
+      if (state.id === "watching_tv done") return { ...state, timerSec: 2, next: [
+        { on: ["tv viewing area empty"], action: "Start_Timer", to: state.id },
+        { on: ["tv vacancy interrupted"], action: "Stop_Timer", to: state.id },
+        { on: ["Timeout"], action: "turn off tv", to: state.id },
+      ] };
+      return state.id === "drinking ongoing" && state.timerSec !== undefined ? { ...state, timerSec: 30 } : state;
+    }) } }));
+    const after = box(render(<NightReflection view={nightView({ ...record, versions: revisions }, 3)!} />).container, "after");
+    expect(after.querySelector('[data-state="TV 시청 끝"]')).toHaveAttribute("data-timer", "타이머 2초");
+    expect(after.querySelector('[data-state="음수 중"]')).toHaveAttribute("data-timer", "타이머 30초");
+    expect([...after.querySelectorAll("[data-chips]")].map(node => [...node.querySelectorAll("[data-line]")].map(line => line.textContent).join(" ")))
+      .toEqual(expect.arrayContaining(["자리 떠남(소파)", "시청 구역이 빔 / Start_Timer", "시청 대기 중단 / Stop_Timer", "Timeout / TV 끄기"]));
+  });
   it("밤 자기반성 화면의 칸 크기: 1280×848 화면, 어제 · 오늘 FSM 칸 608×500, 기록 칸 1232×208", () => {
     const c = draw(3);
     expect(c.querySelector("main")).toHaveStyle({ width: "1280px", height: "848px" });

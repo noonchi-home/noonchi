@@ -57,6 +57,7 @@ const unitBox = z.strictObject({ x: z.number().finite(), y: z.number().finite(),
 const sceneObject = z.strictObject({ id: z.string(), cls: z.string(), box: unitBox, det: z.string().nullable() });
 const scene = z.strictObject({
   household: recordedHouseholdObservation.optional(),
+  reviewed_tv_attention: z.strictObject({ person: id, device: id }).optional(),
   observations: z.array(z.strictObject({ object_id: z.string(), state: z.enum(SCENE_STATES) })), objects: z.array(sceneObject).optional(),
   relations: z.array(z.strictObject({ subject: z.string(), relation: z.string(), object: z.string(), place: z.string() })).optional(),
 });
@@ -69,7 +70,7 @@ const mask = z.strictObject({ at: box, cols: z.number().int().nonnegative(), row
 const detection = { label, score: z.number(), box, cls: z.number().int(), mask, foot: z.tuple([at, at]) };
 const camera = z.strictObject({ origin: z.tuple([at, at, at]), orientation: z.tuple([at, at, at, at]), theta: at, projection: z.array(at) });
 const eyePose = z.strictObject({ position: z.tuple([at, at]), height_m: at, yaw_deg: at, pitch_deg: at });
-const viewingPosition = z.strictObject({device:id,anchor_ms:at,offset_ms:at,reading:z.enum(["watching","other_person_present","same_position_empty","uncertain"])});
+const viewingPosition = z.strictObject({device:id,anchor_ms:at,offset_ms:at,reading:z.enum(["watching","other_person_present","same_position_empty","viewing_area_empty","uncertain"])});
 const frameMeta = z.strictObject({
   id, capturedAtMs: at, latestAtMs: at, width: z.number().int().positive(), height: z.number().int().positive(), eye: eyePose.nullable(), view: camera.nullable(),
   crop: box.optional(), vlm: z.boolean().optional(), fresh_position:z.boolean().optional(), verified_source_image:id.optional(),
@@ -115,7 +116,14 @@ const VIEW_KEYS = ["at_ms", "objects", "sightings", "person", "fixtures", "devic
 const VIEW_KEY_SET: ReadonlySet<string> = new Set(VIEW_KEYS);
 const floorPosition = z.tuple([at,at]);
 const trailPoint = z.strictObject({position:floorPosition, room:z.string().nullable(), at_ms:at});
-const householdPhoto = z.strictObject({id, at_ms:at, serial:rev, cap_from_ms:at.optional(), answered_ms:at.optional(), image_drinking_cup:id.nullable().optional(),
+const sofaViewing = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("watching"), device_id: id, person_id: id }),
+  z.strictObject({ kind: z.literal("not_watching") }),
+  z.strictObject({ kind: z.literal("screen_off"), device_id: id }),
+]);
+export const sofaViewingPhoto = z.strictObject({ frame_id: id, observation: sofaViewing });
+export const sofaViewingObservation = sofaViewingPhoto.extend({ t: at });
+const householdPhoto = z.strictObject({id, at_ms:at, serial:rev, sofa_viewing:sofaViewing.optional(), cap_from_ms:at.optional(), answered_ms:at.optional(), image_drinking_cup:id.nullable().optional(),
   cleared_cup:z.strictObject({since_ms:at,from_table:z.boolean()}).optional(), cup_missing_on_return:z.literal(true).optional(), basin_grip:z.strictObject({cup:id,surface:id}).optional(), seats_seen:z.array(z.string()).optional(), person_room:z.string().optional(),
   image_cup_motion:z.strictObject({action:z.enum(["cup_left","cup_reused"]),cup:id,at,drinking_ms:at,left_ms:at.nullable(),table:id}).nullable().optional(),
   held_cup_over_basin:z.strictObject({cup:id,surface:id,carry_ms:at}).optional(), proof:z.strictObject({
@@ -304,9 +312,11 @@ const directiveResult = z.discriminatedUnion("outcome",[
   z.strictObject({...resultFields,outcome:z.literal("applied"),command_id:id,expected_power:z.enum(["on","off"])}),
 ]);
 /** 사용자 FSM 판단 한 번(src/contract/userfsm.ts UserFsmJudgment). */
-const userFsmEvent = z.strictObject({ t: at, kind: z.enum(["move", "align", "unknown_state", "ignore", "action", "skip", "timer_start", "timer_stop"]), trigger: z.string(),
-  from: z.string().optional(), to: z.string().optional(), action: z.string().optional(), activity: z.string().optional() });
+export const userFsmEvent = z.strictObject({ t: at, kind: z.enum(["move", "align", "unknown_state", "ignore", "action", "skip", "timer_start", "timer_stop"]), trigger: z.string(),
+  from: z.string().optional(), to: z.string().optional(), action: z.string().optional(), activity: z.string().optional(),
+  viewing: z.strictObject({device_id:id, person_id:id, frame_id:id, power_on_ms:at, watching_ms:at}).optional(), device_id:id.optional(), frame_id:id.optional() });
 const userFsmJudgment = z.strictObject({ observed_ms: at, trigger: z.string(), evidence: z.record(z.string(), z.string()).optional(), said: z.string().optional(),
+  sofa_viewing: sofaViewingObservation.optional(),
   said_states: z.array(z.string()).optional(), rejected: z.array(z.string()), happened: z.array(userFsmEvent), state: z.string(),
   activities: z.record(z.string(), z.string()).optional(), timer_end_ms: at.optional(), timer_ends: z.record(z.string(), at).optional() });
 export type TopicBodiesSame = [
@@ -417,7 +427,7 @@ export const TOPICS = {
   // 새 집 사진(serial)마다 하나: /world/state는 가장 새 것만 남아 받는 쪽이 사진을 건너뛸 수 있다. 기록 노드가 사진마다 한 줄로 남긴다(실영상 판정)
   "/world/household_photo": { qos: { kind: "reliable" }, body: z.strictObject({ photo: householdPhoto }), key: one, order: null, from: ["world"] },
   "/world/tv_watching": { qos: { kind: "reliable" }, body: z.strictObject({ device_id:id, observed_ms:at, rev }), key:by("device_id"), order:null, from:["world"] },
-  "/world/viewing_position": { qos:{kind:"reliable"}, body:viewingPosition.extend({stream:id,observed_ms:at,panel_matched:z.boolean(),rev}), key:by("device"),order:null,from:["world"] },
+  "/world/viewing_position": { qos:{kind:"reliable"}, body:viewingPosition.extend({stream:id,observed_ms:at,panel_matched:z.boolean(),frame_id:id.optional(),rev}), key:by("device"),order:null,from:["world"] },
   "/brain/decision": { qos: { kind: "reliable" }, body: checkedDecision, key: one, order: null, from: ["brain"] },
   "/brain/plan_request": { qos: { kind: "reliable" }, body: z.strictObject({ req: id, decision: decisionRecord, ahead: planAhead.optional(), until: at }), key: by("req"), order: null, from: ["act", "goal"] },
   "/brain/plan": { qos: { kind: "reliable" }, body: z.strictObject({ req: id, decision_id: id, result: planResult }), key: by("req"), order: null, from: ["brain"] },

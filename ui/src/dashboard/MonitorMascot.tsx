@@ -27,7 +27,6 @@ export function MonitorMascot({ receipt, active = false, archiveAge }: Props) {
         animationDelay: archiveAge === undefined ? undefined : -archiveAge + "ms",
         animationPlayState: archiveAge === undefined ? undefined : "paused" }}>
       <img src={image} alt="" width={618} height={1080} draggable={false} />
-      <img src={image} alt="" width={618} height={1080} draggable={false} className="monitor-mascot-logo" />
     </span>
   </div>;
 }

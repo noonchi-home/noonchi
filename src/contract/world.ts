@@ -158,7 +158,14 @@ export interface WorldEye { position: [number, number]; height_m: number; yaw_de
  *  in_hand: 관절로 손에 든 채 본 자리(그 후보의 손에 없던 자리가 있으면 그 자리를 손에 없음으로 남긴다). */
 export interface WorldSighting { cls: ObjClass; position: [number, number, number]; surface: string | null; surface_label: string | null; at_ms: number; in_hand: boolean }
 
+/** Explicit same-photo evidence. Inconclusive photos omit this observation. */
+export type SofaViewing =
+  | { kind: "watching"; device_id: string; person_id: string }
+  | { kind: "screen_off"; device_id: string }
+  | { kind: "not_watching" };
+
 export interface HouseholdPhoto {
+  sofa_viewing?: SofaViewing;
   image_cup_motion?: PicturedCupEvent | null;
   /** The pictured grip reaches the uniquely registered sink. carry_ms is the earlier photo's capture time on this phone. */
   held_cup_over_basin?: {cup:string; surface:string; carry_ms:number};

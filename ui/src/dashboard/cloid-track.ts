@@ -2,10 +2,12 @@
 // 길이 있으면 자동 걷기(cloid-walk.ts)보다 먼저 쓴다: 점 사이 자리·숙임·높이는 선형, 방향은 짧은 쪽으로 돈다.
 // 이동 단계(식탁·싱크대로 가기) 동안 남은 길(route: 지금 길 자세 → 앞자리)과 이동 길 전체(leg: 단계 시작 때 길 자세 → 앞자리)는
 // 자동 걷기처럼 격자 길이다. 길이 없으면 자동 걷기 그대로.
-// 영상별 재생 설정(replay, placements.json track): pose는 위 그대로, yaw는 자리를 명령대로 걷기 길(cloidAt)로, video는 영상 시각 걷기(cloidTimed)로 정하고
+// video에 보정 시작점·경로·방향 시차가 저장되어 있으면 nativePoseAt이 원본 기준점과 폰 시각을 사용한다.
+// 그 밖의 재생 설정(replay, placements.json track): pose는 위 그대로, yaw는 자리를 명령대로 걷기 길(cloidAt)로, video는 영상 시각 걷기(cloidTimed)로 정하고
 // 방향만 길에서 쓴다(숙임 · 높이는 걷기 값). 길이 없거나 그 시각의 20초 칸(보정 화면 칸)에 기록 점이 없으면 방향도 걷기 길.
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { segmentHasPoints } from "../../../src/shared/track-segment.ts";
+import { nativePoseAt } from "./native-pose";
 import { cloidAt, cloidTimed, type CloidAt, type CloidMove, type CloidPose, type CloidWay } from "./cloid-walk";
 
 type XZ = [number, number];
@@ -44,6 +46,10 @@ export function cloidNow({ start, moves, way, track, ms, replay = POSE }: {
   start: { position: XZ; yaw_deg: number } | null; moves: readonly CloidMove[]; way: CloidWay | null; track: CameraTrack | null; ms: number;
   replay?: CameraTrackReplay;
 }): (CloidAt & { moving: boolean; walkEye?: CloidPose }) | null {
+  if (replay.use === "video" && (replay.start || replay.yawLead || replay.walks.some(w => w.path))) {
+    const { pose, route, leg, moving } = nativePoseAt({ replay, track }, ms);
+    return pose ? { eye: pose, route, leg, moving } : null;
+  }
   const eye = track ? trackPose(track, ms) : null;
   const turning = !!track && !!eye && ms >= track.points[0]!.ms && ms <= track.points[track.points.length - 1]!.ms;
   if (replay.use !== "pose" && start && way) {

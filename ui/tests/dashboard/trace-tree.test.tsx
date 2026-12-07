@@ -84,29 +84,31 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const earlier = [goal, waiting, departure, chosen];
     const photos = [firstPhoto, secondPhoto, { ...firstPhoto, rev: 1, state: "pending" as const, ended_ms: null }];
     const { rerender } = render(<TraceTable rows={[...earlier, looking, ...photos]} />);
-    expect(step(/컵 안 확인.*결과 대기 중/)).toHaveAttribute("data-current", "true");
-    expect(step(/VLM 근접 해석.*30\sms/)).toHaveAttribute("data-depth", "1");
-    expect(step(/VLM 근접 해석.*20\sms/)).toHaveAttribute("data-depth", "1");
-    expect(feed().getAllByText("VLM 근접 해석", { exact: true })).toHaveLength(2);
+    expect(step(/Check.*결과 대기 중/)).toHaveAttribute("data-current", "true");
+    expect(step(/Look.*30\sms/)).toHaveAttribute("data-depth", "1");
+    expect(step(/Look.*20\sms/)).toHaveAttribute("data-depth", "1");
+    expect(feed().getAllByText("Look", { exact: true })).toHaveLength(2);
     expect(group(/대기 판단.*지켜보기/)).toBeVisible();
-    expect(group(/컵 치우기.*컵 안 확인 · 컵 1 · 식탁/)).toHaveAttribute("aria-expanded", "true");
+    const current = group(/컵 치우기.*Check · cup_1 · dining_table/);
+    expect(current).toHaveAttribute("aria-expanded", "true");
+    expect([...current.querySelectorAll("[data-graph-node]")].map(el => el.textContent)).toEqual(["cup_1", "dining_table"]);
 
     rerender(<TraceTable rows={[...earlier, ...photos, toolDone]} />);
-    expect(step(/컵 안 확인.*빈 컵 확인.*340\sms/)).toBeVisible();
-    expect(feed().getAllByText("VLM 근접 해석", { exact: true })).toHaveLength(2);
+    expect(step(/Check.*빈 컵 확인.*340\sms/)).toBeVisible();
+    expect(feed().getAllByText("Look", { exact: true })).toHaveLength(2);
     rerender(<TraceTable rows={[...earlier, ...photos, toolDone, pick]} />);
-    expect(feed().queryByText("VLM 근접 해석", { exact: true })).toBeNull();
-    expect(step(/컵 안 확인.*빈 컵 확인.*340\sms/)).toBeVisible();
-    expect(step(/집기 안내.*시연자 수행 대기/)).toHaveAttribute("data-current", "true");
+    expect(feed().queryByText("Look", { exact: true })).toBeNull();
+    expect(step(/Check.*빈 컵 확인.*340\sms/)).toBeVisible();
+    expect(step(/Pick.*시연자 수행 대기/)).toHaveAttribute("data-current", "true");
     act(() => vi.advanceTimersByTime(15_000));
-    expect(step(/집기 안내.*시연자 수행 대기/)).toBeVisible();
+    expect(step(/Pick.*시연자 수행 대기/)).toBeVisible();
   });
 
   it("명시적 종료 후 2초에 접고 같은 종료와 옛 목표 갱신은 시간을 늘리지 않는다", () => {
     const running = [goal, waiting, departure, chosen, toolDone, { ...pick, output: "수행 확인", state: "done" as const, ended_ms: 700 }, place];
     const { rerender } = render(<TraceTable rows={running} />);
     act(() => vi.advanceTimersByTime(2400));
-    expect(step(/배치 안내.*배치 확인/)).toBeVisible();
+    expect(step(/Place.*배치 확인/)).toBeVisible();
     expect(feed().queryByText(/활동 완료/)).toBeNull();
 
     rerender(<TraceTable rows={[...running, finished]} />);
@@ -128,7 +130,8 @@ describe("공개 Trace의 자동 활동 트리", () => {
     expect(done).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(done);
     expect(done).toHaveAttribute("aria-expanded", "true");
-    expect(step(/배치 안내.*컵 1 · 싱크대 → 배치 확인/)).toBeVisible();
+    const placed = step(/Place.*cup_1 · sink → 배치 확인/);
+    expect([...placed.querySelectorAll("[data-graph-node]")].map(el => el.textContent)).toEqual(["cup_1", "sink"]);
     fireEvent.click(done);
     expect(done).toHaveAttribute("aria-expanded", "false");
   });
@@ -143,7 +146,7 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const newChoice = { ...chosen, id: id(53), activity_id: nextCup, refs: { decision_id: "different-attempt" } };
     const newFinish = { ...finished, id: id(55), activity_id: nextCup, cause_id: newPick.id, refs: { plan_id: "other-plan" } };
     rerender(<TraceTable rows={[goal, place, finished, newChoice, newPick]} />);
-    expect(step(/집기 안내.*시연자 수행 대기/)).toBeVisible();
+    expect(step(/Pick.*시연자 수행 대기/)).toBeVisible();
     expect(group(/컵 치우기.*배치 확인.*활동 완료/)).toBeVisible();
     rerender(<TraceTable rows={[goal, place, finished, newChoice, newPick, newFinish]} />);
     expect(vi.getTimerCount()).toBe(1);
@@ -152,7 +155,7 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const otherHome = { ...newPick, id: "boot:home#2:1", activity_id: "boot:home#2:activity-1" };
     rerender(<TraceTable rows={[otherHome]} />);
     act(() => vi.advanceTimersByTime(2000));
-    expect(step(/집기 안내/)).toBeVisible();
+    expect(step(/Pick/)).toBeVisible();
     expect(feed().queryByText(/활동 완료/)).toBeNull();
     unmount();
     expect(vi.getTimerCount()).toBe(0);
@@ -167,7 +170,7 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const cancelled: TraceRow = { ...finished, state: "cancelled", output: "활동 취소", cause_id: stop.id };
     const { rerender } = render(<TraceTable rows={[goal, waiting, held, pick]} />);
     rerender(<TraceTable rows={[goal, waiting, held, block, stop, cancelled]} />);
-    expect(step(/실행 보류.*근거가 달라져 실행 보류.*관련 개입 · 대상 사용 중/)).toBeVisible();
+    expect(step(/Check.*근거가 달라져 실행 보류.*관련 개입 · 대상 사용 중/)).toBeVisible();
     act(() => vi.advanceTimersByTime(2000));
     expect(group(/컵 치우기.*근거가 달라져 실행 보류.*대상 사용 중.*활동 취소/)).toHaveAttribute("aria-expanded", "false");
     expect(group(/대기 판단.*지켜보기/)).toBeVisible();
@@ -184,17 +187,17 @@ describe("공개 Trace의 자동 활동 트리", () => {
       input: "에어컨 끄기 · 거실", cause_id: malformed.id, output: "활동 실패" };
     const rows = [orphan, appliance, malformed];
     const { rerender } = render(<TraceTable rows={rows} />);
-    expect(step(/VLM 근접 해석.*30\sms/)).toHaveAttribute("data-depth", "0");
-    expect(step(/행동 선택.*에어컨 끄기/)).toBeVisible();
-    expect(step(/가전 도구.*응답 시간 초과/)).toHaveAttribute("data-depth", "0");
+    expect(step(/Look.*30\sms/)).toHaveAttribute("data-depth", "0");
+    expect(step(/Select.*에어컨 끄기/)).toBeVisible();
+    expect(step(/Device.*응답 시간 초과/)).toHaveAttribute("data-depth", "0");
     act(() => vi.advanceTimersByTime(2000));
-    expect(step(/가전 도구.*응답 시간 초과.*Failed/)).toHaveAttribute("data-trace-status", "error");
+    expect(step(/Device.*응답 시간 초과.*Failed/)).toHaveAttribute("data-trace-status", "error");
     expect(feed().queryByText(/활동 실패/)).toBeNull();
     rerender(<TraceTable rows={[...rows, failure]} />);
     act(() => vi.advanceTimersByTime(2000));
     expect(group(/에어컨 끄기.*응답 시간 초과.*활동 실패/)).toHaveAttribute("aria-expanded", "false");
     expect(group(/에어컨 끄기.*응답 시간 초과.*활동 실패/).closest("[data-activity]")).toHaveAttribute("data-trace-status", "error");
-    expect(step(/VLM 근접 해석/)).toBeVisible();
+    expect(step(/Look/)).toBeVisible();
   });
 
   it("활동은 옛것이 위·새것이 아래이고, 진행 중 활동을 맨 위로 올리지 않으며, 보존 해제로 차례가 바뀌지 않는다", () => {
@@ -245,7 +248,7 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const person = trace(71, { activity_id: watch, kind: "OBSERVATION", name: "사용자 상태 변화", input: "사용자 관찰", output: "시야에서 사용자 미확인" });
     render(<TraceTable rows={[scene, person]} />);
     expect(order()).toEqual([watch]);
-    expect(group(/지켜보기.*사용자 상태 변화 · 시야에서 사용자 미확인/)).toHaveAttribute("aria-expanded", "false");
+    expect(group(/지켜보기.*Trigger · 시야에서 사용자 미확인/)).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(group(/지켜보기/));
     expect(steps().map(row => row.getAttribute("data-row"))).toEqual([scene.id, person.id]);
   });
@@ -254,9 +257,9 @@ describe("공개 Trace의 자동 활동 트리", () => {
     const wrongCause = { ...firstPhoto, cause_id: chosen.id };
     const wrongActivity = { ...secondPhoto, activity_id: nextCup };
     render(<TraceTable rows={[goal, chosen, looking, wrongCause, wrongActivity]} />);
-    expect(step(/컵 안 확인/)).toBeVisible();
-    expect(step(/VLM 근접 해석.*30\sms/)).toHaveAttribute("data-depth", "0");
-    expect(step(/VLM 근접 해석.*20\sms/)).toHaveAttribute("data-depth", "0");
+    expect(step(/Check/)).toBeVisible();
+    expect(step(/Look.*30\sms/)).toHaveAttribute("data-depth", "0");
+    expect(step(/Look.*20\sms/)).toHaveAttribute("data-depth", "0");
   });
 
   it("타이머가 남은 상태로 다른 집이 들어오거나 화면을 닫으면 만료 예약을 취소한다", () => {

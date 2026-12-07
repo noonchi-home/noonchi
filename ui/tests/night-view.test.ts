@@ -41,7 +41,7 @@ describe("nightView", () => {
         { from: "음수 중", to: "음수 끝", kind: "top", label: ["자리 떠남(의자) / 컵 치우기"], mark: "gone" },
         { from: "음수 중", to: "음수 끝", kind: "straight", label: ["컵을 싱크대에 넣음"] },
         { from: "음수 끝", to: "음수 중", kind: "back", label: ["마시기 시작 · 컵을 듦"] }] },
-      after: { version: 3, head: "오늘 FSM · V3", states: [...TV, ...CUP], timer: { state: "음수 중", text: "타이머 16초" }, edges: [TV_EDGE,
+      after: { version: 3, head: "오늘 FSM · V3", states: [...TV, ...CUP], timers: { "음수 중": "타이머 16초" }, edges: [TV_EDGE,
         { from: "음수 중", to: "음수 중", kind: "loopTop", label: ["자리 떠남(의자) / Start_Timer"], mark: "new" },
         { from: "음수 중", to: "음수 중", kind: "loopLeft", label: ["앉음(의자) · 사람 나타남", "/ Stop_Timer"], mark: "new" },
         { from: "음수 중", to: "음수 끝", kind: "top", label: ["Timeout / 컵 치우기"], mark: "new" },

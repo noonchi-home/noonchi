@@ -1,6 +1,6 @@
 // 대시보드 화면 글: 칩 이름과 지금 상태 한 줄, YOLO 이름(감지 종류 → 화면 이름, 낱말 표 src/world/vocab.ts).
-import { CLASSES, STATES } from "../../../src/world/vocab.ts";
-import { ROBOT_STATE_LABELS } from "../../../src/act/labels.ts";
+import { CLASSES, STATES } from "../../../src/world/vocab.js";
+import { ROBOT_STATE_LABELS } from "../../../src/act/labels.js";
 
 export const WORDS = {
   manual: {
@@ -18,10 +18,14 @@ export const WORDS = {
         "turn off tv": { intent: "TV를 끌게요.", doing: "TV를 끄고 있어요.", done: "TV를 껐어요." },
       } as Record<string, { intent: string; doing: string; done: string }>,
       tvOffSeen: "TV가 꺼진 걸 확인했어요.",
+      tvOffReceived: "TV 끄기 명령이 접수됐어요.",
+      tvVacancy: "시청 구역이 비었는지 확인하고 있어요.",
+      tvVacancyTimer: (sec: number) => `시청 구역이 계속 비어 있는지 ${sec}초 더 확인할게요.`,
     },
     sameStamp: "기록상 0초",
     speaker: "눈치",
-    decision: "현재 판단", task: "작업 진행", noTask: "진행 중인 작업 없음",
+    decision: "현재 판단",
+    task: "작업 진행", noTask: "진행 중인 작업 없음",
     details: "반성 기록", unavailable: "기록을 불러오지 못했어요.",
     previous: "이전", next: "다음", play: "재생", pause: "일시정지", live: "현재로", loading: "기록을 읽는 중",
     noDelivery: "수신 기록 없음", noReflection: "반성 기록 없음", evidence: "관찰 근거", policy: "정책", unchanged: "유지",
