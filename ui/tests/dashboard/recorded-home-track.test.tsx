@@ -78,7 +78,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
 
   const lastEye = () => engine.setEye.mock.calls.at(-1)?.[0] ?? null;
 
-  it.each(["09-7", "09-7-learned"])("%s 1인칭은 등록 위치와 폰 방향을 쓰고 지도와 왕복한다", async take => {
+  it.each(["09-7", "09-7-learned"])("%s는 3인칭으로 열리고 등록 위치의 1인칭으로 왕복한다", async take => {
     const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
     history.replaceState(null, "", `/?replay=${take}&film=${film}`);
     vi.stubGlobal("fetch", vi.fn(async (path: string) => path === `/api/replays/${take}/api/phone/camera-track/${film}`
@@ -93,12 +93,15 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     ]};
     render(dashboardWithRecording(manual));
     expect(screen.queryByRole("button", {name:"트윈 제어"})).toBeNull();
-    const floor = await screen.findByRole("region", {name:/로봇 1인칭|집 평면도/});
+    const floor = await screen.findByRole("region", {name:"집 평면도"});
     expect(screen.queryByRole("group", {name:"기록된 상황"})).toBeNull();
     expect(screen.queryByRole("group", {name:"영상 재생 제어"})).toBeNull();
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
     expect(screen.getByRole("group", {name:"영상 재생 제어"})).toBeVisible();
     const toggle = await screen.findByRole("button", {name:"로봇 1인칭"});
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toHaveAttribute("aria-pressed","false");
+    fireEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed","true"));
     await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalledWith(expect.objectContaining({position:[10.8,2.7],yaw_deg:110})));
     expect(floor).toHaveAttribute("aria-label", "로봇 1인칭");
@@ -129,6 +132,9 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     };
     const view = render(at(250));
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
+    const toggle = await screen.findByRole("button", {name:"로봇 1인칭"});
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
     const angle = await screen.findByRole("group", {name:"로봇 좌표와 각도"});
     await waitFor(() => expect(angle).toHaveTextContent("방향 20°"));
     const expected = expect.objectContaining({position:[10.8,2.7], yaw_deg:20, height_m:1.4});

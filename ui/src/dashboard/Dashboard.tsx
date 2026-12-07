@@ -193,9 +193,20 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   const roomSets = useMemo(() => (moment ? momentRooms : frame?.plan && homeData ? roomSetsOf(frame.plan, homeData.index) : []), [moment, momentRooms, frame?.plan, homeData]);
   // 집 전체(모든 방)는 가장 먼 보기다
   const whole = useMemo(() => (homeData ? wholeOf(homeData.index.shapes) : null), [homeData]);
+  const [expiryTick, setExpiryTick] = useState(0);
+  const evidence = useMemo(() => residentFrame && homeData && !moment
+    ? liveResidentEvidence(residentFrame,homeData.index,homeData.zones,Date.now()) : null,
+    [residentFrame,homeData,moment,expiryTick]);
+  const expires = evidence?.expiresAt;
+  useEffect(() => {
+    if (expires == null) return;
+    const timer = setTimeout(() => setExpiryTick(n => n + 1),Math.max(0,expires-Date.now()));
+    return () => clearTimeout(timer);
+  },[expires]);
   const observation = manual?.live && manual.space && recordedLayout && !frame?.plan && !frame?.planned.goal
     ? observedFocus(manual.space.focus, recordedLayout, engine) : null;
-  const focus = moment ? moment.focus : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
+  const focus = moment ? moment.focus : evidence?.cups.length && !frame?.plan && !frame?.planned.goal ? null
+    : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
   // 트윈에 그린 트레이스 줄과 그 색을 트레이스 칸에 알린다
   const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
   useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
@@ -225,17 +236,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
     if (diagnostics && window.__twin3d) window.__twin3d.ready = true;
     toReady();
   }, [diagnostics, toReady]);
-  const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine);
-  const [expiryTick, setExpiryTick] = useState(0);
-  const evidence = useMemo(() => residentFrame && homeData && !moment
-    ? liveResidentEvidence(residentFrame,homeData.index,homeData.zones,Date.now()) : null,
-    [residentFrame,homeData,moment,expiryTick]);
-  const expires = evidence?.expiresAt;
-  useEffect(() => {
-    if (expires == null) return;
-    const timer = setTimeout(() => setExpiryTick(n => n + 1),Math.max(0,expires-Date.now()));
-    return () => clearTimeout(timer);
-  },[expires]);
+  const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
       {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence}

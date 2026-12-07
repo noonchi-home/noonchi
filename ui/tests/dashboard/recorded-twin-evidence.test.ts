@@ -61,7 +61,7 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
       scene(400,"cup","inside","sink"), row(450,{relations:[]}), {...scene(460,"camera_holder","holding","cup"),recording:{ref:"another",offsetMs:460}}];
     const at = (ms: number) => recordedTwinEvidence(rows,sha,ms,HOME);
     expect(at(0)).toMatchObject({cup:null,person:null,grip:false});
-    expect(at(100).cup).toEqual({id:TABLE,surface:"top"});
+    expect(at(100).cup).toMatchObject({id:TABLE,surface:"top",capturedAt:null});
     expect(at(200)).toMatchObject({cup:null,person:null,grip:false});
     expect(at(355)).toMatchObject({cup:null,person:null,grip:true});
     expect(at(400)).toMatchObject({cup:{id:SINK,surface:"basin"},grip:false});
@@ -80,6 +80,53 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
     expect(at(world)).toMatchObject({cup:null,person:null,grip:false});
     expect(recordedTwinEvidence([scene(30,"cup","placed_on","dining_table"),world],sha,100,HOME).cup).toBeNull();
     expect(at({...world,spatial:{...spatial,person:{...spatial.person,position:[1,3]}}}).person).toEqual([1,3]);
+  });
+  it("uses the observation clock for placement, with removal winning at the same capture", () => {
+    const table = {...scene(100,"cup_1","placed_on","dining_table"),observed_ms:1000100};
+    const gone = row(100,{topic:"/world/state",spatial:{person:{visible:false,position:null,room_label:null},objects:[
+      {id:"cup_1",cls:"cup",status:"gone",position:null,surface:TABLE,surface_label:"식탁",
+        gone:{ref,offsetMs:100,at_ms:1000100}},
+    ]}});
+    const sink = {...scene(250,"cup_1","inside","sink"),observed_ms:1000250};
+    const read = (rows: StoredNodeDelivery[], ms: number) => recordedTwinEvidence(rows,sha,ms,HOME).cup;
+    expect(read([table],99)).toBeNull();
+    expect(read([table],100)).toMatchObject({id:TABLE,capturedAt:1000100,offsetMs:100});
+    expect(read([table],10100)).toBeNull();
+    expect(read([gone,table],100)).toBeNull();
+    expect(read([sink,table],250)).toMatchObject({id:SINK,capturedAt:1000250});
+    expect(read([sink,table],100)).toMatchObject({id:TABLE,capturedAt:1000100});
+  });
+  it("keeps identified cups independent and merges a generic label with its matching world cup", () => {
+    const split = row(100,{relations:[
+      {subject:"camera_holder",relation:"holding",object:"cup_2",place:"kitchen"},
+      {subject:"cup_3",relation:"placed_on",object:"dining_table",place:"kitchen"},
+      {subject:"cup_4",relation:"placed_on",object:"sink_counter",place:"kitchen"},
+    ]});
+    const sink = scene(250,"cup_4","inside","sink");
+    const read = (rows: StoredNodeDelivery[], ms: number) => recordedTwinEvidence(rows,sha,ms,HOME);
+    expect(read([split],100)).toMatchObject({grip:true,cups:[{subject:"cup_3",id:TABLE,surface:"top"},
+      {subject:"cup_4",id:SINK,surface:"top"}]});
+    expect(read([split,sink],250).cups).toMatchObject([{subject:"cup_4",id:SINK,surface:"basin"},{subject:"cup_3",id:TABLE}]);
+    const world = row(100,{topic:"/world/state",spatial:{person:{visible:false,position:null,room_label:null},objects:[
+      {id:"cup_3",cls:"cup",status:"present",position:null,surface:TABLE,surface_label:"식탁",
+        place:{ref,offsetMs:100,at_ms:1000100,value:"on_table"}},
+    ]}});
+    expect(read([world,scene(100,"cup","placed_on","dining_table")],100).cups).toMatchObject([{subject:"cup_3",id:TABLE}]);
+  });
+  it("places the live cup on the observed support until a newer capture or expiration", () => {
+    const send = (captured_at_ms: number, subject: string, relation: string, object: string) => ({type:"brain" as const,
+      event:{type:"observe" as const,at_ms:captured_at_ms+50,captured_at_ms,frame_id:"f",yolo:null,vlm:"ok",
+        scene:{observations:[],relations:[{subject,relation,object,place:"kitchen"}]}}});
+    const table = send(1000,"cup","placed_on","dining_table");
+    const input = liveResidentMessage({},table);
+    const read = (frame: typeof input, now = 2000) => liveResidentEvidence(frame,HOME,[],now).cup;
+    expect(read(input)).toMatchObject({id:TABLE,capturedAt:1000});
+    expect(read(input,11000)).toBeNull();
+    for (const moved of [send(1900,"camera_holder","holding","cup"), send(1900,"cup","placed_on","counter"),
+      send(1900,"cup","not_visible","none")]) {
+      expect(read(liveResidentMessage(liveResidentMessage(input,moved),table))).toBeNull();
+    }
+    expect(read(liveResidentMessage(input,send(1900,"cup","inside","sink")))).toMatchObject({id:SINK,capturedAt:1900});
   });
   it("기록 참조가 없는 초기 OFF와 수신된 ON을 따르고 결과 미상의 OFF 명령은 전원 상태를 바꾸지 않는다", () => {
     const id = "tv_62442cb3", start = 1000000;

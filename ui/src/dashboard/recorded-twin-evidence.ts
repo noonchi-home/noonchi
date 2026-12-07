@@ -7,17 +7,14 @@ import { FACT_FRESH_MS, FRESH_MS } from "../../../src/world/vocab";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { HomeIndex } from "./home";
 import { lastWhere } from "./manual-timeline";
-
-function uniqueFurniture(home: HomeIndex, type: string) {
-  const matches = [...home.objects].filter(([,object]) => object.type === type);
-  return matches.length === 1 ? matches[0]![0] : null;
-}
+import { cupEvidence, mergeCups, sceneCups, worldCup, type CupSample, type CupSamples } from "./twin-cup-evidence";
 
 export type ResidentFrame = {
   scene?: { at: number; relations: readonly SceneRelation[] };
   previousRelations?: readonly SceneRelation[];
   spatial?: { at: number; visible: boolean; position: XZ | null; positionAt: number | null; room: string | null; count?: number };
   saidRoom?: { at_ms: number; room: string };
+  cups?: CupSamples;
 };
 
 const landmarks = {
@@ -81,16 +78,33 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
   if (message.type === "hello") return {};
   if (message.type === "brain" && !message.replay && message.event.type === "observe") {
     const e = message.event;
-    if (!e.closer && e.scene?.relations && e.captured_at_ms >= (previous.scene?.at ?? -Infinity)) {
-      return {...previous,previousRelations:e.captured_at_ms === previous.scene?.at ? previous.previousRelations : previous.scene?.relations,
-        scene:{at:e.captured_at_ms,relations:e.scene.relations}};
+    const relations = e.scene?.relations;
+    if (relations) {
+      const at = e.captured_at_ms;
+      const cups = mergeCups(previous.cups,sceneCups(relations,at,at,!!e.closer));
+      if (!e.closer && at >= (previous.scene?.at ?? -Infinity)) {
+        return {...previous,cups,previousRelations:at === previous.scene?.at ? previous.previousRelations : previous.scene?.relations,
+          scene:{at,relations}};
+      }
+      if (cups !== previous.cups) return {...previous,cups};
     }
   }
   if (message.type === "world") {
     const {person, frame_ms: at} = message.world;
     if (at === null) return previous.spatial ? {} : previous;
     if (at >= (previous.spatial?.at ?? -Infinity)) {
-      return {...previous,saidRoom:message.world.person_said_room,
+      const samples: CupSample[] = [];
+      for (const object of message.world.objects ?? []) {
+        if (object.cls !== "cup") continue;
+        const {facts, gone_at_ms:goneAt} = object;
+        if (object.status === "gone") {
+          if (goneAt != null) samples.push({kind:"elsewhere",subject:object.id,at:goneAt,capturedAt:goneAt});
+        } else if (facts.place?.certainty === "confirmed") {
+          const {value,at_ms:capturedAt} = facts.place;
+          samples.push(worldCup(object.id,object.surface,value,capturedAt,capturedAt));
+        }
+      }
+      return {...previous,cups:mergeCups(previous.cups,samples),saidRoom:message.world.person_said_room,
         spatial:{at,visible:person.visible,position:person.position,positionAt:person.position_ms,room:person.room,count:person.count}};
     }
   }
@@ -99,9 +113,10 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
 
 export function liveResidentEvidence(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
   const expiry = [input.scene && input.scene.at + FACT_FRESH_MS, input.saidRoom && input.saidRoom.at_ms + FACT_FRESH_MS, input.spatial && input.spatial.at + FRESH_MS,
-    input.spatial?.positionAt != null ? input.spatial.positionAt + FRESH_MS : undefined];
+    input.spatial?.positionAt != null ? input.spatial.positionAt + FRESH_MS : undefined,
+    ...[...input.cups?.values() ?? []].map(cup => cup.at + FACT_FRESH_MS)];
   const expires = expiry.filter((t): t is number => t !== undefined && t > now);
-  return {...residentEvidence(input,home,zones,now),expiresAt:expires.length ? Math.min(...expires) : null};
+  return {...residentEvidence(input,home,zones,now),...cupEvidence(input.cups,home,now),expiresAt:expires.length ? Math.min(...expires) : null};
 }
 
 /** Only the current clip's observations can place an object in the native scene. */
@@ -109,40 +124,32 @@ export function recordedTwinEvidence(rows: readonly StoredNodeDelivery[], sha: s
   home: HomeIndex, zones: readonly Zone[] = []) {
   const matches = (frame?: {ref: string; offsetMs: number} | null) =>
     !!frame && frame.ref.replace(/^sha256:/, "") === sha && frame.offsetMs <= ms;
-  const scene = lastWhere(rows, r => r.topic === "/perception/scene" && !!r.relations && matches(r.recording));
-  const world = lastWhere(rows, r => r.topic === "/world/state" && !!r.spatial && matches(r.recording));
-  const sceneMs = scene?.recording?.offsetMs ?? -1;
-  const newer = world?.spatial?.objects.find(o => o.cls === "cup" && (o.status === "gone"
-    ? matches(o.gone) && o.gone!.offsetMs > sceneMs
-    : matches(o.place) && o.place!.offsetMs > sceneMs));
-  const relations = scene?.relations ?? [];
   const frame: ResidentFrame = {};
   for (const row of rows) {
     if ((!row.relations && !row.spatial) || !row.recording || !matches(row.recording)) continue;
     const at = row.recording.offsetMs;
-    if (row.topic === "/perception/scene" && row.scene_kind !== "closer_scene" && row.relations && at >= (frame.scene?.at ?? -Infinity)) {
-      frame.scene = {at,relations:row.relations};
+    if (row.topic === "/perception/scene" && row.relations) {
+      const closer = row.scene_kind === "closer_scene";
+      frame.cups = mergeCups(frame.cups,sceneCups(row.relations,at,row.observed_ms ?? null,closer));
+      if (!closer && at >= (frame.scene?.at ?? -Infinity)) frame.scene = {at,relations:row.relations};
     }
-    if (row.topic === "/world/state" && row.spatial && at >= (frame.spatial?.at ?? -Infinity)) {
+    if (row.topic === "/world/state" && row.spatial) {
       const {visible,position,room_label} = row.spatial.person;
-      frame.spatial = {at,visible,position,positionAt:at,room:room_label};
+      if (at >= (frame.spatial?.at ?? -Infinity)) frame.spatial = {at,visible,position,positionAt:at,room:room_label};
+      const samples: CupSample[] = [];
+      for (const object of row.spatial.objects) {
+        if (object.cls !== "cup") continue;
+        const {place,gone} = object;
+        if (object.status === "gone") {
+          if (gone && matches(gone)) samples.push({kind:"elsewhere",subject:object.id,at:gone.offsetMs,capturedAt:gone.at_ms});
+        } else if (place && matches(place)) {
+          samples.push(worldCup(object.id,object.surface,place.value,place.offsetMs,place.at_ms));
+        }
+      }
+      frame.cups = mergeCups(frame.cups,samples);
     }
   }
-  const personEvidence = residentEvidence(frame,home,zones,ms);
-  const holdsCup = relations.filter(r => r.relation === "holding" && /^cup(?:_\d+)?$/.test(r.object));
-  if (holdsCup.length && (!newer || (newer.status === "present" && newer.place?.value === "in_hand"))) {
-    return {cup:null, ...personEvidence, grip:holdsCup.every(r => r.subject === "camera_holder")};
-  }
-  const placed = newer ? [] : relations.filter(r => /^cup(?:_\d+)?$/.test(r.subject));
-  if (placed.some(r => (r.relation === "inside" || r.relation === "placed_on") && /^sink(?:_\d+)?$/.test(r.object))) {
-    const sink = uniqueFurniture(home, "sink_counter");
-    return {cup:sink ? {id:sink,surface:"basin" as const} : null, ...personEvidence, grip:false};
-  }
-  const observed = world?.spatial?.objects.find(o => o.cls === "cup" && o.status === "present" && o.place?.value === "on_table" &&
-    matches(o.place) && o.place.offsetMs === world.recording?.offsetMs && o.place.offsetMs >= (scene?.recording?.offsetMs ?? 0));
-  const table = observed?.surface && home.objects.get(observed.surface)?.type === "dining_table" ? observed.surface :
-    placed.some(r => r.relation === "placed_on" && /^dining_table(?:_\d+)?$/.test(r.object)) ? uniqueFurniture(home, "dining_table") : null;
-  return {cup:table ? {id:table,surface:"top" as const} : null, ...personEvidence, grip:false};
+  return {...residentEvidence(frame,home,zones,ms),...cupEvidence(frame.cups,home,ms,true)};
 }
 
 /** The initial simulated state seeds the replay. Later changes require a received confirmation. */

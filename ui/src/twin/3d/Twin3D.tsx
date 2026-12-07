@@ -30,6 +30,7 @@ interface TwinProps {
   view: MapCamera;
   eye?: TwinEye | null;
   evidence?: TwinEvidence | null;
+  cupDetail?: boolean;
   animateResident?: boolean;
   residentContinuity?: number;
   moveMs?: number;
@@ -42,7 +43,7 @@ export function Twin3D(props: TwinProps) {
   return <TwinCanvas key={props.home + (props.eye ? "/eye" : "/map")} {...props} />;
 }
 
-function TwinCanvas({ home, box, view, eye, evidence, animateResident = true, residentContinuity = 0,
+function TwinCanvas({ home, box, view, eye, evidence, cupDetail = true, animateResident = true, residentContinuity = 0,
   moveMs = CAMERA_MS, onReady, onEngine }: TwinProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<TwinEngine | null>(null);
@@ -100,7 +101,7 @@ function TwinCanvas({ home, box, view, eye, evidence, animateResident = true, re
     <>
       <canvas ref={canvas} data-twin3d={ready ? "ready" : "loading"} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
       {engine && evidence && <SurfaceObservations engine={engine} evidence={evidence}
-        animateResident={animateResident} residentContinuity={residentContinuity}/>}
+        showCupDetail={cupDetail && !eye} animateResident={animateResident} residentContinuity={residentContinuity}/>}
       {failed && (
         <div className="absolute inset-0 grid place-items-center p-4">
           <Alert variant="error" className="w-auto max-w-md"><TriangleAlert aria-hidden="true" /><AlertTitle>3D 트윈을 불러오지 못했어요.</AlertTitle></Alert>

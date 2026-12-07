@@ -188,7 +188,7 @@ export function observedFocus(locations: RecordedLocation[], layout: RecordedLay
 }
 
 export function useEvidencePins(entities: readonly RecordedEntity[] | undefined, layout: RecordedLayout | undefined,
-  cam: MapCamera | null, box: Box, engine: TwinEngine | null): EvidencePin[] {
+  cam: MapCamera | null, box: Box, engine: TwinEngine | null, nativeCups = false): EvidencePin[] {
   const [drawn,setDrawn] = useState<MapCamera|null>(null);
   const active = !!entities?.length && !!layout;
   useLayoutEffect(() => {
@@ -200,6 +200,7 @@ export function useEvidencePins(entities: readonly RecordedEntity[] | undefined,
   if (!entities || !layout || (layout.baked && !engine) || !view || !box.width || !box.height) return [];
   const pins: EvidencePin[] = [];
   for (const entity of entities) {
+    if (nativeCups && (entity.id === "cup" || entity.id === "cup-last-place" || /^object-cup(?:_\d+)?$/.test(entity.id))) continue;
     const at = entityPoint(entity, layout, engine);
     if (!at) continue;
     const {x,y} = toScreen(view,box,at);
@@ -233,7 +234,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const native = useMemo(() => take09 || loading09
     ? nativePoseAt(take09 && replay?.use === "video" && (!fetched?.track || track) ? {replay, track} : null, filmMs ?? NaN)
     : null, [take09, loading09, replay, fetched, track, filmMs]);
-  const [firstPerson, setFirstPerson] = useState(true);
+  const exporting = session.exportTime !== undefined;
+  const [firstPerson, setFirstPerson] = useState(exporting);
   const [sourceDepth,setSourceDepth] = useState<SurfaceDepth | null>(null);
   const [sourceView,setSourceView] = useState(true);
   const [side,setSide] = useState(false);
@@ -272,13 +274,13 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   // 자리가 걷기 길이면(walkEye) 걷기 방향으로 맞춘다: 기록 방향을 쓰면 폰을 돌릴 때마다 보기가 흔들린다
   const spots = !native && track && !cloid?.walkEye ? trackSpots(track) : cloidSpots(cloid?.walkEye ? { ...cloid, eye: cloid.walkEye } : cloid);
   const focus = frame && matching ? observedFocus([...frame.focus, ...spots], matching, engine) : null;
-  const cam = projection && matching && box.width && box.height ? wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
-  const pins = useEvidencePins(eye ? undefined : frame?.entities, matching ?? undefined, cam, box, engine);
+  const cam = projection && matching && box.width && box.height
+    ? wideCamera(projection,box,take09 && !exporting ? null : focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
+  const pins = useEvidencePins(eye ? undefined : frame?.entities, matching ?? undefined, cam, box, engine, take09 && !!matching?.baked);
   const reducedMotion = useReducedMotionNow();
   useLayoutEffect(() => {
     if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);
   },[engine,session.exportTime]);
-  const exporting=session.exportTime !== undefined;
   // 걷는 동안·길을 따르는 동안은 영상 내보내기가 매 프레임 찍도록 움직이는 중으로 답한다
   const walking = useRef(false);
   walking.current = !!cloid?.moving;
@@ -311,7 +313,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     <div ref={area} className="relative size-full overflow-hidden">
       {matching && projection && cam && <>
         {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} eye={eye}
-          evidence={showSurface ? null : evidence} animateResident={residentMotion && !reducedMotion && !exporting}
+          evidence={showSurface ? null : evidence} cupDetail={!exporting} animateResident={residentMotion && !reducedMotion && !exporting}
           residentContinuity={continuity} moveMs={reducedMotion || (!session.playing && !exporting) ? 0 : CAMERA_MS}
           onEngine={setEngine} onReady={onReady}/>}
         {!eye && !engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}

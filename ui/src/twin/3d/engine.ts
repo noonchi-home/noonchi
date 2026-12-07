@@ -21,6 +21,7 @@ import { BAKE_VIEWS, type OrthoCamera } from "./projection";
 import { ResidentView, type ResidentAsset, type ResidentPlacement } from "./resident";
 import { RenderLoop } from "./schedule";
 import { TwinStates } from "./states";
+import { surfaceContacts } from "./surface-contact";
 import { installAgxHighContrast } from "./tone";
 import { liveWalkGuide, type LiveWalkGuide } from "./walk";
 import { between, ease, placeCamera, placeEyeCamera, viewTarget, type Box, type MapCamera, type TwinEye } from "./view";
@@ -30,6 +31,7 @@ const BAKE = "/twin/bake/";
 const ANISO = 16;
 type Surface = "object" | "screen" | "basin" | "top" | "seat";
 type Anchor = [number, number, number];
+type DetailView = Box & { camera: THREE.Camera; left: number; top: number };
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -105,7 +107,9 @@ export class TwinEngine {
   private readonly resident: ResidentView;
   private readonly views = new Set<(c: MapCamera) => void>();
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
+  private readonly contacts = new Map<string, Map<string, readonly Anchor[]>>();
   private box: Box;
+  private detailView: DetailView | null = null;
   private cur: MapCamera;
   private sent: MapCamera | null = null;
   private anim: { from: MapCamera; to: MapCamera; t0: number; ms: number } | null = null;
@@ -258,8 +262,24 @@ export class TwinEngine {
 
   /** 배치가 바뀌면 그 물건(없으면 전부)의 자리를 다시 셈하게 한다. */
   forgetAnchor(id?: string): void {
-    if (id === undefined) this.anchors.clear();
-    else this.anchors.delete(id);
+    if (id === undefined) { this.anchors.clear(); this.contacts.clear(); }
+    else { this.anchors.delete(id); this.contacts.delete(id); }
+  }
+
+  contactPoints(id: string, surface: "top" | "basin", count: number): readonly Anchor[] {
+    if (this.layout.isRemoved(id)) return [];
+    let byId = this.contacts.get(id);
+    if (!byId) {
+      byId = new Map();
+      this.contacts.set(id,byId);
+    }
+    const key = `${surface}/${count}`;
+    const cached = byId.get(key);
+    if (cached) return cached;
+    const part = this.find(id)?.getObjectByName(`${id}_${surface}`);
+    const points = part ? surfaceContacts(part,count) : [];
+    byId.set(key,points);
+    return points;
   }
 
   find(id: string): THREE.Object3D | null {
@@ -291,6 +311,11 @@ export class TwinEngine {
 
   requestRender(): void {
     if (!this.disposed) this.loop.request();
+  }
+
+  setDetailView(view: DetailView | null): void {
+    this.detailView = view;
+    this.requestRender();
   }
 
   /** 배치가 바뀌었다: 부채꼴 걷기 격자를 서버 장면(고친 배치)으로 다시 만든다(서버 계획 선과 같은 격자). */
@@ -366,6 +391,19 @@ export class TwinEngine {
       this.renderer.autoClear = false;
       this.renderer.render(this.eyeLayer, this.camera);
       this.renderer.autoClear = true;
+    }
+    if (!this.captureSurface && this.detailView) {
+      const {camera,left,top,width,height} = this.detailView;
+      const bottom = this.box.height - top - height;
+      this.renderer.setViewport(left,bottom,width,height);
+      this.renderer.setScissor(left,bottom,width,height);
+      this.renderer.setScissorTest(true);
+      try {
+        this.renderer.render(this.scene,camera);
+      } finally {
+        this.renderer.setScissorTest(false);
+        this.renderer.setViewport(0,0,this.box.width,this.box.height);
+      }
     }
     this.renders++;
     if (this.sent !== this.cur) {
