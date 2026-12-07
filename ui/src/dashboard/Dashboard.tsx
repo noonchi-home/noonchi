@@ -282,7 +282,7 @@ export function Dashboard() {
   // 서버에 다시 붙을 때(hello)마다 health를 다시 받는다: 서버를 다른 설정(기록 시간대 등)으로 다시 띄웠을 수 있다
   const [hellos, setHellos] = useState(0);
   const [residentFrame, setResidentFrame] = useState<ResidentFrame>({});
-  const sceneRows = useMemo(() => rowsFromRelations(residentFrame.scene?.relations, residentFrame.previousRelations), [residentFrame.scene, residentFrame.previousRelations]);
+  const sceneRows = useMemo(() => rowsFromRelations(residentFrame.scene?.relations, residentFrame.previousScene?.relations), [residentFrame.scene, residentFrame.previousScene?.relations]);
   const film = useMemo(() => new URLSearchParams(location.search).get("film"), []);
   const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
   const tvId = televisions.length === 1 ? televisions[0]!.id : null;

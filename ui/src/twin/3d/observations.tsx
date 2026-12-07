@@ -9,6 +9,7 @@ export interface TwinEvidence {
   cups?: readonly TwinCup[];
   person?: readonly [number, number] | null;
   resident?: ResidentLandmark | null;
+  residentLastSeen?: boolean;
   residentReplay?: {home:string; film:string; ms:number};
   residentRoomLabel?: string | null;
   grip?: boolean | null;
@@ -61,6 +62,7 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
   const posture = landmark?.posture === "seated" ? "앉음" : "서 있음";
   const detail = landmark && placement?.kind !== "located" ? `${landmark.label} · ${posture}` : null;
   const status = frame ? frame.label && `사람 · ${frame.label} · 위치 추정`
+    : evidence.residentLastSeen && placement && detail ? `사람 · ${detail} · 마지막 관찰 자세 · 위치 추정`
     : person && placement?.kind !== "seated" ? `사람 · ${detail ?? "자세 미확인"} · 측정 위치`
     : placement && detail ? `사람 · ${detail} · 위치 추정`
     : evidence?.residentRoomLabel ? `사람 · ${evidence.residentRoomLabel} 관찰 · 세부 위치 미확인` : null;

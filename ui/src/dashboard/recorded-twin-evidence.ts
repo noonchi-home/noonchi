@@ -9,10 +9,12 @@ import type { HomeIndex } from "./home";
 import { lastWhere } from "./manual-timeline";
 import { cupEvidence, mergeCups, sceneCups, worldCup, type CupSample, type CupSamples } from "./twin-cup-evidence";
 
+type ResidentScene = {at: number; relations: readonly SceneRelation[]};
 export type ResidentFrame = {
-  scene?: { at: number; relations: readonly SceneRelation[] };
-  previousRelations?: readonly SceneRelation[];
-  spatial?: { at: number; visible: boolean; position: XZ | null; positionAt: number | null; room: string | null; count?: number };
+  scene?: ResidentScene;
+  previousScene?: ResidentScene;
+  spatial?: { at: number; visible: boolean; position: XZ | null; positionAt: number | null; room: string | null;
+    count?: number; visibleSince?: number | null };
   saidRoom?: { at_ms: number; room: string };
   cups?: CupSamples;
 };
@@ -143,7 +145,7 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
       const at = e.captured_at_ms;
       const cups = mergeCups(previous.cups,sceneCups(relations,at,at,!!e.closer));
       if (!e.closer && at >= (previous.scene?.at ?? -Infinity)) {
-        return {...previous,cups,previousRelations:at === previous.scene?.at ? previous.previousRelations : previous.scene?.relations,
+        return {...previous,cups,previousScene:at === previous.scene?.at ? previous.previousScene : previous.scene,
           scene:{at,relations}};
       }
       if (cups !== previous.cups) return {...previous,cups};
@@ -165,7 +167,8 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
         }
       }
       return {...previous,cups:mergeCups(previous.cups,samples),saidRoom:message.world.person_said_room,
-        spatial:{at,visible:person.visible,position:person.position,positionAt:person.position_ms,room:person.room,count:person.count}};
+        spatial:{at,visible:person.visible,position:person.position,positionAt:person.position_ms,room:person.room,
+          count:person.count,visibleSince:person.since_ms}};
     }
   }
   return previous;
@@ -177,13 +180,23 @@ function twinEvidenceAt(input: ResidentFrame, home: HomeIndex, zones: readonly Z
   return {...resident,...cups,activity:observedActivity(input,home,zones,now,resident.person,cups.cups,inspectedAt)};
 }
 
+const LIVE_POSE_GAP_MS = 1250;
+
 export function liveResidentEvidence(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
-  const expiry = [input.scene && input.scene.at + FACT_FRESH_MS, input.saidRoom && input.saidRoom.at_ms + FACT_FRESH_MS, input.spatial && input.spatial.at + FRESH_MS,
+  const evidence = twinEvidenceAt(input,home,zones,now);
+  const {scene,previousScene,spatial} = input;
+  const canHold = scene && previousScene && spatial?.visible && spatial.count === 1 &&
+    spatial.at <= now && (spatial.visibleSince ?? -Infinity) <= previousScene.at &&
+    scene.at <= now && !scene.relations.some(r => isPerson(r.subject));
+  const holdUntil = canHold ? Math.min(scene.at + LIVE_POSE_GAP_MS,previousScene.at + FACT_FRESH_MS,spatial.at + FRESH_MS) : 0;
+  const last = canHold && now < holdUntil ? residentEvidence({...input,scene:previousScene},home,zones,now) : null;
+  const held = last?.resident && (!spatial?.room || spatial.room === last.residentRoom) ? last : null;
+  const expiry = [held ? holdUntil : undefined,input.scene && input.scene.at + FACT_FRESH_MS, input.saidRoom && input.saidRoom.at_ms + FACT_FRESH_MS, input.spatial && input.spatial.at + FRESH_MS,
     input.spatial?.positionAt != null ? input.spatial.positionAt + FRESH_MS : undefined,
     ...[...input.cups?.values() ?? []].flatMap(cup => [cup.at + FACT_FRESH_MS,
       cup.kind === "placed" ? (cup.placedAt ?? cup.at) + FRESH_MS : undefined])];
   const expires = expiry.filter((t): t is number => t !== undefined && t > now);
-  return {...twinEvidenceAt(input,home,zones,now),expiresAt:expires.length ? Math.min(...expires) : null};
+  return {...evidence,...held,residentLastSeen:!!held,expiresAt:expires.length ? Math.min(...expires) : null};
 }
 
 /** Only the current clip's observations can place an object in the native scene. */

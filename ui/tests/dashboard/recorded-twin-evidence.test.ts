@@ -95,6 +95,26 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
     expect(read(input,30000).resident).toBeNull();
     expect(read(liveResidentMessage(input,{type:"hello",home:null,devices:0,hub:"",provider:null})).resident).toBeNull();
   });
+  it("keeps one missed live pose briefly while the world still tracks the same person", () => {
+    const graph = {type:"brain" as const,event:{type:"observe" as const,at_ms:1050,captured_at_ms:1000,frame_id:"f",
+      yolo:null,vlm:"ok",scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}};
+    const previous = liveResidentMessage({},graph);
+    const gap = {...graph,event:{...graph.event,at_ms:1250,captured_at_ms:1200,scene:{observations:[],relations:[]}}};
+    const world = {at_ms:1250,frame_ms:1200,person:{visible:true,count:1,since_ms:900,position:null,position_ms:null,room:"living"}} as WorldView;
+    const tracked = liveResidentMessage(previous,{type:"world",world});
+    const missed = liveResidentMessage(tracked,gap);
+    const evidence = (frame:typeof missed,now=1280) => liveResidentEvidence(frame,HOME,SCENE.stations.zones,now);
+
+    expect(evidence(missed)).toMatchObject({resident:{id:"sofa_a848b595",posture:"seated"},residentLastSeen:true,expiresAt:2450});
+    expect(evidence(missed,2450).resident).toBeNull();
+    expect(evidence(liveResidentMessage(previous,gap)).resident).toBeNull();
+    expect(evidence(liveResidentMessage(missed,{type:"world",world:{...world,person:{...world.person,visible:false}}})).resident).toBeNull();
+    expect(evidence(liveResidentMessage(missed,{type:"world",world:{...world,person:{...world.person,since_ms:1150}}})).resident).toBeNull();
+    expect(evidence(liveResidentMessage(missed,{type:"world",world:{...world,person:{...world.person,count:2}}})).resident).toBeNull();
+    const outside = {...gap,event:{...gap.event,scene:{observations:[],relations:[
+      {subject:"person",relation:"not_visible",object:"none",place:"unknown"}]}}};
+    expect(evidence(liveResidentMessage(tracked,outside)).resident).toBeNull();
+  });
   it("사람 좌표가 없어도 관찰된 방만 표시하고 관찰이 비면 지운다", () => {
     const rows = [scene(100,"person","standing_at","refrigerator"), row(220,{relations:[
       {subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}), row(310,{relations:[]})];
