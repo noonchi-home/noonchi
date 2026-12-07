@@ -610,22 +610,32 @@ describe("대시보드 구운 트윈 위 표시", () => {
     }
   });
 
-  it("계획 단계가 바뀌어도 3D 캔버스를 다시 만들거나 카메라 방향을 바꾸지 않는다", async () => {
+  it("keeps the twin mounted and holds the room view through plan steps", async () => {
     const { container } = render(<Dashboard />);
     await waitFor(() => expect(load).toHaveBeenCalled());
-    await waitFor(() => expect(FakeSocket.last).not.toBeNull());
-    await waitFor(() => expect(container.querySelector("[data-map-plate]")).not.toBeNull());
-    act(() => FakeSocket.last!.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b" }));
+    await waitFor(() => expect(container.querySelector("canvas[data-twin3d]")).not.toBeNull());
+    const canvas = container.querySelector("canvas[data-twin3d]");
+    const socket = FakeSocket.last!;
+    const { eye } = moment(1);
+    act(() => {
+      socket.onopen?.();
+      socket.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b" });
+      socket.push({ type: "eye", eye });
+    });
+    await waitFor(() => expect(engine.setEye).toHaveBeenCalledWith(eye, null, true));
+    const roomView = engine.current();
+    expect(roomView.azimuth).toBeDefined();
     const resized = engine.resize.mock.calls.length;
     for (const n of [1, 2, 3, 4]) {
-      const { plan, eye } = moment(n);
-      act(() => {
-        FakeSocket.last!.push({ type: "plan", plan });
-        FakeSocket.last!.push({ type: "eye", eye });
-      });
+      act(() => socket.push({ type: "plan", plan: moment(n).plan }));
       await waitFor(() => expect(container.querySelector("main")).toHaveAttribute("data-step", String(n)));
-      expect(engine.current().azimuth).toBeUndefined();
+      expect(engine.current()).toEqual(roomView);
     }
+
+    const moved = { ...moment(3).eye, at: new Date(Date.parse(eye.at) + 1500).toISOString() };
+    act(() => socket.push({ type: "eye", eye: moved }));
+    await waitFor(() => expect(engine.current().azimuth).not.toBe(roomView.azimuth));
+    expect(container.querySelector("canvas[data-twin3d]")).toBe(canvas);
     expect(engine.resize.mock.calls.length).toBe(resized);
     expect(load).toHaveBeenCalledTimes(1);
   });
@@ -642,6 +652,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
     expect(showsLivedRoomCenters(whole)).toBe(true);
     const { plan, eye } = moment(3);
     act(() => {
+      FakeSocket.last!.onopen?.();
       FakeSocket.last!.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b", trace_epoch: "p1" });
       FakeSocket.last!.push({ type: "plan", plan });
       FakeSocket.last!.push({ type: "eye", eye });
@@ -654,8 +665,14 @@ describe("대시보드 구운 트윈 위 표시", () => {
     expect(container.querySelector("[data-robot]")).toBeNull();
     const dims = [...container.querySelectorAll<HTMLElement>("[data-map-dim]")];
     expect(dims.filter((d) => d.style.opacity === "1").map((d) => d.dataset.mapDim)).toEqual(["kitchen+living"]);
-    const moved = engine.setView.mock.calls.at(-1)!;
-    expect(moved[0].azimuth).toBeUndefined();
+    const roomView = engine.current();
+    expect(roomView.azimuth).toBeDefined();
+    expect(roomView.azimuth).not.toBe(whole.azimuth);
+    const turned = { ...eye, yaw_deg: 120, pitch_deg: -23, at: new Date(Date.parse(eye.at) + 1500).toISOString() };
+    act(() => FakeSocket.last!.push({ type: "eye", eye: turned }));
+    await waitFor(() => expect(engine.setEye).toHaveBeenCalledWith(turned, null, true));
+    expect(engine.current()).toEqual(roomView);
+    expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
     // 맞춤이 풀리면(추정 눈) 시선 원뿔을 숨긴다: 엔진에 추정 눈을 넣지 않고 눈을 지운다
     act(() => FakeSocket.last!.push({ type: "eye", eye: { ...eye, position: [1, 1], estimated: true } }));
     await waitFor(() => expect(engine.setEye.mock.calls.at(-1)?.[0]).toBeNull());
