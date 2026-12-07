@@ -1,5 +1,8 @@
+import type { SceneRelation } from "../../../src/contract/observe";
+import { GRAPH_ACTOR } from "../../../src/world/vocab";
+import { TAKE09_FILM } from "../../src/twin/3d/resident-replay";
 import { act, render } from "@testing-library/react";
-import { OrthographicCamera } from "three";
+import { Group, OrthographicCamera } from "three";
 import { expect, it, vi } from "vitest";
 import { TwinChanges } from "../../src/dashboard/TwinChanges";
 import { sceneChanges, updateSceneChanges } from "../../src/dashboard/scene-graph";
@@ -49,6 +52,70 @@ it("links an observed placement to the rendered mug rim and projects again after
     expect(Number(leader?.getAttribute("y1"))).toBeCloseTo(projectThree(camera,box,rim).y);
     view.rerender(<TwinChanges changes={[]} engine={engine} evidence={null} home={HOME} box={box}/>);
     expect(view.container.querySelector("[data-twin-change]")).toBeNull();
+  } finally {
+    rect.mockRestore();
+  }
+});
+
+it("uses reviewed 09 surfaces, grip and posture to resolve conflicting graph rows", () => {
+  const box = {width:500,height:300};
+  const camera = new OrthographicCamera(-5,5,3,-3,1,100);
+  camera.position.set(0,7,10);
+  camera.lookAt(0,0,0);
+  camera.updateMatrixWorld(true);
+  const table: [number,number,number] = [1,.75,1];
+  const sink: [number,number,number] = [-1.5,.7,1];
+  const grip: [number,number,number] = [.5,1.05,2];
+  const seat: [number,number,number] = [2,.45,-.5];
+  const model = new Group();
+  const engine = {camera, find:() => model, anchor:(_, surface) => surface === "seat" ? seat : null,
+    contactPoints:id => [id === TABLE ? table : sink], cupGrip:() => grip,
+    residentAnchor:() => [2,1,-.5],
+  } satisfies Pick<TwinEngine,"camera"|"find"|"anchor"|"contactPoints"|"cupGrip"|"residentAnchor">;
+  const placed = {subject:"cup",relation:"placed_on",object:"dining_table",place:"kitchen"};
+  const held = {subject:"person_1",relation:"holding",object:"cup_1",place:"kitchen"};
+  const cloid = {...held,subject:GRAPH_ACTOR.id};
+  const standing = {subject:"person_1",relation:"standing_at",object:"chair",place:"kitchen"};
+  const sitting = {...standing,relation:"sitting_on"};
+  const inside = {subject:"cup",relation:"inside",object:"sink",place:"kitchen"};
+  const room = {subject:"sink",relation:"kitchen",object:"none",place:"kitchen"};
+  const sceneAt = (ms: number, ...rows: SceneRelation[]) =>
+    <TwinChanges changes={sceneChanges([updateSceneChanges(undefined,ms,rows)],ms)}
+      engine={engine as unknown as TwinEngine} home={HOME} box={box}
+      evidence={{residentReplay:{home:"mokryeon_180b",film:TAKE09_FILM,ms}}}/>;
+  const rect = vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function (this:HTMLElement) {
+    return this.matches("[data-twin-change]") ? new DOMRect(0,0,120,24) : new DOMRect(0,0,box.width,box.height);
+  });
+  try {
+    const view = render(sceneAt(8300, held, placed, {...placed,subject:"cup_1"}, room));
+    const tags = () => [...view.container.querySelectorAll<HTMLElement>("[data-twin-change]")]
+      .filter(tag => tag.style.visibility === "visible");
+    const checkOnlyCup = (relation: string, at: [number,number,number]) => {
+      expect(tags()).toHaveLength(1);
+      expect(tags()[0]).toHaveTextContent(relation);
+      expect(tags()[0]).toHaveAttribute("data-anchor","cup_1");
+      const leader = [...view.container.querySelectorAll<SVGLineElement>("[data-change-leader]")]
+        .find(line => line.style.visibility === "visible");
+      const point = projectThree(camera,box,[at[0],at[1]+.096,at[2]]);
+      expect(Number(leader?.getAttribute("x1"))).toBeCloseTo(point.x);
+      expect(Number(leader?.getAttribute("y1"))).toBeCloseTo(point.y);
+    };
+    checkOnlyCup("위에 있다",table);
+    view.rerender(sceneAt(25000, held, placed));
+    checkOnlyCup("위에 있다",table);
+    view.rerender(sceneAt(11300, standing, placed));
+    checkOnlyCup("위에 있다",table);
+    view.rerender(sceneAt(11500, standing, sitting));
+    expect(tags()).toHaveLength(1);
+    expect(tags()[0]).toHaveTextContent("앉아 있다");
+    view.rerender(sceneAt(60000, placed, held, cloid, room));
+    checkOnlyCup("들고 있다",grip);
+    expect(tags()[0]).toHaveTextContent("CLOiD");
+    expect(tags()[0]).toHaveAttribute("data-twin-change",expect.stringContaining(GRAPH_ACTOR.id));
+    view.rerender(sceneAt(77780, cloid, placed, inside, room));
+    checkOnlyCup("안에 있다",sink);
+    view.rerender(sceneAt(80000, room));
+    expect(tags()).toHaveLength(0);
   } finally {
     rect.mockRestore();
   }

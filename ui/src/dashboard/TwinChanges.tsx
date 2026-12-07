@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { ATTRIBUTES, GRAPH_ACTOR, STATES, graphWord } from "../../../src/world/vocab";
 import type { TwinEngine } from "../twin";
-import { resolveCupPlacements } from "../twin/3d/cup-placement";
+import { REVIEWED_CUP, resolveCupPlacements, reviewedCupGrip } from "../twin/3d/cup-placement";
+import type { ResidentPlacement } from "../twin/3d/resident";
+import { take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { TwinEvidence } from "../twin/3d/observations";
 import { projectThree } from "../twin/3d/view";
 import type { BoxSize } from "./fit";
@@ -20,43 +22,38 @@ const kind = (name: string) => name.replace(/_\d+$/, "");
 const text = (name: string) => graphWord(kind(name));
 const relationText = (relation: string) => stateNames.get(relation) ?? graphWord(relation);
 const isResident = (id: string) => id === "person" || id === "person_1";
+const cupId = (id: string) => id === "cup" ? REVIEWED_CUP : id;
+const handRelation = (row: SceneRow) => row.relation === "holding" || row.relation === "mouth_on";
+
+function contradictsPosture(relation: string, pose: ResidentPlacement["kind"] | undefined) {
+  if (pose === "seated" || pose === "sitting") return relation === "standing_at" || relation === "lying_on";
+  if (pose === "standing" || pose === "walking" || pose === "rising") return relation === "sitting_on" || relation === "lying_on";
+  return false;
+}
 type WorldPoint = NonNullable<ReturnType<TwinEngine["anchor"]>>;
 
-function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex,
-  cups: ReturnType<typeof resolveCupPlacements>): {id: string; at: WorldPoint} | null {
-  const {subject, object, attribute} = row;
+function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups: ReturnType<typeof resolveCupPlacements>,
+  pose: ResidentPlacement["kind"] | undefined): {id: string; at: WorldPoint} | null {
+  const {subject, object} = row;
   const relevantCup = [subject, object].find(id => kind(id) === "cup");
   if (relevantCup) {
-    const handRelation = row.relation === "holding" || row.relation === "mouth_on";
+    const id = cupId(relevantCup);
     const restRelation = row.relation === "placed_on" || row.relation === "inside";
     const support = furnitureTypes.get(kind(object)) ?? kind(object);
     const located = cups.find(({cup}) => {
-      if (cup.subject !== relevantCup && !(cup.subject === "cup_1" && relevantCup === "cup")) return false;
-      if (handRelation) return "holder" in cup && (subject === GRAPH_ACTOR.id ? cup.holder === "cloid"
+      if (cupId(cup.subject) !== id) return false;
+      if (handRelation(row)) return "holder" in cup && (subject === GRAPH_ACTOR.id ? cup.holder === "cloid"
         : isResident(subject) && cup.holder === "resident");
       return !restRelation || !("holder" in cup) && (cup.support === support || cup.id === object);
     });
-    if (located) {
-      const [x, height, z] = located.at;
-      return {id:relevantCup, at:[x, height+.096, z]};
-    }
-    if (isResident(subject) && (handRelation || row.relation === "stirring")) {
-      const at = engine.residentAnchor?.();
-      if (at) return {id:subject, at};
-    }
-    return null;
+    if (!located) return null;
+    const [x, height, z] = located.at;
+    return {id, at:[x, height+.096, z]};
   }
-  if (isResident(subject) && attribute?.name !== "place") {
+  if (isResident(subject)) {
+    if (contradictsPosture(row.relation,pose)) return null;
     const at = engine.residentAnchor?.();
-    return at ? {id:subject, at} : null;
-  }
-  if (attribute?.name === "place") {
-    const id = attribute.value === "living_room" ? "living" : attribute.value;
-    const room = home.rooms.find(room => room.id === id || room.label === text(attribute.value));
-    if (room) {
-      const [x,z] = room.polygon.reduce(([x,z],[px,pz]) => [x+px/room.polygon.length,z+pz/room.polygon.length], [0,0]);
-      return {id:room.id, at:[x,room.floor,z]};
-    }
+    return at ? {id:"person_1", at} : null;
   }
   const id = subject === GRAPH_ACTOR.id ? object : subject;
   if (!id) return null;
@@ -76,14 +73,22 @@ export function TwinChanges({changes, engine, evidence, home, box}: {
   home: HomeIndex;
   box: BoxSize;
 }) {
+
   const overlay = useRef<HTMLDivElement>(null);
+  const annotated = useMemo(() => changes.filter(({row}) => row.attribute?.name !== "place"), [changes]);
+  const replay = evidence?.residentReplay;
+  const track = useMemo(() => replay ? take09ResidentTrack(engine,replay) : null, [engine,replay?.home,replay?.film]);
+  const pose = replay && track ? track(replay.ms).placement?.kind : undefined;
+  const cloidGrip = evidence && reviewedCupGrip(evidence)?.holder === "cloid";
+  const subjectName = (row: SceneRow) => cloidGrip && row.subject === GRAPH_ACTOR.id && handRelation(row) && cupId(row.object) === REVIEWED_CUP
+    ? "CLOiD" : text(row.subject);
 
   useLayoutEffect(() => {
     const layer = overlay.current;
-    if (!layer || !changes.length) return;
+    if (!layer || !annotated.length) return;
     const tags = [...layer.querySelectorAll<HTMLElement>("[data-twin-change]")];
     const lines = [...layer.querySelectorAll<SVGLineElement>("[data-change-leader]")];
-    if (tags.length !== changes.length || lines.length !== changes.length) return;
+    if (tags.length !== annotated.length || lines.length !== annotated.length) return;
     const boards = layer.closest(".monitor-twin");
     const draw = () => {
       const camera = engine.camera;
@@ -96,12 +101,12 @@ export function TwinChanges({changes, engine, evidence, home, box}: {
       const taken: Box[] = [...vision];
       const anchors = new Set<string>();
       const cups = evidence ? resolveCupPlacements(engine,evidence) : [];
-      changes.forEach(({row}, i) => {
+      annotated.forEach(({row}, i) => {
         const tag = tags[i];
         const line = lines[i];
         const size = sizes[i];
         if (!tag || !line || !size) return;
-        const located = anchors.size < 2 ? resolveAnchor(row,engine,home,cups) : null;
+        const located = anchors.size < 2 ? resolveAnchor(row,engine,home,cups,pose) : null;
         const p = located ? projectThree(camera,box,located.at) : null;
         const {width, height} = size;
         const position = located && p && width > 0 && height > 0 && !anchors.has(located.id)
@@ -124,16 +129,16 @@ export function TwinChanges({changes, engine, evidence, home, box}: {
     };
     draw();
     return engine.onDraw?.(draw);
-  }, [changes, engine, evidence, home, box]);
+  }, [annotated, engine, evidence, home, box, pose]);
 
-  if (!changes.length) return null;
+  if (!annotated.length) return null;
   return <div ref={overlay} className="pointer-events-none absolute inset-0 z-[9] overflow-hidden">
     <svg aria-hidden="true" className="absolute inset-0 size-full">
-      {changes.map(({row}) => <line key={row.key} data-change-leader className="twin-change-leader" />)}
+      {annotated.map(({row}) => <line key={row.key} data-change-leader className="twin-change-leader" />)}
     </svg>
-    {changes.map(({row}) => <div key={row.key} data-twin-change={row.key} className="twin-change-tag">
+    {annotated.map(({row}) => <div key={row.key} data-twin-change={row.key} className="twin-change-tag">
       {row.attribute ? <AttributeChips node={text(row.attribute.node)} name={attributeNames.get(row.attribute.name) ?? row.attribute.name} value={text(row.attribute.value)} />
-        : <GraphChips subject={text(row.subject)} relation={relationText(row.relation)} object={text(row.object)} />}
+        : <GraphChips subject={subjectName(row)} relation={relationText(row.relation)} object={text(row.object)} />}
     </div>)}
   </div>;
 }
