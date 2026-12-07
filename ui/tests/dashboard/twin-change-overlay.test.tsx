@@ -29,7 +29,7 @@ it("links an observed placement to the rendered mug rim and projects again after
   try {
     const view = render(<div className="monitor-twin">
       <TwinChanges changes={changes} engine={engine} home={HOME} box={box}
-        evidence={{cups:[{id:TABLE,subject:"cup_1",support:"dining_table",surface:"top",placedAt:1000}]}} />
+        evidence={{cups:[{id:TABLE,subject:"cup_1",support:"dining_table",surface:"top"}]}} />
       <div className="monitor-vision" />
     </div>);
     const tag = view.container.querySelector("[data-twin-change]");
