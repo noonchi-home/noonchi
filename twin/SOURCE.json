@@ -532,7 +532,7 @@
       "path": "apartment/viewer/main.mjs",
       "bytes": 69297,
       "sha256": "bdabcd6e4baffd8f00fb0b15cb709d6786d2eeb33ea2c093bc9eb6b6462b4594",
-      "patched": "23a8a2f",
+      "patched": "2203bd7",
       "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f"
     },
     {
@@ -544,7 +544,7 @@
       "path": "apartment/viewer/scene.mjs",
       "bytes": 6275,
       "sha256": "650fd92702dbd16d897516db7bb3d1ed12cc77e1a57edc16fe4ee8f77f8e6335",
-      "patched": "23a8a2f"
+      "patched": "2203bd7"
     },
     {
       "path": "apartment/viewer/states.mjs",
@@ -555,7 +555,7 @@
       "path": "apartment/viewer/style.css",
       "bytes": 8798,
       "sha256": "b6bc75a605cf55e191651e9f7ae07d111ab67ceec05df66352d6f692251a102a",
-      "patched": "baed4780"
+      "patched": "b442f02c"
     },
     {
       "path": "apartment/viewer/touch.mjs",

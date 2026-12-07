@@ -203,7 +203,7 @@ export type Activity = StateOf<"activity">;
 /** VLM이 장면·가까이 본 사진에서 상자와 함께 찾아 답하는 물건 종류(VLM 물건 목록): 낱말 표에 VLM 종류 기준(vlm)이 있는 물건. World State 물건은 이 답으로만 생긴다
  *. 행동이 쓰는 종류만 둔다: 답에 물건 하나가 늘 때마다 VLM 답이 약 0.25초 늦다(실제 판 530장 중앙값). */
 export const VLM_FIND = (Object.keys(CLASSES) as ClassKey[]).filter((k) => CLASSES[k].role === "object" && "vlm" in CLASSES[k]) as ObjClass[];
-/** VLM 물건 목록에서 빼는 것: 컵·병·그릇 모양 장식품(0af95a1·키 큰 컵 q1·q2: 창턱·선반의 트로피 모양 잔을 컵으로 답해 식탁 위 컵이 여러 id로 갈라졌다). */
+/** VLM 물건 목록에서 빼는 것: 컵·병·그릇 모양 장식품(2e8c7fc·키 큰 컵 q1·q2: 창턱·선반의 트로피 모양 잔을 컵으로 답해 식탁 위 컵이 여러 id로 갈라졌다). */
 export const VLM_SKIP = "Leave out decorations even when shaped like a cup, bottle or bowl: trophies, vases, figurines, candle holders and decorative glassware displayed on a window ledge or shelf.";
 
 /** 마시는 그릇 무리: 같은 물건을 VLM·YOLO가 서로 다른 종류로 볼 수 있다(투명한 유리컵 ↔ 병). 찾기는 같은 자리면 이 무리를 찾던 대상으로 잇는다(src/act/robot/find.ts). */
