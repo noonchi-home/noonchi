@@ -329,7 +329,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   },[exporting,engine]);
   const camera = native ? registeredEye : cloid?.eye ?? frame?.camera;
   useEffect(() => {
-    engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion, native !== null);
+    engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion, native !== null, native?.chassis?.yawDeg);
   }, [engine,camera,robotMotion,native]);
   const television = take09 ? recordedTvState(session.through, matching?.tvId ?? null, session.clipStartMs, filmMs ?? 0) : null;
   const tv = take09 ? television : frame?.power;

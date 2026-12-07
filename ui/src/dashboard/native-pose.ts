@@ -1,7 +1,7 @@
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { along, CLOID, gap, type CloidPose, type XZ } from "../../../src/layout/browser.ts";
 import { TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
-import { sourceDirectionAt } from "./source-direction";
+import { REGISTERED_SOURCE_FILM, sourceDirectionAt } from "./source-direction";
 
 export type NativeCalibration = { replay: CameraTrackReplay; track: CameraTrack | null; filmSha?: string | null };
 type SavedReplay = Required<CameraTrackReplay> & {
@@ -21,6 +21,7 @@ export interface ArchivedNativeCalibration extends NativeCalibration {
 }
 
 type Status = "registered" | "interpolated" | "last-known" | "unknown";
+type Chassis = { yawDeg: number; motion: "idle" | "turn" | "drive" };
 
 interface PositionSample {
   position: XZ | null;
@@ -29,13 +30,71 @@ interface PositionSample {
   positionTimesMs: number[];
   route: XZ[] | null;
   leg: XZ[] | null;
+  chassis: Chassis | null;
 }
 
-function positionAt(replay: CameraTrackReplay | undefined, ms: number): PositionSample {
+const wrap = (degrees: number) => (degrees % 360 + 360) % 360;
+const signedTurn = (from: number, to: number) => wrap(to - from + 180) - 180;
+const heading = ([x,z]: XZ, [a,b]: XZ) => wrap(Math.atan2(b-z,a-x) * 180 / Math.PI);
+const turnTime = (degrees: number) => degrees === 0 ? 0 : Math.max(240, Math.abs(degrees) * 9);
+
+function pivot(yaw: number, degrees: number, elapsed: number, duration: number): Chassis {
+  if (elapsed >= duration) return {yawDeg:wrap(yaw + degrees),motion:"idle"};
+  const t = Math.max(0, elapsed / duration);
+  return {yawDeg:wrap(yaw + degrees * t * t * (3 - 2 * t)),motion:"turn"};
+}
+
+function routeSegments(leg: XZ[]) {
+  return leg.slice(1).flatMap((to, index) => {
+    const from = leg[index]!;
+    const distance = gap(from,to);
+    return distance > 0 ? [{from,to,distance,yaw:heading(from,to)}] : [];
+  });
+}
+
+function chassisOnRoute(leg: XZ[], initialYaw: number, elapsed: number, duration: number) {
+  let yaw = initialYaw;
+  const segments = routeSegments(leg).map(segment => {
+    const turn = signedTurn(yaw,segment.yaw);
+    yaw = segment.yaw;
+    return {...segment,turn,turnMs:turnTime(turn)};
+  });
+  const distance = segments.reduce((sum,part) => sum + part.distance,0);
+  const turns = segments.reduce((sum,part) => sum + part.turnMs,0);
+  const turnScale = turns > 0 ? Math.min(1,duration * .36 / turns) : 1;
+  const driveMs = duration - turns * turnScale;
+  yaw = initialYaw;
+  for (const [index,part] of segments.entries()) {
+    const turnMs = part.turnMs * turnScale;
+    if (elapsed < turnMs) return {at:part.from,rest:segments.slice(index).map(segment => segment.to),chassis:pivot(yaw,part.turn,elapsed,turnMs)};
+    elapsed -= turnMs;
+    const travelMs = driveMs * part.distance / distance;
+    if (elapsed < travelMs) {
+      const [x,z] = part.from, [a,b] = part.to;
+      const t = elapsed / travelMs;
+      const at: XZ = [x+(a-x)*t,z+(b-z)*t];
+      const chassis: Chassis = {yawDeg:part.yaw,motion:"drive"};
+      return {at,rest:segments.slice(index).map(segment => segment.to),chassis};
+    }
+    elapsed -= travelMs;
+    yaw = part.yaw;
+  }
+  const chassis: Chassis = {yawDeg:yaw,motion:"idle"};
+  return {at:leg.at(-1)!,rest:[],chassis};
+}
+
+function positionAt(replay: CameraTrackReplay | undefined, ms: number, film: string | null): PositionSample {
   let position = replay?.start ?? null;
   let source = position ? "placements.json#position" : null;
   let at = 0;
   let connected = position !== null;
+  let workYaw = film === REGISTERED_SOURCE_FILM ? replay?.startYaw ?? null : null;
+  let arrivalYaw = workYaw;
+  const station = (time: number) => {
+    if (arrivalYaw === null || workYaw === null) return null;
+    const degrees = signedTurn(arrivalYaw,workYaw);
+    return pivot(arrivalYaw,degrees,time-at,turnTime(degrees));
+  };
   for (const [index, walk] of (replay?.walks ?? []).entries()) {
     if (ms < walk.fromMs) break;
     const end = walk.path?.at(-1);
@@ -44,7 +103,13 @@ function positionAt(replay: CameraTrackReplay | undefined, ms: number): Position
       continue;
     }
     const pathSource = "placements.json#walks[" + index + "].path";
+    const first = walk.path[0]!;
+    const leg = position && gap(position,first) > 0 ? [position,...walk.path] : walk.path;
     if (ms >= walk.toMs) {
+      if (workYaw !== null) {
+        arrivalYaw = routeSegments(leg).at(-1)?.yaw ?? workYaw;
+        workYaw = sourceDirectionAt(film,walk.toMs)?.yaw_deg ?? arrivalYaw;
+      }
       position = end;
       at = walk.toMs;
       source = pathSource;
@@ -53,19 +118,21 @@ function positionAt(replay: CameraTrackReplay | undefined, ms: number): Position
     }
     // A missing preceding leg leaves no evidenced origin for this interpolation.
     if (!position || !connected) break;
-    const first = walk.path[0]!;
-    const leg = position[0] === first[0] && position[1] === first[1] ? walk.path : [position, ...walk.path];
-    const length = leg.slice(1).reduce((sum, point, i) => sum + gap(leg[i]!, point), 0);
-    const step = along(leg, length * (ms - walk.fromMs) / (walk.toMs - walk.fromMs));
+    const start = station(walk.fromMs);
+    const elapsed = ms - walk.fromMs, duration = walk.toMs - walk.fromMs;
+    const step = start ? chassisOnRoute(leg,start.yawDeg,elapsed,duration) : {
+      ...along(leg,leg.slice(1).reduce((sum,point,i) => sum + gap(leg[i]!,point),0) * elapsed / duration),chassis:null,
+    };
     return {
       position: step.at, status: ms === walk.fromMs ? "registered" : "interpolated",
       positionSource: pathSource, positionTimesMs: [walk.fromMs, walk.toMs],
-      route: [step.at, ...step.rest], leg,
+      route: [step.at, ...step.rest], leg, chassis:step.chassis,
     };
   }
   return {
     position, status: !position ? "unknown" : ms === at ? "registered" : "last-known",
     positionSource: source, positionTimesMs: position ? [at] : [], route: null, leg: null,
+    chassis:position ? station(ms) : null,
   };
 }
 
@@ -115,8 +182,9 @@ type DirectionKind = "source-video" | "phone" | "placement";
 /** Registered polyline on the film clock with source-film direction where calibrated. */
 export function nativePoseAt(calibration: NativeCalibration | null, ms: number) {
   const data = calibration?.replay.use === "video" && Number.isFinite(ms) && ms >= 0 ? calibration : null;
-  const sample = positionAt(data?.replay, ms);
-  const source = data && sourceDirectionAt(data.filmSha ?? data.track?.sha ?? null, ms);
+  const film = data?.filmSha ?? data?.track?.sha ?? null;
+  const sample = positionAt(data?.replay, ms, film);
+  const source = data && sourceDirectionAt(film, ms);
   const phoneMs = data && !source ? ms + leadAt(data.replay.yawLead, ms) : null;
   const phone = data?.track ? phoneAt(data.track.points, phoneMs ?? ms) : null;
   const direction = source ?? phone;
@@ -132,6 +200,6 @@ export function nativePoseAt(calibration: NativeCalibration | null, ms: number) 
     directionSource: source?.source ?? (phone && data?.track ? data.track.sha + ".track.json" :
       yawDeg === null ? null : "placements.json#yawDeg"),
     directionStatus: direction?.status ?? (yawDeg === null ? "unknown" : ms === 0 ? "registered" : "last-known"),
-    moving: sample.leg !== null || (source?.moving ?? phone?.status === "interpolated"),
+    moving: sample.leg !== null || sample.chassis?.motion === "turn" || (source?.moving ?? phone?.status === "interpolated"),
   };
 }

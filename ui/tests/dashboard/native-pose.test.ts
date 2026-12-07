@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track";
 import { cloidNow } from "../../src/dashboard/cloid-track";
 import { nativePoseAt, type ArchivedNativeCalibration } from "../../src/dashboard/native-pose";
+import { TAKE09_FILM } from "../../src/twin/3d/resident-replay";
 
 const replay: CameraTrackReplay = {
   use: "video", start: [1.13, 2.27], startYaw: 85, yawLead: [[0, 20], [2000, 60]],
@@ -76,6 +77,47 @@ describe("보정에 저장한 영상 경로", () => {
 });
 
 const archive = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../manual-session-media-1129");
+
+it("pivots at registered departure points and corners before each drive, while keeping the filmed gaze", () => {
+  const placement: CameraTrackReplay = {use:"video",start:[10.8,2.7],startYaw:117,walks:[
+    {fromMs:48500,toMs:55500,to:"table",path:[[9.3,2.7],[9.3,4.5]]},
+    {fromMs:62500,toMs:72600,to:"sink",path:[[9.3,4.5],[9.3,2.7],[6.6,2.7],[6.6,0.9]]},
+    {fromMs:79200,toMs:94200,to:"standby",path:[[6.6,0.9],[6.6,2.7],[9.3,2.7],[9.3,7.2],[7.8,7.2]]},
+  ]};
+  const at = (ms: number) => nativePoseAt({replay:placement,track:null,filmSha:TAKE09_FILM},ms);
+  expect(at(48500)).toMatchObject({position:[10.8,2.7],chassis:{yawDeg:117,motion:"turn"}});
+  expect(at(48750).position).toEqual([10.8,2.7]);
+  expect(at(48750).chassis?.yawDeg).toBeGreaterThan(117);
+  expect(at(49800).chassis).toEqual({yawDeg:180,motion:"drive"});
+  expect(at(49800).position![0]).toBeLessThan(10.8);
+  expect(at(49800).pose?.yaw_deg).toBe(at(49800).yawDeg);
+  expect(at(49800).pose?.yaw_deg).not.toBe(at(49800).chassis?.yawDeg);
+  for (const {fromMs,toMs,path} of placement.walks) {
+    let sample = at(fromMs);
+    const corners = new Set<string>();
+    for (let ms = fromMs + 25; ms < toMs; ms += 25) {
+      const next = at(ms);
+      const before = sample.chassis, after = next.chassis;
+      if (before?.motion === "turn" && after?.motion === "turn") {
+        expect(next.position).toEqual(sample.position);
+        if (before.yawDeg !== after.yawDeg) corners.add(String(next.position));
+      }
+      if (before?.motion === "drive" && after?.motion === "drive") {
+        expect(after.yawDeg).toBe(before.yawDeg);
+        expect(next.position).not.toEqual(sample.position);
+      }
+      sample = next;
+    }
+    for (const corner of path!.slice(0,-1)) expect(corners.has(String(corner))).toBe(true);
+    expect(at(toMs)).toMatchObject({status:"registered",position:path!.at(-1),route:null});
+    expect(Math.hypot(sample.position![0]-path!.at(-1)![0], sample.position![1]-path!.at(-1)![1])).toBeLessThan(.05);
+  }
+  expect(at(55500).pose?.yaw_deg).toBeCloseTo(345, 0);
+  expect(at(72600).pose?.pitch_deg).toBeCloseTo(-52, 0);
+  const firstTurn = at(48750);
+  at(94200);
+  expect(at(48750)).toEqual(firstTurn);
+});
 const job = resolve(archive, "resident-run-U1203u/takes/09-7/job.json");
 
 const archivePacket = process.env.NOONCHI_09_CAMERA_TRACK;
@@ -94,9 +136,9 @@ it.skipIf(!archivePacket && !existsSync(job))("09-7 keeps its registered path an
   expect(packet.track.home).toBe("mokryeon_180b");
   expect(packet.track.points).toHaveLength(424);
   const points = [
-    [0, 10.8, 2.7], [48500, 10.8, 2.7], [52000, 9.3, 2.85], [55500, 9.3, 4.5],
-    [62500, 9.3, 4.5], [67550, 7.95, 2.7], [72600, 6.6, 0.9],
-    [79200, 6.6, 0.9], [86700, 9.3, 3.45], [94200, 7.8, 7.2], [116383, 7.8, 7.2],
+    [0, 10.8, 2.7], [48500, 10.8, 2.7], [55500, 9.3, 4.5],
+    [62500, 9.3, 4.5], [72600, 6.6, 0.9],
+    [79200, 6.6, 0.9], [94200, 7.8, 7.2], [116383, 7.8, 7.2],
   ];
   for (const [ms, x, z] of points) {
     const sample = nativePoseAt(packet, ms);

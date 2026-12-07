@@ -6,7 +6,7 @@ import { disposeModel, type ResidentAsset } from "./resident";
 type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
 export type CloidMotion = { clip: Clip; seconds: number };
 type RobotChange = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
-type Position = { at: readonly [number, number]; yaw: number };
+type Position = { at: readonly [number, number]; yaw: number; gazeYaw?: number };
 type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null };
 
 function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
@@ -48,6 +48,11 @@ export class CloidView {
   private action: THREE.AnimationAction | null = null;
   private liveStart = 0;
   private readonly eyesWorld = new THREE.Vector3();
+  private readonly headAxis = new THREE.Vector3();
+  private readonly parentRotation = new THREE.Quaternion();
+  private readonly headTurn = new THREE.Quaternion();
+  private readonly animatedHead = new THREE.Quaternion();
+  private aimedHead: THREE.Object3D | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -66,6 +71,8 @@ export class CloidView {
     if (!pose || this.state === "disposed") return;
     if (this.state === "idle") this.loadModel();
     if (!this.model) return;
+    this.aimedHead?.quaternion.copy(this.animatedHead);
+    this.aimedHead = null;
     this.group.position.set(pose.at[0], 0, pose.at[1]);
     this.group.rotation.y = THREE.MathUtils.degToRad(90 - pose.yaw);
     const clip = this.model.clips[recorded?.clip ?? (walking ? "CloidDrive" : "CloidIdle")];
@@ -80,6 +87,14 @@ export class CloidView {
       ? THREE.MathUtils.clamp(seconds, 0, clip.duration)
       : Math.max(0, seconds) % clip.duration;
     this.model.mixer.update(0);
+    const head = this.model.eyes?.parent;
+    if (head?.parent && pose.gazeYaw !== undefined) {
+      this.animatedHead.copy(head.quaternion);
+      const worldToParent = head.parent.getWorldQuaternion(this.parentRotation).invert();
+      this.headAxis.set(0, 1, 0).applyQuaternion(worldToParent);
+      head.quaternion.premultiply(this.headTurn.setFromAxisAngle(this.headAxis,THREE.MathUtils.degToRad(pose.yaw-pose.gazeYaw)));
+      this.aimedHead = head;
+    }
   }
 
   cameraOrigin(): THREE.Vector3 | undefined {

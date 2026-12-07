@@ -121,6 +121,7 @@ export class TwinEngine {
   private readonly resident: ResidentView;
   private readonly cloid: CloidView;
   private cloidYaw = 0;
+  private cloidBodyYaw: number | null = null;
   private cloidMotion: CloidMotion | null = null;
   private readonly views = new Set<(c: MapCamera) => void>();
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
@@ -348,13 +349,15 @@ export class TwinEngine {
   }
 
   /** 맞춘 눈을 부채꼴로 보인다(null·추정 눈이면 숨김). 보이는 모양이 바뀔 때만 다시 그린다. */
-  setEye(eye: EyeEvent | null, motion: CloidMotion | null = null, registered = false): void {
+  setEye(eye: EyeEvent | null, motion: CloidMotion | null = null, registered = false, bodyYaw: number | null = null): void {
     if (this.disposed) return;
     const changed = this.eye.setEye(eye, registered ? "registered" : motion !== null);
     const motionChanged = motion?.clip !== this.cloidMotion?.clip || motion?.seconds !== this.cloidMotion?.seconds;
+    const bodyChanged = bodyYaw !== this.cloidBodyYaw;
+    this.cloidBodyYaw = bodyYaw;
     this.cloidMotion = motion;
     if (changed && eye) this.cloidYaw = eye.yaw_deg;
-    if (changed || motionChanged) this.requestRender();
+    if (changed || bodyChanged || motionChanged) this.requestRender();
   }
 
   prepareResident(): void {
@@ -417,7 +420,10 @@ export class TwinEngine {
     this.states.beforeDraw(Math.min(dt, 0.1));
     const walking = this.eye.tick(now);
     const cloidAt = this.eye.at();
-    this.cloid.draw(cloidAt && !this.interior ? { at: cloidAt, yaw: this.cloidYaw } : null, walking, this.cloidMotion, now);
+    const bodyYaw = this.cloidBodyYaw;
+    this.cloid.draw(cloidAt && !this.interior ? {
+      at:cloidAt, yaw:bodyYaw ?? this.cloidYaw, gazeYaw:bodyYaw === null ? undefined : this.cloidYaw,
+    } : null, walking, this.cloidMotion, now);
     const lens = this.cloid.cameraOrigin();
     if (lens) this.eye.setLensOrigin(lens);
     const residentMoving = this.resident.tick(now);

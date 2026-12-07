@@ -48,12 +48,20 @@ describe("CLOiD in the twin", () => {
     });
     for (const clip of ["CloidIdle","CloidDrive","CloidAct"] as const) {
       for (const seconds of [0,.4,.8,1.6]) {
-        view.draw({at:[2 + seconds,4],yaw:45},clip === "CloidDrive",{clip,seconds},seconds*1000);
+        const gazeYaw = 45 + 30 * seconds;
+        view.draw({at:[2 + seconds,4],yaw:45,gazeYaw},clip === "CloidDrive",{clip,seconds},seconds*1000);
         scene.updateMatrixWorld(true);
+        const forward = new THREE.Vector3(0,0,1).applyQuaternion(asset.scene.parent!.quaternion);
+        expect(forward.x).toBeCloseTo(Math.SQRT1_2);
+        expect(forward.z).toBeCloseTo(Math.SQRT1_2);
         const midpoint = new THREE.Vector3();
         for (const mesh of eyeMeshes) midpoint.add(new THREE.Box3().setFromObject(mesh,true).getCenter(new THREE.Vector3()));
         midpoint.divideScalar(eyeMeshes.length);
         expect(view.cameraOrigin()?.distanceTo(midpoint),`${clip} at ${seconds} s`).toBeLessThan(.005);
+        if (seconds > 0) {
+          view.draw({at:[2 + seconds,4],yaw:45},clip === "CloidDrive",{clip,seconds},seconds*1000);
+          expect(view.cameraOrigin()?.distanceTo(midpoint)).toBeGreaterThan(.015);
+        }
       }
     }
     view.draw(null,false,null,2000);

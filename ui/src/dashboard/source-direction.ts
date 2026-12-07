@@ -1,5 +1,7 @@
 import calibration from "./source-direction-09.json";
 
+export const REGISTERED_SOURCE_FILM = calibration.filmSha;
+
 type DirectionPoint = [ms: number, yaw_deg: number, pitch_deg: number];
 
 function isDirectionPoint(point: number[]): point is DirectionPoint {
