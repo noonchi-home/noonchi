@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { XZ } from "../../../src/contract/plan";
 import { liveResidentMessage, liveResidentEvidence, recordedTwinEvidence, recordedTvState } from "../../src/dashboard/recorded-twin-evidence";
+import { liveTvScreen, recordedTvScreen } from "../../src/dashboard/twin-tv-screen";
 import type { WorldView } from "../../../src/contract/world";
 import { HOME, SCENE, SINK, TABLE } from "./cup-run";
 
@@ -205,4 +206,52 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
     const at = (ms:number) => recordedTvState(rows,id,start,ms)?.value;
     expect([at(0),at(40089),at(40090),at(100901),at(30000)]).toEqual(["off","off","on","on","off"]);
   });
+});
+
+it("renders the newest explicit TV evidence in the clip and restores the previous image on seek", () => {
+  const television = "tv_62442cb3";
+  const relay = (ms: number, seen: number, power: "on" | "off") => row(ms,{
+    recording:null,device_id:television,topic:"/device/changes",from:"devices",status:"confirmed",state_source:"relay",
+    observed_ms:1000000+seen,power,
+  });
+  const on = relay(38637,38632,"on");
+  const delayed = relay(115184,113439,"on");
+  const fresh = relay(116000,115900,"on");
+  const command = row(110903,{recording:null,device_id:television,topic:"/device/command",status:"requested",power:"off"});
+  const sceneOff = scene(112183,"tv","turned_off","none");
+  const repeatedOff = scene(115183,"tv","turned_off","none");
+  const wrongFilm = row(115905,{recording:{ref:"sha256:elsewhere",offsetMs:115905},
+    relations:[{subject:"tv",relation:"turned_on",object:"none",place:"living_room"}]});
+  const rows = [on,command,sceneOff,repeatedOff,delayed,wrongFilm,fresh];
+  const points = rows.map(delivery => ({key:String(delivery.id),seq:0,atMs:delivery.received_ms,
+    playback:{seconds:delivery.id/1000,url:"test.mp4"},delivery}));
+  const at = (ms: number) => recordedTvScreen({rows,points,television,sha,ms});
+  expect([at(38636),at(38637),at(111800),at(112183),at(113300),at(115200),at(116000),at(41000),at(0)])
+    .toEqual([null,"on","on","off","off","off","on","on",null]);
+});
+
+it("renders live TV sightings by capture time without overwriting the readback or another object", () => {
+  const television = "tv_62442cb3";
+  const relay = (at: number) => liveResidentMessage(frame,{
+    type:"state",state:{id:television,online:true,twin:{power:"on"},matter:{},updatedAt:new Date(at).toISOString(),
+      readback:{source:"relay",deviceId:television,at:new Date(at).toISOString()}},
+  });
+  const observe = (at: number, subject: string, relation: string) => liveResidentMessage(frame,{
+    type:"brain",event:{type:"observe",at_ms:at,captured_at_ms:at,frame_id:String(at),yolo:null,vlm:"ok",
+      scene:{observations:[],relations:[{subject,relation,object:"none",place:"living_room"}]}},
+  });
+  let frame = liveResidentMessage({},{type:"hello",home:"mokryeon_180b",devices:1,provider:null,hub:""});
+  const shown = () => liveTvScreen(television,HOME,frame.televisionPower,frame.televisionSight);
+  frame = relay(1000);
+  expect(shown()).toBe("on");
+  frame = observe(500,"tv","turned_off");
+  expect(shown()).toBe("on");
+  frame = observe(1200,"tv","turned_off");
+  frame = observe(1300,"sink","turned_on");
+  expect(shown()).toBe("off");
+  expect(frame.televisionPower?.get(television)?.transition.power).toBe("on");
+  frame = relay(1400);
+  expect(shown()).toBe("on");
+  frame = liveResidentMessage(frame,{type:"hello",home:"mokryeon_180b",devices:1,provider:null,hub:""});
+  expect(shown()).toBeNull();
 });

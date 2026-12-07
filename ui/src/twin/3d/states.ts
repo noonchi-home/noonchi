@@ -40,6 +40,7 @@ function lightAnchors(node: THREE.Object3D): [THREE.Object3D, Kind][] {
 export class TwinStates {
   readonly ctx: StateContext;
   private readonly items = new Map<string, Item>();
+  private readonly displayPower = new Map<string, "on" | "off">();
   private readonly free = new Map<Kind, THREE.Light[]>([["spot", []], ["area", []], ["point", []]]);
   private readonly all: THREE.Light[] = [];
   /** 구운 장면의 빛 기준점과 종류마다 그 수, 더한 물건(기기 id)마다 그 빛 기준점 수, 종류마다 만든 풀 빛 수. */
@@ -70,7 +71,8 @@ export class TwinStates {
     const attrs = entry.attrs ?? {};
     const initial = Object.fromEntries(Object.keys(states).map((a) => [a, defaultValue(states, attrs, a)]));
     const item: Item = { node, states, attrs, targets: collectTargets(node), state: { ...initial, ...(entry.state ?? {}) } };
-    applyState(this.ctx, item.targets, item.states, item.attrs, item.state);
+    const power = states.power && this.displayPower.get(id);
+    applyState(this.ctx, item.targets, item.states, item.attrs, power ? {...item.state,power} : item.state);
     this.items.set(id, item);
     return true;
   }
@@ -92,7 +94,18 @@ export class TwinStates {
     const it = this.items.get(id);
     if (!it) throw new Error(`no states: ${id}`);
     it.state[attr] = value;
-    return applyAttr(this.ctx, it.targets, attr, it.states[attr], value);
+    const displayed = attr === "power" ? this.displayPower.get(id) ?? value : value;
+    return applyAttr(this.ctx, it.targets, attr, it.states[attr], displayed);
+  }
+
+  setDisplayPower(id: string, value: "on" | "off" | null): boolean {
+    if ((this.displayPower.get(id) ?? null) === value) return false;
+    if (value === null) this.displayPower.delete(id);
+    else this.displayPower.set(id,value);
+    const item = this.items.get(id);
+    if (!item?.states.power) return false;
+    applyAttr(this.ctx,item.targets,"power",item.states.power,value ?? item.state.power);
+    return true;
   }
 
   /** 물건을 뺄 때: 기본값으로 되돌려 켠 빛을 풀에 돌려주고 상태 연결을 끊는다. 상태 없는 물건이면 false. */

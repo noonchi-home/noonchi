@@ -114,3 +114,32 @@ describe("빛 풀", () => {
     expect(pooled(scene)).toHaveLength(1);
   });
 });
+
+it("renders the TV screen override through raw updates and restores native power on reset", () => {
+  const scene = new THREE.Scene();
+  const root = new THREE.Group();
+  scene.add(root);
+  const states = new TwinStates(scene,root);
+  const television = new THREE.Group();
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshStandardMaterial({emissive:0xffffff,emissiveIntensity:1}));
+  screen.userData.part = "screen";
+  television.add(screen);
+  const light = lamp("light", "point");
+  root.add(television,light.node);
+  states.add("light",light.node,light.entry);
+  states.add("tv",television,{
+    attrs:{power:["off","on"]},
+    state:{power:"on"},
+    states:{power:{effects:{off:[{ part:"screen", emissive:0 }],on:[{ part:"screen", emissive:1 }]}}},
+  });
+  const black = () => screen.material.emissiveIntensity === 0;
+  expect(black()).toBe(false);
+  states.setDisplayPower("tv","off");
+  states.setState("tv","power","on");
+  states.setState("light","power","on");
+  expect(black()).toBe(true);
+  expect(lit(scene)).toHaveLength(1);
+  expect(states.getState("tv").power).toBe("on");
+  states.setDisplayPower("tv",null);
+  expect(black()).toBe(false);
+});

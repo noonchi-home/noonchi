@@ -1,4 +1,5 @@
 import type { DeviceState } from "../../../src/contract/devices";
+import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { TraceRow } from "../../../src/contract/trace";
 import type { SessionPoint } from "./manual-timeline";
 
@@ -17,6 +18,9 @@ export type LiveTwinPower = ReadonlyMap<string, {last: number; transition: Power
 
 const isPower = (value: unknown): value is Power => value === "on" || value === "off";
 const isSignalSource = (value: string | undefined): value is SignalSource => !!value && Object.hasOwn(signalNames,value);
+export const isPowerReadback = (row: StoredNodeDelivery): row is StoredNodeDelivery & { power: Power; state_source: SignalSource } =>
+  row.topic === "/device/changes" && row.status === "confirmed" && isPower(row.power) && isSignalSource(row.state_source);
+
 export function activeTwinSignals(signals: readonly TwinSignal[], now: number): TwinSignal[] {
   const current = new Map<string,TwinSignal>();
   for (const signal of signals) {
@@ -73,7 +77,7 @@ export function recordedTwinSignals(points: readonly SessionPoint[], device: str
     if (!row || row.device_id !== device) continue;
     if (row.topic === "/device/changes" && row.power) {
       if (row.status === "simulated" && row.state_source === "twin" && at === 0 && power === undefined) power = row.power;
-      if (row.status !== "confirmed" || !isSignalSource(row.state_source) || row.power === power) continue;
+      if (!isPowerReadback(row) || row.power === power) continue;
       power = row.power;
       signals.push({kind:"power",key:`delivery:${row.id}`,device,at,power,source:row.state_source});
     }

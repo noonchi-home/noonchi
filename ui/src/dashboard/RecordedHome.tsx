@@ -27,6 +27,7 @@ import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence"
 import { TwinRoute } from "./TwinRoute";
 import { TwinChanges } from "./TwinChanges";
 import { activeTwinSignals, recordedTwinSignals } from "./twin-signals";
+import { recordedTvScreen } from "./twin-tv-screen";
 import { recordedSceneChanges } from "./scene-graph";
 import { ReplayControls, ReplayFeedback, TwinControls } from "./ReplayControls";
 
@@ -261,9 +262,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const changes = useMemo(() => filmSha && filmMs !== null ? recordedSceneChanges(session.through, filmSha, filmMs) : [],
     [session.through,filmSha,filmMs]);
   const segment = session.point.segment;
-  const signalHistory = useMemo(() => segment
-    ? recordedTwinSignals(session.points.filter(point => point.segment === segment), matching?.tvId ?? null) : [],
-    [session.points,segment,matching?.tvId]);
+  const segmentPoints = useMemo(() => segment ? session.points.filter(point => point.segment === segment) : [], [session.points,segment]);
+  const signalHistory = useMemo(() => recordedTwinSignals(segmentPoints,matching?.tvId ?? null), [segmentPoints,matching?.tvId]);
   const signals = useMemo(() => filmMs === null ? [] : activeTwinSignals(signalHistory,filmMs), [filmMs,signalHistory]);
   const arrival = filmMs === null || !replay ? undefined : lastWhere(replay.walks, walk => !!walk.path?.length && walk.toMs <= filmMs);
   // Robot state changes may arrive after the film shows the robot already working at a surface.
@@ -324,14 +324,17 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const television = take09 ? recordedTvState(session.through, matching?.tvId ?? null, session.clipStartMs, filmMs ?? 0) : null;
   const tv = take09 ? television : frame?.power;
   const id = tv && matching?.index.objects.has(tv.id) ? tv.id : matching?.tvId;
-  useEffect(() => {
-    if (!engine || !id || (take09 && !tv) || !engine.states.getAttrs(id)?.power) return;
-    engine.states.setState(id,"power",tv?.value ?? "off");
-    engine.requestRender();
-    return () => {
-      if (engine.states.getAttrs(id)?.power) {engine.states.setState(id,"power","off");engine.requestRender();}
-    };
-  }, [engine,id,tv?.value,take09]);
+  const recordedScreen = useMemo(() => id && filmSha && filmMs !== null
+    ? recordedTvScreen({rows:session.through,points:segmentPoints,television:id,sha:filmSha,ms:filmMs}) : null,
+    [id,filmSha,filmMs,session.through,segmentPoints]);
+  const screenPower = recordedScreen ?? (take09 ? (television?.initial ? television.value : "off") : tv?.value) ?? "off";
+  useLayoutEffect(() => {
+    if (!engine || !id || !engine.states.getAttrs(id)?.power) return;
+    if (engine.states.setDisplayPower(id,screenPower)) engine.requestRender();
+  }, [engine,id,screenPower]);
+  useLayoutEffect(() => () => {
+    if (engine && id && engine.states.setDisplayPower(id,null)) engine.requestRender();
+  }, [engine,id]);
   const replaySelected = !!selectedReplay();
   return <section aria-label="집 평면도" className="h-full min-h-0">
     <div ref={area} className="relative size-full overflow-hidden">

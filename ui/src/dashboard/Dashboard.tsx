@@ -44,6 +44,7 @@ import { useLivePovGaze } from "./use-live-pov-gaze";
 import { TwinRoute } from "./TwinRoute";
 import { TwinChanges } from "./TwinChanges";
 import { liveTwinSignals, TWIN_SIGNAL_DWELL_MS } from "./twin-signals";
+import { liveTvScreen } from "./twin-tv-screen";
 import { liveRoute } from "./route-arrow";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
@@ -235,6 +236,17 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
     ? homeData.index.rooms.map(room => roomShape(room,projection))
     : homeData?.index.shapes ?? [],[homeData,projection,v]);
   const televisions = useMemo(() => new Set([...homeData?.index.objects ?? []].filter(([,object]) => object.type === "tv").map(([id]) => id)), [homeData]);
+  useLayoutEffect(() => {
+    if (!engine || !homeData) return;
+    for (const id of televisions) {
+      const power = connected ? liveTvScreen(id,homeData.index,residentFrame?.televisionPower,residentFrame?.televisionSight) : null;
+      if (engine.states.setDisplayPower(id,power)) engine.requestRender();
+    }
+  }, [engine,homeData,televisions,connected,residentFrame?.televisionPower,residentFrame?.televisionSight]);
+  useLayoutEffect(() => () => {
+    if (!engine) return;
+    for (const id of televisions) if (engine.states.setDisplayPower(id,null)) engine.requestRender();
+  }, [engine,televisions]);
   const signals = useMemo(() => !moment && connected
     ? liveTwinSignals(residentFrame?.televisionPower,trace,televisions,Date.now()) : [],
     [moment,connected,residentFrame?.televisionPower,trace,televisions,expiryTick]);
@@ -363,7 +375,7 @@ export function Dashboard() {
       setAwaitingHello(false);
     }
     apply(m);
-    if (m.type === "hello" || m.type === "world" || (m.type === "brain" && m.event.type === "observe")) {
+    if (m.type === "hello" || m.type === "state" || m.type === "world" || (m.type === "brain" && m.event.type === "observe")) {
       setResidentFrame(current => liveResidentMessage(current, m));
     }
     toChecks(m);

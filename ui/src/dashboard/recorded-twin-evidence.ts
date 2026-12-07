@@ -9,6 +9,7 @@ import type { HomeIndex } from "./home";
 import { lastWhere } from "./manual-timeline";
 import { updateSceneChanges, type SceneChangeHistory } from "./scene-graph";
 import { updateLiveTwinPower, type LiveTwinPower } from "./twin-signals";
+import { updateScreenSight, type ScreenSight } from "./twin-tv-screen";
 import { cupEvidence, mergeCups, sceneCups, worldCup, type CupSample, type CupSamples } from "./twin-cup-evidence";
 
 type ResidentScene = {at: number; relations: readonly SceneRelation[]};
@@ -17,6 +18,7 @@ export type ResidentFrame = {
   previousScene?: ResidentScene;
   graph?: SceneChangeHistory;
   televisionPower?: LiveTwinPower;
+  televisionSight?: ScreenSight;
   spatial?: { at: number; visible: boolean; position: XZ | null; positionAt: number | null; room: string | null;
     count?: number; visibleSince?: number | null };
   saidRoom?: { at_ms: number; room: string };
@@ -151,15 +153,17 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
     const relations = e.scene?.relations;
     if (relations) {
       const at = e.captured_at_ms;
+      const televisionSight = updateScreenSight(previous.televisionSight,relations,at);
       const cups = mergeCups(previous.cups,sceneCups(relations,at,at,!!e.closer));
       const kind = e.closer ? "closer" : "scene";
       const source = updateSceneChanges(previous.graph?.[kind], at, relations);
       const graph = {...previous.graph, [kind]:source};
       if (!e.closer && at >= (previous.scene?.at ?? -Infinity)) {
-        return {...previous,cups,graph,previousScene:at === previous.scene?.at ? previous.previousScene : previous.scene,
+        return {...previous,cups,graph,televisionSight,previousScene:at === previous.scene?.at ? previous.previousScene : previous.scene,
           scene:{at,relations}};
       }
-      if (source !== previous.graph?.[kind] || cups !== previous.cups) return {...previous,cups,graph};
+      if (source !== previous.graph?.[kind] || cups !== previous.cups || televisionSight !== previous.televisionSight)
+        return {...previous,cups,graph,televisionSight};
     }
   }
   if (message.type === "world") {
