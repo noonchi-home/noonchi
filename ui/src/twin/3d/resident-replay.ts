@@ -101,16 +101,16 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   const at = (ms: number): Frame => {
     if (!Number.isFinite(ms) || ms < 1800 || ms >= 105000) return empty;
     if (ms < 7900) return walkToChair((ms-1800)/6100);
-    if (ms < 10000) return {placement:diningEntry,label:"식탁 옆 · 서 있음"};
-    if (ms < 11300) return changeSeat(dining,diningEntry,(ms-10000)/1300,false,.19);
+    if (ms < 10000) return {placement:diningEntry,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
+    if (ms < 11300) return {...changeSeat(dining,diningEntry,(ms-10000)/1300,false,.19),focusSeat:CHAIR};
     if (ms < 25700) return {placement:dining,focusSeat:CHAIR,label:"식탁 의자 · 앉음"};
-    if (ms < 27400) return changeSeat(dining,diningExit,(ms-25700)/1700,true,.19);
-    if (ms < 28900) return {placement:diningExit,label:"식탁 옆 · 서 있음"};
+    if (ms < 27400) return {...changeSeat(dining,diningExit,(ms-25700)/1700,true,.19),focusSeat:CHAIR};
+    if (ms < 28900) return {placement:diningExit,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
     if (ms < 35450) return walkToSofa((ms-28900)/6550);
-    if (ms < 37000) return changeSeat(sofa,sofaFront,(ms-35450)/1550,false);
+    if (ms < 37000) return {...changeSeat(sofa,sofaFront,(ms-35450)/1550,false),focusSeat:SOFA};
     if (ms < 98400) return {placement:sofa,focusSeat:SOFA,
       label:ms >= 49000 && ms < 89000 ? "소파 · 마지막 관찰 위치" : "소파 · 앉음"};
-    if (ms < 100000) return changeSeat(sofa,sofaFront,(ms-98400)/1600,true);
+    if (ms < 100000) return {...changeSeat(sofa,sofaFront,(ms-98400)/1600,true),focusSeat:SOFA};
     return walkAway((ms-100000)/5000);
   };
   return ms => {
