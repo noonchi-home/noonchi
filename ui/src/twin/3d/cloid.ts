@@ -7,7 +7,24 @@ type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
 export type CloidMotion = { clip: Clip; seconds: number };
 type RobotChange = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
 type Position = { at: readonly [number, number]; yaw: number };
-type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; lens?: THREE.Object3D };
+type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null };
+
+function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
+  const head = scene.getObjectByName("Head");
+  if (!head) return null;
+  const eyes = new THREE.Object3D();
+  for (const name of ["Open_oval_eye", "Open_oval_eye001"]) {
+    const mesh = head.getObjectByName(name);
+    if (!(mesh instanceof THREE.Mesh)) return null;
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (!bounds || bounds.isEmpty()) return null;
+    const center = mesh.localToWorld(bounds.getCenter(new THREE.Vector3()));
+    eyes.position.addScaledVector(head.worldToLocal(center), .5);
+  }
+  head.add(eyes);
+  return eyes;
+}
 
 export function recordedCloidMotion(events: readonly RobotChange[], startMs: number | undefined, ms: number, moving: boolean): CloidMotion {
   const at = (startMs ?? 0) + ms;
@@ -30,7 +47,7 @@ export class CloidView {
   private state: "idle" | "loading" | "ready" | "unavailable" | "disposed" = "idle";
   private action: THREE.AnimationAction | null = null;
   private liveStart = 0;
-  private readonly lensWorld = new THREE.Vector3();
+  private readonly eyesWorld = new THREE.Vector3();
 
   constructor(
     scene: THREE.Scene,
@@ -66,7 +83,7 @@ export class CloidView {
   }
 
   cameraOrigin(): THREE.Vector3 | undefined {
-    if (this.group.visible) return this.model?.lens?.getWorldPosition(this.lensWorld);
+    if (this.group.visible) return this.model?.eyes?.getWorldPosition(this.eyesWorld);
   }
 
   private loadModel(): void {
@@ -81,7 +98,7 @@ export class CloidView {
         return;
       }
       this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct },
-        lens: asset.scene.getObjectByName("Primary_chest_camera_glass") };
+        eyes: eyeAnchor(asset.scene) };
       this.state = "ready";
       this.group.add(asset.scene);
       this.requestRender();

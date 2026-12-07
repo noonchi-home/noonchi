@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { readFile } from "node:fs/promises";
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { CloidView, recordedCloidMotion } from "../../src/twin/3d/cloid";
 
 describe("CLOiD in the twin", () => {
@@ -10,10 +12,6 @@ describe("CLOiD in the twin", () => {
     const arm = new THREE.Object3D();
     arm.name = "Arm";
     model.add(arm);
-    const lens = new THREE.Object3D();
-    lens.name = "Primary_chest_camera_glass";
-    lens.position.set(0, .95, .14);
-    model.add(lens);
     const clip = (name: string, angle: number) => new THREE.AnimationClip(name, 2, [
       new THREE.NumberKeyframeTrack("Arm.rotation[x]", [0, 1, 2], [0, angle, 0]),
     ]);
@@ -26,10 +24,6 @@ describe("CLOiD in the twin", () => {
     expect(root.getWorldPosition(new THREE.Vector3()).toArray()).toEqual([2, 0, 4]);
     expect(new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion).x).toBeCloseTo(1);
     expect(root.scale.toArray()).toEqual([.8, 1, .8]);
-    const origin = view.cameraOrigin();
-    expect(origin?.x).toBeCloseTo(2 + .8 * .14);
-    expect(origin?.y).toBeCloseTo(.95);
-    expect(origin?.z).toBeCloseTo(4);
     expect(arm.rotation.x).toBeCloseTo(1);
     view.draw({ at: [2, 4], yaw: 0 }, false, { clip: "CloidAct", seconds: .5 }, 32);
     expect(arm.rotation.x).toBeCloseTo(.5);
@@ -37,6 +31,33 @@ describe("CLOiD in the twin", () => {
     expect(root.visible).toBe(false);
     view.dispose();
     expect(root.parent).toBeNull();
+  });
+
+  it("uses the animated eye geometry as the origin in each clip", async () => {
+    const bytes = await readFile(new URL("../../public/models/cloid.glb", import.meta.url));
+    const asset = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, "");
+    const scene = new THREE.Scene();
+    const view = new CloidView(scene, async () => asset, () => {}, .8);
+    onTestFinished(() => view.dispose());
+    view.draw({at:[2,4],yaw:0},false,null,0);
+    await Promise.resolve();
+    const eyeMeshes = ["Open_oval_eye","Open_oval_eye001"].map(name => {
+      const mesh = asset.scene.getObjectByName(name);
+      if (!(mesh instanceof THREE.Mesh)) throw new Error(`Missing model eye ${name}`);
+      return mesh;
+    });
+    for (const clip of ["CloidIdle","CloidDrive","CloidAct"] as const) {
+      for (const seconds of [0,.4,.8,1.6]) {
+        view.draw({at:[2 + seconds,4],yaw:45},clip === "CloidDrive",{clip,seconds},seconds*1000);
+        scene.updateMatrixWorld(true);
+        const midpoint = new THREE.Vector3();
+        for (const mesh of eyeMeshes) midpoint.add(new THREE.Box3().setFromObject(mesh,true).getCenter(new THREE.Vector3()));
+        midpoint.divideScalar(eyeMeshes.length);
+        expect(view.cameraOrigin()?.distanceTo(midpoint),`${clip} at ${seconds} s`).toBeLessThan(.005);
+      }
+    }
+    view.draw(null,false,null,2000);
+    expect(view.cameraOrigin()).toBeUndefined();
   });
 
   it("uses the pose and current robot step at the selected replay time", () => {
