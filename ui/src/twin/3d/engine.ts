@@ -9,6 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { EyeEvent, Plan2 } from "../../../../src/contract/events.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import type { CaptureSurface } from "./capture-surface";
+import type { CupGrip } from "./cup-placement";
 import { CloidView, type CloidMotion } from "./cloid";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
 import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
@@ -120,6 +121,7 @@ export class TwinEngine {
   private readonly loop: RenderLoop;
   private readonly resident: ResidentView;
   private readonly cloid: CloidView;
+  private grippedCup: {mug:THREE.Object3D; grip:CupGrip} | null = null;
   private cloidYaw = 0;
   private cloidBodyYaw: number | null = null;
   private cloidMotion: CloidMotion | null = null;
@@ -370,6 +372,16 @@ export class TwinEngine {
     if (changed || bodyChanged || motionChanged) this.requestRender();
   }
 
+  setCupGrip(mug: THREE.Object3D, grip: CupGrip | null): void {
+    if (!grip && this.grippedCup?.mug !== mug) return;
+    this.grippedCup = grip ? {mug,grip} : null;
+    this.requestRender();
+  }
+
+  cupGrip(holder: CupGrip["holder"]): Anchor | null {
+    return holder === "resident" ? this.resident.cupGrip() : this.cloid.cupGrip();
+  }
+
   prepareResident(): void {
     this.resident.prepare();
   }
@@ -438,6 +450,13 @@ export class TwinEngine {
     const lens = this.cloid.cameraOrigin();
     if (lens) this.eye.setLensOrigin(lens);
     const residentMoving = this.resident.tick(now);
+    const held = this.grippedCup;
+    this.resident.poseCupLift(held?.grip.holder === "resident" ? held.grip.lift : undefined);
+    if (held) {
+      const at = this.cupGrip(held.grip.holder);
+      held.mug.visible = !!at;
+      if (at) held.mug.position.set(...at);
+    }
     this.renderer.info.reset();
     if (this.captureSurface && this.interior) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
     else this.renderer.render(this.scene, this.camera);

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { SceneRelation } from "../../../../src/contract/observe";
 import { color } from "../../../../src/design/tokens";
 import type { TwinEngine } from "./engine";
+import type { CupGrip } from "./cup-placement";
 
 type Position = readonly [number, number, number];
 export type TwinCup = {
@@ -29,7 +30,9 @@ function makeMug() {
   return {mug,dispose:() => {body.dispose();handle.dispose();glaze.dispose();}};
 }
 
-export function CupModel({engine, subject, at}: {engine: TwinEngine; subject: string; at: Position}) {
+type CupPosition = {at:Position; grip?:never} | {at?:never; grip:CupGrip};
+
+export function CupModel({engine, subject, at, grip}: {engine: TwinEngine; subject: string} & CupPosition) {
   const group = useRef<THREE.Group | null>(null);
   useLayoutEffect(() => {
     const {mug,dispose} = makeMug();
@@ -43,10 +46,20 @@ export function CupModel({engine, subject, at}: {engine: TwinEngine; subject: st
       engine.requestRender();
     };
   },[engine,subject]);
-  const [x,y,z] = at;
+  const [x,y,z] = at ?? [];
+  const holder = grip?.holder;
+  const lift = grip?.holder === "resident" ? grip.lift : undefined;
   useLayoutEffect(() => {
-    group.current?.position.set(x,y,z);
+    const mug = group.current;
+    if (!mug) return;
+    if (holder) {
+      mug.visible = false;
+      engine.setCupGrip(mug,holder === "resident" ? {holder,lift} : {holder});
+      return () => engine.setCupGrip(mug,null);
+    }
+    if (x !== undefined && y !== undefined && z !== undefined) mug.position.set(x,y,z);
+    mug.visible = true;
     engine.requestRender();
-  },[engine,subject,x,y,z]);
+  },[engine,subject,x,y,z,holder,lift]);
   return null;
 }

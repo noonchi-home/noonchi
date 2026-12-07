@@ -164,30 +164,29 @@ function turnBone(bone: THREE.Bone, turn: THREE.Quaternion) {
   bone.updateWorldMatrix(false, true);
 }
 
-function fitLeg({thigh, shin, foot}: Leg, target: THREE.Vector3, kneeDirection?: THREE.Vector3) {
-  const hip = thigh.getWorldPosition(new THREE.Vector3());
-  const knee = shin.getWorldPosition(new THREE.Vector3());
-  const ankle = foot.getWorldPosition(new THREE.Vector3());
-  const footRotation = foot.getWorldQuaternion(new THREE.Quaternion());
-  const upper = knee.distanceTo(hip);
-  const lower = ankle.distanceTo(knee);
-  const direction = target.sub(hip);
+function fitLimb(first: THREE.Bone, second: THREE.Bone, end: THREE.Bone, target: THREE.Vector3, bendHint?: THREE.Vector3) {
+  const origin = first.getWorldPosition(new THREE.Vector3());
+  const joint = second.getWorldPosition(new THREE.Vector3());
+  const endpoint = end.getWorldPosition(new THREE.Vector3());
+  const endRotation = end.getWorldQuaternion(new THREE.Quaternion());
+  const upper = joint.distanceTo(origin);
+  const lower = endpoint.distanceTo(joint);
+  const direction = target.sub(origin);
   const distance = direction.length();
   if (distance < 1e-5) return;
   direction.divideScalar(distance);
-  const towardKnee = knee.sub(hip);
-  const bend = (kneeDirection ?? towardKnee).clone();
+  const towardJoint = joint.sub(origin);
+  const bend = (bendHint ?? towardJoint).clone();
   bend.addScaledVector(direction,-bend.dot(direction));
   if (bend.lengthSq() < 1e-10) return;
   bend.normalize();
-  // Keep the authored knee bend direction and both bone lengths while pinning the shoe to the floor.
   const reach = THREE.MathUtils.clamp(distance, Math.abs(upper - lower) + 1e-5, upper + lower - 1e-5);
   const along = (upper * upper + reach * reach - lower * lower) / (2 * reach);
-  const newKnee = direction.clone().multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
-  const newShin = direction.multiplyScalar(reach).sub(newKnee);
-  aimBone(thigh, towardKnee, newKnee);
-  aimBone(shin, foot.getWorldPosition(new THREE.Vector3()).sub(shin.getWorldPosition(new THREE.Vector3())), newShin);
-  foot.quaternion.copy(shin.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(footRotation));
+  const newJoint = direction.clone().multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
+  const newSecond = direction.multiplyScalar(reach).sub(newJoint);
+  aimBone(first, towardJoint, newJoint);
+  aimBone(second, end.getWorldPosition(new THREE.Vector3()).sub(second.getWorldPosition(new THREE.Vector3())), newSecond);
+  end.quaternion.copy(second.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(endRotation));
 }
 
 const WALK_CYCLE_M = .92;
@@ -206,6 +205,7 @@ export class ResidentView {
   private action: THREE.AnimationAction | null = null;
   private readonly authoredRotations = new Map<THREE.Bone, THREE.Quaternion>();
   private authoredPelvis: THREE.Vector3 | null = null;
+  private cupArm: {bone:THREE.Bone; rotation:THREE.Quaternion}[] = [];
 
   constructor({scene, load, requestRender, footprint = 1}: {
     scene: THREE.Scene; load: () => Promise<ResidentAsset>; requestRender: () => void; footprint?: number;
@@ -255,6 +255,35 @@ export class ResidentView {
     const at = this.model.pelvis.getWorldPosition(new THREE.Vector3());
     at.y += .28;
     return at.toArray();
+  }
+
+  cupGrip(): [number,number,number] | null {
+    if (!this.group.visible) return null;
+    const hand = this.group.getObjectByName("HandR");
+    if (!hand) return null;
+    const forward = new THREE.Vector3(0,0,.055).applyQuaternion(this.group.quaternion);
+    return hand.getWorldPosition(new THREE.Vector3()).add(forward).add(new THREE.Vector3(0,-.05,0)).toArray();
+  }
+
+  poseCupLift(lift: number | undefined): void {
+    this.restoreCupArm();
+    if (lift === undefined || this.model.kind !== "ready" || this.placement?.kind !== "seated") return;
+    const {scene} = this.model;
+    const shoulder = scene.getObjectByName("UpperArmR");
+    const elbow = scene.getObjectByName("ForearmR");
+    const hand = scene.getObjectByName("HandR");
+    if (!(shoulder instanceof THREE.Bone) || !(elbow instanceof THREE.Bone) || !(hand instanceof THREE.Bone)) return;
+    const table = new THREE.Vector3(-.16,.79,.49);
+    const mouth = new THREE.Vector3(-.067,1.12,.15);
+    const target = this.group.localToWorld(table.lerp(mouth,lift));
+    const bend = new THREE.Vector3(-.7,-1,.15).applyQuaternion(this.group.quaternion);
+    this.cupArm = [shoulder,elbow,hand].map(bone => ({bone,rotation:bone.quaternion.clone()}));
+    fitLimb(shoulder,elbow,hand,target,bend);
+  }
+
+  private restoreCupArm(): void {
+    for (const {bone,rotation} of this.cupArm) bone.quaternion.copy(rotation);
+    this.cupArm.length = 0;
   }
 
   recordedMoving(): boolean {
@@ -347,6 +376,7 @@ export class ResidentView {
   }
 
   private sample(model: Model, clip: THREE.AnimationClip, time: number, offset: number) {
+    this.restoreCupArm();
     // The mixer skips writing values that match the last sample.
     for (const [bone, rotation] of this.authoredRotations) bone.quaternion.copy(rotation);
     this.authoredRotations.clear();
@@ -365,7 +395,7 @@ export class ResidentView {
         for (const bone of [leg.thigh, leg.shin, leg.foot]) this.authoredRotations.set(bone, bone.quaternion.clone());
         const target = leg.foot.getWorldPosition(new THREE.Vector3());
         target.y -= offset;
-        fitLeg(leg,target);
+        fitLimb(leg.thigh,leg.shin,leg.foot,target);
       }
       this.group.scale.set(this.footprint, 1, this.footprint);
     }
@@ -395,7 +425,7 @@ export class ResidentView {
       const target = ankle.addScaledVector(forward,position*weight*mapScale);
       target.y += .095*Math.sin(Math.PI*swing)*weight;
       for (const bone of [leg.thigh,leg.shin,leg.foot]) this.authoredRotations.set(bone,bone.quaternion.clone());
-      fitLeg(leg,target,forward);
+      fitLimb(leg.thigh,leg.shin,leg.foot,target,forward);
       if (leg.arm) {
         this.authoredRotations.set(leg.arm,leg.arm.quaternion.clone());
         const angle = .36*Math.cos(phase*2*Math.PI)*weight;

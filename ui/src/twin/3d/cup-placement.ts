@@ -1,36 +1,58 @@
+import { MathUtils } from "three";
 import type { TwinEngine } from "./engine";
 import type { TwinCup } from "./ObservedCup";
 import type { TwinEvidence } from "./observations";
 import { TAKE09_FILM } from "./resident-replay";
 import type { SurfaceLocation } from "./surface-contact";
 
-type Geometry = Pick<TwinEngine, "contactPoints">;
+export type CupGrip = {holder:"resident"; lift?:number} | {holder:"cloid"};
+type Geometry = Pick<TwinEngine, "contactPoints"> & Partial<Pick<TwinEngine, "cupGrip">>;
 type Cup = Pick<TwinCup, "id" | "subject" | "support" | "surface">;
-type CupPlacement = {cup: Cup; at: [number, number, number]};
+type SurfacePlacement = {cup: Cup; at: [number, number, number]};
+type CupPlacement = {cup: Cup | {subject:string; holder:CupGrip["holder"]}; at: [number, number, number]};
 type Evidence = Pick<TwinEvidence, "cups" | "residentReplay">;
 const CUP_CONTACT_LIMIT = 16;
+export const REVIEWED_CUP = "cup_1";
+const FIRST_REST = 7300;
+const DRINKING_LIFT = 19100;
+const DRINKING_REST = 23933;
+const TRANSPORT_LIFT = 59550;
+const SINK_RELEASE = 75233;
 
 const reviewedTable = {
-  cup:{id:"dining_table_978b20c7",subject:"cup_1",support:"dining_table",surface:"top"},
+  cup:{id:"dining_table_978b20c7",subject:REVIEWED_CUP,support:"dining_table",surface:"top"},
   // The base sits near the dark inset corner beside the occupied long edge and living-room end.
   location:[.32,.82],
 } satisfies {cup:Cup; location:SurfaceLocation};
 const reviewedBasin = {
-  cup:{id:"sink_counter_kitchen",subject:"cup_1",support:"sink_counter",surface:"basin"},
+  cup:{id:"sink_counter_kitchen",subject:REVIEWED_CUP,support:"sink_counter",surface:"basin"},
   // The original shows the base forward and to the operator's left of the main drain.
   location:[.66,.68],
 } satisfies {cup:Cup; location:SurfaceLocation};
 const reviewedIntervals = [
-  {from:7300,until:19100,placement:reviewedTable},
-  {from:23933,until:59550,placement:reviewedTable},
-  {from:75233,until:Infinity,placement:reviewedBasin},
+  {from:FIRST_REST,until:DRINKING_LIFT,placement:reviewedTable},
+  {from:DRINKING_REST,until:TRANSPORT_LIFT,placement:reviewedTable},
+  {from:SINK_RELEASE,until:Infinity,placement:reviewedBasin},
 ];
 
-export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupPlacement[] {
-  const replay = evidence.residentReplay;
-  const reviewed = replay?.film === TAKE09_FILM && replay.home === "mokryeon_180b" && Number.isFinite(replay.ms);
+function reviewedTime({residentReplay}: Evidence) {
+  if (residentReplay?.film === TAKE09_FILM && residentReplay.home === "mokryeon_180b" &&
+      Number.isFinite(residentReplay.ms)) return residentReplay.ms;
+}
+
+export function reviewedCupGrip(evidence: Evidence): CupGrip | null {
+  const ms = reviewedTime(evidence);
+  if (ms === undefined) return null;
+  if (ms >= 2300 && ms < FIRST_REST) return {holder:"resident"};
+  if (ms >= DRINKING_LIFT && ms < DRINKING_REST) return {holder:"resident",lift:
+    MathUtils.smoothstep(ms,DRINKING_LIFT,20100)*(1-MathUtils.smoothstep(ms,22600,DRINKING_REST))};
+  return ms >= TRANSPORT_LIFT && ms < SINK_RELEASE ? {holder:"cloid"} : null;
+}
+
+export function resolveCupSurfaces(engine: Geometry, evidence: Evidence): SurfacePlacement[] {
+  const ms = reviewedTime(evidence);
   const observed = evidence.cups ?? [];
-  const placements = observed.filter(cup => !reviewed || (cup.subject !== "cup_1" && cup.subject !== "cup")).flatMap(cup => {
+  const placements = observed.filter(cup => ms === undefined || (cup.subject !== REVIEWED_CUP && cup.subject !== "cup")).flatMap(cup => {
     const points = engine.contactPoints(cup.id,cup.surface,CUP_CONTACT_LIMIT);
     if (!points.length) return [];
     const id = /^cup_(\d+)$/.exec(cup.subject)?.[1];
@@ -39,8 +61,8 @@ export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupP
     const at = points[index];
     return at ? [{cup,at}] : [];
   });
-  if (reviewed) {
-    const placement = reviewedIntervals.find(({from,until}) => from <= replay.ms && replay.ms < until)?.placement;
+  if (ms !== undefined) {
+    const placement = reviewedIntervals.find(({from,until}) => from <= ms && ms < until)?.placement;
     if (placement) {
       const {cup,location} = placement;
       const [at] = engine.contactPoints(cup.id,cup.surface,1,location);
@@ -48,4 +70,11 @@ export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupP
     }
   }
   return placements;
+}
+
+export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupPlacement[] {
+  const placements = resolveCupSurfaces(engine,evidence);
+  const grip = reviewedCupGrip(evidence);
+  const at = grip && engine.cupGrip?.(grip.holder);
+  return grip && at ? [{cup:{subject:REVIEWED_CUP,holder:grip.holder},at},...placements] : placements;
 }

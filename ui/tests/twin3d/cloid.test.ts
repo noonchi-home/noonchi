@@ -64,8 +64,16 @@ describe("CLOiD in the twin", () => {
         }
       }
     }
+    view.draw({at:[2,4],yaw:45},false,{clip:"CloidAct",seconds:0},0);
+    const lowered = view.cupGrip();
+    view.draw({at:[2,4],yaw:45},false,{clip:"CloidAct",seconds:1},1000);
+    const raised = view.cupGrip();
+    expect(raised?.[1]).toBeGreaterThan((lowered?.[1] ?? Infinity)+.30);
+    const fingers = asset.scene.getObjectByName("Tip2R")?.getWorldPosition(new THREE.Vector3());
+    expect(fingers?.distanceTo(new THREE.Vector3(...raised ?? [Infinity,Infinity,Infinity]))).toBeLessThan(.12);
     view.draw(null,false,null,2000);
     expect(view.cameraOrigin()).toBeUndefined();
+    expect(view.cupGrip()).toBeNull();
   });
 
   it("uses the pose and current robot step at the selected replay time", () => {

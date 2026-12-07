@@ -97,6 +97,16 @@ export class CloidView {
     }
   }
 
+  cupGrip(): [number,number,number] | null {
+    if (!this.group.visible) return null;
+    const finger = this.group.getObjectByName("Tip2R");
+    const thumb = this.group.getObjectByName("ThumbR");
+    if (!finger || !thumb) return null;
+    const forward = new THREE.Vector3(0,0,.044).applyQuaternion(this.group.quaternion);
+    const grip = finger.getWorldPosition(new THREE.Vector3()).lerp(thumb.getWorldPosition(new THREE.Vector3()),.5);
+    return grip.add(forward).add(new THREE.Vector3(0,-.05,0)).toArray();
+  }
+
   cameraOrigin(): THREE.Vector3 | undefined {
     if (this.group.visible) return this.model?.eyes?.getWorldPosition(this.eyesWorld);
   }

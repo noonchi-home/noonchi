@@ -39,7 +39,7 @@ async function house() {
   };
   const at = (ms: number, cups: readonly TwinCup[] = [], sha = film) =>
     resolveCupPlacements({contactPoints}, {cups,residentReplay:{home,film:sha,ms}});
-  return {at,bounds,find};
+  return {at,bounds,find,contactPoints};
 }
 
 it("seeks the reviewed mug position near the occupied long edge and living-room end", async () => {
@@ -79,5 +79,18 @@ it("waits for release and rests the mug inside the baked main basin", async () =
     expect(hit?.point.y).toBeCloseTo(y,5);
   }
   expect(at(116000)[0]?.at).toEqual(placement!.at);
-  expect(at(75578,[observedSink],"unreviewed")[0]?.cup.surface).toBe("top");
+  expect(at(75578,[observedSink],"unreviewed")[0]?.cup).toMatchObject({surface:"top"});
+});
+
+it("keeps one mug with each reviewed holder until the next surface contact", async () => {
+  const {at,contactPoints} = await house();
+  const personHand: [number,number,number] = [9.53,.99,4.36];
+  const robotHand: [number,number,number] = [6.42,.72,.87];
+  const cupGrip = (holder: "resident" | "cloid") => holder === "resident" ? personHand : robotHand;
+  const resolve = (ms: number, cups: readonly TwinCup[]) =>
+    resolveCupPlacements({contactPoints,cupGrip}, {cups,residentReplay:{home,film,ms}});
+  expect(resolve(21800,[observedTable])).toEqual([{cup:{subject:"cup_1",holder:"resident"},at:personHand}]);
+  expect(resolve(65000,[observedSink])).toEqual([{cup:{subject:"cup_1",holder:"cloid"},at:robotHand}]);
+  expect(resolve(74900,[observedSink])).toEqual([{cup:{subject:"cup_1",holder:"cloid"},at:robotHand}]);
+  expect(resolve(75578,[observedSink])).toEqual(at(75578));
 });

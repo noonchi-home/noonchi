@@ -59,7 +59,7 @@ async function rig() {
     });
     return hits;
   };
-  return {actor,bone,bounds,find,skinHits,seek,track};
+  return {actor,bone,bounds,find,skinHits,seek,track,view};
 }
 
 it("keeps an avatar through the dining transition and camera occlusion, then clears it after departure", async () => {
@@ -153,4 +153,22 @@ it("follows the source dining descent through the last settling frame", async ()
   expect(bone("Pelvis").y).toBeLessThan(standing - .13);
   expect((await seek(11325))?.placement?.kind).toBe("sitting");
   expect((await seek(11500))?.placement?.kind).toBe("seated");
+});
+
+it("moves the drinking cup with the resident's actual hand and restores the sitting pose", async () => {
+  const {seek,view,bone} = await rig();
+  await seek(21800);
+  const naturalHand = bone("HandR");
+  view.poseCupLift(0);
+  const tableGrip = view.cupGrip();
+  view.poseCupLift(1);
+  const mouthGrip = view.cupGrip();
+  expect(mouthGrip?.[1]).toBeGreaterThan((tableGrip?.[1] ?? Infinity)+.24);
+  const mouth = bone("Head");
+  const rim = new THREE.Vector3(...mouthGrip ?? [Infinity,Infinity,Infinity]);
+  rim.y += .096;
+  expect(rim.distanceTo(mouth)).toBeLessThan(.25);
+  expect(rim.distanceTo(bone("HandR"))).toBeLessThan(.09);
+  view.poseCupLift(undefined);
+  expect(bone("HandR").distanceTo(naturalHand)).toBeLessThan(.001);
 });
