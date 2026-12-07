@@ -33,8 +33,13 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
   const cups = resolveCupSurfaces(engine,evidence);
   const grip = reviewedCupGrip(evidence);
   const cupMs = reviewedCupTime(evidence);
-  useLayoutEffect(() => engine.setCupReplayTime(cupMs), [engine,cupMs]);
-  useLayoutEffect(() => () => engine.setCupReplayTime(undefined), [engine]);
+  const reviewedCup = cupMs !== undefined;
+  useLayoutEffect(() => {
+    if (reviewedCup) return () => engine.setCupReplayTime(undefined);
+  }, [engine,reviewedCup]);
+  useLayoutEffect(() => {
+    if (cupMs !== undefined) engine.setCupReplayTime(cupMs);
+  }, [engine,cupMs]);
   const person = evidence?.person?.every(Number.isFinite) ? evidence.person : null;
   const landmark = evidence?.resident;
   const replay = evidence.residentReplay;
