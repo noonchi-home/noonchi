@@ -91,8 +91,7 @@ it.each([
   const wide = cameraForActivity(input);
   const work = cameraForActivity({...input,robotWorking:true});
   expect(work.scale).toBeGreaterThan(wide.scale * 1.29);
-  expect(work.azimuth).toBe(wide.azimuth);
-  expect(work.elevation).toBe(wide.elevation);
+  expect(work.elevation).toBeGreaterThan(64);
   const camera = new OrthographicCamera();
   placeCamera(camera,view,work,viewport);
   const [x,y,z] = surface;

@@ -8,16 +8,17 @@ import type { HomeIndex } from "./home";
 export const ACTIVITY_CAMERA_MS = 640;
 
 type Bearing = Required<Pick<MapCamera,"azimuth"|"elevation">>;
-const STATIONS: Readonly<Record<string,Bearing>> = {
-  dining_table: {azimuth:-125,elevation:48},
-  sofa: {azimuth:-42,elevation:44},
-  sink_counter: {azimuth:-12,elevation:72},
+type Station = {view:Bearing; work?:Bearing};
+const STATIONS: Readonly<Record<string,Station>> = {
+  dining_table: {view:{azimuth:-125,elevation:48},work:{azimuth:-110,elevation:66}},
+  sofa: {view:{azimuth:-42,elevation:44}},
+  sink_counter: {view:{azimuth:-12,elevation:72}},
 };
 const TRANSIT: Bearing = {azimuth:-81,elevation:55};
 
 interface ActivityFurniture {
   shared: Bounds | null;
-  objects: ReadonlyMap<string,{bounds:Box3;bearing:Bearing}>;
+  objects: ReadonlyMap<string,{bounds:Box3;station:Station}>;
 }
 
 function projectBox(view: OrthoCamera, min: readonly [number, number, number], max: readonly [number, number, number]): Px[] {
@@ -29,10 +30,10 @@ function projectBox(view: OrthoCamera, min: readonly [number, number, number], m
 }
 
 export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pick<TwinEngine, "find"> | null): ActivityFurniture {
-  const objects = new Map<string,{bounds:Box3;bearing:Bearing}>();
+  const objects = new Map<string,{bounds:Box3;station:Station}>();
   for (const [id, object] of home.objects) {
-    const bearing = object.type && STATIONS[object.type];
-    if (!bearing) continue;
+    const station = object.type && STATIONS[object.type];
+    if (!station) continue;
     const mesh = engine?.find(id);
     const [x, z] = object.position;
     const bounds = mesh ? new Box3().setFromObject(mesh) : new Box3();
@@ -40,7 +41,7 @@ export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pi
       bounds.min.set(x-1,0,z-1);
       bounds.max.set(x+1,1.2,z+1);
     } else bounds.expandByScalar(.35);
-    objects.set(id,{bearing,bounds});
+    objects.set(id,{station,bounds});
   }
   const shared = boundsOf([...objects.values()].flatMap(({bounds}) => projectBox(view,bounds.min.toArray(),bounds.max.toArray())));
   return {objects, shared: shared ?? livedOf(home.shapes)};
@@ -58,7 +59,9 @@ export function cameraForActivity({view, box, furniture, focus, route, resident,
   robotWorking?: boolean;
 }): Camera {
   const close = focus ? furniture?.objects.get(focus) : undefined;
-  const bearing = contextual ? route.length > 1 ? TRANSIT : close?.bearing : undefined;
+  const station = close?.station;
+  const viewAtStation = (robotWorking ? station?.work : undefined) ?? station?.view;
+  const bearing = contextual ? route.length > 1 ? TRANSIT : viewAtStation : undefined;
   const oriented = bearing ? mapProjection(view,bearing) : view;
   const shared = !close && (!contextual || route.length <= 1) ? furniture?.shared : null;
   const points = close ? projectBox(oriented,close.bounds.min.toArray(),close.bounds.max.toArray())
