@@ -1,6 +1,6 @@
 // 녹화 재생 트윈(RecordedHome)이 지금 영상의 카메라 길(GET /api/phone/camera-track/<sha>)을 받아,
 // 그 영상 시각의 길 자세를 엔진 눈(setEye)에 넣는다. 길이 없으면(404) 지금처럼 시작 자리 자동 걷기.
-import { Group } from "three";
+import { Group, Scene } from "three";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { STEP_LABEL } from "../../../src/act/labels";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
@@ -31,10 +31,11 @@ const SIZE = { width: 800, height: 600 };
 function fakeEngine() {
   let cur: MapCamera = { cx: 0, cy: 0, scale: 1 };
   return {
+    scene: new Scene(),
     states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
     requestRender: vi.fn(), resize: vi.fn(), dispose: vi.fn(), setArchiveTime: vi.fn(),
     setResident: vi.fn(), setActivitySeat: vi.fn(), prepareResident: vi.fn(),
-    contactPoints: vi.fn(() => []),
+    contactPoints: vi.fn(() => []), setCupGrip: vi.fn(),
     setEye: vi.fn((_eye: EyeEvent | null) => {}),
     setFirstPersonPose: vi.fn(),
     setView: vi.fn((c: MapCamera) => { cur = { ...c }; }),
