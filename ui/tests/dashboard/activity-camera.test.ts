@@ -29,15 +29,16 @@ it.each([{width:1159,height:900}, {width:390,height:270}])("holds the same livin
     {focus:"table",resident:[10.29,7.85]},
     {focus:"sofa",resident:[8.35,8.85]},
     {focus:"tv",resident:[7.5,9.81]},
-    {focus:"coffee",resident:[10.31,8.85],robot:[7.8,7.2]},
-    {focus:"tv",robot:[7.8,7.2]},
+    {focus:"coffee",resident:[10.31,8.85],robot:[10.8,2.7]},
   ] satisfies {focus:string;resident?:[number,number];robot?:[number,number]}[];
   const shots = inputs.map(input => cameraForActivity({view,box:viewport,furniture,route:[],...input}));
   const [shot] = shots;
   for (const next of shots) expect(next).toEqual(shot);
   if (!shot) throw new Error("Missing living shot");
+  const standby = cameraForActivity({view,box:viewport,furniture,route:[],focus:"tv",robot:[7.8,7.2]});
+  expect(cameraForActivity({view,box:viewport,furniture,route:[],focus:"tv",robot:[7.8,7.2],robotWorking:true})).toEqual(standby);
   const camera = new OrthographicCamera();
-  placeCamera(camera,view,shot,viewport);
+  placeCamera(camera,view,standby,viewport);
   // The baked TV screen faces negative world X.
   expect(camera.getWorldDirection(camera.position.clone()).x).toBeGreaterThan(.25);
   const visionWidth = Math.min(318, Math.max(165, viewport.width * .36));
@@ -53,6 +54,12 @@ it.each([{width:1159,height:900}, {width:390,height:270}])("holds the same livin
     expect(screen.y).toBeGreaterThan(12);
     expect(screen.y).toBeLessThan(viewport.height - 12);
     expect(screen.x > visionWidth + 12 || screen.y > visionWidth * 9/16 + 12).toBe(true);
+  }
+  if (viewport.width > 1000) {
+    placeCamera(camera,view,shot,viewport);
+    const sofa = projectThree(camera,viewport,[7.386,.5,9.81]);
+    const tv = projectThree(camera,viewport,[11.408,.94,9.91]);
+    expect(Math.hypot(sofa.x-tv.x,sofa.y-tv.y)).toBeGreaterThan(500);
   }
 });
 

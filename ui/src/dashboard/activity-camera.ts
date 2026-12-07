@@ -27,6 +27,7 @@ const TRANSIT: Bearing = {azimuth:-81,elevation:55};
 interface ActivityFurniture {
   shared: Bounds | null;
   areas: ReadonlyMap<Area,Box3>;
+  living: readonly Box3[];
   cues: ReadonlyMap<string,Area>;
 }
 
@@ -40,6 +41,7 @@ function projectBox(view: OrthoCamera, min: readonly [number, number, number], m
 
 export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pick<TwinEngine, "find"> | null): ActivityFurniture {
   const areas = new Map<Area,Box3>();
+  const living: Box3[] = [];
   const cues = new Map<string,Area>();
   for (const [id, object] of home.objects) {
     if (!object.type) continue;
@@ -55,6 +57,10 @@ export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pi
       bounds.min.set(x-radius,0,z-radius);
       bounds.max.set(x+radius,1.25,z+radius);
     }
+    if (area === "living") {
+      if (object.type === "sofa" || object.type === "armchair") bounds.max.y = Math.max(1.65,bounds.max.y);
+      living.push(bounds.clone());
+    }
     const combined = areas.get(area);
     if (combined) combined.union(bounds);
     else areas.set(area,bounds);
@@ -65,7 +71,7 @@ export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pi
     bounds.max.set(bounds.max.x + margin, Math.max(1.9,bounds.max.y), bounds.max.z + margin);
   }
   const shared = boundsOf([...areas.values()].flatMap(bounds => projectBox(view,bounds.min.toArray(),bounds.max.toArray())));
-  return {areas, cues, shared: shared ?? livedOf(home.shapes)};
+  return {areas, living, cues, shared: shared ?? livedOf(home.shapes)};
 }
 
 function areaAt(furniture: ActivityFurniture | null, point?: Readonly<XZ> | null): Area | undefined {
@@ -80,6 +86,43 @@ function areaAt(furniture: ActivityFurniture | null, point?: Readonly<XZ> | null
     distance = di;
   }
   return nearest;
+}
+
+function livingCamera(box: BoxSize, bearing: Bearing, subjects: readonly Bounds[], robot: Bounds | null): Camera | null {
+  const items = robot ? [...subjects,robot] : subjects;
+  const frame = boundsOf(items.flatMap(({x0,y0,x1,y1}) => [[x0,y0],[x1,y1]] satisfies Px[]));
+  if (!frame) return null;
+  const vision = visionPanelSize(box);
+  const padding = 24;
+  const right = box.width - padding;
+  const bottom = box.height - padding;
+  const insetRight = vision.width + 24;
+  const insetBottom = vision.height + 24;
+  const headroom = robot ? 46 : 0;
+  const scale = Math.min(2.35,(right-padding)/(frame.x1-frame.x0),
+    (bottom-padding-headroom)/(frame.y1-frame.y0), ...items.map(item => Math.max(
+      (right-insetRight)/(frame.x1-item.x0), (bottom-insetBottom)/(frame.y1-item.y0),
+    )));
+  if (!Number.isFinite(scale) || scale <= 0) return null;
+  const maxX = right - frame.x1*scale;
+  const maxY = bottom - frame.y1*scale;
+  const centerX = Math.max(padding-frame.x0*scale,box.width/2-(frame.x0+frame.x1)*scale/2);
+  const centerY = Math.max(padding+headroom-frame.y0*scale,box.height/2-(frame.y0+frame.y1)*scale/2);
+  const choices = [centerX, ...items.map(item => insetRight-item.x0*scale)];
+  let x = maxX, y = maxY, nearest = Infinity;
+  for (const choice of choices) {
+    const left = Math.max(centerX,choice);
+    if (left > maxX + .01) continue;
+    const top = Math.max(centerY, ...items.filter(item => left + item.x0*scale < insetRight - .01)
+      .map(item => insetBottom - item.y0*scale));
+    if (top > maxY + .01) continue;
+    const distance = Math.hypot(left-centerX,top-centerY);
+    if (distance >= nearest) continue;
+    x = left;
+    y = top;
+    nearest = distance;
+  }
+  return {...bearing, cx:(box.width/2-x)/scale, cy:(box.height/2-y)/scale, scale};
 }
 
 export function cameraForActivity({view, box, furniture, focus, route, resident, robot, contextual = true, robotWorking = false}: {
@@ -101,6 +144,13 @@ export function cameraForActivity({view, box, furniture, focus, route, resident,
   const viewAtStation = (robotWorking ? station?.work : undefined) ?? station?.view;
   const bearing = contextual ? route.length > 1 ? TRANSIT : viewAtStation : undefined;
   const oriented = bearing ? mapProjection(view,bearing) : view;
+  if (area === "living" && bearing && furniture) {
+    const subjects = furniture.living.flatMap(bounds => boundsOf(projectBox(oriented,bounds.min.toArray(),bounds.max.toArray())) ?? []);
+    const actor = robot && (robotWorking || areaAt(furniture,robot) === "living")
+      ? boundsOf(projectBox(oriented,[robot[0]-.5,0,robot[1]-.5],[robot[0]+.5,1.9,robot[1]+.5])) : null;
+    const living = livingCamera(box,bearing,subjects,actor);
+    if (living) return living;
+  }
   const shared = !frame && (!contextual || route.length <= 1) ? furniture?.shared : null;
   const points = frame ? projectBox(oriented,frame.min.toArray(),frame.max.toArray())
     : shared ? [[shared.x0,shared.y0],[shared.x1,shared.y1]] satisfies Px[] : [];

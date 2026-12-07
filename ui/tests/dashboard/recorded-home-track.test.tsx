@@ -266,10 +266,11 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(living.azimuth).toBe(atStandby.azimuth);
     for (const id of [sofaId,tvId]) {
       const point = toScreen(living, SIZE, planToPixel(mapProjection(CAM,living), HOME.objects.get(id)!.position, .75));
-      expect(point.x).toBeGreaterThan(318 + 12);
+      expect(point.x).toBeGreaterThan(16);
       expect(point.x).toBeLessThan(SIZE.width - 16);
       expect(point.y).toBeGreaterThan(20);
       expect(point.y).toBeLessThan(SIZE.height - 20);
+      expect(point.x > 318 + 12 || point.y > 318*9/16 + 12).toBe(true);
     }
   });
 
