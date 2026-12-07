@@ -1,5 +1,5 @@
 // 글 자르기 검사(scripts/lint-text-cut.ts): 글을 `.slice(0, n)`으로 앞에서 자르면 이모지 대리쌍이 갈려 PAM 요청이 실패한다.
-// 예시는 실제로 들어갔던 줄이다(state.ts 들은 말 200자, phone 말 500자, d71b61d PAM 글 줄 자르기).
+// 예시는 실제로 들어갔던 줄이다(state.ts 들은 말 200자, phone 말 500자, e652d5b PAM 글 줄 자르기).
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CUT_HELPER, fileProblems, lintTextCut } from "../scripts/lint-text-cut.js";
@@ -23,7 +23,7 @@ describe("글 자르기 검사", () => {
       expect(got.map((p) => p.file)).toEqual([file]);
       expect(got[0]!.fix).toContain("headWithin");
     }
-    // d71b61d 꼴 그대로: 줄 l은 split 결과(글 배열)의 map 콜백 인자다
+    // e652d5b 꼴 그대로: 줄 l은 split 결과(글 배열)의 map 콜백 인자다
     expect(fileProblems("src/world/text.ts", pamLine).map((p) => p.text)).toEqual(["l.slice(0, Math.max(0, cap - 1))"]);
   });
 

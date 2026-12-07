@@ -42,7 +42,7 @@ describe("VLM이 물건에 붙인 사람 사실", () => {
   });
 });
 
-// 7541d94 합침: 그릇의 순간 값 drank·poured(caf638f·2a9e8c1)는 같은 장면 사실 넣는 곳을 지난다. 사람 사실만 사람에게 옮기고 순간 값은 그 컵 사건으로 남는다
+// 29abd9e 합침: 그릇의 순간 값 drank·poured(95cb99d·2944e4e)는 같은 장면 사실 넣는 곳을 지난다. 사람 사실만 사람에게 옮기고 순간 값은 그 컵 사건으로 남는다
 describe("VLM이 물건에 붙인 사람 사실과 그릇 사건", () => {
   const answer = (w: WorldState, at: number, states: string[], from = at - 8000) => w.applyScene(`v${at}`, at, scene(states), new Map(), look, from);
   const again = (changes: { text: string }[]) => changes.filter((c) => c.text.includes("내용물 다시 확인")).map((c) => c.text);

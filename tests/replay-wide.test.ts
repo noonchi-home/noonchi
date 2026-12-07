@@ -1,7 +1,7 @@
 // 실제 판 재생: 기록 DB(vlm 이벤트)의 장면·가까이 본 VLM 답 원문·그 사진의 카메라·YOLO 감지를 도착 순서로 World State에 넣는다(사진은 넣지 않는다).
 // 고정 자료: tests/fixtures/replay/<판>.json
-// - ~06:29 가로 유리컵 r10·가로 키 큰 컵 r4·가로 머그 r7(0af95a1). 가까이 본 답 원문이 없다.
-// - ~07:04 가로 키 큰 컵 r5·가로 머그 r8(b8fe7bf 전 코드). 가까이 본 답(잘라 본 칸은 look 이벤트의 crop)도 넣는다.
+// - ~06:29 가로 유리컵 r10·가로 키 큰 컵 r4·가로 머그 r7(2e8c7fc). 가까이 본 답 원문이 없다.
+// - ~07:04 가로 키 큰 컵 r5·가로 머그 r8(d275689 전 코드). 가까이 본 답(잘라 본 칸은 look 이벤트의 crop)도 넣는다.
 // 트윈 면은 한양목련(mokryeon_180b) 배치 그대로다(실제 판과 같은 집, 저장한 배치 수정본 없음).
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,7 +83,7 @@ export function replay(name: string, twin = true, trace?: (step: string, w: Worl
 }
 
 
-// 마시는 그릇 id 수(사라진 것 포함)가 아래보다 늘지 않는다. r10·r4·r7은 0af95a1 글(「비율, 픽셀 아님」)로 받은 답이라 선반 장식(트로피 모양 잔 등)도 컵으로 답했고,
+// 마시는 그릇 id 수(사라진 것 포함)가 아래보다 늘지 않는다. r10·r4·r7은 2e8c7fc 글(「비율, 픽셀 아님」)로 받은 답이라 선반 장식(트로피 모양 잔 등)도 컵으로 답했고,
 // 키 큰 컵 v1·r5는 VLM이 「유리잔과 밝은 색 컵」처럼 식탁 위 컵을 둘 이상 답한다.
 describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감지 + 한양목련 트윈 면)", () => {
   const limit: Record<string, number> = {
@@ -97,7 +97,7 @@ describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감
     });
   }
 
-  // b8fe7bf 실제 판 v1(~08:37): 트윈 면에 바닥 크기가 없어 식탁이 반지름 0.4m 원이었고, 식탁 위 컵 상자 광선이 식탁을 지나쳐 후면 발코니 바닥에 닿았다
+  // d275689 실제 판 v1(~08:37): 트윈 면에 바닥 크기가 없어 식탁이 반지름 0.4m 원이었고, 식탁 위 컵 상자 광선이 식탁을 지나쳐 후면 발코니 바닥에 닿았다
   it("가로 유리컵 v1: 식탁 위 잔 하나는 처음부터 끝까지 한 id이고, 식탁 위(가운데에서 0.2m 안)·「식탁 위」다", () => {
     const r = replay("wide-glass-v1");
     expect(r.cups).toHaveLength(1);
@@ -106,7 +106,7 @@ describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감
     expect(fromTable(cup.position!)).toBeLessThan(0.2);
   });
 
-  // 0371f2a 실제 판 q1(~09:44): 키 큰 컵 q1은 후면 발코니 유령 cup_4를 계획 대상으로 잡아 「세탁기로 이동해 주세요」를 보냈고, 식탁 위 cup_3·머그 cup_2는 「선반 위」였다
+  // 19456d8 실제 판 q1(~09:44): 키 큰 컵 q1은 후면 발코니 유령 cup_4를 계획 대상으로 잡아 「세탁기로 이동해 주세요」를 보냈고, 식탁 위 cup_3·머그 cup_2는 「선반 위」였다
   it("처음 고정 카메라로 본 컵은 모두 식탁 위에 있다(가운데에서 0.9m 안, 후면 발코니 바닥으로 가지 않는다): 키 큰 컵 v1·r5·q1, 머그 r8·q1", () => {
     for (const name of ["wide-tall-v1", "wide-tall-r5", "wide-mug-r8", "wide-tall-q1", "wide-mug-q1"]) {
       const steps = JSON.parse(readFileSync(new URL(`./fixtures/replay/${name}.json`, import.meta.url), "utf-8")) as Step[];
@@ -136,7 +136,7 @@ describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감
     for (const id of r.cups) expect(r.world.objects.find((o) => o.id === id)!.facts.place?.value, id).toBe("on_table");
   });
 
-  // 5bdff18 실제 판 q2(~09:56). 머그 q2: 한 머그를 VLM이 큰 상자와 그 안 작은 상자로 답해 같은 식탁에 cup_1·cup_2가 따로 확정됐고(가까이 보기가
+  // 1392990 실제 판 q2(~09:56). 머그 q2: 한 머그를 VLM이 큰 상자와 그 안 작은 상자로 답해 같은 식탁에 cup_1·cup_2가 따로 확정됐고(가까이 보기가
   // 후보를 확정), cup_1이 사라짐이 돼 계획이 「찾은 뒤 다시 판단」으로 취소됐다. 키 큰 컵 q2: 싱크볼 바닥 컵 광선이 싱크대 너머 바닥에 닿아 내려놓기 대상과 잇지
   // 못했고(새 cup_3), 싱크대 위 컵이 VLM 말 그대로 「식탁 위」라 내려놓기가 끝나지 않았다
   it("머그 q2: 식탁 위 머그는 처음부터 끝까지 한 id이고 사라지지 않는다", () => {
@@ -163,7 +163,7 @@ describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감
     expect(inSink! - (69818 + 1000)).toBeLessThan(20000);
   });
 
-  // 813f5ca 실제 판 m1: VLM이 키 큰 유리잔을 처음 두 장(14.3·16.7초 사진) 병으로 답해 bottle_1이 됐다
+  // 51defb7 실제 판 m1: VLM이 키 큰 유리잔을 처음 두 장(14.3·16.7초 사진) 병으로 답해 bottle_1이 됐다
   it("키 큰 컵 m1: 처음 병으로 생긴 식탁 위 유리잔은 이어진 컵 답 두 장으로 컵이 되고(id는 bottle_1 그대로), 식탁 위에 있다", () => {
     let cupAt: number | null = null;
     const r = replay("wide-tall-m1", true, (_s, w, at) => {
@@ -173,7 +173,7 @@ describe("실제 판 재생(장면·가까이 본 VLM 답 + 카메라 + YOLO 감
     expect(r.world.objects.find((o) => o.id === "bottle_1")).toMatchObject({ cls: "cup", surface: TABLE, status: "present" });
   });
 
-  // 7541d94 실제 판 c1(~15:34): 유리잔 c1·키 큰 컵 c1에서 VLM이 식탁 위 유리잔을 한 장 「병」으로 답해 그 후보가 다음 「컵」 답으로 bottle_1로 확정됐고,
+  // 29abd9e 실제 판 c1(~15:34): 유리잔 c1·키 큰 컵 c1에서 VLM이 식탁 위 유리잔을 한 장 「병」으로 답해 그 후보가 다음 「컵」 답으로 bottle_1로 확정됐고,
   // 유리잔 c1은 컵 치우기가 「대상 물건이 보이지 않아」로 실패했다
   it("유리잔·키 큰 컵·머그 c1: 마시는 그릇은 병 id 없이 처음부터 컵(cup_n)이고, 유리잔 c1의 식탁 위 잔은 13.3초 사진에서 한 id로 나타난다", () => {
     for (const name of ["wide-glass-c1", "wide-tall-c1", "wide-mug-c1"]) {

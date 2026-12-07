@@ -42,7 +42,7 @@ it("집 상태에 컵 집기가 들어오면 실제 폰에 다음 명령이 기�
       samples.push(Math.round((end - start) * 10) / 10);
     } finally { await session.close(); }
   }
-  if (baselineRun) writeFileSync(fixture, JSON.stringify({ base: "3bc11928", samples_ms: samples }, null, 2) + "\n");
+  if (baselineRun) writeFileSync(fixture, JSON.stringify({ base: "77ad80ba", samples_ms: samples }, null, 2) + "\n");
   else {
     const baseline = JSON.parse(readFileSync(fixture, "utf8")) as { samples_ms: number[] };
     // 통로 한 번의 예산 10ms(집 상태 지연 시험과 같음). 두 번 더 지난다.
