@@ -9,6 +9,6 @@ export { type TwinEngine } from "./3d/engine";
 export { FAN, fanPixelBox, fanRim } from "./3d/eye";
 export { LiveQueue, attachLive } from "./3d/live";
 export { BAKE_VIEWS, planDirToScreen, planToPixel, screenAngle, type OrthoCamera, pathOf, polygonToPixels } from "./3d/projection";
-export { plateTransform, type MapCamera } from "./3d/view";
+export { plateTransform, scaleMapCamera, type MapCamera } from "./3d/view";
 export { TwinStage } from "./TwinStage";
 export { useAnchors, type ScreenPoint } from "./use-anchors";

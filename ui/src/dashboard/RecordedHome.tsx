@@ -3,7 +3,7 @@ import type { Zone } from "../../../src/contract/stations.ts";
 import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { FAN, fanRim, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { FAN, fanRim, pathOf, planToPixel, scaleMapCamera, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, still, toScreen, wholeOf, wideCamera } from "./camera";
 import { ACTIVITY_CAMERA_MS, cameraForActivity, useRotatedActivity } from "./activity-camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
@@ -13,6 +13,7 @@ import { replayResource, selectedReplay } from "../lib/replay-source";
 import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
 import { cloidNow, filmAt } from "./cloid-track";
+import { recordedCloidMotion } from "../twin/3d/cloid";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { lineLayers } from "./marks";
 import { api } from "../lib/api";
@@ -288,8 +289,9 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const activity = evidence && matching?.baked && !exporting && !eye && box.width && box.height
     ? cameraForActivity({engine,view:matching.projection,box,whole,yaw,
       evidence:sinkTrip && matching.sinkId ? {...evidence,activity:{id:matching.sinkId,withResident:false}} : evidence}) : null;
-  const want = projection && matching && box.width && box.height
+  const framing = projection && matching && box.width && box.height
     ? activity ?? wideCamera(projection,box,take09 && !exporting ? null : focus ?? livedOf(matching.index.shapes),zero,whole) : null;
+  const want = framing && projection && matching?.baked ? scaleMapCamera(projection, framing) : framing;
   const last = useRef<MapCamera | null>(null);
   const cam = take09 && !exporting && want && last.current && still(last.current,want) ? last.current : want;
   useLayoutEffect(() => { last.current = cam; });
@@ -300,8 +302,11 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);
   },[engine,session.exportTime]);
   // 걷는 동안·길을 따르는 동안은 영상 내보내기가 매 프레임 찍도록 움직이는 중으로 답한다
+  const robotMoving = !!cloid?.moving;
+  const robotMotion = useMemo(() => filmMs === null ? null : recordedCloidMotion(session.through, session.clipStartMs, filmMs, robotMoving),
+    [session.through, session.clipStartMs, filmMs, robotMoving]);
   const walking = useRef(false);
-  walking.current = !!cloid?.moving;
+  walking.current = robotMoving || robotMotion?.clip === "CloidAct";
   useEffect(() => {
     if (!exporting || !engine) return;
     const inspect=(e:Event) => { (e as CustomEvent<{moving:boolean}>).detail.moving=engine.archiveMoving || walking.current; };
@@ -310,8 +315,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   },[exporting,engine]);
   const camera = native ? (eye ? null : native.pose) : cloid?.eye ?? frame?.camera;
   useEffect(() => {
-    engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null);
-  }, [engine,camera]);
+    engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion);
+  }, [engine,camera,robotMotion]);
   const television = take09 ? recordedTvState(session.through, matching?.tvId ?? null, session.clipStartMs, filmMs ?? 0) : null;
   const tv = take09 ? television : frame?.power;
   const id = tv && matching?.index.objects.has(tv.id) ? tv.id : matching?.tvId;

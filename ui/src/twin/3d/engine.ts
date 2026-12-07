@@ -9,6 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { EyeEvent, Plan2 } from "../../../../src/contract/events.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import type { CaptureSurface } from "./capture-surface";
+import { CloidView, type CloidMotion } from "./cloid";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
 import { applyDefaultView, applyInteriorView, viewHeading, type SceneData } from "./cutaway";
 import { FAN, createEyeFan, type EyeFan } from "./eye";
@@ -104,6 +105,9 @@ export class TwinEngine {
   private readonly guide: LiveWalkGuide;
   private readonly loop: RenderLoop;
   private readonly resident: ResidentView;
+  private readonly cloid: CloidView;
+  private cloidYaw = 0;
+  private cloidMotion: CloidMotion | null = null;
   private readonly views = new Set<(c: MapCamera) => void>();
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
   private readonly contacts = new Map<string, Map<string, readonly Anchor[]>>();
@@ -141,7 +145,7 @@ export class TwinEngine {
       ]);
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
       const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json },
-        () => io.gltf("/models/resident.glb"), o.eye);
+        name => io.gltf(`/models/${name}.glb`), o.eye);
       await renderer.compileAsync(engine.scene, engine.camera);
       // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
       if (!o.eye) await renderer.compileAsync(engine.eyeLayer, engine.camera);
@@ -159,7 +163,7 @@ export class TwinEngine {
     light: (typeof HOME_LIGHTS)[string],
     box: Box,
     { data, layout, manifest, gltf, ground, maps, json }: Loaded,
-    loadResident: () => Promise<ResidentAsset>,
+    loadActor: (name: "resident" | "cloid") => Promise<ResidentAsset>,
     eye?: TwinEye | null,
   ) {
     this.box = { width: box.width, height: box.height };
@@ -201,7 +205,10 @@ export class TwinEngine {
     const entries = new Map(data.objects.map((e) => [e.id, e]));
     this.layout = new LayoutOps(this, { entry: (id) => entries.get(id) });
     this.loop = new RenderLoop((now) => this.draw(this.archiveTime ?? now) && this.archiveTime === undefined);
-    this.resident = new ResidentView({scene: this.scene, load: loadResident, requestRender: () => this.requestRender()});
+    const footprint = .8;
+    this.resident = new ResidentView({scene: this.scene, load: () => loadActor("resident"), requestRender: () => this.requestRender(),
+      footprint: eye ? 1 : footprint});
+    this.cloid = new CloidView(this.scene, () => loadActor("cloid"), () => this.requestRender(), footprint);
   }
 
   setArchiveTime(now:number|undefined):void {
@@ -317,8 +324,13 @@ export class TwinEngine {
   }
 
   /** 맞춘 눈을 부채꼴로 보인다(null·추정 눈이면 숨김). 보이는 모양이 바뀔 때만 다시 그린다. */
-  setEye(eye: EyeEvent | null): void {
-    if (!this.disposed && this.camera instanceof THREE.OrthographicCamera && this.eye.setEye(eye)) this.requestRender();
+  setEye(eye: EyeEvent | null, motion: CloidMotion | null = null): void {
+    if (this.disposed || !(this.camera instanceof THREE.OrthographicCamera)) return;
+    const changed = this.eye.setEye(eye, motion !== null);
+    const motionChanged = motion?.clip !== this.cloidMotion?.clip || motion?.seconds !== this.cloidMotion?.seconds;
+    this.cloidMotion = motion;
+    if (changed && eye) this.cloidYaw = eye.yaw_deg;
+    if (changed || motionChanged) this.requestRender();
   }
 
   setResident(placement: ResidentPlacement | null, animate: boolean): void {
@@ -346,6 +358,7 @@ export class TwinEngine {
     this.loop.stop();
     this.views.clear();
     this.resident.dispose();
+    this.cloid.dispose();
     this.layout.dispose();
     this.states.dispose();
     const textures = new Set<THREE.Texture>();
@@ -375,6 +388,8 @@ export class TwinEngine {
     if (this.camera instanceof THREE.OrthographicCamera) placeCamera(this.camera, this.view, this.cur, this.box);
     this.states.beforeDraw(Math.min(dt, 0.1));
     const walking = this.eye.tick(now);
+    const cloidAt = this.eye.at();
+    this.cloid.draw(cloidAt ? { at: cloidAt, yaw: this.cloidYaw } : null, walking, this.cloidMotion, now);
     const residentMoving = this.resident.tick(now);
     this.renderer.info.reset();
     if (this.captureSurface) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);

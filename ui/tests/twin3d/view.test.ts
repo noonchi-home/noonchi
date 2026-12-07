@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { MOKRYEON_MAP_CAMERA as V, planToPixel } from "../../src/twin/3d/projection";
-import { between, ease, frustumOf, placeCamera, plateTransform, projectThree, screenOf } from "../../src/twin/3d/view";
+import { between, ease, frustumOf, placeCamera, plateTransform, projectThree, scaleMapCamera, screenOf } from "../../src/twin/3d/view";
 
 const box = { width: 1282, height: 1048 };
 const whole = { cx: V.width / 2, cy: V.height / 2, scale: box.width / V.width };
@@ -43,4 +43,25 @@ describe("구운 보기 카메라", () => {
     expect(ease(0.25)).toBeGreaterThan(0.6);
     for (let t = 0; t < 0.95; t += 0.05) expect(ease(t + 0.05)).toBeGreaterThanOrEqual(ease(t));
   });
+});
+
+it.each([undefined, 37])("matches expanding the full scene by 1.25 and aligns overlays at azimuth %s", (azimuth) => {
+  const raw = { cx: 815, cy: 1030, scale: .85, azimuth };
+  const original = new THREE.OrthographicCamera();
+  const presented = original.clone();
+  const camera = scaleMapCamera(V, raw);
+  placeCamera(original, V, raw, box);
+  placeCamera(presented, V, camera, box);
+  const pivot = new THREE.Vector3(V.target[0], 0, -V.target[1]);
+  const view = azimuth === undefined ? V : { ...V, azimuth };
+  for (const point of [new THREE.Vector3(2, 0, 5), new THREE.Vector3(12, .54, 9), new THREE.Vector3(8, 1.9, 1)]) {
+    const expanded = point.clone().sub(pivot).multiplyScalar(1.25).add(pivot);
+    const expected = projectThree(original, box, expanded.toArray());
+    const actual = projectThree(presented, box, point.toArray());
+    const overlay = screenOf(camera, box, planToPixel(view, [point.x, point.z], point.y));
+    expect(actual.x).toBeCloseTo(expected.x, 8);
+    expect(actual.y).toBeCloseTo(expected.y, 8);
+    expect(overlay.x).toBeCloseTo(actual.x, 8);
+    expect(overlay.y).toBeCloseTo(actual.y, 8);
+  }
 });

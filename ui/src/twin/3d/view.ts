@@ -12,6 +12,18 @@ export interface TwinEye {
   pitch_deg?: number;
 }
 
+const MAP_SCALE = 1.25;
+
+export function scaleMapCamera(view: OrthoCamera, camera: MapCamera): MapCamera {
+  const [x, y] = planToPixel(view, [view.target[0], -view.target[1]]);
+  return {
+    ...camera,
+    cx: x + (camera.cx - x) / MAP_SCALE,
+    cy: y + (camera.cy - y) / MAP_SCALE,
+    scale: camera.scale * MAP_SCALE,
+  };
+}
+
 export function placeEyeCamera(camera: THREE.PerspectiveCamera, eye: TwinEye): void {
   camera.position.set(eye.position[0], eye.height_m, eye.position[1]);
   camera.rotation.set(THREE.MathUtils.degToRad(eye.pitch_deg ?? 0), -THREE.MathUtils.degToRad(90 + eye.yaw_deg), 0, "YXZ");

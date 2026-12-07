@@ -91,7 +91,7 @@ function readModel(asset: ResidentAsset): Model | null {
   return {kind: "ready", scene: asset.scene, mixer: new THREE.AnimationMixer(asset.scene), clips: {StandIdle, SitIdle, SitDown, StandUp}, legs};
 }
 
-function disposeModel(scene: THREE.Group) {
+export function disposeModel(scene: THREE.Group) {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
@@ -179,15 +179,20 @@ export class ResidentView {
     new THREE.MeshBasicMaterial({color: color["mask-person"], toneMapped: false}));
   private readonly load: () => Promise<ResidentAsset>;
   private readonly requestRender: () => void;
+  private readonly footprint: number;
   private model: ModelState = {kind: "idle"};
   private placement: ResidentPlacement | null = null;
   private transition: Transition | null = null;
   private action: THREE.AnimationAction | null = null;
   private readonly authoredRotations = new Map<THREE.Bone, THREE.Quaternion>();
 
-  constructor({scene, load, requestRender}: {scene: THREE.Scene; load: () => Promise<ResidentAsset>; requestRender: () => void}) {
+  constructor({scene, load, requestRender, footprint = 1}: {
+    scene: THREE.Scene; load: () => Promise<ResidentAsset>; requestRender: () => void; footprint?: number;
+  }) {
     this.load = load;
     this.requestRender = requestRender;
+    this.footprint = footprint;
+    this.group.scale.set(footprint, 1, footprint);
     this.group.name = "거주자";
     this.group.visible = false;
     this.marker.name = "거주자 위치";
@@ -304,11 +309,13 @@ export class ResidentView {
     this.action.time = time;
     model.mixer.update(0);
     if (Math.abs(offset) > .001) {
+      this.group.scale.set(1, 1, 1);
       this.group.updateMatrixWorld(true);
       for (const leg of model.legs) {
         for (const bone of [leg.thigh, leg.shin, leg.foot]) this.authoredRotations.set(bone, bone.quaternion.clone());
         fitLegToFloor(leg, offset);
       }
+      this.group.scale.set(this.footprint, 1, this.footprint);
     }
   }
 }

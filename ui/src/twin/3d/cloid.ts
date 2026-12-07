@@ -1,0 +1,100 @@
+import * as THREE from "three";
+import { STEP_LABEL } from "../../../../src/act/labels.ts";
+import type { StoredNodeDelivery } from "../../../../src/contract/node-delivery.ts";
+import { disposeModel, type ResidentAsset } from "./resident";
+
+type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
+export type CloidMotion = { clip: Clip; seconds: number };
+type RobotChange = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
+type Position = { at: readonly [number, number]; yaw: number };
+type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip> };
+
+export function recordedCloidMotion(events: readonly RobotChange[], startMs: number | undefined, ms: number, moving: boolean): CloidMotion {
+  const at = (startMs ?? 0) + ms;
+  let current: RobotChange | undefined;
+  if (startMs !== undefined) {
+    for (const event of events) {
+      if (event.topic === "/robot/changes" && event.robot_state !== undefined &&
+        event.issued_ms <= at && (!current || current.issued_ms <= event.issued_ms)) current = event;
+    }
+  }
+  if (current?.robot_state === "run" && (current.step?.label === STEP_LABEL.pickCup || current.step?.label === STEP_LABEL.placeCup)) {
+    return { clip: "CloidAct", seconds: (at - current.issued_ms) / 1000 };
+  }
+  return { clip: moving ? "CloidDrive" : "CloidIdle", seconds: ms / 1000 };
+}
+
+export class CloidView {
+  private readonly group = new THREE.Group();
+  private model: Model | null = null;
+  private state: "idle" | "loading" | "ready" | "unavailable" | "disposed" = "idle";
+  private action: THREE.AnimationAction | null = null;
+  private liveStart = 0;
+
+  constructor(
+    scene: THREE.Scene,
+    private readonly load: () => Promise<ResidentAsset>,
+    private readonly requestRender: () => void,
+    footprint: number,
+  ) {
+    this.group.name = "CLOiD";
+    this.group.visible = false;
+    this.group.scale.set(footprint, 1, footprint);
+    scene.add(this.group);
+  }
+
+  draw(pose: Position | null, walking: boolean, recorded: CloidMotion | null, now: number): void {
+    this.group.visible = !!pose && this.model !== null;
+    if (!pose || this.state === "disposed") return;
+    if (this.state === "idle") this.loadModel();
+    if (!this.model) return;
+    this.group.position.set(pose.at[0], 0, pose.at[1]);
+    this.group.rotation.y = THREE.MathUtils.degToRad(90 - pose.yaw);
+    const clip = this.model.clips[recorded?.clip ?? (walking ? "CloidDrive" : "CloidIdle")];
+    if (!this.action || this.action.getClip() !== clip) {
+      this.action?.stop();
+      this.action = this.model.mixer.clipAction(clip).reset().play();
+      this.action.paused = true;
+      this.liveStart = now;
+    }
+    const seconds = recorded?.seconds ?? (walking ? Math.max(0, (now - this.liveStart) / 1000) : 0);
+    this.action.time = clip.name === "CloidAct"
+      ? THREE.MathUtils.clamp(seconds, 0, clip.duration)
+      : Math.max(0, seconds) % clip.duration;
+    this.model.mixer.update(0);
+  }
+
+  private loadModel(): void {
+    this.state = "loading";
+    void this.load().then(asset => {
+      if (this.state !== "loading") { disposeModel(asset.scene); return; }
+      const find = (name: Clip) => asset.animations?.find(clip => clip.name === name && Number.isFinite(clip.duration) && clip.duration > 0);
+      const CloidIdle = find("CloidIdle"), CloidDrive = find("CloidDrive"), CloidAct = find("CloidAct");
+      if (!CloidIdle || !CloidDrive || !CloidAct) {
+        disposeModel(asset.scene);
+        this.state = "unavailable";
+        return;
+      }
+      this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct } };
+      this.state = "ready";
+      this.group.add(asset.scene);
+      this.requestRender();
+    }, () => {
+      if (this.state === "loading") this.state = "unavailable";
+    });
+  }
+
+  dispose(): void {
+    if (this.state === "disposed") return;
+    this.state = "disposed";
+    const asset = this.group.children[0];
+    if (asset instanceof THREE.Group && this.model) {
+      this.model.mixer.stopAllAction().uncacheRoot(asset);
+      disposeModel(asset);
+    }
+    this.model = null;
+    this.action = null;
+    this.group.removeFromParent();
+    this.group.clear();
+  }
+}

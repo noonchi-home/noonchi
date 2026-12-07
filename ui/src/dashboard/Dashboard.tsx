@@ -9,7 +9,7 @@ import { useChecks } from "./checks/use-checks";
 import { useDevices } from "../lib/use-devices";
 import { useEvents } from "../lib/use-events";
 import { useHealth } from "../lib/use-health";
-import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, Twin3D, useLayoutBox, planToPixel } from "../twin";
+import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, scaleMapCamera, Twin3D, useLayoutBox, planToPixel } from "../twin";
 import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
@@ -213,8 +213,9 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
     ? cameraForActivity({engine,view:v,box:size,whole,yaw:measured?.yaw_deg,
       evidence:goingToSink ? {...evidence,activity:{id:sink,withResident:false}} : evidence}) : null;
   // 맞출 곳(계획 단계는 그 단계에 중요한 것, 지켜보기는 클로이드가 있는 방)을 빈 곳 가운데에 두고 빈 곳을 채우게 당긴다
-  const want = !v || size.width <= 0 || size.height <= 0 ? null
+  const framing = !v || size.width <= 0 || size.height <= 0 ? null
     : activity ?? (moment ? wideCamera(v, size, focus, layout.camPad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale) : wideCamera(v, size, focus, layout.camPad, whole));
+  const want = v && framing ? scaleMapCamera(v, framing) : null;
   const last = useRef<Camera | null>(null);
   const cam = want && last.current && still(last.current, want) ? last.current : want;
   useLayoutEffect(() => { last.current = cam; });

@@ -11,7 +11,7 @@ import type { WorldView } from "../../../src/contract/world.ts";
 import { TraceJournal } from "../../../src/record/trace.ts";
 import { observedWorld } from "./fixtures";
 import type { Check } from "../../src/dashboard/checks/checks";
-import { atLeast, boundsOf, coverScale, focusOf, livedOf, MIN_WATCH, REFLECT_ZOOM, toScreen, wholeOf, wideCamera } from "../../src/dashboard/camera";
+import { atLeast, boundsOf, coverScale, focusOf, MIN_WATCH, REFLECT_ZOOM, toScreen, wholeOf, wideCamera } from "../../src/dashboard/camera";
 import { REFLECT_CAMERA_MS } from "../../src/dashboard/motion";
 import { Dashboard } from "../../src/dashboard/Dashboard";
 import { roomSetsOf, twinFrame } from "../../src/dashboard/frame";
@@ -21,7 +21,7 @@ import type { GoalMarkInput } from "../../src/dashboard/plan-marks";
 import { PreDrawing } from "../../src/dashboard/motion";
 import { TwinEngine } from "../../src/twin/3d/engine";
 import type { ResidentPlacement } from "../../src/twin/3d/resident";
-import { plateTransform, type MapCamera } from "../../src/twin/3d/view";
+import { plateTransform, scaleMapCamera, type MapCamera } from "../../src/twin/3d/view";
 import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
 import { planToPixel } from "../../src/twin";
 import { MIN_FOCUS } from "../../src/dashboard/camera";
@@ -49,11 +49,11 @@ function showsRobot(c: MapCamera, n: number) {
     return p.x >= -1e-6 && p.x <= SIZE.width + 1e-6 && p.y >= -1e-6 && p.y <= SIZE.height + 1e-6;
   });
 }
-function showsLivedRooms(c: MapCamera) {
-  const w = livedOf(HOME.shapes)!;
-  return ([[w.x0, w.y0], [w.x1, w.y1]] as [number, number][]).every((q) => {
-    const p = toScreen(c, SIZE, q);
-    return p.x >= -1e-6 && p.x <= SIZE.width + 1e-6 && p.y >= -1e-6 && p.y <= SIZE.height + 1e-6;
+function showsLivedRoomCenters(c: MapCamera) {
+  return HOME.shapes.filter(room => /^(living|kitchen|dining)/.test(room.id)).every(room => {
+    const b = boundsOf(room.floor)!;
+    const center = toScreen(c, SIZE, [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]);
+    return center.x >= 0 && center.x <= SIZE.width && center.y >= 0 && center.y <= SIZE.height;
   });
 }
 
@@ -542,7 +542,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
     expect(engine.setEye).toHaveBeenCalled();
     expect(engine.setEye.mock.calls.every(([e]) => e === null)).toBe(true);
     const whole = engine.setView.mock.calls.at(-1)![0];
-    expect(showsLivedRooms(whole)).toBe(true);
+    expect(showsLivedRoomCenters(whole)).toBe(true);
     const { plan, eye } = moment(3);
     act(() => {
       FakeSocket.last!.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b", trace_epoch: "p1" });
@@ -636,12 +636,13 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const kitchen = HOME.shapes.find((s) => s.id === "kitchen")!;
     const pad = { left: 16, right: 16, top: 16, bottom: 36 };
     const whole = wholeOf(HOME.shapes);
-    const want = wideCamera(IMAGE, SIZE, atLeast(boundsOf([...kitchen.floor, ...kitchen.top]), MIN_WATCH), pad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale);
+    const focus = atLeast(boundsOf([...kitchen.floor, ...kitchen.top]), MIN_WATCH);
+    const want = scaleMapCamera(CAM, wideCamera(IMAGE, SIZE, focus, pad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale));
     await waitFor(() => {
       const [cam] = engine.setView.mock.calls.at(-1) as unknown as [MapCamera, number];
       expect(cam.cx).toBeCloseTo(want.cx, 3); expect(cam.cy).toBeCloseTo(want.cy, 3); expect(cam.scale).toBeCloseTo(want.scale, 5);
     });
-    expect(want.scale).toBeGreaterThan(wideCamera(IMAGE, SIZE, null, pad, whole).scale);
+    expect(want.scale).toBeGreaterThan(scaleMapCamera(CAM, wideCamera(IMAGE, SIZE, null, pad, whole)).scale);
     // 다음 순간(맞출 곳 없음, 집 전체)으로 옮길 때는 반성 카메라 시간이다
     await waitFor(() => expect((engine.setView.mock.calls.at(-1) as unknown as [MapCamera, number])[1]).toBe(REFLECT_CAMERA_MS), { timeout: 4000 });
   }, 15_000);
@@ -666,8 +667,8 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const focus = atLeast(boundsOf([px(TABLE), px(SINK)]), MIN_FOCUS);
     const pad = { left: 16, right: 16, top: 16, bottom: 36 };
     const whole = wholeOf(HOME.shapes);
-    const want = wideCamera(IMAGE, SIZE, focus, pad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale);
-    expect(want.scale).toBeGreaterThan(wideCamera(IMAGE, SIZE, focus, pad, whole).scale);
+    const want = scaleMapCamera(CAM, wideCamera(IMAGE, SIZE, focus, pad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale));
+    expect(want.scale).toBeGreaterThan(scaleMapCamera(CAM, wideCamera(IMAGE, SIZE, focus, pad, whole)).scale);
     await waitFor(() => {
       const [cam] = engine.setView.mock.calls.at(-1) as unknown as [MapCamera, number];
       expect(cam.scale).toBeCloseTo(want.scale, 5); expect(cam.cx).toBeCloseTo(want.cx, 3); expect(cam.cy).toBeCloseTo(want.cy, 3);
