@@ -333,6 +333,10 @@ export class TwinEngine {
     if (changed || motionChanged) this.requestRender();
   }
 
+  prepareResident(): void {
+    this.resident.prepare();
+  }
+
   setResident(placement: ResidentPlacement | null, animate: boolean): void {
     this.resident.set(placement, animate && this.archiveTime === undefined);
   }
@@ -406,7 +410,7 @@ export class TwinEngine {
       for (const cb of this.views) cb({ ...this.cur });
     }
     const more = moving || walking || residentMoving || this.states.spinning();
-    this.archiveMoving=more;
+    this.archiveMoving=more || this.resident.recordedMoving();
     if (!more) this.last = 0;
     return more;
   }

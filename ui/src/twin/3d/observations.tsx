@@ -3,11 +3,13 @@ import { Status, StatusLabel } from "../../components/ui/status";
 import type { TwinEngine } from "./engine";
 import { CupModel, type TwinCup } from "./ObservedCup";
 import { residentPlacement, type ResidentLandmark, type ResidentPlacement } from "./resident";
+import { take09ResidentTrack } from "./resident-replay";
 
 export interface TwinEvidence {
   cups?: readonly TwinCup[];
   person?: readonly [number, number] | null;
   resident?: ResidentLandmark | null;
+  residentReplay?: {home:string; film:string; ms:number};
   residentRoomLabel?: string | null;
   grip?: boolean | null;
 }
@@ -15,7 +17,7 @@ export interface TwinEvidence {
 const CUP_CONTACT_LIMIT = 16;
 
 function Resident({engine, placement, animate, continuity}: {
-  engine: TwinEngine; placement: ResidentPlacement; animate: boolean; continuity: number;
+  engine: TwinEngine; placement: ResidentPlacement | null; animate: boolean; continuity: number;
 }) {
   const previous = useRef(continuity);
   useLayoutEffect(() => {
@@ -41,9 +43,14 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
   });
   const person = evidence?.person?.every(Number.isFinite) ? evidence.person : null;
   const landmark = evidence?.resident;
-  const placement = useMemo(() => residentPlacement(engine,landmark,person),
+  const replay = evidence.residentReplay;
+  const track = useMemo(() => replay && take09ResidentTrack(engine,replay),[engine,replay?.home,replay?.film]);
+  useLayoutEffect(() => { if (track) engine.prepareResident(); },[engine,track]);
+  const frame = replay && track ? track(replay.ms) : null;
+  const observedPlacement = useMemo(() => residentPlacement(engine,landmark,person),
     [engine,landmark?.id,landmark?.posture,landmark?.seatKind,landmark?.faceSupport,landmark?.floor?.[0],landmark?.floor?.[1],person?.[0],person?.[1]]);
-  const seatId = showActivitySeat && placement?.kind === "seated" ? landmark?.id : undefined;
+  const placement = frame ? frame.placement : observedPlacement;
+  const seatId = frame?.seatId ?? (!frame && showActivitySeat && placement?.kind === "seated" ? landmark?.id : undefined);
   useLayoutEffect(() => {
     const seat = seatId && engine.find(seatId);
     if (!seat || seat.visible) return;
@@ -53,12 +60,13 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
   },[engine,seatId]);
   const posture = landmark?.posture === "seated" ? "앉음" : "서 있음";
   const detail = landmark && placement?.kind !== "located" ? `${landmark.label} · ${posture}` : null;
-  const status = person && placement?.kind !== "seated" ? `사람 · ${detail ?? "자세 미확인"} · 측정 위치`
+  const status = frame ? frame.label && `사람 · ${frame.label} · 위치 추정`
+    : person && placement?.kind !== "seated" ? `사람 · ${detail ?? "자세 미확인"} · 측정 위치`
     : placement && detail ? `사람 · ${detail} · 위치 추정`
     : evidence?.residentRoomLabel ? `사람 · ${evidence.residentRoomLabel} 관찰 · 세부 위치 미확인` : null;
   return <>
     {cups.map(({cup,at}) => <CupModel key={cup.subject} engine={engine} subject={cup.subject} at={at}/>)}
-    {placement && <Resident engine={engine} placement={placement} animate={animateResident} continuity={residentContinuity}/>}
+    <Resident engine={engine} placement={placement} animate={!frame && animateResident} continuity={residentContinuity}/>
     {status && <Status className="pointer-events-none absolute right-2 bottom-2 z-10"><StatusLabel>{status}</StatusLabel></Status>}
   </>;
 }

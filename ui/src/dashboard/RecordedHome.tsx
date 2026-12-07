@@ -14,6 +14,7 @@ import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
 import { cloidNow, filmAt } from "./cloid-track";
 import { recordedCloidMotion } from "../twin/3d/cloid";
+import { TAKE09_FILM } from "../twin/3d/resident-replay";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { lineLayers } from "./marks";
 import { api } from "../lib/api";
@@ -25,7 +26,6 @@ import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence"
 import { RobotLocator } from "./RobotLocator";
 import { ReplayControls, ReplayFeedback, RobotViewControls, TwinControls } from "./ReplayControls";
 
-const TAKE09_FILM = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
 function isTake09Replay() {
   const take = selectedReplay();
   return take === "09-7" || take === "09-7-learned";
@@ -281,7 +281,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const spots = !native && track && !cloid?.walkEye ? trackSpots(track) : cloidSpots(cloid?.walkEye ? { ...cloid, eye: cloid.walkEye } : cloid);
   const focus = frame && matching ? observedFocus([...frame.focus, ...spots], matching, engine) : null;
   const evidence = useMemo(() => take09 && matching && filmSha && filmMs !== null
-    ? recordedTwinEvidence(session.through, filmSha, filmMs, matching.index, matching.zones) : null,
+    ? {...recordedTwinEvidence(session.through,filmSha,filmMs,matching.index,matching.zones),
+      residentReplay:{home:matching.home,film:filmSha,ms:filmMs}} : null,
     [take09, matching, filmSha, filmMs, session.through]);
   const whole = matching ? wholeOf(matching.index.shapes) : null;
   const sinkTrip = filmMs !== null && moves.some(m => m.target === "sink" && m.atMs <= filmMs && (m.endMs === null || filmMs < m.endMs));
