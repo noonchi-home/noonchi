@@ -286,8 +286,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     : cloid?.leg ?? [];
   const travelTarget = cameraWalk?.to ?? (travel.length ? recordedMove?.target : undefined);
   const cameraStep = filmMs === null ? undefined : lastWhere(session.points, point =>
-    point.segment === session.point.segment && point.playback?.url === session.point.playback?.url &&
-    point.playback && point.playback.seconds * 1000 <= filmMs && point.delivery?.topic === "/robot/changes")?.delivery?.step?.label;
+    !!point.playback && point.segment === session.point.segment && point.playback.url === session.point.playback?.url &&
+    point.playback.seconds * 1000 <= filmMs && point.delivery?.topic === "/robot/changes")?.delivery?.step?.label;
   const actionFocus = cameraStep === STEP_LABEL.pickCup ? matching?.tableId
     : cameraStep === STEP_LABEL.placeCup ? matching?.sinkId : null;
   const seat = occupant?.focusSeat;
