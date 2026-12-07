@@ -165,7 +165,7 @@ function setup(over: Partial<TrackerFixture> & { w?: () => WorldView; check?: ()
   return { t, decide, decisions, answer, logs, phone, clock, plans, exec, commands, spoken, last, steps, heard };
 }
 
-
+// 컵 치우기는 컵 안을 보거나 남은 음료를 묻는 단계 없이 진행한다.
 describe("컵 치우기: 컵 안을 보지 않는다", () => {
   /** 위에서 보기를 하는 집(서버처럼 계획 맥락 topLook)이어도 컵 치우기 계획에는 컵 안 보기가 들지 않는다. */
   const clearSetup = (w: WorldView) => {
@@ -429,7 +429,7 @@ describe("실행 추적: 단계마다 실제 폰 명령", () => {
     expect(t.current()).toMatchObject({ planId: "plan:fsm-1", state: "done" });
   });
 
-  
+  // 계획을 마치면 실제 폰 명령 줄(새 자리 없이)에 완료 문장을 띄운다
   it("계획을 끝까지 마치면 다음 타이머에 실제 폰 명령 줄에 완료 문장(「컵을 다 치웠어요.」, 답 단추 없음)을 소리와 함께 띄우고, DONE_NOTICE_MS 뒤 지운다. 그만·실패면 띄우지 않는다", async () => {
     let w = world([cup("present")]);
     const { t, decide, clock, last, phone } = setup({ w: () => w });
@@ -1989,7 +1989,7 @@ describe("실행 추적: 놓기 단계를 끝낸 물건(이미 치운 것)", () 
     expect(plans.current()).toMatchObject({ id: "plan:fsm-2", status: "running" });
   });
 
-  // 끝낸 계획의 대상뿐 아니라 넣은 곳의 같은 종류 무리도 치운 것으로 처리한다.
+  // 끝낸 계획의 대상뿐 아니라 넣은 곳의 같은 종류 무리도 치운 것이다
   it("치운 컵 무리: 컵 치우기가 끝난 뒤 넣은 곳(싱크대 면)의 같은 종류 물건은 넣은 기억이 없어도(둘이 함께 새 id로 잡힘·그 뒤 들어온 컵) 치운 것이라 내용물 보기·판단 전 보기·새 치우기 계획에서 빠진다. 다른 종류·다른 면, 손에 있음이 확인된 것은 아니다", async () => {
     let w = world([cup("present")]);
     let tracker: ExecutionTracker | null = null;
@@ -2482,7 +2482,7 @@ describe("실행 추적: 안 보이는 대상은 마지막으로 본 자리로 �
     expect(s.last()).toMatchObject({ text: "식탁으로 이동해 주세요", target: { label: "식탁" }, vision: expect.stringMatching(/^식탁까지 /) });
   });
 
-  
+  // 분명한 까닭(싱크대 안·내용물 반대)으로 막으면 판단의 화살표를 풀게 알린다(onRefused). 모름(대상이 안 보임·찾을 후보가 남음)은 지금처럼 기다린다
   it("계획 전 검사가 분명한 까닭으로 막으면(찾을 후보 없는 싱크대 안·확인된 내용물 반대) 그 판단을 onRefused로 알리고, 대상이 안 보임·찾을 후보가 남은 싱크대 안은 알리지 않는다", async () => {
     const inSink = { ...cup("present", "in_sink", 9_000), surface: "sink_1", surface_label: "싱크대" };
     const refusedOf = async (o: Parameters<typeof findSetup>[0], first?: DecisionRecord) => {
@@ -2997,7 +2997,7 @@ describe("실행 추적: 계획 대상이 안 보이면 그 마지막 자리에�
     expect(b).toEqual([["bottle_2", "cup_1"]]);
   });
 
-  // Codex P2(5f230c5): 계획 전부터 따로 있던 옆 컵도 0.5m 안이면 대상 id로 합쳐, 원래 대상이 없어지면 다른 컵에 기존 계획을 실행했다
+  // 계획 전부터 따로 있던 옆 컵도 0.5m 안이면 대상 id로 합쳐, 원래 대상이 없어지면 다른 컵에 기존 계획을 실행했다
   it("찾기 전부터 있던 다른 물건(계획을 받을 때 있던 같은 종류, 찾기 시작 전에 처음 본 같은 무리)은 0.5m 안이어도 잇지 않고 「찾은 뒤 다시 판단」으로 닫는다", async () => {
     for (const before of ["plan", "find"] as const) {
       const links: [string, string][] = [];
@@ -3148,7 +3148,7 @@ describe("실행 추적: 사람이 쓰는 물건은 그 사람이 사라질 때�
   });
 });
 
-
+// 계획이 끝나면(완료·그만·실패) 걷지 않고 아는 사실로 사용자 위치를 확인한 뒤 충전 자리로 돌아가 지켜본다. 새 일은 그 자리에서 시작한다
 // wide-glass q3: 「계획이 맞지 않아 버림」의 까닭이 기록에 없었고({"state":"failed"}), 그 뒤 「방금 계획한 일이라 잠시 뒤 다시 봄」으로 12초를 기다렸다
 describe("실행 추적: 계획 검사에서 버린 계획", () => {
   it("버린 까닭(계획 검사의 첫 틀린 단계와 이유)을 실행 기록과 서버 로그에 남기고, 같은 행동을 다시 계획하는 간격 없이 바로 다시 짠다", async () => {
@@ -3355,7 +3355,7 @@ describe("실행 추적: 계획이 끝나면 충전 자리로", () => {
   });
 
   // 09(resident-run-U1203t/takes/09-2): 녹화 원본 프레임은 카메라 자세가 없어 발 자리 자취가 없다. 사용자는 48.4초 사진에서 거실에 혼자 보였고,
-  // 치우기가 78.2초에 끝난 뒤(대본 H-6) 3초 보고 거실 대기 자리로 간다
+  // 치우기가 78.2초에 끝난 뒤 3초 보고 거실 대기 자리로 간다
   it("발 자리 자취가 없으면 혼자 보인 사진의 장면 그래프가 말한 사람 장소(32.8초 전 거실)로 그 방 대기 자리로 간다", async () => {
     const w = world([cup("present")]);
     const station = {id:"living_standby",name:"거실 대기 자리",room:"living",roles:["standby" as const],position:[7.59,6.53] as [number,number],look_at:[7,6] as [number,number],rooms:[],surfaces:[],observes_zone_ids:[]};

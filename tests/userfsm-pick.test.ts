@@ -57,11 +57,11 @@ describe("트리거 고르기", () => {
     expect(systemText(m)).toContain('{"subject": "person", "relation": "holding", "object": "cup_2", "change": "start"}');
     expect(systemText(m)).toContain('{"class": "person", "attribute": "place", "from": "living", "to": "not_visible"}');
     expect(systemText(m)).toContain('"evidence": <근거 또는 null>}');
-    // 목록 답(명세 7): 상태를 가릴 수 있는 활동은 빼지 말고 답하고, done 예시는 [지금 상태]의 활동에만 쓴다(최종 검토: 꺼진 활동의 done을 계속 답함)
+    // 목록 답: 상태를 가릴 수 있는 활동은 빼지 말고 답하고, done 예시는 [지금 상태]의 활동에만 쓴다(최종 검토: 꺼진 활동의 done을 계속 답함)
     expect(systemText(m)).toContain("사람이 보이고 어떤 활동의 상태가 관찰로 분명하면 그 활동을 빼지 말고 그 상태를 답한다.");
     expect(systemText(m)).toContain("안 보이던 동안 없어진 줄(«end <줄>»)도 본다: 예를 들어 [지금 상태]에 drinking ongoing이 있는데 컵이 없어졌으면 drinking done이다.");
     expect(systemText(m)).toContain("reasoning: 활동마다 상태와 트리거를 고른 까닭을 한 문장으로(어느 줄 때문인지).");
-    // B 장면그래프(슬라이드 v7): 사람 줄은 방 또는 안 보임, 물건 줄은 내용물·비전 상태와 방, 자세·들기·입에 댐·놓인 곳은 관계 줄. 활동 이름이 없다
+    // B 장면그래프: 사람 줄은 방 또는 안 보임, 물건 줄은 내용물·비전 상태와 방, 자세·들기·입에 댐·놓인 곳은 관계 줄. 활동 이름이 없다
     expect(systemText(m)).toContain("사람 줄 {person}{방}");
     expect(systemText(m)).toContain("사람이 안 보이면 {person}{not_visible}");
     expect(systemText(m)).toContain("물건 줄 {물건}{값}{방}");

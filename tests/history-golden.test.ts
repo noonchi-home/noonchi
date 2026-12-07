@@ -44,7 +44,7 @@ describe("기록 DB 같음 시험의 모양", () => {
     expect(rows).toEqual(day([...plan, ["decision", "에어컨 켜기", "fsm-4"], ["decision", "대기", "fsm-5"]]));
   });
 
-  it("같은 행동 주기 판단을 빼는 것은 그 계획이 진행 중인 구간뿐이다: 계획 전·끝난 뒤의 같은 행동 판단은 [있음]에 남는다(Codex cbdb6ec P3)", () => {
+  it("같은 행동 주기 판단을 빼는 것은 그 계획이 진행 중인 구간뿐이다: 계획 전·끝난 뒤의 같은 행동 판단은 [있음]에 남는다", () => {
     const before = day([["decision", "컵 치우기", "fsm-1"], ...plan, ["execution", "완료", "plan:fsm-2"]]);
     expect(before).toContain("[있음] decision 컵 치우기 valid");
     const after = day([...plan, ["execution", "완료", "plan:fsm-2"], ["decision", "컵 치우기", "fsm-4"]]);

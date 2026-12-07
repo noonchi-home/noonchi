@@ -207,7 +207,7 @@ it("writes each observation's own subject and result inline and preserves legacy
 });
 
 function Screen() {
-  const session=useManualSession(true,0);
+  const session=useManualSession(0);
   return session.latest ? <ManualSessionPane session={session}/> : null;
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -230,7 +230,7 @@ it("세션의 trace 판 어디에든 사용자 FSM 줄이 있으면 사용자 FS
   let revisions = [trace(1, "OBSERVATION", "사용자 상태 변화")];
   vi.stubGlobal("fetch", vi.fn(async (url: string) =>
     new Response(JSON.stringify(url.includes("/bus?") ? { events: [], trace: revisions.filter(r => r.id > Number(/traceAfterId=(\d+)/.exec(url)?.[1] ?? 0)) } : current))));
-  const hook = renderHook(({ connection }) => useManualSession(true, connection), { initialProps: { connection: 0 } });
+  const hook = renderHook(({ connection }) => useManualSession(connection), { initialProps: { connection: 0 } });
   await waitFor(() => expect(hook.result.current.latest?.seq).toBe(1));
   expect(hook.result.current.userFsmRecord).toBe(false);
   revisions = [...revisions, trace(2, "AGENT", "Trigger 인식")];
@@ -252,7 +252,7 @@ it("keeps seat occupancy in the observations and shows only the person's activit
   vi.stubGlobal("fetch", vi.fn(async (url: string) =>
     new Response(JSON.stringify(url.includes("/bus?") ? { events } :
       { ...current, runtime:{...current.runtime,current:"watch_ended"}, seq: entries.at(-1)!.seq, entries }))));
-  const hook = renderHook(({ connection }) => useManualSession(true, connection), { initialProps: { connection: 0 } });
+  const hook = renderHook(({ connection }) => useManualSession(connection), { initialProps: { connection: 0 } });
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(1));
   const pane = render(<ManualSessionPane session={hook.result.current}/>);
   const person = () => screen.getByRole("button", {name:/User state/});
@@ -313,7 +313,7 @@ it("steps to the snapshot known at capture, preserving the later bus receipt and
       runtime:e.runtime,versions:e.versions,entries:entries.filter(row=>row.seq<=seq)}:initial));
   });
   vi.stubGlobal("fetch",fetcher);
-  const hook=renderHook(()=>useManualSession(true,0));
+  const hook=renderHook(()=>useManualSession(0));
   await waitFor(()=>expect(hook.result.current.shown?.versions.policy).toBe(1));
   act(()=>hook.result.current.seek(hook.result.current.count-1));
   await waitFor(()=>expect(hook.result.current.shown?.seq).toBe(59));
@@ -365,7 +365,7 @@ it("advances on the original media clock and resumes the remaining interval afte
       const events=url.includes("afterId=0")?[a,b]:[];
       return new Response(JSON.stringify(url.includes("/bus?")?{events}:current));
     }));
-    const hook=renderHook(()=>useManualSession(true,0));
+    const hook=renderHook(()=>useManualSession(0));
     await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
     act(()=>hook.result.current.seek(2));
     act(()=>hook.result.current.toggle());
@@ -518,7 +518,7 @@ it("keeps the TV on while the source video stalls before the first dark frame", 
     const on=observed(1,1000,112017,"tv_on"),off=observed(2,1030,112200,"tv_off");
     vi.stubGlobal("fetch",vi.fn(async(url:string)=>new Response(JSON.stringify(url.includes("/bus?")
       ? {events:[]} : url.endsWith("?seq=1") ? {...current,seq:1,entries:[on]} : {...current,seq:2,entries:[on,off]}))));
-    const hook=renderHook(()=>useManualSession(true,0));
+    const hook=renderHook(()=>useManualSession(0));
     await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
     act(()=>hook.result.current.seek(1));
     const video=document.createElement("video");
@@ -541,7 +541,7 @@ it("seeks the saved film between two observations and rewinds the monitor to the
     const on=observed(1,1000,1000,"tv_on"),off=observed(2,4000,4000,"tv_off");
     vi.stubGlobal("fetch",vi.fn(async(url:string)=>new Response(JSON.stringify(
       url.includes("/bus?") ? {events:[]} : {...current,seq:2,entries:[on,off]}))));
-    const hook=renderHook(()=>useManualSession(true,0,original));
+    const hook=renderHook(()=>useManualSession(0,original));
     await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
     const video=document.createElement("video");
     Object.defineProperty(video,"duration",{value:10});
@@ -603,7 +603,7 @@ it("관찰 시점의 상태를 보여주고 재생 조작, 버전, 시나리오�
     return new Response(JSON.stringify(value));
   });
   vi.stubGlobal("fetch", fetcher);
-  const hook = renderHook(() => useManualSession(true, 0));
+  const hook = renderHook(() => useManualSession(0));
   await waitFor(() => expect(hook.result.current.latest?.seq).toBe(1));
   act(() => hook.result.current.seek(0));
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(0));
@@ -635,7 +635,7 @@ it("carries the last recorded robot state into a clip without importing older bu
   const entries = [entry,boundary,next];
   vi.stubGlobal("fetch", vi.fn(async (url:string) => new Response(JSON.stringify(url.includes("/bus?")
     ? {events:[received,prior,later]} : {...current,seq:url.endsWith("?seq=2") ? 2 : 3,entries}))));
-  const hook = renderHook(() => useManualSession(true,0));
+  const hook = renderHook(() => useManualSession(0));
   await waitFor(() => expect(hook.result.current.latest?.seq).toBe(3));
   act(() => hook.result.current.seek(hook.result.current.points.findIndex(p => p.key==="entry-2")));
   await waitFor(() => expect(hook.result.current.shown?.seq).toBe(2));

@@ -132,13 +132,13 @@ describe("seen 저장소", () => {
     expect([store.get(), told]).toEqual([null, 3]);
   });
 
-  it("만료 시각 전에 clear하면 바로 지운다", () => {
+  it("clear는 마지막 마스크를 바로 지우고 만료를 취소한다", () => {
     vi.useFakeTimers();
-    const store = createSeenStore({ ttlMs: 120_000 });
+    const store = createSeenStore();
     store.set(event);
-    vi.advanceTimersByTime(60_000);
     expect(store.get()).toBe(event);
     store.clear();
     expect(store.get()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

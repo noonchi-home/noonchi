@@ -20,7 +20,7 @@ interface MomentEvent { from: number; to: number; gen: number }
 const TWIN_MARGIN_M = 0.15;
 
 /** 트윈에 없는 면(선반)으로 답한 놓인 곳: 광선이 트윈 면에 닿았으면(obj.surface) 끝 가까이여도 그 면이다(가로 키 큰 컵 r5·v1: 식탁 끝 컵을 VLM이
- *  「선반 위」로 답해 그대로 남았다). 다른 면·바닥으로 답한 것은 투영 오차 여유(TWIN_MARGIN_M)를 뺀 안쪽일 때만 덮는다(Codex 4e682c8 2·3). */
+ *  「선반 위」로 답해 그대로 남았다). 다른 면·바닥으로 답한 것은 투영 오차 여유(TWIN_MARGIN_M)를 뺀 안쪽일 때만 덮는다. */
 const NOT_TWIN_SURFACE: ReadonlySet<string> = new Set(["on_shelf"]);
 
 /** 싱크대 면 위 물건을 VLM이 이렇게 답하면 다른 가구로 잘못 본 것이다(조리대 위로 바꾼다). */
@@ -76,7 +76,7 @@ export class SceneFacts extends Part {
 
   /** 마시기·따르기 사건: 같은 그릇·같은 값의 사건과 구간이 겹치고, 넓힌 구간이 EVENT_SPAN_MS 안이고, 연 뒤 내용물이 다시 확인되지 않았으면(세대 그대로)
    *  한 사건이라 구간만 넓힌다(최근 5장을 보내 이웃 답의 구간이 겹친다). 새 사건이면 그 답의 가장 새 사진 촬영 시각으로 내용물을 다시 연다(그 뒤 사진만 새 값을 정한다).
-   *  확인 근거(가장 새 확인 사진)보다 옛 사건은 늦게 와도 열지 않는다(Codex P2 caf638f). */
+   *  확인 근거(가장 새 확인 사진)보다 옛 사건은 늦게 와도 열지 않는다. */
   private moment(obj: Obj, value: "drank" | "poured", from: number, to: number): WorldChange[] {
     const book = this.core.contents;
     const sureAt = book.sureAt(obj);
@@ -153,7 +153,7 @@ export class SceneFacts extends Part {
    *  같은 값을 이어 말할 때만 넣는다(가로 유리컵 r4: 한 장씩 식탁 위 → 선반 위 → 책상 위로 흔들렸고, 손이 없는 장면 한 장이 손에 있음을 켰다). 잘라 본 답은 이 규칙을 거치지 않는다. */
   private steady(obj: Obj, value: string, frameId: string, at: number): boolean {
     const prev = obj.facts.place;
-    // 지금 값보다 옛 촬영(늦게 온 옛 답)은 넣지도 세지도 않는다(Codex e0fb3b8 2)
+    // 지금 값보다 옛 촬영(늦게 온 옛 답)은 넣지도 세지도 않는다
     if (prev && at <= prev.at_ms) return false;
     if (prev?.value === value || (!prev && value !== POSE_HOLD.object)) {
       obj.placeVote = null;
@@ -174,7 +174,7 @@ export class SceneFacts extends Part {
     const s = this.o.surfaces().find((x) => x.id === obj.surface);
     if (!s) return value;
     if (KEEP_VLM_PLACE.has(value) || !obj.position) return value;
-    // 선반이 아닌 값이면 투영 오차 여유(TWIN_MARGIN_M, 그 물건 오차가 더 크면 그 오차)를 빼고도 안쪽일 때만 덮는다(Codex 4e682c8 2·3: 옆 조리대 컵·긴 식탁 바깥 컵)
+    // 선반이 아닌 값이면 투영 오차 여유(TWIN_MARGIN_M, 그 물건 오차가 더 크면 그 오차)를 빼고도 안쪽일 때만 덮는다(옆 조리대 컵·긴 식탁 바깥 컵)
     const at: [number, number] = [obj.position[0], obj.position[2]];
     // 내려놓기 대상이 목적지 면에 있으면 싱크볼 판정에 투영 오차 여유를 빼지 않는다(가로 머그 r6: 싱크볼 자리를 「바닥」으로 남겼다)
     const placing = this.core.focusOn?.step === "place" && this.core.focusOn.id === obj.id;
@@ -268,7 +268,7 @@ export class SceneFacts extends Part {
         changes.push({ kind: "fixture", at_ms: capturedAtMs, subject: id, state: value, meaningful: true, text: CHANGE_TEXT.state(fixtureName(fix.cls, fix.id, fix.roomLabel), value) });
       } else {
         const obj = core.objects.get(id)!;
-        // 변화 줄도 넣은 값으로(Codex 40407aa 3: 사실은 「식탁 위」인데 줄은 「선반 위」)
+        // 변화 줄도 넣은 값으로(사실은 「식탁 위」인데 줄은 「선반 위」)
         if (obj.confirmed && obj.status !== "gone") changes.push({ kind: "state", at_ms: capturedAtMs, subject: id, state: placed, meaningful: true, text: CHANGE_TEXT.state(core.name(obj), placed) });
       }
     }

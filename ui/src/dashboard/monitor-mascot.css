@@ -82,7 +82,7 @@
 }
 
 /* 오른쪽 열: 글 크기·색·선은 토큰 변수만 쓴다(src/design/tokens.json → tokens.css).
-카드 = 위 강조선(brand) + paper 바탕, 제목 componentTitle(title-sm), 줄 글 table(label), 작은 글 caption */
+   카드 = 위 강조선(brand) + paper 바탕, 제목 componentTitle(title-sm), 줄 글 table(label), 작은 글 caption */
 .monitor-scene-graph,
 .monitor-agent-trace {
   flex-flow: column nowrap;

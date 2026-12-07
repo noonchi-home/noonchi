@@ -1,4 +1,4 @@
-// 사용자 FSM(새 방식, 회의)의 형식과 만드는 규칙. 밤에 LLM이 빈 FSM에서 시작해 이 형식으로 만든다.
+// 사용자 FSM의 형식과 만드는 규칙. 밤에 LLM이 빈 FSM에서 시작해 이 형식으로 만든다.
 // 규칙은 여기 한 곳에만 둔다: 규칙마다 LLM에게 줄 지시문 문장(prompt)과 LLM이 만든 FSM을 확인하는 코드(check)를 짝으로 둔다.
 // 정오 쪽 FSM(src/brain/decision.ts)과는 따로다.
 
@@ -8,7 +8,7 @@ import { TV_VACANCY_EMPTY, TV_VACANCY_INTERRUPTED, TV_VACANCY_SECONDS, TV_VACANC
 export const START_TIMER = "Start_Timer";
 export const STOP_TIMER = "Stop_Timer";
 export const TIMEOUT = "Timeout";
-// 상태 이름은 영문 활동 이름 뒤에 ongoing 또는 done을 붙인다(예: drinking ongoing).
+// 상태 이름은 「활동 이름 + 띄어쓰기 + ongoing/done」(예: 「drinking ongoing」). 활동 목록의 영어 이름을 쓴다.
 // (keyword 쪽 src/brain/keyword/lists.ts DOING·DONE). 띄어쓰기로 「undone」 같은 낱말과 가른다.
 const DOING = " ongoing";
 const DONE = " done";

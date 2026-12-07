@@ -199,8 +199,8 @@ export type StateKey = keyof typeof STATES;
 export type StateOf<F extends Facet> = { [K in StateKey]: (typeof STATES)[K]["facet"] extends F ? K : never }[StateKey];
 export type Activity = StateOf<"activity">;
 
-/** VLM이 장면·가까이 본 사진에서 상자와 함께 찾아 답하는 물건 종류(VLM 물건 목록): 낱말 표에 VLM 종류 기준(vlm)이 있는 물건. World State 물건은 이 답으로만 생긴다
- *. 행동이 쓰는 종류만 둔다: 답에 물건 하나가 늘 때마다 VLM 답이 약 0.25초 늦다(실제 판 530장 중앙값). */
+/** VLM이 장면·가까이 본 사진에서 상자와 함께 찾아 답하는 물건 종류(VLM 물건 목록): 낱말 표에 VLM 종류 기준(vlm)이 있는 물건. World State 물건은 이 답으로만 생긴다.
+ *  행동에 필요한 종류로 목록을 제한한다. 답에 물건 하나가 늘 때마다 VLM 답이 약 0.25초 늦다(실제 판 530장 중앙값). */
 export const VLM_FIND = (Object.keys(CLASSES) as ClassKey[]).filter((k) => CLASSES[k].role === "object" && "vlm" in CLASSES[k]) as ObjClass[];
 /** VLM 물건 목록에서 빼는 것: 컵·병·그릇 모양 장식품(0af95a1·키 큰 컵 q1·q2: 창턱·선반의 트로피 모양 잔을 컵으로 답해 식탁 위 컵이 여러 id로 갈라졌다). */
 export const VLM_SKIP = "Leave out decorations even when shaped like a cup, bottle or bowl: trophies, vases, figurines, candle holders and decorative glassware displayed on a window ledge or shelf.";
@@ -225,7 +225,7 @@ export const RELATION_FACETS: readonly Facet[] = ["contact", "gaze"];
 export const POSTURE_RELATIONS = ["sitting_on", "lying_on", "standing_at"] as const;
 
 // ── 장면 그래프 온톨로지(VLM 답) ──
-// 기획서 3.2·4절 온톨로지(PPT #14·#16). 클래스 셋(사람·물건·가구가전), 속성 셋(장소·내용물·비전 상태),
+// 클래스 셋(사람·물건·가구가전), 속성 셋(장소·내용물·비전 상태),
 // 관계 일곱과 그 주어 → 대상 조합만 둔다. VLM은 사진마다 (주어, 관계, 대상, 장소) 묶음만 답하고 장소는 방이다. 속성은 대상 none 묶음으로 답한다.
 // 주어·대상은 그 사진 감지 번호(d1…), 감지에 없는 것은 「종류_번호」, 폰을 든 사람은 GRAPH_ACTOR, 감지에 없는 가구·가전은 FURNITURE 낱말이다.
 // 목록 밖 묶음은 형식 검사(ontologyAllows)가 버린다. 읽기 층(src/world/state/scene-graph.ts)이 이 답을 World State 사실로 바꾼다.

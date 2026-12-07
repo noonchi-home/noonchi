@@ -20,7 +20,7 @@ const SYMBOL: Partial<Record<RecordedEntity["id"], typeof MapPin>> = {
 /** 겹칠 때 위아래: 모름이 맨 아래, 경고가 그 위, 방금 다룬 기기가 맨 위. */
 const LAYER: Record<Tone, string> = { unknown: "z-0", off: "z-10", on: "z-10", alert: "z-20" };
 
-/** 말풍선 크기는 하나다(글 label, 번호 20px). 방금 다룬 기기는 테두리(focus)만 강조한다. */
+/** 말풍선 크기는 하나다: 디자인 시스템 전 크기(글 label, 번호 20px). 방금 다룬 기기도 키우지 않고 테두리(focus)만 강조한다. */
 const SIZE = "md";
 
 /** 자리를 먼저 잡는 차례: 방금 다룬 기기 → 경고 → 켜짐·꺼짐 → 모름. */

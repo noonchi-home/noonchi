@@ -112,7 +112,7 @@ describe("사람 활동 FSM 코드 검사", () => {
   });
 });
 
-
+// 물 채우기는 사람이 식탁에 앉았을 때만 가능하다. 이미 마시는 중에 이 전이를 타면 미리 만든 컵 치우기 목표가 버려질 수 있다.
 describe("seed 물 채우기 화살표 조건", () => {
   const water = (m: FsmMemory) => m.states.find((st) => st.id === "drinking")!.next.find((e) => e.action === "컵에 물 채워 주기");
   it("drinking 자기 화살표(물 채우기)는 조건 「식탁에 앉아 있다.」를 갖고, 배운 뒤 기억도 같다", () => {

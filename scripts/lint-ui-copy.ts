@@ -290,7 +290,7 @@ const shown = (dir: string, file: string) => {
   return (r.startsWith("..") ? relative(dirname(dir.replace(/[\\/]+$/, "")), file) : r).replace(/\\/g, "/");
 };
 
-/** 화면 글 검사 예외: 사용자가 승인한 글만. file은 저장소 기준 경로, text는 꺼낸 글 그대로(템플릿 ${…}는 「…」). until이 지나면 「예외 기한 지남」 문제다. */
+/** 화면 글 검사 예외는 경로와 문구가 일치할 때 적용한다. file은 저장소 기준 경로, text는 꺼낸 글 그대로(템플릿 ${…}는 「…」). until이 지나면 「예외 기한 지남」 문제다. */
 export const COPY_EXCEPTIONS: readonly { file: string; text: string; why: string; until: string }[] = [
 ];
 

@@ -1,5 +1,5 @@
 // 장면·마스크 짝 맞추기(ui/src/dashboard/scene-sync.ts): 대시보드 폰 칸은 마스크(seen)를 그 마스크의 촬영 시각과 같은 장면(표시 영상 프레임) 위에만 그린다.
-
+// 시각은 모두 서버 시계 촬영 시각(ms). 카메라 프레임과 관찰은 촬영 시각을 기준으로 짝을 맞춘다.
 import { describe, expect, it } from "vitest";
 import type { SeenEvent } from "../../../src/contract/events.ts";
 import { createSeenStore } from "../../src/dashboard/masks";
@@ -29,7 +29,7 @@ describe("장면 시각에 그릴 마스크(maskFor)", () => {
 
 describe("장면·마스크 짝 맞추기(createSceneSync)", () => {
   it("마스크는 가장 새 것이 아니라 그 촬영 시각과 맞는 장면 위에 그린다", () => {
-    const raw = createSeenStore({ ttlMs: 120_000 });
+    const raw = createSeenStore();
     const sync = createSceneSync(raw);
     for (let at = 1000; at <= 1300; at += 33) sync.frame(at);
     const a = seen(1000), b = seen(1099, "bottle");
@@ -47,7 +47,7 @@ describe("장면·마스크 짝 맞추기(createSceneSync)", () => {
   });
 
   it("마스크가 오기 전에 그 장면을 이미 그렸으면(늦은 마스크) 그 마스크는 그리지 않는다", () => {
-    const raw = createSeenStore({ ttlMs: 120_000 });
+    const raw = createSeenStore();
     const sync = createSceneSync(raw);
     sync.frame(1300);
     sync.shown(1200);
@@ -59,7 +59,7 @@ describe("장면·마스크 짝 맞추기(createSceneSync)", () => {
   });
 
   it("마스크가 없는 장면이 이어지면 앞 마스크를 250ms까지만 쓰고 지운다", () => {
-    const raw = createSeenStore({ ttlMs: 120_000 });
+    const raw = createSeenStore();
     const sync = createSceneSync(raw);
     sync.frame(1000);
     const a = seen(1000);
@@ -73,7 +73,7 @@ describe("장면·마스크 짝 맞추기(createSceneSync)", () => {
 
   it("영상을 늦추는 시간 = 최근 마스크 지연(그때 온 가장 새 장면 − 마스크 촬영 시각)의 최댓값 + 50ms, 0~800ms. 800ms 넘는 지연은 세지 않는다. 바뀌면 알린다", () => {
     expect([SCENE_SYNC.marginMs, SCENE_SYNC.maxDelayMs]).toEqual([50, 800]);
-    const sync = createSceneSync(createSeenStore({ ttlMs: 120_000 }));
+    const sync = createSceneSync(createSeenStore());
     const told: number[] = [];
     sync.onDelay((ms) => told.push(ms));
     expect(sync.delayMs()).toBe(0);
@@ -101,7 +101,7 @@ describe("장면·마스크 짝 맞추기(createSceneSync)", () => {
   });
 
   it("시각이 붙은 장면을 그리기 전·시각 없는 장면·reset 뒤에는 서버 마지막 seen을 그대로 보인다(MJPEG)", () => {
-    const raw = createSeenStore({ ttlMs: 120_000 });
+    const raw = createSeenStore();
     const sync = createSceneSync(raw);
     const a = seen(1000);
     raw.set(a);
@@ -117,7 +117,7 @@ describe("장면·마스크 짝 맞추기(createSceneSync)", () => {
   });
 
   it("보이는 마스크가 바뀔 때만 듣는 쪽에 알린다", () => {
-    const raw = createSeenStore({ ttlMs: 120_000 });
+    const raw = createSeenStore();
     const sync = createSceneSync(raw);
     let told = 0;
     sync.store.subscribe(() => { told++; });

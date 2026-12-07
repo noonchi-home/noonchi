@@ -1,4 +1,4 @@
-// 밤 자기반성 화면: 시안의 글 · 칸 비율 · 색을 실제 판본(resident-run-U1203a)으로 그리는지.
+// 실제 판본(resident-run-U1203a)으로 밤 자기반성 화면의 문구, 칸 배치, 색상을 검증한다.
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { paint, TWIN } from "../src/lib/tokens";

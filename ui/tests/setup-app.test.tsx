@@ -603,7 +603,7 @@ describe("설정 1단계: 집 이름", () => {
   });
 });
 
-describe("설정 1~3단계 큰 글", () => {
+describe("설정 1~3단계의 큰 글 크기", () => {
   const cls = (el: Element | null) => (el?.className ?? "").toString().split(/\s+/);
   it.each([
     ["", "어느 집을 쓸까요?", "다음"],

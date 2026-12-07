@@ -1,39 +1,11 @@
-
-// 메시지 상자는 서버가 보낸 짧은 메시지(thought)와 말풍선 카드 말(say)을 받은 차례로 쌓아 최근 두 줄을 보인다. 판단 LLM의 원래 생각(reasoning)은 싣지 않는다.
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../../src/contract/events.ts";
 import type { PendingGoal } from "../../../src/contract/goal.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
-import { EMPTY_DASH, reduceDash, stepIndex, TALK_SHOWN, talkOf } from "../../src/dashboard/data";
-import { currentStatusRowsOf } from "../../src/dashboard/timeline";
-import { BRANCHES, PLAN, REASON, branchDecision } from "./fixtures";
-import { planAt as testPlanAt } from "./fixtures";
-
-const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
-  frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
-    mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
-} as unknown as ServerMessage;
-const sampleLine = (index: number) => "단계 안내 " + index;
-function socketInputs(index: number): ServerMessage[] {
-  const plan = index === 0 ? null : testPlanAt(index);
-  const decision = { type: "brain", event: { type: "decision", status: "valid", seq: index, at_ms: 950,
-    action: plan?.goal ?? null, prediction: { observation: "식탁 위의 컵이 보여요.", reasoning: "컵 위치를 확인했어요", task_index: index === 0 ? -1 : 0 },
-    fsm: plan ? { state: "left_cup", trigger: null, learned: false } : null, assist: "noonchi",
-    world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
-  } } as unknown as ServerMessage;
-  const eye = { type: "eye", eye: { position: [5, 4], height_m: 1.2, yaw_deg: 180, pitch_deg: -8, tracking: "ok", at: "2026-11-01T00:00:00.000Z" } } as const;
-  const say = { type: "say", at_ms: 951, text: sampleLine(index), id: "test-line-" + index } as const;
-  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestMask];
-}
-
+import { EMPTY_DASH, reduceDash, stepIndex } from "../../src/dashboard/data";
+import { BOX, BRANCHES, PLAN, branchDecision, matchedEye, planAt, seenEvent } from "./fixtures";
 
 const feed = (ms: ServerMessage[]) => ms.reduce((s, m) => reduceDash(s, m), EMPTY_DASH);
-const at = (i: number) => feed(socketInputs(i));
-/** 서버 메시지 묶음 하나: 판단 id와 시각으로 id를 붙인 짧은 문장들. */
-const said = (decision: string, atMs: number, ...texts: string[]): ServerMessage =>
-  ({ type: "thought", messages: texts.map((text, i) => ({ id: `${decision}@${atMs}:${i}`, text, at_ms: atMs, decision })) });
-const textsOf = (s: ReturnType<typeof feed>) => talkOf(s)?.lines.map((m: { text: string }) => m.text);
-
 describe("대시보드 자료", () => {
   it("uses the browser clock for the TV timer while a cup timer is active and resumes the cup clock after a stop", () => {
     const both = reduceDash(EMPTY_DASH, { type: "userfsm_timer", now_ms: 20_000, end_ms: 21_000,
@@ -102,7 +74,6 @@ describe("대시보드 자료", () => {
     for (const messages of [[a10, b20, { ...a10 }, a30], [a10, a30, b20, { ...a10 }]]) {
       const dash = feed(messages);
       expect(dash.people.map(p => [p.state, p.at_ms])).toEqual([["A", 10], ["B", 20], ["A", 30]]);
-      expect(currentStatusRowsOf(dash)[0]).toEqual({ id: "person", previous: "공부 중", current: "읽는 중", since: 30 });
     }
   });
   it("로봇 이동@20 뒤 도착한 지켜봄@10은 이전 상태로 남고 재전송은 한 번만 센다", () => {
@@ -110,76 +81,32 @@ describe("대시보드 자료", () => {
     const idle = { type: "robot", state: "idle", step: null, since_ms: 10 } as const;
     const dash = feed([move, idle, { ...idle }, { ...move }]);
     expect(dash.robots).toEqual([idle, move]);
-    expect(currentStatusRowsOf(dash)[1]).toEqual({ id: "robot", previous: "지켜봄", current: "이동 중", since: 20 });
   });
-  it("지켜보기: 계획 없음, 마스코트는 그림 그대로. 줄이 없으면 메시지 상자 자료가 없다", () => {
-    const s = at(0);
-    expect(stepIndex(s.plan)).toBe(0);
-    expect(talkOf(s)!.lines.length).toBeGreaterThan(0);
-    expect(talkOf(EMPTY_DASH)).toBeNull();
-  });
-  it("메시지 상자 줄: 생각 메시지와 말풍선 카드 말을 받은 차례로 쌓고 최근 TALK_SHOWN(3)줄을 보인다. 같은 id·같은 말은 한 번만이고 원래 생각은 싣지 않는다", () => {
-    expect(TALK_SHOWN).toBe(3);
-    const s = feed([said("fsm-1", 10, "사람이 컵을 두고 떠났어요", "컵이 비어 보여요"), { type: "say", text: "컵을 치울게요." }, { type: "say", text: "컵을 치울게요." }]);
-    expect(textsOf(s)).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
-    expect(textsOf(reduceDash(s, said("fsm-1", 10, "사람이 컵을 두고 떠났어요")))).toEqual(["사람이 컵을 두고 떠났어요", "컵이 비어 보여요", "컵을 치울게요."]);
-    expect(textsOf(reduceDash(s, said("fsm-2", 1, "컵을 찾았어요")))).toEqual(["컵이 비어 보여요", "컵을 치울게요.", "컵을 찾았어요"]);
-    expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), said("fsm-1", 10, "컵을 두고 자리를 뜨면 치워도 된다고 하셨어요")]))!)).not.toContain(REASON);
-  });
-  it("메시지 상자 자료는 줄만이다: 알약(상태·트리거·액션)·목표 알약이 없다(사람 상태·목표·단계의 때는 시간 줄 카드, timeline.ts)", () => {
-    const one = said("fsm-1", 10, "컵을 살피고 있어요");
-    expect(talkOf(feed([branchDecision(BRANCHES.clear, 1), one]))).toEqual({ lines: [{ id: "fsm-1@10:0", text: "컵을 살피고 있어요" }] });
-    expect(talkOf(feed([branchDecision(BRANCHES.clear, 1)]))).toBeNull();
-    expect(JSON.stringify(talkOf(feed([branchDecision(BRANCHES.clear, 1), one])))).not.toContain("배운 습관");
-  });
-  // 동시에 나간 판단의 옛 응답이 화면을 덮었다
   it("seq가 더 작은 늦은 판단은 화면에 쓰지 않는다", () => {
-    const one = said("fsm-1", 10, "컵을 살피고 있어요");
-    const late = feed([branchDecision(BRANCHES.clear, 2), { type: "plan", plan: PLAN }, branchDecision(BRANCHES.water, 1), one]);
+    const late = feed([branchDecision(BRANCHES.clear, 2), { type: "plan", plan: PLAN }, branchDecision(BRANCHES.water, 1)]);
     expect(late.decision!.seq).toBe(2);
     expect(late.decision!.action).toBe("컵 치우기");
   });
-  it("계획 단계마다 번호·마스코트·말이 따라간다", () => {
-    const says = [1, 2, 3, 4].map(sampleLine);
-    for (let n = 1; n <= 4; n++) {
-      const s = at(n);
-      expect([stepIndex(s.plan), s.say, textsOf(s)?.at(-1)]).toEqual([n, says[n - 1], says[n - 1]]);
-    }
-  });
-  it("맞춤이 풀려 추정 눈이 오면 맞춘 눈을 지운다(시선 원뿔을 숨긴다). 같은 계획의 옛 번호는 버린다", () => {
-    const s = at(2);
-    const eye = reduceDash(s, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } });
-    expect(eye.eye).toBeNull();
-    expect(reduceDash(eye, { type: "eye", eye: { ...s.eye!, position: [0, 0], estimated: true } })).toBe(eye);
-    const old = reduceDash(s, { type: "plan", plan: { ...s.plan!, revision: s.plan!.revision - 1 } });
-    expect(old.plan).toBe(s.plan);
-  });
-  it("물체 모양(seen)은 대시보드 자료에 넣지 않는다(초당 10번 와도 화면 전체를 다시 그리지 않게, masks.ts 저장소가 든다)", () => {
-    const s = at(1);
-    const seen = (socketInputs(1)).find((m) => m.type === "seen")!;
-    expect(seen).toMatchObject({ type: "seen", frame: { width: 640, height: 360 }, shapes: [{ label: "cup" }] });
-    expect(reduceDash(s, seen)).toBe(s);
-    expect(Object.keys(s).sort()).toEqual(["day", "decision", "eye", "goal", "habit", "learning", "people", "personFed", "plan", "plans", "reflection", "robots", "say", "says", "talk", "thoughts", "trace", "traceEpoch"]);
-  });
-  describe("반성 뒤 메시지 상자", () => {
-    const NIGHT = { from: "drinking", to: "*", on: "밤에 사용자가 식탁을 떠난다.", when: null as string | null, action: "컵 치우기" };
-    const AIRCON = { from: "away", to: "watching_tv", on: "사용자가 TV를 보러 소파에 앉는다.", when: null as string | null, action: "에어컨 켜기" };
-    const reflected = (at: number, learned: typeof NIGHT[], active: typeof NIGHT[], replay = false): ServerMessage => ({
-      type: "brain", ...(replay ? { replay: true as const } : {}),
-      event: { type: "reflection", at_ms: at, day: "2026-11-08", ok: true, version: 3, applies_day: "2026-11-09", text: "반성 완료", learned, active, dropped: [] },
-    });
-    it("새로 배운 화살표가 있으면 그 화살표의 상황(조건, 없으면 사건) → 「새로 배운 습관이에요」 두 줄, 쓰는 습관뿐이면 「전에 배운 습관이에요」다. 화살표가 비면 줄이 없다", () => {
-      expect(textsOf(feed([reflected(2000, [{ ...NIGHT, when: "같이 TV를 보던 중이었다." }], [])]))).toEqual(["같이 TV를 보던 중이었다", "새로 배운 습관이에요"]);
-      expect(textsOf(feed([reflected(2000, [NIGHT], [AIRCON, NIGHT])]))).toEqual(["밤에 사용자가 식탁을 떠난다", "새로 배운 습관이에요"]);
-      expect(textsOf(feed([reflected(2000, [], [AIRCON], true)]))).toEqual(["사용자가 TV를 보러 소파에 앉는다", "전에 배운 습관이에요"]);
-      expect(talkOf(feed([reflected(2000, [], [])]))).toBeNull();
-      // 예전 모양 반성 기록(규칙 trigger)은 줄을 만들지 않는다(대시보드가 멈추지 않는다)
-      const old = { state: "left_cup", trigger: "컵을 두고 떠난다.", action: "컵 치우기" } as unknown as typeof NIGHT;
-      expect(talkOf(feed([reflected(2000, [old], [old])]))).toBeNull();
-    });
+  it("받은 계획의 현재 단계를 표시하고 오래된 판본은 무시한다", () => {
+    const active = planAt(2);
+    const state = feed([{ type: "plan", plan: active }]);
+    expect(stepIndex(EMPTY_DASH.plan)).toBe(0);
+    expect(stepIndex(state.plan)).toBe(2);
+    expect(reduceDash(state, { type: "plan", plan: PLAN })).toBe(state);
   });
 
-  it("미리 세운 목표(goal)와 습관 FSM 그림(habit)은 받은 것을 그대로 두고 메시지 상자 줄은 바꾸지 않는다. 같은 판본 habit은 같은 자료다. hello는 지운다", () => {
+  it("맞춤이 풀려 추정 눈이 오면 이전 실측 좌표를 지운다", () => {
+    const eye = matchedEye();
+    const state = feed([{ type: "eye", eye }]);
+    expect(state.eye).toEqual(eye);
+    expect(reduceDash(state, { type: "eye", eye: { ...eye, estimated: true } }).eye).toBeNull();
+  });
+
+  it("물체 모양 메시지는 대시보드 리듀서를 갱신하지 않는다", () => {
+    expect(reduceDash(EMPTY_DASH, seenEvent([BOX]))).toBe(EMPTY_DASH);
+  });
+
+  it("미리 세운 목표(goal)와 습관 FSM 그림(habit)을 보존한다. 같은 판본 habit은 같은 자료다. hello는 지운다", () => {
     const g: PendingGoal = {
       id: "goal-1", action: "컵 치우기", state: "left_cup", trigger: "t", object: "cup_1", cls: "cup", status: "armed", prep: "ready", reason: null, text: "컵을 두고 자리를 뜨면 컵을 치울게요",
       armed_ms: 1, ready_ms: 2, gone_ms: null, fired_ms: null, plan: null,
@@ -187,7 +114,6 @@ describe("대시보드 자료", () => {
     const habit = { version: 1, initial: "drinking", states: [{ id: "drinking", name: "먹거나 마시는 중", learned: false }], transitions: [] };
     let s = reduceDash(EMPTY_DASH, { type: "goal", goal: g });
     expect(s.goal).toEqual(g);
-    expect(talkOf(s)).toBeNull();
     s = reduceDash(s, { type: "habit", habit });
     expect(s.habit).toEqual(habit);
     expect(reduceDash(s, { type: "habit", habit: { ...habit } })).toBe(s);
@@ -196,6 +122,6 @@ describe("대시보드 자료", () => {
   });
 
   it("hello면 처음으로 돌린다(접속 스냅숏이 뒤따름)", () => {
-    expect(reduceDash(at(3), { type: "hello", devices: 1, provider: null, hub: "memory", home: "mokryeon_180b" })).toEqual(EMPTY_DASH);
+    expect(reduceDash(feed([{ type: "eye", eye: matchedEye() }, { type: "plan", plan: PLAN }]), { type: "hello", devices: 1, provider: null, hub: "memory", home: "mokryeon_180b" })).toEqual(EMPTY_DASH);
   });
 });

@@ -7,7 +7,7 @@ const lists: Lists = {
   actions: ["clear cup", "turn on tv", "turn off tv"],
 };
 
-// 음수·TV 시청 예시 FSM(화살표 10개).
+// 음수·TV 시청 예시 FSM( 화살표 10개)
 const example = (): UserFsm => ({
   states: [
     { id: "drinking ongoing", timerSec: 10, next: [
@@ -34,7 +34,7 @@ const example = (): UserFsm => ({
 const broken = (edit: (f: UserFsm) => void) => { const f = example(); edit(f); return checkFsm(f, lists); };
 
 describe("사용자 FSM 규칙", () => {
-  it("예시 FSM은 규칙을 하나도 어기지 않는다", () => {
+  it("음수·TV 시청 예시 FSM은 규칙을 하나도 어기지 않는다", () => {
     expect(checkFsm(example(), lists)).toEqual([]);
   });
 
@@ -44,7 +44,7 @@ describe("사용자 FSM 규칙", () => {
     expect(lines[0]).toContain("drinking ongoing, drinking done, watching_tv ongoing, watching_tv done");
   });
 
-  it("「~ done」으로 가는 화살표는 같은 활동의 상태에서만 나간다(규칙 10, 명세 3)", () => {
+  it("「~ done」으로 가는 화살표는 같은 활동의 상태에서만 나간다(규칙 10)", () => {
     expect(broken((f) => { f.states[0]!.next[3]!.to = "watching_tv done"; }))
       .toContain("화살표 drinking ongoing[3]: 「watching_tv done」로 가는 화살표는 같은 활동의 상태에서만 나간다");
     // 다른 활동의 「~ ongoing」으로 가는 시작 화살표(drinking done → watching_tv ongoing)는 어디서 나가도 된다

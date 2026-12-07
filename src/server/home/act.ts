@@ -126,8 +126,8 @@ export function prepareAct(core: HomeCore): void {
 export const oldManualCup = (d: DecisionRecord): d is DecisionRecord & { manualCup: NonNullable<DecisionRecord["manualCup"]> } =>
   !!d.manualCup && !d.manualCup.userFsm;
 
-/** 사용자 FSM 컵 치우기의 계획 입력: 마시는 중(손에 든 때) 미리 만드는 계획의 대상 컵은 그 컵이 놓였던 식탁 위에 있는 것으로 둔다
- *. 실행 때 그 컵이 그 식탁 위가 아니면
+/** 사용자 FSM 컵 치우기의 계획 입력: 마시는 중(손에 든 때) 미리 만드는 계획의 대상 컵은 그 컵이 놓였던 식탁 위에 있는 것으로 둔다.
+ *  실행 때 그 컵이 그 식탁 위가 아니면
  *  미리 만든 계획을 버리고 다시 만든다(src/act/robot/manual-plan.ts related).
  *  placed: 그 컵이 마지막으로 놓였던 면(src/brain/userfsm/exec.ts placedSurface). 녹화 모드는 컵을 들면 면 값이 지워져 이것으로 둔다(실제 U1203u 04-4). */
 export function fsmCupOnTable(d: DecisionRecord, o: WorldObject, nowMs: number, placed?: PlacedSurface | null): WorldObject {

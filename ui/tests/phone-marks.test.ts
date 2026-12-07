@@ -1,6 +1,5 @@
 // 폰이 대시보드로 보내는 화면 프레임 위 표시(core/marks.js drawMarks)는 실제 폰 화면(draw.ts drawOverlay)과 같은 그림이다:
 // 화면 안 대상은 아무것도 그리지 않고(고리·이름표 없음), 화면 밖 대상은 그쪽 방향 세모만(이름표 없음).
-// 
 import { describe, expect, it } from "vitest";
 import { twin } from "../../src/design/tokens.ts";
 import { drawMarks } from "../src/phone/core/marks.js";

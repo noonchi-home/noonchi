@@ -1,5 +1,5 @@
 // 읽기 층: VLM 장면 그래프(기획서 온톨로지: 관계 일곱·속성 셋)를 World State가 받는 사실(물건·상태·사람·관계)로 바꾼다.
-// 사람이 무엇을 하는지(마시는 중·떠남·같은 컵 다시 씀·리모컨 끔)는 여기서 정하지 않는다: 판단 AI가 판단 글의 관계 변화로 Trigger를 고른다(슬라이드 v7).
+// 사람이 무엇을 하는지(마시는 중·떠남·같은 컵 다시 씀·리모컨 끔)는 여기서 정하지 않는다: 판단 AI가 판단 글의 관계 변화로 Trigger를 고른다.
 // 로봇 실행 근거(시연자가 컵을 들고 감·싱크대에 놓음·싱크대 쥠)는 최근 사진 흐름으로 정한다.
 // 답에 없는 것은 모름이다(아니다가 아님). 실시간 관찰과 녹화 재생이 같은 읽기 층을 쓴다(src/observe/pipeline.ts). 낱말은 src/world/vocab.ts에서만 나온다.
 import type { HouseholdObservation, SceneGraph, SceneObject, SceneObservation, SceneRelation } from "../../contract/observe.js";

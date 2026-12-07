@@ -165,7 +165,7 @@ describe("물건은 장면 VLM 답으로만", () => {
     expect(w.view(2000).objects).toEqual([]);
   });
 
-  // Codex P2(41e1181): 거리 제한 없는 후보 잇기가 서로 먼 곳에 한 장씩 나온 상자 둘을 한 물건의 2장으로 확정했다
+  // 거리 제한 없는 후보 잇기가 서로 먼 곳에 한 장씩 나온 상자 둘을 한 물건의 2장으로 확정했다
   it("확정 전 후보는 0.5m 안에서만 잇는다: 먼 곳에 한 장씩 나온 같은 무리 상자 둘은 확정하지 않는다", () => {
     const w = ws();
     w.applyScene("e1", 1000, cupScene(), new Map(), look);
@@ -282,14 +282,14 @@ describe("계획 대상으로 잇기(relink)", () => {
     return { w, bottle };
   };
 
-  // Codex P2(5f230c5): 잇기가 내용물 사실만 옮기고 대상의 내용물 갱신기 상태(옛 「비어 있음·확인됨」)를 남겨, 다음 답에서 옛 값이 되살아났다
+  // 잇기가 내용물 사실만 옮기고 대상의 내용물 갱신기 상태(옛 「비어 있음·확인됨」)를 남겨, 다음 답에서 옛 값이 되살아났다
   it("대상의 옛 내용물 확인 값은 잇기 뒤 되살아나지 않는다: 내용물 갱신기 상태도 그 물건 것으로 옮긴다", () => {
     const { w } = linked();
     w.applyScene("e11", 11000, { objects: [], observations: [{ object_id: "d1", state: "has_contents" }] }, new Map([["d1", "cup_1"]]), { ...look, view: AWAY_VIEW });
     expect(w.view(11000).objects.find((o) => o.id === "cup_1")?.facts.contents?.value).toBe("has_contents");
   });
 
-  // Codex P2(5f230c5): 합친 원본 bottle_1이 식별 후보에 남아, 다음 병 답이 같은 종류 먼저인 자리 잇기로 bottle_1을 되살려 다시 둘이 됐다
+  // 합친 원본 bottle_1이 식별 후보에 남아, 다음 병 답이 같은 종류 먼저인 자리 잇기로 bottle_1을 되살려 다시 둘이 됐다
   it("합친 원본은 식별 후보에서 빠진다: 그 자리의 다음 병 답은 대상(cup_1)으로 이어진다", () => {
     const { w, bottle } = linked();
     const ids = new Map<string, string>();
@@ -334,7 +334,7 @@ it("싱크대 면(싱크볼 밖) 위 물건을 VLM이 다른 가구 위(식탁·
   expect(w.view(2000).objects[0]).toMatchObject({ surface: "sink_1", facts: { place: { value: "on_counter" } } });
 });
 
-// Codex P2(b8fe7bf): 컵을 들고 나가면 남은 「손에 있음」이 사라짐 셈을 계속 막아, 그 뒤 VLM 사진에 계속 안 보여도 컵과 「손에 있음」이 남았다
+// 컵을 들고 나가면 남은 「손에 있음」이 사라짐 셈을 계속 막아, 그 뒤 VLM 사진에 계속 안 보여도 컵과 「손에 있음」이 남았다
 describe("손에 있음 보호", () => {
   const PERSON_BOX: [number, number, number, number] = [100, 50, 80, 250];
   /** 사람(YOLO, 0.5초마다)을 보며 VLM이 컵을 손에 있음으로 답한 뒤(2.5·3초), times마다 컵 없는 VLM 답. person이면 그 사이에도 사람을 본다. */

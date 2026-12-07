@@ -1,5 +1,5 @@
 // 현재 판단 카드의 타이머: 사용자 FSM 판단(/userfsm/happened)과 실행 기록(실행 영수증)으로 정답 표 장면을 보인다
-//.
+// 자리 떠남 → Start_Timer → Timeout → 컵 치우기 → 다시 앉음 → 취소, TV 자리 떠남 → TV 끄기 → 꺼짐.
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ManualEntry, ManualSnapshot } from "../../../src/contract/manual-learning.ts";

@@ -56,7 +56,7 @@ describe("장면 VLM 물건: VLM 무조건 우선", () => {
       expect(photo(5000,"v1","different-session").objects[0]?.surface).toBeNull();
     }
   });
-  // 시연자 카메라가 다른 곳을 비춰 컵이 답에 없는 사진은 컵이 식탁을 떠난 것이 아니다(control 원칙, 05: 35초 부엌 사진 뒤 미리 만든 컵 치우기가 「대상을 다시 확인하지 못함」으로 닫혔다)
+  // 시연자 카메라가 다른 곳을 비춰 컵이 답에 없는 사진은 컵이 식탁을 떠난 것이 아니다(녹화 05: 35초 부엌 사진 뒤 미리 만든 컵 치우기가 「대상을 다시 확인하지 못함」으로 닫혔다)
   it("식탁으로 특정한 위치 없는 컵은 그 컵이 답에 없는 사진(카메라가 다른 곳)에서 식탁 자리를 지키고, 그 컵을 다시 보며 식탁을 말하지 않으면 비운다", () => {
     const table={id:"registered-dining-table",label:"식탁",kind:"table" as const,dining:true as const,center:[8,4] as [number,number],top:.75,radius:1};
     const world=new WorldState({evidenceStepMs:1000,surfaces:()=>[table],floorAt:()=>0,roomAt:()=>null,devices:()=>[]});
@@ -150,7 +150,7 @@ describe("든 컵 잇기(1인칭 집기)", () => {
   it("식탁 컵 가까이(폰 눈 1.5m 안)에서 들린 컵을 YOLO가 다른 자리 새 후보로 잡아도, 장면 VLM이 손에 있음으로 답하면 그 컵(cup_1)으로 잇고 손에 있음을 넣는다. 새 id가 생기지 않는다", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) vfull(w, `e${t}`, t, [cupIn]);
-    // 그 사진을 찍은 때의 폰 눈(Codex 25ddddd 6: 답이 온 때의 눈이 아니다)
+    // 그 사진을 찍은 때의 폰 눈(답이 온 때의 눈이 아니다)
     const near = { ...look, eye: [1, 0] as [number, number] };
     w.setEye({ position: [9, 9], height_m: 1.4, yaw_deg: 0, pitch_deg: 0 }, 2000);
     full(w, "e2500", 2500, [lifted], [1, 0]);
@@ -280,7 +280,7 @@ describe("든 컵 잇기(1인칭 집기)", () => {
   });
 });
 
-describe("물건 식별과 종류(Codex 75104d7·38b5c83)", () => {
+describe("물건 식별과 종류", () => {
   it("같은 종류를 먼저 잇는다: 컵 옆 0.15m의 진짜 병이 있으면 VLM 병은 병으로 잇는다. 무리 다른 종류가 둘 이상이면 모호해 잇지 않는다", () => {
     const w = ws();
     const bottle = det("bottle", [250, 170, 20, 10]);
@@ -371,7 +371,7 @@ describe("VLM 동기화 흔들림 막기", () => {
   });
 });
 
-describe("Codex 25ddddd: VLM 확정과 사라짐 판정기·가림·모호한 든 컵", () => {
+describe("VLM 확정과 사라짐 판정기, 가림, 모호하게 들린 컵", () => {
   it("VLM으로 확정한 컵은 YOLO가 계속 못 봐도 그대로이고, 시야 안 VLM 사진 3장이 빼고 답하면 사라진다", () => {
     const w = ws();
     w.applyScene("e1000", 1000, scene(), new Map(), look);

@@ -262,7 +262,7 @@ export class GoalWatch {
   }
 
   /** 계획이 다루는 그 종류 물건이 모두 미리 만든 계획의 목표 물건(옮김 표시로 이어진 것 포함)인가. 하나도 없어도 아니다.
-   *  그 종류는 실행 전 검사와 같은 기준이다(집는 것이 대상 자신인 행동이면 지금 종류, 지금 컵인 bottle_1도 컵 대상, Codex 59447ec). */
+   *  그 종류는 실행 전 검사와 같은 기준이다(집는 것이 대상 자신인 행동이면 지금 종류, 지금 컵인 bottle_1도 컵 대상). */
   private mine(g: Goal, plan: AgentPlan): boolean {
     const world = this.o.world();
     if (!g.planObject) return false;
@@ -325,7 +325,7 @@ export class GoalWatch {
    *  쓰는 동안 만든 계획은 쓰는 중 기다림 한도(30초)를 넘으면 닫히므로 목표가 맡고, 사람이 떠나면 목표가 판단을 다시 부른다. */
   /** 화살표 없는 판단 답(next_index −1, from null)의 목표 트리거: 사람이 떠난 목표(fired)이고 떠난 것이 반영된 뒤 보낸 판단(afterLeave)이며, 그 답의 사람 상태가
    *  목표를 세운 화살표의 출발 상태가 아니고 도착(to, '*'면 다른 상태 아무것)이면 목표 행동. 화살표에 when이 있으면 서버가 그 조건을 볼 수 없어 null.
-   *  상태는 판단 답 그대로이고 목표 화살표 하나만 본다(다른 화살표를 고르지 않는다). FSM 판단이 다른 화살표 번호를 냈으면(행동 없는 화살표도) 그 답을 따른다(Codex b5da6c36 P2). 그 밖은 null.
+   *  상태는 판단 답 그대로이고 목표 화살표 하나만 본다(다른 화살표를 고르지 않는다). FSM 판단이 다른 화살표 번호를 냈으면(행동 없는 화살표도) 그 답을 따른다. 그 밖은 null.
    *  판단(src/brain/decide.ts goalTrigger)이 판단 기록을 내기 전에 물어 판단 기록·실행 추적이 같은 행동을 받는다. */
   private watchMeal(g: Goal, world: WorldView, cup: WorldObject | undefined, now: number): void {
     const v = g.view, meal = v.meal!;

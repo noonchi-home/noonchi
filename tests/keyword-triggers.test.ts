@@ -1,4 +1,4 @@
-// Trigger = 온톨로지 요소 하나의 변화(슬라이드 v7, src/brain/keyword/triggers.ts): 관계의 시작·끝, 속성 값의 바뀜.
+// Trigger = 온톨로지 요소 하나의 변화(src/brain/keyword/triggers.ts): 관계의 시작·끝, 속성 값의 바뀜.
 // 자리 Trigger(앉음·자리 떠남)는 대상 가구·가전 클래스마다 값이 하나다: 「sat down(chair)」.
 // 근거(evidence)는 그 변화를 적은 판단 글 줄이 있어야 받는다. 표본 시각은 기록(kw-water·kw-reenter)과 09(사람 사라짐 50.4초)의 실제 사건이다.
 import { describe, expect, it } from "vitest";

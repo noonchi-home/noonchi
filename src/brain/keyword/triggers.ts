@@ -1,4 +1,4 @@
-// Trigger = 온톨로지 요소 하나의 변화(슬라이드 v7): 관계의 시작·끝, 또는 속성 값의 바뀜. 자기반성은 Trigger를 바꾸지 않는다.
+// Trigger = 온톨로지 요소 하나의 변화다. 관계의 시작·끝, 또는 속성 값의 바뀜. 자기반성은 Trigger를 바꾸지 않는다.
 // 온톨로지는 src/world/vocab.ts B 장면그래프다: 관계 일곱(RELATIONS), 속성 셋(ATTRIBUTES: 장소·내용물·비전 상태).
 // 판단 AI(src/brain/userfsm/pick.ts)는 Trigger와 함께 근거(evidence)를 내고, 근거가 정의와 맞고 그 변화를 적은 판단 글 줄(src/brain/keyword/text.ts)이 있어야 받는다.
 // 자리 Trigger(앉음·자리 떠남)는 대상 가구·가전 클래스마다 값이 하나다: 「sat down(chair)」, 「left seat(sofa)」. FSM 화살표도 이 값으로 건다.

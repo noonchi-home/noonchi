@@ -1,7 +1,7 @@
 // 밤 FSM이 고르는 세 목록(상태·트리거·로봇 행동).
 // fsm 쪽(src/brain/userfsm/fsm.ts Lists)은 읽어서 쓰기만 한다.
 // 세 목록은 서로 연결하지 않는다: 어느 트리거로 어느 상태에 가고 무슨 행동을 하는지는 밤에 LLM이 정한다(정답 누설 막기).
-
+// 사진 AI가 사진 한 장의 장면그래프를 바로 답하고(VLM_FACTS_ONLY=1), 판단 글은 {person}{방}, {물건}{상태}{방}, {person}{관계}{대상} 줄이다
 // (src/brain/keyword/text.ts). 상황(하는 일)은 판단 AI가 장면그래프 변화로 판단한다. 상태는 이름만 둔다. 카메라 트리거는 온톨로지 변화다(triggers.ts).
 // 이름은 영어다: 판단 글 낱말(World State 영어 키)과 같은 말로 맞춘다. 상태 이름의 활동과 트리거 이름의 활동은 같은 낱말이다
 // (예: 트리거 「drinking started」 ↔ 상태 「drinking ongoing」). 예전 「음수 중」↔「마시기 시작」처럼 이름이 달라 판단 AI가 상태를 못 고르던 일을 막는다.
@@ -17,7 +17,7 @@ export const ACTIVITIES = [
 export const DOING = " ongoing";
 export const DONE = " done";
 
-/** 카메라 Trigger와 판단 글로 알아내는 기준: 온톨로지 변화 정의(src/brain/keyword/triggers.ts TRIGGER_DEFS)에서 나온다(슬라이드 v7).
+/** 카메라 Trigger와 판단 글로 알아내는 기준: 온톨로지 변화 정의(src/brain/keyword/triggers.ts TRIGGER_DEFS)에서 나온다.
  *  온톨로지로 적을 수 없는 하는 일 시작·멈춤 등은 빠졌다(triggers.ts NEW_WORD_CANDIDATES). */
 export const CAMERA_TRIGGERS: Readonly<Record<string, string>> = Object.fromEntries(TRIGGER_DEFS.map((d) => [d.name, triggerRule(d)]));
 

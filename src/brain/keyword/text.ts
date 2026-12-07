@@ -1,4 +1,4 @@
-// World State → 트리거 판단용 키워드 글(판단 글). 줄 하나가 B 장면그래프 온톨로지(src/world/vocab.ts) 요소 하나다(슬라이드 v7):
+// World State → 트리거 판단용 키워드 글(판단 글). 줄 하나가 B 장면그래프 온톨로지(src/world/vocab.ts) 요소 하나다.
 //   사람 줄 {person}{장소}: 사람 장소 속성. 방, 또는 안 보이면 not_visible(자리 떠남 = 사람.장소 → 안 보임). 예 {person}{kitchen}, {person}{not_visible}
 //   물건·가전 줄 {물건}{값}{방}: 내용물 속성(has_contents·empty·contents_unknown)이나 비전 상태 속성(turned_on·turned_off)과 그것이 있는 방. 값이 없으면 {물건}{방}
 //   관계 줄 {주어}{관계}{대상}: 관계 일곱 가운데 판단 글에 오는 것. 사람 → 물건 holding·mouth_on(시연자가 들고 가는 컵은 {camera_holder}{holding}), 사람 → 가구 sitting_on·lying_on·standing_at,
@@ -67,8 +67,8 @@ export function graphLines(world: WorldView, o: { nowMs: number; held?: Held }):
   /** 그 칸의 값: 이번에 확정이면 그 값, 아니면 들고 있던 확정 값(2번 이어 안 나오면 버림). */
   const value = (key: string, target: Target, facet: Facet, f: WorldFact | undefined): { value: string; since: number } | undefined => {
     const was = held.get(key);
-    // 앉아 있음이 사진 사이에 끊기지 않고 이어지는 동안은 VLM이 자리 이름을 바꿔 불러도 같은 자리다: 처음 이름을 지킨다( control 결정,
-    // 01은 소파를 사진마다 couch · chair로 번갈아 불렀다). 끊김은 다른 자세 값이 확정되거나, 앉음 값이 2번 이어 안 나오거나, 사람이 안 보일 때다
+    // 앉아 있음이 사진 사이에 끊기지 않고 이어지는 동안은 VLM이 자리 이름을 바꿔 불러도 같은 자리로 보고 첫 이름을 유지한다.
+    // 끊김은 다른 자세 값이 확정되거나, 앉음 값이 2번 이어 안 나오거나, 사람이 안 보일 때다
     if (facet === "posture_rel" && was && f && sitting(was.value) && sitting(f.value) && fresh(target, facet, f, o.nowMs)) {
       was.miss = 0;
       return was;

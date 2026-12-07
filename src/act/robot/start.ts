@@ -399,7 +399,7 @@ export class Starter extends Part {
       this.ungap(d, job.at);
       return cancelDraft(EXEC_TEXT.closerNewer);
     }
-    // 만드는 사이 진행 중 계획이 손대는 단계에 들어갔으면 바꾸지 않는다(판단 받을 때와 같은 지킴, Codex 79f25b8). 다음 판단에서 다시 짠다
+    // 만드는 사이 진행 중 계획이 손대는 단계에 들어갔으면 바꾸지 않는다(판단 받을 때와 같은 지킴). 다음 판단에서 다시 짠다
     const context = this.context();
     if (context.docking && this.returningFromCupCheck(d)) { core.dock.drop(); context.docking=false; }
     const gate = core.manager.offer(d, d.source === "speech" || saidIn(d.textSent).length > 0, context,
@@ -575,7 +575,7 @@ export class Starter extends Part {
     this.core.steps.activate(r, r.pendingStep ?? 0);
   }
 
-  /** 목표 실행의 대상 물건 id(실행 전 검사와 같은 기준: 집는 것이 대상 자신인 행동이면 지금 종류, Codex 59447ec P2). 목표 실행이 아니거나 없으면 null. */
+  /** 목표 실행의 대상 물건 id(실행 전 검사와 같은 기준: 집는 것이 대상 자신인 행동이면 지금 종류). 목표 실행이 아니거나 없으면 null. */
   private goalTarget(r: Run): string | null {
     const spec = taskOf(r.plan.task);
     if (r.leftAt === null || !spec?.target) return null;
@@ -583,7 +583,7 @@ export class Starter extends Part {
   }
 
   /** 실행 전 검사 기준: 목표 실행이면 떠나기 직전 GOAL_DEFAULTS.leaveSeenMs 앞(seenSince). 첫 단계가 그 대상을 다루면(집기로 시작) 떠난 때(leftAt):
-   *  떠나기 전 사진만으로 집기를 시키지 않고 떠난 뒤 사진을 기다리며, 없으면 실행 전 찾기로 간다(Codex 59447ec P2). 목표 실행이 아니면 없음. */
+   *  떠나기 전 사진만으로 집기를 시키지 않고 떠난 뒤 사진을 기다리며, 없으면 실행 전 찾기로 간다. 목표 실행이 아니면 없음. */
   private startSince(r: Run): number | undefined {
     if (r.seenSince === null) return undefined;
     const id = this.goalTarget(r);

@@ -340,8 +340,7 @@ export class ExecutionTracker {
     if (open && matches(open.decision) && (cause.kind === "replay" || !open.carried.size)) core.steps.finish(open, "failed", reason, "cancelled");
   }
 
-  /** 사용자 FSM이 낸 컵 치우기 실행 중 sat down(chair) 또는 (사람, 들고 있다, 그 컵) 시작이면 남은 단계를 취소하고 대기 자리로 간다
-   *. 미리 만든 계획도 버린다. */
+  /** 사용자 FSM이 낸 컵 치우기 실행 중 sat down(chair) 또는 (사람, 들고 있다, 그 컵) 시작이면 남은 단계를 취소하고 대기 자리로 간다. 미리 만든 계획도 버린다. */
   cancelFsmCup(cause: "sat_down" | "picked_up"): void {
     const core = this.core;
     const reason = FSM_CANCEL_TEXT[cause];

@@ -1,4 +1,4 @@
-// 물건을 피하는 계획 길(대시보드 다시 짜기 의견 3b): 한양목련 실제 장면에서 거실 대기 자리 → 식탁 → 싱크대 컵 치우기 계획.
+// 한양목련의 컵 치우기 계획은 거실 대기 자리에서 식탁을 거쳐 싱크대로 가면서 장애물을 피한다.
 // 계획 길은 이동 가능 점 격자(src/layout/walk-grid.ts)를 따라 x·z 축과 나란하게 꺾이고, 욕실·가구 상자 + 0.18m를 지나지 않고, 가구 앞자리에서 끝난다.
 import { describe, expect, it } from "vitest";
 import type { DecisionRecord } from "../src/contract/events.js";

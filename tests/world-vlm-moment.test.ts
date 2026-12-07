@@ -262,14 +262,14 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
     expect(said("d1")).not.toContain("drank");
   });
 
-  // Codex P2(caf638f): 늦게 도착한 옛 마심 답이 더 새 사진으로 확인한 내용물을 다시 열었다
+  // 늦게 도착한 옛 마심 답이 더 새 사진으로 확인한 내용물을 다시 열었다
   it("확인 근거(가장 새 확인 사진)보다 옛 마심은 늦게 와도 열지 않는다", () => {
     const w = filled();
     expect(again(answer(w, 6000, [["v1", "drank"]], 0))).toEqual([]);
     expect(w.view(8000).objects[0]?.facts.contents).toMatchObject({ value: "has_contents", certainty: "confirmed" });
   });
 
-  // Codex P2(caf638f): 겹친 구간을 끝없이 늘려 8초 안에 되풀이된 다른 마심까지 한 사건이 돼, 그 사이 확인된 내용물이 다음 마심에 다시 열리지 않았다
+  // 겹친 구간을 끝없이 늘려 8초 안에 되풀이된 다른 마심까지 한 사건이 돼, 그 사이 확인된 내용물이 다음 마심에 다시 열리지 않았다
   it("사건 사이에 내용물이 확인됐으면 구간이 겹쳐도 새 사건이다", () => {
     const w = filled();
     expect(again(answer(w, 10000, [["v1", "drank"]]))).toHaveLength(1);
@@ -291,7 +291,7 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
   });
 });
 
-// Codex P2(caf638f): 잇기(relink)가 내용물 상태는 옮겼지만 물건 id별 사건 기록은 옮기지 않아, 합친 뒤 같은 마심을 새 id로 답하면 새 사건이 됐다
+// 잇기(relink)가 내용물 상태는 옮겼지만 물건 id별 사건 기록은 옮기지 않아, 합친 뒤 같은 마심을 새 id로 답하면 새 사건이 됐다
 it("잇기는 마시기·따르기 사건 기록도 대상 id로 옮긴다: 합친 뒤 같은 마심(구간 겹침)은 다시 열지 않는다", () => {
   const w = ws();
   const bottle = (facts: [string, SceneState][] = []): SceneObservation => ({ objects: [{ ...CUP, cls: "bottle" }], observations: facts.map(([object_id, state]) => ({ object_id, state })) });

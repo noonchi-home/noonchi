@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmRunner, saidStates } from "../src/brain/userfsm/run.js";
 
-// 음수·TV 시청 예시 FSM(타이머 10초).
+// 음수·TV 시청 예시 FSM, 타이머 10초
 const example = (): UserFsm => ({
   states: [
     { id: "drinking ongoing", timerSec: 10, next: [
@@ -39,7 +39,7 @@ function expectWatch(events: ReturnType<UserFsmRunner["clock"]>, at: number) {
 const cam = (sec: number, trigger: string, state?: string) => ({ t: s(sec), trigger, ...(state ? { state } : {}) });
 
 describe("사용자 FSM 움직이기", () => {
-  it("예시 FSM: LLM 상태 두 번으로 대기에서 나감, 타이머 다시 안 켬, Timeout, 가전 트리거는 카메라 시각을 기다림, 이미 켜진 TV는 안 켬, 화살표 없는 트리거는 무시", () => {
+  it("LLM 상태 두 번으로 대기에서 나감, 타이머 다시 안 켬, Timeout, 가전 트리거는 카메라 시각을 기다림, 이미 켜진 TV는 안 켬, 화살표 없는 트리거는 무시", () => {
     const r = new UserFsmRunner(example());
     expect(r.state).toBe("idle");
     expect(r.camera(cam(0, "물을 마심", "drinking ongoing"))).toEqual([{ t: s(0), kind: "ignore", trigger: "물을 마심", from: "idle" }]);
@@ -300,7 +300,7 @@ describe("타이머는 켠 상태를 떠나면 멈춘다", () => {
   });
 });
 
-// 여러 활동(명세): 마시며 TV 보기. Trigger 이름은 src/brain/keyword/triggers.ts
+// 여러 활동: 마시며 TV 보기. Trigger 이름은 src/brain/keyword/triggers.ts
 const both = (): UserFsm => ({ states: [
   { id: "drinking ongoing", timerSec: 16, next: [
     { on: ["left seat(sofa)"], action: "Start_Timer", to: "drinking ongoing" },
@@ -424,7 +424,7 @@ describe("여러 활동을 함께 켜 둔다", () => {
     expect([...r.activities]).toEqual([["watching_tv", "watching_tv ongoing"]]);
   });
 
-  it("「시간 다 됨」 기다림은 말한 활동의 타이머가 돌 때만이다(Ruling 5): 음수 타이머가 돌면 「drinking done」 두 번에도 기다리고, 시청 타이머만 돌면 맞춘다", () => {
+  it("「시간 다 됨」 기다림은 말한 활동의 타이머가 돌 때만이다: 음수 타이머가 돌면 「drinking done」 두 번에도 기다리고, 시청 타이머만 돌면 맞춘다", () => {
     const waits = drinkingThenTv();
     waits.camera(cam(6, "left seat(sofa)"));
     waits.camera(cam(8, "none", "drinking done"));
@@ -455,7 +455,7 @@ describe("여러 활동을 함께 켜 둔다", () => {
   });
 });
 
-describe("낮 LLM이 활동마다 말한 상태로 맞춘다(명세 7·8)", () => {
+describe("낮 LLM이 활동마다 말한 상태로 맞춘다", () => {
   it("saidStates: 목록이 있으면 목록, 아니면 상태 하나, 없으면 빈 목록", () => {
     expect(saidStates({ states: ["drinking done", "watching_tv ongoing"] })).toEqual(["drinking done", "watching_tv ongoing"]);
     expect(saidStates({ state: "drinking ongoing" })).toEqual(["drinking ongoing"]);

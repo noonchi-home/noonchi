@@ -331,7 +331,7 @@ test("Tailscale 상태를 읽지 못하면 시작하지 않는다", async () => 
   assert.equal(deps.calls.some((x) => x[0] === "spawn"), false);
 });
 
-// 127.0.0.1 빈 포트에 연다. 이 PC의 도구 샌드박스에서는 소켓 호출이 가끔 EFAULT로 실패해 다시 연다
+// 127.0.0.1 빈 포트에서 열고, 소켓 호출이 EFAULT로 실패하면 다시 시도한다.
 async function listenLocal() {
   for (let i = 0; ; i++) {
     try {

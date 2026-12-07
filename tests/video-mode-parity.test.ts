@@ -169,7 +169,7 @@ describe("영상 모드인지 아는 길은 하나다", () => {
     expect(videoAliases("c.ts", "const v = video;\nspeakFor(video);\nmode(1, video);\nif (video) go();\nconst x = video ? 1 : 2;\ncreate({ ...video, a });")).toEqual([
       "c.ts:1: const v = video;", "c.ts:2: speakFor(video);", "c.ts:3: mode(1, video);",
     ]);
-    // 허용 표시를 단 줄에서 별칭을 만들고 그 별칭으로 가르는 꼴(Codex P3): 부정 두 번, 객체 칸, 참·거짓만 내는 삼항, &&, 비교
+    // 허용 표시를 단 줄에서 별칭을 만들고 그 별칭으로 가르는 꼴: 부정 두 번, 객체 칸, 참·거짓만 내는 삼항, &&, 비교
     expect(videoAliases("c.ts", [
       "const isClip = !!video; // 영상 모드: 카메라 입력",
       "start({ mode: video }); // 영상 모드: 카메라 입력",

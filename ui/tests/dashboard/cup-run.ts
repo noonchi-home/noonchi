@@ -1,7 +1,3 @@
-
-// 다섯 순간(0 지켜보기, 1~4 계획 단계)의 계획과 맞춘 눈. 단계 상태는 앞 done·지금 active·뒤 pending, 0이면 계획 없음.
-// 눈 자리는 0·1 시작 자리, 2 식탁 구간 끝, 3 싱크대 구간 가운데, 4 길 끝이고 yaw는 그 구간 방향이다.
-
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { EyeEvent } from "../../../src/contract/events.ts";
@@ -14,6 +10,7 @@ import { assemblePlan } from "../../../src/agent/planShape.ts";
 import { loadCatalog } from "../../../src/layout/catalog.ts";
 import { walkWay } from "../../../src/layout/walk-grid.ts";
 import type { Check } from "../../src/dashboard/checks/checks";
+import { matchedEye } from "./fixtures";
 import { homeIndexOf } from "../../src/dashboard/home";
 import { MOKRYEON_MAP_CAMERA } from "../../src/twin/3d/projection";
 
@@ -31,7 +28,7 @@ const fp = floorPlanFrom(SCENE);
 fp.robot = { ...fp.robot, position: START, room: "living" };
 const byType = (type: string) => [...fp.objects.values()].find((o) => o.type === type)!;
 const [table, sink] = [byType("dining_table"), byType("sink_counter")];
-export const CUP_PLAN: PlanView = assemblePlan({ ...fp, robot: { ...fp.robot, reachable: fp.rooms.map((r) => r.id) } },
+const ROUTE_PLAN: PlanView = assemblePlan({ ...fp, robot: { ...fp.robot, reachable: fp.rooms.map((r) => r.id) } },
   { id: "cup", goal: "컵 치우기", judgment: "", source: "brain", dryRun: true, nowIso: "2026-11-09T00:00:00.000Z" }, [
     { kind: "move", label: STEP_LABEL.goTable, target: { objectId: table.id, ...(table.room ? { room: table.room } : {}) }, to: table.position },
     { kind: "act", label: STEP_LABEL.pickCup, target: { objectId: table.id } },
@@ -44,18 +41,25 @@ export const TABLE = objects.find((o) => o.type === "dining_table")!.id;
 export const SINK = objects.find((o) => o.type === "sink_counter")!.id;
 
 export function moment(index: number): { plan: PlanView | null; eye: EyeEvent } {
-  const [toTable, toSink] = CUP_PLAN.legs;
-  const positions = [START, START, CUP_PLAN.path[toTable!.end]!, CUP_PLAN.path[Math.floor((toTable!.end + toSink!.end) / 2)]!, CUP_PLAN.path[toSink!.end]!];
-  const eye: EyeEvent = { position: positions[index] ?? START, height_m: 1.2, yaw_deg: 180, pitch_deg: -8, tracking: "ok", at: "2026-11-01T00:00:00.000Z" };
+  const [toTable, toSink] = ROUTE_PLAN.legs;
+  const positions = [
+    START, START, ROUTE_PLAN.path[toTable!.end]!,
+    ROUTE_PLAN.path[Math.floor((toTable!.end + toSink!.end) / 2)]!,
+    ROUTE_PLAN.path[toSink!.end]!,
+  ];
+  const eye = matchedEye(positions[index]);
   const plan: PlanView | null = index === 0 ? null : {
-    ...CUP_PLAN, revision: index, status: "running",
-    steps: CUP_PLAN.steps.map((step, i) => ({ ...step, status: i + 1 < index ? "done" : i + 1 === index ? "active" : "pending" })),
+    ...ROUTE_PLAN,
+    revision: index,
+    status: "running",
+    steps: ROUTE_PLAN.steps.map((step, i) => ({
+      ...step, status: i + 1 < index ? "done" : i + 1 === index ? "active" : "pending",
+    })),
   };
   return { plan, eye };
 }
 
-
-export const PLAN: PlanView = moment(1).plan!;
+export const PLAN = moment(1).plan!;
 
 /** 계획 대상 확인 줄(대시보드 확인 목록이 계획에서 만드는 것과 같음): 식탁, 싱크대. */
 export const PLAN_CHECKS: Check[] = [

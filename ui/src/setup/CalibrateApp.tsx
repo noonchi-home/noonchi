@@ -8,7 +8,7 @@
 // 영상 옆에는 대시보드와 같은 트윈에 지금 폰 눈을 그려(CalibrateTwin) 구간 시작 자리에서 제대로 움직이는지 본다.
 // 걷기 길 영상(placements.json track video, GET …/<sha>의 replay)은 렌더처럼 눈 자리를 영상 시각 걷기 자리로 두고 방향만 폰에서 받는다.
 // 칸 시작 자리도 그 칸 시각의 걷기 길 자리다(방향은 앞 칸 끝 점). 기록 파일에는 폰 눈 그대로 남는다(렌더는 이 영상에서 방향만 쓴다).
-// 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다. 화면 배치는 시안 sketch-calibrate.html.
+// 영상 목록·폰 상태는 GET /api/phone/camera-track을 1초마다, 시작 자리는 /api/phone/start-pose를 쓴다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CameraTrack, CameraTrackPhone, CameraTrackPoint, CameraTrackRecord, CameraTrackReplay, CameraTrackSegment, CameraTrackStart, CameraTrackVideo,

@@ -33,7 +33,7 @@ function Button({ title, onPress, disabled = false }: {
   </Pressable>;
 }
 
-// 로딩 화면(시안 2의 B): 마스코트 상체만 화면 아래에 보이고 발·꼬리는 화면 밖으로 잘린다(launch-layout.ts)
+// 로딩 화면에서는 마스코트 상체만 화면 아래에 보이고 발·꼬리는 화면 밖으로 잘린다(launch-layout.ts)
 function Loading() {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();

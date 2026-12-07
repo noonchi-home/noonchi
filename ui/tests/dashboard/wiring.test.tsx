@@ -1,34 +1,8 @@
-// 대시보드가 서버 자료(/events·health)를 화면에 잇는다: 할 일 진행도·말풍선 카드·마스코트 방향·시간 줄 카드·대시보드 폰 칸 영상과 YOLO 상자·설정의 연결 상태.
-
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { DeviceView, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import { Dashboard } from "../../src/dashboard/Dashboard";
-import { planAt as testPlanAt } from "./fixtures";
-
-const dashboardTestWorld = () => ({ at_ms: 950, frame_ms: 950, vlm_missing: 0, yolo_missing: 0,
-  eye: null, fixtures: [], devices: [], objects: [{ id: "cup_1", cls: "cup", label: "컵",
-    visible: true, status: "seen", surface: "table", position: [8, 0.8, 4], room: "living", last_seen_ms: 950, since_ms: 950, facts: {} }],
-  person: { visible: true, since_ms: 950, last_seen_ms: 950,
-    count: 1, position: [8, 4], position_ms: 950, room: "living", room_label: "거실", near: [], holding: [], facts: {}, answered_ms: null },
-}) as unknown as Extract<ServerMessage, { type: "world" }>["world"];
-const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
-  frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
-    mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
-} as unknown as ServerMessage;
-const sampleLine = (index: number) => "단계 안내 " + index;
-function socketInputs(index: number): ServerMessage[] {
-  const plan = index === 0 ? null : testPlanAt(index);
-  const decision = { type: "brain", event: { type: "decision", status: "valid", seq: index, at_ms: 950,
-    action: plan?.goal ?? null, prediction: { observation: "식탁 위의 컵이 보여요.", reasoning: "컵 위치를 확인했어요", task_index: index === 0 ? -1 : 0 },
-    fsm: plan ? { state: "left_cup", trigger: null, learned: false } : null, assist: "noonchi",
-    world: { objects: [], person_visible: false, vlm_missing: 0, yolo_missing: 0 },
-  } } as unknown as ServerMessage;
-  const eye = { type: "eye", eye: { position: [5, 4], height_m: 1.2, yaw_deg: 180, pitch_deg: -8, tracking: "ok", at: "2026-11-01T00:00:00.000Z" } } as const;
-  const say = { type: "say", at_ms: 951, text: sampleLine(index), id: "test-line-" + index } as const;
-  return [{ type: "plan", plan }, decision, eye as unknown as ServerMessage, say as unknown as ServerMessage, dashboardTestMask];
-}
-
+import { BOX, observedWorld, planAt, seenEvent } from "./fixtures";
 
 const SPOT = new Map<string, { x: number; y: number; visible: boolean }>();
 vi.mock("../../src/twin/use-anchors", () => ({
@@ -72,8 +46,6 @@ function stubServer(eye: boolean, twin = true, replays?: {id: string; home: stri
   return health;
 }
 
-const moment = (n: number) => socketInputs(n);
-const statusCells = (label: string) => within(screen.getByRole("rowheader", { name: label }).closest("tr")!).getAllByRole("cell");
 const called = (path: string) => vi.mocked(fetch).mock.calls.some((c) => c[0] === path);
 const phonePane = () => screen.getByRole("region", { name: "폰 카메라" });
 
@@ -154,6 +126,7 @@ describe("대시보드 자료 연결", () => {
       return ordinary(p);
     }));
     render(<Dashboard/>);
+    await waitFor(() => expect(called("/twin/bake/manifest.json")).toBe(true));
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
     const toggle = await screen.findByRole("button",{name:"로봇 1인칭"});
     act(() => FakeSocket.last!.onopen?.());
@@ -212,18 +185,12 @@ describe("대시보드 자료 연결", () => {
 
   it("기본 대시보드는 실제 계획과 Trace를 세 칸에 받아 집을 다시 열면 이전 줄을 지운다", async () => {
     await mount(false);
-    const tracePlan = testPlanAt(2);
-    const hello = { type: "hello", devices: 0, provider: null, hub: "memory", home: "h", trace_epoch: "dashboard-socket" } as const;
-    const trace = { type: "trace", epoch: "dashboard-socket", rows: [{ id: "dashboard-socket:one", activity_id: "cup", rev: 1, kind: "EXECUTION", name: "집기 안내", input: "컵", output: "시연자 수행 대기", started_ms: 250, ended_ms: null, state: "pending", refs: { plan_id: tracePlan.id, step_id: tracePlan.steps[1]!.id } }] } as const;
-    send([hello, { type: "plan", plan: tracePlan }, trace as unknown as ServerMessage]);
     expect(screen.getByRole("group", {name:"Digital Twin"})).toContainElement(screen.getByRole("group", {name:"Vision"}));
     expect(screen.getByRole("complementary")).toContainElement(screen.getByRole("group", {name:"Agent Trace"}));
-    const active = [...moment(2)].reverse().find(m => m.type === "plan");
-    expect(active?.type).toBe("plan");
-    if (active?.type !== "plan" || !active.plan) throw new Error("컵 집기 계획이 있어야 한다");
-    const step = active.plan.steps.find(p => p.status === "active")!;
-    const objectId = step.target?.objectId ?? "cup";
-    const refs = { plan_id: active.plan.id, object_id: objectId };
+    const plan = planAt(2);
+    const active = { type: "plan", plan } as const;
+    const step = plan.steps[1]!;
+    const refs = { plan_id: plan.id, object_id: "cup" };
     const rows = [
       { id: "house:b", activity_id: "house:work", rev: 1, kind: "EXECUTION", name: "집기 안내", input: "컵 · 식탁",
         output: "시연자 수행 대기", started_ms: 250, ended_ms: null, state: "pending", refs: { ...refs, step_id: step.id } },
@@ -236,11 +203,11 @@ describe("대시보드 자료 연결", () => {
     expect(screen.getByRole("group", { name: "Agent Trace" })).not.toHaveTextContent("시연자 수행 대기");
   });
 
-  // 의견 4: 「집 전체」 단추와 overview 화면을 없앴다. 옛 주소로 열어도 기본 세 칸 배치다
+  // 이전 overview 주소도 기본 세 칸 화면을 연다.
   it("?view=overview로 열어도 기본 세 칸 배치이고 「집 전체」 링크·마스코트·메시지 상자가 없다", async () => {
     history.replaceState(null, "", "/?view=overview");
     await mount(false);
-    send(moment(2));
+    send([{ type: "plan", plan: planAt(2) }]);
     expect(screen.getByRole("group", {name:"Digital Twin"})).toContainElement(screen.getByRole("group", {name:"Vision"}));
     expect(screen.queryByRole("link", { name: "집 전체" })).toBeNull();
     expect(screen.queryByRole("region", { name: "마스코트" })).toBeNull();
@@ -271,20 +238,20 @@ describe("대시보드 자료 연결", () => {
 
   it("폰 서버가 꺼져 있으면(health.eye false) 대시보드 폰 칸은 연결 QR이다", async () => {
     await mount(false);
-    send(moment(2));
+    send([seenEvent([BOX])]);
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
     expect(phonePane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
   });
 
   it("폰 서버가 켜져 있어도 첫 장 전에는 QR이고 마스크가 없다. 영상에 첫 장이 오면 QR이 없어지고 컵 마스크와 이름표가 보인다", async () => {
     await mount(true);
-    send(moment(2));
+    send([seenEvent([BOX])]);
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
     expect(phonePane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
     fireEvent.load(phonePane().querySelector<HTMLImageElement>("[data-eye-video] img")!);
     await waitFor(() => expect(screen.queryByRole("img", { name: "폰 연결 QR" })).toBeNull());
     // 물체 모양(seen)은 600ms 넘게 안 오면 지운다: 새 seen이 오면 마스크 canvas와 컵 이름표가 보인다. 네모 상자는 없다
-    send(moment(2));
+    send([seenEvent([BOX])]);
     expect(phonePane().querySelector("canvas[data-masks]")).not.toBeNull();
     expect([...phonePane().querySelectorAll("[data-detection-label]")].map((t) => t.textContent)).toEqual(["컵"]);
     expect(phonePane().querySelector('[data-detection], [data-slot="bounding-box"]')).toBeNull();
@@ -292,8 +259,7 @@ describe("대시보드 자료 연결", () => {
 
   it("사람 사실이 들어와도 Vision 하단에 장소·자세·행동 칩을 표시하지 않는다", async () => {
     await mount(true);
-    const world = dashboardTestWorld();
-    send([{ type: "world", world }]);
+    send([{ type: "world", world: observedWorld() }]);
     expect(phonePane()).not.toHaveTextContent(/장소 ·|자세 ·|물체 ·|행동 ·/);
     expect(phonePane().querySelector("[data-keywords]")).toBeNull();
   });
@@ -313,7 +279,6 @@ describe("대시보드 자료 연결", () => {
 
   it("설정의 허브 상태가 소켓 끊김과 재연결을 따르고 트윈에 연결 칩이 생기지 않는다", async () => {
     await mount(false);
-    send(moment(2));
     fireEvent.keyDown(window, { key:"1", code:"Digit1", ctrlKey:true });
     const hub = within(await screen.findByRole("list", {name:"허브 상태"}));
     expect(hub.getByText("실시간 연결됨")).toBeVisible();

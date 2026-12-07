@@ -94,7 +94,7 @@ describe("video-check", () => {
     expect(plain.camera).toEqual({});
     expect(phoneUrl("http://127.0.0.1:8210", "cup-demo.mp4", plain.steps, plain.camera)).toBe("http://127.0.0.1:8210/phone/?clip=cup-demo.mp4");
   });
-  
+  // 영상 빠르기를 폰 주소 rate=로 넘긴다
   it("--rate(0.25~2, 기본 1)는 폰 주소에 rate=로 붙는다. 1이면 붙이지 않는다(지금과 같다)", () => {
     const a = parseArgs(["--clip", "wide.mp4", "--rate", "0.75"]);
     if (typeof a === "string") throw new Error(a);
@@ -633,7 +633,7 @@ describe("video-check", () => {
       expect(judgeState({ ...base, planStatus: "done" })).toBe("done");
       expect(judgeState({ ...base, planStatus: "done", due: 1 })).toBe("watch");
     });
-    
+    // 끝난 계획은 완료 문장이 폰 명령 줄에 보인 뒤 DONE_TAIL_MS(2초)까지 녹화한다
     it("계획이 끝남(done)이면 완료 문장이 보인 뒤 2초까지 본다. 완료 문장이 8초 안에 안 오면 끝낸다. 실패·취소는 기다리지 않는다", () => {
       expect(DONE_TAIL_MS).toBe(2000);
       const done = { ...base, planStatus: "done" };
@@ -1028,7 +1028,6 @@ describe("video-check", () => {
   });
 });
 
-
 describe("녹화는 대시보드 한 화면만, 트윈이 다 뜬 뒤 시작", () => {
   it("--record는 기본으로 대시보드만 녹화하고(--record-phone이면 폰도), --chrome은 그리기 방식(기본 headless-gpu)이다", () => {
     const a = parseArgs(["--clip", "cup-demo.mp4", "--record", "demo-backup"]);
@@ -1121,7 +1120,7 @@ describe("영상 전 오늘 기억 확인", () => {
   });
 });
 
-
+// 미니맵 녹화 창은(?view=minimap) 1280×720으로, 초당 장 수는 --record-fps
 describe("미니맵만 녹화(--record-view minimap, --record-fps)", () => {
   it("--record-view minimap이면 녹화 보기가 minimap, 없으면 top, 다른 값이면 까닭을 알려 준다", () => {
     const a = parseArgs(["--clip", "wide.mp4", "--record", "out", "--record-view", "minimap"]);
@@ -1210,7 +1209,7 @@ describe("미니맵만 녹화(--record-view minimap, --record-fps)", () => {
   }, 60_000);
 });
 
-
+// 미니맵 녹화는 장면 폴더와 판 기록(run.json)을 남겨 scripts/minimap-cut.ts가 이은 영상을 만든다
 describe("미니맵 녹화는 이은 영상 재료를 남긴다", () => {
   it("main: minimap 보기면 장면 폴더를 지우지 않고(keepFrames) 녹화 시작 시각·장면·짝·영상 조각·첫 영상 길이를 run.json(CUT_RUN_FILE)에 쓴다", () => {
     const src = readFileSync(new URL("../scripts/video-check.ts", import.meta.url), "utf8");

@@ -1,4 +1,4 @@
-// 지도 카메라(그림 픽셀 가운데 + 배율, 시안 Camera와 같음) ↔ three 정사영 틀, 판 transform, 움직임 곡선.
+// 지도 카메라(그림 픽셀 가운데 + 배율) ↔ three 정사영 틀, 판 transform, 움직임 곡선.
 // 정사영이라 카메라 확대·이동은 화면 위 판의 2D 변환(translate·scale)과 같다.
 import * as THREE from "three";
 import { basis, type OrthoCamera } from "./projection";

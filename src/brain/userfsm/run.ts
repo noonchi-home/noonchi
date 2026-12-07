@@ -1,18 +1,18 @@
 // 사용자 FSM을 움직이는 코드(3단계). 트리거를 받아 상태를 옮기고, 로봇이 할 행동과 기록을 내놓는다. LLM은 부르지 않는다.
 // 시간은 트리거에 붙은 사진 시각(밀리초)으로 잰다. 「지금」은 카메라 결과(「없음」 포함)의 시각이다.
 // 가전 트리거는 카메라 시각이 그 시각을 지날 때까지 기다렸다가 시각 순서로 처리한다.
-// 활동 여럿을 함께 켜 둔다(specs/2026-12-03-userfsm-multi-activity.md): 켜진(~ ongoing) 활동마다 상태 하나를 들고, 「~ done」에 들어가면 그 활동은 빠진다.
+// 활동 여럿을 함께 켜 둔다: 켜진(~ ongoing) 활동마다 상태 하나를 들고, 「~ done」에 들어가면 그 활동은 빠진다.
 // 신호는 출발 상태들(켜진 활동들의 상태 + 마지막으로 들어간 상태 `state`)의 화살표를 모두 탄다. 도착 활동이 같은 화살표가 둘이면 먼저 나온 하나만 탄다.
-// 화살표는 도착 상태의 활동만 바꾼다. 앞 활동은 그 활동의 「~ done」으로 갈 때만 끝난다(명세 3·4).
-// LLM은 2초마다 「지금 상태 + 트리거」를 말한다(둘 다 쓴다). 먼저 트리거로 화살표를 탄다(없으면 무시하고 기록).
+// 화살표는 도착 상태의 활동만 바꾼다. 앞 활동은 그 활동의 「~ done」으로 갈 때만 끝난다.
+// LLM은 2초마다 「지금 상태 + 트리거」를 말한다. 먼저 트리거로 화살표를 탄다(없으면 무시하고 기록).
 // 그다음 LLM이 두 번 연속 같은 상태를 말했는데 그 활동의 지금 상태와 다르면: 그 활동 자기 상태(꺼진 활동이면 `state`)에서
-// 「→ 그 상태」 화살표가 있으면 맞추지 않고 그 화살표의 Trigger를 기다린다(대본 C-2 마시기 시작으로 음수 중).
+// 「→ 그 상태」 화살표가 있으면 맞추지 않고 그 화살표의 Trigger를 기다린다.
 // 화살표가 없으면 행동 없이 옮기고 기록한다(밤 자기반성 재료, 02: 대기 → TV 시청 중). FSM에 없는 상태면 무시하고 기록한다.
 // 대기(처음 상태)의 화살표: FSM이 「<활동> ongoing」으로 들어가는 화살표에 그 활동의 시작 Trigger(「<활동> started」, 예: drinking started)를 쓰면
 // 대기에서도 그 Trigger로 그 상태에 들어간다. 대기는 아무 활동도 시작하지 않은 때라, 다른 Trigger(의자 앉음 · 컵 듦)는 대기에서 타지 않는다.
 // 타이머는 활동마다 따로이고 켠 상태의 것이다. 켠 상태를 떠나면 멈춘다:
 // 그 상태의 Stop_Timer 화살표, 켠 상태에서 다른 상태로 가는 화살표·LLM 상태 맞추기, 그 활동의 상태가 다른 상태로 바뀜 모두 같다.
-// 켠 상태를 떠나지 않는 다른 활동의 화살표는 그 타이머를 건드리지 않는다(명세 5). 다 되면 켠 상태의 Timeout 화살표를 탄다.
+// 켠 상태를 떠나지 않는 다른 활동의 화살표는 그 타이머를 건드리지 않는다. 다 되면 켠 상태의 Timeout 화살표를 탄다.
 // 화살표 조건(when): 그 Trigger들이 모두 지금 성립할 때만 탄다. 가전은 그 가전의 마지막 신호, 자리는 그 가구의 마지막 앉음 · 떠남이다.
 // 조건이 안 된 화살표가 가는 상태는 LLM 상태 맞추기로도 가지 않는다(09: 소파에 앉았지만 TV가 안 켜졌으면 시청 중으로 맞추지 않고 타이머를 기다린다).
 import type { SofaViewingObservation, TvVacancyObservation, TvViewingEvidence, UserFsmEvent } from "../../contract/userfsm.js";
@@ -75,7 +75,7 @@ export class UserFsmRunner {
   state = IDLE;
   /** 켜진(~ ongoing) 활동 → 그 활동의 상태, 넣은 차례. 「~ done」에 들어가면 빠지고, 다시 「~ ongoing」이면 맨 뒤로 들어간다. */
   readonly activities = new Map<string, string>();
-  /** 활동 → 그 활동의 타이머, 넣은 차례(명세 5). */
+  /** 활동 → 그 활동의 타이머, 넣은 차례. */
   private timers = new Map<string, Timer>();
   private vacancy: { end: number; device: string } | undefined;
   private waiting: RunnerInput[] = [];
@@ -229,7 +229,7 @@ export class UserFsmRunner {
     return [...new Set([...this.activities.values(), this.state])];
   }
 
-  /** LLM이 활동마다 두 번 연속 같은 상태를 말했으면 그 활동을 그 상태로 맞춘다(명세 7). */
+  /** LLM이 활동마다 두 번 연속 같은 상태를 말했으면 그 활동을 그 상태로 맞춘다. */
   private align(x: CameraResult, out: Happened[]): void {
     const said = saidStates(x);
     const prev = this.lastSaid;
@@ -242,7 +242,7 @@ export class UserFsmRunner {
     }
   }
 
-  /** 말한 상태의 활동이 지금 그 상태가 아니면 맞춘다. 켜진 활동이면 그 활동 자기 상태에서, 꺼진 활동이면 마지막으로 들어간 상태에서 화살표를 찾는다(명세 7). */
+  /** 말한 상태의 활동이 지금 그 상태가 아니면 맞춘다. 켜진 활동이면 그 활동 자기 상태에서, 꺼진 활동이면 마지막으로 들어간 상태에서 화살표를 찾는다. */
   private alignOne(said: string, t: number, out: Happened[]): void {
     const a = activityOf(said);
     const cur = this.activityState(a);
@@ -255,10 +255,10 @@ export class UserFsmRunner {
       this.put(out, [[{ t, kind: "unknown_state", trigger: ALIGN, from, to: said }, a]], before);
       return;
     }
-    // 꺼진 활동의 「~ done」인데 마지막 상태도 이미 done이면 끝낼 것이 없어 맞추지 않는다( 최종 검토: 컵을 싱크대에 두고 TV를 끈 뒤
+    // 꺼진 활동의 「~ done」인데 마지막 상태도 이미 done이면 끝낼 것이 없어 맞추지 않는다(예: 컵을 싱크대에 두고 TV를 끈 뒤
     // 낮 AI가 「watching_tv done」·「drinking done」을 계속 말하면 판단마다 `state`가 두 done 사이를 오가며 맞추기 기록 둘을 남겼다).
     if (cur === undefined && isDone(said) && isDone(this.state)) return;
-    // 「시간 다 됨」 화살표는 「기다렸다가」 돕는 화살표라 상태 맞추기로 타지 않는다( 실험: 낮 AI가 「음수 끝」을 두 번 말하자
+    // 「시간 다 됨」 화살표는 「기다렸다가」 돕는 화살표라 상태 맞추기로 타지 않는다(예: 낮 AI가 「음수 끝」을 두 번 말하자
     // 「시간 다 됨 / 컵 치우기」를 기다림 없이 해서 사람이 직접 치우려던 컵을 치움). 출발 상태 활동의 타이머가 돌고 있고 그 화살표가 가는 상태를
     // 말했으면 맞추지 않고 타이머를 기다린다.
     const next = this.arrowsOf(from);
@@ -418,14 +418,14 @@ export class UserFsmRunner {
     return { t: x.t, kind: device && this.devices.get(device) === done ? "skip" : "action", trigger: x.trigger, action: edge.action };
   }
 
-  /** 일들(일, 그 활동)을 out에 넣는다. 그 일들 앞(before)이나 뒤에 켜진 활동이 둘 이상이면 활동을 싣는다(Ruling 6). */
+  /** 일들(일, 그 활동)을 out에 넣는다. 그 일들 앞(before)이나 뒤에 켜진 활동이 둘 이상이면 활동을 싣는다. */
   private put(out: Happened[], got: readonly [Happened, string][], before: number): void {
     const many = Math.max(before, this.activities.size) >= 2;
     for (const [h, activity] of got) out.push(many ? { ...h, activity } : h);
   }
 
-  /** from에서 to로 가기 전: 켠 상태를 떠나는 타이머는 멈춘다(7절). 떠남은 켠 상태에서 다른 상태로 감,
-   *  또는 그 활동의 상태가 켠 상태 아닌 상태로 바뀜이다. 켠 상태를 떠나지 않은 다른 활동의 타이머는 그대로 돈다(명세 5). Timeout 화살표로 가는 때는 이미 지웠다. */
+  /** from에서 to로 가기 전: 켠 상태를 떠나는 타이머는 멈춘다. 떠남은 켠 상태에서 다른 상태로 감,
+   *  또는 그 활동의 상태가 켠 상태 아닌 상태로 바뀜이다. 켠 상태를 떠나지 않은 다른 활동의 타이머는 그대로 돈다. Timeout 화살표로 가는 때는 이미 지웠다. */
   private leave(t: number, trigger: string, from: string, to: string, got: [Happened, string][]): void {
     if (to === from) return;
     for (const [a, tm] of this.timers) {

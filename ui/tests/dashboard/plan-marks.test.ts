@@ -78,7 +78,7 @@ describe("계획 표시 자료(planMarks)", () => {
     expect(planMarks({ plan: null, robot: null, world: cup({}), at, goal: { object: "cup_9", standing: true } }).goal).toBeNull();
     expect(planMarks({ plan: null, robot: null, world: cup({}), at, goal: null }).goal).toBeNull();
     expect(planMarks({ plan: null, robot: null, world: cup({}), at }).goal).toBeNull();
-    // 자리를 모르는 컵(손에 있음·놓인 면 없음·사라짐)은 고리를 그리지 않는다(시연 의견 2: 바닥 「컵」)
+    // 자리를 모르는 컵(손에 있음·놓인 면 없음·사라짐)은 고리를 그리지 않는다
     expect(planMarks({ plan: null, robot: null, world: cup({ position: [4.4, 0.78, 0.3], facts: { place: { value: "in_hand", certainty: "confirmed", at_ms: 0 } } }), at, goal: standing }).goal).toBeNull();
     expect(planMarks({ plan: null, robot: null, world: cup({ position: [4.4, 0, 0.3], surface: null, surface_label: null }), at, goal: standing }).goal).toBeNull();
     expect(planMarks({ plan: null, robot: null, world: cup({ status: "gone" }), at, goal: standing }).goal).toBeNull();
@@ -93,7 +93,7 @@ describe("계획 표시 자료(planMarks)", () => {
     expect(m.stops).toEqual([{ n: 1, at: [3, 0, 1], status: "active", now: true }]);
   });
 
-  // 목표가 준비되면 미리 만든 계획의 길과 번호를 흐리게 표시한다(글 없음). 시작하면 강조하고 현재 번호의 길로 이어진다.
+  // 목표가 준비되면 미리 만든 계획의 길과 번호를 흐리게(글 없이) 그려 두고, 시작되면 진해지며 지금 번호 길로 이어진다
   it("미리 그린 길: 목표가 준비됨이고 열린 계획이 없으면 미리 만든 계획의 길 전체와 단계 번호(글 없음, 흐림)다. 시작(떠남)이면 진하다. 열린 계획이 오면 그 번호 길만이고, 세움·버림·끝이면 없다", () => {
     const pre = { ...planAt(1), id: "plan:goal-1", status: "planned" as const, steps: STEPS.map((x) => ({ ...x, status: "pending" as const })) };
     const goal = (stage: "set" | "ready" | "started" | "done" | "dropped") => ({ object: "cup_1", standing: stage === "set" || stage === "ready" || stage === "started", stage, plan: pre });

@@ -87,7 +87,7 @@ describe("인식 노드", () => {
       const inputs=r.got.filter(e=>e.topic==="/perception/scene").map(e=>e.body);
       const outcomes=inputs.filter(e=>e.kind==="scene");
       // 저장한 그래프는 실시간 답과 같은 읽기 층을 지난다: 두 장 모두 관계를 그대로 읽고, 마시는 중은 주장하지 않는다
-      // (읽기 층은 사람이 하는 일을 정하지 않음, 슬라이드 v7 · 19a1acd6. 판단 AI가 관계 변화로 Trigger를 고른다)
+      // 판단 AI가 관계 변화로 Trigger를 고른다.
       for (const o of outcomes) {
         expect(o.scene.relations).toContainEqual({subject:"person",relation:"holding",object:"cup",place:"living_room"});
         expect(o.scene.relations).toContainEqual({subject:"person",relation:"mouth_on",object:"cup",place:"living_room"});

@@ -47,4 +47,4 @@ Run the dashboard end-to-end check after building the UI:
 npm run heavy -- npx tsx scripts/twin3d/e2e-dashboard.ts --out runtime-3d/e2e
 ```
 
-Use `npm run capture` for screenshots and `main[data-ready]` to wait for the rendered scene. Run one browser capture, bake, or heavy test at a time.
+Use `npm run capture` for screenshots and `main[data-ready]` to wait for the rendered scene. On the live Mokryeon dashboard, add `?debug=1` to expose the renderer for joinery inspection. Run one browser capture, bake, or heavy test at a time.

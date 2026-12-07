@@ -10,12 +10,11 @@ import type { SeenView } from "./scene-sync";
  * 마스크 테두리 위에 이름·신뢰도 이름표(Status)를 붙인다. 네모 테두리는 그리지 않는다.
  * seen 저장소만 듣는다: 초당 10번 와도 이 층만 다시 그린다. 위쪽 카드 아래(ceiling)에만 그린다.
  * seen: 서버 seen 저장소, 실시간 영상이면 장면·마스크 짝(scene-sync.ts store: 지금 그린 장면의 마스크).
-
  */
-export function MaskLayer({ seen, fallback, size, ceiling }: { seen: SeenView; fallback: BoxSize | null; size: BoxSize; ceiling: number }) {
+export function MaskLayer({ seen, size, ceiling }: { seen: SeenView; size: BoxSize; ceiling: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const event = useSyncExternalStore(seen.subscribe, seen.get, seen.get);
-  const image = event?.frame ?? fallback;
+  const image = event?.frame;
   const shapes = event ? shapesOf(event) : [];
   useLayoutEffect(() => {
     const el = canvas.current;

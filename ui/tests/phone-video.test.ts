@@ -1078,7 +1078,7 @@ describe("영상 입력 모드: 단계 영상·걷기", () => {
     });
   });
 
-  
+  // 단계 영상은 원본 하나를 이어 자른 조각이다. 차례대로 끝까지 틀면 원본 그대로다
   describe("단계 영상 차례: 건너뛰지 않고 자르지 않는다", () => {
     const SINK_GO = (over: Record<string, unknown> = {}) => command({ step: "plan:fsm-1:3", text: "싱크대로 가 주세요", vision: "싱크대까지 2.0m", kind: "go", target: SINK, speak: false, ...over });
     const placeSink = () => command({ step: "plan:fsm-1:4", text: "컵을 싱크대에 넣어 주세요", vision: "컵 · 손에 있음", kind: "place", target: SINK, speak: false });

@@ -26,7 +26,7 @@ export interface UserFsmEvent {
   from?: string;
   to?: string;
   action?: string;
-  /** 그 일이 바꾼 활동. 켜진 활동이 둘 이상일 때만 싣는다(명세). */
+  /** 그 일이 바꾼 활동. 켜진 활동이 둘 이상일 때만 싣는다. */
   activity?: string;
   viewing?: TvViewingEvidence;
   /** Device that reported a verified TV power-off signal. */
@@ -58,19 +58,19 @@ export interface UserFsmJudgment {
   evidence?: Record<string, string>;
   /** LLM이 말한 지금 상태(모르면 뺀다). */
   said?: string;
-  /** LLM이 활동마다 말한 상태들(답 차례). 둘 이상일 때만 싣고 그때 said는 뺀다(명세). */
+  /** LLM이 활동마다 말한 상태들(답 차례). 둘 이상일 때만 싣고 그때 said는 뺀다. */
   said_states?: string[];
   /** 형식 검사로 버린 까닭. */
   rejected: string[];
   /** 이 판단(앞서 온 가전 Trigger 포함)으로 사용자 FSM이 한 일. */
   happened: UserFsmEvent[];
-  /** 판단 뒤 사용자 FSM 상태: 마지막으로 들어간 상태(대시보드·저장된 기록이 읽는다, 명세). */
+  /** 판단 뒤 사용자 FSM 상태: 마지막으로 들어간 상태(대시보드·저장된 기록이 읽는다). */
   state: string;
-  /** 판단 뒤 켜진 활동 → 그 상태(넣은 차례). 노드는 늘 싣는다. 옛 기록에는 없다(명세). */
+  /** 판단 뒤 켜진 활동 → 그 상태(넣은 차례). 노드는 늘 싣는다. 옛 기록에는 없다. */
   activities?: Record<string, string>;
   /** 판단 뒤 세는 중인 타이머 중 가장 이른 끝 시각(ms). 타이머가 없으면 뺀다. */
   timer_end_ms?: number;
-  /** 판단 뒤 세는 중인 타이머의 활동 → 끝 시각(ms). 타이머가 없으면 뺀다(Agent Trace 「타이머 시작 · N초」, 명세). */
+  /** 판단 뒤 세는 중인 타이머의 활동 → 끝 시각(ms). 타이머가 없으면 뺀다(Agent Trace 「타이머 시작 · N초」). */
   timer_ends?: Record<string, number>;
 }
 

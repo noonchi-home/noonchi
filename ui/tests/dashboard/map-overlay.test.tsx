@@ -9,6 +9,7 @@ import type { DeviceView, EyeEvent, HealthView, ServerMessage } from "../../../s
 import type { TraceEvent, TraceRefs, TraceRow } from "../../../src/contract/trace.ts";
 import type { WorldView } from "../../../src/contract/world.ts";
 import { TraceJournal } from "../../../src/record/trace.ts";
+import { observedWorld } from "./fixtures";
 import type { Check } from "../../src/dashboard/checks/checks";
 import { atLeast, boundsOf, coverScale, focusOf, livedOf, MIN_WATCH, REFLECT_ZOOM, toScreen, wholeOf, wideCamera } from "../../src/dashboard/camera";
 import { REFLECT_CAMERA_MS } from "../../src/dashboard/motion";
@@ -25,14 +26,6 @@ import { planToPixel } from "../../src/twin";
 import { MIN_FOCUS } from "../../src/dashboard/camera";
 import { reflectionMoments } from "../../src/dashboard/reflection";
 import type { ReflectionDetail } from "../../../src/contract/reflection.ts";
-
-const dashboardTestWorld = () => ({ at_ms: 950, frame_ms: 950, vlm_missing: 0, yolo_missing: 0,
-  eye: null, fixtures: [], devices: [], objects: [{ id: "cup_1", cls: "cup", label: "컵",
-    visible: true, status: "seen", surface: "table", position: [8, 0.8, 4], room: "living", last_seen_ms: 950, since_ms: 950, facts: {} }],
-  person: { visible: true, since_ms: 950, last_seen_ms: 950,
-    count: 1, position: [8, 4], position_ms: 950, room: "living", room_label: "거실", near: [], holding: [], facts: {}, answered_ms: null },
-}) as unknown as Extract<ServerMessage, { type: "world" }>["world"];
-
 
 const SIZE = { width: 1320, height: 1020 };
 // 반성 확대 상한: 지금 값(1.3)은 라이브 상한과 같아 이 집에서는 차이가 보이지 않는다. 이 파일만 더 당기는 값으로 바꿔 대시보드가 그 값을 쓰는지 본다
@@ -155,7 +148,7 @@ describe("트윈 위 표시 판", () => {
     expect(container.querySelector('[fill^="url("]')).toBeNull();
   });
 
-  
+  // 트윈에는 집·클로이드 원뿔·밝힌 방·가전 상태·트레이스 표시만. 길·고리도 트레이스 줄에서만 나온다
   it.each([0, 1, 2, 3, 4])("순간 %i: 트레이스 줄이 없으면 계획이 있어도 판에는 어둡게 한 방·밝힌 방 테두리·확인한 것 점만 있고 길·번호·고리가 없다", (n) => {
     const { frame } = propsAt(n);
     expect(frame.route.points.length > 0).toBe(n > 0);
@@ -178,7 +171,7 @@ describe("트윈 위 표시 판", () => {
   });
 
   it("World State 사람 자리가 있어도 사람 이름표와 관계 이름표가 없다", () => {
-    const world = worldAt0();
+    const world = worldWithCup();
     expect(world.person.position).not.toBeNull();
     const { container } = render(overlay(0, null, undefined, undefined, world));
     expect(container.querySelector("[data-person-tag], [data-relation-label]")).toBeNull();
@@ -186,7 +179,7 @@ describe("트윈 위 표시 판", () => {
   });
 
   it("목표 고리는 목표 준비 줄이 있을 때만: 대상 컵 위 작은 빨간 고리(Line Draw SVG 세 겹, 글 없음)와 「목표 준비 · …」 이름표다. 목표가 서 있어도 그 줄이 없으면 없다", () => {
-    const world = worldAt0();
+    const world = worldWithCup();
     const standing: GoalMarkInput = { object: "cup_1", standing: true };
     const { container, unmount } = render(traced(0, goalRows("goal_ready"), { world, goal: standing }));
     const ring = container.querySelector<HTMLElement>("[data-map-plate] [data-goal-ring]")!;
@@ -199,9 +192,9 @@ describe("트윈 위 표시 판", () => {
     expect(render(overlay(0, null, undefined, undefined, world, standing)).container.querySelector("[data-goal-ring]")).toBeNull();
   });
 
-  // 미리 그린 길은 목표 준비 줄의 표시로만 남으며 번호는 표시하지 않는다.
+  // 미리 그린 길은 목표 준비 줄의 표시로만 남는다(번호 없음)
   it("미리 그린 길: 목표 준비 줄이 있고 목표가 준비되면 미리 만든 계획의 길(흐림)이고 시작이면 진하다. 번호는 없고, 줄이 없거나 버리면 없다", () => {
-    const world = worldAt0();
+    const world = worldWithCup();
     const pre = { ...PLAN, status: "planned" as const, steps: PLAN.steps.map((s) => ({ ...s, status: "pending" as const })) };
     const goal = (stage: GoalMarkInput["stage"]): GoalMarkInput => ({ object: "cup_1", standing: stage !== "dropped", stage, plan: pre });
     const rows = goalRows("goal_ready");
@@ -307,10 +300,18 @@ function goalRows(output: "goal_ready" | "goal_fired"): TraceRow[] {
   return [...rows.values()];
 }
 
+function worldWithCup(): WorldView {
+  const world = observedWorld();
+  const [x, z] = HOME.objects.get(TABLE)!.position;
+  world.objects.push({
+    id: "cup_1", cls: "cup", position: [x, 0.8, z], surface: TABLE, surface_label: "식탁", room: "living",
+    error_m: null, status: "present", first_seen_ms: 1000, last_seen_ms: 1000, last_in_view_ms: 1000,
+    facts: {}, answered_ms: null, devices: [], closer_hold: false, followed_by: null,
+  });
+  return world;
+}
 
-const worldAt0 = () => dashboardTestWorld();
-
-// 시연 의견 5: 트윈은 Agent Trace 줄을 집 안 자리에 그린다(가장 최근 활동 하나)
+// 트윈은 Agent Trace 줄을 집 안 자리에 그린다(가장 최근 활동 하나)
 describe("트윈 위 트레이스 표시", () => {
   it("컵 습관 반성의 「사람이 한 일」 순간이면 식탁 · 싱크대 이름표 둘과 그 둘을 잇는 지나온 길 선 하나가 뜬다", () => {
     const spot = (id: string) => { const a = anchorOf(id)!; return { at: a, px: planToPixel(CAM, [a[0], a[2]], a[1]) }; };
@@ -473,7 +474,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
       scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}}));
     await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 추정 위치")?.children.length).toBeGreaterThan(1));
     expect(container).toHaveTextContent("소파 · 앉음 · 위치 추정");
-    const world = worldAt0();
+    const world = worldWithCup();
     const at = Date.now();
     act(() => socket.push({type:"world",world:{...world,at_ms:at,frame_ms:at,
       person:{...world.person,visible:true,count:1,position_ms:at,position:[8.1,9.6],room:"living"}}}));
@@ -486,6 +487,28 @@ describe("대시보드 구운 트윈 위 표시", () => {
     act(() => socket.push({type:"world",world:{...world,frame_ms:Date.now(),person:{...world.person,visible:false,count:0}}}));
     await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 관찰 위치")).toBeUndefined());
     expect(engine.scene.getObjectByName("거주자 · 추정 위치")).toBeUndefined();
+  });
+
+  it("exposes the joinery inspection renderer while still accepting live plan and eye events", async () => {
+    history.replaceState(null, "", "/?debug=1");
+    const { container, unmount } = render(<Dashboard />);
+    try {
+      await waitFor(() => expect(window.__twin3d?.engine).toBe(engine));
+      act(() => engine.draw());
+      expect(window.__twin3d?.ready).toBe(true);
+      const { plan, eye } = moment(1);
+      const socket = FakeSocket.last!;
+      act(() => {
+        socket.onopen?.();
+        socket.push({ type: "plan", plan });
+        socket.push({ type: "eye", eye });
+      });
+      await waitFor(() => expect(engine.setEye).toHaveBeenLastCalledWith(eye));
+      expect(container.querySelector("main")).toHaveAttribute("data-step", "1");
+    } finally {
+      unmount();
+      delete window.__twin3d;
+    }
   });
 
   it("단계가 바뀌면 엔진은 카메라만 옮기고(setView) 캔버스 크기(resize)는 다시 정하지 않는다", async () => {

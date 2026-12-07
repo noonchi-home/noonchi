@@ -1,21 +1,17 @@
 // 글 크기 검사(scripts/lint-ui-type.ts): 대시보드 화면 입구에서 닿는 화면 코드와 21st.dev 부품이 멀리서 읽는 far 글,
 // 화면 너비로 커지는 허브 글 크기 토큰, 부품 원래 크기보다 큰 글을 쓰면 실패하고 쓸 크기를 알려 준다.
-// 예시는 실제로 들어갔던 줄이다(8cd9981: 카드 글이 카드를 망가뜨릴 만큼 컸다. 트윈 말풍선 far는 ea477ca에서 한 번 바로잡혔다).
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fileProblems, lintUiType, USER_SIZES } from "../scripts/lint-ui-type.js";
+import { fileProblems, lintUiType, UI_SRC, USER_SIZES } from "../scripts/lint-ui-type.js";
 
 const head = (name: string, size: string) => `// 21st.dev「${name}」(id 1, a/b) 받은 코드.\n// 바꾼 것: 없음.\n// 원래 글 크기: ${size}\n`;
 const texts = (ps: { text: string }[]) => ps.map((p) => p.text);
 
-//. 시간 줄 반응 간격 숫자의 22px 허락 줄을 뺐다
-describe("허락 줄에 시간 줄이 없다", () => {
-  it("USER_SIZES에 components/ui/timeline.tsx 줄이 없고, 그 부품에 원래 크기(text-sm 14px)보다 큰 글이 없다", () => {
-    expect(USER_SIZES.some((u) => (u.part as string) === "components/ui/timeline.tsx")).toBe(false);
-    expect(lintUiType().filter((p) => p.file.replaceAll("\\", "/").endsWith("components/ui/timeline.tsx"))).toEqual([]);
-  });
+it("등록한 글 크기 예외는 현재 UI 부품을 가리킨다", () => {
+  const missing = USER_SIZES.filter(({ part }) => !existsSync(join(UI_SRC, part)));
+  expect(missing.map(({ part }) => part)).toEqual([]);
 });
 
 describe("부품 글 크기", () => {
@@ -60,7 +56,7 @@ describe("부품 글 크기", () => {
   });
 });
 
-describe("사용자가 허락한 큰 글", () => {
+describe("부품별 글 크기 예외", () => {
   /** item.tsx 모양: 크기 변형 줄과 제목 줄. */
   const item = (say: string, title = "text-sm") => `${head("Basic Item", "text-sm(14px)")}const itemVariants = cva("group/item flex items-center text-sm", {
   variants: {
@@ -103,18 +99,16 @@ const title = cn("flex w-fit items-center gap-2 ${title} leading-snug font-mediu
 }`, "part"))).toEqual(["text-lg"]);
   });
 
-  it("마스코트 말풍선 카드 글(item.tsx say 크기 줄) text-base(16px)", () => {
-    // 허락 줄은 차례가 아니라 부품과 크기 줄 이름(say)으로 찾는다. 에 System Monitor states 줄이 맨 앞에 들어와 [0]이 바뀌었다
+  it("마스코트 말풍선 카드의 say 줄은 16px을 허용한다", () => {
     const say = USER_SIZES.find((u) => u.part === "components/ui/item.tsx" && u.line.test("say:"));
     expect(say).toMatchObject({
       part: "components/ui/item.tsx", size: "text-base", px: 16,
-      
     });
   });
 
-  it("메시지 상자 문장 줄(item.tsx talk 크기 줄) text-base(16px)만 허용한다. 그 밖 줄의 text-base는 잡는다", () => {
+  it("메시지 상자의 talk 줄은 text-base(16px)를 허용한다. 등록되지 않은 줄의 text-base는 잡는다", () => {
     expect(USER_SIZES).toContainEqual(expect.objectContaining({
-      part: "components/ui/item.tsx", size: "text-base", px: 16,  where: "대시보드 메시지 상자 문장 줄(Item size talk)",
+      part: "components/ui/item.tsx", size: "text-base", px: 16, where: "대시보드 메시지 상자 문장 줄(Item size talk)",
     }));
     const line = `talk: "py-3 px-4 gap-2.5 text-base **:data-[slot=item-title]:text-base **:data-[slot=item-description]:text-base",`;
     expect(fileProblems("ui/src/components/ui/item.tsx", item(line), "part")).toEqual([]);

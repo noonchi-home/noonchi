@@ -1,4 +1,4 @@
-
+// npm run capture -- --url "http://127.0.0.1:8201/?debug=1" --out runtime-3d/joinery --ready "main[data-ready]" --joinery-qa
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";

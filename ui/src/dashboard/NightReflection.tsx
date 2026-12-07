@@ -1,13 +1,12 @@
 // 밤 자기반성 화면(1280×848 한 장): 어제 FSM · 오늘 FSM 그림(Card · Status · Line Draw SVG)과 그날 기록(Card · Item).
-// 칸 자리·상태 자리·화살표 꼴은 사용자가 고른 시안과 같다.
-// 바뀐 전이는 빨강(delivery 선, brand 글), 빠진 전이는 어제 그림에서 빨간 점선, 타이머를 가진 상태는 빨간 테두리. 그 밖의 선 · 원은 회색(roomEdge, 시안 --line).
+// 바뀐 전이는 빨강(delivery 선, brand 글), 빠진 전이는 어제 그림에서 빨간 점선, 타이머를 가진 상태는 빨간 테두리. 그 밖의 선 · 원은 회색(roomEdge).
 import { Card, CardDescription, CardTitle } from "../components/ui/card";
 import { ItemDescription, ItemTitle } from "../components/ui/item";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { Status } from "../components/ui/status";
 import { NIGHT_WORDS, type EdgeKind, type NightView, type ViewEdge, type ViewFsm } from "./night-view";
 
-/** 화면 크기와 칸 자리(시안 그대로, CSS px). */
+/** 화면 크기와 칸 위치(CSS px). */
 export const STAGE = { width: 1280, height: 848 } as const;
 export const BOXES = { before: [24, 100, 608, 500], after: [648, 100, 608, 500], events: [24, 616, 1232, 208] } as const;
 /** 그림 칸(카드 안 왼쪽 24 · 위 56)과 상태 원 자리: TV 시청 짝은 위, 음수 짝은 아래. */
@@ -20,7 +19,7 @@ export const SPOTS: Readonly<Record<string, [number, number]>> = {
 type P = [number, number];
 interface Shape { d: string; end: P; toward: P; at: P; anchor: "middle" | "start" }
 
-/** 화살표 꼴(시안 edgeShape와 같은 수): 끝 자리·끝 방향(화살촉), 글 자리. */
+/** 화살표의 끝 자리·끝 방향(화살촉), 글 자리. */
 export function shapeOf(kind: EdgeKind, [ax, ay]: P, [bx, by]: P): Shape {
   const mx = (ax + bx) / 2;
   switch (kind) {

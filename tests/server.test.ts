@@ -171,7 +171,7 @@ describe("REST 명령 + WS 이벤트", () => {
     expect(await waitFor((m) => m.type === "goal")).toEqual({ type: "goal", goal });
   });
 
-  // 미니맵 녹화는 실제 폰의 현재 명령 한 줄을 자막으로 표시한다.
+  // 미니맵 녹화에 현재 폰 명령 한 줄을 자막으로 표시한다.
   it("WS에 붙으면 지금 실제 폰에 낸 명령 한 줄을 {type:\"phone_command\"}로 보낸다(명령이 없으면 보내지 않는다)", async () => {
     const home = makeHome();
     const app = createApp({ hub: home.hub, policy: home.policy, rooms: ROOMS, log: () => {}, say: () => ({ text: null }), phoneCommand: () => "식탁으로 이동해 주세요" });

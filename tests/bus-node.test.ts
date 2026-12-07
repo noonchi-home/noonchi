@@ -138,7 +138,7 @@ describe("BusNode 실행기", () => {
     await expect(n.spawn(async () => 1)).rejects.toThrow(/닫힌 노드/);
   });
 
-  it("settled는 줄이 비지 않아도(콜백이 끝나지 않음) 기한에 false로 끝난다(Codex cbdb6ec P2)", async () => {
+  it("settled는 줄이 비지 않아도(콜백이 끝나지 않음) 기한에 false로 끝난다", async () => {
     const bus = new MemoryBus();
     const n = node("act", bus);
     const w = node("world", bus);
@@ -156,7 +156,7 @@ describe("BusNode 실행기", () => {
     await n.stop();
   });
 
-  it("settled는 상태를 기다리며 내려놓은 변화가 남아 있으면 비었다고 보지 않는다(Codex cbdb6ec P2)", async () => {
+  it("settled는 상태를 기다리며 내려놓은 변화가 남아 있으면 비었다고 보지 않는다", async () => {
     const bus = new MemoryBus();
     const n = node("act", bus);
     const seen: number[] = [];

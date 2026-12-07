@@ -468,7 +468,7 @@ describe("가까이 보기(관찰 흐름 closer)", () => {
     expect(three.objects).toEqual([]);
   });
 
-  // 가로 유리컵 실제 판 r2: 영상이 끝나 마지막 장면을 붙잡은(held) 동안 첫 가까이 보기가 「새 사진이 끊겨 VLM 답은 넣지 않음」이었다(Codex c5dbb3b 5)
+  // 가로 유리컵 실제 판 r2: 영상이 끝나 마지막 장면을 붙잡은(held) 동안 첫 가까이 보기가 「새 사진이 끊겨 VLM 답은 넣지 않음」이었다
   it("입력 끊김과 분석 사진 나이를 나눈다: VLM을 기다리는 사이 쓴 장이 closerStaleMs보다 낡아도 폰이 사진을 계속 보내면(붙잡은 장면 held·가만히 든 폰의 같은 사진) 답을 넣는다. 사진이 끊기면 넣지 않는다", async () => {
     const answers: (() => void)[] = [];
     const vlm = {

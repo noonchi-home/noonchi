@@ -1,5 +1,5 @@
 // 4단계: 2초마다 판단 글(최근 10초, keyword 쪽 src/brain/keyword/text.ts KeywordGraph가 만든다)을 받아 LLM에게 「켜진 활동마다 상태 + 트리거」를 묻는다.
-// 판단 글 줄 하나는 B 장면그래프 온톨로지 요소 하나다(슬라이드 v7, keyword 쪽 text.ts): 사람 줄 {person}{방 또는 not_visible}, 물건·가전 줄 {물건}{내용물·비전 상태}{방},
+// 판단 글 줄 하나는 B 장면그래프 온톨로지 요소 하나다(src/brain/keyword/text.ts): 사람 줄 {person}{방 또는 not_visible}, 물건·가전 줄 {물건}{내용물·비전 상태}{방},
 // 관계 줄 {주어}{관계}{대상}(holding·mouth_on·sitting_on·lying_on·standing_at·placed_on·inside). 장소는 사람·물건 모두 방이다. 낱말은 영어.
 // 답은 run.ts(UserFsmRunner.camera)에 넘긴다. LLM은 정오 쪽 FsmLlm을 고치지 않고 빌려 쓴다(생각하기 끔).
 // 지시문에는 행동 이름·사용자 습관을 넣지 않는다(정답 누설 방지). 지시문은 한국어판·영어판 두 가지다(lang).
@@ -8,7 +8,7 @@
 // Trigger 안전망: 「(새로)」 줄이 Trigger 정의와 딱 맞으면 코드가 그 Trigger를 낸다(cameraChanges).
 // LLM은 근거를 쓰고, 맞는 변화가 둘 이상일 때만 고른다(LLM이 못 고르면 이른 줄부터). 고르지 않은 변화는 「(새로)」로 남겨 다음 판단에서 낸다.
 // 정의와 다르거나 이미 낸 변화로 고른 LLM Trigger는 버린다.
-// 답의 state는 활동마다 하나씩 적은 목록이다(명세 6·7). 옛 꼴 답(글 하나)도 받는다: 가짜 LLM·녹화 답이 옛 꼴이다. 지시문이 바뀌어 녹화 답 열쇠(지시문 해시)는 모두 바뀐다(계획 Ruling 8).
+// 답의 state는 활동마다 하나씩 적은 목록이다. 이전 녹화와의 호환을 위해 상태 문자열 하나도 받는다.
 import type { FsmLlm } from "../llm/index.js";
 import type { Generation, LlmMessage } from "../llm/index.js";
 import { activityOf, type Lang, type UserFsm } from "./fsm.js";

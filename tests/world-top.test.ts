@@ -19,7 +19,7 @@ const from = (d: number, H: number, at: V3 = CUP): CameraView => viewLooking([at
 describe("컵 안이 보임(topView)", () => {
   it("r 3.5cm·h 10cm 컵: 먼 쪽 안벽 바닥 모서리가 가까운 테두리 위로 보여야 한다", () => {
     expect(topView(from(0.15, 0.4), CUP, MUG)).toBe(true);
-    // Codex 반례: 내려다보는 각은 60°지만 테두리가 바닥을 가린다(필요 높이 16.4cm)
+    // 내려다보는 각은 60°지만 테두리가 바닥을 가린다(필요 높이 16.4cm)
     expect(topView(from(0.08, 0.139), CUP, MUG)).toBe(false);
     expect(topView(from(0.2, 0.35), CUP, MUG)).toBe(true);
     expect(topView(from(0.25, 0.35), CUP, MUG)).toBe(false);
@@ -27,7 +27,7 @@ describe("컵 안이 보임(topView)", () => {
     expect(topView(from(0.02, 0.3), CUP, MUG)).toBe(true);
     expect(topView(from(0.02, 0.09), CUP, MUG)).toBe(false);
   });
-  it("r 3cm·h 15cm 컵(Codex 재검토 반례): 수평 15cm·위 40cm는 거짓, 입구 바로 위(수평 2cm)·위 40cm는 참", () => {
+  it("r 3cm·h 15cm 컵: 수평 15cm·위 40cm는 거짓, 입구 바로 위(수평 2cm)·위 40cm는 참", () => {
     expect(topView(from(0.15, 0.4), CUP, DEEP)).toBe(false);
     expect(topView(from(0.02, 0.4), CUP, DEEP)).toBe(true);
   });

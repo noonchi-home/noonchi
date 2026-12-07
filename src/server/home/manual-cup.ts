@@ -166,8 +166,8 @@ export class ManualCupFeed {
       this.facts.set("contents", mark);
     }
   }
-  /** 사용자 FSM이 자리 떠남 화살표를 탄 때(런타임 cup.prepare) 그 컵의 컵 치우기 계획을 실행 추적에 한 번 미리 만들게 하고, 표시가 풀리면(다시 씀) 버리게 한다
-   *. 판단 기록 모양은 dispatch의 컵 치우기와 같다. 로봇 FSM·폰은 그대로다. */
+  /** 사용자 FSM이 자리 떠남 화살표를 탄 때(런타임 cup.prepare) 그 컵의 컵 치우기 계획을 실행 추적에 한 번 미리 만들게 하고, 표시가 풀리면(다시 씀) 버리게 한다.
+   *  판단 기록 모양은 dispatch의 컵 치우기와 같다. 로봇 FSM·폰은 그대로다. */
   private prepare(world: WorldView): void {
     const {core} = this;
     const latest = core.manual!.latest();

@@ -20,7 +20,7 @@ import { startServer, type RunningServer } from "../src/server/start.js";
 import { DemoStop, demoSetup, silentAircon } from "../scripts/demo-setup.js";
 import { DEMO_STARTS, startFor } from "../scripts/demo-start.js";
 
-const NOW = Date.parse("2026-11-14T00:30:00Z"); // 서울 
+const NOW = Date.parse("2026-11-14T00:30:00Z"); // 서울 11-14 09:30
 const TODAY = "2026-11-14";
 const env = { HISTORY_TZ_MINUTES: "540" };
 const tmp = () => mkdtempSync(join(tmpdir(), "demo-"));

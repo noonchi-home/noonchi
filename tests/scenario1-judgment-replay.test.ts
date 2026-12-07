@@ -401,7 +401,7 @@ describe("시나리오 1 합성(composed) 판단 재생", { timeout: 20_000 }, (
     expect(trace.map((e) => e.kind)).toEqual(expect.arrayContaining(["ready", "checking", "back"]));
     expect(trace.filter((e) => ["pick", "table_go", "find_cup"].includes(e.kind))).toEqual([]);
   });
-  // control 결정: TV 시청자 없음은 VLM 사진 2초 규칙 말고도 World State의 못 본 구간(시청 자리가 화면 안, YOLO가 2.5초 이어 못 봄)을 받는다.
+  // TV 시청자 없음은 VLM 사진 2초 규칙 말고도 World State의 못 본 구간(시청 자리가 화면 안, YOLO가 2.5초 이어 못 봄)을 받는다.
   // 2.5초는 잠깐 일어섰다 돌아옴(화면 밖 2초 안팎)을 끄지 않게 정했다
   it("시청 자리가 화면 안인데 YOLO가 시청자를 2.5초 이어 못 보면 VLM 사진 2초를 기다리지 않고 떠난 뒤 3초 안에 TV를 끈다", async () => {
     const trace = await replayScenario("normal");

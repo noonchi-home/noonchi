@@ -34,7 +34,7 @@ export const USER_FSM_TRIGGER_TEXT: Readonly<Record<string, string>> = {
 const CHANGE_TEXT = { start: "시작", end: "끝" } as const;
 
 /** 「drinking ongoing」 → 「음수 중」, 「idle」 → 「대기」. 표에 없는 상태는 받은 이름 그대로. */
-/** 행동의 슬라이드 10번 표기 「행동(대상)」: 밤 자기반성 화면의 시청 중 파악 화살표 글. */
+/** 밤 자기반성 화면의 전이에 표시하는 「행동(대상)」 표기. */
 export const USER_FSM_ACTION_NOTATION: Readonly<Record<string, string>> = { "clear cup": "치우기(컵)" };
 export function userStateText(state: string): string {
   return Object.hasOwn(USER_FSM_STATE_TEXT, state) ? USER_FSM_STATE_TEXT[state]! : state;
@@ -88,16 +88,16 @@ export function evidenceText(e: Record<string, string> | undefined): TriggerEvid
   return null;
 }
 
-/** 근거 한 줄 글: 관계는 「사람1 입에 대고 있다 컵1 시작」, 속성은 슬라이드 10 표기 「노드.속성 → 값」(「사람1.장소 → 안 보임」, 「사람1.장소 → 거실」). */
+/** 근거 한 줄 글: 관계는 「사람1 입에 대고 있다 컵1 시작」, 속성은 「노드.속성 → 값」(「사람1.장소 → 안 보임」, 「사람1.장소 → 거실」). */
 export function evidenceLine(e: TriggerEvidence): string {
   return e.kind === "relation" ? `${e.what} ${e.change}` : `${e.what} → ${e.to}`;
 }
 
 /** Agent Trace 사용자 FSM 줄 이름(src/record/trace.ts LABELS). 대시보드가 이 줄이 있으면 Trigger 인식·사용자 FSM 판단·실행 단계 줄만 보인다(ui/src/dashboard/session-trace.ts).
- *  상태 이동·타이머·행동 줄 이름은 PPT 06 슬라이드 말 「사용자 FSM 판단」이다. */
+ *  상태 이동·타이머·행동 줄 이름은 「사용자 FSM 판단」이다. */
 export const USER_FSM_TRACE_ROWS = { trigger: "Trigger 인식", move: "사용자 FSM 판단" } as const;
 /** 미리 계획 줄: 서버가 쓰는 「목표 준비」 줄(src/record/trace.ts LABELS.goal) 가운데 계획이 준비된 줄을 사용자 FSM 흐름 대시보드는
- *  시안 글 「계획 준비 | 컵 치우기 | 준비됨」으로 낸다. 사용자 FSM의 미리 계획은 컵 치우기 하나다(src/brain/userfsm/exec.ts). */
+ *  「계획 준비 | 컵 치우기 | 준비됨」으로 낸다. 사용자 FSM의 미리 계획은 컵 치우기 하나다(src/brain/userfsm/exec.ts). */
 export const USER_FSM_PLAN_ROW = { goal: "목표 준비", prepared: "미리 만든 계획 준비됨", name: "계획 준비", task: "컵 치우기", ready: "준비됨" } as const;
 /** 실행 중 취소 Trigger(사용자 FSM이 낸 컵 치우기 실행 중 이 Trigger가 오면 남은 단계를 취소한다, src/brain/userfsm/exec.ts). 이름은 src/brain/keyword/triggers.ts TRIGGER_DEFS. */
 export const USER_FSM_CANCEL_TRIGGERS = { "sat down(chair)": "sat_down", "picked up cup": "picked_up" } as const;

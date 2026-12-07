@@ -151,7 +151,7 @@ describe("plan1 차례 기록에서 찾은 첫 차례 실수", () => {
     expect(r.ok ? "" : r.error).toMatch(/2번 단계: pick 내리기 target은 물건을 내릴 자리\(평면도 id\)입니다\. cup_1은 보이는 물건이니 그 자리에서 집으면 들기를 쓰세요/);
   });
 
-  // Codex 검토(2fa3bbb..59d8570 P2): 처음 World State 면으로만 견줘, 앞 단계에서 옮긴 물건을 다시 집는 정상 계획을 「처음 면으로 가세요」로 버렸다
+  // 처음 World State 면으로만 견줘, 앞 단계에서 옮긴 물건을 다시 집는 정상 계획을 「처음 면으로 가세요」로 버렸다
   describe("계획 안에서 물건 자리를 이어 간다: 처음 집기는 World State 면, 다시 집기는 앞 놓기 자리", () => {
     const steps = cupSteps(IDS);
     const pick = steps[1]!;
@@ -196,8 +196,8 @@ describe("plan1 차례 기록에서 찾은 첫 차례 실수", () => {
   });
 });
 
-
-
+// TaskSpec.topLook을 쓰는 행동은 서버가 집기 전에 안을 보는 단계를 추가한다.
+// 컵 치우기는 컵 안을 보지 않는다(폰 안내 넷: 이동 · 들기 · 이동 · 놓기)
 describe("컵 안 보기 단계(서버가 넣음)", () => {
   it("컵 치우기는 위에서 보기를 하는 집이어도 컵 안 보기를 넣지 않는다: 이동 · 들기 · 이동 · 놓기 넷", () => {
     const r = new PlanDraft({ ...ctx(), topLook: true as const }).submit({ steps: cupSteps(IDS) });

@@ -52,23 +52,9 @@ export const WORDS = {
     stage: { requested: "명령 요청", received: "노드 수신", sent: "폰에 전송", confirmed: "상태 확인", observed: "영상에서 관찰", simulated: "트윈 모의 신호", done: "실행 응답", failed: "실행 실패", expired: "응답 기한 지남", unknown: "결과 미확인", cancelled: "취소" },
   },
   waiting: "기다리는 중",
-  /** 메시지 상자 오른쪽 아래 이어짐 표시. */
-  more: "▼",
-  /** 시간 줄 카드: 줄 이름, 계획 밖 로봇, 지금 선, 초 눈금 「N초 전」, 반응 간격 「N.N초」. */
-  timeline: {
-    rows: { person: "사용자", robot: "클로이드" },
-    checking: "사용자 상태 확인 중",
-    watch: "지켜봄",
-    robot: ROBOT_STATE_LABELS,
-    now: "지금",
-    ago: (sec: number) => `${sec}초 전`,
-    gap: (sec: string) => `${sec}초`,
-  },
   /** 트윈 위 사람 이름표 「사람 · …」: 하는 일·자세를 모를 때, 안 보일 때. */
   personSeen: "보임",
   personGone: "안 보임",
-  newHabit: "새로 배운 습관이에요",
-  oldHabit: "전에 배운 습관이에요",
   /** 관찰 학습 중 Vision 위 줄(명령이 없을 때). */
   learning: "관찰 학습 중",
   /** 「System State」 칸(이름은 다른 칸처럼 영어): 줄 이름, 목표가 없을 때, 목표 상태 글(Agent Trace 목표 준비 줄과 같은 말), 로봇 상태 글(기록 DB 로봇 줄과 같은 말). */

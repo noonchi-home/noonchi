@@ -13,9 +13,9 @@ import { WORDS } from "./words";
 
 /**
  * 대시보드 폰 칸 영상 자리에 놓을 것. none: 폰 서버 상태를 아직 모른다(빈 칸). qr: 폰 영상이 없다(폰 서버 꺼짐).
-
+ * live: 폰 서버의 실시간 영상(첫 장 전에는 url 연결 QR).
  */
-export type PhoneSlot = { kind: "none" } | { kind: "qr"; url: string } | { kind: "live"; url: string } | { kind: "image"; src: string; width: number; height: number };
+export type PhoneSlot = { kind: "none" } | { kind: "qr"; url: string } | { kind: "live"; url: string };
 
 /** 연결 QR 크기(px): 영상 칸 너비·높이 중 짧은 쪽(가로 칸이라 높이)에서 양쪽 여백(p-6)을 뺀 만큼. */
 const QR_PAD = 48;
@@ -56,9 +56,9 @@ function ConnectQr({ url, live, slot }: { url: string; live: boolean; slot: { wi
 /**
  * 대시보드 폰 칸(화면 이름 「폰 카메라」). command를 받으면 영상 위에 실제 폰의 명령 줄을 겹친다.
  * 미니맵 녹화에서는 창 전체를 영상에 쓰고 MinimapView가 실제 폰 위 줄을 겹쳐 놓는다.
-
+ * 보이는 영상 크기(실시간 H.264·MJPEG, 그 전에는 마지막 seen의 프레임 크기)를 onVideoSize로 알린다. 영상이 없으면 null이다.
  * 영상의 가운데를 맞춰 칸 전체를 채우고, 보이는 물체에 같은 배율로 마스크와 이름표를 그린다.
- * 네모 테두리는 그리지 않는다. 마스크는 영상이 보일 때만(image, 또는 live 첫 장 뒤) 그린다.
+ * 네모 테두리는 그리지 않는다. 마스크는 실시간 영상 첫 장 뒤에만 그린다.
  * 영상이 없으면(qr) 영상 칸 자리에 칸에 맞춘 연결 QR을 보이고, live는 첫 장이 오기 전까지 영상 위에 연결 QR을 둔다. 폰 주소가 없으면 QR 대신 지금 상태 한 줄이다.
  * 폰 서버 상태를 아직 모르면(none) 빈 칸이다.
  * 실시간 영상은 장면·마스크 짝을 맞춘다(scene-sync.ts): 장면을 마스크 지연만큼 늦게 그리고, 그린 장면마다 그 촬영 시각의 마스크를 얹는다. onDelay로 그 지연을 알린다.
@@ -91,23 +91,19 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
   const [shown, setShown] = useState(false);
   // 폰 서버 영상이 없어지면 다시 첫 장을 기다린다
   useEffect(() => { if (!live) setShown(false); }, [live]);
-  const visible = slot.kind === "image" || (live && shown);
-  const image = slot.kind === "image" ? { width: slot.width, height: slot.height } : null;
+  const visible = live && shown;
   // 실시간 영상 크기(EyeVideo가 알린다)와 마지막 seen의 프레임 크기(글로 들어 크기가 바뀔 때만 다시 그린다)
   const [streamed, setStreamed] = useState<BoxSize | null>(null);
   useEffect(() => { if (!live) setStreamed(null); }, [live]);
   const frameKey = useSyncExternalStore(seen.subscribe, () => { const f = seen.get()?.frame; return f ? `${f.width}x${f.height}` : ""; }, () => "");
-  const [vw, vh] = image ? [image.width, image.height] : !visible ? [0, 0] : streamed ? [streamed.width, streamed.height] : frameKey.split("x").map(Number);
+  const [vw, vh] = !visible ? [0, 0] : streamed ? [streamed.width, streamed.height] : frameKey.split("x").map(Number);
   const report = useRef(onVideoSize);
   report.current = onVideoSize;
   useEffect(() => { report.current?.(vw! > 0 && vh! > 0 ? { width: vw!, height: vh! } : null); }, [vw, vh]);
   const content = (
         <div ref={video} data-video className="relative size-full overflow-hidden">
-          {slot.kind === "image" && (
-            <img src={slot.src} alt="폰 카메라 영상" draggable={false} className="absolute inset-0 size-full select-none object-cover will-change-transform" />
-          )}
           {live && <EyeVideo connected={connected} onShown={setShown} onSize={setStreamed} sync={sync} />}
-          {visible ? <MaskLayer seen={live ? sync.store : seen} fallback={image} size={size} ceiling={0} /> : slot.kind === "none" ? null : <ConnectQr url={slot.url} live={live} slot={size} />}
+          {visible ? <MaskLayer seen={sync.store} size={size} ceiling={0} /> : slot.kind === "none" ? null : <ConnectQr url={slot.url} live={live} slot={size} />}
           {command !== undefined && (slot.kind !== "none" || command) && <VisionPhoneLine text={command} />}
         </div>
   );

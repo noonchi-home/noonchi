@@ -36,7 +36,7 @@ NOONCHI is a prototype of the decision system for LG's home robot CLOiD. It is b
 | 03 | **Proactive decision** | The agent reads the scene graph, decides when and how to help before being asked, and adjusts to the situation. |
 | 04 | **Self-reflection** | Every night the agent reviews help that went wrong and fixes the conditions and timers of the user FSM. |
 
-**Cup example.** While the resident drinks at the table, the user FSM is in *drinking*. When they leave, a timer starts and the agent prepares a clearing plan in the background. If they sit down on the sofa and turn on the TV, the user FSM moves to *watching TV* and the cup is cleared at once. If they come back within the timer, the plan is dropped. If they pick the cup up while the robot is on its way, the robot stops, and that night the user FSM is fixed so the same mistake does not happen again.
+**Cup example.** While the resident drinks at the table, the user FSM is in *drinking*. When they leave, a timer starts and the agent prepares a clearing plan in the background. If the resident starts watching TV from the sofa, the combined routine can clear the cup before the timer expires once the system verifies that they are watching. If they come back within the timer, the plan is dropped. If they pick the cup up while the robot is on its way, the robot stops, and that night the user FSM is fixed so the same mistake does not happen again.
 
 ## I. Related Work
 
@@ -102,7 +102,9 @@ The Decision Agent uses the shared model to interpret changes; the FSM, not the 
 
 **1. Trigger Perception.** The agent reads timestamped changes in the scene graph, not the photos themselves. For example, a change in the person's location from the living room to `not_visible` is evidence for `person disappeared`. A cup that remains on the table is context, not a new event. The [trigger picker](src/brain/userfsm/pick.ts) rejects camera triggers whose evidence does not match a new observation.
 
-**2. User FSM.** Triggers move the resident's activity FSM. Each transition may carry a guard, a timer and a robot task. On start, the state is unknown and the FSM enters the state that matches the scene.
+**2. User FSM.** Triggers move the resident's activity FSM. Each transition may carry a guard, a timer and a robot task. The FSM starts in idle and tracks each ongoing activity separately. For example, the resident can keep drinking when they start watching TV. See the [activity and timer rules](docs/keyword-pipeline.md#fsm-활동과-타이머).
+
+The baseline diagram uses a 10 s cup timer and a 5 s TV timer. In the learned replay, leaving the chair starts a learned 30 s cup timer. The TV policy migration adds a 2 s timer to *watching TV done*. After the resident leaves the sofa, it starts when camera evidence confirms the viewing area is visible and vacant. A returning viewer or lost coverage stops the countdown. If the timer expires with the area still vacant, the system requests TV power-off.
 
 ```mermaid
 stateDiagram-v2
@@ -125,7 +127,7 @@ stateDiagram-v2
     TVDone --> WatchingTV : TV.signal to on, if (person, sitting on, sofa)
 ```
 
-**3. Task Manager.** The agent decides the execution timing.
+**3. Task Manager.** In the baseline cup example, the agent uses the following rules to decide when to run the plan.
 
 | Event | What the agent does |
 |---|---|
@@ -140,7 +142,7 @@ Every plan is written in ontology conditions, and its steps are robot FSM states
 |---|---|
 | Target | `clear(cup) → cup1` |
 | Goal | `(cup1, in, sink)` |
-| Preconditions | `cup1.contents = empty` · `person.location = not visible` |
+| Execution checks | The same cup was seen recently, is still out of the sink, and is free to pick up. The four-step plan can proceed when the cup reports `has_contents`. Water and cola refill tasks require a confirmed empty cup. |
 | Steps (robot FSM) | move → pick → move → place |
 | Stop condition | `(person, holding, cup1)` starts |
 
@@ -148,8 +150,8 @@ Every plan is written in ontology conditions, and its steps are robot FSM states
 Algorithm 1 · Proactive Decision Loop
 on scene-graph change ΔG_t:
   e ← trigger(ΔG_t)                     # Trigger Perception, ontology words only
-  if e ∉ Out(ŝ): reject                  # only arrows leaving the current state
-  ŝ ← next(ŝ, e)                         # User FSM
+  if e has no eligible transition: reject
+  update the destination activities    # User FSM
   if e starts a timer: P* ← plan(task(e)) in background
   if e stops a timer:  drop P*
   if e carries a task (or Timeout):
@@ -195,6 +197,10 @@ Photos from the same video were described either as free-form text or as an onto
 - **About 1/5 of the cost of 27B.** 27B ontology costs 2.56 against 0.51 for 9B ontology, with about 3 %p lower description accuracy (96.4% vs 93.5%).
 - **9B detects more events in time.** 9 of 12 events were detected within the window against 3, with fewer false positives (6 vs 10).
 - **Runs on a robot's on-board chip.** An 8B-class VLM needs about 5 GB of GPU memory, within the Jetson Thor (128 GB) used in robots such as 1X NEO and Atlas.
+
+### Learned replay
+
+Learned replay starts with a saved learned FSM. It uses recorded camera observations and appliance events, with human-reviewed frame metadata for TV attention and for viewing-area coverage and occupancy when supplied. It reuses archived user FSM model judgments matched by source frame time and archived planner responses matched by task. The runtime recomputes FSM transitions and execution results from those inputs. [Replay script](scripts/record-learned-take.ts).
 
 ## V. Limitations and Next Steps
 

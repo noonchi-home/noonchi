@@ -28,7 +28,7 @@
     inset-block-start: -1px;
     inset-inline-start: 11px;
     transform: translateY(-50%);
-    /* 칸 이름표(PPT 토큰 v4 시안): brand 바탕, onBrand 글, table 크기 굵게 */
+    /* 칸 이름표(디자인 토큰): brand 바탕, onBrand 글, table 크기 굵게 */
     padding: 4px 10px;
     background: var(--brand);
     color: var(--on-brand);

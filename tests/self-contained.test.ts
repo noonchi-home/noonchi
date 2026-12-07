@@ -7,11 +7,10 @@ import { resolveTwinStudioDir } from "../src/layout/twin-files.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
-/** 「이전 설정 마이그레이션」 표(옛.env를 새 값으로 옮기는 팀원용 안내)는 옛 이름을 일부러 적는다: 그 칸만 빼고 본다.
- *.env.example은 「# ── 이전 설정 마이그레이션」부터 다음 「# ──」 칸 전까지, 문서는 「### 이전 설정 마이그레이션」부터 다음 「### 」 전까지다. */
+/** 마이그레이션 표에는 교체할 변수의 이름이 필요하므로, 검사에서 해당 섹션을 제외한다. */
 const withoutMigration = (text: string): string => text.replace(/\r/g, "")
-  .replace(/^# ── 이전 설정 마이그레이션[^\n]*\n(?:(?!# ──)[^\n]*\n)*/m, "")
-  .replace(/^### 이전 설정 마이그레이션[^\n]*\n(?:(?!### )[^\n]*\n)*/m, "");
+  .replace(/^# ── 이전 환경 변수 마이그레이션 ──\n(?:(?!# ──)[^\n]*\n)*/m, "")
+  .replace(/^### Configuration migration\n(?:(?!### )[^\n]*\n)*/m, "");
 const DIRS = ["src", "scripts", "tests", "ui/src", "ui/tests", "web", "deploy"];
 const FILES = [
   "package.json", "ui/package.json", "vitest.config.ts", "ui/vite.config.ts", "tsconfig.json",
@@ -97,10 +96,10 @@ describe("한 저장소", () => {
     }
   });
 
-  it("옛 이름은 「이전 설정 마이그레이션」 표 안에만 둘 수 있다: 표 밖의 옛 이름은 그대로 잡는다", () => {
-    const env = "# ── 이전 설정 마이그레이션(옛 .env) ──\n# PAM_URL | 지우기\n\n# ── 추론 ──\nPAM_URL=\n";
+  it("마이그레이션 표 밖에서 쓰는 옛 변수 이름은 검사한다", () => {
+    const env = "# ── 이전 환경 변수 마이그레이션 ──\n# PAM_URL | 지우기\n\n# ── 추론 ──\nPAM_URL=\n";
     expect(withoutMigration(env)).toBe("# ── 추론 ──\nPAM_URL=\n");
-    const doc = "### 이전 설정 마이그레이션(옛 .env)\n\n| \`PAM_URL\` | 지우기 |\n\n### 변수\n\n| \`PAM_URL\` | 옛 주소 |\n";
+    const doc = "### Configuration migration\n\n| \`PAM_URL\` | 지우기 |\n\n### 변수\n\n| \`PAM_URL\` | 옛 주소 |\n";
     expect(withoutMigration(doc)).toBe("### 변수\n\n| \`PAM_URL\` | 옛 주소 |\n");
   });
 

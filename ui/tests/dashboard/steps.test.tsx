@@ -1,9 +1,7 @@
-// 대시보드 단계가 바뀔 때 끊기지 않게: Vision 칸·트윈 칸은 다시 만들지 않고 크기·자리(레이아웃)도 바꾸지 않으며, 움직이는 것은
-
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardScreen, type ScreenProps } from "../../src/dashboard/DashboardScreen";
-import { EYE_FRAMES, imageSlot, PHONE_URL, screenAt, seenOf } from "./fixtures";
+import { BOX, screenAt, seenOf } from "./fixtures";
 
 const STAGE = { width: 1504, height: 896 };
 const ALLOWED = new Set(["transform", "opacity", "offset", "easing", "composite"]);
@@ -63,20 +61,12 @@ function step(from: ScreenProps, to: ScreenProps) {
 
 describe("대시보드 단계 바뀜", () => {
   it("단계가 바뀌어도 대시보드 폰 칸·트윈 칸과 그 안 지도 캔버스·영상 그림을 다시 만들지 않는다", () => {
-    const { view, was } = step(screenAt(2), screenAt(3, { phone: imageSlot("sink"), seen: seenOf(EYE_FRAMES[2]!.boxes) }));
+    const { view, was } = step(screenAt(2), screenAt(3, { seen: seenOf([BOX]) }));
     expect(phoneOf(view.container)).toBe(was.phone);
     expect(twinOf(view.container)).toBe(was.twin);
     expect(was.phone.querySelector("img")).toBe(was.phoneImg);
-    expect(was.phone.querySelector("img")?.getAttribute("src")).toBe("/test-eye/sink.webp");
     expect(was.twin.querySelector("canvas")).toBe(was.canvas);
     expect(was.canvas).not.toBeNull();
-  });
-
-  it("폰 서버 영상(live)도 단계가 바뀌어도 같은 영상 그림이다", () => {
-    const live = { kind: "live", url: PHONE_URL } as const;
-    const { view, was } = step(screenAt(1, { phone: live }), screenAt(2, { phone: live }));
-    expect(phoneOf(view.container).querySelector("img")).toBe(was.phoneImg);
-    expect(was.phoneImg).not.toBeNull();
   });
 
   it("지켜보기에서 1단계로 넘어가도 칸과 그 안 그림을 다시 만들지 않고, 크기 style이 그대로이며 움직임에는 transform·opacity만 쓴다", () => {
@@ -106,14 +96,16 @@ describe("대시보드 단계 바뀜", () => {
     }
   });
 
-  // Vision 칸은 16:9로 고정한다. 세로 영상도 칸 크기를 유지한 채 안에 맞춘다.
+  // Vision 칸은 16:9 고정. 세로 영상이 와도 칸 크기를 바꾸지 않고 영상을 칸 안에 맞춘다
   it("Vision 칸 크기는 단계·영상 비율과 상관없이 그대로다(가로 영상에서 단계가 바뀌어도, 세로 영상 720×1280이 와도)", () => {
-    const { view, was } = step(screenAt(2, { phone: imageSlot("table-near") }), screenAt(3, { phone: imageSlot("sink") }));
-    expect(box(phoneOf(view.container))).toBe(was.boxes.phone);
-    view.rerender(<DashboardScreen {...screenAt(3, { phone: { kind: "image", src: "/t.webp", width: 720, height: 1280 } })} />);
-    const now = phoneOf(view.container);
-    expect(now).toBe(was.phone);
-    expect(box(now)).toBe(was.boxes.phone);
+    const { was } = step(screenAt(2), screenAt(3));
+    Object.defineProperties(was.phoneImg!, {
+      naturalWidth: { value: 720 },
+      naturalHeight: { value: 1280 },
+    });
+    fireEvent.load(was.phoneImg!);
+    expect(was.phone.querySelector("img")).toBe(was.phoneImg);
+    expect(box(was.phone)).toBe(was.boxes.phone);
     expect(box(was.twin)).toBe(was.boxes.twin);
     expect(box(was.twin.parentElement!)).toBe(was.boxes.stage);
   });

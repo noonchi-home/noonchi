@@ -43,7 +43,7 @@ it("공간 핀이 없는 저장 기록에서 컵·TV·사람은 그 영상의 �
 });
 
 function Replay() {
-  const controller = useManualSession(true, 0, sha);
+  const controller = useManualSession(0, sha);
   if (!controller.point.playback) return null;
   return <>
     <DashboardScreen {...screenAt(0, {manual: controller})}/>

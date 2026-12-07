@@ -265,7 +265,7 @@ export class WorldState {
   private notePicturedTable(at:number, scene:SceneObservation, ids:ReadonlyMap<string,string>, stream?:string) {
     const old=this.picturedTable;
     if(old && at <= old.at)return;
-    // The camera holder looked elsewhere: a photo of the same stream whose answer does not show that cup keeps its table (control rule, 05 kitchen photos).
+    // The camera holder looked elsewhere: a photo of the same stream whose answer does not show that cup keeps its table.
     // A bound cup that is gone or no longer kept has left the table: its binding no longer holds (07: the mug came back on the table as another cup id).
     const bound=old ? this.core.objects.get(old.cup) : undefined;
     if(old && old.stream===stream && bound && bound.status!=="gone" && !(scene.objects ?? []).some(o=>ids.get(o.id)===old.cup))return;
@@ -385,7 +385,7 @@ export class WorldState {
     const core = this.core;
     const t = core.objects.get(id);
     if (!t || !spot || core.focusFrom === null) return;
-    // 옮긴 컵이라는 근거(손에 있음으로 보인 적 있음)가 있는 것만: 싱크대에 원래 있던 컵은 대상이 아니다(Codex 4e682c8 1)
+    // 옮긴 컵이라는 근거(손에 있음으로 보인 적 있음)가 있는 것만: 싱크대에 원래 있던 컵은 대상이 아니다
     const dups = [...core.objects.values()].filter((o) => o !== t && o.confirmed && o.status !== "gone" && sameDrinkware(o.cls, t.cls) && o.firstSeen > core.focusFrom!
       && o.heldSeen && o.position && Math.hypot(o.position[0] - spot[0], o.position[2] - spot[1]) <= NEAR_M);
     if (dups.length !== 1) return;
@@ -402,7 +402,7 @@ export class WorldState {
 
   /** 찾기가 겨눈 자리에서 찾은 다른 id의 같은 무리 물건(fromId)을 계획 대상(toId)으로 잇는다(src/act/robot/find.ts): 대상이 그 자리·보임·더 새 사실·본 시각과
    *  그 물건의 내용물 갱신기 상태를 받고(대상의 옛 확인 값은 버린다) 확인된 물건이 되며, 그 물건은 사라짐과 옮김 표시(followed_by: 대상)를 남기고 자리를 잃어
-   *  식별 후보에서 빠진다(Codex P2 5f230c5: 남은 원본이 같은 종류 먼저인 자리 잇기로 되살아났다). 대상 id가 유령이었어도 계획은 그 id로 이어 간다.
+   *  식별 후보에서 빠진다(남은 원본이 같은 종류 먼저인 자리 잇기로 되살아났다). 대상 id가 유령이었어도 계획은 그 id로 이어 간다.
    *  둘 중 하나가 없거나, 같은 무리가 아니거나, 그 물건이 사라졌으면 false. */
   relink(fromId: string, toId: string, atMs: number): boolean {
     const core = this.core;

@@ -23,7 +23,7 @@ function recorder() {
 }
 
 describe("폰 초점 표시(marks.js)", () => {
-  
+  // 실제 폰 화면처럼 화면 안 대상은 그리지 않는다
   it("화면 안 대상은 아무것도 그리지 않는다(고리·이름표 없음)", () => {
     const { ctx, ops } = recorder();
     drawMarks(ctx, [{ id: "a", label: "컵", u: 0.5, v: 0.5, off: false, angle: 0 }], 640, 480);

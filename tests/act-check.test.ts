@@ -33,7 +33,7 @@ describe("실행 전 검사: 미리 만든 계획의 기준(seenSince)", () => {
     expect(checkPlan(base({ decision: late, seenSince: 9_001 }))).toMatchObject({ ok: false, reason: "stale" });
   });
 
-  
+  // 떠나기 직전에 본 컵이면 떠난 뒤 사진을 기다리지 않고 바로 시작한다(판단 답이 늦어 마지막 사진이 STALE_MS를 넘겨도). 떠난 뒤 다시 봤는지는 집기 전에 본다
   it("seenSince가 있으면 낡음 한도(STALE_MS)를 보지 않는다", () => {
     const late = { ...base().decision, atMs: 9_500 };
     expect(checkPlan(base({ decision: late, seenSince: 9_000, nowMs: 12_500 }))).toEqual({ ok: true });

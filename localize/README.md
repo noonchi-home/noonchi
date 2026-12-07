@@ -4,7 +4,7 @@ Python 3.11, OpenCV CPU 스레드 2개를 쓴다. 작업 폴더는 저장소 뿌
 
 ## 트윈 기준 자료와 시험
 
-이 PC에서는 매 작업 전에 남은 메모리가 3GiB 이상인지 확인한다. Chromium 촬영과 시험은 한 번에 하나씩 실행한다. 촬영 경로에는 새 폴더 이름을 쓴다.
+Chromium 촬영과 시험을 시작하기 전에 사용 가능한 메모리가 3GiB 이상인지 확인한다. 촬영과 시험은 한 번에 하나씩 실행한다. 촬영 경로에는 새 폴더 이름을 쓴다.
 
 ```powershell
 uv venv --python 3.11 runtime/localize-venv

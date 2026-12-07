@@ -30,7 +30,7 @@ export const LLM_PRESETS: Record<InferenceMode, { baseUrl: string; model: string
   vllm: { baseUrl: "http://vllm:8000/v1", model: "pam", keyEnv: "VLLM_API_KEY", thinking: "chat_template", extraBody: {} },
 };
 
-/** 예전 이름은 새 이름으로 읽고 시작 로그에 경고 한 줄을 남긴다: 지금.env들(이 PC·팀원·EC2)이 옛 이름이다. */
+/** 이전 .env 파일도 시작할 수 있게 추론 모드의 옛 이름을 변환하고 시작 로그에 경고를 남긴다. */
 const OLD_MODES: Record<string, { mode: InferenceMode; warning: string }> = {
   mock: { mode: "openai", warning: "[경고] INFERENCE_MODE=mock은 openai로 읽어요" },
   live: { mode: "vllm", warning: "[경고] INFERENCE_MODE=live는 vllm으로 읽어요" },

@@ -184,7 +184,7 @@ export class Finder extends Part {
     }
     if (out.kind === "found") this.o.events.thought?.(FIND_THOUGHT.found(f.name), r.decision.id);
     // 그 자리의 다른 id 같은 무리 물건: 찾기 중에 처음 본 것이면 계획 대상 id로 이어 계획을 잇는다(가로 키 큰 컵 r4·r5: 대상 id가 유령이었다).
-    // 찾기 전부터 따로 있던 물건(계획을 받을 때 있던 같은 종류, 찾기 시작 전에 처음 본 것)은 다른 물건이라 잇지 않는다(Codex P2 5f230c5). 잇지 못하면 다시 판단
+    // 찾기 전부터 따로 있던 물건(계획을 받을 때 있던 같은 종류, 찾기 시작 전에 처음 본 것)은 다른 물건이라 잇지 않는다. 잇지 못하면 다시 판단
     if (out.kind === "found" && out.obj.id !== objectId) {
       const before = !!r.others.get(objectId)?.has(out.obj.id) || out.obj.first_seen_ms < f.startedAt;
       return !before && this.o.state.linkObject?.(out.obj.id, objectId) ? "hold" : "other";

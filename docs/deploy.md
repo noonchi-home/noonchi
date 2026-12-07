@@ -50,7 +50,7 @@ cd /srv/noonchi
 cp .env.example .env
 ```
 
-Create the checkout directory with suitable ownership if needed. Supply credentials locally on the host. The root environment file is selected explicitly with `--env-file .env`.
+Create the checkout directory with suitable ownership if needed. Supply credentials locally on the host. The root environment file is selected explicitly with `--env-file .env`. If you are updating an existing `.env`, check the configuration migration table. [Example configuration](../.env.example)
 
 | Setting | Purpose |
 |---|---|

@@ -2,7 +2,7 @@
 // 그리는 전이는 시연 기대 FSM이고, 그 판본 FSM에 실제로 있을 때만 그린다.
 // 바뀜 표시는 전날 판본과 견준다: 오늘 판본에만 있으면 new(빨강), 어제 판본에만 있으면 gone(어제 그림에서 빨간 점선).
 // 기록 칸은 정답 표(같은 문서 4절)의 사건을 그 촬영 기록에서 차례로 찾아 시각을 붙인다(없으면 그 줄을 뺀다).
-// 화면 글은 사용자가 고른 시안을 따른다: Timeout·Start_Timer·Stop_Timer는 슬라이드 이름 그대로.
+// 화면에는 타이머 이벤트 이름 Timeout, Start_Timer, Stop_Timer를 표시한다.
 import { triggerText, USER_FSM_ACTION_NOTATION, userStateText } from "../../../src/brain/userfsm/labels";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
 import { TV_VACANCY_EMPTY, TV_VACANCY_INTERRUPTED } from "../../../src/shared/userfsm";
@@ -58,7 +58,7 @@ const SHOWN: readonly Shown[] = [
   { from: DRINK, to: TV_ON, on: ["tv on", "sat down(sofa)"], action: "clear cup", kind: "rise", notation: true },
 ];
 
-/** 화면 이름: Timeout은 슬라이드 이름 그대로(시안), 그 밖은 사용자 FSM 공용 표. */
+/** Timeout은 이벤트 이름을 그대로 표시한다. 다른 이름은 사용자 FSM 공용 표에서 가져온다. */
 const triggerName = (t: string) => (t === "Timeout" ? t : triggerText(t));
 const actionName = (a: string) => (Object.hasOwn(ACTION_TASKS, a) ? ACTION_TASKS[a as keyof typeof ACTION_TASKS] : a);
 

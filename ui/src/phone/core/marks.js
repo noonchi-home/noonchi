@@ -1,6 +1,6 @@
 // 폰이 보내는 화면 프레임 위 명령 대상 표시. 화면(capture.js)과 JPEG 인코딩 워커(encoder-worker.js)가 함께 쓴다(DOM 없음).
 // 실제 폰 화면과 같은 그림이다(../draw.ts drawTargets, 칸 없음): 이동 중에는 갈 방향을, 화면 밖 대상은 그쪽 가장자리를 세모로 가리킨다.
-// 
+// 영상 모드는 폰 자세를 모의하므로 영상 속 대상과 계산한 화면 위치가 어긋날 수 있다.
 
 import { font } from "../../../../src/design/tokens.ts";
 import { drawTargets } from "../draw.ts";

@@ -1,5 +1,5 @@
 // 21st.dev 부품 글 크기는 받은 코드의 원래 크기다(Tooltip·Item·Button text-sm, Status·Stepper 번호 text-xs, Dialog 제목 18px).
-// 하나만 다르다: 마스코트 말풍선 카드 글(Item say)은 사용자가 허락한 text-base(16px) 굵게 가운데다(scripts/lint-ui-type.ts USER_SIZES).
+// 하나만 다르다: 마스코트 말풍선 카드 글(Item say)은 등록된 text-base(16px) 굵게 가운데다(scripts/lint-ui-type.ts USER_SIZES).
 // 화면 너비로 커지는 토큰 글 크기와 멀리서 읽는 far·body·lg 크기는 없다: 고르는 코드는 typecheck가 막는다(@ts-expect-error가 쓰이지 않으면 실패).
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -58,7 +58,7 @@ describe("부품 원래 글 크기", () => {
     expect(tip("say")).toContain("text-sm");
   });
 
-  it("Item say(마스코트 말풍선 카드)만 사용자가 허락한 text-base(16px)이고 굵게(font-bold)·가운데(text-center)다", () => {
+  it("Item say(마스코트 말풍선 카드)만 등록된 text-base(16px)이고 굵게(font-bold)·가운데(text-center)다", () => {
     render(<Item size="say"><p>말</p></Item>);
     const item = document.querySelector("[data-slot=item]")!;
     expect(item).toHaveAttribute("data-size", "say");

@@ -1,4 +1,4 @@
-// 사용자 FSM 행동 → 실행(슬라이드 「FSM-Gated Proactive Decision Agent」 Execution Module).
+// 사용자 FSM 행동을 실행 요청으로 변환한다.
 // 판단 한 번(/userfsm/happened 몸, node.ts)의 행동은 그 행동의 로봇 일 판단 기록이 되어 기존 계획 모드·실행 추적으로 간다.
 // 컵 치우기는 식탁에 남은 그 컵을 대상으로 하고, 컵 안 확인 없이 이동 → 집기 → 이동 → 놓기다(결정 4-5).
 // 미리 계획: 컵 치우기 화살표가 있는 상태(음수 중)에 들어갈 때 그 컵의 계획을 만든다(그때 컵이 놓였던 면을 모르면 면에 놓인 것을 본 판단 때).
@@ -21,7 +21,7 @@ import type { Happened } from "./run.js";
 const CLEAR_CUP = USER_FSM_PLAN_ROW.task;
 const TV_OFF = "turn off tv";
 
-/** 타이머를 켤 때 폰 명령 줄에 내는 대기 알림(사용자 초안 D-5 문구 바탕). */
+/** 타이머를 켤 때 폰 명령 줄에 내는 대기 알림. */
 export const WAIT_TEXT = "사용자가 다시 돌아올 수 있으니 잠시 대기해 주세요";
 
 /** 판단 한 번(/userfsm/happened 몸에서 쓰는 칸, node.ts). evidence: 고른 Trigger의 근거(온톨로지 변화, 영어 키),

@@ -1,14 +1,13 @@
 // @vitest-environment node
 // 트윈 위 표시 한 순간(twinFrame): 실제 한양목련 장면·컵 치우기 계획·맞춘 눈 → 경로(카메라 맞춤용, 그리지 않음)·목적지·클로이드·확인한 것 자리·밝힐 방(구운 보기 그림 픽셀).
 import { describe, expect, it } from "vitest";
-import type { PlanView } from "../../../src/contract/plan.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import type { WorldObject, WorldView } from "../../../src/contract/world.ts";
 import { TraceJournal } from "../../../src/record/trace.ts";
 import type { Check } from "../../src/dashboard/checks/checks";
 import { litRooms, roomSetsOf, twinFrame } from "../../src/dashboard/frame";
 import { planToPixel } from "../../src/twin/3d/projection";
-import { anchorOf, CAM, CUP_PLAN, HOME, moment, PLAN, PLAN_CHECKS, SINK, START, TABLE } from "./cup-run";
+import { anchorOf, CAM, HOME, moment, PLAN, PLAN_CHECKS, SINK, START, TABLE } from "./cup-run";
 
 const frameAt = (n: number, checks: Check[] = PLAN_CHECKS, over: Partial<Parameters<typeof twinFrame>[0]> = {}) =>
   twinFrame({ ...moment(n), checks, anchor: anchorOf, home: HOME, cam: CAM, ...over });
@@ -19,7 +18,6 @@ const near = (a: [number, number] | undefined, b: [number, number], tol = 1) => 
 };
 
 describe("트윈 순간", () => {
-
   it("순간 0(지켜보기)은 계획·경로·목적지가 없고 밝힐 방이 없다(어둡게 하지 않음)", () => {
     const f = frameAt(0, []);
     expect([f.plan, f.index, f.step, f.target]).toEqual([null, 0, null, null]);
@@ -91,7 +89,7 @@ describe("트윈 순간", () => {
     expect(f.robot!.angle).toBeCloseTo((Math.atan2(v1 - v0, u1 - u0) * 180) / Math.PI, 6);
   });
 
-  // 시연 의견 2: 손에 든 컵·자리를 모르는 컵이 바닥에 「컵」으로 보였다. 자리를 모르는 물건은 그리지 않고, 바닥 대체는 이동 단계 목적지뿐이다
+  // 손에 든 컵·자리를 모르는 컵이 바닥에 「컵」으로 보였다. 자리를 모르는 물건은 그리지 않고, 바닥 대체는 이동 단계 목적지뿐이다
   it("컵 집기 대상 컵이 손에 있거나 놓인 면이 없으면 그 단계 번호·목표 고리·트레이스 표시가 없다. 식탁 위 컵이면 그 자리에 있다", () => {
     const steps = PLAN.steps.map((s, i) => (i === 1 ? { ...s, target: { objectId: "cup_1", position: [9.9, 3.9] as [number, number] } } : s));
     const plan = { ...moment(2).plan!, steps: moment(2).plan!.steps.map((s, i) => ({ ...s, target: steps[i]!.target })) };

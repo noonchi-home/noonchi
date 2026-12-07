@@ -75,7 +75,6 @@ export function advance(previous: ManualRuntime, fsm: ManualFsm, policy: ManualP
     if (o.signal === "cup_contents_unknown") cup.contents = "unknown";
     if (o.signal === "cup_left" && !cup.left) { cup.left = true; cup.leftEvidence = evidenceId; }
     // 컵 안 확인 중에 시연자가 그 컵을 먼저 들면 떠난 컵으로 남긴다: 손에서 본 내용물 확정으로 다음 판단(운반·묻기)을 이어 간다
-    // 
     if (o.signal === "cup_carried" && o.actor === "performer" && cup.inspecting && cup.left && cup.pending && !cup.sent) {
       cup.onTable = false; cup.performerHeld = true;
     } else if (o.signal === "cup_carried_by_resident" || o.signal === "cup_carried") {

@@ -1,6 +1,6 @@
 // 사용자 FSM 영상 다시 돌리기(실제 LLM을 부른다 — 돈이 든다. 돌리기 전에 모델·단가·잔액을 확인한다).
 // 쓰는 법: npx tsx scripts/userfsm-replay.ts --out 결과폴더 [--lists lists.json] [--lang ko|en] 1일차.jsonl [2일차.jsonl ...]
-//  - --lang: 낮·밤 지시문 언어(기본 ko). 같은 기록으로 두 판을 비교한다.
+//  - --lang: 낮·밤 지시문 말(기본 ko). 두 언어판에는 같은 기록을 입력한다.
 //  - --lists: { states, cameraTriggers: [{name, rule}], applianceTriggers, actions }. 없으면 src/brain/keyword/lists.ts 값을 그대로 쓴다.
 //  - N일차.jsonl: 한 줄에 {"t":"2026-12-01T21:04:06+09:00","text":"판단 글"} 또는 {"t":"…","appliance":"tv on"}. scripts/keyword-video.ts가 쓰는 .keywords.jsonl이 이 모양이다.
 //  - LLM 주소·모델·키는 판단과 같은 설정(PAM_* 환경변수, src/brain/llm/settings.ts)을 쓴다.

@@ -1,5 +1,5 @@
 // 트윈 위 표시 한 순간(순수 함수): 서버가 보낸 계획·맞춘 눈·확인 목록·World State → 트윈 위에 그릴 것(구운 보기 그림 픽셀).
-// 시안 shared/frame.ts의 자료 모양(로봇·경로·목적지·표시)과 legRanges를 옮겨 실제 자료로 만든다. 경로(route)는 카메라 맞춤·목적지에 쓰고,
+// 로봇 위치, 경로, 목적지와 표시를 화면 자료로 구성한다. 경로(route)는 카메라 맞춤·목적지에 쓰고,
 // 그리는 계획 길·번호·이름표(planned)는 계획 표시 자료(plan-marks.ts, 트윈 좌표)를 그림 픽셀로 옮긴 것이다.
 // 열린 계획(planned·running)만 쓴다. 클로이드 자리는 맞춘 눈만(추정 눈은 쓰지 않는다).
 import type { EyeEvent } from "../../../src/contract/events.ts";

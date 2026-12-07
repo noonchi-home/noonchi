@@ -248,7 +248,7 @@ function withWatchEdge(fsm: UserFsm): UserFsm {
   return { states: fsm.states.map((x) => (x === from ? { ...x, next: [...next, WATCH_EDGE] } : x)) };
 }
 
-/** 밤 자기반성(슬라이드 「밤 자기반성」): 지금 날 판단 기록과 지금 판본으로 night.ts가 새 FSM을 한 번 만들고,
+/** 밤 자기반성: 지금 날 판단 기록과 지금 판본으로 night.ts가 새 FSM을 한 번 만들고,
  *  타이머 초만 TIMER_SEC로 맞추고 시청 중 파악 화살표(WATCH_EDGE)를 넣어 그날 판본으로 저장한다. 낮 기록 줄은 판단마다 고른 Trigger와 LLM이 말한 상태, 그 판단에 함께 들어온 가전 Trigger다. */
 export async function reflectUserFsm(llm: Pick<FsmLlm, "complete">, versions: UserFsmVersions, lists: Lists,
   o: { atMs: number; offsetMinutes?: number; lang?: Lang; timeoutMs?: number }): Promise<UserFsmVersion> {

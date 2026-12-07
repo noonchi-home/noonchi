@@ -3,8 +3,6 @@
 // 이름표는 상자 위에 두고, 자리가 없거나 앞 이름표와 겹치면 상자 아래로 옮긴다. 이름표도 칸 안에 다 들어온다. 칸 위쪽 FSM 카드 밑에는 그리지 않는다.
 import { describe, expect, it } from "vitest";
 import { EDGE, placeDetections, TAG_H, tagWidth, type Detection } from "../../src/dashboard/detections";
-import { pageLayout, type Rect } from "../../src/dashboard/layout";
-import { MASCOT } from "../../src/lib/mascot-image";
 import { EYE_FRAMES } from "./fixtures";
 
 const IMG = { width: 1280, height: 720 };
@@ -62,7 +60,7 @@ describe("YOLO 상자 자리", () => {
     expect(b!.tag.top).toBe(b!.top);
   });
 
-  it.each(SLOTS)("눈 그림 넷 모두 %i×%i 영상 칸의 이름표끼리 겹치지 않고, 다른 상자를 가리지 않는다(제 상자가 그 상자 안에 들면 빼고)", (width, height) => {
+  it.each(SLOTS)("감지 프레임별로 %i×%i 영상 칸의 이름표끼리 겹치지 않고, 다른 상자를 가리지 않는다(제 상자가 그 상자 안에 들면 빼고)", (width, height) => {
     type R = { x0: number; y0: number; x1: number; y1: number };
     const hit = (a: R, b: R) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
     const within = (a: R, b: R) => a.x0 >= b.x0 && a.y0 >= b.y0 && a.x1 <= b.x1 && a.y1 <= b.y1;
@@ -86,7 +84,7 @@ describe("YOLO 상자 자리", () => {
     expect(b!.tag.left).toBeGreaterThanOrEqual(EDGE);
   });
 
-  it.each(SLOTS)("눈 그림 넷의 상자와 이름표가 %i×%i 영상 칸 안에 다 들어온다", (width, height) => {
+  it.each(SLOTS)("감지 프레임의 상자와 이름표가 %i×%i 영상 칸 안에 다 들어온다", (width, height) => {
     for (const s of EYE_FRAMES) {
       const out = placeDetections(s.boxes, s, { width, height });
       expect(out.map((b) => b.label), s.id).toEqual(s.boxes.map((d) => d.label));
@@ -114,40 +112,5 @@ describe("YOLO 상자 자리", () => {
 
   it("판 크기를 모르면 아무것도 두지 않는다", () => {
     expect(placeDetections([det("컵", [0, 0, 10, 10])], IMG, { width: 0, height: 0 })).toEqual([]);
-  });
-});
-
-describe("화면 자리 위 YOLO 상자", () => {
-  const right = (r: Rect) => r.left + r.width;
-  const bottom = (r: Rect) => r.top + r.height;
-  const hit = (a: Rect, b: Rect) => a.left < right(b) && b.left < right(a) && a.top < bottom(b) && b.top < bottom(a);
-  const near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
-
-  describe.each([[1920, 1080], [1440, 900], [1522, 722]])("%i×%i", (width, height) => {
-    const L = pageLayout({ width, height }, MASCOT);
-    it.each(EYE_FRAMES.map((f) => [f.id, f] as const))("%s: 상자와 이름표는 미니맵 영상 안에 있고 마스코트·메시지 상자와 겹치지 않는다", (_, f) => {
-      const placed = placeDetections(f.boxes, f, L.video, 0);
-      expect(placed).toHaveLength(f.boxes.length);
-      for (const d of placed) {
-        const box: Rect = { left: L.video.left + d.left, top: L.video.top + d.top, width: d.width, height: d.height };
-        const tag: Rect = { left: L.video.left + d.tag.left, top: L.video.top + d.tag.top, width: tagWidth(d.label), height: TAG_H };
-        for (const r of [box, tag]) {
-          for (const [name, k] of [["마스코트", L.mascot], ["메시지 상자", L.bubble]] as const) expect(hit(r, k), `${d.label} ${name}`).toBe(false);
-          expect(r.left).toBeGreaterThanOrEqual(L.video.left);
-          expect(r.top).toBeGreaterThanOrEqual(L.video.top);
-          expect(right(r)).toBeLessThanOrEqual(right(L.video) + 1e-6);
-          expect(bottom(r)).toBeLessThanOrEqual(bottom(L.video) + 1e-6);
-        }
-      }
-    });
-  });
-
-  it.each([[1920, 1080], [1440, 900]])("%i×%i: 가로 눈 그림(405×228)은 16:9 미니맵 칸을 다 채우고 가장자리에서 1px 미만 잘린다", (width, height) => {
-    const L = pageLayout({ width, height }, MASCOT);
-    const f = EYE_FRAMES[0]!;
-    const k = Math.max(L.video.width / f.width, L.video.height / f.height);
-    expect(near(f.width * k, L.video.width)).toBe(true);
-    expect(f.height * k - L.video.height).toBeGreaterThanOrEqual(0);
-    expect(f.height * k - L.video.height).toBeLessThan(1);
   });
 });

@@ -20,7 +20,6 @@ import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { useManualSession } from "./use-manual-session";
 import { liveResidentMessage, liveResidentEvidence, type ResidentFrame } from "./recorded-twin-evidence";
-import { currentStatusRowsOf } from "./timeline";
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
 import { roomSetsOf, twinFrame } from "./frame";
@@ -211,18 +210,21 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   const blocked = useMemo(() => layout.blocked.map((r) => ({
     x0: r.left - layout.twin.left, y0: r.top - layout.twin.top, x1: r.left + r.width - layout.twin.left, y1: r.top + r.height - layout.twin.top,
   })), [layout]);
-  const debug = useMemo(() => new URLSearchParams(location.search).has("debug"), []);
+  const diagnostics = useMemo(() => {
+    const mode = new URLSearchParams(location.search).get("debug");
+    return mode === "" || mode === "1";
+  }, []);
   // 맞춘 눈은 시야각 부채꼴로(엔진이 뜬 뒤에도 마지막 눈을 넣는다). 밤 반성 동안은 부채꼴을 그리지 않는다
   useEffect(() => { engine?.setEye(moment || firstPerson ? null : eye); }, [engine, eye, moment, firstPerson]);
   const onEngine = useCallback((e: TwinEngine | null) => {
     setEngine(e);
     toLive(e);
-    if (debug) window.__twin3d = { engine: e, ready: false };
-  }, [debug, toLive]);
+    if (diagnostics) window.__twin3d = { engine: e, ready: false };
+  }, [diagnostics, toLive]);
   const onReady = useCallback(() => {
-    if (debug && window.__twin3d) window.__twin3d.ready = true;
+    if (diagnostics && window.__twin3d) window.__twin3d.ready = true;
     toReady();
-  }, [debug, toReady]);
+  }, [diagnostics, toReady]);
   const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine);
   const [expiryTick, setExpiryTick] = useState(0);
   const evidence = useMemo(() => residentFrame && homeData && !moment
@@ -243,7 +245,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
           devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}
         />
       )}
-      <TwinControls>{!debug && !moment && (home || navigation) && <>
+      <TwinControls>{!diagnostics && !moment && (home || navigation) && <>
         {home && <RobotViewControls eye={displayEye} active={!!pov} toggle={() => setFirstPerson(value => !value)}
           status={displayEye ? "측정된 위치" : "로봇 위치 측정 전"} />}
         {pov && homeData && <div className="[&>*]:static"><RobotLocator home={homeData.index} eye={pov} residentRoom={evidence?.residentRoom}/></div>}
@@ -261,10 +263,8 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
  * 구운 트윈의 가전 상태·배치는 같은 소켓 메시지로 바꾸고, 엔진이 뜨기 전에 온 메시지는 모아 두었다가 엔진이 뜨면 넣는다.
  * 대시보드 폰 칸은 폰 서버가 켜져 있으면 실시간 영상, 아니면 연결 QR이다. health 전에는 빈 칸이다.
  * 대시보드에는 입력이 없다: 요청은 폰에서 음성으로 온다. 설정에서 집을 바꾸면 다시 불러온다.
-
  */
 export function Dashboard() {
-  const scene = true;
   const { devices, apply } = useDevices();
   // 서버에 다시 붙을 때(hello)마다 health를 다시 받는다: 서버를 다른 설정(기록 시간대 등)으로 다시 띄웠을 수 있다
   const [hellos, setHellos] = useState(0);
@@ -273,10 +273,10 @@ export function Dashboard() {
   const film = useMemo(() => new URLSearchParams(location.search).get("film"), []);
   const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
   const tvId = televisions.length === 1 ? televisions[0]!.id : null;
-  const manual = useManualSession(scene, hellos, film, tvId);
+  const manual = useManualSession(hellos, film, tvId);
   const health = useHealth(hellos);
   const { checks, onMessage: toChecks } = useChecks();
-  const { dash, seen, onMessage: toDash, } = useDash();
+  const { dash, seen, onMessage: toDash } = useDash();
   const [connected, setConnected] = useState<boolean | null>(null);
   const [awaitingHello, setAwaitingHello] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -289,7 +289,7 @@ export function Dashboard() {
     return same ? old : marks;
   }), []);
   const homeId = health?.home?.id ?? null;
-  const replayLinks = useReplayLinks(scene ? homeId : null, hellos);
+  const replayLinks = useReplayLinks(homeId, hellos);
   const replayNavigation = manual.exportTime === undefined && replayLinks.length > 0
     ? <nav aria-label="저장된 재생" className="flex flex-wrap gap-2">
         {replayLinks.map(link => <Button key={link.href} asChild size="sm" variant="outline"><a href={link.href}>{link.label}</a></Button>)}
@@ -310,7 +310,7 @@ export function Dashboard() {
     }
     apply(m);
     if (m.type === "hello" || m.type === "world" || (m.type === "brain" && m.event.type === "observe")) {
-      setResidentFrame(current => liveResidentMessage(current,m));
+      setResidentFrame(current => liveResidentMessage(current, m));
     }
     toChecks(m);
     toDash(m);
@@ -344,9 +344,8 @@ export function Dashboard() {
     for (const m of queue.current.drain()) l.handle(m);
   }, []);
   const onBakedReady = useCallback(() => setBakedReady(true), []);
-  const online = connected;
   const mobileUrl = useMobileUrl(hellos);
-  const hub = useMemo(() => hubOf(health, online, mobileUrl), [health, online, mobileUrl]);
+  const hub = useMemo(() => hubOf(health, connected, mobileUrl), [health, connected, mobileUrl]);
   const phone: PhoneSlot = health?.eye ? { kind: "live", url: hub.phoneUrl } : health || hub.phoneUrl ? { kind: "qr", url: hub.phoneUrl } : { kind: "none" };
   const recordedLayout = manual.latest && homeId && homeData ? {home:homeId,index:homeData.index,zones:homeData.zones,projection:homeData.projection,
     tableId:homeData.tableId,sinkId:homeData.sinkId,tvId,baked:kind === "three",source:manual.space?.source,way:homeData.way} : undefined;
@@ -388,21 +387,19 @@ export function Dashboard() {
   const today = dash.day?.today ?? null;
   const [compare, setCompare] = useState<CompareDays | null>(null);
   useEffect(() => {
-    if (!scene || !today) return;
+    if (!today) return;
     let live = true;
     api<LeaveCompare>(`/api/leave-compare?to=${encodeURIComponent(today)}`).then((r) => {
       if (live && r.ok && r.json?.ok) setCompare({ days: r.json.days, first: r.json.from?.day ?? null });
     }, () => {});
     return () => { live = false; };
-  }, [scene, today]);
+  }, [today]);
   const onCompare = useCallback(async (from: string) => {
     if (!today) return null;
     const r = await api<LeaveCompare>(`/api/leave-compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(today)}`).catch(() => null);
     return r?.ok && r.json?.ok ? r.json : null;
   }, [today]);
-  const plan = isOpen(dash.plan) && (!scene || !awaitingHello) ? dash.plan : null;
-  
-  const statusRows = useMemo(() => currentStatusRowsOf(dash), [dash.people, dash.robots, dash.habit, dash.goal, dash.plans, dash.plan]);
+  const plan = isOpen(dash.plan) && !awaitingHello ? dash.plan : null;
   const goal = useMemo(() => goalOf(dash), [dash.goal, dash.plan]);
   // 트레이스 줄의 계획 id로 트윈 자리를 찾을 계획: 미리 만든 계획과 최근 계획(열린 계획은 twinFrame이 먼저 본다)
   const tracePlans = useMemo(() => [goal?.plan, ...dash.plans], [goal?.plan, dash.plans]);
@@ -420,20 +417,20 @@ export function Dashboard() {
       </TwinStage>
     )
     : (layout: PageLayout) => (
-      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} livePov={scene && online === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
-        navigation={replayNavigation} residentFrame={online === true && !selectedReplay() ? residentFrame : null}
+      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} livePov={connected === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
+        navigation={replayNavigation} residentFrame={connected === true && !selectedReplay() ? residentFrame : null}
         moment={reflection.active ? reflection.moment : null} momentRooms={momentRooms} />
     );
   return (
     <DashboardScreen
-      index={stepIndex(plan)} plan={plan} step={currentStep(plan)} connected={online} map={map} mapProvidesSettings mapReady={mapReady}
-      phone={phone} command={command} onPhoneDelay={onPhoneDelay} 
-      trace={dash.trace} onTwin={onTwin} seen={seen} statusRows={statusRows} sceneRows={sceneRows}
-      hub={hub}   tzMinutes={health?.tz_minutes ?? null}
+      index={stepIndex(plan)} plan={plan} step={currentStep(plan)} connected={connected} map={map} mapProvidesSettings mapReady={mapReady}
+      phone={phone} command={command} onPhoneDelay={onPhoneDelay}
+      trace={dash.trace} onTwin={onTwin} seen={seen} sceneRows={sceneRows}
+      hub={hub}
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
       reflection={reflection.active && reflection.moment ? { pane: reflection.moment.pane } : null} reflecting={reflection.active ? reflection.dayAtStart : null}
-      learning={dash.learning} onLearning={scene ? onLearning : null}
-      compare={compare} onCompare={scene && today ? onCompare : null} system={scene ? system : null} manual={scene && (manual.latest || film !== null) ? manual : undefined}
+      learning={dash.learning} onLearning={onLearning}
+      compare={compare} onCompare={today ? onCompare : null} system={system} manual={manual.latest || film !== null ? manual : undefined}
       recordedLayout={recordedLayout} replayNavigation={replayNavigation}
     />
   );

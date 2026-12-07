@@ -189,7 +189,7 @@ export class UserFsmJudge {
     if (timers) this.o.judged?.(judgment, timers);
   }
 
-  /** 판단 뒤 사용자 FSM 칸: 마지막 상태·켜진 활동·가장 이른 타이머 끝·활동마다 타이머 끝(명세). */
+  /** 판단 뒤 사용자 FSM 칸: 마지막 상태·켜진 활동·가장 이른 타이머 끝·활동마다 타이머 끝. */
   private after(): Pick<UserFsmJudgment, "state" | "activities" | "timer_end_ms" | "timer_ends"> {
     const timerEnd = this.runner.timerEnd();
     const timerEnds = this.runner.timerEnds();

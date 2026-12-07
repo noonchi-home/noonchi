@@ -91,7 +91,7 @@ function lowered() {
 }
 
 describe("낮춘 벽의 문짝", () => {
-  // 문짝을 자르기 높이에서 잘라 벽과 문틀처럼 잘린 부분만 숨긴다.
+  // 문짝을 벽과 문틀처럼 자르면 절단 높이 아래에 문짝이 보인다.
   it("열린 문짝도 숨기지 않고 자르기 높이에서 자른다. 단면은 문짝 색 뒷면, 스텐실 뚜껑은 문틀만", () => {
     const { leaf, leafBody, frame } = lowered();
     expect(leaf.visible).toBe(true);

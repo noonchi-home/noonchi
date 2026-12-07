@@ -1,5 +1,5 @@
 // 실제 녹화 답으로 본 판단 글: 09·07 production-graph 캐시(YOLO 감지 + gpt-5.5 B 장면 그래프 답)를 읽기 층 → World State → 판단 글(KeywordGraph)에 넣는다.
-// 사람 사라짐 = 사람.장소 → 안 보임(슬라이드 v7)이라 판단 글은 사람이 없는 첫 사진 시각에 {person}{not_visible}을 쓰고,
+// 사람 사라짐 = 사람.장소 → 안 보임이라 판단 글은 사람이 없는 첫 사진 시각에 {person}{not_visible}을 쓰고,
 // 판단 AI가 낸 근거(정의 + 그 줄)를 받는다. 소파에 앉음은 사라짐이 아니다. 시연자(폰을 든 사람)가 든 컵은 사람이 든 것이 아니다.
 import { describe, expect, it } from "vitest";
 import type { LlmMessage } from "../src/brain/llm/index.js";

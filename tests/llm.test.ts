@@ -21,7 +21,7 @@ function capture(reply: () => Response = () => Response.json(OK)) {
 let close: (() => void) | undefined;
 afterEach(() => { close?.(); close = undefined; });
 
-describe("OpenRouter 막기(Codex cbdb6ec P1)", () => {
+describe("OpenRouter 막기", () => {
   it("PAM_LLM_BASE_URL이 OpenRouter 주소면 판단·반성 요청을 보내지 않고 「LLM 준비 안 됨」 연결 오류로 끝낸다", async () => {
     const c = capture();
     const llm = new FsmLlm(fsmLlmSettings({ INFERENCE_MODE: "openai", OPENAI_API_KEY: "k", PAM_LLM_BASE_URL: "https://openrouter.ai/api/v1" }), c);

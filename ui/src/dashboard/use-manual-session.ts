@@ -15,7 +15,7 @@ import { archivedNodAge, phoneAcknowledgements } from "./phone-acknowledgements"
 import { WORDS } from "./words";
 
 const BASE = "/api/manual-learning";
-export function useManualSession(enabled: boolean, connection: number, film: string | null = null, television: string | null = null) {
+export function useManualSession(connection: number, film: string | null = null, television: string | null = null) {
   const [latest, setLatest] = useState<ManualSnapshot | null>(null);
   const [past, setPast] = useState<ManualSnapshot | null>(null);
   const [events, setEvents] = useState<StoredNodeDelivery[]>([]);
@@ -80,9 +80,9 @@ export function useManualSession(enabled: boolean, connection: number, film: str
       } catch { if (active) setError(WORDS.manual.unavailable); }
       if (active) timer = setTimeout(poll, 1000);
     }
-    if (enabled) void poll();
+    void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [enabled, connection, exportClock]);
+  }, [connection, exportClock]);
   const session = latest?.session;
   const timeline = useMemo(() => sessionTimeline(latest?.entries ?? [], events, traceHistory), [latest, events, traceHistory]);
   /** 사용자 FSM 기록이면 Agent Trace는 기록 처음부터 사용자 FSM 흐름 줄만 보인다(recentSessionTraceRows). */

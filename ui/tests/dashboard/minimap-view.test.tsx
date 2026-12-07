@@ -3,16 +3,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { HealthView, ServerMessage } from "../../../src/contract/events.ts";
+import { BOX, seenEvent } from "./fixtures";
 import { MinimapView, minimapBox, minimapOnly } from "../../src/dashboard/MinimapView";
 import { TwinEngine } from "../../src/twin/3d/engine";
 import { SHOTS } from "../../src/phone/fixtures";
 import { PhoneScreen } from "../../src/phone/PhoneScreen";
-
-const dashboardTestMask = { type: "seen", at_ms: 950, frame_id: "socket-frame", captured_at_ms: 950,
-  frame: { width: 640, height: 360 }, shapes: [{ label: "cup", score: 0.77,
-    mask: { at: [286, 145, 24, 39], cols: 1, rows: 1, bits: "gA==" } }],
-} as unknown as ServerMessage;
-
 
 class FakeSocket {
   static last: FakeSocket | null = null;
@@ -81,8 +76,8 @@ describe("비전 미니맵만(?view=minimap)", () => {
 
   it("주소 view=minimap일 때만 미니맵만 보기다", () => {
     expect(minimapOnly("?view=minimap")).toBe(true);
-    expect(minimapOnly("?view=minimap")).toBe(true);
-    for (const s of ["", "?view=first", "?view=top", "?minimap"]) expect(minimapOnly(s), s).toBe(false);
+    expect(minimapOnly("?scores=1&view=minimap")).toBe(true);
+    for (const s of ["", "?view=first", "?view=top", "?scores=1", "?minimap"]) expect(minimapOnly(s), s).toBe(false);
   });
 
   it("미니맵 칸은 창 가운데 가장 큰 16:9 칸이다(1280×720 창이면 창 전체)", () => {
@@ -94,7 +89,7 @@ describe("비전 미니맵만(?view=minimap)", () => {
 
   it("폰 카메라 칸 하나가 1280×720 창을 채우고, 트윈·메시지 상자·시간 줄 카드·마스코트가 없으며 트윈 엔진·장면·트윈 파일을 받지 않는다", async () => {
     await mount(true);
-    send([dashboardTestMask]);
+    send([seenEvent([BOX])]);
     await waitFor(() => expect(document.querySelector("main")).toHaveAttribute("data-ready"));
     expect(box(pane())).toEqual(["0px", "0px", "1280px", "720px"]);
     expect(pane().parentElement).toBe(document.querySelector("main"));
@@ -110,12 +105,12 @@ describe("비전 미니맵만(?view=minimap)", () => {
 
   it("대시보드 폰 칸처럼: 폰 서버가 켜져 있어도 첫 장 전에는 QR이고, 첫 장이 오면 QR이 없어지고 컵 마스크와 이름표가 보인다", async () => {
     await mount(true);
-    send([dashboardTestMask]);
+    send([seenEvent([BOX])]);
     await waitFor(() => expect(screen.getByRole("img", { name: "폰 연결 QR" })).toBeInTheDocument());
     expect(pane().querySelector("canvas[data-masks], [data-detection-label]")).toBeNull();
     fireEvent.load(pane().querySelector<HTMLImageElement>("[data-eye-video] img")!);
     await waitFor(() => expect(screen.queryByRole("img", { name: "폰 연결 QR" })).toBeNull());
-    send([dashboardTestMask]);
+    send([seenEvent([BOX])]);
     expect(pane().querySelector("canvas[data-masks]")).not.toBeNull();
     expect([...pane().querySelectorAll("[data-detection-label]")].map((t) => t.textContent)).toEqual(["컵"]);
   });
@@ -126,7 +121,7 @@ describe("비전 미니맵만(?view=minimap)", () => {
     expect(pane().querySelector("[data-eye-video]")).toBeNull();
   });
 
-  
+  // 자막은 실제 폰 위 줄(미어캣 + 지금 명령)과 같은 부품·배치·글이고 자리도 위쪽이다
   it("지금 실제 폰 명령(phone_command)은 칸 위쪽 실제 폰 위 줄(data-phone-zone=top: 미어캣 얼굴 + 명령 한 줄)로 보이고, 지우면(null) 명령 줄만 사라진다", async () => {
     await mount(true);
     const top = () => document.querySelector<HTMLElement>("main > [data-phone-line] > [data-phone-zone=top]")!;
@@ -163,7 +158,7 @@ describe("비전 미니맵만(?view=minimap)", () => {
     expect(layout(top.getAttribute("class")!.split(/\s+/))).toEqual(layout(phoneZone));
   });
 
-  
+  // 명령 말풍선은 남은 너비를 채우지 않고 글 너비만큼(줄어들 수 있어 긴 명령은 줄을 바꾼다)
   it("명령 말풍선은 늘어나지 않고(flex-1·grow·w-full 없음) 줄어들 수 있다(min-w-0). 실제 폰도 같은 부품이다", async () => {
     await mount(true);
     send([{ type: "phone_command", text: "컵을 들어 주세요" }]);

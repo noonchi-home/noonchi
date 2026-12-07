@@ -120,7 +120,7 @@ describe("checkList", () => {
   });
 });
 
-
+// 컵을 들고 싱크대까지 왔는데 트윈 판단 표시(점·「거실·복도 식탁 · 지켜봄」)는 식탁에 남아 있었다
 describe("판단·확인 표시 자리(spotOf): 판단을 내린 자리가 아니라 지금 그 대상이 있는 자리", () => {
   const eye = { position: [6, 1] as [number, number], height_m: 1.4, yaw_deg: 0, pitch_deg: 0, tracking: "ok" as const, at: "t" };
   const scene = (id: string) => ["table_1", "sink_1", "dishwasher"].includes(id);
@@ -147,7 +147,7 @@ describe("판단·확인 표시 자리(spotOf): 판단을 내린 자리가 아�
   const at = (o: Partial<Parameters<typeof spotOf>[0]>): Spot | null => spotOf({ plan: null, world: world([]), eye, scene, targets: [], action: null, ...o });
   const EYE: Spot = { id: "spot:eye", at: [6, 0.9, 1], label: "주방·식당" };
 
-  // 시연 의견 2: 손에 든 컵이 폰 눈 0.9 m 자리(바닥 가까이)에 「컵」으로 보였다. 자리를 모르는 물건은 그리지 않는다
+  // 손에 든 컵이 폰 눈 0.9 m 자리(바닥 가까이)에 「컵」으로 보였다. 자리를 모르는 물건은 그리지 않는다
   it("계획이 진행 중이면 지금 단계의 자리: 가는 곳, 집는 물건(손에 있으면 표시 없음), 넣는 곳. 대상이 없는 단계는 폰 눈", () => {
     expect(at({ plan: plan(0) })).toEqual({ id: "table_1" });
     expect(at({ plan: plan(1), world: world([cup()]) })).toEqual({ id: "table_1" });

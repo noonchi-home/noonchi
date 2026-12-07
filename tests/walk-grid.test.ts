@@ -1,4 +1,4 @@
-// 이동 가능 점 격자(대시보드 다시 짜기 의견 3a, src/layout/walk-grid.ts): 한양목련 실제 장면.
+// 한양목련 실제 장면의 이동 가능 점 격자(src/layout/walk-grid.ts).
 // 점은 트윈 원점 기준 step 배수 자리 가운데 걸을 수 있는 곳만, 이음은 x·z 축 4방향, 문은 개구부 가운데 점과 양쪽 문 앞 점으로 잇는다.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

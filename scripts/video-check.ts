@@ -21,7 +21,7 @@
 // 미니맵 판 기록(run.json)에 그 완료 문장 영상 시각(doneMs)과 빠르기(rate)를 남긴다: scripts/minimap-cut.ts가 마지막 조각 끝에서 완료 문장 + 2초까지 남긴다.
 // 영상 모드 판정: 헤드리스 크롬 하나(가로 폰 844×390)로 폰 페이지 <phone>/phone/?clip=<clip>을 열고 「카메라 켜기」를 눌러 영상을 끝까지 튼다.
 // 영상은 가로만 튼다: 폰 페이지가 세로 영상(높이 > 폭)을 열지 않고 「가로로 찍은 영상을 골라 주세요.」를 띄우면 기다리지 않고 오류로 끝낸다(landscapeRefusal).
-// 폰 페이지 자기 자원(<phone>/assets/…)을 못 받았으면 「카메라 켜기」 전에 페이지를 한 번 다시 읽고 판정 줄 위에 적는다(이 PC는 127.0.0.1 연결이 가끔 실패한다).
+// 폰 페이지 자원(<phone>/assets/…)의 요청이 실패하면 「카메라 켜기」 전에 페이지를 한 번 다시 읽고 판정 줄 위에 기록한다.
 // --step(여러 번, 종류 go·pick·place·do, 낱말 a-z·_)은 폰 주소에 step=으로 하나씩 붙는다. 폰 페이지는 종류가 같고 대상 id에 낱말이 든 명령이 오면
 // 그 단계 영상으로 바꿔 튼다(영상 시각은 이어 셈). --step·--done-on이 있으면 --done-after 기본은 0이다(고른 명령 밖에는 단추를 누르지 않고 비전·폰 위치로 단계가 넘어가는지 본다).
 // 판마다 서버를 새로 띄운다. 앞 판 계획이 끝나지 않았거나 엔진 프레임을 이미 받은 서버(World State가 남음)면 크롬을 띄우기 전에 멈춘다.
@@ -410,7 +410,7 @@ function placeName(word: string): string {
  * 단계 명령이 하나도 없으면 「단계 명령 없음」, 판정 기준 계획 상태(planStatus)를 주면 끝남이 아닐 때 맨 앞에 「계획 없음·실패·취소·안 끝남」으로 실패다
  * (wide-glass c1: 명령 0개로 「컵 치우기 실패」, wide-tall m1: 「계획됨」뒤 명령 없음이 「0/0 맞음」으로 거짓 통과했다).
  * 컵 치우기 판(cupClear)이면 끝에 집은 컵이 싱크대 안이어야 한다: 집기 명령의 대상 컵에서 옮김 표시(followed_by)만 따라간 마지막 물건으로 보고,
- * 상관없는 다른 컵으로 대신하지 않는다(Codex 2705c21). 다른 판(라면·전자레인지)은 단계 자리만 본다.
+ * 상관없는 다른 컵으로 대신하지 않는다. 다른 판(라면·전자레인지)은 단계 자리만 본다.
  */
 export function stepPlaces(steps: readonly string[], commands: readonly VideoCommand[], world: WorldView | null,
   o: { plan?: string | null; cupClear?: boolean; planSteps?: readonly { id: string; label: string; kind: string }[]; planStatus?: string | null } = {}): { ok: boolean; text: string; problems: string[] } {
@@ -1052,7 +1052,7 @@ async function main(): Promise<number> {
         console.log(`[video-check] 녹화 시작 · ${shape.fps}fps · ${args.recordPhone ? "폰·대시보드" : args.recordView === "minimap" ? "미니맵만" : "대시보드만"} · 크롬 ${args.chrome} · ${framesDir}`);
       }
 
-      // 폰 페이지 자기 자원을 못 받았으면(이 PC는 127.0.0.1 연결이 가끔 실패하고 크롬은 다시 받지 않는다) 「카메라 켜기」 전에 한 번 다시 읽는다
+      // Chrome이 실패한 폰 페이지 자원 요청을 다시 보내도록 「카메라 켜기」 전에 페이지를 한 번 다시 읽는다.
       const failed = ownAssetFailures(errors, fake?.phone ?? args.phone);
       if (failed.length) {
         recordNotes.push(`자원 받기 실패로 폰 페이지를 한 번 다시 읽음: ${failed.join(", ")}`);

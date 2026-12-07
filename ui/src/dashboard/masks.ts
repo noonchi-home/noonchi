@@ -124,20 +124,20 @@ export function paintMasks<S>(ctx: MaskCtx<S>, shapes: readonly Shape[], image: 
   ctx.restore();
 }
 
-
+/** 마지막 seen 하나를 들고 듣는 쪽에 알린다(useSyncExternalStore). */
 export interface SeenStore {
   get(): SeenEvent | null;
   set(e: SeenEvent): void;
   clear(): void;
   subscribe(listener: () => void): () => void;
 }
-export function createSeenStore({ ttlMs = SEEN_TTL_MS }: { ttlMs?: number } = {}): SeenStore {
+export function createSeenStore(): SeenStore {
   let event: SeenEvent | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
   const put = (next: SeenEvent | null) => {
     if (timer !== null) clearTimeout(timer);
-    timer = next ? setTimeout(() => put(null), ttlMs) : null;
+    timer = next ? setTimeout(() => put(null), SEEN_TTL_MS) : null;
     if (next === event) return;
     event = next;
     for (const l of [...listeners]) l();

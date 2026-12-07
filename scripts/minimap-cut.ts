@@ -65,7 +65,7 @@ export function sceneAt(scenes: readonly (readonly [number, number])[], atMs: nu
 
 /** 녹화 장면 → 이은 장면: 받은 차례대로 이은 시각이 앞 장면보다 앞으로 가는 장면만(ms = 이은 시각 ÷ 빠르기).
  *  endMs는 녹화된 마지막 장면의 이은 시각 + tailMs(한 장, 기본 초당 20장의 50ms)이고 조각 길이 합(끝 붙잡기 포함)을 넘지 않는다:
- *  계획이 끝나 마지막 영상 중간에 녹화를 끝내도 녹화 안 된 나머지를 마지막 장면으로 늘이지 않는다(Codex b5da6c36 P3). heldMs는 끝 붙잡기 길이(이은 시각). */
+ *  계획이 끝나 마지막 영상 중간에 녹화를 끝내도 녹화 안 된 나머지를 마지막 장면으로 늘이지 않는다. heldMs는 끝 붙잡기 길이(이은 시각). */
 export function cutFrames(run: CutRun, lagMs = 0, tailMs = 50): { frames: Frame[]; endMs: number; heldMs: number } {
   const rate = run.rate ?? 1;
   const toVideo = videoClock(run.t0, run.sync, rate);

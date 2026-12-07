@@ -14,7 +14,7 @@ const W = WORDS.manual;
 export function StatePair({ person, robot, onOpen }: {
   person: string | null; robot: string | null; onOpen?: (kind: "person" | "robot") => void;
 }) {
-  // 시안: 두 칸(panel 바탕) 사이 간격, 칸마다 작은 이름 줄과 큰 값. 사용자 상태 값만 brand 글
+  // 두 칸(panel 바탕) 사이 간격, 칸마다 작은 이름 줄과 큰 값. 사용자 상태 값만 brand 글
   return <Item asChild variant="states" aria-label={W.statesLabel} className="monitor-states grid grid-cols-2 gap-4 p-0">
     <section>{(["person", "robot"] as const).map(kind => {
       const label = <small>{EN[kind]}</small>;

@@ -141,7 +141,7 @@ export const PERSON_RETURN_MS = 600;
 export const GONE_KEEP_MS = 600_000;
 /** 장면 VLM 답 후보는 이만큼(ms) 다시 안 보이면 잊는다(VLM 두 장 사이 + 1초). */
 export const VLM_CANDIDATE_MS = 5000;
-/** 손에 있음 보호(사라짐을 세지 않음)는 사람이 보이고 손에 있음 답이 이만큼(ms) 안에 왔을 때만이다(장면 VLM 사진 3장쯤). 들고 나가면 풀린다(Codex P2 b8fe7bf). */
+/** 손에 있음 보호(사라짐을 세지 않음)는 사람이 보이고 손에 있음 답이 이만큼(ms) 안에 왔을 때만이다(장면 VLM 사진 3장쯤). 들고 나가면 풀린다. */
 export const HAND_HOLD_MS = 6000;
 /** 자리 잇기에서 다른 종류 같은 무리 둘 중 가장 가까운 것을 고르는 거리 비(둘째가 이 배 이상 멀어야 한다). */
 const KIN_CLEAR = 3;

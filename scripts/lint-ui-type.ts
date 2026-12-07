@@ -2,7 +2,7 @@
 // - 21st.dev 부품(ui/src/components/ui)은 받은 코드의 원래 글 크기까지만 쓴다. 파일 머리 「// 원래 글 크기: text-sm(14px)」 줄이 그 크기다.
 //   화면 너비로 커지는 디자인 토큰 글 크기(text-caption·label·body-sm·body·title…·far, src/design/tokens.json type)는 쓰지 않는다.
 // - 화면 코드(부품 밖)는 글 크기를 정하지 않고(부품 크기를 쓴다), 부품의 far 크기를 고르지 않고, 토큰 글 크기로 자리를 재지 않는다.
-// - 원래 크기보다 큰 글은 사용자가 허락한 것(USER_SIZES: 부품 파일·줄·크기 하나씩, 사용자 말과 날짜)만 된다. 그 줄 밖의 큰 글은 그대로 막는다.
+// - 기본보다 큰 글은 USER_SIZES에 등록된 부품 경로, 줄 패턴, 크기에서 허용한다.
 // 사용: npm run lint (tests/lint-ui-type.test.ts도 같은 검사를 돌린다). 다른 ui/src를 보려면 --src <폴더>.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -16,76 +16,75 @@ const TOKENS = JSON.parse(readFileSync(join(ROOT, "src/design/tokens.json"), "ut
   type: Record<string, { size: Record<string, number | null> }>;
 };
 
-/** 사용자가 허락한 큰 글: 부품 파일(components/ui/…)의 그 줄(line)에 있는 그 크기(size)만 원래 크기보다 커도 된다. */
+/** 부품별 글 크기 예외. 경로, 줄 패턴, 크기가 모두 일치해야 한다. */
 export const USER_SIZES = [
   {
     part: "components/ui/item.tsx", line: /^\s*states\s*:/, size: "text-lg", px: 18,
-    where: "System Monitor 상태 카드의 현재 값",  
+    where: "System Monitor 상태 카드의 현재 값",
   },
   {
     part: "components/ui/item.tsx", line: /^\s*say\s*:/, size: "text-base", px: 16,
     where: "마스코트 말풍선 카드 글(Item size say: 굵게·가운데)",
-     
   },
   {
     part: "components/ui/button.tsx", line: /^\s*setup\s*:/, size: "text-lg", px: 18,
-    where: "설정 1~3단계 이전·다음 단추(Button size setup)",  
+    where: "설정 1~3단계 이전·다음 단추(Button size setup)",
   },
   {
     part: "components/ui/button.tsx", line: /^\s*"setup-sm"\s*:/, size: "text-base", px: 16,
-    where: "설정 1~3단계 방 단추·모두 추가·모두 빼기·다시 불러오기(Button size setup-sm)",  
+    where: "설정 1~3단계 방 단추·모두 추가·모두 빼기·다시 불러오기(Button size setup-sm)",
   },
   {
     part: "components/ui/alert.tsx", line: /^\s*setup\s*:/, size: "text-lg", px: 18,
-    where: "설정 1~3단계 알림 줄·안내 칸(Alert size setup)",  
+    where: "설정 1~3단계 알림 줄·안내 칸(Alert size setup)",
   },
   {
     part: "components/ui/status.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
-    where: "설정 1~3단계 상태 칩(Status size setup)",  
+    where: "설정 1~3단계 상태 칩(Status size setup)",
   },
   {
     part: "components/ui/item.tsx", line: /^\s*talk\s*:/, size: "text-base", px: 16,
-    where: "대시보드 메시지 상자 문장 줄(Item size talk)",  
+    where: "대시보드 메시지 상자 문장 줄(Item size talk)",
   },
   {
     part: "components/ui/item.tsx", line: /^\s*decision\s*:/, size: "text-lg", px: 18,
-    where: "현재 판단에서 선택한 행동 제목",  
+    where: "현재 판단에서 선택한 행동 제목",
   },
   {
     part: "components/ui/item.tsx", line: /^\s*setup\s*:/, size: "text-base", px: 16,
-    where: "설정 1~3단계 검색 결과 줄·ThinQ 짝 줄(Item size setup)",  
+    where: "설정 1~3단계 검색 결과 줄·ThinQ 짝 줄(Item size setup)",
   },
   {
     part: "components/ui/card.tsx", line: /size === "lg" && "text-3xl"/, size: "text-3xl", px: 30,
-    where: "설정 1~3단계 말풍선 제목(CardTitle size lg)",  
+    where: "설정 1~3단계 말풍선 제목(CardTitle size lg)",
   },
   {
     part: "components/ui/card.tsx", line: /size === "md" && "text-xl"/, size: "text-xl", px: 20,
-    where: "설정 1~3단계 ThinQ 짝 카드 제목(CardTitle size md)",  
+    where: "설정 1~3단계 ThinQ 짝 카드 제목(CardTitle size md)",
   },
   {
     part: "components/ui/card.tsx", line: /size === "lg" && "text-base"/, size: "text-base", px: 16,
-    where: "설정 1~3단계 ThinQ 짝 카드 설명(CardDescription size lg)",  
+    where: "설정 1~3단계 ThinQ 짝 카드 설명(CardDescription size lg)",
   },
   {
     part: "components/ui/radio-group.tsx", line: /size === "lg" && "text-lg"/, size: "text-lg", px: 18,
-    where: "설정 1~3단계 고르기 카드 이름(RadioCard size lg)",  
+    where: "설정 1~3단계 고르기 카드 이름(RadioCard size lg)",
   },
   {
     part: "components/ui/radio-group.tsx", line: /size === "lg" && "text-base"/, size: "text-base", px: 16,
-    where: "설정 1~3단계 고르기 카드 설명(RadioCard size lg)",  
+    where: "설정 1~3단계 고르기 카드 설명(RadioCard size lg)",
   },
   {
     part: "components/ui/input.tsx", line: /textSize === "lg" && "h-11 text-base"/, size: "text-base", px: 16,
-    where: "설정 1~3단계 가전 검색칸(SearchInput textSize lg)",  
+    where: "설정 1~3단계 가전 검색칸(SearchInput textSize lg)",
   },
   {
     part: "components/ui/select-native.tsx", line: /textSize === "lg" && "h-11 text-base"/, size: "text-base", px: 16,
-    where: "설정 1~3단계 ThinQ 기기 고르기(SelectNative textSize lg)",  
+    where: "설정 1~3단계 ThinQ 기기 고르기(SelectNative textSize lg)",
   },
   {
     part: "components/ui/badge.tsx", line: /size === "lg" && "text-base"/, size: "text-base", px: 16,
-    where: "설정 1~3단계 추가한 가전 배지(RemovableBadge size lg)",  
+    where: "설정 1~3단계 추가한 가전 배지(RemovableBadge size lg)",
   },
 ] as const;
 const userSize = (file: string, lineText: string, size: string) =>

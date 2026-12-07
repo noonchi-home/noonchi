@@ -81,7 +81,7 @@ describe("TV viewer and power ownership",()=>{
   });
 });
 
-
+// 시청자가 떠난 때부터 5초 안에 끈다. 빈 자리는 2초, TV 규칙이 지켜보는 동안 VLM 사진은 1초 간격.
 describe("TV 규칙: 빈 자리 2초와 지켜보는 동안",()=>{
   const facts=(empty:TriggerFact["value"],asked:Trigger[]):TriggerFacts=>({
     photoValidUntil:5000,tvRooms:new Map([["screen","room"]]),

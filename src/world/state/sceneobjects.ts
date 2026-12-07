@@ -96,7 +96,7 @@ export class SceneObjects extends Part {
       if (it.obj) used.add(it.obj.id);
     }
     // 1차: 자리로 잇기(core.matchAt, VLM_MATCH_M 안)를 가까운 짝부터 한다. 같은 답의 먼 상자가 시야 안 물건을 먼저 가져가 가까운 상자가 새 id가 되지 않게(가로 키 큰 컵 v1)
-    // 든 물건 잇기가 모호하면 상자 투영 자리로 우회해 잇지도 않는다(Codex e0fb3b8 4)
+    // 든 물건 잇기가 모호하면 상자 투영 자리로 우회해 잇지도 않는다
     const near = (it: (typeof items)[number]) => {
       const hit = it.spot?.position && !it.lifted ? core.matchAt(it.cls, it.spot.position, used, VLM_MATCH_M) : null;
       return hit && it.spot?.position && hit.position ? dist(hit.position, it.spot.position) : Number.POSITIVE_INFINITY;
@@ -305,7 +305,7 @@ export class SceneObjects extends Part {
     const position = placed.position!;
     if (!obj.confirmed || !obj.position) return true;
     // 좌표 흔들림(VLM_MOVE_M 안)과 면·싱크볼 경계 바뀜을 따로 본다: 같은 면·같은 칸이면 흔들림이라 버리고,
-    // 면이나 싱크볼 안·밖이 바뀌었으면 거리가 짧아도 다른 원본 프레임의 더 새 촬영이 같은 면·칸을 이어 말할 때 옮긴다(Codex e0fb3b8 3)
+    // 면이나 싱크볼 안·밖이 바뀌었으면 거리가 짧아도 다른 원본 프레임의 더 새 촬영이 같은 면·칸을 이어 말할 때 옮긴다
     const sameSpot = placed.surface === obj.surface && placed.part === obj.part;
     if (sameSpot && dist(obj.position, position) <= VLM_MOVE_M) {
       obj.posVote = null;
@@ -322,7 +322,7 @@ export class SceneObjects extends Part {
   }
 
   /** 그 사진 시야 안의 같은 무리 확인 물건 중 이 답에서 아직 쓰지 않은 것이 하나뿐이면 그것(같은 종류가 있으면 같은 종류 중에서). 둘 이상이면 모호해 null.
-   *  확인 전 후보는 자리(core.matchAt, VLM_MATCH_M 안)로만 잇는다: 거리 없이 이으면 먼 곳에 한 장씩 나온 상자 둘이 한 물건의 두 장으로 확정됐다(Codex P2 41e1181). */
+   *  확인 전 후보는 자리(core.matchAt, VLM_MATCH_M 안)로만 잇는다: 거리 없이 이으면 먼 곳에 한 장씩 나온 상자 둘이 한 물건의 두 장으로 확정됐다. */
   private inViewKin(cls: ObjClass, used: ReadonlySet<string>, view: CameraView): Obj | null {
     const kin = [...this.core.objects.values()].filter((x) => x.confirmed && x.status !== "gone" && !used.has(x.id) && sameDrinkware(x.cls, cls) && x.position && inView(view, x.position));
     const same = kin.filter((x) => x.cls === cls);
@@ -369,7 +369,7 @@ export class SceneObjects extends Part {
       changes.push({ kind: "appeared", at_ms: at, subject: obj.id, meaningful: true, text: CHANGE_TEXT.appeared(core.name(obj), obj.surfaceLabel ? onSurface(obj.surfaceLabel) : null) });
     };
     if (!obj.confirmed) {
-      // 카메라가 있는데 폰 눈을 모르는 사진은 확인 장수에서 뺀다(Codex 4e682c8 4). 걷는 중(두 장의 폰 눈이 VLM_STILL_M 넘게 떨어짐)이면 그 장부터 다시 센다(가로 키 큰 컵 r1: 유령 컵)
+      // 카메라가 있는데 폰 눈을 모르는 사진은 확인 장수에서 뺀다. 걷는 중(두 장의 폰 눈이 VLM_STILL_M 넘게 떨어짐)이면 그 장부터 다시 센다(가로 키 큰 컵 r1: 유령 컵)
       if (look) {
         if (!eye) return;
         if (!obj.vlmEye || Math.hypot(eye[0] - obj.vlmEye[0], eye[1] - obj.vlmEye[1]) > VLM_STILL_M) {

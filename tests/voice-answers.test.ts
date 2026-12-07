@@ -14,7 +14,7 @@ describe("실제 폰 질문은 말로 답할 수 있다", () => {
     // 시나리오 2: 부름에 응한 뒤 「무엇을 도와드릴까요?」에 「물 한 잔만 가져다줘」·「괜찮아」로 답한다
     expect(matchChoice("물 한 잔만 가져다줘", QUESTION_CHOICES.help!)?.id).toBe("water");
     expect(matchChoice("괜찮아", QUESTION_CHOICES.help!)?.id).toBe("none");
-    // 사용자 고른 답: 컵 안에 음료가 남았으면 버려도 될지 묻는다(치워 주세요·그대로 둬요, 말로도)
+    // 컵 안에 음료가 남았으면 버려도 될지 묻는다(치워 주세요·그대로 둬요, 말로도)
     expect(QUESTION_CHOICES.leftover!.map((c) => c.label)).toEqual(["치워 주세요", "그대로 둬요"]);
     expect(matchChoice("치워 주세요", QUESTION_CHOICES.leftover!)?.id).toBe("clear");
     expect(matchChoice("그대로 둬요", QUESTION_CHOICES.leftover!)?.id).toBe("keep");

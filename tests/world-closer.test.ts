@@ -574,7 +574,7 @@ describe("가까이 본 VLM 물건(applyCloserScene objects)", () => {
     expect(ids.get("d1")).toBe("cup_1");
   });
 
-  // 가로 유리컵 실제 판 r2: 사라진 cup_20 자리에서 가까이 본 VLM이 그 유리컵을 병으로 답해 bottle_2가 따로 생겼다(Codex c5dbb3b 4: 물건 식별과 종류를 나눈다)
+  // 가로 유리컵 실제 판 r2: 사라진 cup_20 자리에서 가까이 본 VLM이 그 유리컵을 병으로 답해 bottle_2가 따로 생겼다. 물건 식별과 종류를 분리한다.
   it("마시는 그릇 무리는 종류가 달라도 같은 자리면 같은 물건이다: 사라진 컵 자리의 VLM 병은 그 컵을 되살리고 id를 그대로 둔다. 종류는 VLM이 다른 사진 2장 이어 그 종류로 답해야 바뀐다", () => {
     const w = ws();
     for (let t = 0; t <= 2000; t += 500) full(w, `e${t}`, t, [cupIn]);

@@ -3,24 +3,20 @@ import type { PlanStep, PlanView } from "../../../src/contract/plan.ts";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { Dialog } from "../components/ui/dialog";
-import { Separator } from "../components/ui/separator";
 import type { SeenStore } from "./masks";
 import { useBoxSize, type BoxSize } from "./fit";
 import type { HubState } from "../lib/hub";
-import { nextAspect, type PageLayout, type Rect } from "./layout";
-import { Mascot } from "./Mascot";
+import type { PageLayout, Rect } from "./layout";
 import { MASCOT } from "../lib/mascot-image";
 import { PreDrawing, useFontsLoaded, usePredecode, usePreDraw } from "./motion";
 import { PhonePane, type PhoneSlot } from "./PhonePane";
-import type { StatusRow } from "./timeline";
 import { TwinControls, TwinSettings } from "./ReplayControls";
 import { SettingsDialog } from "./SettingsDialog";
-import { StatusTable } from "./StatusTable";
 import { TraceTable } from "./TraceTable";
 import type { MarkTone } from "./trace-marks";
 import { TwinPane } from "./TwinPane";
 import { WORDS } from "./words";
-import { bentoLayout, reflectionLayout, sceneLayout } from "./bento-layout";
+import { reflectionLayout, sceneLayout } from "./bento-layout";
 import { FsmPane } from "./FsmPane";
 import type { LeaveCompare } from "../../../src/contract/leave.ts";
 import type { CompareDays } from "./SettingsDialog";
@@ -44,8 +40,6 @@ export interface ScreenProps {
   map: ReactNode | ((layout: PageLayout) => ReactNode);
   /** 지도가 자체 트윈 제어와 함께 설정 창을 렌더한다. */
   mapProvidesSettings?: boolean;
-  
-  narration?: ReactNode;
   trace?: readonly TraceRow[];
   /** 지금 트윈에 그린 트레이스 줄 id → 그 표시 색(trace-marks.ts markTone). 트레이스 칸이 같은 색 점을 붙인다. */
   onTwin?: ReadonlyMap<string, MarkTone>;
@@ -56,14 +50,7 @@ export interface ScreenProps {
   phone: PhoneSlot;
   /** 마지막 물체 모양(seen) 저장소. 대시보드 폰 칸의 마스크 층만 듣는다. */
   seen: SeenStore;
-  statusRows?: readonly StatusRow[];
   hub: HubState;
-  
-  settingsOpen?: boolean;
-  /** 서버 기록 시간대(분, /api/health tz_minutes). 상태 표의 바뀐 시각이 쓴다. 모르면 브라우저 시간대. */
-  tzMinutes?: number | null;
-  /** 화면이 다 뜬 때(data-ready를 단 때) 한 번 부른다. */
-  onReady?: () => void;
   /** 시스템 날짜 상태(day 메시지). 설정 창 날짜 줄이 쓴다. */
   day?: DayView | null;
   /** 반성 화면이 도는 동안 누른 날의 날짜 상태(돌지 않으면 null). 설정 창이 그동안 하루 마치기를 막는다. */
@@ -106,8 +93,8 @@ export const isSettingsKey = (e: Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shi
   e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && (e.code === "Digit1" || e.code === "Numpad1" || e.key === "1");
 
 /** 설정 창 열림: Ctrl+1이면 연다. Esc·바깥 누르기·닫기 단추로 닫힌다. */
-function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(initial);
+function useSettings(): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !isSettingsKey(e)) return;
@@ -123,26 +110,24 @@ function useSettings(initial: boolean): [boolean, (open: boolean) => void] {
 
 /**
  * 라이브와 녹화 세션은 MonitorLayout에서 판단·트윈·관찰 기록을 배치한다.
-
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
-export function DashboardScreen({ index, plan, step, connected, map, mapProvidesSettings = false, mapReady, narration, trace, onTwin, command, onPhoneDelay, phone, seen, statusRows, hub, settingsOpen, onReady, tzMinutes = null,
+export function DashboardScreen({ index, plan, step, connected, map, mapProvidesSettings = false, mapReady, trace, onTwin, command, onPhoneDelay, phone, seen, hub,
   day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, learning, onLearning, compare, onCompare, system, sceneRows, manual, recordedLayout, replayNavigation }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
-  const tiled = narration !== undefined;
-  const view = useBoxSize(main, !tiled);
-  const [feedAspect, setFeedAspect] = useState(() => nextAspect(0, phone.kind === "image" ? phone : null));
-  const [liveAspect, setLiveAspect] = useState(() => (phone.kind === "image" && phone.width > 0 && phone.height > 0 ? phone.width / phone.height : 16 / 9));
+  const view = useBoxSize(main, true);
+  const [liveAspect, setLiveAspect] = useState(16 / 9);
   const onVideoSize = useCallback((size: BoxSize | null) => {
-    setFeedAspect(nextAspect(0, size));
-    if (size && size.width > 0 && size.height > 0) { const next = size.width / size.height; setLiveAspect((now) => (Math.abs(next / now - 1) > 0.01 ? next : now)); }
+    if (!size || size.width <= 0 || size.height <= 0) return;
+    const next = size.width / size.height;
+    setLiveAspect(now => Math.abs(next / now - 1) > 0.01 ? next : now);
   }, []);
-  const traceHeight = trace === undefined ? 0 : 192;
   // 밤 반성 보기는 들어갈 때·나올 때만 배치가 바뀐다(단계마다 바뀌지 않는다)
   const inReflection = !!reflection;
-  const scene = useMemo(() => (tiled ? null : inReflection ? reflectionLayout(view, MASCOT, liveAspect) : sceneLayout(view, MASCOT, liveAspect)), [view, tiled, inReflection, liveAspect]);
-  const L = useMemo(() => scene ?? bentoLayout(view, MASCOT, feedAspect, traceHeight), [scene, view, feedAspect, traceHeight]);
-  const [settings, setSettings] = useSettings(!!settingsOpen);
+  const layout = useMemo(() => (
+    inReflection ? reflectionLayout(view, MASCOT, liveAspect) : sceneLayout(view, MASCOT, liveAspect)
+  ), [view, inReflection, liveAspect]);
+  const [settings, setSettings] = useSettings();
   // 하루 마치기가 반성 전에 막히면(409) 설정 창을 다시 열어 까닭 줄을 보인다
   useEffect(() => { if (finishReopen) setSettings(true); }, [finishReopen, setSettings]);
   const finish = onFinishDay && ((d: string) => { setSettings(false); onFinishDay(d); });
@@ -154,70 +139,43 @@ export function DashboardScreen({ index, plan, step, connected, map, mapProvides
   const onRecordedReady = useCallback(() => setRecordedReady(true), []);
   const phase = usePreDraw(fonts && decoded && (mapReady || (!!manual && !manual.live && recordedReady)));
   const ready = phase === "done";
-  const report = useRef(onReady);
-  report.current = onReady;
-  useEffect(() => { if (ready) report.current?.(); }, [ready]);
-
   const twin = (
     <PreDrawing.Provider value={phase === "drawing"}>
-      <TwinPane map={typeof map === "function" ? map(L) : map} />
+      <TwinPane map={typeof map === "function" ? map(layout) : map} />
     </PreDrawing.Provider>
   );
-  if (scene) {
-    const recording = manual && !manual.live;
-    const liveStep = system?.activeStep ?? (plan && step?.status === "active" ? {plan_id: plan.id, number: index, label: step.label} : system?.activeStep);
-    const vision = recording ? <ManualFilm session={manual} showCommand={false} /> :
-      <PhonePane slot={phone} seen={seen} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)}
-        onDelay={onPhoneDelay} onVideoSize={onVideoSize} />;
-    const stage = <section role="group" aria-label="Digital Twin" className="monitor-twin">
-      {recording ? <RecordedHome session={manual} layout={recordedLayout} onReady={onRecordedReady} navigation={replayNavigation} /> : twin}
-      <div role="group" aria-label="Vision" className="monitor-vision">
-        {vision}
-        <span aria-hidden="true" className="monitor-vision-label">Vision</span>
-      </div>
-    </section>;
-    const liveTrace = <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />;
-    return (
-      <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
-        <Dialog open={settings} onOpenChange={setSettings}>
-          <TwinSettings.Provider value={controls => (
-            <SettingsDialog twinControls={controls} hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} compare={compare} onCompare={onCompare ?? undefined} />
-          )}>
-            {!mapProvidesSettings && (!recording || inReflection) && <TwinControls/>}
-            {reflection || (!manual && !system) ? <>
-              <ScenePanel name="Vision" box={scene.video} hidden={inReflection}>{vision}</ScenePanel>
-              <ScenePanel name="Digital Twin" box={scene.twin}>{twin}</ScenePanel>
-              <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={scene.trace}>
-                {reflection ? <FsmPane pane={reflection.pane} /> : liveTrace}
-              </ScenePanel>
-            </> : manual ? <ManualSessionPane session={manual} stage={stage} liveTrace={trace} liveCommand={command} liveStep={liveStep} liveSceneRows={sceneRows}
-              liveTimerEndMs={system?.timerEndMs} liveTvVacancyTimer={system?.tvVacancyTimer} /> :
-              system && <SystemStatePane state={system} command={command} liveStep={liveStep} stage={stage} sceneRows={sceneRows} trace={connected ? trace : undefined}
-                tracePanel={<section role="group" aria-label="Agent Trace" className="monitor-live-trace"><h2>Agent Trace</h2>{liveTrace}</section>} />}
-          </TwinSettings.Provider>
-        </Dialog>
-      </main>
-    );
-  }
-  const stacked = L.twin.top !== L.video.top;
+  const recording = manual && !manual.live;
+  const liveStep = system?.activeStep ?? (plan && step?.status === "active" ? {plan_id: plan.id, number: index, label: step.label} : system?.activeStep);
+  const vision = recording ? <ManualFilm session={manual} showCommand={false} /> :
+    <PhonePane slot={phone} seen={seen} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)}
+      onDelay={onPhoneDelay} onVideoSize={onVideoSize} />;
+  const stage = <section role="group" aria-label="Digital Twin" className="monitor-twin">
+    {recording ? <RecordedHome session={manual} layout={recordedLayout} onReady={onRecordedReady} navigation={replayNavigation} /> : twin}
+    <div role="group" aria-label="Vision" className="monitor-vision">
+      {vision}
+      <span aria-hidden="true" className="monitor-vision-label">Vision</span>
+    </div>
+  </section>;
+  const liveTrace = <TraceTable rows={trace ?? NO_TRACE} onTwin={onTwin} />;
   return (
     <main ref={main} data-bento data-step={index} data-ready={ready || undefined} className="relative h-full w-full overflow-x-hidden overflow-y-auto">
-      <div className="absolute flex" style={{ left: L.twin.left, top: L.twin.top, width: L.twin.width, height: L.twin.height }}>{twin}</div>
-      <PhonePane slot={phone} seen={seen} box={L.video} connected={connected} command={command ?? null} onDelay={onPhoneDelay} onVideoSize={onVideoSize} />
-      <Separator className="absolute" style={{ left: L.pad, top: L.timeline.top - 1, width: stacked ? L.video.width : L.video.width + L.gap + L.twin.width }} />
-      {stacked ? <>
-        <Separator className="absolute" style={{ left: L.pad, top: L.twin.top - 1, width: L.twin.width }} />
-        <Separator className="absolute" style={{ left: L.pad, top: L.bubble.top - 1, width: L.bubble.width }} />
-      </> : <Separator orientation="vertical" className="absolute" style={{ left: L.twin.left - 1, top: L.pad, height: L.bubble.top + L.bubble.height - L.pad }} />}
-      {statusRows && <StatusTable rows={statusRows} progress={plan && step && index > 0 ? { label: step.label, index, total: plan.steps.length } : undefined} box={L.timeline} tzMinutes={tzMinutes} />}
-      <section aria-label="현재 상황" className="absolute flex min-w-0 flex-col overflow-auto px-4 py-2 sm:px-6" style={{ ...L.bubble, width: Math.max(0, L.mascot.left - L.bubble.left - 4) }}><div className="my-auto shrink-0">{narration}</div></section>
-      {trace && "trace" in L && L.trace && (L.trace.top === L.twin.top
-        ? <Separator orientation="vertical" className="absolute" style={{ left: L.trace.left - 1, top: L.trace.top, height: L.trace.height }} />
-        : <Separator className="absolute" style={{ left: L.trace.left, top: L.trace.top - 1, width: L.trace.width }} />)}
-      {trace && "trace" in L && L.trace && <section aria-label="Trace" tabIndex={0} className="absolute overflow-auto" style={{ ...L.trace }}>
-        <TraceTable rows={trace} onTwin={onTwin} />
-      </section>}
-      <Mascot image={MASCOT} hub={hub} box={L.mascot} imageBox={L.image} logoBox={L.logo} open={settings} onOpenChange={setSettings} />
+      <Dialog open={settings} onOpenChange={setSettings}>
+        <TwinSettings.Provider value={controls => (
+          <SettingsDialog twinControls={controls} hub={hub} day={day} reflecting={reflecting} failed={finishFailed} onFinish={finish} learning={learning} onLearning={onLearning ?? undefined} compare={compare} onCompare={onCompare ?? undefined} />
+        )}>
+          {!mapProvidesSettings && (!recording || inReflection) && <TwinControls/>}
+          {reflection || (!manual && !system) ? <>
+            <ScenePanel name="Vision" box={layout.video} hidden={inReflection}>{vision}</ScenePanel>
+            <ScenePanel name="Digital Twin" box={layout.twin}>{twin}</ScenePanel>
+            <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={layout.trace}>
+              {reflection ? <FsmPane pane={reflection.pane} /> : liveTrace}
+            </ScenePanel>
+          </> : manual ? <ManualSessionPane session={manual} stage={stage} liveTrace={trace} liveCommand={command} liveStep={liveStep} liveSceneRows={sceneRows}
+            liveTimerEndMs={system?.timerEndMs} liveTvVacancyTimer={system?.tvVacancyTimer} /> :
+            system && <SystemStatePane state={system} command={command} liveStep={liveStep} stage={stage} sceneRows={sceneRows} trace={connected ? trace : undefined}
+              tracePanel={<section role="group" aria-label="Agent Trace" className="monitor-live-trace"><h2>Agent Trace</h2>{liveTrace}</section>} />}
+        </TwinSettings.Provider>
+      </Dialog>
     </main>
   );
 }

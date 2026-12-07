@@ -7,7 +7,7 @@ import { DashboardScreen, type ScreenProps } from "../../src/dashboard/Dashboard
 import { TAG_H, tagWidth } from "../../src/dashboard/detections";
 import { reflectionLayout, sceneLayout } from "../../src/dashboard/bento-layout";
 import { MASCOT } from "../../src/lib/mascot-image";
-import { EYE_FRAMES, HUB, imageSlot, PHONE_URL, PLAN, screenAt, seenEvent, seenOf } from "./fixtures";
+import { BOX, EYE_FRAMES, HUB, PHONE_URL, PLAN, screenAt, seenEvent, seenOf } from "./fixtures";
 import { createSeenStore } from "../../src/dashboard/masks";
 import { act } from "@testing-library/react";
 
@@ -55,6 +55,7 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
   beforeEach(() => { rect = atScreen(SLOT.width, SLOT.height); });
   afterEach(() => rect.mockRestore());
   const slotOf = (phone: HTMLElement) => phone.querySelector<HTMLElement>("[data-video]")!;
+  const showFrame = () => fireEvent.load(slotOf(phonePane()).querySelector<HTMLImageElement>("[data-eye-video] img")!);
   const qrOf = () => within(slotOf(phonePane())).queryByRole("img", { name: "폰 연결 QR" });
 
   it("사진은 비율을 유지하며 폰 카메라 칸을 여백 없이 채운다", () => {
@@ -63,20 +64,22 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
     expect(cls(slot, "size-full")).toBe(true);
     expect(cls(slot, "overflow-hidden")).toBe(true);
     const img = slot.querySelector("img")!;
-    expect(img.getAttribute("src")).toBe("/test-eye/table-far.webp");
+    expect(img.getAttribute("src")).toMatch(/^\/api\/eye\/stream\?/);
     expect(cls(img, "object-cover")).toBe(true);
   });
 
   it.each([0, 1, 4])("%i: FSM·행동 카드가 없다(생각 말풍선으로 옮겼다): 영상 칸에는 영상·마스크·이름표뿐이다", (n) => {
     draw(screenAt(n));
+    showFrame();
     const phone = phonePane();
     expect(phone.querySelector("[data-fsm-card], [data-decision], [data-fsm], [data-action], [data-slot=item]")).toBeNull();
     expect(phone).not.toHaveTextContent(/FSM|행동|판단|상태/);
   });
 
   it.each(EYE_FRAMES.map((f) => [f.id, f] as const))("%s: 네모 상자 없이 마스크 canvas 한 장과 이름표만 있고, 이름표는 영상 칸 안에 다 들어와 이름만 보인다(확신 숫자 없음)", (_, f) => {
-    draw(screenAt(2, { phone: imageSlot(f.id), seen: seenOf(f.boxes, { width: f.width, height: f.height }) }));
+    draw(screenAt(2, { seen: seenOf(f.boxes, { width: f.width, height: f.height }) }));
     const slot = slotOf(phonePane());
+    showFrame();
     const roof = 0;
     expect(slot.querySelectorAll('[data-detection], [data-slot="bounding-box"]')).toHaveLength(0);
     expect(slot.querySelectorAll("canvas[data-masks]")).toHaveLength(1);
@@ -92,8 +95,8 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
   });
 
   it("모양(seen)이 아직 없으면 마스크 canvas만 있고 이름표가 없다. 영상이 안 보이면(live 첫 장 전·QR) canvas도 없다", () => {
-    draw(screenAt(2, { seen: seenOf(null) })).unmount();
     const empty = draw(screenAt(2, { seen: seenOf(null) }));
+    showFrame();
     expect(slotOf(phonePane()).querySelectorAll("canvas[data-masks]")).toHaveLength(1);
     expect(slotOf(phonePane()).querySelectorAll("[data-detection-label]")).toHaveLength(0);
     empty.unmount();
@@ -106,6 +109,7 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
 
   it("네모 테두리를 그리지 않는다: 마스크는 꾸밈 없는 canvas 한 장에 칠하고, 이름표 말고는 영상 위에 테두리 선이 없다", () => {
     draw(screenAt(1, { seen: seenOf(EYE_FRAMES[0]!.boxes) }));
+    showFrame();
     const slot = slotOf(phonePane());
     expect(slot.querySelectorAll('[data-detection], [data-slot="bounding-box"]')).toHaveLength(0);
     const canvas = slot.querySelector<HTMLCanvasElement>("canvas[data-masks]")!;
@@ -132,16 +136,17 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
       const f = EYE_FRAMES[0]!;
       act(() => store.set(seenEvent(f.boxes)));
       draw(screenAt(2, { seen: store }));
+      showFrame();
       const slot = slotOf(phonePane());
       expect(drawn).toHaveLength(2);
-      // 컵 [168, 102, 192, 127]: 칸을 채운 그림과 같은 중앙 cover 배율·자리
       const scale = Math.max(SLOT.width / f.width, SLOT.height / f.height);
       const left = (SLOT.width - f.width * scale) / 2, top = (SLOT.height - f.height * scale) / 2;
+      const [x0, y0, x1, y1] = BOX.box;
       const cup = drawn[1]!;
-      expect(cup[0]).toBeCloseTo(left + 168 * scale, 3);
-      expect(cup[1]).toBeCloseTo(top + 102 * scale, 3);
-      expect(cup[2]).toBeCloseTo(24 * scale, 3);
-      expect(cup[3]).toBeCloseTo(25 * scale, 3);
+      expect(cup[0]).toBeCloseTo(left + x0 * scale, 3);
+      expect(cup[1]).toBeCloseTo(top + y0 * scale, 3);
+      expect(cup[2]).toBeCloseTo((x1 - x0) * scale, 3);
+      expect(cup[3]).toBeCloseTo((y1 - y0) * scale, 3);
       expect(slot.querySelectorAll("[data-detection-label]")).toHaveLength(2);
       act(() => { vi.advanceTimersByTime(500); store.set(seenEvent([f.boxes[1]!])); });
       expect(drawn).toHaveLength(3);
@@ -149,7 +154,7 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
       act(() => { vi.advanceTimersByTime(601); });
       expect(slot.querySelectorAll("[data-detection-label]")).toHaveLength(0);
       expect(drawn).toHaveLength(3);
-      expect(cleared.at(-1)).toBe(3); // 마지막에 한 번 더 지웠다
+      expect(cleared.at(-1)).toBe(3);
     } finally {
       getContext.mockRestore();
       vi.useRealTimers();
@@ -158,6 +163,7 @@ describe("대시보드 폰 카메라(대시보드 폰 칸)", () => {
 
   it("YOLO 이름표는 폰 영상 이름표 토큰(twin.phoneFocus labelBg·labelText) 색이고 Status 원래 크기(text-xs)다", () => {
     draw(screenAt(1, { seen: seenOf(EYE_FRAMES[0]!.boxes) }));
+    showFrame();
     const { labelBg, labelText } = tokens.twin.phoneFocus;
     const tags = [...phonePane().querySelectorAll<HTMLElement>("[data-detection-label]")];
     expect(tags).toHaveLength(2);
@@ -401,7 +407,8 @@ describe("대시보드 관찰 학습", () => {
 
   it("설정 창에 관찰 학습 줄이 있고 단추가 켜기를 부른다", async () => {
     const calls: boolean[] = [];
-    draw(screenAt(2, { settingsOpen: true, learning: false, onLearning: (on) => calls.push(on) }));
+    draw(screenAt(2, { learning: false, onLearning: (on) => calls.push(on) }));
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", ctrlKey: true });
     const dialog = await screen.findByRole("dialog", { name: "설정" });
     fireEvent.click(within(dialog).getByRole("button", { name: "시작" }));
     expect(calls).toEqual([true]);

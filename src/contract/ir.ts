@@ -1,5 +1,4 @@
 // 적외선 리모컨 등록 계약. 허브(src/server/ir-setup.ts)와 Android 앱(apps/android/ir-remotes.ts)이 같이 쓴다.
-// 두 작업 가지가 이 파일을 똑같이 만든다. 바꿀 때는 control이 계획부터 고친다.
 // 상수(REMOTE_ROLES·IR_PRESETS·IR_LABEL_MAX·IR_LEARN_MS·IR_PATHS)는 src/shared/ir.ts에 있다.
 
 /** 단추 뜻. on·off·toggle은 전원 단추(turn_on·turn_off가 쓴다), null은 그 밖 단추(press_remote가 쓴다). */

@@ -359,7 +359,7 @@ describe("미리 세운 목표: 세우기와 미리 만들기", () => {
     expect(s.t.goal()?.prep).toBe("ready");
   });
 
-  it("컵이 둘이면 목표 컵(사람이 쓴 cup_2)이 아닌 컵의 계획은 받지 않는다: 미리 만들기가 실패로 끝나고 계획을 두지 않는다(Codex 26bff0f Task 4:910)", async () => {
+  it("컵이 둘이면 목표 컵(사람이 쓴 cup_2)이 아닌 컵의 계획은 받지 않는다: 미리 만들기가 실패로 끝나고 계획을 두지 않는다", async () => {
     const s = goalSetup();
     s.setObjects(() => [cupOn({ seen: s.clock.t }), cupOn({ id: "cup_2", seen: s.clock.t, place: "in_hand", position: [7.4, 0.75, 3] })]);
     s.person({ act: "drinking", holding: ["cup_2"] });
@@ -478,7 +478,7 @@ describe("미리 세운 목표: 사람이 떠나면 판단 확인 뒤 바로 시
     expect(s.plans.current()!.steps[0]).toMatchObject({ status: "active", started_ms: at });
   });
 
-  it("떠나기 전에 보낸 판단은 받지 않는다: 같은 행동이어도 사람이 떠난 때보다 앞선 판단은 목표가 맡아 기록만 하고, 떠난 뒤 판단으로 시작한다(Codex 26bff0f Task 5:1252)", async () => {
+  it("떠나기 전에 보낸 판단은 받지 않는다: 같은 행동이어도 사람이 떠난 때보다 앞선 판단은 목표가 맡아 기록만 하고, 떠난 뒤 판단으로 시작한다", async () => {
     const s = await ready();
     s.tick();
     const sentAt = s.clock.t;
@@ -504,7 +504,7 @@ describe("미리 세운 목표: 사람이 떠나면 판단 확인 뒤 바로 시
     expect(s.commands()).toEqual([]);
   });
 
-  it("미리 만들기가 사람이 떠난 뒤에 끝나도 fired 그대로이고 판단을 다시 부르지 않는다. 뒤에 온 판단은 그 계획을 쓴다(Codex 26bff0f Task 4:922)", async () => {
+  it("미리 만들기가 사람이 떠난 뒤에 끝나도 fired 그대로이고 판단을 다시 부르지 않는다. 뒤에 온 판단은 그 계획을 쓴다", async () => {
     const s = goalSetup();
     const before = s.planCalls();
     s.person({ act: "drinking" });
@@ -532,7 +532,7 @@ describe("미리 세운 목표: 사람이 떠나면 판단 확인 뒤 바로 시
     expect(s.commands()[0]).toMatchObject({ id: "plan:fsm-7", text: "식탁으로 이동해 주세요" });
   });
 
-  it("받아 쓰던 판단이 새 판단에 밀려 끊기면 계획 모드를 다시 부르지 않는다: 새 사람 요청의 계획을 끊지 않는다(Codex 26bff0f Task 5:1275)", async () => {
+  it("받아 쓰던 판단이 새 판단에 밀려 끊기면 계획 모드를 다시 부르지 않는다: 새 사람 요청의 계획을 끊지 않는다", async () => {
     const s = goalSetup();
     const before = s.planCalls();
     s.person({ act: "drinking" });
@@ -671,7 +671,7 @@ describe("미리 세운 목표: 맞지 않게 되면 버리고 지금 길로", (
     expect(last(p)).toMatchObject({ status: "dropped", reason: "fsm" });
   });
 
-  it("충전 자리 복귀 중에는 세우지 않고, 복귀가 끝나면 세운다. 있던 목표는 복귀가 시작되면 dock으로 버린다(Codex 26bff0f Task 4:862)", async () => {
+  it("충전 자리 복귀 중에는 세우지 않고, 복귀가 끝나면 세운다. 있던 목표는 복귀가 시작되면 dock으로 버린다", async () => {
     const s = goalSetup();
     const core = coreOf(s);
     const docking = () => ({ id: "dock:1", sent: null, spokeAt: s.clock.t, visionAt: s.clock.t, phase: "look" as const, target: null, charging: true, startedAt: s.clock.t, decision: "fsm-0" });
@@ -717,7 +717,7 @@ describe("미리 세운 목표: 맞지 않게 되면 버리고 지금 길로", (
   });
 });
 
-describe("미리 세운 목표: Codex 검토(5c4961e) 고침", () => {
+describe("미리 세운 목표의 실행 조건", () => {
   async function ready(o: Parameters<typeof goalSetup>[0] = {}) {
     const s = goalSetup(o);
     s.person({ act: "drinking" });
@@ -883,7 +883,7 @@ describe("미리 세운 목표의 영상 g1 재현", () => {
     expect(s.goals.at(-1)).toMatchObject({ status: "dropped", reason: "replaced" });
   });
 
-  
+  // 녹화 glass pfsm4-2에서는 떠난 직후 FSM이 away를 반환했고 전이가 없었다.
   it("목표 트리거(goalTrigger): 떠난 뒤 FSM 판단이 화살표 없이(−1) 상태만 목표 화살표의 도착(away, to *)으로 답하면 목표 행동이고, 그 행동의 판단은 준비한 계획으로 시작한다. 출발 상태(drinking) 그대로면 null", async () => {
     const step = (state: string) => ({ state, from: null, next_index: -1, to: null, on: null, when: null, action: null, learned: false });
     const same = await ready();
@@ -1140,7 +1140,7 @@ describe("미리 세운 목표: 사람이 떠난 것이 반영된 뒤 보낸 판
   });
 });
 
-
+// 떠나기 직전 2.5초 안에 그 면 위에서 손에 없이 본 컵이면 떠난 뒤 사진을 기다리지 않고 바로 시작한다.
 // 사람이 마지막에 컵을 들고 나갔으면 식탁에 가서 없는 것을 보고 찾기로 넘어간다(집기 전에 떠난 뒤 다시 봤는지 본다)
 describe("미리 세운 목표: 떠나기 직전에 본 컵으로 바로 시작", () => {
   /** 미리 만든 계획이 준비되고, 컵을 떠나기 lastMs 앞에 마지막으로 본 채(그 뒤 사진에 안 잡힘) 사람이 떠난 상태. */
@@ -1242,7 +1242,7 @@ describe("미리 세운 목표: 떠나기 직전에 본 컵으로 바로 시작"
   });
 });
 
-
+// 목표가 서 있는 동안만 VLM 사진 간격을 1초로(관찰 흐름의 가까이 보는 차례와 같은 길, src/observe/pipeline.ts FAST_VLM_MS)
 describe("미리 세운 목표: 목표 동안 VLM 사진 간격", () => {
   it("목표가 서 있는 동안(세움·떠남) fastVlm이 참이고, 버리거나 계획이 시작되면(씀) 거짓이다", async () => {
     const s = goalSetup();
@@ -1277,8 +1277,7 @@ describe("미리 세운 목표: 목표 동안 VLM 사진 간격", () => {
   });
 });
 
-// Codex 검토(59447ec, main 합치기 전): P1 goal.ts:317, P2 start.ts:312·goal.ts:207, P2 start.ts:314
-describe("미리 세운 목표: Codex 검토(59447ec) 고침", () => {
+describe("미리 세운 목표의 계획 재사용과 대상 확인", () => {
   /** 컵 치우기 계획을 cup 대신 이 id로 짜는 가짜 계획 모드와 그 계획기를 쓰는 목표 실행 추적. steps: 단계 고르기(없으면 네 단계 그대로). */
   async function withPlanner(cup: string | null, steps: (xs: Record<string, unknown>[]) => Record<string, unknown>[], o: Parameters<typeof goalSetup>[0] = {}) {
     const fake = await startFakePlanner({ "컵 치우기": (input) => { const ids = idsFrom(input); return [planCalls(steps(cupSteps({ ...ids, cup: cup ?? ids.cup })))]; } });

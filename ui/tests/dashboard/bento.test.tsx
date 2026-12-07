@@ -27,6 +27,15 @@ function size(width: number, height: number) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width, height }));
 }
 
+function showEyeFrame(width: number, height: number) {
+  const image = within(panel("Vision")).getByAltText("폰 카메라 영상");
+  Object.defineProperties(image, {
+    naturalWidth: { value: width },
+    naturalHeight: { value: height },
+  });
+  fireEvent.load(image);
+}
+
 function box(name: string) {
   const { left, top, width, height } = panel(name).style;
   return { x: parseFloat(left), y: parseFloat(top), w: parseFloat(width), h: parseFloat(height) };
@@ -65,7 +74,8 @@ describe("장면 중심 대시보드", () => {
 
   it.each([[1440, 900], [1366, 768]])("%d×%d: 가로 영상이 들어와도 트윈이 왼쪽 열에서 Vision보다 작지 않다", (width, height) => {
     size(width, height);
-    render(<DashboardScreen {...scene({ phone: { kind: "image", src: "/eye.jpg", width: 2400, height: 1080 } })} />);
+    render(<DashboardScreen {...scene()} />);
+    showEyeFrame(2400, 1080);
     const phone = box("Vision"), twin = box("Digital Twin");
     expect(phone.h).toBeLessThanOrEqual(Math.round((phone.w * 1080) / 2400));
     expect(twin.h).toBeGreaterThanOrEqual(phone.h);
@@ -109,9 +119,9 @@ describe("장면 중심 대시보드", () => {
     "%d×%d에서 %d×%d 영상이 와도 영상이 트윈의 공간을 차지하지 않는다",
     (width, height, fw, fh) => {
       size(width, height);
-      const mounted = render(<DashboardScreen {...scene()} />);
+      render(<DashboardScreen {...scene()} />);
       const before = box("Vision");
-      mounted.rerender(<DashboardScreen {...scene({ phone: { kind: "image", src: "/sample.png", width: fw, height: fh } })} />);
+      showEyeFrame(fw, fh);
       expect(box("Vision")).toEqual(before);
       expect(box("Digital Twin").h).toBeGreaterThanOrEqual(before.h);
     },
@@ -138,7 +148,7 @@ describe("장면 중심 대시보드", () => {
     expect(screen.queryByRole("button", { name: "연결" })).toBeNull();
   });
 
-  
+  // 설정 창은 화면에 단추를 두지 않고 Ctrl+1로만 연다
   it("화면에 설정 단추·마스코트·「집 전체」 링크가 없고, Ctrl+1이면 설정 창이 열리며 Esc로 닫힌다. 다른 조합키를 더한 1은 열지 않는다", () => {
     size(1920, 1080);
     render(<DashboardScreen {...scene()} />);
@@ -183,7 +193,7 @@ describe("장면 중심 대시보드", () => {
     expect(vision.queryByText("컵을 들어 주세요.")).toBeNull();
   });
 
-  // 시연 의견 5: 트레이스 칸에서 지금 트윈에 그린 줄에 같은 색 점을 붙여 두 칸을 잇는다
+  // 트레이스 칸에서 지금 트윈에 그린 줄에 같은 색 점을 붙여 두 칸을 잇는다
   it("지금 트윈에 그린 줄(onTwin)에는 data-on-twin과 트윈 표시와 같은 색 점(Status)이 있고, 그 밖의 줄에는 없다", () => {
     size(1440, 900);
     const placed: TraceRow = { ...base, id: "home:3", kind: "EXECUTION", name: "배치 안내", input: "컵 · 싱크대", output: "배치 확인" };

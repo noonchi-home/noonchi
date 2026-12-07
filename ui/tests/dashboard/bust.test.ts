@@ -1,7 +1,6 @@
 // @vitest-environment node
 // 대시보드 마스코트 그림 자리(순수 함수): 브랜드 마스코트 전신 그림(1254×1254)을 마스코트 단추 안에 놓는 배율과 자리,
 // 단추에 담는 그림 열, 머리 꼭대기, 오른쪽을 보는 주둥이 끝, 화면 밑 선에 걸리는 줄, 가슴 LG 표시 원.
-// 그림은 행동하는 동안만 좌우로 뒤집고(Mascot.tsx), 그때 LG 표시 원만 다시 뒤집어 바로 읽히게 한다.
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { mascotImageBox, mascotLogoBox, mascotScale } from "../../src/dashboard/bust";
@@ -63,7 +62,7 @@ describe("마스코트 그림 배율과 자리", () => {
     expect(b).toEqual({ left: -100, top: 10 - 25, width: 500, height: 400 });
   });
 
-  it("그림 자리는 옮기고 키우기만 한다: 너비·높이가 양수이고 그림 비율 그대로다(뒤집기는 Mascot.tsx의 transform)", () => {
+  it("그림 자리는 옮기고 키우기만 한다: 너비·높이가 양수이고 그림 비율 그대로다", () => {
     const b = mascotImageBox(M, 1.1, 10);
     expect(b.width).toBeGreaterThan(0);
     expect(b.height).toBeGreaterThan(0);

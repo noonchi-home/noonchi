@@ -33,7 +33,7 @@ export function adoptedFsm(c: CandidateFsm, seed: FsmMemory, skip: ReadonlySet<s
         else if (!next[at]!.action || next[at]!.action === ASK_ACTION) next[at] = edge;
       }
     }
-    // seed 상태의 하는 일 값은 seed 것(Codex b115d69 P2: 후보 값을 쓰면 정한 습관이 붙는 대상이 바뀐다). 설명만 후보 것
+    // seed 상태의 하는 일 값은 seed 것(후보 값을 쓰면 정한 습관이 붙는 대상이 바뀐다). 설명만 후보 것
     return { id: s.id, description: s.description, activity: [...(own ?? s).activity], next };
   });
   // seed 상태는 후보 FSM에 늘 같은 id로 있다(validateCandidateFsm이 막는다)

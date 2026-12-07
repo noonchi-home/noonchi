@@ -63,7 +63,7 @@ describe("미리 만든 계획 다시 내기", () => {
     expect(resubmit({ ...pre, task: "사용자에게 물어보기" }, planContext({ decision: decision("fsm-9"), world: view([cupAt("cup_1")]), floor: fp })).ok).toBe(false);
   });
 
-  it("미리 세운 목표의 계획은 목표 물건만 쓴다: 컵이 둘이면 다른 컵을 집는 계획은 그 까닭으로 버린다(Codex 26bff0f Task 4:910)", () => {
+  it("미리 세운 목표의 계획은 목표 물건만 쓴다: 컵이 둘이면 다른 컵을 집는 계획은 그 까닭으로 버린다", () => {
     const fp = smallFloor();
     const w = view([cupAt("cup_1"), cupAt("cup_2", { position: [7.4, 0.75, 3] })]);
     const ctx = { ...planContext({ decision: decision("goal-1", null), world: w, floor: fp }), ahead: AHEAD };

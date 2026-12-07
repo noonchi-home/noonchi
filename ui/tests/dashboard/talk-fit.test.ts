@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 메시지 상자 줄은 한 줄로 잘린다(TalkBox truncate). 시연 기억 규칙의 허락 줄(src/brain/thought.ts 「<조건> <허락> 된다고 하셨어요」)이
-// 1280×720과 1280×800 대시보드의 메시지 상자에 글 한 줄이 잘리지 않고 들어가는지 확인한다.
-// 문장 줄은 16px(item.tsx talk 크기)이다.
+// 가장 작은 대시보드(1280×720·1280×800)의 메시지 상자 한 줄에 잘림 없이 다 들어가는지 본다.
+// 문장 줄은 item.tsx의 talk 크기인 16px을 쓴다.
 import { describe, expect, it } from "vitest";
 import { TASK_SAY } from "../../../src/act/tasks.ts";
 import { RULE_IF } from "../../../src/world/labels.ts";
