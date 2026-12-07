@@ -173,7 +173,7 @@ describe("사람이 그 물건을 쓰는 중인가(usingNow, 쓰는 중 지킴�
     expect(usingNow(person([cupAt()], { facts: { activity: seen("drinking") } }), "bottle")).toEqual({ kind: "act", act: "drinking" });
     expect(usingNow(person([cupAt()], { facts: { holding: seen("holding_object") }, holding: ["cup_1"] }), "cup")).toEqual({ kind: "holding" });
     expect(usingNow(person([cupAt({ facts: { place: seen("in_hand", 6_000) } })]), "cup")).toEqual({ kind: "holding" });
-    // 확인 전 후보 자리를 손에 든 채 봤다(ccd08c9의 「손에 든 채 본 자리」)
+    // 확인 전 후보 자리를 손에 든 채 봤다(9569f99의 「손에 든 채 본 자리」)
     const sighting = { cls: "cup" as const, position: [7, 0.75, 3] as [number, number, number], surface: null, surface_label: null, at_ms: 6_000, in_hand: true };
     expect(usingNow(person([], {}, { sightings: [sighting] }), "cup")).toEqual({ kind: "holding" });
     // 무엇을 들었는지 모르면 그 종류를 든 것으로 본다(식탁에 컵이 보여도: 실제 판 real4에서 든 컵을 못 가려 가까이 가기가 나갔다)
