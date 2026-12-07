@@ -2,8 +2,8 @@
 // 구조 검사: 실행 추적·로봇 폴더 파일 전체에서 hot·끄기 안내를 지우는 코드는 releaseIfOff·handOver·nextReminder 몸통 안에만,
 // 가전 이력을 보는 코드는 cycleEnded 몸통 안에만 있어야 한다. 지우는 코드는 받는 쪽 이름과 상관없이 찾는다(this.·r.·core.safety.·#).
 // 추적 상태(hot·reminder·offQueue·cycles·released)는 SafetyTracker의 # 비공개 칸에만 두고, 부분이 함께 받는 TrackCore·계획 실행 상태 Run·다른 부분에는 두지 않는다.
-// 과거 실수(79ff269의 onAnswer·onHeard·reminderTick·advance가 「완료」·말·만료·끄기 단계 넘김으로 풀었다)에서 실패하는지도 본다:
-// 79ff269의 track.ts 그대로, 그리고 그 실수 줄을 지금 steps.ts·answers.ts·tracker.ts·safety.ts·core.ts(TrackCore)에 하나씩 넣은 자료.
+// 과거 실수(b58325f의 onAnswer·onHeard·reminderTick·advance가 「완료」·말·만료·끄기 단계 넘김으로 풀었다)에서 실패하는지도 본다:
+// b58325f의 track.ts 그대로, 그리고 그 실수 줄을 지금 steps.ts·answers.ts·tracker.ts·safety.ts·core.ts(TrackCore)에 하나씩 넣은 자료.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -166,7 +166,7 @@ describe("켠 위험 가전 추적을 푸는 길(구조)", () => {
     expect(stateLeaks(files), WHY).toEqual([]);
   });
 
-  it("과거 실수(79ff269의 track.ts: onAnswer·onHeard·reminderTick·advance가 「완료」·말·만료·끄기 단계 넘김으로 풀었다)에서는 실패한다", () => {
+  it("과거 실수(b58325f의 track.ts: onAnswer·onHeard·reminderTick·advance가 「완료」·말·만료·끄기 단계 넘김으로 풀었다)에서는 실패한다", () => {
     const old = readFileSync(join(ROOT, "tests", "fixtures", "release", "track-79ff269.txt"), "utf8");
     const leaks = releaseLeaks(old).join("\n");
     expect(leaks).toMatch(/this\.reminder = null/);
@@ -174,7 +174,7 @@ describe("켠 위험 가전 추적을 푸는 길(구조)", () => {
     expect(leaks).toMatch(/offSince\(/);
   });
 
-  /** 79ff269의 실수 줄을 지금 파일의 그 일을 하는 메서드에 넣는다(받는 쪽 이름은 지금 구조대로 여러 가지). */
+  /** b58325f의 실수 줄을 지금 파일의 그 일을 하는 메서드에 넣는다(받는 쪽 이름은 지금 구조대로 여러 가지). */
   const PAST: { file: string; method: string; lines: string[] }[] = [
     // 끄기 단계를 넘기면(advance) hot에서 뺐다. 닫힐 때(finish) hot을 비웠다
     { file: "../robot/steps.ts", method: "advance", lines: ['if (done?.kind === "do" && done.hand?.to === "off") r.hot.delete(done.hand.deviceId);'] },
