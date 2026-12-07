@@ -287,7 +287,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const resident = occupant?.placement && (!travel.length && (!actionFocus || actionFocus === seatFocus))
     ? [occupant.placement.at[0],occupant.placement.at[2]] as const : !focusId ? evidence?.person : null;
   const want = projection && matching && box.width && box.height
-    ? matching.baked ? cameraForActivity({view:projection, box, furniture, focus:focusId ?? null, route:framingRoute, resident, robot, contextual:take09})
+    ? matching.baked ? cameraForActivity({view:projection, box, furniture, focus:focusId ?? null, route:framingRoute, resident, robot,
+      contextual:take09, robotWorking:take09 && !!actionFocus})
     : wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,whole) : null;
   const last = useRef<MapCamera | null>(null);
   const cam = !exporting && want && last.current && still(last.current,want) ? last.current : want;

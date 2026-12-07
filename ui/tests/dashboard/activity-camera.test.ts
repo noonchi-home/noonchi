@@ -81,3 +81,28 @@ it("faces an observed table from the representative side and gives measured floo
   expect(placement).toMatchObject({kind:"standing",at:[9.235,0,3.995],heading:Math.atan2(9.961-9.235,3.924-3.995)});
   expect(residentPlacement(engine,resident,[10.6,4.1])).toMatchObject({kind:"standing",at:[10.6,0,4.1]});
 });
+
+it.each([
+  {id:"table",robot:[9.3,4.5] as const,surface:[9.96,.75,3.92] as const},
+  {id:"sink",robot:[6.7,3.5] as const,surface:[6.15,.78,3.21] as const},
+])("tightens the robot's $id work shot while keeping the actor and work surface in view", ({id,robot,surface}) => {
+  const viewport = {width:1159,height:1180};
+  const input = {view,box:viewport,furniture,focus:id,route:[],robot};
+  const wide = cameraForActivity(input);
+  const work = cameraForActivity({...input,robotWorking:true});
+  expect(work.scale).toBeGreaterThan(wide.scale * 1.29);
+  expect(work.azimuth).toBe(wide.azimuth);
+  expect(work.elevation).toBe(wide.elevation);
+  const camera = new OrthographicCamera();
+  placeCamera(camera,view,work,viewport);
+  const [x,y,z] = surface;
+  for (const point of [
+    [x,y,z],[robot[0],0,robot[1]],[robot[0],1.8,robot[1]],
+  ] satisfies [number,number,number][]) {
+    const screen = projectThree(camera,viewport,point);
+    expect(screen.x).toBeGreaterThan(240);
+    expect(screen.x).toBeLessThan(viewport.width - 16);
+    expect(screen.y).toBeGreaterThan(20);
+    expect(screen.y).toBeLessThan(viewport.height - 20);
+  }
+});

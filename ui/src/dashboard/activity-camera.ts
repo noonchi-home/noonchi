@@ -46,7 +46,7 @@ export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pi
   return {objects, shared: shared ?? livedOf(home.shapes)};
 }
 
-export function cameraForActivity({view, box, furniture, focus, route, resident, robot, contextual = true}: {
+export function cameraForActivity({view, box, furniture, focus, route, resident, robot, contextual = true, robotWorking = false}: {
   view: OrthoCamera;
   box: BoxSize;
   furniture: ActivityFurniture | null;
@@ -55,6 +55,7 @@ export function cameraForActivity({view, box, furniture, focus, route, resident,
   resident?: readonly [number, number] | null;
   robot?: readonly [number, number] | null;
   contextual?: boolean;
+  robotWorking?: boolean;
 }): Camera {
   const close = focus ? furniture?.objects.get(focus) : undefined;
   const bearing = contextual ? route.length > 1 ? TRANSIT : close?.bearing : undefined;
@@ -81,7 +82,8 @@ export function cameraForActivity({view, box, furniture, focus, route, resident,
   const top = box.width >= 620 ? 20 : visionWidth * 9 / 16 + 28;
   const width = Math.max(1, box.width - left - 16);
   const height = Math.max(1, box.height - top - 20);
-  const scale = Math.min(detail ? 2.3 : 1.5, width / (subject.x1 - subject.x0), height / (subject.y1 - subject.y0));
+  const zoomLimit = detail ? robotWorking ? 3.3 : 2.3 : 1.5;
+  const scale = Math.min(zoomLimit, width / (subject.x1 - subject.x0), height / (subject.y1 - subject.y0));
   return {
     ...bearing,
     cx: (subject.x0 + subject.x1) / 2 + (box.width / 2 - left - width / 2) / scale,
