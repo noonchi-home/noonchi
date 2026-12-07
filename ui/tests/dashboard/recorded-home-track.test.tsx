@@ -11,6 +11,7 @@ import { CLOID, type CloidWay } from "../../src/dashboard/cloid-walk";
 import type { SessionController } from "../../src/dashboard/ManualSessionPane";
 import { RecordedHome, type RecordedLayout } from "../../src/dashboard/RecordedHome";
 import { TwinEngine } from "../../src/twin/3d/engine";
+import { GroundRoutes } from "../../src/twin/3d/ground-route";
 import type { MapCamera } from "../../src/twin/3d/view";
 import { DashboardScreen } from "../../src/dashboard/DashboardScreen";
 import { screenAt } from "./fixtures";
@@ -30,8 +31,14 @@ const SIZE = { width: 800, height: 600 };
 
 function fakeEngine() {
   let cur: MapCamera = { cx: 0, cy: 0, scale: 1 };
+  const scene = new Scene();
+  const routes = new GroundRoutes(scene);
+  const setCloidRoute: TwinEngine["setCloidRoute"] = points => {
+    routes.set([{id:"cloid-route",tone:"route",arrow:true,points}]);
+  };
   return {
-    scene: new Scene(),
+    scene,
+    setCloidRoute,
     states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
     requestRender: vi.fn(), resize: vi.fn(), dispose: vi.fn(), setArchiveTime: vi.fn(),
     setResident: vi.fn(), setActivitySeat: vi.fn(), prepareResident: vi.fn(),
@@ -184,10 +191,13 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     view.rerender(at(3.5));
     const route = screen.getByRole("img", {name:"로봇 이동 목적지 · 식탁"});
     expect(route).toBeVisible();
-    expect(route.querySelector("path")?.getAttribute("d")).toMatch(/^M[^M]+L[^M]+M[^M]+L[^M]+L[^M]+$/);
+    expect(route.querySelector("svg")).toBeNull();
+    expect(engine.scene.getObjectByName("cloid-route")?.userData.points.at(-1)).toEqual([9.3,2.7]);
+    expect(engine.scene.getObjectByName("cloid-route-arrow")).toBeDefined();
     const transit = engine.current();
     expect(transit.azimuth).not.toBe(initial.azimuth);
     view.rerender(at(4));
+    expect(engine.scene.getObjectByName("cloid-route")).toBeUndefined();
     expect(screen.queryByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeNull();
     expect(map).toHaveAttribute("aria-label", "집 평면도");
     expect(engine.current().azimuth).not.toBe(transit.azimuth);
