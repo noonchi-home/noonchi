@@ -53,11 +53,9 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
   const placement = frame ? frame.placement : observedPlacement;
   const seatId = frame?.seatId ?? (!frame && showActivitySeat && placement?.kind === "seated" ? landmark?.id : undefined);
   useLayoutEffect(() => {
-    const seat = seatId && engine.find(seatId);
-    if (!seat || seat.visible) return;
-    seat.visible = true;
-    engine.requestRender();
-    return () => { seat.visible = false; engine.requestRender(); };
+    if (!seatId) return;
+    engine.setActivitySeat(seatId);
+    return () => engine.setActivitySeat(null);
   },[engine,seatId]);
   const posture = landmark?.posture === "seated" ? "앉음" : "서 있음";
   const detail = landmark && placement?.kind !== "located" ? `${landmark.label} · ${posture}` : null;

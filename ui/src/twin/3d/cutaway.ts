@@ -284,9 +284,11 @@ export function applyDefaultView(o: {
   for (const rail of railOf.values()) show(rail, rail.visible, false);
   const clipped = [...clipState].filter(([node, mesh]) => node.material === mesh.clipped);
   return {
-    setInterior(interior: boolean, removed: (id: string) => boolean) {
+    setInterior(interior: boolean, removed: (id: string) => boolean, activitySeat: string | null) {
       for (const [node, visible] of visibility) {
-        if (!visible.id || !removed(visible.id)) node.visible = interior ? visible.interior : visible.map;
+        if (!visible.id || !removed(visible.id)) {
+          node.visible = interior ? visible.interior : visible.map || activitySeat === visible.id;
+        }
       }
       capPlane.visible = !interior;
       for (const [node, mesh] of clipped) {

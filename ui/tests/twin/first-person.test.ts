@@ -78,6 +78,8 @@ it("switches both camera modes without rebuilding the room or resetting its acto
   const { engine, render, chair, upper, body, tick } = await start();
   try {
     expect(chair.visible).toBe(false);
+    engine.setActivitySeat(chair.name);
+    expect(chair.visible).toBe(true);
     engine.setFirstPersonPose({...initial, yaw_deg: 0, pitch_deg: 0});
     tick();
     expect(render.mock.lastCall![0]).toBe(engine.scene);
@@ -89,6 +91,8 @@ it("switches both camera modes without rebuilding the room or resetting its acto
     tick();
     expect(render.mock.lastCall![0]).toBe(engine.scene);
     expect(render.mock.lastCall![1]).toBeInstanceOf(THREE.OrthographicCamera);
+    expect(chair.visible).toBe(true);
+    engine.setActivitySeat(null);
     expect(chair.visible).toBe(false);
     expect(body.visible).toBe(true);
   } finally { engine.dispose(); }

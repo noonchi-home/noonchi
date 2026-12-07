@@ -6,7 +6,7 @@ export const TAKE09_FILM = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bdd
 
 type Geometry = Pick<TwinEngine, "find" | "anchor">;
 type Point = readonly [number, number];
-type Frame = {placement: ResidentPlacement | null; seatId?: string; label?: string};
+type Frame = {placement: ResidentPlacement | null; seatId?: string; focusSeat?: string; label?: string};
 export type ResidentTrack = (ms: number) => Frame;
 
 const CHAIR = "dining_chair_78d2a498";
@@ -103,12 +103,12 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
     if (ms < 7900) return walkToChair((ms-1800)/6100);
     if (ms < 10000) return {placement:diningSide,label:"식탁 옆 · 서 있음"};
     if (ms < 11300) return changeSeat(dining,diningSide,(ms-10000)/1300,false,.19);
-    if (ms < 25700) return {placement:dining,label:"식탁 의자 · 앉음"};
+    if (ms < 25700) return {placement:dining,focusSeat:CHAIR,label:"식탁 의자 · 앉음"};
     if (ms < 27400) return changeSeat(dining,diningSide,(ms-25700)/1700,true,.19);
     if (ms < 28900) return {placement:diningSide,label:"식탁 옆 · 서 있음"};
     if (ms < 35450) return walkToSofa((ms-28900)/6550);
     if (ms < 37000) return changeSeat(sofa,sofaFront,(ms-35450)/1550,false);
-    if (ms < 98400) return {placement:sofa,
+    if (ms < 98400) return {placement:sofa,focusSeat:SOFA,
       label:ms >= 49000 && ms < 89000 ? "소파 · 마지막 관찰 위치" : "소파 · 앉음"};
     if (ms < 100000) return changeSeat(sofa,sofaFront,(ms-98400)/1600,true);
     return walkAway((ms-100000)/5000);

@@ -95,6 +95,7 @@ export class TwinEngine {
   private readonly mapCamera = new THREE.OrthographicCamera();
   private readonly eyeCamera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
   private interior = false;
+  private activitySeat: string | null = null;
   private readonly setInterior: ReturnType<typeof applyDefaultView>["setInterior"];
 
   get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera {
@@ -317,9 +318,17 @@ export class TwinEngine {
     const interior = eye !== null;
     if (this.interior !== interior) {
       this.interior = interior;
-      this.setInterior(interior, id => this.layout.isRemoved(id));
+      this.setInterior(interior, id => this.layout.isRemoved(id), this.activitySeat);
       this.renderer.localClippingEnabled = !interior;
     }
+    this.requestRender();
+  }
+
+  setActivitySeat(seat: string | null): void {
+    if (this.activitySeat === seat) return;
+    this.activitySeat = seat;
+    if (this.interior || this.disposed) return;
+    this.setInterior(false, id => this.layout.isRemoved(id), seat);
     this.requestRender();
   }
 

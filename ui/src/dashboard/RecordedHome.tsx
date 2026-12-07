@@ -14,7 +14,7 @@ import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
 import { cloidNow, filmAt } from "./cloid-track";
 import { recordedCloidMotion } from "../twin/3d/cloid";
-import { TAKE09_FILM } from "../twin/3d/resident-replay";
+import { TAKE09_FILM, take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { lineLayers } from "./marks";
 import { api } from "../lib/api";
@@ -289,12 +289,23 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
       residentReplay:{home:matching.home,film:filmSha,ms:filmMs}} : null,
     [take09, matching, filmSha, filmMs, session.through]);
   const whole = matching ? wholeOf(matching.index.shapes) : null;
+  const residentTrack = useMemo(() => engine && take09 && matching
+    ? take09ResidentTrack(engine, {home: matching.home, film: TAKE09_FILM}) : null, [engine, take09, matching]);
+  const occupant = filmMs === null ? null : residentTrack?.(filmMs);
   const sinkTrip = filmMs !== null && moves.some(m => m.target === "sink" && m.atMs <= filmMs && (m.endMs === null || filmMs < m.endMs));
+  const sink = matching?.sinkId;
+  const showSink = sink && (sinkTrip || evidence?.activity?.id === sink);
+  const seat = occupant?.focusSeat;
+  const trackedSeat = seat && occupant?.placement ? {placement: occupant.placement, seat} : undefined;
+  const target = showSink ? {id: sink, withResident:false}
+    : trackedSeat ? {id: seat === occupant?.seatId ? matching?.tableId ?? trackedSeat.seat : trackedSeat.seat, withResident:true}
+      : occupant?.placement ? null : evidence?.activity ?? null;
   const activity = evidence && matching?.baked && box.width && box.height
-    ? cameraForActivity({engine,view:matching.projection,box,whole,
-      evidence:sinkTrip && matching.sinkId ? {...evidence,activity:{id:matching.sinkId,withResident:false}} : evidence}) : null;
+    ? cameraForActivity({engine,view:matching.projection,box,whole,evidence:{...evidence,activity:target},occupant:trackedSeat}) : null;
+  const lived = matching ? livedOf(matching.index.shapes) : null;
+  const mapFocus = take09 ? occupant?.placement ? lived : null : focus ?? lived;
   const framing = projection && matching && box.width && box.height
-    ? activity ?? wideCamera(projection,box,take09 ? null : focus ?? livedOf(matching.index.shapes),zero,whole) : null;
+    ? activity ?? wideCamera(projection,box,mapFocus,zero,whole) : null;
   const want = framing && projection && matching?.baked ? scaleMapCamera(projection, framing) : framing;
   const last = useRef<MapCamera | null>(null);
   const cam = take09 && !exporting && want && last.current && still(last.current,want) ? last.current : want;

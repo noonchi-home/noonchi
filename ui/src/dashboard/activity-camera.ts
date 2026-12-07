@@ -3,15 +3,17 @@ import { Box3, Vector3 } from "three";
 import { planToPixel, residentPlacement, type MapCamera, type OrthoCamera, type TwinEngine, type TwinEvidence } from "../twin";
 import { boundsOf, wideCamera, type Bounds, type Px } from "./camera";
 import type { ActivityTarget } from "./recorded-twin-evidence";
+import type { ResidentPlacement } from "../twin/3d/resident";
 
 export const ACTIVITY_CAMERA_MS = 640;
 
-export function cameraForActivity({engine, view, box, whole, evidence}: {
+export function cameraForActivity({engine, view, box, whole, evidence, occupant}: {
   engine: Pick<TwinEngine,"find"|"anchor"> | null;
   view: OrthoCamera;
   box: {width: number; height: number};
   whole: Bounds | null;
   evidence: TwinEvidence & {activity: ActivityTarget | null};
+  occupant?: { placement: ResidentPlacement; seat: string };
 }): MapCamera | null {
   const target = evidence.activity;
   const object = engine && target && engine.find(target.id);
@@ -21,7 +23,7 @@ export function cameraForActivity({engine, view, box, whole, evidence}: {
   const subjects = [bounds];
   let framedResident = false;
   if (target.withResident) {
-    const resident = residentPlacement(engine,evidence.resident,evidence.person ?? null);
+    const resident = occupant?.placement ?? residentPlacement(engine,evidence.resident,evidence.person ?? null);
     if (resident) {
       const [x,,z] = resident.at;
       const dx = Math.max(bounds.min.x-x,0,x-bounds.max.x);
@@ -35,10 +37,11 @@ export function cameraForActivity({engine, view, box, whole, evidence}: {
             new Box3(new Vector3(Math.min(x,footX)-.18,0,Math.min(z,footZ)-.18),
               new Vector3(Math.max(x,footX)+.18,.53,Math.max(z,footZ)+.18)),
           );
-          const chair = evidence.resident && evidence.resident.id !== target.id && engine.find(evidence.resident.id);
+          const seat = occupant?.seat ?? evidence.resident?.id;
+          const chair = seat && seat !== target.id && engine.find(seat);
           if (chair) {
-            const seat = new Box3().setFromObject(chair);
-            if (!seat.isEmpty()) subjects.push(seat);
+            const chairBounds = new Box3().setFromObject(chair);
+            if (!chairBounds.isEmpty()) subjects.push(chairBounds);
           }
         } else {
           subjects.push(new Box3(new Vector3(x-.27,0,z-.27),new Vector3(x+.27,resident.kind === "located" ? .05 : 1.82,z+.27)));
