@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { STEP_LABEL } from "../../../src/act/labels";
 import type { Zone } from "../../../src/contract/stations.ts";
+import type { XZ } from "../../../src/contract/plan";
+import type { RobotDestinationView } from "../../../src/contract/events";
 import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { FAN, fanRim, pathOf, planToPixel, scaleMapCamera, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { FAN, fanRim, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, still, toScreen, wholeOf, wideCamera } from "./camera";
-import { ACTIVITY_CAMERA_MS, cameraForActivity, useRotatedActivity } from "./activity-camera";
+import { ACTIVITY_CAMERA_MS, activityFurniture, cameraForActivity } from "./activity-camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
 import { evidenceSurface, type HomeIndex } from "./home";
 import type { SessionController } from "./ManualSessionPane";
@@ -18,14 +21,21 @@ import { TAKE09_FILM, take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { lineLayers } from "./marks";
 import { api } from "../lib/api";
-import { filmClock } from "./manual-timeline";
+import { filmClock, lastWhere } from "./manual-timeline";
 import { nativePoseAt } from "./native-pose";
-import { CaptureSurface, readSurfaceDepth, type SurfaceDepth } from "../twin";
-import { mountedRecordedEye, recordedGaze, recordedPovEye } from "./pov-gaze";
+import { recordedGaze, recordedPovEye } from "./pov-gaze";
 import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence";
-import { recordedRobotActs, useRobotView } from "./robot-view";
-import { RobotLocator } from "./RobotLocator";
-import { ReplayControls, ReplayFeedback, RobotViewControls, TwinControls } from "./ReplayControls";
+import { RobotDestination } from "./RobotDestination";
+import { ReplayControls, ReplayFeedback, TwinControls } from "./ReplayControls";
+
+function recordedDestinationLabel(target?: CameraTrackReplay["walks"][number]["to"]) {
+  switch (target) {
+    case "table": return "식탁";
+    case "sink": return "싱크대";
+    case "standby": return "대기 자리";
+    default: return "도착 지점";
+  }
+}
 
 function isTake09Replay() {
   const take = selectedReplay();
@@ -34,10 +44,6 @@ function isTake09Replay() {
 export function isRecorded09(session: SessionController) {
   return isTake09Replay() && session.latest?.home === "mokryeon_180b" && filmAt(session).sha === TAKE09_FILM;
 }
-const POSITION_STATUS = {
-  unknown: "로봇 위치 미확인", registered: "등록된 위치", interpolated: "등록 경로 이동 중", "last-known": "마지막 등록 위치",
-} as const;
-
 export interface RecordedLayout {
   home: string; index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; tvId: string | null; baked: boolean;
   source?: string;
@@ -242,42 +248,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     ? nativePoseAt(take09 && replay?.use === "video" && (!fetched?.track || track) ? {replay, track, filmSha} : null, filmMs ?? NaN)
     : null, [take09, loading09, replay, fetched, track, filmMs, filmSha]);
   const exporting = session.exportTime !== undefined;
-  const automatic = !!(native?.pose && filmMs !== null &&
-    recordedRobotActs(session.points, session.point, filmMs, replay?.walks ?? []));
-  const { firstPerson, toggle } = useRobotView(automatic);
-  const [sourceDepth,setSourceDepth] = useState<SurfaceDepth | null>(null);
-  const [sourceView,setSourceView] = useState(false);
-  const [side,setSide] = useState(false);
-  const surface = useRef<CaptureSurface | null>(null);
-  useEffect(() => {
-    setSourceDepth(null);
-    if (!take09 || !filmSha) return;
-    let active=true;
-    const abort = new AbortController();
-    void fetch(replayResource("/api/surface/"+filmSha),{signal:abort.signal}).then(async response => {
-      if (!response.ok) return;
-      const result=await readSurfaceDepth(await response.json(),filmSha);
-      if (active) setSourceDepth(result);
-    }).catch(() => {});
-    return () => { active=false; abort.abort(); };
-  }, [take09,filmSha]);
   const gaze = useMemo(() => recordedGaze(take09 ? track : null), [take09, track]);
   const registeredEye = native ? recordedPovEye(native, gaze) : null;
-  const mountedEye = registeredEye && native?.directionKind === "source-video" ? mountedRecordedEye(registeredEye, [
-    (matching?.tableId && engine?.anchor(matching.tableId, "top")) || null,
-    (matching?.sinkId && engine?.anchor(matching.sinkId, "basin")) || null,
-  ]) : registeredEye;
-  const eye = (exporting ? automatic : firstPerson) && matching?.baked ? mountedEye : null;
-  const video = session.videoClock?.current;
-  const showSurface=!!(eye && sourceDepth && sourceView && video && session.exportTime === undefined);
-  useEffect(() => {
-    if (!engine || !showSurface || !video || !sourceDepth) return;
-    const layer = new CaptureSurface(video,sourceDepth,() => engine.requestRender());
-    surface.current = layer;
-    engine.setCaptureSurface(layer);
-    return () => { engine.setCaptureSurface(null); surface.current=null; layer.dispose(); };
-  },[engine,showSurface,video,sourceDepth]);
-  useEffect(() => { surface.current?.setSide(side); },[side,engine,showSurface]);
   const moves = useMemo(() => session.clipStartMs === undefined ? [] : cloidMoves(session.through, session.clipStartMs),
     [session.through, session.clipStartMs]);
   const cloid = useMemo(() => {
@@ -293,29 +265,48 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
       residentReplay:{home:matching.home,film:filmSha,ms:filmMs}} : null,
     [take09, matching, filmSha, filmMs, session.through]);
   const whole = matching ? wholeOf(matching.index.shapes) : null;
+  const furniture = useMemo(() => matching?.baked ? activityFurniture(matching.projection, matching.index, engine) : null,
+    [matching?.baked, matching?.projection, matching?.index, engine]);
   const residentTrack = useMemo(() => engine && take09 && matching
     ? take09ResidentTrack(engine, {home: matching.home, film: TAKE09_FILM}) : null, [engine, take09, matching]);
   const occupant = filmMs === null ? null : residentTrack?.(filmMs);
-  const sinkTrip = filmMs !== null && moves.some(m => m.target === "sink" && m.atMs <= filmMs && (m.endMs === null || filmMs < m.endMs));
-  const sink = matching?.sinkId;
-  const showSink = sink && (sinkTrip || evidence?.activity?.id === sink);
+  const registeredWalk = filmMs === null ? undefined : replay?.walks.find(walk => walk.fromMs <= filmMs && filmMs < walk.toMs);
+  const recordedMove = filmMs === null ? undefined : moves.find(move => move.atMs <= filmMs && (move.endMs === null || filmMs < move.endMs));
+  const stop = cloid?.route?.at(-1);
+  const destination: RobotDestinationView | null = stop && cloid?.route && cloid.route.length > 1 ? {
+    position:[stop[0],0,stop[1]],
+    label: recordedDestinationLabel(registeredWalk?.to ?? recordedMove?.target),
+  } : null;
+  const walkWindow = filmMs === null ? -1 : replay?.walks.findIndex(walk =>
+    walk.fromMs - ACTIVITY_CAMERA_MS <= filmMs && filmMs <= walk.toMs + ACTIVITY_CAMERA_MS) ?? -1;
+  const cameraWalk = replay?.walks[walkWindow];
+  const walkStart = replay?.walks[walkWindow - 1]?.path?.at(-1) ?? replay?.start;
+  const travel: readonly XZ[] = cameraWalk?.path?.length
+    ? [...(walkStart ? [walkStart] : []), ...cameraWalk.path]
+    : cloid?.leg ?? [];
+  const travelTarget = cameraWalk?.to ?? (travel.length ? recordedMove?.target : undefined);
+  const cameraStep = filmMs === null ? undefined : lastWhere(session.points, point =>
+    point.segment === session.point.segment && point.playback?.url === session.point.playback?.url &&
+    point.playback && point.playback.seconds * 1000 <= filmMs && point.delivery?.topic === "/robot/changes")?.delivery?.step?.label;
+  const actionFocus = cameraStep === STEP_LABEL.pickCup ? matching?.tableId
+    : cameraStep === STEP_LABEL.placeCup ? matching?.sinkId : null;
   const seat = occupant?.focusSeat;
-  const trackedSeat = seat && occupant?.placement ? {placement: occupant.placement, seat} : undefined;
-  const target = showSink ? {id: sink, withResident:false}
-    : trackedSeat ? {id: seat === occupant?.seatId ? matching?.tableId ?? trackedSeat.seat : trackedSeat.seat, withResident:true}
-      : occupant?.placement ? null : evidence?.activity ?? null;
-  const activity = evidence && matching?.baked && box.width && box.height
-    ? cameraForActivity({engine,view:matching.projection,box,whole,evidence:{...evidence,activity:target},occupant:trackedSeat}) : null;
-  const lived = matching ? livedOf(matching.index.shapes) : null;
-  const mapFocus = take09 ? occupant?.placement ? lived : null : focus ?? lived;
-  const framing = projection && matching && box.width && box.height
-    ? activity ?? wideCamera(projection,box,mapFocus,zero,whole) : null;
-  const want = framing && projection && matching?.baked ? scaleMapCamera(projection, framing) : framing;
+  const seatFocus = seat && matching?.index.objects.get(seat)?.type === "dining_chair" ? matching.tableId : seat;
+  const focusId = travel.length
+    ? travelTarget === "table" ? matching?.tableId : travelTarget === "sink" ? matching?.sinkId : null
+    : actionFocus ?? (occupant?.placement ? seatFocus : evidence?.activity?.id);
+  const trackedRoute = useMemo(() => track?.points.map(point => point.position) ?? [], [track]);
+  const framingRoute = travel.length || focusId || native ? travel : trackedRoute;
+  const robot = travel.length || actionFocus || !focusId ? cloid?.eye.position : null;
+  const resident = occupant?.placement && (!travel.length && (!actionFocus || actionFocus === seatFocus))
+    ? [occupant.placement.at[0],occupant.placement.at[2]] as const : !focusId ? evidence?.person : null;
+  const want = projection && matching && box.width && box.height
+    ? matching.baked ? cameraForActivity({view:projection, box, furniture, focus:focusId ?? null, route:framingRoute, resident, robot})
+    : wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,whole) : null;
   const last = useRef<MapCamera | null>(null);
-  const cam = take09 && !exporting && want && last.current && still(last.current,want) ? last.current : want;
+  const cam = !exporting && want && last.current && still(last.current,want) ? last.current : want;
   useLayoutEffect(() => { last.current = cam; });
-  const rotated = useRotatedActivity(engine,cam);
-  const pins = useEvidencePins(eye || rotated ? undefined : frame?.entities, matching ?? undefined, cam, box, engine, take09 && !!matching?.baked);
+  const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine, take09 && !!matching?.baked);
   const reducedMotion = useReducedMotionNow();
   useLayoutEffect(() => {
     if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);
@@ -332,10 +323,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     window.addEventListener("noonchi-archive-motion",inspect);
     return () => window.removeEventListener("noonchi-archive-motion",inspect);
   },[exporting,engine]);
-  const camera = native ? registeredEye && mountedEye && {
-    ...registeredEye, yaw_deg: mountedEye.yaw_deg, pitch_deg: mountedEye.pitch_deg,
-  }
-    : cloid?.eye ?? frame?.camera;
+  const camera = native ? registeredEye : cloid?.eye ?? frame?.camera;
   useEffect(() => {
     engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion, native !== null);
   }, [engine,camera,robotMotion,native]);
@@ -351,29 +339,24 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     };
   }, [engine,id,tv?.value,take09]);
   const replaySelected = !!selectedReplay();
-  return <section aria-label={eye ? "로봇 1인칭" : "집 평면도"} className="h-full min-h-0">
+  return <section aria-label="집 평면도" className="h-full min-h-0">
     <div ref={area} className="relative size-full overflow-hidden">
       {matching && projection && cam && <>
-        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} eye={eye}
-          evidence={evidence} showActivitySeat={!eye && !!activity} animateResident={residentMotion && !reducedMotion && !exporting}
+        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam}
+          evidence={evidence} showActivitySeat={!!evidence?.activity?.withResident} animateResident={residentMotion && !reducedMotion && !exporting}
           residentContinuity={continuity} moveMs={reducedMotion || exporting || !session.playing ? 0 : take09 ? ACTIVITY_CAMERA_MS : CAMERA_MS}
           onEngine={setEngine} onReady={onReady}/>}
-        {!eye && !engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
+        {!engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
-        {!eye && !rotated && cloid?.route && <CloidRoute route={cloid.route} projection={projection} cam={cam} box={box} engine={engine}/>}
-        {!eye && !rotated && <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>}
+        {cloid?.route && <CloidRoute route={cloid.route} projection={projection} cam={cam} box={box} engine={engine}/>}
+        <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>
+        {destination && <RobotDestination destination={destination} projection={projection} cam={cam} box={box} engine={engine}/>}
       </>}
       <TwinControls>{!exporting && (replaySelected || navigation) && <>
         {replaySelected && <ReplayControls session={session} ms={filmMs ?? 0} duration={duration}/>}
-        {native && <RobotViewControls eye={matching?.baked ? mountedEye : null} status={POSITION_STATUS[native.status]}
-          active={!!eye} toggle={toggle}
-          cameraSurface={sourceDepth ? {shown:showSurface,side,toggle:() => setSourceView(v => !v),toggleSide:() => setSide(v => !v)} : undefined}/>}
         {navigation}
         {take09 && <ReplayFeedback session={session} sha={TAKE09_FILM} ms={filmMs ?? 0} television={television}/>}
-        {eye && matching && !showSurface && <div className="[&>*]:static">
-          <RobotLocator home={matching.index} eye={eye} residentRoom={evidence?.residentRoom}/>
-        </div>}
       </>}</TwinControls>
     </div>
   </section>;

@@ -6,39 +6,15 @@ import { Status, StatusLabel } from "../components/ui/status";
 import type { SessionController } from "./ManualSessionPane";
 import { STATES, ATTRIBUTE_VALUES } from "../../../src/world/vocab";
 import { lastWhere } from "./manual-timeline";
-import type { EyePose } from "../../../src/contract/events";
 import { WORDS } from "./words";
 import type { recordedTvState } from "./recorded-twin-evidence";
 
-/** The active twin renders the dashboard settings with its own playback and camera controls. */
+/** The active twin supplies its playback controls to the dashboard settings. */
 export const TwinSettings = createContext<((controls?: ReactNode) => ReactNode) | null>(null);
 
 export function TwinControls({children}: {children?: ReactNode}) {
   const settings = useContext(TwinSettings);
   return settings?.(children) ?? null;
-}
-
-export function RobotViewControls({eye, status, active, toggle, cameraSurface}: {
-  eye: EyePose | null; status: string; active: boolean; toggle: () => void;
-  cameraSurface?: {shown:boolean; side:boolean; toggle:()=>void; toggleSide:()=>void};
-}) {
-  const variant = eye && active ? "default" : "secondary";
-  return <div className="flex flex-col items-start gap-1">
-    <div className="flex items-center gap-2">
-      <Button size="sm" variant={variant} disabled={!eye} aria-pressed={!!eye && active}
-        title={eye && active ? "집 평면도 보기" : "로봇 1인칭 보기"} onClick={toggle}>로봇 1인칭</Button>
-      <Status><StatusLabel>{cameraSurface?.shown ? "촬영 표면 · 상대 깊이" : status}</StatusLabel></Status>
-    </div>
-    {active && cameraSurface && <div role="group" aria-label="1인칭 보기 선택" className="flex flex-wrap gap-1">
-      <Button size="sm" variant="outline" onClick={cameraSurface.toggle}>{cameraSurface.shown ? "등록 집 모델 보기" : "촬영 표면 3D 보기"}</Button>
-      {cameraSurface.shown && <Button size="sm" variant="outline" onClick={cameraSurface.toggleSide}
-        aria-pressed={cameraSurface.side}>옆에서 깊이 보기</Button>}
-    </div>}
-    {eye && active && !cameraSurface?.shown && <div role="group" aria-label="로봇 좌표와 각도" className="flex flex-wrap gap-1">
-      <Status><StatusLabel>X {eye.position[0].toFixed(2)} m · Y {eye.height_m.toFixed(2)} m · Z {eye.position[1].toFixed(2)} m</StatusLabel></Status>
-      <Status><StatusLabel>방향 {Math.round(eye.yaw_deg)}° · 기울기 {Math.round(eye.pitch_deg)}°</StatusLabel></Status>
-    </div>}
-  </div>;
 }
 
 function timestamp(ms: number) {

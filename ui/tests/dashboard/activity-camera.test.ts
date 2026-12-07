@@ -1,7 +1,8 @@
 import { BoxGeometry, Mesh, OrthographicCamera } from "three";
 import { expect, it } from "vitest";
-import { cameraForActivity } from "../../src/dashboard/activity-camera";
+import { activityFurniture, cameraForActivity } from "../../src/dashboard/activity-camera";
 import { BAKE_VIEWS, residentPlacement, type TwinEngine } from "../../src/twin";
+import { homeIndexOf } from "../../src/dashboard/home";
 import { placeCamera, projectThree } from "../../src/twin/3d/view";
 
 const view = BAKE_VIEWS.mokryeon_180b!;
@@ -13,20 +14,42 @@ const engine: Pick<TwinEngine,"find"|"anchor"> = {
   anchor: (id,surface) => id === "table" && surface === "top" ? [9.961,.75,3.924] : null,
 };
 const resident = {id:"table",posture:"standing" as const,label:"식탁",floor:[9.235,3.995] as const,faceSupport:true};
-const whole = {x0:180,y0:260,x1:1680,y1:1290};
+const home = homeIndexOf({plan:{rooms:[]},objects:[
+  {id:"table",type:"dining_table",plan:{position:[9.961,3.924]}},
+  {id:"sofa",type:"sofa",plan:{position:[7.5,9.81]}},
+  {id:"sink",type:"sink_counter",plan:{position:[6.3,3.31]}},
+]},view);
+const furniture = activityFurniture(view,home,engine);
 
 it("fits the active table and standing person in the fixed overhead orientation", () => {
-  const evidence = {activity:{id:"table",withResident:true},resident};
-  const shot = cameraForActivity({engine,view,box,whole,evidence})!;
+  const shot = cameraForActivity({view,box,furniture,focus:"table",route:[],resident:resident.floor});
+  const shared = cameraForActivity({view,box,furniture,focus:null,route:[]});
   const camera = new OrthographicCamera();
   placeCamera(camera,view,shot,box);
   const feet = projectThree(camera,box,[9.235,0,3.995]);
   const head = projectThree(camera,box,[9.235,1.82,3.995]);
   expect(head.y).toBeGreaterThan(18);
-  expect(head.x).toBeLessThan(box.width-box.width*.24-12);
+  expect(head.x).toBeGreaterThan(box.width*.24+12);
   expect(feet.y).toBeLessThan(box.height-20);
-  expect(feet.y-head.y).toBeGreaterThan(box.height*.4);
+  expect(shot.scale).toBeGreaterThan(shared.scale * 1.35);
   expect(shot.azimuth).toBeUndefined();
+});
+
+it.each([{width:820,height:560}, {width:390,height:270}])("keeps both route ends and the full robot visible at %j", viewport => {
+  const route: [number, number][] = [[11,2.7],[9.1,3.7],[6.3,3.31]];
+  const at = (robot: [number, number]) => cameraForActivity({view,box:viewport,furniture,focus:"sink",route,robot});
+  const shot = at([11,2.7]);
+  expect(at([9.1,3.7])).toEqual(shot);
+  expect(at([6.3,3.31])).toEqual(shot);
+  const camera = new OrthographicCamera();
+  placeCamera(camera,view,shot,viewport);
+  for (const [x,z] of route) for (const height of [0,1.9]) {
+    const point = projectThree(camera,viewport,[x,height,z]);
+    expect(point.x).toBeGreaterThan(16);
+    expect(point.x).toBeLessThan(viewport.width - 16);
+    expect(point.y).toBeGreaterThan(20);
+    expect(point.y).toBeLessThan(viewport.height - 20);
+  }
 });
 
 it("faces an observed table from the representative side and gives measured floor coordinates priority", () => {

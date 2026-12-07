@@ -187,6 +187,19 @@ describe("REST 명령 + WS 이벤트", () => {
     expect(seen.messages.some((m) => m.type === "phone_command")).toBe(false);
   });
 
+  it("sends the active movement destination to a reconnecting dashboard", async () => {
+    const home = makeHome();
+    const destination = {id:"dock",label:"충전 자리",position:[8,0,7]} satisfies {
+      id:string;label:string;position:[number,number,number];
+    };
+    const app = createApp({hub:home.hub, policy:home.policy, rooms:ROOMS, log:() => {},
+      robotDestination:() => destination});
+    const {url} = await app.listen(0, "127.0.0.1");
+    cleanups.push(() => app.close());
+    const {waitFor} = await listen(url);
+    expect(await waitFor(message => message.type === "robot_destination")).toEqual({type:"robot_destination",destination});
+  });
+
   it("WS에 붙으면 마지막 습관 FSM 그림 자료를 {type:\"habit\"}로 보낸다(없으면 보내지 않는다)", async () => {
     const home = makeHome();
     const habit = { version: 1, initial: "drinking", states: [{ id: "drinking", name: "먹거나 마시는 중", learned: false }], transitions: [] };

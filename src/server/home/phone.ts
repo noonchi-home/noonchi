@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ClaimKind } from "../../phone/index.js";
-import type { PlannedCommandMessage } from "../../contract/phone.js";
+import type { RobotDestinationView } from "../../contract/events.js";
+import type { PlannedCommand, PlannedCommandMessage } from "../../contract/phone.js";
 import { captionOf } from "../../act/index.js";
 // 집 실행 묶음의 실제 폰 잇기(src/phone): 눈 화면(사진)·폰 위치 맞추기 준비(시작 위치·물건 기준점·벽 모양), 실제 폰 서버와 그 답(말·단추), 들은 말.
 // 실제 폰은 늘 듣는다: 지금 명령의 답이 아닌 말은 관찰 텍스트 한 줄로 판단 호출에 넘기고, 영상 모드 영상 폴더(phoneVideoDir)는 저장소 뿌리 기준이다.
@@ -247,15 +248,27 @@ export async function startPhone(core: HomeCore): Promise<void> {
 }
 
 /** 로봇이 보낸 명령을 이 집의 실제 폰과 대시보드 자막에 반영한다. */
+export function robotDestinationOf(command: PlannedCommand | null): RobotDestinationView | null {
+  if (command?.kind !== "go" || !command.target) return null;
+  const stop = command.guide?.remaining.at(-1);
+  return { id:command.target.id, label:command.target.label, position:stop?.kind === "stand" ? stop.position : command.target.position };
+}
+
 export function showPhoneCommand(core: HomeCore, m: PlannedCommandMessage): void {
   if (m.type === "command" && m.id.startsWith("plan:manual-") && !core.phone?.acceptsManualActions())
     m = {type:"command_clear",id:m.id};
   const shown = captionOf(core.command);
+  const previousDestination = robotDestinationOf(core.command);
   if (m.type === "command") core.command = m;
   else if (!m.id || core.command?.id === m.id) core.command = null;
   // 대시보드 비전 미니맵 자막: 명령 글이 바뀔 때만(지우면 null). 시간 초과 다시 묻기(계속·그만)는 싣지 않는다
   const text = captionOf(core.command);
   if (text !== shown) core.app?.broadcast({ type: "phone_command", text });
+  const destination = robotDestinationOf(core.command);
+  if (destination?.id !== previousDestination?.id || destination?.label !== previousDestination?.label ||
+      destination?.position.some((value, i) => value !== previousDestination?.position[i])) {
+    core.app?.broadcast({ type:"robot_destination", destination });
+  }
   syncPhoneClaims(core);
   core.phone?.command(m);
   if (m.type === "command" && core.phone?.ready()) core.manual?.receipt({kind:"phone_command",planId:m.id,step:m.step,text:m.text}, core.nowMs(), JSON.stringify([m.step,m.text]));

@@ -83,7 +83,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
 
   const lastEye = () => engine.setEye.mock.calls.at(-1)?.[0] ?? null;
 
-  it.each(["09-7", "09-7-learned"])("%s는 3인칭으로 열리고 등록 위치의 1인칭으로 왕복한다", async take => {
+  it.each(["09-7", "09-7-learned"])("%s는 3인칭을 유지하고 재생 제어와 기록을 표시한다", async take => {
     const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
     history.replaceState(null, "", `/?replay=${take}&film=${film}`);
     vi.stubGlobal("fetch", vi.fn(async (path: string) => path === `/api/replays/${take}/api/phone/camera-track/${film}`
@@ -103,25 +103,18 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(screen.queryByRole("group", {name:"영상 재생 제어"})).toBeNull();
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
     expect(screen.getByRole("group", {name:"영상 재생 제어"})).toBeVisible();
-    const toggle = await screen.findByRole("button", {name:"로봇 1인칭"});
-    await waitFor(() => expect(toggle).toBeEnabled());
-    expect(toggle).toHaveAttribute("aria-pressed","false");
-    fireEvent.click(toggle);
-    await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed","true"));
-    await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalledWith(expect.objectContaining({yaw_deg:expect.any(Number)})));
-    expect(floor).toHaveAttribute("aria-label", "로봇 1인칭");
-    expect(screen.getByRole("img", {name:/도면 위 로봇 위치와 방향/})).toBeVisible();
+    await waitFor(() => expect(lastEye()).not.toBeNull());
+    expect(floor).toHaveAttribute("aria-label", "집 평면도");
+    expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", {name:"로봇 1인칭"})).toBeNull();
     const facts = screen.getByRole("group", {name:"기록된 상황"});
     for (const text of ["식탁 앞으로 이동해 주세요", "식탁 · 빈 컵", "TV 켜짐", "TV 시청 중"]) expect(facts).toHaveTextContent(text);
-    fireEvent.click(toggle);
-    expect(floor).toHaveAttribute("aria-label", "집 평면도");
-    expect(facts).toHaveTextContent("식탁 앞으로 이동해 주세요");
-    fireEvent.keyDown(toggle, {key:"Escape"});
+    fireEvent.keyDown(screen.getByRole("dialog"), {key:"Escape"});
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", {name:"로봇 1인칭"})).toBeNull();
   });
 
-  it("09-7 POV and its locator follow source-film heading when seeking and rewinding", async () => {
+  it("09-7 robot gaze follows source-film heading when seeking and rewinding", async () => {
     const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
     history.replaceState(null, "", "/?replay=09-7&film=" + film);
     const points = [0, 250, 500].map((ms, i) => ({
@@ -136,25 +129,12 @@ describe("녹화 재생 트윈의 카메라 길", () => {
       return dashboardWithRecording(manual);
     };
     const view = render(at(101000));
-    fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
-    const toggle = await screen.findByRole("button", {name:"로봇 1인칭"});
-    await waitFor(() => expect(toggle).toBeEnabled());
-    fireEvent.click(toggle);
-    const angle = await screen.findByRole("group", {name:"로봇 좌표와 각도"});
-    await waitFor(() => expect(angle).toHaveTextContent("방향 51°"));
-    const expected = expect.objectContaining({yaw_deg:expect.closeTo(50.79, 2)});
-    expect(engine.setFirstPersonPose).toHaveBeenLastCalledWith(expected);
-    const map = screen.getByRole("img", {name:/도면 위 로봇 위치와 방향/});
-    const arrow = () => map.querySelector("svg:last-child path")?.getAttribute("d");
-    const firstArrow = arrow();
-    expect(firstArrow).toBeTruthy();
+    await waitFor(() => expect(lastEye()?.yaw_deg).toBeCloseTo(50.79));
     view.rerender(at(103000));
-    await waitFor(() => expect(angle).toHaveTextContent("방향 29°"));
-    expect(arrow()).not.toBe(firstArrow);
+    await waitFor(() => expect(lastEye()?.yaw_deg).toBeCloseTo(29, 0));
     view.rerender(at(101000));
-    await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenLastCalledWith(expected));
-    expect(arrow()).toBe(firstArrow);
-    expect(angle).toHaveTextContent("방향 51°");
+    await waitFor(() => expect(lastEye()?.yaw_deg).toBeCloseTo(50.79));
+    expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
   });
 
   it("09-7은 원본 보정이 없으면 시작 자리나 격자로 로봇 위치를 만들지 않는다", async () => {
@@ -166,13 +146,12 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     manual.point.playback!.url = "/api/manual-learning/video/" + film + ".mp4";
     render(dashboardWithRecording(manual));
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
-    expect(await screen.findByText("로봇 위치 미확인")).toBeVisible();
     await waitFor(() => expect(load).toHaveBeenCalled());
     expect(lastEye()).toBeNull();
     expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
   });
 
-  it("automatically follows the active robot and returns to the map after the action", async () => {
+  it("marks the registered destination only during movement and preserves the third-person frame", async () => {
     const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
     history.replaceState(null, "", "/?replay=09-7-learned&film=" + film);
     const url = "/api/manual-learning/video/" + film + ".mp4";
@@ -195,13 +174,18 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     const view = render(at(2.5));
     const map = await screen.findByRole("region", {name:"집 평면도"});
     await waitFor(() => expect(lastEye()).not.toBeNull());
+    const initial = engine.current();
+    expect(screen.queryByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeNull();
     view.rerender(at(3.5));
-    expect(map).toHaveAttribute("aria-label", "로봇 1인칭");
-    view.rerender(at(4.5));
-    expect(map).toHaveAttribute("aria-label", "로봇 1인칭");
-    view.rerender(at(5));
+    expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeVisible();
+    expect(engine.current()).toEqual(initial);
+    view.rerender(at(4));
+    expect(screen.queryByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeNull();
     expect(map).toHaveAttribute("aria-label", "집 평면도");
-    expect(engine.setFirstPersonPose).toHaveBeenLastCalledWith(null);
+    expect(engine.current()).toEqual(initial);
+    view.rerender(at(3.5));
+    expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeVisible();
+    expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
     expect(load).toHaveBeenCalledTimes(1);
   });
 

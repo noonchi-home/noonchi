@@ -35,7 +35,7 @@
   position: absolute;
   z-index: 10;
   top: 12px;
-  right: 12px;
+  left: 12px;
   width: clamp(110px, 24%, 212px);
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -78,7 +78,7 @@
   }
   .monitor-evidence { min-height: 400px; }
   .monitor-evidence .monitor-agent-trace { flex: 1 0 auto; }
-  .monitor-vision { right: 8px; top: 8px; }
+  .monitor-vision { left: 8px; top: 8px; }
 }
 
 /* 오른쪽 열: 글 크기·색·선은 토큰 변수만 쓴다(src/design/tokens.json → tokens.css).

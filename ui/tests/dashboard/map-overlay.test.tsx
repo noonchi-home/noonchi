@@ -427,6 +427,7 @@ function dashEngine() {
     layout: { move: vi.fn(() => true), add: vi.fn(async () => true), remove: vi.fn(() => true), restore: vi.fn(() => false), isRemoved: () => false, dispose: vi.fn() },
     requestRender: vi.fn(), layoutChanged: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
     setEye: vi.fn((_eye: EyeEvent | null) => {}),
+    setActivitySeat: vi.fn(),
     setResident: vi.fn<(placement: ResidentPlacement | null, animate: boolean) => void>(),
     stand: vi.fn((p: [number, number]): [number, number] => [p[0], p[1]]),
     setView: vi.fn((c: MapCamera) => { cur = { ...c }; }),
@@ -465,8 +466,8 @@ describe("대시보드 구운 트윈 위 표시", () => {
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
   });
 
-  it("anchors a live sitter on the sofa in the map and POV and removes it on loss", async () => {
-    const {container,getByRole} = render(<Dashboard/>);
+  it("anchors a live sitter on the sofa in third person and removes it on loss", async () => {
+    const {container} = render(<Dashboard/>);
     await waitFor(() => expect(load).toHaveBeenCalled());
     const socket = FakeSocket.last!;
     expect(socket.url).toMatch(/\/events$/);
@@ -476,7 +477,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
       scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}}));
     const seated = {kind:"seated",at:[7.5,.539,9.81],heading:0};
     await waitFor(() => expect(engine.setResident).toHaveBeenLastCalledWith(seated, expect.any(Boolean)));
-    expect(container).toHaveTextContent("소파 · 앉음 · 위치 추정");
+    expect(container).not.toHaveTextContent("소파 · 앉음 · 위치 추정");
     const world = worldWithCup();
     const at = Date.now();
     act(() => socket.push({type:"world",world:{...world,at_ms:at,frame_ms:at,
@@ -484,11 +485,30 @@ describe("대시보드 구운 트윈 위 표시", () => {
     expect(engine.setResident).toHaveBeenLastCalledWith(seated, expect.any(Boolean));
     act(() => socket.push({type:"eye",eye:{position:[8,7],height_m:1.3,yaw_deg:20,pitch_deg:0,at:new Date().toISOString(),tracking:"ok"}}));
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
-    fireEvent.click(getByRole("button",{name:"로봇 1인칭"}));
-    await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalled());
+    expect(container.querySelector('button[title="로봇 1인칭 보기"]')).toBeNull();
+    expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
     expect(engine.setResident).toHaveBeenLastCalledWith(seated, expect.any(Boolean));
     act(() => socket.push({type:"world",world:{...world,frame_ms:Date.now(),person:{...world.person,visible:false,count:0}}}));
     await waitFor(() => expect(engine.setResident).toHaveBeenLastCalledWith(null, false));
+  });
+
+  it("shows the actual live destination and clears it when the command ends", async () => {
+    const {findByRole, queryByRole} = render(<Dashboard/>);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    const socket = FakeSocket.last!;
+    act(() => {
+      socket.onopen?.();
+      socket.push({type:"robot_destination", destination:{position:[8,0,7], label:"충전 자리"}});
+    });
+    const marker = await findByRole("img", {name:"로봇 이동 목적지 · 충전 자리"});
+    expect(marker).toBeVisible();
+    act(() => engine.draw());
+    const destination = toScreen(engine.current(), SIZE, planToPixel(CAM,[8,7]));
+    if (!(marker instanceof SVGElement)) throw new Error("The arrow must be an SVG element");
+    expect(parseFloat(marker.style.left)).toBeCloseTo(destination.x);
+    expect(parseFloat(marker.style.top)).toBeCloseTo(destination.y);
+    act(() => socket.push({type:"robot_destination", destination:null}));
+    expect(queryByRole("img", {name:"로봇 이동 목적지 · 충전 자리"})).toBeNull();
   });
 
   it("exposes the joinery inspection renderer while still accepting live plan and eye events", async () => {
@@ -513,7 +533,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
     }
   });
 
-  it("단계가 바뀌면 엔진은 카메라만 옮기고(setView) 캔버스 크기(resize)는 다시 정하지 않는다", async () => {
+  it("계획 단계가 바뀌어도 3D 캔버스를 다시 만들거나 카메라 방향을 바꾸지 않는다", async () => {
     const { container } = render(<Dashboard />);
     await waitFor(() => expect(load).toHaveBeenCalled());
     await waitFor(() => expect(FakeSocket.last).not.toBeNull());
@@ -521,19 +541,19 @@ describe("대시보드 구운 트윈 위 표시", () => {
     act(() => FakeSocket.last!.push({ type: "hello", devices: 0, provider: null, hub: "memory", home: "mokryeon_180b" }));
     const resized = engine.resize.mock.calls.length;
     for (const n of [1, 2, 3, 4]) {
-      const moved = engine.setView.mock.calls.length;
       const { plan, eye } = moment(n);
       act(() => {
         FakeSocket.last!.push({ type: "plan", plan });
         FakeSocket.last!.push({ type: "eye", eye });
       });
       await waitFor(() => expect(container.querySelector("main")).toHaveAttribute("data-step", String(n)));
-      await waitFor(() => expect(engine.setView.mock.calls.length, `단계 ${n}`).toBeGreaterThan(moved));
+      expect(engine.current().azimuth).toBeUndefined();
     }
     expect(engine.resize.mock.calls.length).toBe(resized);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it("계획·맞춘 눈이 오면 밝힌 방을 바꾸고 3D 원뿔이 맞춘 눈을 따르며 카메라가 그 단계로 옮긴다. 길은 이동 안내 트레이스 줄이 와야 그린다", async () => {
+  it("계획·맞춘 눈이 오면 밝힌 방을 바꾸고 3D 원뿔이 맞춘 눈을 따르며 카메라가 3인칭을 유지한다. 길은 이동 안내 트레이스 줄이 와야 그린다", async () => {
     const { container } = render(<Dashboard />);
     await waitFor(() => expect(load).toHaveBeenCalled());
     await waitFor(() => expect(FakeSocket.last).not.toBeNull());
@@ -558,7 +578,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const dims = [...container.querySelectorAll<HTMLElement>("[data-map-dim]")];
     expect(dims.filter((d) => d.style.opacity === "1").map((d) => d.dataset.mapDim)).toEqual(["kitchen+living"]);
     const moved = engine.setView.mock.calls.at(-1)!;
-    expect(moved[0].scale).toBeGreaterThan(whole.scale);
+    expect(moved[0].azimuth).toBeUndefined();
     // 맞춤이 풀리면(추정 눈) 시선 원뿔을 숨긴다: 엔진에 추정 눈을 넣지 않고 눈을 지운다
     act(() => FakeSocket.last!.push({ type: "eye", eye: { ...eye, position: [1, 1], estimated: true } }));
     await waitFor(() => expect(engine.setEye.mock.calls.at(-1)?.[0]).toBeNull());

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Status, StatusLabel } from "../../components/ui/status";
 import type { TwinEngine } from "./engine";
 import { CupModel, type TwinCup } from "./ObservedCup";
 import { residentPlacement, type ResidentLandmark, type ResidentPlacement } from "./resident";
@@ -57,16 +56,8 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
     engine.setActivitySeat(seatId);
     return () => engine.setActivitySeat(null);
   },[engine,seatId]);
-  const posture = landmark?.posture === "seated" ? "앉음" : "서 있음";
-  const detail = landmark && placement?.kind !== "located" ? `${landmark.label} · ${posture}` : null;
-  const status = frame ? frame.label && `사람 · ${frame.label} · 위치 추정`
-    : evidence.residentLastSeen && placement && detail ? `사람 · ${detail} · 마지막 관찰 자세 · 위치 추정`
-    : person && placement?.kind !== "seated" ? `사람 · ${detail ?? "자세 미확인"} · 측정 위치`
-    : placement && detail ? `사람 · ${detail} · 위치 추정`
-    : evidence?.residentRoomLabel ? `사람 · ${evidence.residentRoomLabel} 관찰 · 세부 위치 미확인` : null;
   return <>
     {cups.map(({cup,at}) => <CupModel key={cup.subject} engine={engine} subject={cup.subject} at={at}/>)}
     {placement && <Resident engine={engine} placement={placement} animate={!frame && animateResident} continuity={residentContinuity}/>}
-    {status && <Status className="pointer-events-none absolute right-2 bottom-2 z-10"><StatusLabel>{status}</StatusLabel></Status>}
   </>;
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { DeviceView, EyeEvent, ServerMessage } from "../../../src/contract/events.ts";
-import type { PlanView } from "../../../src/contract/plan.ts";
+import type { DeviceView, EyeEvent, RobotDestinationView, ServerMessage } from "../../../src/contract/events.ts";
+import type { PlanView, XZ } from "../../../src/contract/plan.ts";
+import { STEP_LABEL } from "../../../src/act/labels";
 import type { DayView } from "../../../src/contract/reflection.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { BubbleLayer } from "./bubbles/BubbleLayer";
@@ -11,11 +12,11 @@ import { useEvents } from "../lib/use-events";
 import { useHealth } from "../lib/use-health";
 import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, scaleMapCamera, Twin3D, useLayoutBox, planToPixel } from "../twin";
 import { useViewer } from "../lib/twin-viewer";
-import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
+import { REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
-import { isCupLocation, useEvidencePins, observedFocus, type RecordedLayout } from "./RecordedHome";
-import { ACTIVITY_CAMERA_MS, cameraForActivity, useRotatedActivity } from "./activity-camera";
+import { useEvidencePins, type RecordedLayout } from "./RecordedHome";
+import { ACTIVITY_CAMERA_MS, activityFurniture, cameraForActivity } from "./activity-camera";
 import { cloidWay, type CloidWay } from "./cloid-walk";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
@@ -30,18 +31,16 @@ import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
 import { markTone, type MarkTone } from "./trace-marks";
 import { rowsFromRelations } from "./scene-graph";
-import { CAMERA_MS, REFLECT_CAMERA_MS, useReducedMotionNow } from "./motion";
+import { REFLECT_CAMERA_MS, useReducedMotionNow } from "./motion";
 import type { PhoneSlot } from "./PhonePane";
 import { useDash } from "./use-dash";
 import { usePhoneCommand } from "./use-phone-command";
 import { api } from "../lib/api";
 import { selectedReplay } from "../lib/replay-source";
-import { RobotViewControls, TwinControls } from "./ReplayControls";
+import { TwinControls } from "./ReplayControls";
 import { Button } from "../components/ui/button";
 import { useLivePovGaze } from "./use-live-pov-gaze";
-import type { RobotState } from "../../../src/contract/machines";
-import { liveRobotActs, useRobotView } from "./robot-view";
-import { RobotLocator } from "./RobotLocator";
+import { RobotDestination } from "./RobotDestination";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
 import type { LeaveCompare } from "../../../src/contract/leave.ts";
@@ -108,9 +107,9 @@ function useTwinKind(homeId: string | null, known: boolean): "three" | "iframe" 
   return kind;
 }
 
-interface HomeData { index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; names: Map<string, string>; way: CloidWay | null }
+interface HomeData { index: HomeIndex; zones: Zone[]; projection: OrthoCamera; tableId: string | null; sinkId: string | null; names: Map<string, string>; way: CloidWay | null; dock: XZ | null }
 const planView: OrthoCamera = {target:[0,0,0],azimuth:90,elevation:90,orthoScale:20,shiftX:0,shiftY:0,width:1200,height:960};
-type SceneJson = Parameters<typeof homeIndexOf>[0] & {stations?: {zones?:Zone[]}};
+type SceneJson = Parameters<typeof homeIndexOf>[0] & {stations?: {zones?:Zone[]}; dock?: [number, number, number]};
 
 /** 구운 트윈 집의 평면 색인(/api/scene), 식탁·싱크대 id, 물건 이름. 집을 모르거나 장면을 받지 못하면 null. */
 function useHomeData(home: string | null): HomeData | null {
@@ -132,7 +131,7 @@ function useHomeData(home: string | null): HomeData | null {
         try {
           way = cloidWay(scene as unknown as Parameters<typeof cloidWay>[0], { table: tableId, sink: sinkId }, (id) => index.roomOf(id), (id) => index.objects.get(id)?.position ?? null);
         } catch (e) { console.warn("[dashboard] 클로이드 걷기 길을 만들지 못했어요", e); }
-        setData({ index, zones:scene.stations?.zones ?? [], projection:cam, tableId, sinkId, names: new Map([...index.objects].map(([id, o]) => [id, o.name])), way });
+        setData({ index, dock:scene.dock ? [scene.dock[0],scene.dock[2]] : null, zones:scene.stations?.zones ?? [], projection:cam, tableId, sinkId, names: new Map([...index.objects].map(([id, o]) => [id, o.name])), way });
       }, () => {});
     return () => { live = false; };
   }, [home]);
@@ -144,10 +143,10 @@ function useHomeData(home: string | null): HomeData | null {
  * 계획·맞춘 눈은 대시보드 자료(data.ts)의 것이다. 클로이드(맞춘 눈)는 엔진 장면의 보는 방향 시야각 부채꼴이다(engine.setEye).
  * 작은 지도는 지금 단계·사람·맞춘 폰 주변을 확대한다.
  * 지금 그린 트레이스 표시(줄 id와 색)는 onTwin으로 알린다(트레이스 칸이 같은 색 점을 붙인다).
- * 바뀌면 CAMERA_MS 동안 옮긴다(움직임 줄이기면 바로). 종류를 정하기 전(home null)에는 캔버스 없이 틀만.
+ * 바뀌면 ACTIVITY_CAMERA_MS 동안 옮긴다(움직임 줄이기면 바로). 종류를 정하기 전(home null)에는 캔버스 없이 틀만.
  * 엔진이 뜨고 버려질 때 onEngine, 첫 그림을 그리면 onReady.
  */
-function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, livePov, residentFrame, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout, navigation }: {
+function BakedStage({ home, homeData, layout, trace, plans, plan, destination, eye, connected, residentFrame, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout, navigation }: {
   navigation?: ReactNode;
   residentFrame: ResidentFrame | null;
   manual?: SessionController; recordedLayout?: RecordedLayout;
@@ -159,9 +158,9 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, li
   plans: readonly (PlanView | null | undefined)[];
   layout: PageLayout;
   plan: PlanView | null;
-  robot: RobotState | null;
+  destination: RobotDestinationView | null;
   eye: EyeEvent | null;
-  livePov: boolean;
+  connected: boolean;
   /** 미리 세운 목표(goal.ts): 선 동안 치울 물건 위 빨간 고리. */
   goal: GoalNow | null;
   checks: ChecksState;
@@ -178,11 +177,9 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, li
   const size = useLayoutBox(box);
   const v = home ? BAKE_VIEWS[home] : undefined;
   const [engine, setEngine] = useState<TwinEngine | null>(null);
-  const { firstPerson, toggle } = useRobotView(liveRobotActs(robot, plan));
-  const measured = livePov && eye?.tracking === "ok" && !eye.estimated && Array.isArray(eye.position) &&
+  const measured = connected && eye?.tracking === "ok" && !eye.estimated && Array.isArray(eye.position) &&
     [eye.position[0],eye.position[1],eye.height_m,eye.yaw_deg,eye.pitch_deg].every(Number.isFinite) ? eye : null;
   const displayEye = useLivePovGaze(home, measured, !moment);
-  const pov = !moment && firstPerson ? displayEye : null;
   // 트윈 말풍선은 에이전트가 다룬 가전만(두뇌 「지켜봄」·「확인」 말풍선은 그리지 않는다)
   const list = checks.turn;
   // 말풍선·이름표가 비킬 클로이드 자리는 부채꼴을 그리는 자리(방 안·벽에서 떨어진 자리)다. 엔진에는 받은 눈을 그대로 넣는다
@@ -196,7 +193,8 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, li
   }, [v, homeData, plan, drawn, list, engine, checks.world, goal, trace, plans, moment]);
   const roomSets = useMemo(() => (moment ? momentRooms : frame?.plan && homeData ? roomSetsOf(frame.plan, homeData.index) : []), [moment, momentRooms, frame?.plan, homeData]);
   // 집 전체(모든 방)는 가장 먼 보기다
-  const whole = useMemo(() => (homeData ? wholeOf(homeData.index.shapes) : null), [homeData]);
+  const whole = useMemo(() => homeData ? wholeOf(homeData.index.shapes) : null, [homeData]);
+  const furniture = useMemo(() => v && homeData ? activityFurniture(v, homeData.index, engine) : null, [v, homeData, engine]);
   const [expiryTick, setExpiryTick] = useState(0);
   const evidence = useMemo(() => residentFrame && homeData && !moment
     ? liveResidentEvidence(residentFrame,homeData.index,homeData.zones,Date.now()) : null,
@@ -207,24 +205,28 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, li
     const timer = setTimeout(() => setExpiryTick(n => n + 1),Math.max(0,expires-Date.now()));
     return () => clearTimeout(timer);
   },[expires]);
-  const observation = manual?.live && manual.space && recordedLayout && !frame?.plan && !frame?.planned.goal
-    ? observedFocus(manual.space.focus.filter(location => !isCupLocation(location)), recordedLayout, engine) : null;
-  const focus = moment ? moment.focus : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
-  const sink = homeData?.sinkId;
-  const goingToSink = sink && frame?.step?.target?.objectId === sink;
-  const activity = v && evidence && size.width && size.height
-    ? cameraForActivity({engine,view:v,box:size,whole,
-      evidence:goingToSink ? {...evidence,activity:{id:sink,withResident:false}} : evidence}) : null;
-  // 맞출 곳(계획 단계는 그 단계에 중요한 것, 지켜보기는 클로이드가 있는 방)을 빈 곳 가운데에 두고 빈 곳을 채우게 당긴다
-  const framing = !v || size.width <= 0 || size.height <= 0 ? null
-    : activity ?? (moment ? wideCamera(v, size, focus, layout.camPad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale) : wideCamera(v, size, focus, layout.camPad, whole));
-  const want = v && framing ? scaleMapCamera(v, framing) : null;
+  const activePlan = plan?.status === "running" && !plan.dryRun && plan.origin !== "mock" ? plan : null;
+  const step = activePlan?.steps.find(step => step.status === "active");
+  const actionFocus = step?.label === STEP_LABEL.pickCup ? homeData?.tableId
+    : step?.label === STEP_LABEL.placeCup ? homeData?.sinkId : null;
+  const focus = destination ? destination.id ?? null : actionFocus ?? evidence?.activity?.id ?? null;
+  const route: XZ[] = destination ? [...activePlan?.path ?? [], [destination.position[0], destination.position[2]]] : [];
+  if (!focus && homeData?.dock) route.push(homeData.dock);
+  const actor = evidence?.person ?? evidence?.resident?.floor ??
+    (evidence?.resident && homeData?.index.objects.get(evidence.resident.id)?.position);
+  const resident = !focus || evidence?.activity?.id === focus ? actor : null;
+  const position = frame?.robot?.position;
+  const anchor = focus ? homeData?.index.objects.get(focus)?.position : null;
+  const robot = !focus || destination || actionFocus || (anchor && position && Math.hypot(position[0] - anchor[0], position[1] - anchor[1]) <= 2)
+    ? position : null;
+  const want = !v || size.width <= 0 || size.height <= 0 ? null
+    : moment ? scaleMapCamera(v, wideCamera(v, size, moment.focus, layout.camPad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale))
+      : cameraForActivity({view:v, box:size, furniture, focus, route, resident, robot});
   const last = useRef<Camera | null>(null);
   const cam = want && last.current && still(last.current, want) ? last.current : want;
   useLayoutEffect(() => { last.current = cam; });
-  const rotated = useRotatedActivity(engine,cam);
-  const moveMs = useReducedMotionNow() ? 0 : moment ? REFLECT_CAMERA_MS : activity || rotated ? ACTIVITY_CAMERA_MS : CAMERA_MS;
-  const drawnRows = useMemo(() => new Map((rotated ? [] : frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace,rotated]);
+  const moveMs = useReducedMotionNow() ? 0 : moment ? REFLECT_CAMERA_MS : ACTIVITY_CAMERA_MS;
+  const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
   useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
   // 얹은 것(말풍선 카드·마스코트·미니맵·생각 말풍선) 자리(트윈 칸 px)
   const blocked = useMemo(() => layout.blocked.map((r) => ({
@@ -247,23 +249,19 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, li
     if (diagnostics && window.__twin3d) window.__twin3d.ready = true;
     toReady();
   }, [diagnostics, toReady]);
-  const pins = useEvidencePins(manual?.live && !rotated ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
+  const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
-      {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence}
-        showActivitySeat={!pov && !!activity} animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
-      {!pov && !rotated && v && cam && frame && homeData && (
+      {home && cam && <Twin3D key={home} home={home} box={size} view={cam} evidence={evidence}
+        showActivitySeat={!!evidence?.activity?.withResident} animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
+      {v && cam && frame && homeData && (
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
           devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}
         />
       )}
-      <TwinControls>{!diagnostics && !moment && (home || navigation) && <>
-        {home && <RobotViewControls eye={displayEye} active={!!pov} toggle={toggle}
-          status={displayEye ? "측정된 위치" : "로봇 위치 측정 전"} />}
-        {pov && homeData && <div className="[&>*]:static"><RobotLocator home={homeData.index} eye={pov} residentRoom={evidence?.residentRoom}/></div>}
-        {navigation}
-      </>}</TwinControls>
+      {!moment && destination && v && cam && <RobotDestination destination={destination} projection={v} cam={cam} box={size} engine={engine}/>}
+      <TwinControls>{!diagnostics && !moment && navigation}</TwinControls>
     </section>
   );
 }
@@ -282,6 +280,7 @@ export function Dashboard() {
   // 서버에 다시 붙을 때(hello)마다 health를 다시 받는다: 서버를 다른 설정(기록 시간대 등)으로 다시 띄웠을 수 있다
   const [hellos, setHellos] = useState(0);
   const [residentFrame, setResidentFrame] = useState<ResidentFrame>({});
+  const [destination, setDestination] = useState<RobotDestinationView | null>(null);
   const sceneRows = useMemo(() => rowsFromRelations(residentFrame.scene?.relations, residentFrame.previousScene?.relations), [residentFrame.scene, residentFrame.previousScene?.relations]);
   const film = useMemo(() => new URLSearchParams(location.search).get("film"), []);
   const televisions = [...devices.values()].filter(device => device.kind === HOUSEHOLD_TV);
@@ -317,7 +316,9 @@ export function Dashboard() {
       location.reload(); // 설정에서 집을 바꿨다
       return;
     }
+    if (m.type === "robot_destination") setDestination(m.destination);
     if (m.type === "hello") {
+      setDestination(null);
       setHellos((n) => n + 1);
       setAwaitingHello(false);
     }
@@ -335,6 +336,7 @@ export function Dashboard() {
   const onConnection = useCallback((open: boolean) => {
     setConnected(open);
     if (!open) {
+      setDestination(null);
       setResidentFrame({});
       setAwaitingHello(true);
       clearPhone();
@@ -430,7 +432,7 @@ export function Dashboard() {
       </TwinStage>
     )
     : (layout: PageLayout) => (
-      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} robot={dash.robots.at(-1) ?? null} eye={dash.eye} livePov={connected === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
+      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} destination={destination} eye={dash.eye} connected={connected === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
         navigation={replayNavigation} residentFrame={connected === true && !selectedReplay() ? residentFrame : null}
         moment={reflection.active ? reflection.moment : null} momentRooms={momentRooms} />
     );

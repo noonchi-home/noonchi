@@ -321,7 +321,14 @@ export type ServerMessage =
    *  대시보드 비전 미니맵만 보기(?view=minimap)가 아래쪽 자막으로 보인다. */
   /** 시스템 날짜 상태(src/server/finish-day.ts): 접속 때 한 번, 하루 마치기 시작·끝마다. */
   | { type: "day"; day: import("./reflection.js").DayView }
-  | { type: "phone_command"; text: string | null };
+  | { type: "phone_command"; text: string | null }
+  | { type: "robot_destination"; destination: RobotDestinationView | null };
+
+export interface RobotDestinationView {
+  id?: string;
+  position: [number, number, number];
+  label: string;
+}
 
 export interface DecisionRecord {
   /** Manually reflected resident rule, bound to the original cup and evidence before the planner runs. */

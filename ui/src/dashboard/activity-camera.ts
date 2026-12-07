@@ -1,73 +1,79 @@
-import { useLayoutEffect, useState } from "react";
-import { Box3, Vector3 } from "three";
-import { planToPixel, residentPlacement, type MapCamera, type OrthoCamera, type TwinEngine, type TwinEvidence } from "../twin";
-import { boundsOf, wideCamera, type Bounds, type Px } from "./camera";
-import type { ActivityTarget } from "./recorded-twin-evidence";
-import type { ResidentPlacement } from "../twin/3d/resident";
+import { Box3 } from "three";
+import type { XZ } from "../../../src/contract/plan";
+import { planToPixel, type OrthoCamera, type TwinEngine } from "../twin";
+import { atLeast, boundsOf, livedOf, MIN_FOCUS, type Bounds, type Camera, type Px } from "./camera";
+import type { BoxSize } from "./fit";
+import type { HomeIndex } from "./home";
 
 export const ACTIVITY_CAMERA_MS = 640;
 
-export function cameraForActivity({engine, view, box, whole, evidence, occupant}: {
-  engine: Pick<TwinEngine,"find"|"anchor"> | null;
-  view: OrthoCamera;
-  box: {width: number; height: number};
-  whole: Bounds | null;
-  evidence: TwinEvidence & {activity: ActivityTarget | null};
-  occupant?: { placement: ResidentPlacement; seat: string };
-}): MapCamera | null {
-  const target = evidence.activity;
-  const object = engine && target && engine.find(target.id);
-  if (!engine || !target || !object) return null;
-  const bounds = new Box3().setFromObject(object);
-  if (bounds.isEmpty()) return null;
-  const subjects = [bounds];
-  let framedResident = false;
-  if (target.withResident) {
-    const resident = occupant?.placement ?? residentPlacement(engine,evidence.resident,evidence.person ?? null);
-    if (resident) {
-      const [x,,z] = resident.at;
-      const dx = Math.max(bounds.min.x-x,0,x-bounds.max.x);
-      const dz = Math.max(bounds.min.z-z,0,z-bounds.max.z);
-      if (Math.hypot(dx,dz) <= 1.3) {
-        framedResident = true;
-        if (resident.kind === "seated") {
-          const footX = x + Math.sin(resident.heading)*.52, footZ = z + Math.cos(resident.heading)*.52;
-          subjects.push(
-            new Box3(new Vector3(x-.30,.40,z-.30),new Vector3(x+.30,1.42,z+.30)),
-            new Box3(new Vector3(Math.min(x,footX)-.18,0,Math.min(z,footZ)-.18),
-              new Vector3(Math.max(x,footX)+.18,.53,Math.max(z,footZ)+.18)),
-          );
-          const seat = occupant?.seat ?? evidence.resident?.id;
-          const chair = seat && seat !== target.id && engine.find(seat);
-          if (chair) {
-            const chairBounds = new Box3().setFromObject(chair);
-            if (!chairBounds.isEmpty()) subjects.push(chairBounds);
-          }
-        } else {
-          subjects.push(new Box3(new Vector3(x-.27,0,z-.27),new Vector3(x+.27,resident.kind === "located" ? .05 : 1.82,z+.27)));
-        }
-      }
-    }
-  }
-  const points: Px[] = [];
-  for (const subject of subjects) {
-    const {min,max} = subject.expandByScalar(framedResident ? .11 : .16);
-    for (const x of [min.x,max.x]) for (const y of [min.y,max.y]) for (const z of [min.z,max.z]) {
-      points.push(planToPixel(view,[x,z],y));
-    }
-  }
-  const visionWidth = Math.min(212,Math.max(110,box.width*.24));
-  const visionBottom = Math.min(box.height*.3,visionWidth*9/16+16);
-  const pad = framedResident && box.width >= 520 ? {top:18,right:visionWidth+24,bottom:20,left:16}
-    : {top:visionBottom,right:16,bottom:20,left:16};
-  return wideCamera(view,box,boundsOf(points),pad,whole,9,5.5);
+const FURNITURE = new Set(["dining_table", "sofa", "sink_counter"]);
+
+interface ActivityFurniture {
+  shared: Bounds | null;
+  objects: ReadonlyMap<string, Bounds>;
 }
 
-export function useRotatedActivity(engine: TwinEngine | null, camera: MapCamera | null): boolean {
-  const [drawnRotated,setDrawnRotated] = useState(false);
-  useLayoutEffect(() => {
-    setDrawnRotated(false);
-    return engine?.onView(view => setDrawnRotated(view.azimuth !== undefined));
-  },[engine]);
-  return drawnRotated || camera?.azimuth !== undefined;
+function projectBox(view: OrthoCamera, min: readonly [number, number, number], max: readonly [number, number, number]): Px[] {
+  const points: Px[] = [];
+  for (const x of [min[0], max[0]]) for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) {
+    points.push(planToPixel(view, [x, z], y));
+  }
+  return points;
+}
+
+export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pick<TwinEngine, "find"> | null): ActivityFurniture {
+  const objects = new Map<string, Bounds>();
+  for (const [id, object] of home.objects) {
+    if (!object.type || !FURNITURE.has(object.type)) continue;
+    const mesh = engine?.find(id);
+    const bounds = mesh && new Box3().setFromObject(mesh);
+    const [x, z] = object.position;
+    const corners = bounds && !bounds.isEmpty() ? bounds.expandByScalar(.35) : null;
+    const points = corners ? projectBox(view, corners.min.toArray(), corners.max.toArray())
+      : projectBox(view, [x - 1, 0, z - 1], [x + 1, 1.2, z + 1]);
+    const projected = boundsOf(points);
+    if (projected) objects.set(id, projected);
+  }
+  const shared = boundsOf([...objects.values()].flatMap(({x0, y0, x1, y1}): Px[] => [[x0, y0], [x1, y1]]));
+  return {objects, shared: shared ?? livedOf(home.shapes)};
+}
+
+export function cameraForActivity({view, box, furniture, focus, route, resident, robot}: {
+  view: OrthoCamera;
+  box: BoxSize;
+  furniture: ActivityFurniture | null;
+  focus: string | null;
+  route: readonly XZ[];
+  resident?: readonly [number, number] | null;
+  robot?: readonly [number, number] | null;
+}): Camera {
+  const close = focus ? furniture?.objects.get(focus) : undefined;
+  const context = close ?? furniture?.shared;
+  const points: Px[] = context ? [[context.x0, context.y0], [context.x1, context.y1]] : [];
+  for (const [x, z] of route) points.push(...projectBox(view, [x - .45, 0, z - .45], [x + .45, 1.9, z + .45]));
+  if (robot) {
+    const [x, z] = robot;
+    points.push(...projectBox(view, [x - .45, 0, z - .45], [x + .45, 1.9, z + .45]));
+  }
+  if (resident) {
+    const [x, z] = resident;
+    points.push(...projectBox(view, [x - .55, 0, z - .55], [x + .55, 1.9, z + .55]));
+  }
+  const detail = close && route.length === 0;
+  const subject = atLeast(boundsOf(points), detail ? {w:280,h:210} : MIN_FOCUS);
+  if (!subject) return {cx:view.width / 2, cy:view.height / 2, scale:Math.min(box.width / view.width, box.height / view.height)};
+
+  // Keep the same clearance as the Vision overlay in monitor-mascot.css.
+  const visionWidth = Math.min(212, Math.max(110, box.width * .24));
+  const left = box.width >= 620 ? visionWidth + 28 : 16;
+  const top = box.width >= 620 ? 20 : visionWidth * 9 / 16 + 28;
+  const width = Math.max(1, box.width - left - 16);
+  const height = Math.max(1, box.height - top - 20);
+  const scale = Math.min(detail ? 2.3 : 1.5, width / (subject.x1 - subject.x0), height / (subject.y1 - subject.y0));
+  return {
+    cx: (subject.x0 + subject.x1) / 2 + (box.width / 2 - left - width / 2) / scale,
+    cy: (subject.y0 + subject.y1) / 2 + (box.height / 2 - top - height / 2) / scale,
+    scale,
+  };
 }

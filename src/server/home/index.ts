@@ -23,7 +23,7 @@ import type { HubKind, MatterTransport, StartHubOptions } from "../hubFactory.js
 import { prepareAct, startAct, startLooker, startPlans } from "./act.js";
 import { captionOf } from "../../act/index.js";
 import { startAgent, watchFocus } from "./agent.js";
-import { preparePhone, startPhone } from "./phone.js";
+import { preparePhone, robotDestinationOf, startPhone } from "./phone.js";
 import { drainNodes, startPipeline, startWorld, startNodes, stopNodes } from "./observe.js";
 import { sayTimer, startSay } from "./say.js";
 import { setLink, setRelay, startDevices } from "./devices.js";
@@ -239,6 +239,7 @@ function startApp(core: HomeCore): void {
       return state && { type: "robot", ...state };
     },
     phoneCommand: () => captionOf(core.command),
+    robotDestination: () => robotDestinationOf(core.command),
     traceLast: () => core.trace!.snapshot(),
   });
   core.speak();
