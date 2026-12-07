@@ -1,7 +1,15 @@
 import * as THREE from "three";
 
 type Point = readonly [number,number,number];
-export type CupReach = {at:Point; outside:number; height:number; weight:number; surface:"top"|"basin"};
+export type CupReach = {kind:"carry"} | {
+  kind:"surface";
+  at:Point;
+  outside:number;
+  height:number;
+  weight:number;
+  surface:"top"|"basin";
+  from:"idle"|"carry";
+};
 
 type Pad = {mesh:THREE.Mesh; at:THREE.Vector3};
 
@@ -67,31 +75,39 @@ function keepGaze(head: THREE.Object3D, before: ReturnType<typeof worldAxes>) {
   head.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,forward)).normalize();
 }
 
-/** Solve in rig coordinates, where both links keep their original lengths through the actor's footprint transform. */
 export function reachMug(actor: THREE.Object3D, grip: Grip, reach: CupReach, head: THREE.Object3D | null) {
   const {torso,shoulder,elbow,wrist} = grip;
   const restored = [torso,shoulder,elbow,wrist, ...(head ? [head] : [])].map(bone => [bone,bone.quaternion.clone()] as const);
   const headBefore = head && worldAxes(head);
-  const idle = mugBase(actor,grip);
-  const approach = actor.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(...reach.at)).setY(0).normalize();
-  const goal = new THREE.Vector3(...reach.at).addScaledVector(approach,reach.outside).setY(reach.height);
-  const base = idle.lerp(goal,reach.weight);
   const tip = midpoint(grip);
   const tipAxis = wrist.worldToLocal(tip.clone());
+  const carryBase = new THREE.Vector3(-.17,.84,.32);
+  const carryDirection = new THREE.Vector3(0,-.55,1).normalize();
+  const base = reach.kind === "surface" && reach.from === "idle"
+    ? actor.worldToLocal(mugBase(actor,grip))
+    : carryBase;
   const animatedWrist = actor.worldToLocal(wrist.getWorldPosition(new THREE.Vector3()));
-  const animatedFinger = actor.worldToLocal(tip).sub(animatedWrist).normalize();
-  const spine = new THREE.Vector3(0,1,0);
-  const toward = approach.clone().negate().applyQuaternion(actor.quaternion.clone().invert());
-  const tiltAxis = spine.clone().cross(toward).normalize();
-  const extension = THREE.MathUtils.smoothstep(.38 - reach.outside,0,.38) * reach.weight;
-  torso.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(spine,extension*1.29));
-  torso.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(tiltAxis,extension*.89)).normalize();
-
-  // The forearm stays high while the fingers angle down into the cavity.
-  const descend = reach.surface === "basin" ? 2.6 : 1.05;
-  const into = animatedFinger.lerp(toward.addScaledVector(spine,-descend).normalize(),reach.weight)
-    .normalize().multiplyScalar(tipAxis.length());
-  const contact = actor.worldToLocal(base.sub(mugOffset(actor)));
+  const handDirection = reach.kind === "surface" && reach.from === "idle"
+    ? actor.worldToLocal(tip).sub(animatedWrist).normalize()
+    : carryDirection;
+  const elbowPole = new THREE.Vector3(-.7,-1,.08);
+  if (reach.kind === "surface") {
+    const approach = new THREE.Vector3(...reach.at);
+    const toward = approach.clone().sub(actor.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
+    const goal = approach.addScaledVector(toward,-reach.outside).setY(reach.height);
+    base.lerp(actor.worldToLocal(goal),reach.weight);
+    const insertion = reach.surface === "basin"
+      ? 1 - THREE.MathUtils.smoothstep(reach.height - reach.at[1],.015,.20)
+      : 0;
+    const down = THREE.MathUtils.lerp(.55,2.6,insertion);
+    handDirection.lerp(new THREE.Vector3(0,-down,1).normalize(),reach.weight).normalize();
+    elbowPole.lerp(new THREE.Vector3(-.8,1.25,.1),insertion * reach.weight);
+    const extension = 1 - THREE.MathUtils.smoothstep(reach.outside,0,.3);
+    const tilt = extension * reach.weight * (reach.surface === "basin" ? .32 : .20);
+    torso.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),tilt)).normalize();
+  }
+  const into = handDirection.multiplyScalar(tipAxis.length());
+  const contact = actor.worldToLocal(actor.localToWorld(base).sub(mugOffset(actor)));
   const target = contact.clone().sub(into);
   const origin = actor.worldToLocal(shoulder.getWorldPosition(new THREE.Vector3()));
   const direction = target.clone().sub(origin);
@@ -99,11 +115,11 @@ export function reachMug(actor: THREE.Object3D, grip: Grip, reach: CupReach, hea
   const lower = wrist.position.length();
   const distance = THREE.MathUtils.clamp(direction.length(),Math.abs(upper-lower)+1e-4,upper+lower-1e-4);
   direction.normalize();
-  const raised = spine.clone().addScaledVector(direction,-spine.dot(direction)).normalize();
   const authored = actor.worldToLocal(elbow.getWorldPosition(new THREE.Vector3())).sub(origin);
   const bend = authored.addScaledVector(direction,-authored.dot(direction)).normalize();
-  const turn = new THREE.Quaternion().setFromUnitVectors(bend,raised);
-  bend.applyQuaternion(new THREE.Quaternion().slerp(turn,reach.weight));
+  elbowPole.addScaledVector(direction,-elbowPole.dot(direction)).normalize();
+  const elbowWeight = reach.kind === "surface" && reach.from === "idle" ? reach.weight : 1;
+  bend.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(bend,elbowPole),elbowWeight));
   const along = (upper**2 + distance**2 - lower**2)/(2*distance);
   const joint = origin.clone().addScaledVector(direction,along).addScaledVector(bend,Math.sqrt(Math.max(0,upper**2-along**2)));
   aim(shoulder,elbow.position,actor.localToWorld(joint));

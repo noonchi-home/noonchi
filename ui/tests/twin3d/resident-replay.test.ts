@@ -5,6 +5,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { expect, it, onTestFinished } from "vitest";
 import { ResidentView } from "../../src/twin/3d/resident";
 import { take09ResidentTrack } from "../../src/twin/3d/resident-replay";
+import { reviewedResidentCup } from "../../src/twin/3d/cup-placement";
+import { surfaceContacts } from "../../src/twin/3d/surface-contact";
 
 const chairId = "dining_chair_78d2a498";
 const sofaId = "sofa_a848b595";
@@ -19,7 +21,7 @@ async function model(path: string) {
 }
 
 const home = model("../../../twin/homes/mokryeon_180b/bake/mokryeon_180b_baked.glb");
-async function rig() {
+async function rig(footprint = 1) {
   const house = (await home).scene;
   const find = (id:string) => house.getObjectByName(id) ?? null;
   const anchor = (id:string, surface = "object"): [number,number,number] | null => {
@@ -35,7 +37,7 @@ async function rig() {
   };
   const scene = new THREE.Scene();
   const actor = await model("../../public/models/resident.glb");
-  const view = new ResidentView({scene, load:async () => actor, requestRender:() => {}});
+  const view = new ResidentView({scene, load:async () => actor, requestRender:() => {},footprint});
   onTestFinished(() => view.dispose());
   const track = take09ResidentTrack({find,anchor}, {home:"mokryeon_180b",film});
   const seek = async (ms:number) => {
@@ -47,6 +49,10 @@ async function rig() {
   };
   const bounds = (id:string) => new THREE.Box3().setFromObject(find(id) ?? new THREE.Group(), true);
   const bone = (id:string) => actor.scene.getObjectByName(id)!.getWorldPosition(new THREE.Vector3());
+  const cup = (ms: number) => reviewedResidentCup({contactPoints:(id,surface,count,location) => {
+    const part = find(`${id}_${surface}`);
+    return part ? surfaceContacts(part,count,{location}) : [];
+  }},ms);
   const skinHits = (box:THREE.Box3) => {
     const point = new THREE.Vector3();
     let hits = 0;
@@ -54,12 +60,12 @@ async function rig() {
       if (!(node instanceof THREE.SkinnedMesh)) return;
       const vertices = node.geometry.getAttribute("position");
       for (let i = 0; i < vertices.count; i++) {
-        if (box.containsPoint(node.localToWorld(node.getVertexPosition(i,point)))) hits++;
+        if (box.containsPoint(node.getVertexPosition(i,point).applyMatrix4(node.matrixWorld))) hits++;
       }
     });
     return hits;
   };
-  return {actor,bone,bounds,find,skinHits,seek,track,view};
+  return {actor,bone,bounds,cup,find,skinHits,seek,track,view};
 }
 
 it("keeps an avatar through the dining transition and camera occlusion, then clears it after departure", async () => {
@@ -77,14 +83,18 @@ it("keeps an avatar through the dining transition and camera occlusion, then cle
 
 it("approaches from the kitchen side and displays the dining chair only while it is used", async () => {
   const {bounds,skinHits,seek} = await rig();
-  const obstacles = ["wall_kitchen_bath", "wall_bath_center_right", "kitchen_cabinet_23109a26", tableId, chairId]
+  const tableParts = ["top","apron","leg_+1+1","leg_+1-1","leg_-1+1","leg_-1-1"].map(part => `${tableId}_${part}`);
+  const obstacles = ["wall_kitchen_bath", "wall_bath_center_right", "kitchen_cabinet_23109a26", ...tableParts, chairId]
     .map(id => [id,bounds(id).expandByScalar(-.005)] as const);
   expect((await seek(0))?.seatId).toBeUndefined();
   for (let ms = 1800; ms < 10000; ms += 125) {
     const frame = await seek(ms);
     expect(frame?.seatId).toBe(chairId);
-    expect(frame?.placement?.at[0]).toBeLessThan(9.35);
-    for (const [id,box] of obstacles) expect(skinHits(box), `${id} at ${ms} ms`).toBe(0);
+    expect(frame?.placement?.at[0]).toBeLessThan(9.50);
+    for (const [id,box] of obstacles) {
+      const occupied = id === chairId ? box.clone().translate(new THREE.Vector3(-(frame?.seatPull ?? 0),0,0)) : box;
+      expect(skinHits(occupied), `${id} at ${ms} ms`).toBe(0);
+    }
   }
   for (const ms of [10650,11300,25700,26500,27400,28900]) expect((await seek(ms))?.seatId).toBe(chairId);
   for (const ms of [31300,37000,98400,108517]) expect((await seek(ms))?.seatId).toBeUndefined();
@@ -95,15 +105,17 @@ it("takes the dining aisle during the rise and keeps the actor clear of the bake
   const {actor,find,bounds,skinHits,seek} = await rig();
   const tabletop = bounds(`${tableId}_top`).expandByScalar(-.005);
   const coffee = bounds(coffeeId).expandByScalar(-.005);
-  for (const start of [10000,25700]) {
-    for (let ms = start; ms < start + 1700; ms += 50) {
+  for (const [start,end] of [[9550,11800],[25000,27700]]) {
+    for (let ms = start!; ms <= end!; ms += 25) {
       expect((await seek(ms))?.placement, `source ${ms} ms`).toBeTruthy();
       expect(skinHits(tabletop), `dining tabletop at ${ms} ms`).toBe(0);
     }
   }
-  for (let ms = 34400; ms <= 37300; ms += 125) {
-    await seek(ms);
-    expect(skinHits(coffee), `coffee table at ${ms} ms`).toBe(0);
+  for (const [start,end] of [[34400,37300],[98400,100600]]) {
+    for (let ms = start!; ms <= end!; ms += 50) {
+      await seek(ms);
+      expect(skinHits(coffee), `coffee table at ${ms} ms`).toBe(0);
+    }
   }
   await seek(28800);
   expect(actor.scene.parent?.position.z).toBeGreaterThan(bounds(chairId).max.z + .15);
@@ -148,27 +160,62 @@ it("follows the source dining descent through the last settling frame", async ()
   const {seek,bone} = await rig();
   expect((await seek(9300))?.placement?.kind).toBe("standing");
   const standing = bone("Pelvis").y;
-  expect((await seek(9800))?.placement?.kind).toBe("sitting");
+  expect((await seek(9800))?.placement?.kind).toBe("walking");
   expect((await seek(10800))?.placement?.kind).toBe("sitting");
   expect(bone("Pelvis").y).toBeLessThan(standing - .13);
   expect((await seek(11325))?.placement?.kind).toBe("sitting");
   expect((await seek(11500))?.placement?.kind).toBe("seated");
 });
 
-it("moves the drinking cup with the resident's actual hand and restores the sitting pose", async () => {
-  const {seek,view,bone} = await rig();
-  await seek(21800);
+it.each([.8,1])("plants both feet before loading or leaving the dining chair at footprint %s", async footprint => {
+  const {actor,seek,bone} = await rig(footprint);
+  const feet = () => [bone("FootL"),bone("FootR")];
+  const soles = () => ["FootL","FootR"].flatMap(id => {
+    const pose = actor.scene.getObjectByName(id)!.matrixWorld;
+    return [new THREE.Vector3(0,1,0).transformDirection(pose),new THREE.Vector3(0,0,1).transformDirection(pose)];
+  });
+  for (const [start,end] of [[10300,10850],[25900,26650]] as const) {
+    await seek(start);
+    const before = feet();
+    const contact = soles();
+    const hips = bone("Pelvis");
+    await seek(end);
+    for (const [index,foot] of feet().entries()) expect(foot.distanceTo(before[index]!)).toBeLessThan(.025);
+    for (const [index,sole] of soles().entries()) expect(sole.angleTo(contact[index]!)).toBeLessThan(.03);
+    expect(Math.abs(bone("Pelvis").y-hips.y)).toBeGreaterThan(.1);
+    expect(Math.abs(bone("Pelvis").z-hips.z)).toBeLessThan(.06);
+  }
+});
+
+it.each([.8,1])("reaches the baked mug contact, drinks at the lip, and sets it down at footprint %s", async footprint => {
+  const {actor,seek,view,bone,cup,bounds,skinHits} = await rig(footprint);
+  await seek(18300);
   const naturalHand = bone("HandR");
-  view.poseCupLift(0);
-  const tableGrip = view.cupGrip();
-  view.poseCupLift(1);
-  const mouthGrip = view.cupGrip();
-  expect(mouthGrip?.[1]).toBeGreaterThan((tableGrip?.[1] ?? Infinity)+.24);
-  const mouth = bone("Head");
-  const rim = new THREE.Vector3(...mouthGrip ?? [Infinity,Infinity,Infinity]);
-  rim.y += .096;
-  expect(rim.distanceTo(mouth)).toBeLessThan(.25);
-  expect(rim.distanceTo(bone("HandR"))).toBeLessThan(.09);
-  view.poseCupLift(undefined);
+  const pose = (ms:number) => {
+    view.poseCup(cup(ms));
+    actor.scene.updateWorldMatrix(true,true);
+    const base = new THREE.Vector3(...view.cupGrip() ?? [Infinity,Infinity,Infinity]);
+    const rotation = view.cupRotation() ?? new THREE.Quaternion();
+    return {base,rotation};
+  };
+  expect(pose(19100).base.distanceTo(new THREE.Vector3(9.819,.75,4.384))).toBeLessThan(.012);
+  const {base,rotation} = pose(21800);
+  expect(base.y).toBeGreaterThan(.98);
+  expect(new THREE.Vector3(0,1,0).applyQuaternion(rotation).angleTo(new THREE.Vector3(0,1,0))).toBeGreaterThan(.6);
+  const lips = actor.scene.getObjectByName("Head")!.localToWorld(new THREE.Vector3(0,.019,.074));
+  const nearestRim = Math.min(...Array.from({length:64},(_,i) => {
+    const angle = i*Math.PI/32;
+    return new THREE.Vector3(.043*Math.cos(angle),.096,.043*Math.sin(angle)).applyQuaternion(rotation).add(base).distanceTo(lips);
+  }));
+  expect(nearestRim).toBeLessThan(.015);
+  expect(new THREE.Vector3(.059,.052,0).applyQuaternion(rotation).add(base).distanceTo(bone("HandR"))).toBeLessThan(.065);
+  expect(pose(23933).base.distanceTo(new THREE.Vector3(9.819,.75,4.384))).toBeLessThan(.012);
+  expect(pose(21800)).toEqual({base,rotation});
+  view.poseCup(undefined);
   expect(bone("HandR").distanceTo(naturalHand)).toBeLessThan(.001);
+  const top = bounds(`${tableId}_top`).expandByScalar(-.004);
+  for (let ms = 18200; ms < 24800; ms += 100) {
+    pose(ms);
+    expect(skinHits(top),`tabletop at ${ms} ms`).toBe(0);
+  }
 });

@@ -6,13 +6,15 @@ export const TAKE09_FILM = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bdd
 
 type Geometry = Pick<TwinEngine, "find" | "anchor">;
 type Point = readonly [number, number];
-type Frame = {placement: ResidentPlacement | null; seatId?: string; focusSeat?: string; label?: string};
+type Frame = {placement: ResidentPlacement | null; seatId?: string; seatPull?: number; focusSeat?: string; label?: string};
 export type ResidentTrack = (ms: number) => Frame;
 
 const CHAIR = "dining_chair_78d2a498";
 const SOFA = "sofa_a848b595";
 const EAST = Math.PI / 2;
-const DINING_SIT = {start:9550,end:11367};
+const DINING_SIT = {step:9550, lower:10040, settle:11060, end:11367};
+const DINING_RISE = {prepare:25040, lift:25700, step:26830, end:27400};
+const CHAIR_PULL_M = .21;
 const SOFA_SIT = {start:35900,end:37300};
 const empty: Frame = {placement:null};
 const floor = (at: Point, heading: number): ResidentPose => ({kind:"standing",at:[at[0],0,at[1]],heading});
@@ -27,7 +29,7 @@ function headingBetween(from: number, to: number, weight: number) {
   return from + Math.atan2(Math.sin(to-from),Math.cos(to-from))*weight;
 }
 
-function walking(from: ResidentPose, waypoints: readonly Point[], to: ResidentPose) {
+function walking(from: ResidentPose, waypoints: readonly Point[], to: ResidentPose, sidestep = false) {
   const points = [xz(from), ...waypoints, xz(to)].map(([x,z]) => new THREE.Vector3(x,0,z));
   const path = new THREE.CurvePath<THREE.Vector3>();
   let edge = points[0]!;
@@ -54,26 +56,26 @@ function walking(from: ResidentPose, waypoints: readonly Point[], to: ResidentPo
     const distance = length*t;
     const weight = THREE.MathUtils.smoothstep(Math.min(distance,length-distance),0,.34);
     const direction = Math.atan2(tangent.x,tangent.z);
+    const turn = sidestep ? .15 : 1;
     const heading = distance < length/2
-      ? headingBetween(from.heading,direction,THREE.MathUtils.smoothstep(distance,0,.42))
-      : headingBetween(to.heading,direction,THREE.MathUtils.smoothstep(length-distance,0,.42));
-    return {label:"걷는 중",placement:{kind:"walking",at:[p.x,0,p.z],heading,distance,weight}};
+      ? headingBetween(from.heading,direction,turn*THREE.MathUtils.smoothstep(distance,0,.42))
+      : headingBetween(to.heading,direction,turn*THREE.MathUtils.smoothstep(length-distance,0,.42));
+    return {label:"걷는 중",placement:{kind:"walking",at:[p.x,0,p.z],heading,distance,weight,
+      stepHeading:sidestep ? direction : undefined}};
   };
 }
 
-function changeSeat(seated: ResidentPose, standing: ResidentPose, progress: number, rising: boolean, backClearance = 0): Frame {
+function changeSeat(seated: ResidentPose, standing: ResidentPose, progress: number, rising: boolean): Frame {
   const stand = rising ? progress : 1-progress;
   const shift = THREE.MathUtils.smoothstep(stand,0,1);
-  // The rig leans forward before it rises. Shift away from the tabletop during that part of the motion.
-  const clearance = backClearance*Math.sin(Math.PI*shift);
   return {
     label:rising ? "일어서는 중" : "앉는 중",
     placement:{
       kind:rising ? "rising" : "sitting", heading:seated.heading, progress,
       at:[
-        THREE.MathUtils.lerp(seated.at[0],standing.at[0],shift)-Math.sin(seated.heading)*clearance,
+        THREE.MathUtils.lerp(seated.at[0],standing.at[0],shift),
         residentSeatOffset(seated)*(1-shift),
-        THREE.MathUtils.lerp(seated.at[2],standing.at[2],shift)-Math.cos(seated.heading)*clearance,
+        THREE.MathUtils.lerp(seated.at[2],standing.at[2],shift),
       ],
     },
   };
@@ -86,10 +88,26 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   const sofa = seat(engine,SOFA,"sofa");
   if (!chair || !sofa) return null;
 
-  // The chair's front edge is 9.6 cm from the table. Enter from the kitchen and rise into the living-room aisle.
   const dining: ResidentPose = {...chair,at:[chair.at[0]-.035,chair.at[1],chair.at[2]+.075]};
   const diningEntry = floor([dining.at[0]-.04,dining.at[2]-.60],dining.heading);
   const diningExit = floor([dining.at[0]-.04,dining.at[2]+.55],dining.heading);
+  const chairFront = floor([dining.at[0]+.20,dining.at[2]],dining.heading);
+  const stepIn = walking(diningEntry,[[chairFront.at[0],diningEntry.at[2]+.08]],chairFront,true);
+  const stepOut = walking(chairFront,[[chairFront.at[0]-.035,diningExit.at[2]-.09]],diningExit,true);
+  const diningSeat = (pull: number): ResidentPose => ({...dining,
+    at:[dining.at[0]-pull,dining.at[1],dining.at[2]],
+    feet:{center:[chairFront.at[0]+.096-.43*pull,.088,dining.at[2]],spread:.1,stride:.008},
+  });
+  const diningLoad = (progress: number, rising: boolean): Frame => {
+    const seat = diningSeat(CHAIR_PULL_M);
+    const standing = rising ? progress : 1-progress;
+    const towardFront = THREE.MathUtils.smoothstep(standing,0,1);
+    return {seatPull:CHAIR_PULL_M,label:rising ? "일어서는 중" : "앉는 중",placement:{
+      kind:rising ? "rising" : "sitting", heading:dining.heading, progress, feet:seat.feet,
+      at:[THREE.MathUtils.lerp(seat.at[0],chairFront.at[0],towardFront)-.055*Math.sin(Math.PI*towardFront),
+        residentSeatOffset(seat)*(1-towardFront), dining.at[2]],
+    }};
+  };
   const sofaFront = floor([sofa.at[0]+.69,sofa.at[2]],sofa.heading);
   const walkToChair = walking(floor([6.71,2.57],EAST),[[8.42,2.64]],diningEntry);
 
@@ -103,13 +121,24 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   const at = (ms: number): Frame => {
     if (!Number.isFinite(ms) || ms < 1800 || ms >= 105000) return empty;
     if (ms < 7900) return walkToChair((ms-1800)/6100);
-    if (ms < DINING_SIT.start) return {placement:diningEntry,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
+    // The baked gap is 9.6 cm. Moving the chair back opens space for planted feet before the hips lower or rise.
+    const entryPull = CHAIR_PULL_M*THREE.MathUtils.smoothstep(ms,9220,9780);
+    if (ms < DINING_SIT.step) return {placement:diningEntry,seatPull:entryPull,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
+    if (ms < DINING_SIT.lower) return {...stepIn((ms-DINING_SIT.step)/(DINING_SIT.lower-DINING_SIT.step)),
+      seatPull:entryPull,focusSeat:CHAIR};
+    if (ms < DINING_SIT.settle) return {...diningLoad((ms-DINING_SIT.lower)/(DINING_SIT.settle-DINING_SIT.lower),false),focusSeat:CHAIR};
     if (ms < DINING_SIT.end) {
-      const progress = (ms-DINING_SIT.start)/(DINING_SIT.end-DINING_SIT.start);
-      return {...changeSeat(dining,diningEntry,progress ** 1.25,false,.19),focusSeat:CHAIR};
+      const seatPull = CHAIR_PULL_M*(1-THREE.MathUtils.smoothstep(ms,DINING_SIT.settle,DINING_SIT.end));
+      const seated = diningSeat(seatPull);
+      return {seatPull,focusSeat:CHAIR,label:"앉는 중",placement:{...seated,kind:"sitting",progress:1,
+        at:[seated.at[0],residentSeatOffset(seated),seated.at[2]]}};
     }
-    if (ms < 25700) return {placement:dining,focusSeat:CHAIR,label:"식탁 의자 · 앉음"};
-    if (ms < 27400) return {...changeSeat(dining,diningExit,(ms-25700)/1700,true,.19),focusSeat:CHAIR};
+    if (ms < DINING_RISE.lift) {
+      const seatPull = CHAIR_PULL_M*THREE.MathUtils.smoothstep(ms,DINING_RISE.prepare,DINING_RISE.lift);
+      return {placement:diningSeat(seatPull),seatPull,focusSeat:CHAIR,label:"식탁 의자 · 앉음"};
+    }
+    if (ms < DINING_RISE.step) return {...diningLoad((ms-DINING_RISE.lift)/(DINING_RISE.step-DINING_RISE.lift),true),focusSeat:CHAIR};
+    if (ms < DINING_RISE.end) return {...stepOut((ms-DINING_RISE.step)/(DINING_RISE.end-DINING_RISE.step)),seatPull:CHAIR_PULL_M,focusSeat:CHAIR};
     if (ms < 28900) return {placement:diningExit,focusSeat:CHAIR,label:"식탁 옆 · 서 있음"};
     if (ms < 35450) return walkToSofa((ms-28900)/6550);
     if (ms < SOFA_SIT.start) return {placement:sofaFront,focusSeat:SOFA,label:"소파 앞 · 서 있음"};
@@ -124,6 +153,7 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   };
   return ms => {
     const frame = at(ms);
-    return ms >= 1800 && ms < 30000 ? {...frame,seatId:CHAIR} : frame;
+    return ms >= 1800 && ms < 30000 ? {...frame,seatId:CHAIR,
+      seatPull:frame.seatPull ?? (ms >= DINING_RISE.end ? CHAIR_PULL_M : 0)} : frame;
   };
 }

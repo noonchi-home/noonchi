@@ -1,5 +1,6 @@
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { along, CLOID, gap, type CloidPose, type XZ } from "../../../src/layout/browser.ts";
+import { TAKE09_WORK_HEADINGS } from "../../../src/shared/take09-calibration.ts";
 import { TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
 import { REGISTERED_SOURCE_FILM, sourceDirectionAt } from "./source-direction";
 
@@ -108,7 +109,9 @@ function positionAt(replay: CameraTrackReplay | undefined, ms: number, film: str
     if (ms >= walk.toMs) {
       if (workYaw !== null) {
         arrivalYaw = routeSegments(leg).at(-1)?.yaw ?? workYaw;
-        workYaw = sourceDirectionAt(film,walk.toMs)?.yaw_deg ?? arrivalYaw;
+        workYaw = walk.to === "standby"
+          ? sourceDirectionAt(film,walk.toMs)?.yaw_deg ?? arrivalYaw
+          : TAKE09_WORK_HEADINGS[walk.to];
       }
       position = end;
       at = walk.toMs;

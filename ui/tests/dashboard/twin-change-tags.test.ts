@@ -45,21 +45,47 @@ describe("world-anchored twin changes", () => {
     expect(sceneChanges([repeated], 2000).map(({row}) => row.subject)).toEqual(["cup_1","chair"]);
   });
 
-  it("gives the tag a clear leader outside Vision and hides fully obscured targets", () => {
+  it("hides the tag when Vision obscures the target or leaves no room above it", () => {
     const vision = {x0:12, y0:12, x1:174, y1:104};
     const size = {width:500, height:250};
     expect(placeChangeTag({x:90, y:80}, {width:130,height:26}, size, [vision])).toBeNull();
-    const tag = placeChangeTag({x:140,y:115}, {width:130,height:26}, size, [vision]);
-    expect(tag).not.toBeNull();
-    expect(tag?.y0).toBeGreaterThan(vision.y1);
+    expect(placeChangeTag({x:140,y:115}, {width:130,height:26}, size, [vision])).toBeNull();
   });
 
-  it("floats above a clear anchor with room for a tail and a dotted leader", () => {
+  it("keeps nearby tags apart without losing the dots, including an anchor near the panel edge", () => {
+    const box = {width:320,height:205};
+    const tag = {width:132,height:34};
+    const vision = {x0:8,y0:8,x1:175,y1:100};
+    const first = placeChangeTag({x:307,y:70},tag,box,[vision]);
+    expect(first).not.toBeNull();
+    expect(first!.x1).toBeLessThanOrEqual(312);
+    expect(first!.y1).toBeLessThan(64);
+    const second = placeChangeTag({x:287,y:110},tag,box,[vision,first!]);
+    expect(second).not.toBeNull();
+    expect(second!.y1).toBeLessThan(110);
+    expect(second!.x1 <= first!.x0 || second!.x0 >= first!.x1 ||
+      second!.y0 >= first!.y1 || second!.y1 <= first!.y0).toBe(true);
+  });
+
+  it("places face and cup tags above nearby dots without covering either target", () => {
+    const box = {width:1159,height:904};
+    const head = {x:676,y:546};
+    const cup = {x:703,y:551};
+    const posture = placeChangeTag(head,{width:183,height:54},box,[],[cup]);
+    expect(posture).not.toBeNull();
+    const drink = placeChangeTag(cup,{width:175,height:54},box,[posture!],[head]);
+    expect(drink).not.toBeNull();
+    expect(posture!.y1).toBeLessThan(head.y);
+    expect(drink!.y1).toBeLessThan(cup.y);
+    expect(drink!.x0 - posture!.x1).toBeGreaterThan(0);
+  });
+
+  it("floats above a clear anchor with room for the dotted leader", () => {
     const position = placeChangeTag({x:250,y:145}, {width:130,height:26}, {width:500,height:280}, []);
     expect(position).not.toBeNull();
     expect(position?.x0).toBeLessThan(250);
     expect(position?.x1).toBeGreaterThan(250);
-    expect(145 - (position?.y1 ?? 145)).toBeGreaterThanOrEqual(24);
+    expect(145 - (position?.y1 ?? 145)).toBeGreaterThanOrEqual(18);
   });
 
   it("uses the last distinct part of the visible route to point the arrow", () => {

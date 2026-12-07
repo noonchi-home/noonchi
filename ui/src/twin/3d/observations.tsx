@@ -50,14 +50,14 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
     [engine,landmark?.id,landmark?.posture,landmark?.seatKind,landmark?.faceSupport,landmark?.floor?.[0],landmark?.floor?.[1],person?.[0],person?.[1]]);
   const placement = frame ? frame.placement : observedPlacement;
   const seatId = frame?.seatId ?? (!frame && showActivitySeat && placement?.kind === "seated" ? landmark?.id : undefined);
+  const seatPull = frame?.seatPull;
   useLayoutEffect(() => {
-    if (!seatId) return;
-    engine.setActivitySeat(seatId);
     return () => engine.setActivitySeat(null);
-  },[engine,seatId]);
+  },[engine]);
+  useLayoutEffect(() => engine.setActivitySeat(seatId ?? null,seatPull),[engine,seatId,seatPull]);
   return <>
-    {cups.map(({cup,at}) => <CupModel key={cup.subject} engine={engine} subject={cup.subject} at={at}/>)}
-    {grip && <CupModel engine={engine} subject={REVIEWED_CUP} grip={grip}/>}
+    {[...cups.map(({cup,at,yaw}) => <CupModel key={cup.subject} engine={engine} subject={cup.subject} at={at} yaw={yaw}/>),
+      grip && <CupModel key={REVIEWED_CUP} engine={engine} subject={REVIEWED_CUP} grip={grip}/>]}
     {placement && <Resident engine={engine} placement={placement} animate={!frame && animateResident} continuity={residentContinuity}/>}
   </>;
 }

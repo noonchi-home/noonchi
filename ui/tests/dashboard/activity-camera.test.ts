@@ -77,7 +77,7 @@ it("fits the active table and standing person from the dining camera", () => {
   expect(Math.abs(shot.azimuth! - view.azimuth)).toBeGreaterThan(20);
 });
 
-it("uses four observable third-person bearings, with a steep camera above the sink", () => {
+it("uses four observable third-person bearings while keeping the sink wall and floor readable", () => {
   const route: [number,number][] = [[9.3,4.5],[9.3,2.7],[6.6,2.7],[6.6,.9]];
   const stations = [
     {focus:"table",route:[],robot:[9.3,4.5] as const},
@@ -95,7 +95,9 @@ it("uses four observable third-person bearings, with a steep camera above the si
   }
   const sinkCamera = stations[3]!;
   const sinkPoint = projectThree(sinkCamera,box,[6.15,.78,3.21]);
-  expect(-sinkCamera.getWorldDirection(sinkCamera.position.clone()).y).toBeGreaterThan(.91);
+  const slope = -sinkCamera.getWorldDirection(sinkCamera.position.clone()).y;
+  expect(slope).toBeGreaterThan(.82);
+  expect(slope).toBeLessThan(.92);
   expect(sinkPoint.x).toBeGreaterThan(220);
   expect(sinkPoint.y).toBeGreaterThan(20);
   expect(sinkPoint.y).toBeLessThan(box.height-20);
@@ -133,7 +135,8 @@ it.each([
   const wide = cameraForActivity(input);
   const work = cameraForActivity({...input,robotWorking:true});
   expect(work.scale).toBeGreaterThan(wide.scale * 1.29);
-  expect(work.elevation).toBeGreaterThan(64);
+  expect(work.elevation).toBeGreaterThan(53);
+  expect(work.elevation).toBeLessThan(66);
   const camera = new OrthographicCamera();
   placeCamera(camera,view,work,viewport);
   const [x,y,z] = surface;

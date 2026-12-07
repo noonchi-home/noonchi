@@ -1,13 +1,16 @@
 import * as THREE from "three";
 import { color } from "../../../../src/design/tokens";
 import type { TwinEngine } from "./engine";
+import { DINING_MUG_YAW, MUG_HANDLE_X, MUG_HANDLE_Y, MUG_RIM_HEIGHT, MUG_RIM_RADIUS } from "./mug";
 
 type Posture = "standing" | "seated";
 type Position = readonly [number, number, number];
-export type ResidentPose = {kind: Posture; at: Position; heading: number};
+export type ResidentFeet = {center: Position; spread: number; stride?:number};
+export type ResidentCupMotion = {table: Position; reach: number; lift: number; tilt: number};
+export type ResidentPose = {kind: Posture; at: Position; heading: number; feet?: ResidentFeet};
 export type ResidentPlacement = ResidentPose | {kind: "located"; at: Position}
-  | {kind: "walking"; at: Position; heading: number; distance: number; weight: number}
-  | {kind: "rising" | "sitting"; at: Position; heading: number; progress: number};
+  | {kind: "walking"; at: Position; heading: number; distance: number; weight: number; stepHeading?: number}
+  | {kind: "rising" | "sitting"; at: Position; heading: number; progress: number; feet?: ResidentFeet};
 export type ResidentLandmark = {id: string; posture: Posture; label: string; floor?: readonly [number, number] | null; faceSupport?: boolean;
   seatKind?: "dining_chair" | "sofa"};
 const MAX_SEAT_TRACK_DISTANCE = 1.1;
@@ -67,9 +70,10 @@ export type ResidentAsset = {scene: THREE.Group; animations?: readonly THREE.Ani
 const NOMINAL_SEAT_HEIGHT = .44;
 
 type ClipName = "StandIdle" | "SitIdle" | "SitDown" | "StandUp";
-type Leg = {thigh: THREE.Bone; shin: THREE.Bone; foot: THREE.Bone; arm: THREE.Bone | null; phase: number};
+type Leg = {thigh: THREE.Bone; shin: THREE.Bone; foot: THREE.Bone; arm: THREE.Bone | null; phase: number; floorRotation: THREE.Quaternion};
+type HeadMesh = {mesh: THREE.SkinnedMesh; vertices: number[]};
 type Model = {kind: "ready"; scene: THREE.Group; mixer: THREE.AnimationMixer; clips: Record<ClipName, THREE.AnimationClip>;
-  legs: Leg[]; pelvis: THREE.Bone | null};
+  legs: Leg[]; pelvis: THREE.Bone | null; head: HeadMesh[]};
 type ModelState = Model | {kind: "idle" | "loading" | "unavailable" | "disposed"};
 type Transition = {from: ResidentPose; to: ResidentPose; clip: THREE.AnimationClip; start?: number};
 
@@ -77,25 +81,50 @@ function readModel(asset: ResidentAsset): Model | null {
   const clip = (name: ClipName) => asset.animations?.find(c => c.name === name && Number.isFinite(c.duration) && c.duration > 0);
   const StandIdle = clip("StandIdle"), SitIdle = clip("SitIdle"), SitDown = clip("SitDown"), StandUp = clip("StandUp");
   let skinned = false;
+  const head = asset.scene.getObjectByName("Head");
+  const headMeshes: HeadMesh[] = [];
+  const indices = new THREE.Vector4();
+  const weights = new THREE.Vector4();
   asset.scene.traverse(node => {
     if (node instanceof THREE.SkinnedMesh) {
       skinned = true;
       // Three's default bounds stay at the first sampled pose.
       node.frustumCulled = false;
+      const joint = head instanceof THREE.Bone ? node.skeleton.bones.indexOf(head) : -1;
+      const skinIndex = node.geometry.getAttribute("skinIndex");
+      const skinWeight = node.geometry.getAttribute("skinWeight");
+      if (joint < 0 || !skinIndex || !skinWeight) return;
+      const vertices: number[] = [];
+      for (let i = 0; i < skinIndex.count; i++) {
+        indices.fromBufferAttribute(skinIndex,i);
+        weights.fromBufferAttribute(skinWeight,i);
+        for (let slot = 0; slot < 4; slot++) {
+          if (indices.getComponent(slot) !== joint || weights.getComponent(slot) <= 0) continue;
+          vertices.push(i);
+          break;
+        }
+      }
+      if (vertices.length) headMeshes.push({mesh:node,vertices});
     }
   });
   if (!skinned || !StandIdle || !SitIdle || !SitDown || !StandUp) return null;
+  const mixer = new THREE.AnimationMixer(asset.scene);
+  mixer.clipAction(StandIdle).play();
+  mixer.update(0);
+  const modelInverse = asset.scene.getWorldQuaternion(new THREE.Quaternion()).invert();
   const legs = ["L", "R"].flatMap((side,index) => {
     const thigh = asset.scene.getObjectByName("Thigh" + side);
     const shin = asset.scene.getObjectByName("Shin" + side);
     const foot = asset.scene.getObjectByName("Foot" + side);
     const arm = asset.scene.getObjectByName("UpperArm" + side);
     return thigh instanceof THREE.Bone && shin instanceof THREE.Bone && foot instanceof THREE.Bone
-      ? [{thigh,shin,foot,arm:arm instanceof THREE.Bone ? arm : null,phase:index*.5}] : [];
+      ? [{thigh,shin,foot,arm:arm instanceof THREE.Bone ? arm : null,phase:index*.5,
+        floorRotation:modelInverse.clone().multiply(foot.getWorldQuaternion(new THREE.Quaternion()))}] : [];
   });
+  mixer.stopAllAction();
   const pelvis = asset.scene.getObjectByName("Pelvis");
-  return {kind:"ready",scene:asset.scene,mixer:new THREE.AnimationMixer(asset.scene),clips:{StandIdle,SitIdle,SitDown,StandUp},
-    legs,pelvis:pelvis instanceof THREE.Bone ? pelvis : null};
+  return {kind:"ready",scene:asset.scene,mixer,clips:{StandIdle,SitIdle,SitDown,StandUp},
+    legs,pelvis:pelvis instanceof THREE.Bone ? pelvis : null,head:headMeshes};
 }
 
 export function disposeModel(scene: THREE.Group) {
@@ -129,7 +158,11 @@ function samePlacement(a: ResidentPlacement | null, b: ResidentPlacement | null)
   if (a.kind !== b.kind || !a.at.every((value,index) => value === b.at[index])) return false;
   if (a.kind === "located" || b.kind === "located") return true;
   if (a.heading !== b.heading) return false;
-  if (a.kind === "walking" && b.kind === "walking") return a.distance === b.distance && a.weight === b.weight;
+  if (a.kind === "walking" && b.kind === "walking") return a.distance === b.distance && a.weight === b.weight && a.stepHeading === b.stepHeading;
+  const firstFeet = "feet" in a ? a.feet : undefined;
+  const secondFeet = "feet" in b ? b.feet : undefined;
+  if (firstFeet !== secondFeet && (!firstFeet || !secondFeet || firstFeet.spread !== secondFeet.spread ||
+      firstFeet.stride !== secondFeet.stride || !firstFeet.center.every((value,index) => value === secondFeet.center[index]))) return false;
   if ("progress" in a && "progress" in b) return a.progress === b.progress;
   return true;
 }
@@ -191,6 +224,9 @@ function fitLimb(first: THREE.Bone, second: THREE.Bone, end: THREE.Bone, target:
 
 const WALK_CYCLE_M = .92;
 const STANCE = .62;
+const PALM = new THREE.Vector3(0,.053,0);
+const HANDLE = new THREE.Vector3(MUG_HANDLE_X+.019,MUG_HANDLE_Y,0);
+const UP = new THREE.Vector3(0,1,0);
 
 export class ResidentView {
   private readonly group = new THREE.Group();
@@ -205,7 +241,8 @@ export class ResidentView {
   private action: THREE.AnimationAction | null = null;
   private readonly authoredRotations = new Map<THREE.Bone, THREE.Quaternion>();
   private authoredPelvis: THREE.Vector3 | null = null;
-  private cupArm: {bone:THREE.Bone; rotation:THREE.Quaternion}[] = [];
+  private cupBones: {bone:THREE.Bone; rotation:THREE.Quaternion}[] = [];
+  private posedCup: {at:[number,number,number]; rotation:THREE.Quaternion} | null = null;
 
   constructor({scene, load, requestRender, footprint = 1}: {
     scene: THREE.Scene; load: () => Promise<ResidentAsset>; requestRender: () => void; footprint?: number;
@@ -250,40 +287,79 @@ export class ResidentView {
   }
 
   anchor(): [number, number, number] | null {
-    if (this.marker.visible) return this.marker.getWorldPosition(new THREE.Vector3()).toArray();
-    if (!this.group.visible || this.model.kind !== "ready" || !this.model.pelvis) return null;
-    const at = this.model.pelvis.getWorldPosition(new THREE.Vector3());
-    at.y += .28;
-    return at.toArray();
+    if (!this.group.visible || this.model.kind !== "ready" || !this.model.head.length) return null;
+    this.group.updateMatrixWorld(true);
+    const point = new THREE.Vector3();
+    const crown = new THREE.Vector3(0,-Infinity,0);
+    for (const {mesh,vertices} of this.model.head) {
+      for (const vertex of vertices) {
+        mesh.getVertexPosition(vertex,point).applyMatrix4(mesh.matrixWorld);
+        if (point.y > crown.y) crown.copy(point);
+      }
+    }
+    return crown.toArray();
   }
 
   cupGrip(): [number,number,number] | null {
     if (!this.group.visible) return null;
+    if (this.posedCup) return this.posedCup.at;
     const hand = this.group.getObjectByName("HandR");
     if (!hand) return null;
     const forward = new THREE.Vector3(0,0,.055).applyQuaternion(this.group.quaternion);
     return hand.getWorldPosition(new THREE.Vector3()).add(forward).add(new THREE.Vector3(0,-.05,0)).toArray();
   }
 
-  poseCupLift(lift: number | undefined): void {
-    this.restoreCupArm();
-    if (lift === undefined || this.model.kind !== "ready" || this.placement?.kind !== "seated") return;
+  cupRotation(): THREE.Quaternion | undefined {
+    return this.posedCup?.rotation;
+  }
+
+  poseCup(motion: ResidentCupMotion | undefined): void {
+    this.restoreCupPose();
+    if (!motion || motion.reach <= 0 || this.model.kind !== "ready" || this.placement?.kind !== "seated") return;
     const {scene} = this.model;
     const shoulder = scene.getObjectByName("UpperArmR");
     const elbow = scene.getObjectByName("ForearmR");
     const hand = scene.getObjectByName("HandR");
-    if (!(shoulder instanceof THREE.Bone) || !(elbow instanceof THREE.Bone) || !(hand instanceof THREE.Bone)) return;
-    const table = new THREE.Vector3(-.16,.79,.49);
-    const mouth = new THREE.Vector3(-.067,1.12,.15);
-    const target = this.group.localToWorld(table.lerp(mouth,lift));
-    const bend = new THREE.Vector3(-.7,-1,.15).applyQuaternion(this.group.quaternion);
-    this.cupArm = [shoulder,elbow,hand].map(bone => ({bone,rotation:bone.quaternion.clone()}));
+    const spine = scene.getObjectByName("Spine");
+    const head = scene.getObjectByName("Head");
+    if (!(shoulder instanceof THREE.Bone) || !(elbow instanceof THREE.Bone) || !(hand instanceof THREE.Bone) ||
+      !(spine instanceof THREE.Bone) || !(head instanceof THREE.Bone)) return;
+    const {table,reach,lift,tilt} = motion;
+    this.cupBones = [shoulder,elbow,hand,spine,head].map(bone => ({bone,rotation:bone.quaternion.clone()}));
+    spine.rotateX(.69*THREE.MathUtils.smoothstep(reach,.12,.93)*(1-lift));
+    head.rotateX(-.16*tilt);
+    const forward = new THREE.Vector3(0,0,1).applyQuaternion(this.group.quaternion);
+    const side = new THREE.Vector3(1,0,0).applyQuaternion(this.group.quaternion);
+    const tiltRotation = new THREE.Quaternion().setFromAxisAngle(side,-tilt);
+    const rotation = tiltRotation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(UP,DINING_MUG_YAW));
+    const mouth = head.localToWorld(new THREE.Vector3(0,.019,.074));
+    const rimPoint = UP.clone().multiplyScalar(MUG_RIM_HEIGHT).addScaledVector(forward,-MUG_RIM_RADIUS).applyQuaternion(tiltRotation);
+    const origin = new THREE.Vector3(...table).lerp(mouth.sub(rimPoint),lift);
+    origin.y += .075*Math.sin(Math.PI*lift);
+    const handle = HANDLE.clone().applyQuaternion(rotation);
+    const palmTarget = this.group.worldToLocal(origin.add(handle));
+    this.group.scale.setScalar(1);
+    this.group.updateMatrixWorld(true);
+    const restHand = hand.getWorldQuaternion(new THREE.Quaternion());
+    const fingers = new THREE.Vector3(-1,0,0).applyQuaternion(rotation);
+    const handRotation = new THREE.Quaternion().setFromUnitVectors(UP.clone().applyQuaternion(restHand),fingers)
+      .multiply(restHand);
+    const wrist = this.group.localToWorld(palmTarget).sub(PALM.clone().applyQuaternion(handRotation));
+    const extend = THREE.MathUtils.smoothstep(reach,.19,.99);
+    const target = hand.getWorldPosition(new THREE.Vector3()).lerp(wrist,extend);
+    target.y += .14*Math.sin(Math.PI*reach);
+    const bend = elbow.getWorldPosition(new THREE.Vector3()).sub(shoulder.getWorldPosition(new THREE.Vector3())).normalize()
+      .lerp(new THREE.Vector3(-1,-.62,.15).normalize().applyQuaternion(this.group.quaternion),extend);
     fitLimb(shoulder,elbow,hand,target,bend);
+    hand.quaternion.copy(elbow.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(restHand.slerp(handRotation,extend)));
+    this.group.scale.set(this.footprint,1,this.footprint);
+    this.posedCup = {at:hand.localToWorld(PALM.clone()).sub(handle).toArray(),rotation};
   }
 
-  private restoreCupArm(): void {
-    for (const {bone,rotation} of this.cupArm) bone.quaternion.copy(rotation);
-    this.cupArm.length = 0;
+  private restoreCupPose(): void {
+    for (const {bone,rotation} of this.cupBones) bone.quaternion.copy(rotation);
+    this.cupBones.length = 0;
+    this.posedCup = null;
   }
 
   recordedMoving(): boolean {
@@ -366,17 +442,27 @@ export class ResidentView {
     } else if ("progress" in placement) {
       const clip = this.model.clips[placement.kind === "rising" ? "StandUp" : "SitDown"];
       this.group.position.set(x,y,z);
-      this.sample(this.model,clip,Math.min(.99999,placement.progress)*clip.duration,y);
+      this.sample(this.model,clip,Math.min(.99999,placement.progress)*clip.duration,y,placement.feet);
+      if (placement.feet) {
+        const load = placement.kind === "rising" ? 1-placement.progress : placement.progress;
+        const hinge = .37*THREE.MathUtils.smoothstep(load,0,.30)*(1-THREE.MathUtils.smoothstep(load,.48,.96));
+        const spine = this.model.scene.getObjectByName("Spine");
+        if (spine instanceof THREE.Bone) {
+          const side = new THREE.Vector3(1,0,0).applyQuaternion(this.group.quaternion);
+          this.authoredRotations.set(spine,spine.quaternion.clone());
+          turnBone(spine,new THREE.Quaternion().setFromAxisAngle(side,hinge));
+        }
+      }
     } else {
       const offset = residentSeatOffset(placement);
       this.group.position.set(x,offset,z);
-      this.sample(this.model,this.model.clips[placement.kind === "seated" ? "SitIdle" : "StandIdle"],0,offset);
+      this.sample(this.model,this.model.clips[placement.kind === "seated" ? "SitIdle" : "StandIdle"],0,offset,placement.feet);
     }
     this.group.visible = true;
   }
 
-  private sample(model: Model, clip: THREE.AnimationClip, time: number, offset: number) {
-    this.restoreCupArm();
+  private sample(model: Model, clip: THREE.AnimationClip, time: number, offset: number, feet?: ResidentFeet) {
+    this.restoreCupPose();
     // The mixer skips writing values that match the last sample.
     for (const [bone, rotation] of this.authoredRotations) bone.quaternion.copy(rotation);
     this.authoredRotations.clear();
@@ -388,7 +474,22 @@ export class ResidentView {
     }
     this.action.time = time;
     model.mixer.update(0);
-    if (Math.abs(offset) > .001) {
+    if (feet) {
+      const forward = new THREE.Vector3(0,0,1).applyQuaternion(this.group.quaternion);
+      const side = new THREE.Vector3(1,0,0).applyQuaternion(this.group.quaternion);
+      const targets = model.legs.map(leg => this.group.worldToLocal(new THREE.Vector3(...feet.center)
+        .addScaledVector(side,(leg.phase === 0 ? 1 : -1)*feet.spread)
+        .addScaledVector(forward,(leg.phase === 0 ? 1 : -1)*(feet.stride ?? 0))));
+      this.group.scale.setScalar(1);
+      this.group.updateMatrixWorld(true);
+      const heading = this.group.getWorldQuaternion(new THREE.Quaternion());
+      for (const [index,leg] of model.legs.entries()) {
+        for (const bone of [leg.thigh,leg.shin,leg.foot]) this.authoredRotations.set(bone,bone.quaternion.clone());
+        fitLimb(leg.thigh,leg.shin,leg.foot,this.group.localToWorld(targets[index]!),forward);
+        leg.foot.quaternion.copy(leg.shin.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(heading).multiply(leg.floorRotation));
+      }
+      this.group.scale.set(this.footprint,1,this.footprint);
+    } else if (Math.abs(offset) > .001) {
       this.group.scale.set(1, 1, 1);
       this.group.updateMatrixWorld(true);
       for (const leg of model.legs) {
@@ -401,13 +502,16 @@ export class ResidentView {
     }
   }
 
-  private walk(model: Model, {distance,heading,weight}: Extract<ResidentPlacement,{kind:"walking"}>) {
+  private walk(model: Model, {distance,heading,weight,stepHeading}: Extract<ResidentPlacement,{kind:"walking"}>) {
     const pelvis = model.pelvis;
     if (!pelvis?.parent || weight <= 0) return;
-    const forward = new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+    const travel = stepHeading ?? heading;
+    const forward = new THREE.Vector3(Math.sin(travel),0,Math.cos(travel));
+    const knee = new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
     const side = new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
-    const cycle = distance/WALK_CYCLE_M;
-    const reach = WALK_CYCLE_M*STANCE*.5;
+    const cycleLength = stepHeading === undefined ? WALK_CYCLE_M : .46;
+    const cycle = distance/cycleLength;
+    const reach = cycleLength*STANCE*.5;
     this.group.scale.set(1,1,1);
     this.group.updateMatrixWorld(true);
     const steps = model.legs.map(leg => ({leg, ankle:leg.foot.getWorldPosition(new THREE.Vector3())}));
@@ -420,15 +524,15 @@ export class ResidentView {
     for (const {leg,ankle} of steps) {
       const phase = (cycle+leg.phase)%1;
       const swing = THREE.MathUtils.clamp((phase-STANCE)/(1-STANCE),0,1);
-      const position = phase < STANCE ? reach-phase*WALK_CYCLE_M : THREE.MathUtils.lerp(-reach,reach,THREE.MathUtils.smoothstep(swing,0,1));
+      const position = phase < STANCE ? reach-phase*cycleLength : THREE.MathUtils.lerp(-reach,reach,THREE.MathUtils.smoothstep(swing,0,1));
       // During stance the foot travels backward by the distance the root travels forward.
       const target = ankle.addScaledVector(forward,position*weight*mapScale);
       target.y += .095*Math.sin(Math.PI*swing)*weight;
       for (const bone of [leg.thigh,leg.shin,leg.foot]) this.authoredRotations.set(bone,bone.quaternion.clone());
-      fitLimb(leg.thigh,leg.shin,leg.foot,target,forward);
+      fitLimb(leg.thigh,leg.shin,leg.foot,target,knee);
       if (leg.arm) {
         this.authoredRotations.set(leg.arm,leg.arm.quaternion.clone());
-        const angle = .36*Math.cos(phase*2*Math.PI)*weight;
+        const angle = (stepHeading === undefined ? .36 : .12)*Math.cos(phase*2*Math.PI)*weight;
         turnBone(leg.arm,new THREE.Quaternion().setFromAxisAngle(side,angle));
       }
     }

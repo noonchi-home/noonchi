@@ -9,7 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { EyeEvent, Plan2 } from "../../../../src/contract/events.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import type { CaptureSurface } from "./capture-surface";
-import { reviewedCloidReach, type CupGrip } from "./cup-placement";
+import { reviewedCloidCupYaw, reviewedCloidReach, reviewedResidentCup, type CupGrip } from "./cup-placement";
 import { CloidView, type CloidMotion } from "./cloid";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
 import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
@@ -20,6 +20,7 @@ import { HOME_LIGHTS, addLights } from "./light";
 import { LayoutOps } from "./live";
 import { asLightmap, bakeMaterials, type Lightmaps, type Manifest } from "./materials";
 import { StaticMerge } from "./merge";
+import { MUG_RIM_HEIGHT, MUG_RIM_RADIUS } from "./mug";
 import { BAKE_VIEWS, type OrthoCamera } from "./projection";
 import { ResidentView, type ResidentAsset, type ResidentPlacement } from "./resident";
 import { RenderLoop } from "./schedule";
@@ -33,7 +34,7 @@ import { between, ease, mapProjection, placeCamera, placeEyeCamera, viewTarget, 
 const BAKE = "/twin/bake/";
 const ANISO = 16;
 const SUPERSAMPLE_PIXEL_BUDGET = 1920 * 1080;
-type Surface = "object" | "screen" | "basin" | "top" | "seat";
+type Surface = "object" | "screen" | "screen-top" | "basin" | "top" | "seat";
 type Anchor = [number, number, number];
 
 function renderScale({ width, height }: Box, dpr: number): number {
@@ -107,6 +108,7 @@ export class TwinEngine {
   private readonly eyeCamera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
   private interior = false;
   private activitySeat: string | null = null;
+  private pulledSeat: {node:THREE.Object3D; x:number; pull:number} | null = null;
   private readonly cutaway: ReturnType<typeof applyDefaultView>;
 
   get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera {
@@ -225,10 +227,8 @@ export class TwinEngine {
     const entries = new Map(data.objects.map((e) => [e.id, e]));
     this.layout = new LayoutOps(this, { entry: (id) => entries.get(id) });
     this.loop = new RenderLoop((now) => this.draw(this.archiveTime ?? now) && this.archiveTime === undefined);
-    const footprint = .8;
-    this.resident = new ResidentView({scene: this.scene, load: () => loadActor("resident"), requestRender: () => this.requestRender(),
-      footprint});
-    this.cloid = new CloidView(this.scene, () => loadActor("cloid"), () => this.requestRender(), footprint);
+    this.resident = new ResidentView({scene: this.scene, load: () => loadActor("resident"), requestRender: () => this.requestRender()});
+    this.cloid = new CloidView(this.scene, () => loadActor("cloid"), () => this.requestRender(), 1);
   }
 
   setArchiveTime(now:number|undefined):void {
@@ -263,14 +263,14 @@ export class TwinEngine {
   }
 
   cloidAnchor(): Anchor | null {
-    return this.cloid.cameraOrigin()?.toArray() ?? null;
+    return this.cloid.anchor();
   }
 
   residentAnchor(): Anchor | null {
     return this.resident.anchor();
   }
 
-  /** 구운 메시의 화면 중앙 또는 지지면 윗면. 소파 좌판은 쿠션 전체를 한 자리로 본다. */
+  /** 구운 메시의 화면 중앙·상단 또는 지지면 윗면. 소파 좌판은 쿠션 전체를 한 자리로 본다. */
   anchor(id: string, surface: Surface = "object"): Anchor | null {
     if (this.layout.isRemoved(id)) return null;
     let cached = this.anchors.get(id);
@@ -285,12 +285,16 @@ export class TwinEngine {
       node.updateWorldMatrix(true, true);
       if (surface === "object") bounds.setFromObject(node);
       else {
-        const name = id + "_" + surface;
+        const name = id + "_" + (surface === "screen-top" ? "panel" : surface);
         node.traverse(part => {
           if (part.name === name || (surface === "seat" && part.name.startsWith(name + "_"))) {
             bounds.expandByObject(part, true);
           }
         });
+        if (surface === "screen-top" && bounds.isEmpty()) {
+          const screen = node.getObjectByName(id + "_screen");
+          if (screen) bounds.setFromObject(screen,true);
+        }
       }
     }
     const center = bounds.getCenter(new THREE.Vector3());
@@ -355,11 +359,26 @@ export class TwinEngine {
     this.requestRender();
   }
 
-  setActivitySeat(seat: string | null): void {
-    if (this.activitySeat === seat) return;
+  setActivitySeat(seat: string | null, pull = 0): void {
+    const previous = this.pulledSeat;
+    if (this.activitySeat === seat && (previous?.pull ?? 0) === pull) return;
+    const changed = this.activitySeat !== seat;
+    if (previous && (changed || !pull)) {
+      previous.node.position.x = previous.x;
+      this.pulledSeat = null;
+    }
+    if (seat && pull) {
+      const pulled = this.pulledSeat;
+      const node = pulled?.node ?? this.find(seat);
+      if (node) {
+        const x = pulled?.x ?? node.position.x;
+        node.position.x = x - pull;
+        this.pulledSeat = {node,x,pull};
+      }
+    }
     this.activitySeat = seat;
-    if (this.interior || this.disposed) return;
-    this.cutaway.setInterior(false, id => this.layout.isRemoved(id), seat);
+    if (this.disposed) return;
+    if (changed && !this.interior) this.cutaway.setInterior(false, id => this.layout.isRemoved(id), seat);
     this.requestRender();
   }
 
@@ -406,6 +425,19 @@ export class TwinEngine {
 
   cupGrip(holder: CupGrip["holder"]): Anchor | null {
     return holder === "resident" ? this.resident.cupGrip() : this.cloid.cupGrip();
+  }
+
+  cupRimAnchor(id: string): Anchor | null {
+    const mug = this.scene.getObjectByName(id);
+    if (!mug?.visible) return null;
+    mug.updateWorldMatrix(true,false);
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,1);
+    const axis = new THREE.Vector3();
+    const x = axis.setFromMatrixColumn(mug.matrixWorld,0).dot(up);
+    const z = axis.setFromMatrixColumn(mug.matrixWorld,2).dot(up);
+    const angle = Math.atan2(z,x);
+    return axis.set(MUG_RIM_RADIUS*Math.cos(angle),MUG_RIM_HEIGHT,MUG_RIM_RADIUS*Math.sin(angle))
+      .applyMatrix4(mug.matrixWorld).toArray();
   }
 
   prepareResident(): void {
@@ -485,11 +517,20 @@ export class TwinEngine {
     if (lens) this.eye.setLensOrigin(lens);
     const residentMoving = this.resident.tick(now);
     const held = this.grippedCup;
-    this.resident.poseCupLift(held?.grip.holder === "resident" ? held.grip.lift : undefined);
+    this.resident.poseCup(reviewedResidentCup(this,this.reviewedCupMs));
     if (held) {
       const at = this.cupGrip(held.grip.holder);
       held.mug.visible = !!at;
-      if (at) held.mug.position.set(...at);
+      if (at) {
+        held.mug.position.set(...at);
+        if (held.grip.holder === "resident") {
+          const rotation = this.resident.cupRotation();
+          if (rotation) held.mug.quaternion.copy(rotation);
+          else held.mug.quaternion.identity();
+        } else {
+          held.mug.rotation.set(0,reviewedCloidCupYaw(this.reviewedCupMs,bodyYaw ?? this.cloidYaw),0);
+        }
+      }
     }
     this.floorRoutes.visible = !this.interior;
     this.renderer.info.reset();

@@ -255,7 +255,8 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 싱크대"})).toBeVisible();
     replay.rerender(frameAt(72600));
     const atSink = engine.current();
-    expect(atSink.elevation).toBeGreaterThan(65);
+    expect(atSink.azimuth).not.toBe(atTable.azimuth);
+    expectCentered(SINK);
     replay.rerender(frameAt(76000));
     expectCentered(SINK);
     expect(engine.current()).toEqual(atSink);

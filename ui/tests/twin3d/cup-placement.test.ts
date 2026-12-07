@@ -10,6 +10,7 @@ import { TwinEngine, type EngineIo } from "../../src/twin/3d/engine";
 import { nativePoseAt } from "../../src/dashboard/native-pose";
 import type { TwinCup } from "../../src/twin/3d/ObservedCup";
 import { resolveCupPlacements } from "../../src/twin/3d/cup-placement";
+import { DINING_MUG_YAW } from "../../src/twin/3d/mug";
 import { surfaceContacts, type SurfaceLocation } from "../../src/twin/3d/surface-contact";
 
 const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
@@ -154,8 +155,10 @@ it("reaches the baked mug contacts without a jump, a moving chassis, or a wrist 
   const compare = (ms:number, contact:readonly [number,number,number], expectedChassis:THREE.Vector3) => {
     seek(ms,false);
     const calibrated = headForward();
+    const torsoIdle = bone("Torso").quaternion.clone();
     seek(ms);
     expect(headForward().angleTo(calibrated)).toBeLessThan(.001);
+    expect(bone("Torso").quaternion.angleTo(torsoIdle), `torso at ${ms} ms`).toBeLessThan(.35);
     expect(robot.scene.parent?.position.distanceTo(expectedChassis)).toBeLessThan(.001);
     expect(gripped.visible).toBe(true);
     expect(gripped.position.distanceTo(new THREE.Vector3(...contact))).toBeLessThan(.02);
@@ -164,13 +167,26 @@ it("reaches the baked mug contacts without a jump, a moving chassis, or a wrist 
   const table = at(59500)[0]!.at, basin = at(75270)[0]!.at;
   for (const offset of [-1000/30,0,1000/30]) {
     compare(59550+offset,table,new THREE.Vector3(9.3,0,4.5));
+    const diningHandle = new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),DINING_MUG_YAW);
+    expect(new THREE.Vector3(1,0,0).applyQuaternion(gripped.quaternion).angleTo(diningHandle)).toBeLessThan(.01);
     compare(75233+offset,basin,new THREE.Vector3(6.6,0,.9));
+    expect(new THREE.Vector3(1,0,0).applyQuaternion(gripped.quaternion).angleTo(new THREE.Vector3(1,0,0))).toBeLessThan(.01);
   }
   seek(60080);
   expect(gripped.position.y-table[1]).toBeGreaterThan(.14);
   expect(gripped.position.x).toBeCloseTo(table[0],2);
+  for (const ms of [61500,61650,62499,62500,62750,63000]) {
+    seek(ms);
+    expect(gripped.position.y, `carried mug at ${ms} ms`).toBeGreaterThan(table[1] + .02);
+  }
   seek(74750);
   expect(gripped.position.y).toBeGreaterThan(bounds(sinkId,"top").max.y + .015);
+  for (const handoff of [61650,73460,75233]) {
+    seek(handoff-1000/30);
+    const before = gripped.position.clone();
+    seek(handoff+1000/30);
+    expect(gripped.position.distanceTo(before), `cup at ${handoff} ms`).toBeLessThan(.015);
+  }
 
   const countertop = engine.find(sinkId)?.getObjectByName(sinkId+"_top");
   expect(countertop).toBeTruthy();

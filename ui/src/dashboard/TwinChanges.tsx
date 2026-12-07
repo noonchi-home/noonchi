@@ -1,14 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { ATTRIBUTES, GRAPH_ACTOR, STATES, graphWord } from "../../../src/world/vocab";
-import type { TwinEngine } from "../twin";
-import { REVIEWED_CUP, resolveCupPlacements, reviewedCupGrip } from "../twin/3d/cup-placement";
-import type { TwinEvidence } from "../twin/3d/observations";
-import { projectThree } from "../twin/3d/view";
+import { REVIEWED_CUP, projectThree, resolveCupPlacements, reviewedCupGrip, type TwinEngine, type TwinEvidence } from "../twin";
 import type { BoxSize } from "./fit";
-import { evidenceSurface, type HomeIndex } from "./home";
+import { AttributeChips, GraphChips, TraceInputChips } from "./GraphChips";
+import type { HomeIndex } from "./home";
 import type { Box } from "./labels";
 import { isResidentSpatial, type SceneChange, type SceneRow } from "./scene-graph";
-import { placeChangeTag } from "./twin-change-layout";
+import { COMPACT_TWIN_WIDTH, placeChangeTag } from "./twin-change-layout";
 import { twinSignalText, type TwinSignal } from "./twin-signals";
 
 const furnitureTypes = new Map([
@@ -30,6 +28,15 @@ type Annotation = {key: string; text: string; source?: string; at: number} & (
 );
 
 const screenVision = (row: SceneRow) => row.attribute?.name === "vision" && kind(row.attribute.node) === "tv";
+
+function ChangeChips({entry}: {entry: Annotation}) {
+  if ("row" in entry) return entry.row.attribute ? <AttributeChips {...entry.row.attribute} /> : <GraphChips {...entry.row} />;
+  const {signal} = entry;
+  if (signal.kind === "power") return <AttributeChips node={signal.device} name="power" value={signal.power} />;
+  if (signal.kind === "device-command")
+    return <GraphChips subject="act" relation={signal.power === "on" ? "turn_on" : "turn_off"} object={signal.device} />;
+  return <TraceInputChips input={{tokens:[{kind:"entity",value:signal.device},{kind:"action",value:"remote_sent"}]}} />;
+}
 
 function observedText(row: SceneRow, cloidGrip: boolean) {
   const object = text(row.object);
@@ -65,13 +72,12 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
         : isResident(subject) && cup.holder === "resident");
       return !restRelation || !("holder" in cup) && (cup.support === support || cup.id === object);
     });
-    if (!located) return null;
-    const [x, height, z] = located.at;
-    return {id, at:[x, height+.096, z]};
+    const at = located && engine.cupRimAnchor(located.cup.subject);
+    return at ? {id:located.cup.subject,at} : null;
   }
   if (isResident(subject)) {
     const at = engine.residentAnchor?.();
-    return at ? {id:"person_1", at} : null;
+    return at ? {id:subject, at} : null;
   }
   const id = row.attribute?.node ?? (subject === GRAPH_ACTOR.id ? object : subject);
   if (!id) return null;
@@ -80,7 +86,7 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
   const matches = [...home.objects].filter(([key,o]) => key === id || o.type === type && (!room || home.roomOf(key) === room));
   const known = matches.find(([key]) => key === id) ?? (matches.length === 1 ? matches[0] : undefined);
   if (!known) return null;
-  const at = engine.anchor(known[0], evidenceSurface(known[1].type));
+  const at = engine.anchor(known[0], known[1].type === "tv" ? "screen-top" : "object");
   return at ? {id:known[0],at} : null;
 }
 
@@ -104,18 +110,22 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
       key:row.key, at:since, row, text:observedText(row,cloidGrip), ...(screenVision(row) ? {source:"화면 관측"} : {}),
     }));
     const screenTags = observations.filter(tag => tag.kind === "observed-screen").sort((a,b) => b.at-a.at);
-    const primary = [...signalTags, ...screenTags, ...observations.filter(tag => tag.kind === "observed-person")];
-    return [...primary, ...observations.filter(tag => tag.kind === "scene")];
-  }, [changes, signals, cloidGrip]);
+    const priority = (tag: Annotation) => box.width <= COMPACT_TWIN_WIDTH && "row" in tag && handRelation(tag.row) ? 0
+      : tag.kind === "observed-person" ? 1 : 2;
+    const sceneTags = observations.filter(tag => tag.kind !== "observed-screen").sort((a,b) => priority(a)-priority(b));
+    return [...signalTags, ...screenTags, ...sceneTags];
+  }, [changes, signals, cloidGrip, box.width]);
 
   useLayoutEffect(() => {
     const layer = overlay.current;
     if (!layer || !annotated.length) return;
     const tags = [...layer.querySelectorAll<HTMLElement>("[data-twin-change]")];
     const lines = [...layer.querySelectorAll<SVGLineElement>("[data-change-leader]")];
-    const tails = [...layer.querySelectorAll<SVGPolylineElement>("[data-change-tail]")];
+    const dots = [...layer.querySelectorAll<SVGCircleElement>("[data-change-point]")];
     const boards = layer.closest(".monitor-twin");
     const draw = () => {
+      const camera = engine.camera;
+      if (!camera) return;
       const area = layer.getBoundingClientRect();
       const blocked = [...boards?.querySelectorAll(".monitor-vision, [data-trace-mark]") ?? []]
         .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)
@@ -127,13 +137,13 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
       const resolved = annotated.map((entry, i) => {
         const tag = tags[i];
         const line = lines[i];
-        const tail = tails[i];
-        if (!tag || !line || !tail) return null;
-        tag.style.visibility = line.style.visibility = tail.style.visibility = "hidden";
+        const dot = dots[i];
+        if (!tag || !line || !dot) return null;
+        tag.style.visibility = line.style.visibility = dot.style.visibility = "hidden";
         delete tag.dataset.anchor;
         if ("row" in entry) return {entry,i,located:resolveAnchor(entry.row,engine,home,cups)};
         const id = entry.kind === "power" ? entry.signal.device : "cloid";
-        const at = entry.kind === "power" ? engine.anchor(id,"screen") : engine.cloidAnchor();
+        const at = entry.kind === "power" ? engine.anchor(id,"screen-top") : engine.cloidAnchor();
         return {entry,i,located:at ? {id,at} : null};
       });
       const laterScreen = new Map<string,number>();
@@ -141,20 +151,26 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
         if (item?.entry.kind === "observed-screen" && item.located)
           laterScreen.set(item.located.id,Math.max(item.entry.at,laterScreen.get(item.located.id) ?? -Infinity));
       }
-      for (const item of resolved) {
-        if (!item?.located || !engine.camera || anchors.size >= 2) continue;
-        const {entry, i, located} = item;
-        if (anchors.has(located.id)) continue;
-        if (entry.kind === "power" && (laterScreen.get(located.id) ?? -Infinity) > entry.at) continue;
+      const projected = resolved.flatMap(item => {
+        if (!item?.located) return [];
+        if (item.entry.kind === "power" && (laterScreen.get(item.located.id) ?? -Infinity) > item.entry.at) return [];
+        return [{...item, located:item.located, point:projectThree(camera,box,item.located.at)}];
+      });
+      for (const item of projected) {
+        if (anchors.size >= 2) break;
+        const {i, located} = item;
+        const anchorKey = isResident(located.id) ? "person" : located.id;
+        if (anchors.has(anchorKey)) continue;
         const tag = tags[i];
         const line = lines[i];
-        const tail = tails[i];
+        const dot = dots[i];
         const size = sizes[i];
-        if (!tag || !line || !tail || !size?.width || !size.height) continue;
-        const p = projectThree(engine.camera,box,located.at);
-        const position = placeChangeTag(p,{width:size.width,height:size.height},box,taken,"signal" in entry);
+        if (!tag || !line || !dot || !size?.width || !size.height) continue;
+        const p = item.point;
+        const neighbors = projected.filter(other => other.located.id !== located.id).map(other => other.point);
+        const position = placeChangeTag(p,{width:size.width,height:size.height},box,taken,neighbors);
         if (!position) continue;
-        anchors.add(located.id);
+        anchors.add(anchorKey);
         taken.push({x0:position.x0-6,y0:position.y0-6,x1:position.x1+6,y1:position.y1+6});
         tag.dataset.anchor = located.id;
         tag.style.transform = `translate(${position.x0}px,${position.y0}px)`;
@@ -162,8 +178,9 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
         line.setAttribute("y1",String(p.y));
         line.setAttribute("x2",String(position.tip.x));
         line.setAttribute("y2",String(position.tip.y));
-        tail.setAttribute("points",position.tail);
-        tag.style.visibility = line.style.visibility = tail.style.visibility = "visible";
+        dot.setAttribute("cx",String(p.x));
+        dot.setAttribute("cy",String(p.y));
+        tag.style.visibility = line.style.visibility = dot.style.visibility = "visible";
       }
     };
     draw();
@@ -175,12 +192,15 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
     <svg aria-hidden="true" className="absolute inset-0 size-full">
       {annotated.map(({key}) => <g key={key}>
         <line data-change-leader className="twin-change-leader" />
-        <polyline data-change-tail className="twin-change-tail" />
+        <circle data-change-point className="twin-change-point" r="3" />
       </g>)}
     </svg>
-    {annotated.map(({key, kind, text:label, source}) => <div key={key} data-twin-change={key} data-twin-kind={kind} className="twin-change-tag">
-      <span>{label}</span>
-      {source && <span className="twin-change-source">{source}</span>}
+    {annotated.map(entry => <div key={entry.key} data-twin-change={entry.key} data-twin-kind={entry.kind} className="twin-change-tag">
+      <ChangeChips entry={entry} />
+      <span className="twin-change-caption">
+        <span className="twin-change-description">{entry.text}</span>
+        {entry.source && <span className="twin-change-source">{entry.source}</span>}
+      </span>
     </div>)}
   </div>;
 }

@@ -4,6 +4,7 @@ import { mapProjection, planToPixel, type MapCamera, type OrthoCamera, type Twin
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, type Bounds, type Camera, type Px } from "./camera";
 import type { BoxSize } from "./fit";
 import type { HomeIndex } from "./home";
+import { COMPACT_TWIN_WIDTH } from "./twin-change-layout";
 import { visionPanelSize } from "./vision-panel";
 
 export const ACTIVITY_CAMERA_MS = 640;
@@ -11,9 +12,9 @@ export const ACTIVITY_CAMERA_MS = 640;
 type Bearing = Required<Pick<MapCamera,"azimuth"|"elevation">>;
 type Area = "living" | "dining" | "kitchen";
 const STATIONS: Record<Area,{view:Bearing; work?:Bearing; margin:number}> = {
-  living: {view:{azimuth:145,elevation:54},margin:.85},
-  dining: {view:{azimuth:-125,elevation:48},work:{azimuth:-110,elevation:66},margin:.48},
-  kitchen: {view:{azimuth:-12,elevation:72},margin:.50},
+  living: {view:{azimuth:145,elevation:51},margin:.85},
+  dining: {view:{azimuth:-125,elevation:46},work:{azimuth:-110,elevation:59},margin:.48},
+  kitchen: {view:{azimuth:-12,elevation:64},margin:.50},
 };
 const SUBJECTS: Readonly<Record<string,Area>> = {
   sofa:"living", tv:"living", armchair:"living", coffee_table:"living",
@@ -97,7 +98,7 @@ function livingCamera(box: BoxSize, bearing: Bearing, subjects: readonly Bounds[
   const right = box.width - padding;
   const bottom = box.height - padding;
   const insetRight = vision.width + 24;
-  const insetBottom = vision.height + 24;
+  const insetBottom = vision.height + 24 + (box.width <= COMPACT_TWIN_WIDTH ? 46 : 0);
   const headroom = robot ? 46 : 0;
   const scale = Math.min(2.35,(right-padding)/(frame.x1-frame.x0),
     (bottom-padding-headroom)/(frame.y1-frame.y0), ...items.map(item => Math.max(

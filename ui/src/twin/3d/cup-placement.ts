@@ -1,15 +1,18 @@
 import { MathUtils } from "three";
+import { TAKE09_WORK_HEADINGS } from "../../../../src/shared/take09-calibration.ts";
 import type { TwinEngine } from "./engine";
 import type { TwinCup } from "./ObservedCup";
 import type { TwinEvidence } from "./observations";
 import { TAKE09_FILM } from "./resident-replay";
 import type { SurfaceLocation } from "./surface-contact";
 import type { CupReach } from "./cloid-reach";
+import type { ResidentCupMotion } from "./resident";
+import { DINING_MUG_YAW } from "./mug";
 
-export type CupGrip = {holder:"resident"; lift?:number} | {holder:"cloid"};
+export type CupGrip = {holder:"resident" | "cloid"};
 type Geometry = Pick<TwinEngine, "contactPoints"> & Partial<Pick<TwinEngine, "cupGrip">>;
 type Cup = Pick<TwinCup, "id" | "subject" | "support" | "surface">;
-type SurfacePlacement = {cup: Cup; at: [number, number, number]};
+type SurfacePlacement = {cup: Cup; at: [number, number, number]; yaw?:number};
 type CupPlacement = {cup: Cup | {subject:string; holder:CupGrip["holder"]}; at: [number, number, number]};
 type Evidence = Pick<TwinEvidence, "cups" | "residentReplay">;
 const CUP_CONTACT_LIMIT = 16;
@@ -45,9 +48,21 @@ export function reviewedCupGrip(evidence: Evidence): CupGrip | null {
   const ms = reviewedCupTime(evidence);
   if (ms === undefined) return null;
   if (ms >= 2300 && ms < FIRST_REST) return {holder:"resident"};
-  if (ms >= DRINKING_LIFT && ms < DRINKING_REST) return {holder:"resident",lift:
-    MathUtils.smoothstep(ms,DRINKING_LIFT,20100)*(1-MathUtils.smoothstep(ms,22600,DRINKING_REST))};
+  if (ms >= DRINKING_LIFT && ms < DRINKING_REST) return {holder:"resident"};
   return ms >= TRANSPORT_LIFT && ms < SINK_RELEASE ? {holder:"cloid"} : null;
+}
+
+export function reviewedResidentCup(engine: Geometry, ms: number | undefined): ResidentCupMotion | undefined {
+  if (ms === undefined || ms < 18100 || ms >= 24800) return undefined;
+  const {cup,location} = reviewedTable;
+  const [table] = engine.contactPoints(cup.id,cup.surface,1,location);
+  if (!table) return undefined;
+  const smooth = (from: number, until: number) => MathUtils.smoothstep(ms,from,until);
+  return {table,
+    reach:smooth(18100,DRINKING_LIFT)*(1-smooth(DRINKING_REST,24800)),
+    lift:smooth(DRINKING_LIFT,20170)*(1-smooth(22550,DRINKING_REST)),
+    tilt:smooth(19660,20520)*(.53+.25*smooth(20700,21700))*(1-smooth(22420,23200)),
+  };
 }
 
 export function resolveCupSurfaces(engine: Geometry, evidence: Evidence): SurfacePlacement[] {
@@ -67,7 +82,7 @@ export function resolveCupSurfaces(engine: Geometry, evidence: Evidence): Surfac
     if (placement) {
       const {cup,location} = placement;
       const [at] = engine.contactPoints(cup.id,cup.surface,1,location);
-      if (at) return [{cup,at},...placements];
+      if (at) return [{cup,at,yaw:placement === reviewedTable ? DINING_MUG_YAW : 0},...placements];
     }
   }
   return placements;
@@ -82,20 +97,28 @@ export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupP
 
 type ReachKey = readonly [atMs:number, outside:number, lift:number, weight:number];
 const pickup: ReachKey[] = [
-  [57550,.38,.11,0], [58200,.38,.11,1], [58950,0,.11,1], [59500,0,0,1],
-  [59600,0,0,1], [60150,0,.16,1], [60850,.38,.16,1], [61650,.38,.11,0],
+  [57550,.32,.11,0], [58200,.32,.11,1], [58850,0,.04,1], [59080,0,0,1],
+  [59600,0,0,1], [60150,0,.16,1], [60850,.16,.16,1], [61650,.16,.09,0],
 ];
 const setdown: ReachKey[] = [
-  [73350,.38,.26,0], [73950,.38,.26,1], [74680,0,.26,1], [75180,0,0,1],
-  [75280,0,0,1], [75930,0,.26,1], [76630,.38,.26,1], [77380,.38,.26,0],
+  [73460,.32,.26,0], [73950,.32,.26,1], [74680,0,.26,1], [75180,0,0,1],
+  [75280,0,0,1], [75930,0,.26,1], [76630,.32,.26,1], [77380,.32,.26,0],
 ];
 
 export function reviewedCloidCarry(ms: number | undefined): boolean {
   return ms !== undefined && ms >= pickup[0]![0] && ms <= setdown.at(-1)![0];
 }
 
+export function reviewedCloidCupYaw(ms: number | undefined, chassisYaw: number): number {
+  if (ms === undefined) return 0;
+  const carried = DINING_MUG_YAW + MathUtils.degToRad(TAKE09_WORK_HEADINGS.table - chassisYaw);
+  const shortest = MathUtils.euclideanModulo(carried + Math.PI,2 * Math.PI) - Math.PI;
+  return MathUtils.lerp(shortest,0,MathUtils.smoothstep(ms,setdown[0]![0],setdown[2]![0]));
+}
+
 export function reviewedCloidReach(engine: Geometry, ms: number | undefined): CupReach | undefined {
   if (ms === undefined) return undefined;
+  if (ms >= pickup.at(-1)![0] && ms <= setdown[0]![0]) return {kind:"carry"};
   const work = [{keys:pickup,placement:reviewedTable}, {keys:setdown,placement:reviewedBasin}]
     .find(({keys}) => keys[0]![0] < ms && ms <= keys.at(-1)![0]);
   if (!work) return undefined;
@@ -106,8 +129,9 @@ export function reviewedCloidReach(engine: Geometry, ms: number | undefined): Cu
   const [at] = engine.contactPoints(cup.id,cup.surface,1,location);
   if (!at) return undefined;
   const t = MathUtils.smoothstep(ms,a[0],b[0]);
+  const from = ms > pickup.at(-2)![0] && ms <= SINK_RELEASE ? "carry" : "idle";
   return {
-    at, surface:cup.surface,
+    kind:"surface", at, surface:cup.surface, from,
     outside:MathUtils.lerp(a[1],b[1],t),
     height:at[1]+MathUtils.lerp(a[2],b[2],t),
     weight:MathUtils.lerp(a[3],b[3],t),

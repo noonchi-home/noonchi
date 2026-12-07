@@ -99,7 +99,9 @@ export class CloidView {
       head.quaternion.premultiply(this.headTurn.setFromAxisAngle(this.headAxis,THREE.MathUtils.degToRad(pose.yaw-pose.gazeYaw)));
       this.aimedHead = head;
     }
-    if (reach && reach.weight > 0 && this.model.grip) this.posedReach = reachMug(this.group,this.model.grip,reach,head ?? null);
+    if (reach && (reach.kind === "carry" || reach.weight > 0) && this.model.grip) {
+      this.posedReach = reachMug(this.group,this.model.grip,reach,head ?? null);
+    }
   }
 
   cupGrip(): [number,number,number] | null {
@@ -110,6 +112,16 @@ export class CloidView {
 
   cameraOrigin(): THREE.Vector3 | undefined {
     if (this.group.visible) return this.model?.eyes?.getWorldPosition(this.eyesWorld);
+  }
+
+  anchor(): [number,number,number] | null {
+    if (!this.group.visible) return null;
+    const head = this.model?.eyes?.parent ?? this.group.getObjectByName("Head");
+    if (!head) return null;
+    const bounds = new THREE.Box3().setFromObject(head,true);
+    if (bounds.isEmpty()) return null;
+    const center = bounds.getCenter(new THREE.Vector3());
+    return [center.x,bounds.max.y,center.z];
   }
 
   private loadModel(): void {

@@ -9,6 +9,55 @@ import { sceneChanges, updateSceneChanges } from "../../src/dashboard/scene-grap
 import type { TwinEngine } from "../../src/twin";
 import { projectThree } from "../../src/twin/3d/view";
 import { HOME, TABLE } from "./cup-run";
+import { liveTwinSignals, recordedTwinSignals, updateLiveTwinPower } from "../../src/dashboard/twin-signals";
+
+it.each(["live","replay"] as const)("anchors the %s TV readback to the upper edge and keeps its graph values", mode => {
+  const box = {width:390,height:270};
+  const camera = new OrthographicCamera(-5,5,3,-3,1,100);
+  camera.position.set(0,7,10);
+  camera.lookAt(0,0,0);
+  camera.updateMatrixWorld(true);
+  const [device] = [...HOME.objects].find(([,object]) => object.type === "tv")!;
+  const upperEdge: [number,number,number] = [2,1.34,0];
+  const crown: [number,number,number] = [-2,1.65,0];
+  const anchor: TwinEngine["anchor"] = (_,surface) => surface === "screen-top" ? upperEdge : [2,.94,0];
+  const engine = {camera,anchor,cloidAnchor:()=>crown} as unknown as TwinEngine;
+  const now = 1600;
+  const source = "relay";
+  const stamp = new Date(1000).toISOString();
+  const power = updateLiveTwinPower(undefined,{id:device,online:true,twin:{power:"on"},matter:{},updatedAt:stamp,
+    readback:{source,deviceId:device,at:stamp}});
+  const signals = mode === "live" ? liveTwinSignals(power,[],new Set([device]),now) : recordedTwinSignals([
+    {key:"power",seq:0,atMs:1000,playback:{url:"review",seconds:1},
+      delivery:{id:0,seq:0,session:"session",event:"node_delivery",topic:"/device/changes",from:"devices",to:"world",
+        issued_ms:1000,received_ms:1000,message:"",device_id:device,status:"confirmed",power:"on",state_source:source}},
+    {key:"command",seq:1,atMs:1500,playback:{url:"review",seconds:1.5},
+      delivery:{id:1,seq:1,session:"session",event:"node_delivery",topic:"/device/command",from:"act",to:"devices",
+        issued_ms:1500,received_ms:1500,message:"TV 끄기 요청",device_id:device,status:"requested"}},
+  ],device);
+  const readBounds = vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function (this:HTMLElement) {
+    return this.matches("[data-twin-change]") ? new DOMRect(0,0,150,34) : new DOMRect(0,0,box.width,box.height);
+  });
+  try {
+    const view = render(<TwinChanges changes={[]} signals={signals} engine={engine} home={HOME} box={box} evidence={null}/>);
+    const tag = view.container.querySelector('[data-twin-kind="power"]');
+    expect(tag).toBeVisible();
+    expect([...tag!.querySelectorAll("[data-graph-chips] > *")].map(chip=>chip.textContent)).toEqual([device,"power","=","on"]);
+    expect(tag).toHaveTextContent("중계기 신호");
+    const point = view.container.querySelector('[data-change-point][style*="visible"]');
+    expect(Number(point?.getAttribute("cx"))).toBeCloseTo(projectThree(camera,box,upperEdge).x);
+    expect(Number(point?.getAttribute("cy"))).toBeCloseTo(projectThree(camera,box,upperEdge).y);
+    const command = view.container.querySelector('[data-twin-kind="device-command"]');
+    if (mode === "replay") {
+      expect(command).toBeVisible();
+      expect(command).toHaveAttribute("data-anchor","cloid");
+      expect([...command!.querySelectorAll("[data-graph-chips] > *")].map(chip=>chip.textContent)).toEqual(["act","turn_off",device]);
+      expect(command).toHaveTextContent("기기 노드");
+    }
+  } finally {
+    readBounds.mockRestore();
+  }
+});
 
 it("links an observed placement to the rendered mug rim and projects again after the camera turns", () => {
   const box = {width:500,height:300};
@@ -21,7 +70,8 @@ it("links an observed placement to the rendered mug rim and projects again after
   turn(0);
   const onDraw = vi.fn<(draw: () => void) => () => void>(() => () => {});
   const base: [number,number,number] = [1,0.75,2];
-  const engine = {camera, onDraw, contactPoints:()=>[base], anchor:() => null} as unknown as TwinEngine;
+  const rim: [number,number,number] = [base[0],base[1]+.079,base[2]-.031];
+  const engine = {camera, onDraw, contactPoints:()=>[base], anchor:() => null, cupRimAnchor:()=>rim} as unknown as TwinEngine;
   const change = {subject:"cup_1", relation:"placed_on", object:"dining_table", place:"kitchen"};
   const changes = sceneChanges([updateSceneChanges(undefined,1000,[change])],1500);
   const rect = vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function (this:HTMLElement) {
@@ -43,8 +93,8 @@ it("links an observed placement to the rendered mug rim and projects again after
     expect(tag).toHaveTextContent("컵");
     expect(tag).toHaveTextContent("위에 있다");
     expect(tag).toHaveTextContent("식탁");
-    const rim: [number,number,number] = [base[0],base[1]+.096,base[2]];
     expect(Number(leader?.getAttribute("x1"))).toBeCloseTo(projectThree(camera,box,rim).x);
+    expect(Number(leader?.getAttribute("y1"))).toBeCloseTo(projectThree(camera,box,rim).y);
     const before = Number(leader?.getAttribute("x1"));
     act(() => { turn(7); onDraw.mock.lastCall?.[0](); });
     expect(Number(leader?.getAttribute("x1"))).not.toBeCloseTo(before);
@@ -71,7 +121,8 @@ it("keeps reviewed cup anchors and shows the observed person posture even when t
   const engine = {camera, find:() => model, anchor:(_, surface) => surface === "seat" ? seat : null,
     contactPoints:id => [id === TABLE ? table : sink], cupGrip:() => grip,
     residentAnchor:() => [2,1,-.5],
-  } satisfies Pick<TwinEngine,"camera"|"find"|"anchor"|"contactPoints"|"cupGrip"|"residentAnchor">;
+    cupRimAnchor:(): [number,number,number] => [1,.85,1],
+  } satisfies Pick<TwinEngine,"camera"|"find"|"anchor"|"contactPoints"|"cupGrip"|"residentAnchor"> & {cupRimAnchor:()=>[number,number,number]};
   const placed = {subject:"cup",relation:"placed_on",object:"dining_table",place:"kitchen"};
   const held = {subject:"person_1",relation:"holding",object:"cup_1",place:"kitchen"};
   const cloid = {...held,subject:GRAPH_ACTOR.id};
@@ -79,10 +130,13 @@ it("keeps reviewed cup anchors and shows the observed person posture even when t
   const sitting = {...standing,relation:"sitting_on"};
   const inside = {subject:"cup",relation:"inside",object:"sink",place:"kitchen"};
   const room = {subject:"sink",relation:"kitchen",object:"none",place:"kitchen"};
-  const sceneAt = (ms: number, ...rows: SceneRelation[]) =>
-    <TwinChanges changes={sceneChanges([updateSceneChanges(undefined,ms,rows)],ms)}
+  const sceneAt = (ms: number, ...rows: SceneRelation[]) => {
+    const base = ms >= 75233 ? sink : ms >= 59550 ? grip : table;
+    engine.cupRimAnchor = () => [base[0],base[1]+.096,base[2]];
+    return <TwinChanges changes={sceneChanges([updateSceneChanges(undefined,ms,rows)],ms)}
       engine={engine as unknown as TwinEngine} home={HOME} box={box}
       evidence={{residentReplay:{home:"mokryeon_180b",film:TAKE09_FILM,ms}}}/>;
+  };
   const rect = vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function (this:HTMLElement) {
     return this.matches("[data-twin-change]") ? new DOMRect(0,0,120,24) : new DOMRect(0,0,box.width,box.height);
   });
@@ -106,10 +160,13 @@ it("keeps reviewed cup anchors and shows the observed person posture even when t
     view.rerender(sceneAt(11300, standing, placed));
     const person = () => tags().find(tag => tag.dataset.anchor === "person_1");
     expect(person()).toHaveTextContent("의자 옆에 서 있다");
-    const tail = view.container.querySelector("polyline[data-change-tail][style*='visible']");
-    expect(tail).toBeInTheDocument();
+    const chips = () => [...person()!.querySelectorAll("[data-graph-chips] > *")].map(chip=>chip.textContent);
+    expect(chips()).toEqual(["person_1","standing_at","chair"]);
     view.rerender(sceneAt(28200, {...standing,object:"floor"}));
     expect(person()).toHaveTextContent("바닥에 서 있다");
+    expect(chips()).toEqual(["person_1","standing_at","floor"]);
+    view.rerender(sceneAt(28372, {...standing,object:"dining_table"}));
+    expect(chips()).toEqual(["person_1","standing_at","dining_table"]);
     view.rerender(sceneAt(28500, {...sitting,object:"couch"}));
     expect(person()).toHaveTextContent("소파에 앉아 있다");
     expect(tags()).toHaveLength(1);

@@ -2,42 +2,50 @@ import type { BoxSize } from "./fit";
 import type { Box } from "./labels";
 
 type Point = {x: number; y: number};
-type Attachment = "top" | "bottom" | "left" | "right";
 const intersects = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 const contains = (box: Box, p: Point) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
 const clamp = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high);
 const EDGE = 8;
-const GAP = 26;
-const TAIL = 7;
-const TAIL_HALF = 5;
+const GAP = 19;
+const CONNECTOR_CLEARANCE = 2;
+const MAX_LEADER = 96;
+export const COMPACT_TWIN_WIDTH = 520;
 
-export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: readonly Box[], aboveOnly = false) {
+export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: readonly Box[], neighbors: readonly Point[] = []) {
   if (!contains({x0:EDGE,y0:EDGE,x1:box.width-EDGE,y1:box.height-EDGE}, at) || blocked.some(b => contains(b, at)) ||
       tag.width > box.width - 2 * EDGE || tag.height > box.height - 2 * EDGE) return null;
   const center = at.x - tag.width / 2;
-  const offsets = [0, -tag.width * .38, tag.width * .38, -tag.width * .62, tag.width * .62];
-  const preferred: {x: number; y: number; side: Attachment}[] = offsets.map(x => ({x:center+x,y:at.y-tag.height-GAP,side:"bottom"}));
-  if (!aboveOnly) {
-    preferred.push(...offsets.map(x => ({x:center+x,y:at.y+GAP,side:"top" as const})),
-      {x:at.x+GAP,y:at.y-tag.height/2,side:"left"}, {x:at.x-tag.width-GAP,y:at.y-tag.height/2,side:"right"});
+  let nearest = Infinity;
+  let outward = 0;
+  for (const point of neighbors) {
+    const dx = point.x - at.x;
+    const dy = point.y - at.y;
+    const distance = Math.hypot(dx,dy);
+    if (distance >= nearest || Math.abs(dx) > tag.width * .75 || Math.abs(dy) > tag.height + GAP) continue;
+    nearest = distance;
+    outward = (dx > 0 || (dx === 0 && dy > 0)) ? -.5 : .5;
   }
-  for (const {x, y, side} of preferred) {
+  const offsets = [outward, 0, -.38, .38, -.62, .62, -.78, .78].map(offset => offset * tag.width);
+  const preferred = [GAP,GAP+tag.height/2,GAP+tag.height+6].flatMap(gap =>
+    offsets.map(x => ({x:center+x,y:at.y-tag.height-gap})));
+  const compact = box.width <= COMPACT_TWIN_WIDTH;
+  if (compact) {
+    const edges = blocked.flatMap(b => [b.x0-tag.width,b.x1]).sort((a,b) => Math.abs(a-center)-Math.abs(b-center));
+    preferred.push(...[GAP,GAP-4,GAP+tag.height+6].flatMap(gap =>
+      edges.map(x => ({x,y:at.y-tag.height-gap}))));
+  }
+  for (const {x, y} of preferred) {
     const x0 = clamp(x, EDGE, box.width - tag.width - EDGE);
     const y0 = clamp(y, EDGE, box.height - tag.height - EDGE);
     const rect = {x0, y0, x1:x0+tag.width, y1:y0+tag.height};
-    const vertical = side === "top" || side === "bottom";
-    const sign = side === "bottom" || side === "right" ? 1 : -1;
-    const xBase = vertical ? clamp(at.x,x0+12,rect.x1-12) : side === "left" ? x0 : rect.x1;
-    const yBase = vertical ? side === "top" ? y0 : rect.y1 : clamp(at.y,y0+10,rect.y1-10);
-    const gap = sign * (vertical ? at.y - yBase : at.x - xBase);
-    const tip = {x:xBase + (vertical ? 0 : sign*TAIL),y:yBase + (vertical ? sign*TAIL : 0)};
-    const leader = {x0:Math.min(xBase,at.x)-TAIL_HALF,y0:Math.min(yBase,at.y)-TAIL_HALF,
-      x1:Math.max(xBase,at.x)+TAIL_HALF,y1:Math.max(yBase,at.y)+TAIL_HALF};
-    if (gap < GAP - 4 || Math.hypot(at.x-tip.x,at.y-tip.y) > GAP * 1.75 ||
+    const gap = at.y - rect.y1;
+    const tip = {x:clamp(at.x,x0+8,rect.x1-8),y:rect.y1+CONNECTOR_CLEARANCE};
+    const leader = {x0:Math.min(tip.x,at.x)-CONNECTOR_CLEARANCE,y0:Math.min(tip.y,at.y)-CONNECTOR_CLEARANCE,
+      x1:Math.max(tip.x,at.x)+CONNECTOR_CLEARANCE,y1:Math.max(tip.y,at.y)+CONNECTOR_CLEARANCE};
+    const reach = compact ? Math.max(MAX_LEADER,tag.width*.7) : MAX_LEADER;
+    if (gap < GAP - 4 || Math.hypot(at.x-tip.x,at.y-tip.y) > reach ||
         blocked.some(b => intersects(rect,b) || intersects(leader,b))) continue;
-    const baseA = {x:xBase - (vertical ? TAIL_HALF : 0),y:yBase - (vertical ? 0 : TAIL_HALF)};
-    const baseB = {x:xBase + (vertical ? TAIL_HALF : 0),y:yBase + (vertical ? 0 : TAIL_HALF)};
-    return {...rect,tip,tail:`${baseA.x},${baseA.y} ${tip.x},${tip.y} ${baseB.x},${baseB.y}`};
+    return {...rect,tip};
   }
   return null;
 }
