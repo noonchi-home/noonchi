@@ -505,7 +505,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
         socket.push({ type: "plan", plan });
         socket.push({ type: "eye", eye });
       });
-      await waitFor(() => expect(engine.setEye).toHaveBeenLastCalledWith(eye));
+      await waitFor(() => expect(engine.setEye).toHaveBeenLastCalledWith(eye, null, true));
       expect(container.querySelector("main")).toHaveAttribute("data-step", "1");
     } finally {
       unmount();

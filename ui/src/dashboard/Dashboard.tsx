@@ -39,6 +39,8 @@ import { selectedReplay } from "../lib/replay-source";
 import { RobotViewControls, TwinControls } from "./ReplayControls";
 import { Button } from "../components/ui/button";
 import { useLivePovGaze } from "./use-live-pov-gaze";
+import type { RobotState } from "../../../src/contract/machines";
+import { liveRobotActs, useRobotView } from "./robot-view";
 import { RobotLocator } from "./RobotLocator";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
@@ -145,7 +147,7 @@ function useHomeData(home: string | null): HomeData | null {
  * 바뀌면 CAMERA_MS 동안 옮긴다(움직임 줄이기면 바로). 종류를 정하기 전(home null)에는 캔버스 없이 틀만.
  * 엔진이 뜨고 버려질 때 onEngine, 첫 그림을 그리면 onReady.
  */
-function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, residentFrame, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout, navigation }: {
+function BakedStage({ home, homeData, layout, trace, plans, plan, robot, eye, livePov, residentFrame, goal, checks, devices, onEngine: toLive, onReady: toReady, onTwin, moment, momentRooms, manual, recordedLayout, navigation }: {
   navigation?: ReactNode;
   residentFrame: ResidentFrame | null;
   manual?: SessionController; recordedLayout?: RecordedLayout;
@@ -157,6 +159,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   plans: readonly (PlanView | null | undefined)[];
   layout: PageLayout;
   plan: PlanView | null;
+  robot: RobotState | null;
   eye: EyeEvent | null;
   livePov: boolean;
   /** 미리 세운 목표(goal.ts): 선 동안 치울 물건 위 빨간 고리. */
@@ -175,15 +178,15 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   const size = useLayoutBox(box);
   const v = home ? BAKE_VIEWS[home] : undefined;
   const [engine, setEngine] = useState<TwinEngine | null>(null);
-  const [firstPerson, setFirstPerson] = useState(false);
+  const { firstPerson, toggle } = useRobotView(liveRobotActs(robot, plan));
   const measured = livePov && eye?.tracking === "ok" && !eye.estimated && Array.isArray(eye.position) &&
     [eye.position[0],eye.position[1],eye.height_m,eye.yaw_deg,eye.pitch_deg].every(Number.isFinite) ? eye : null;
-  const displayEye = useLivePovGaze(home, measured, !moment && firstPerson);
+  const displayEye = useLivePovGaze(home, measured, !moment);
   const pov = !moment && firstPerson ? displayEye : null;
   // 트윈 말풍선은 에이전트가 다룬 가전만(두뇌 「지켜봄」·「확인」 말풍선은 그리지 않는다)
   const list = checks.turn;
   // 말풍선·이름표가 비킬 클로이드 자리는 부채꼴을 그리는 자리(방 안·벽에서 떨어진 자리)다. 엔진에는 받은 눈을 그대로 넣는다
-  const drawn = useMemo(() => (eye && engine && !eye.estimated ? { ...eye, position: engine.stand(eye.position) } : eye), [eye, engine]);
+  const drawn = displayEye ?? eye;
   const frame = useMemo(() => {
     if (!v || !homeData) return null;
     const anchor = (id: string) => engine?.anchor(id, evidenceSurface(homeData.index.objects.get(id)?.type)) ?? null;
@@ -209,8 +212,8 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   const focus = moment ? moment.focus : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
   const sink = homeData?.sinkId;
   const goingToSink = sink && frame?.step?.target?.objectId === sink;
-  const activity = v && evidence && !pov && size.width && size.height
-    ? cameraForActivity({engine,view:v,box:size,whole,yaw:measured?.yaw_deg,
+  const activity = v && evidence && size.width && size.height
+    ? cameraForActivity({engine,view:v,box:size,whole,
       evidence:goingToSink ? {...evidence,activity:{id:sink,withResident:false}} : evidence}) : null;
   // 맞출 곳(계획 단계는 그 단계에 중요한 것, 지켜보기는 클로이드가 있는 방)을 빈 곳 가운데에 두고 빈 곳을 채우게 당긴다
   const framing = !v || size.width <= 0 || size.height <= 0 ? null
@@ -232,7 +235,9 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
     return mode === "" || mode === "1";
   }, []);
   // 맞춘 눈은 시야각 부채꼴로(엔진이 뜬 뒤에도 마지막 눈을 넣는다). 밤 반성 동안은 부채꼴을 그리지 않는다
-  useEffect(() => { engine?.setEye(moment || firstPerson ? null : eye); }, [engine, eye, moment, firstPerson]);
+  useEffect(() => {
+    engine?.setEye(moment ? null : displayEye ?? (measured ? null : eye), null, !!displayEye);
+  }, [engine, eye, moment, measured, displayEye]);
   const onEngine = useCallback((e: TwinEngine | null) => {
     setEngine(e);
     toLive(e);
@@ -246,7 +251,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
       {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence}
-        showActivitySeat={!!activity} animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
+        showActivitySeat={!pov && !!activity} animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
       {!pov && !rotated && v && cam && frame && homeData && (
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
@@ -254,7 +259,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
         />
       )}
       <TwinControls>{!diagnostics && !moment && (home || navigation) && <>
-        {home && <RobotViewControls eye={displayEye} active={!!pov} toggle={() => setFirstPerson(value => !value)}
+        {home && <RobotViewControls eye={displayEye} active={!!pov} toggle={toggle}
           status={displayEye ? "측정된 위치" : "로봇 위치 측정 전"} />}
         {pov && homeData && <div className="[&>*]:static"><RobotLocator home={homeData.index} eye={pov} residentRoom={evidence?.residentRoom}/></div>}
         {navigation}
@@ -425,7 +430,7 @@ export function Dashboard() {
       </TwinStage>
     )
     : (layout: PageLayout) => (
-      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} eye={dash.eye} livePov={connected === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
+      <BakedStage manual={manual.latest ? manual : undefined} recordedLayout={recordedLayout} home={kind === "three" ? homeId : null} homeData={homeData} layout={layout} trace={dash.trace} plans={tracePlans} plan={dash.plan} robot={dash.robots.at(-1) ?? null} eye={dash.eye} livePov={connected === true} goal={goal} checks={checks} devices={devices} onEngine={onEngine} onReady={onBakedReady} onTwin={onTwinMarks}
         navigation={replayNavigation} residentFrame={connected === true && !selectedReplay() ? residentFrame : null}
         moment={reflection.active ? reflection.moment : null} momentRooms={momentRooms} />
     );

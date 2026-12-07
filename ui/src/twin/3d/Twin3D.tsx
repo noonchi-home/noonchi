@@ -39,8 +39,7 @@ interface TwinProps {
 }
 
 export function Twin3D(props: TwinProps) {
-  // 모드 전환 중 이전 WebGL 문맥을 해제해도 새 캔버스에는 영향을 주지 않는다.
-  return <TwinCanvas key={props.home + (props.eye ? "/eye" : "/map")} {...props} />;
+  return <TwinCanvas key={props.home} {...props} />;
 }
 
 function TwinCanvas({ home, box, view, eye, evidence, showActivitySeat, animateResident = true, residentContinuity = 0,
@@ -49,6 +48,7 @@ function TwinCanvas({ home, box, view, eye, evidence, showActivitySeat, animateR
   const [engine, setEngine] = useState<TwinEngine | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const eyeMode = useRef(false);
   const latest = useRef({ box, view, eye, onReady, onEngine });
   latest.current = { box, view, eye, onReady, onEngine };
   const sized = box.width > 0 && box.height > 0;
@@ -60,7 +60,7 @@ function TwinCanvas({ home, box, view, eye, evidence, showActivitySeat, animateR
     let made: TwinEngine | null = null;
     // StrictMode의 붙였다 떼기에서는 시작하지 않는다(같은 그림판에 엔진 둘이 붙지 않게)
     const start = setTimeout(() => {
-      TwinEngine.load({ canvas: el, home, box: latest.current.box, dpr: window.devicePixelRatio || 1, eye: latest.current.eye })
+      TwinEngine.load({ canvas: el, home, box: latest.current.box, dpr: window.devicePixelRatio || 1 })
         .then((e) => {
           if (!live) { e.dispose(); return; }
           made = e;
@@ -72,6 +72,7 @@ function TwinCanvas({ home, box, view, eye, evidence, showActivitySeat, animateR
           });
           e.resize(latest.current.box);
           if (latest.current.eye) e.setFirstPersonPose(latest.current.eye);
+          eyeMode.current = !!latest.current.eye;
           e.setView(latest.current.view, 0);
           setEngine(e);
           latest.current.onEngine?.(e);
@@ -86,15 +87,18 @@ function TwinCanvas({ home, box, view, eye, evidence, showActivitySeat, animateR
       live = false;
       clearTimeout(start);
       if (made) { latest.current.onEngine?.(null); made.dispose(); }
+      eyeMode.current = false;
       setEngine(null);
       setReady(false);
     };
   }, [home, sized]);
 
   useEffect(() => { engine?.resize(box); }, [engine, box.width, box.height]);
-  useEffect(() => { if (!latest.current.eye) engine?.setView(latest.current.view, moveMs); }, [engine, view.cx, view.cy, view.scale, view.azimuth, moveMs]);
+  useLayoutEffect(() => { engine?.setView(latest.current.view, moveMs); }, [engine, view.cx, view.cy, view.scale, view.azimuth, moveMs]);
   useLayoutEffect(() => {
-    if (latest.current.eye) engine?.setFirstPersonPose(latest.current.eye);
+    if (!engine) return;
+    if (latest.current.eye || eyeMode.current) engine.setFirstPersonPose(latest.current.eye ?? null);
+    eyeMode.current = !!latest.current.eye;
   }, [engine, eye?.position[0], eye?.position[1], eye?.height_m, eye?.yaw_deg, eye?.pitch_deg]);
 
   return (

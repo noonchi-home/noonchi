@@ -10,6 +10,10 @@ describe("CLOiD in the twin", () => {
     const arm = new THREE.Object3D();
     arm.name = "Arm";
     model.add(arm);
+    const lens = new THREE.Object3D();
+    lens.name = "Primary chest camera glass";
+    lens.position.set(0, .95, .14);
+    model.add(lens);
     const clip = (name: string, angle: number) => new THREE.AnimationClip(name, 2, [
       new THREE.NumberKeyframeTrack("Arm.rotation[x]", [0, 1, 2], [0, angle, 0]),
     ]);
@@ -22,6 +26,10 @@ describe("CLOiD in the twin", () => {
     expect(root.getWorldPosition(new THREE.Vector3()).toArray()).toEqual([2, 0, 4]);
     expect(new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion).x).toBeCloseTo(1);
     expect(root.scale.toArray()).toEqual([.8, 1, .8]);
+    const origin = view.cameraOrigin();
+    expect(origin?.x).toBeCloseTo(2 + .8 * .14);
+    expect(origin?.y).toBeCloseTo(.95);
+    expect(origin?.z).toBeCloseTo(4);
     expect(arm.rotation.x).toBeCloseTo(1);
     view.draw({ at: [2, 4], yaw: 0 }, false, { clip: "CloidAct", seconds: .5 }, 32);
     expect(arm.rotation.x).toBeCloseTo(.5);

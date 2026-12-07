@@ -6,13 +6,12 @@ import type { ActivityTarget } from "./recorded-twin-evidence";
 
 export const ACTIVITY_CAMERA_MS = 640;
 
-export function cameraForActivity({engine, view, box, whole, evidence, yaw}: {
+export function cameraForActivity({engine, view, box, whole, evidence}: {
   engine: Pick<TwinEngine,"find"|"anchor"> | null;
   view: OrthoCamera;
   box: {width: number; height: number};
   whole: Bounds | null;
   evidence: TwinEvidence & {activity: ActivityTarget | null};
-  yaw?: number;
 }): MapCamera | null {
   const target = evidence.activity;
   const object = engine && target && engine.find(target.id);
@@ -47,22 +46,18 @@ export function cameraForActivity({engine, view, box, whole, evidence, yaw}: {
       }
     }
   }
-  // Robot yaw and the registered oblique camera use different axes. Steps avoid framing noise within an observation.
-  const azimuth = yaw !== undefined && Number.isFinite(yaw) ? 180 - Math.round(yaw/10)*10 : undefined;
-  const projection = azimuth === undefined ? view : {...view,azimuth};
   const points: Px[] = [];
   for (const subject of subjects) {
     const {min,max} = subject.expandByScalar(framedResident ? .11 : .16);
     for (const x of [min.x,max.x]) for (const y of [min.y,max.y]) for (const z of [min.z,max.z]) {
-      points.push(planToPixel(projection,[x,z],y));
+      points.push(planToPixel(view,[x,z],y));
     }
   }
   const visionWidth = Math.min(212,Math.max(110,box.width*.24));
   const visionBottom = Math.min(box.height*.3,visionWidth*9/16+16);
   const pad = framedResident && box.width >= 520 ? {top:18,right:visionWidth+24,bottom:20,left:16}
     : {top:visionBottom,right:16,bottom:20,left:16};
-  const camera = wideCamera(projection,box,boundsOf(points),pad,whole,9,5.5);
-  return {...camera,...(azimuth !== undefined && {azimuth})};
+  return wideCamera(view,box,boundsOf(points),pad,whole,9,5.5);
 }
 
 export function useRotatedActivity(engine: TwinEngine | null, camera: MapCamera | null): boolean {

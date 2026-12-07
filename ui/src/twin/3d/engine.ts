@@ -11,7 +11,7 @@ import { scene3d } from "../../../../src/design/tokens.ts";
 import type { CaptureSurface } from "./capture-surface";
 import { CloidView, type CloidMotion } from "./cloid";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
-import { applyDefaultView, applyInteriorView, viewHeading, type SceneData } from "./cutaway";
+import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
 import { FAN, createEyeFan, type EyeFan } from "./eye";
 import { bakedGround } from "./ground";
 import { HOME_LIGHTS, addLights } from "./light";
@@ -92,7 +92,14 @@ export class TwinEngine {
     this.requestRender();
   }
   readonly scene = new THREE.Scene();
-  readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
+  private readonly mapCamera = new THREE.OrthographicCamera();
+  private readonly eyeCamera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
+  private interior = false;
+  private readonly setInterior: ReturnType<typeof applyDefaultView>["setInterior"];
+
+  get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera {
+    return this.interior ? this.eyeCamera : this.mapCamera;
+  }
   readonly root: THREE.Group;
   readonly states: TwinStates;
   readonly merge: StaticMerge;
@@ -134,7 +141,7 @@ export class TwinEngine {
       renderer.toneMapping = THREE.CustomToneMapping;
       renderer.toneMappingExposure = 1;
       renderer.shadowMap.enabled = false;
-      renderer.localClippingEnabled = !o.eye;
+      renderer.localClippingEnabled = true;
       // 한 그림에 두 번(집, 맞춘 눈) 그리니 그림마다 직접 센다
       renderer.info.autoReset = false;
       const [{ baked: data, layout }, manifest] = await Promise.all([twinScenes(io.json), io.json<Manifest>(`${BAKE}manifest.json`)]);
@@ -145,10 +152,11 @@ export class TwinEngine {
       ]);
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
       const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json },
-        name => io.gltf(`/models/${name}.glb`), o.eye);
+        name => io.gltf(`/models/${name}.glb`));
       await renderer.compileAsync(engine.scene, engine.camera);
       // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
-      if (!o.eye) await renderer.compileAsync(engine.eyeLayer, engine.camera);
+      await renderer.compileAsync(engine.eyeLayer, engine.camera);
+      if (o.eye) engine.setFirstPersonPose(o.eye);
       engine.draw(performance.now());
       return engine;
     } catch (e) {
@@ -164,18 +172,11 @@ export class TwinEngine {
     box: Box,
     { data, layout, manifest, gltf, ground, maps, json }: Loaded,
     loadActor: (name: "resident" | "cloid") => Promise<ResidentAsset>,
-    eye?: TwinEye | null,
   ) {
     this.box = { width: box.width, height: box.height };
     this.cur = wholeCamera(view, this.box);
-    if (eye) {
-      this.camera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
-      this.resizePerspective(this.camera);
-      placeEyeCamera(this.camera, eye);
-    } else {
-      this.camera = new THREE.OrthographicCamera();
-      placeCamera(this.camera, view, this.cur, this.box);
-    }
+    this.resizePerspective(this.eyeCamera);
+    placeCamera(this.mapCamera, view, this.cur, this.box);
     this.scene.background = new THREE.Color(scene3d.background);
     this.root = gltf.scene;
     this.scene.add(this.root);
@@ -186,8 +187,9 @@ export class TwinEngine {
     addLights(this.scene, { light, sun: manifest.light.sun, target });
     const cut = data.plan.wall_cut_height ?? manifest.light.occluders.cut ?? 1.05;
     const find = (id: string) => this.find(id);
-    const shown = eye ? applyInteriorView(this.root, data, manifest.view)
-      : applyDefaultView({ root: this.root, scene: this.scene, data, view: manifest.view, dashboardFurniture: true, heading: viewHeading(view), cut, target, find });
+    const shown = applyDefaultView({ root: this.root, scene: this.scene, data, view: manifest.view,
+      dashboardFurniture: true, heading: viewHeading(view), cut, target, find });
+    this.setInterior = shown.setInterior;
     if (ground && manifest.ground) this.scene.add(bakedGround(manifest.ground, ground));
     this.states = new TwinStates(this.scene, this.root);
     for (const e of data.objects) {
@@ -195,7 +197,8 @@ export class TwinEngine {
       if (node) this.states.add(e.id, node, e);
     }
     this.root.updateMatrixWorld(true);
-    this.merge = bakedMerge(this.scene, this.root, data.objects, { clip: manifest.view.clip, dynamic: Object.keys(manifest.dynamic ?? {}), keep: [...shown.uppers, ...shown.rails] }, find);
+    this.merge = bakedMerge(this.scene, this.root, data.objects, { clip: manifest.view.clip,
+      dynamic: Object.keys(manifest.dynamic ?? {}), keep: [...shown.uppers, ...shown.rails, ...shown.keep] }, find);
     const merged = this.merge.build();
     // 맞춘 눈: 합치기 뒤 따로 둔 층이라 합쳐지지 않는다. 벽에서는 여유 거리만큼 띄운다
     this.guide = liveWalkGuide(layout, FAN.wallClearance, () => json<{ scene: SceneData }>(SCENE_PATH).then((r) => r.scene));
@@ -207,7 +210,7 @@ export class TwinEngine {
     this.loop = new RenderLoop((now) => this.draw(this.archiveTime ?? now) && this.archiveTime === undefined);
     const footprint = .8;
     this.resident = new ResidentView({scene: this.scene, load: () => loadActor("resident"), requestRender: () => this.requestRender(),
-      footprint: eye ? 1 : footprint});
+      footprint});
     this.cloid = new CloidView(this.scene, () => loadActor("cloid"), () => this.requestRender(), footprint);
   }
 
@@ -295,7 +298,7 @@ export class TwinEngine {
   resize(box: Box): void {
     if (this.disposed || (box.width === this.box.width && box.height === this.box.height) || !box.width || !box.height) return;
     this.box = { width: box.width, height: box.height };
-    if (this.camera instanceof THREE.PerspectiveCamera) this.resizePerspective(this.camera);
+    this.resizePerspective(this.eyeCamera);
     this.renderer.setSize(box.width, box.height, false);
     this.sent = null;
     this.loop.request();
@@ -308,9 +311,15 @@ export class TwinEngine {
     camera.updateProjectionMatrix();
   }
 
-  setFirstPersonPose(eye: TwinEye): void {
-    if (this.disposed || !(this.camera instanceof THREE.PerspectiveCamera)) return;
-    placeEyeCamera(this.camera, eye);
+  setFirstPersonPose(eye: TwinEye | null): void {
+    if (this.disposed) return;
+    if (eye) placeEyeCamera(this.eyeCamera, eye);
+    const interior = eye !== null;
+    if (this.interior !== interior) {
+      this.interior = interior;
+      this.setInterior(interior, id => this.layout.isRemoved(id));
+      this.renderer.localClippingEnabled = !interior;
+    }
     this.requestRender();
   }
 
@@ -324,9 +333,9 @@ export class TwinEngine {
   }
 
   /** 맞춘 눈을 부채꼴로 보인다(null·추정 눈이면 숨김). 보이는 모양이 바뀔 때만 다시 그린다. */
-  setEye(eye: EyeEvent | null, motion: CloidMotion | null = null): void {
-    if (this.disposed || !(this.camera instanceof THREE.OrthographicCamera)) return;
-    const changed = this.eye.setEye(eye, motion !== null);
+  setEye(eye: EyeEvent | null, motion: CloidMotion | null = null, registered = false): void {
+    if (this.disposed) return;
+    const changed = this.eye.setEye(eye, registered ? "registered" : motion !== null);
     const motionChanged = motion?.clip !== this.cloidMotion?.clip || motion?.seconds !== this.cloidMotion?.seconds;
     this.cloidMotion = motion;
     if (changed && eye) this.cloidYaw = eye.yaw_deg;
@@ -389,16 +398,18 @@ export class TwinEngine {
       if (t >= 1) { this.cur = this.anim.to; this.anim = null; }
       else { this.cur = between(this.anim.from, this.anim.to, this.box, ease(t), this.view); moving = true; }
     }
-    if (this.camera instanceof THREE.OrthographicCamera) placeCamera(this.camera, this.view, this.cur, this.box);
+    if (!this.interior) placeCamera(this.mapCamera, this.view, this.cur, this.box);
     this.states.beforeDraw(Math.min(dt, 0.1));
     const walking = this.eye.tick(now);
     const cloidAt = this.eye.at();
-    this.cloid.draw(cloidAt ? { at: cloidAt, yaw: this.cloidYaw } : null, walking, this.cloidMotion, now);
+    this.cloid.draw(cloidAt && !this.interior ? { at: cloidAt, yaw: this.cloidYaw } : null, walking, this.cloidMotion, now);
+    const lens = this.cloid.cameraOrigin();
+    if (lens) this.eye.setLensOrigin(lens);
     const residentMoving = this.resident.tick(now);
     this.renderer.info.reset();
-    if (this.captureSurface) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
+    if (this.captureSurface && this.interior) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
     else this.renderer.render(this.scene, this.camera);
-    if (!this.captureSurface && this.eye.group.visible) {
+    if (!this.interior && this.eye.group.visible) {
       // 맞춘 눈은 집 위에: 그림을 지우지 않고 같은 카메라로 그린다
       this.renderer.autoClear = false;
       this.renderer.render(this.eyeLayer, this.camera);

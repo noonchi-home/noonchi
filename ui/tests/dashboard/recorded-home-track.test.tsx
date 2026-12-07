@@ -1,6 +1,8 @@
 // 녹화 재생 트윈(RecordedHome)이 지금 영상의 카메라 길(GET /api/phone/camera-track/<sha>)을 받아,
 // 그 영상 시각의 길 자세를 엔진 눈(setEye)에 넣는다. 길이 없으면(404) 지금처럼 시작 자리 자동 걷기.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { STEP_LABEL } from "../../../src/act/labels";
+import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { EyeEvent } from "../../../src/contract/events.ts";
 import type { CameraTrack } from "../../../src/contract/camera-track.ts";
@@ -41,7 +43,7 @@ const layout: RecordedLayout = {
   home: "mokryeon_180b", index: HOME, zones: [], projection: CAM, tableId: null, sinkId: null, tvId: null, baked: true, way,
 };
 const session = (seconds: number, exportTime?: number) => ({
-  latest: { home: "mokryeon_180b" }, space: null, playing: false, seekKey: null, exportTime, through: [], clipStartMs: 0,
+  latest: { home: "mokryeon_180b" }, space: null, playing: false, seekKey: null, exportTime, through: [], points: [], clipStartMs: 0,
   point: { key: "delivery-15", playback: { url: `/api/manual-learning/video/${SHA}.mp4`, seconds } },
 }) as unknown as SessionController;
 
@@ -165,6 +167,39 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     await waitFor(() => expect(load).toHaveBeenCalled());
     expect(lastEye()).toBeNull();
     expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
+  });
+
+  it("automatically follows the active robot and returns to the map after the action", async () => {
+    const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
+    history.replaceState(null, "", "/?replay=09-7-learned&film=" + film);
+    const url = "/api/manual-learning/video/" + film + ".mp4";
+    const point = (seconds: number, state: StoredNodeDelivery["robot_state"], label?: string) => ({
+      key: "robot-" + seconds, seq: 1, atMs: seconds * 1000, playback: {url, seconds}, segment: "clip",
+      delivery: {topic: "/robot/changes", issued_ms: seconds * 1000, robot_state: state,
+        step: label ? {plan_id: "cup", number: 1, label} : null} as StoredNodeDelivery,
+    });
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => path.endsWith(film)
+      ? Response.json({track: {...TRACK, sha: film}, replay: {use:"video", start:[10.8, 2.7], startYaw:117,
+        walks:[{fromMs:3000, toMs:4000, to:"table", path:[[9.3,2.7]]}]}})
+      : new Response(null, {status: 404})));
+    const at = (seconds: number) => {
+      const manual = session(seconds);
+      manual.point = {...manual.point, playback: {url, seconds}, segment: "clip"};
+      manual.points = [point(1, "observe"), point(2, "run", STEP_LABEL.goTable),
+        point(4, "run", STEP_LABEL.pickCup), point(5, "idle")];
+      return dashboardWithRecording(manual);
+    };
+    const view = render(at(2.5));
+    const map = await screen.findByRole("region", {name:"집 평면도"});
+    await waitFor(() => expect(lastEye()).not.toBeNull());
+    view.rerender(at(3.5));
+    expect(map).toHaveAttribute("aria-label", "로봇 1인칭");
+    view.rerender(at(4.5));
+    expect(map).toHaveAttribute("aria-label", "로봇 1인칭");
+    view.rerender(at(5));
+    expect(map).toHaveAttribute("aria-label", "집 평면도");
+    expect(engine.setFirstPersonPose).toHaveBeenLastCalledWith(null);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it("보관 영상과 보정의 같은 스코프에서 원본 영상 시각·되감기·내보내기를 따른다", async () => {

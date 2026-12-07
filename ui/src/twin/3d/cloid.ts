@@ -7,7 +7,7 @@ type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
 export type CloidMotion = { clip: Clip; seconds: number };
 type RobotChange = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
 type Position = { at: readonly [number, number]; yaw: number };
-type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip> };
+type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; lens?: THREE.Object3D };
 
 export function recordedCloidMotion(events: readonly RobotChange[], startMs: number | undefined, ms: number, moving: boolean): CloidMotion {
   const at = (startMs ?? 0) + ms;
@@ -30,6 +30,7 @@ export class CloidView {
   private state: "idle" | "loading" | "ready" | "unavailable" | "disposed" = "idle";
   private action: THREE.AnimationAction | null = null;
   private liveStart = 0;
+  private readonly lensWorld = new THREE.Vector3();
 
   constructor(
     scene: THREE.Scene,
@@ -64,6 +65,10 @@ export class CloidView {
     this.model.mixer.update(0);
   }
 
+  cameraOrigin(): THREE.Vector3 | undefined {
+    if (this.group.visible) return this.model?.lens?.getWorldPosition(this.lensWorld);
+  }
+
   private loadModel(): void {
     this.state = "loading";
     void this.load().then(asset => {
@@ -75,7 +80,8 @@ export class CloidView {
         this.state = "unavailable";
         return;
       }
-      this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct } };
+      this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct },
+        lens: asset.scene.getObjectByName("Primary chest camera glass") };
       this.state = "ready";
       this.group.add(asset.scene);
       this.requestRender();

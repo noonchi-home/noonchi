@@ -73,3 +73,23 @@ it("keeps the existing fixed orthographic house view when no eye is supplied", a
     expect(body.visible).toBe(true);
   } finally { engine.dispose(); }
 });
+
+it("switches both camera modes without rebuilding the room or resetting its actors", async () => {
+  const { engine, render, chair, upper, body, tick } = await start();
+  try {
+    expect(chair.visible).toBe(false);
+    engine.setFirstPersonPose({...initial, yaw_deg: 0, pitch_deg: 0});
+    tick();
+    expect(render.mock.lastCall![0]).toBe(engine.scene);
+    expect(render.mock.lastCall![1]).toBeInstanceOf(THREE.PerspectiveCamera);
+    expect(chair.visible).toBe(true);
+    expect(upper.visible).toBe(true);
+    expect(body.visible).toBe(false);
+    engine.setFirstPersonPose(null);
+    tick();
+    expect(render.mock.lastCall![0]).toBe(engine.scene);
+    expect(render.mock.lastCall![1]).toBeInstanceOf(THREE.OrthographicCamera);
+    expect(chair.visible).toBe(false);
+    expect(body.visible).toBe(true);
+  } finally { engine.dispose(); }
+});

@@ -23,6 +23,7 @@ import { nativePoseAt } from "./native-pose";
 import { CaptureSurface, readSurfaceDepth, type SurfaceDepth } from "../twin";
 import { recordedGaze, recordedPovEye } from "./pov-gaze";
 import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence";
+import { recordedRobotActs, useRobotView } from "./robot-view";
 import { RobotLocator } from "./RobotLocator";
 import { ReplayControls, ReplayFeedback, RobotViewControls, TwinControls } from "./ReplayControls";
 
@@ -241,9 +242,11 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     ? nativePoseAt(take09 && replay?.use === "video" && (!fetched?.track || track) ? {replay, track} : null, filmMs ?? NaN)
     : null, [take09, loading09, replay, fetched, track, filmMs]);
   const exporting = session.exportTime !== undefined;
-  const [firstPerson, setFirstPerson] = useState(exporting);
+  const automatic = !!(native?.pose && filmMs !== null &&
+    recordedRobotActs(session.points, session.point, filmMs, replay?.walks ?? []));
+  const { firstPerson, toggle } = useRobotView(automatic);
   const [sourceDepth,setSourceDepth] = useState<SurfaceDepth | null>(null);
-  const [sourceView,setSourceView] = useState(true);
+  const [sourceView,setSourceView] = useState(false);
   const [side,setSide] = useState(false);
   const surface = useRef<CaptureSurface | null>(null);
   useEffect(() => {
@@ -259,7 +262,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     return () => { active=false; abort.abort(); };
   }, [take09,filmSha]);
   const gaze = useMemo(() => recordedGaze(take09 ? track : null), [take09, track]);
-  const eye = firstPerson && matching?.baked && native ? recordedPovEye(native, gaze) : null;
+  const registeredEye = native ? recordedPovEye(native, gaze) : null;
+  const eye = (exporting ? automatic : firstPerson) && matching?.baked ? registeredEye : null;
   const video = session.videoClock?.current;
   const showSurface=!!(eye && sourceDepth && sourceView && video && session.exportTime === undefined);
   useEffect(() => {
@@ -273,9 +277,9 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const moves = useMemo(() => session.clipStartMs === undefined ? [] : cloidMoves(session.through, session.clipStartMs),
     [session.through, session.clipStartMs]);
   const cloid = useMemo(() => {
-    if (native) return native.pose ? {eye: native.pose, route: native.route, leg: native.leg, moving: native.moving, walkEye: undefined} : null;
+    if (native) return registeredEye ? {eye: registeredEye, route: native.route, leg: native.leg, moving: !!native.leg, walkEye: undefined} : null;
     return matching && filmMs !== null ? cloidNow({start, moves, way: matching.way ?? null, track, ms: filmMs, replay}) : null;
-  }, [native, start, matching, moves, track, filmMs, replay]);
+  }, [native, registeredEye, start, matching, moves, track, filmMs, replay]);
   // 트윈은 관찰한 것과 클로이드를 함께 맞춘다(라이브 대시보드도 지켜볼 때 클로이드가 있는 방을 맞춘다).
   // 자리가 걷기 길이면(walkEye) 걷기 방향으로 맞춘다: 기록 방향을 쓰면 폰을 돌릴 때마다 보기가 흔들린다
   const spots = !native && track && !cloid?.walkEye ? trackSpots(track) : cloidSpots(cloid?.walkEye ? { ...cloid, eye: cloid.walkEye } : cloid);
@@ -286,12 +290,11 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     [take09, matching, filmSha, filmMs, session.through]);
   const whole = matching ? wholeOf(matching.index.shapes) : null;
   const sinkTrip = filmMs !== null && moves.some(m => m.target === "sink" && m.atMs <= filmMs && (m.endMs === null || filmMs < m.endMs));
-  const yaw = native?.directionStatus === "registered" || native?.directionStatus === "interpolated" ? native.pose?.yaw_deg : undefined;
-  const activity = evidence && matching?.baked && !exporting && !eye && box.width && box.height
-    ? cameraForActivity({engine,view:matching.projection,box,whole,yaw,
+  const activity = evidence && matching?.baked && box.width && box.height
+    ? cameraForActivity({engine,view:matching.projection,box,whole,
       evidence:sinkTrip && matching.sinkId ? {...evidence,activity:{id:matching.sinkId,withResident:false}} : evidence}) : null;
   const framing = projection && matching && box.width && box.height
-    ? activity ?? wideCamera(projection,box,take09 && !exporting ? null : focus ?? livedOf(matching.index.shapes),zero,whole) : null;
+    ? activity ?? wideCamera(projection,box,take09 ? null : focus ?? livedOf(matching.index.shapes),zero,whole) : null;
   const want = framing && projection && matching?.baked ? scaleMapCamera(projection, framing) : framing;
   const last = useRef<MapCamera | null>(null);
   const cam = take09 && !exporting && want && last.current && still(last.current,want) ? last.current : want;
@@ -307,17 +310,17 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const robotMotion = useMemo(() => filmMs === null ? null : recordedCloidMotion(session.through, session.clipStartMs, filmMs, robotMoving),
     [session.through, session.clipStartMs, filmMs, robotMoving]);
   const walking = useRef(false);
-  walking.current = robotMoving || robotMotion?.clip === "CloidAct";
+  walking.current = robotMoving || robotMotion?.clip === "CloidAct" || native?.directionStatus === "interpolated";
   useEffect(() => {
     if (!exporting || !engine) return;
     const inspect=(e:Event) => { (e as CustomEvent<{moving:boolean}>).detail.moving=engine.archiveMoving || walking.current; };
     window.addEventListener("noonchi-archive-motion",inspect);
     return () => window.removeEventListener("noonchi-archive-motion",inspect);
   },[exporting,engine]);
-  const camera = native ? (eye ? null : native.pose) : cloid?.eye ?? frame?.camera;
+  const camera = native ? registeredEye : cloid?.eye ?? frame?.camera;
   useEffect(() => {
-    engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion);
-  }, [engine,camera,robotMotion]);
+    engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion, native !== null);
+  }, [engine,camera,robotMotion,native]);
   const television = take09 ? recordedTvState(session.through, matching?.tvId ?? null, session.clipStartMs, filmMs ?? 0) : null;
   const tv = take09 ? television : frame?.power;
   const id = tv && matching?.index.objects.has(tv.id) ? tv.id : matching?.tvId;
@@ -334,8 +337,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     <div ref={area} className="relative size-full overflow-hidden">
       {matching && projection && cam && <>
         {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} eye={eye}
-          evidence={showSurface ? null : evidence} showActivitySeat={!!activity} animateResident={residentMotion && !reducedMotion && !exporting}
-          residentContinuity={continuity} moveMs={reducedMotion || (!session.playing && !exporting) ? 0 : take09 && !exporting ? ACTIVITY_CAMERA_MS : CAMERA_MS}
+          evidence={evidence} showActivitySeat={!eye && !!activity} animateResident={residentMotion && !reducedMotion && !exporting}
+          residentContinuity={continuity} moveMs={reducedMotion || exporting || !session.playing ? 0 : take09 ? ACTIVITY_CAMERA_MS : CAMERA_MS}
           onEngine={setEngine} onReady={onReady}/>}
         {!eye && !engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
@@ -345,8 +348,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
       </>}
       <TwinControls>{!exporting && (replaySelected || navigation) && <>
         {replaySelected && <ReplayControls session={session} ms={filmMs ?? 0} duration={duration}/>}
-        {native && <RobotViewControls eye={matching?.baked ? eye ?? native.pose : null} status={POSITION_STATUS[native.status]}
-          active={firstPerson} toggle={() => setFirstPerson(value => !value)}
+        {native && <RobotViewControls eye={matching?.baked ? registeredEye : null} status={POSITION_STATUS[native.status]}
+          active={!!eye} toggle={toggle}
           cameraSurface={sourceDepth ? {shown:showSurface,side,toggle:() => setSourceView(v => !v),toggleSide:() => setSide(v => !v)} : undefined}/>}
         {navigation}
         {take09 && <ReplayFeedback session={session} sha={TAKE09_FILM} ms={filmMs ?? 0} television={television}/>}

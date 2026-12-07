@@ -97,7 +97,7 @@ describe("맞춘 눈 표시(시야각 원뿔)", () => {
     }
   });
 
-  it("원뿔은 꼭짓점에서 끝으로 이어지며 옅어지고 벽에 가리지 않는다", () => {
+  it("원뿔은 꼭짓점에서 끝으로 이어지며 옅어지고 벽에 가려진다", () => {
     const d = createEyeFan();
     d.setEye(EYE);
     const [face] = meshes(d.group);
@@ -110,7 +110,7 @@ describe("맞춘 눈 표시(시야각 원뿔)", () => {
     expect(alpha.length).toBeGreaterThan(16);
     const mat = face.material;
     expect(mat.opacity).toBeLessThan(0.8);
-    expect([mat.vertexColors, mat.transparent, mat.depthTest, mat.depthWrite, mat.side, face.renderOrder]).toEqual([true, true, false, false, THREE.DoubleSide, 10]);
+    expect([mat.vertexColors, mat.transparent, mat.depthTest, mat.depthWrite, mat.side, face.renderOrder]).toEqual([true, true, true, false, THREE.DoubleSide, 10]);
   });
 
   it("tracking limited면 원뿔 색이 viz.cone.limited, ok면 viz.cone.ok다", () => {
@@ -259,4 +259,10 @@ describe("그리는 자리 보정(벽 뚫지 않기)", () => {
     d.setEye({ ...EYE, position: [5, 6] });
     expect(feet(d)).toEqual([5, 6]);
   });
+});
+
+it("uses the registered camera origin even when the live guide would offset it", () => {
+  const eye = createEyeFan({guide: {stand: () => [5, 7], path: () => null}});
+  eye.setEye({...EYE, position:[3.12, 4.24], yaw_deg:0, pitch_deg:0}, "registered");
+  expect(eye.group.getObjectByName("eye_cone")?.position.toArray()).toEqual([3.12, EYE.height_m, 4.24]);
 });

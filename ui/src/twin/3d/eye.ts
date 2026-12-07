@@ -57,9 +57,10 @@ export interface EyeFan {
   /** 시야 원뿔(eye_cone). 처음에는 숨어 있다. */
   readonly group: THREE.Group;
   /** 맞춘 눈이면 보이고, null·추정 눈이면 숨긴다. 보이는 모양이 바뀌었거나 걸어갈 길이 생겼으면 true. */
-  setEye(eye: EyeEvent | null, snap?: boolean): boolean;
+  setEye(eye: EyeEvent | null, snap?: boolean | "registered"): boolean;
   /** 그릴 자리로 걷는 한 칸(now: ms). 아직 걷는 중이면 true. */
   tick(now: number): boolean;
+  setLensOrigin(origin: THREE.Vector3): void;
   /** 지금 그린 자리(평면). 숨었으면 null. */
   at(): Plan2 | null;
 }
@@ -79,7 +80,7 @@ function viewCone() {
     vertexColors: true,
     transparent: true,
     opacity: CONE_OPACITY,
-    depthTest: false,
+    depthTest: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     toneMapped: false,
@@ -119,6 +120,7 @@ export function createEyeFan(o: { guide?: WalkGuide } = {}): EyeFan {
   group.add(cone);
   /** 마지막으로 받은 눈. */
   let shown: Pose | null = null;
+  let registered = false;
   /** 지금 그린 자리와 앞으로 걸을 길. */
   let spot: Plan2 | null = null;
   let trail: Plan2[] = [];
@@ -139,6 +141,7 @@ export function createEyeFan(o: { guide?: WalkGuide } = {}): EyeFan {
   return {
     group,
     at: () => (spot ? [spot[0], spot[1]] : null),
+    setLensOrigin: origin => { cone.position.copy(origin); },
     setEye(eye, snap = false) {
       const p = poseOf(eye);
       if (!p) {
@@ -150,11 +153,15 @@ export function createEyeFan(o: { guide?: WalkGuide } = {}): EyeFan {
         tickAt = null;
         return true;
       }
-      if (shown && still(shown, p) && (!snap || !trail.length)) return false;
+      const exact = snap === "registered";
+      if (shown && registered === exact && (!snap || !trail.length) &&
+        (exact ? shown.limited === p.limited && shown.x === p.x && shown.y === p.y &&
+          shown.h === p.h && shown.yaw === p.yaw && shown.pitch === p.pitch : still(shown, p))) return false;
+      registered = exact;
       shown = p;
       cone.rotation.set(0, -rad(p.yaw), rad(p.pitch), "YZX");
       mat.color.set(p.limited ? viz.cone.limited : viz.cone.ok);
-      const goal: Plan2 = o.guide ? o.guide.stand([p.x, p.y]) : [p.x, p.y];
+      const goal: Plan2 = o.guide && !exact ? o.guide.stand([p.x, p.y]) : [p.x, p.y];
       const way = !snap && spot && o.guide ? o.guide.path(spot, goal) : null;
       const far = way ? way.slice(1).reduce((sum, q, i) => sum + gap(way[i]!, q), 0) : Infinity;
       if (!spot || !way || far > JUMP_M) {
