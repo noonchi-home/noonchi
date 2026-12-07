@@ -262,8 +262,9 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   // Robot state changes may arrive after the film shows the robot already working at a surface.
   const workspace = arrival?.to === "table" ? matching?.tableId : arrival?.to === "sink" ? matching?.sinkId : null;
   const lead = workspace ? 0 : ACTIVITY_CAMERA_MS;
-  const walkWindow = filmMs === null ? -1 : replay?.walks.findIndex(walk =>
-    walk.fromMs - lead <= filmMs && filmMs <= walk.toMs + ACTIVITY_CAMERA_MS) ?? -1;
+  const walkWindow = filmMs === null ? -1 : replay?.walks.findIndex(walk => take09
+    ? walk.fromMs <= filmMs && filmMs < walk.toMs
+    : walk.fromMs - lead <= filmMs && filmMs <= walk.toMs + ACTIVITY_CAMERA_MS) ?? -1;
   const cameraWalk = replay?.walks[walkWindow];
   const walkStart = replay?.walks[walkWindow - 1]?.path?.at(-1) ?? replay?.start;
   const travel: readonly XZ[] = cameraWalk?.path?.length
@@ -286,7 +287,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const resident = occupant?.placement && (!travel.length && (!actionFocus || actionFocus === seatFocus))
     ? [occupant.placement.at[0],occupant.placement.at[2]] as const : !focusId ? evidence?.person : null;
   const want = projection && matching && box.width && box.height
-    ? matching.baked ? cameraForActivity({view:projection, box, furniture, focus:focusId ?? null, route:framingRoute, resident, robot})
+    ? matching.baked ? cameraForActivity({view:projection, box, furniture, focus:focusId ?? null, route:framingRoute, resident, robot, contextual:take09})
     : wideCamera(projection,box,focus ?? livedOf(matching.index.shapes),zero,whole) : null;
   const last = useRef<MapCamera | null>(null);
   const cam = !exporting && want && last.current && still(last.current,want) ? last.current : want;
@@ -329,7 +330,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
       {matching && projection && cam && <>
         {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam}
           evidence={evidence} showActivitySeat={!!evidence?.activity?.withResident} animateResident={residentMotion && !reducedMotion && !exporting}
-          residentContinuity={continuity} moveMs={reducedMotion || exporting || !session.playing ? 0 : take09 ? ACTIVITY_CAMERA_MS : CAMERA_MS}
+          residentContinuity={continuity} moveMs={take09 || reducedMotion || exporting || !session.playing ? 0 : CAMERA_MS}
           onEngine={setEngine} onReady={onReady}/>}
         {!engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}

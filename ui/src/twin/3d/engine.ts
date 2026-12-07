@@ -26,7 +26,7 @@ import { TwinStates } from "./states";
 import { surfaceContacts, type SurfaceLocation } from "./surface-contact";
 import { installAgxHighContrast } from "./tone";
 import { liveWalkGuide, type LiveWalkGuide } from "./walk";
-import { between, ease, placeCamera, placeEyeCamera, viewTarget, type Box, type MapCamera, type TwinEye } from "./view";
+import { between, ease, mapProjection, placeCamera, placeEyeCamera, viewTarget, type Box, type MapCamera, type TwinEye } from "./view";
 
 /** 구운 자산 주소. 서버는 /twin/<경로>를 지금 집 폴더에서 찾는다. */
 const BAKE = "/twin/bake/";
@@ -103,7 +103,7 @@ export class TwinEngine {
   private readonly eyeCamera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
   private interior = false;
   private activitySeat: string | null = null;
-  private readonly setInterior: ReturnType<typeof applyDefaultView>["setInterior"];
+  private readonly cutaway: ReturnType<typeof applyDefaultView>;
 
   get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera {
     return this.interior ? this.eyeCamera : this.mapCamera;
@@ -200,7 +200,7 @@ export class TwinEngine {
     const find = (id: string) => this.find(id);
     const shown = applyDefaultView({ root: this.root, scene: this.scene, data, view: manifest.view,
       dashboardFurniture: true, heading: viewHeading(view), cut, target, find });
-    this.setInterior = shown.setInterior;
+    this.cutaway = shown;
     if (ground && manifest.ground) this.scene.add(bakedGround(manifest.ground, ground));
     this.states = new TwinStates(this.scene, this.root);
     for (const e of data.objects) {
@@ -238,7 +238,8 @@ export class TwinEngine {
     const to = {...c};
     if (ms > 0) {
       const goal = this.anim?.to ?? this.cur;
-      if (goal.cx === to.cx && goal.cy === to.cy && goal.scale === to.scale && goal.azimuth === to.azimuth) return;
+      if (goal.cx === to.cx && goal.cy === to.cy && goal.scale === to.scale &&
+        goal.azimuth === to.azimuth && goal.elevation === to.elevation) return;
       this.anim = { from: this.cur, to, t0: this.archiveTime ?? performance.now(), ms };
     } else { this.anim = null; this.cur = to; }
     this.loop.request();
@@ -337,7 +338,8 @@ export class TwinEngine {
     const interior = eye !== null;
     if (this.interior !== interior) {
       this.interior = interior;
-      this.setInterior(interior, id => this.layout.isRemoved(id), this.activitySeat);
+      this.cutaway.setInterior(interior, id => this.layout.isRemoved(id), this.activitySeat);
+      if (!interior) this.cutaway.setHeading(viewHeading(mapProjection(this.view,this.cur)),id => this.layout.isRemoved(id),this.activitySeat);
       this.renderer.localClippingEnabled = !interior;
     }
     this.requestRender();
@@ -347,7 +349,7 @@ export class TwinEngine {
     if (this.activitySeat === seat) return;
     this.activitySeat = seat;
     if (this.interior || this.disposed) return;
-    this.setInterior(false, id => this.layout.isRemoved(id), seat);
+    this.cutaway.setInterior(false, id => this.layout.isRemoved(id), seat);
     this.requestRender();
   }
 
@@ -439,7 +441,12 @@ export class TwinEngine {
       if (t >= 1) { this.cur = this.anim.to; this.anim = null; }
       else { this.cur = between(this.anim.from, this.anim.to, this.box, ease(t), this.view); moving = true; }
     }
-    if (!this.interior) placeCamera(this.mapCamera, this.view, this.cur, this.box);
+    if (!this.interior) {
+      placeCamera(this.mapCamera, this.view, this.cur, this.box);
+      if (this.cur.azimuth !== this.sent?.azimuth || this.cur.elevation !== this.sent?.elevation) {
+        this.cutaway.setHeading(viewHeading(mapProjection(this.view,this.cur)),id => this.layout.isRemoved(id),this.activitySeat);
+      }
+    }
     this.states.beforeDraw(Math.min(dt, 0.1));
     const walking = this.eye.tick(now);
     const cloidAt = this.eye.at();

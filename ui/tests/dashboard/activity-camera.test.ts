@@ -21,7 +21,7 @@ const home = homeIndexOf({plan:{rooms:[]},objects:[
 ]},view);
 const furniture = activityFurniture(view,home,engine);
 
-it("fits the active table and standing person in the fixed overhead orientation", () => {
+it("fits the active table and standing person from the dining camera", () => {
   const shot = cameraForActivity({view,box,furniture,focus:"table",route:[],resident:resident.floor});
   const shared = cameraForActivity({view,box,furniture,focus:null,route:[]});
   const camera = new OrthographicCamera();
@@ -32,7 +32,31 @@ it("fits the active table and standing person in the fixed overhead orientation"
   expect(head.x).toBeGreaterThan(box.width*.24+12);
   expect(feet.y).toBeLessThan(box.height-20);
   expect(shot.scale).toBeGreaterThan(shared.scale * 1.35);
-  expect(shot.azimuth).toBeUndefined();
+  expect(Math.abs(shot.azimuth! - view.azimuth)).toBeGreaterThan(20);
+});
+
+it("uses four observable third-person bearings, with a steep camera above the sink", () => {
+  const route: [number,number][] = [[9.3,4.5],[9.3,2.7],[6.6,2.7],[6.6,.9]];
+  const stations = [
+    {focus:"table",route:[],robot:[9.3,4.5] as const},
+    {focus:"sofa",route:[],robot:null},
+    {focus:"sink",route,robot:route[1]},
+    {focus:"sink",route:[],robot:[6.6,.9] as const},
+  ].map(station => {
+    const camera = new OrthographicCamera();
+    placeCamera(camera,view,cameraForActivity({view,box,furniture,...station}),box);
+    return camera;
+  });
+  const headings = stations.map(camera => camera.position.clone().setY(0).sub({x:view.target[0],y:0,z:-view.target[1]}).normalize());
+  for (const [index,direction] of headings.entries()) for (const next of headings.slice(index+1)) {
+    expect(direction.angleTo(next) * 180 / Math.PI).toBeGreaterThan(22);
+  }
+  const sinkCamera = stations[3]!;
+  const sinkPoint = projectThree(sinkCamera,box,[6.15,.78,3.21]);
+  expect(-sinkCamera.getWorldDirection(sinkCamera.position.clone()).y).toBeGreaterThan(.91);
+  expect(sinkPoint.x).toBeGreaterThan(220);
+  expect(sinkPoint.y).toBeGreaterThan(20);
+  expect(sinkPoint.y).toBeLessThan(box.height-20);
 });
 
 it.each([{width:820,height:560}, {width:390,height:270}])("keeps both route ends and the full robot visible at %j", viewport => {

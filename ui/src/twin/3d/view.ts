@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { basis, planToPixel, type OrthoCamera } from "./projection";
 
-export interface MapCamera { cx: number; cy: number; scale: number; azimuth?: number }
+export interface MapCamera { cx: number; cy: number; scale: number; azimuth?: number; elevation?: number }
 export interface Box { width: number; height: number }
 export interface TwinEye {
   position: readonly [number, number];
@@ -14,8 +14,13 @@ export interface TwinEye {
 
 const MAP_SCALE = 1.25;
 
+export function mapProjection(view: OrthoCamera, {azimuth, elevation}: Pick<MapCamera,"azimuth"|"elevation">): OrthoCamera {
+  return azimuth === undefined && elevation === undefined ? view
+    : {...view,azimuth:azimuth ?? view.azimuth,elevation:elevation ?? view.elevation};
+}
+
 export function scaleMapCamera(view: OrthoCamera, camera: MapCamera): MapCamera {
-  const [x, y] = planToPixel(view, [view.target[0], -view.target[1]]);
+  const [x, y] = planToPixel(mapProjection(view,camera), [view.target[0], -view.target[1]]);
   return {
     ...camera,
     cx: x + (camera.cx - x) / MAP_SCALE,
@@ -49,7 +54,7 @@ export function frustumOf(v: OrthoCamera, c: MapCamera, box: Box) {
 export function placeCamera(cam: THREE.OrthographicCamera, v: OrthoCamera, c: MapCamera, box: Box): void {
   Object.assign(cam, frustumOf(v, c, box), { near: 1, far: 200 });
   const target = b2t(v.target);
-  const direction = c.azimuth === undefined ? v : {...v,azimuth:c.azimuth};
+  const direction = mapProjection(v,c);
   cam.position.copy(target).add(b2t(basis(direction).toward).multiplyScalar(60));
   cam.up.set(0, 1, 0);
   cam.lookAt(target);
@@ -73,17 +78,19 @@ export function between(a: MapCamera, b: MapCamera, box: Box, t: number, view?: 
   if (t <= 0) return a;
   if (t >= 1) return b;
   let azimuth = a.azimuth ?? b.azimuth;
-  if (view && a.azimuth !== b.azimuth) {
-    const from = a.azimuth ?? view.azimuth, to = b.azimuth ?? view.azimuth;
-    const degrees = THREE.MathUtils.euclideanModulo(to-from+180,360)-180;
-    azimuth = from + degrees*t;
-    const turned = {...view,azimuth};
+  let elevation = a.elevation ?? b.elevation;
+  if (view && (a.azimuth !== b.azimuth || a.elevation !== b.elevation)) {
+    const from = mapProjection(view,a), to = mapProjection(view,b);
+    const degrees = THREE.MathUtils.euclideanModulo(to.azimuth-from.azimuth+180,360)-180;
+    azimuth = from.azimuth + degrees*t;
+    elevation = THREE.MathUtils.lerp(from.elevation,to.elevation,t);
+    const turned = {...view,azimuth,elevation};
     // Keep the pan centered on the same world points as the projection turns.
-    const reproject = (frame: MapCamera, angle: number) => {
-      const {right,up} = basis({...view,azimuth:angle});
+    const reproject = (frame: MapCamera, projection: OrthoCamera) => {
+      const {right,up} = basis(projection);
       const m = view.orthoScale / view.width;
       const u = (frame.cx - view.width / 2) * m + view.shiftX * view.orthoScale;
-      const v = ((view.height / 2 - frame.cy) * m + view.shiftY * view.orthoScale) / (up[0] ** 2 + up[1] ** 2);
+      const v = ((view.height / 2 - frame.cy) * m + view.shiftY * view.orthoScale) / Math.max(1e-9,up[0] ** 2 + up[1] ** 2);
       const [cx,cy] = planToPixel(turned,[view.target[0] + right[0]*u + up[0]*v, -(view.target[1] + right[1]*u + up[1]*v)],view.target[2]);
       return {...frame,cx,cy};
     };
@@ -94,7 +101,8 @@ export function between(a: MapCamera, b: MapCamera, box: Box, t: number, view?: 
   const [ax, ay] = T(a); const [bx, by] = T(b);
   const s = a.scale + (b.scale - a.scale) * t;
   const x = ax + (bx - ax) * t; const y = ay + (by - ay) * t;
-  return { scale: s, cx: (box.width / 2 - x) / s, cy: (box.height / 2 - y) / s, ...(azimuth !== undefined && {azimuth}) };
+  return { scale: s, cx: (box.width / 2 - x) / s, cy: (box.height / 2 - y) / s,
+    ...(azimuth !== undefined && {azimuth}), ...(elevation !== undefined && {elevation}) };
 }
 
 /** cubic-bezier(0.22, 1, 0.36, 1)(대시보드 motion EASE와 같은 곡선). */

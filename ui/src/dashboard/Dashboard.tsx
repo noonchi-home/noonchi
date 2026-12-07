@@ -10,7 +10,7 @@ import { useChecks } from "./checks/use-checks";
 import { useDevices } from "../lib/use-devices";
 import { useEvents } from "../lib/use-events";
 import { useHealth } from "../lib/use-health";
-import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, scaleMapCamera, Twin3D, useLayoutBox, planToPixel } from "../twin";
+import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, mapProjection, scaleMapCamera, Twin3D, useLayoutBox, planToPixel } from "../twin";
 import { useViewer } from "../lib/twin-viewer";
 import { REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
@@ -26,7 +26,7 @@ import { liveResidentMessage, liveResidentEvidence, type ResidentFrame } from ".
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
 import { roomSetsOf, twinFrame } from "./frame";
-import { evidenceSurface, homeIndexOf, type HomeIndex } from "./home";
+import { evidenceSurface, homeIndexOf, roomShape, type HomeIndex } from "./home";
 import { hubOf, useMobileUrl } from "../lib/hub";
 import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
@@ -187,14 +187,6 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   const list = checks.turn;
   // 말풍선·이름표가 비킬 클로이드 자리는 부채꼴을 그리는 자리(방 안·벽에서 떨어진 자리)다. 엔진에는 받은 눈을 그대로 넣는다
   const drawn = displayEye ?? eye;
-  const frame = useMemo(() => {
-    if (!v || !homeData) return null;
-    const anchor = (id: string) => engine?.anchor(id, evidenceSurface(homeData.index.objects.get(id)?.type)) ?? null;
-    // 밤 반성 순간: 계획·눈·목표·트레이스 없이 그 순간의 밝힐 방과 표시만
-    if (moment) return { ...twinFrame({ plan: null, eye: null, checks: [], anchor, home: homeData.index, cam: v, world: null, goal: null, trace: [], plans: [] }), rooms: moment.rooms, trace: moment.marks };
-    return twinFrame({ plan, eye: drawn, checks: list, anchor, home: homeData.index, cam: v, world: checks.world ?? null, goal, trace, plans });
-  }, [v, homeData, plan, drawn, list, engine, checks.world, goal, trace, plans, moment]);
-  const roomSets = useMemo(() => (moment ? momentRooms : frame?.plan && homeData ? roomSetsOf(frame.plan, homeData.index) : []), [moment, momentRooms, frame?.plan, homeData]);
   // 집 전체(모든 방)는 가장 먼 보기다
   const whole = useMemo(() => homeData ? wholeOf(homeData.index.shapes) : null, [homeData]);
   const furniture = useMemo(() => v && homeData ? activityFurniture(v, homeData.index, engine) : null, [v, homeData, engine]);
@@ -211,7 +203,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   const realPlan = plan && !plan.dryRun && plan.origin !== "mock" ? plan : null;
   const activePlan = realPlan?.status === "running" ? realPlan : null;
   const step = activePlan?.steps.find(step => step.status === "active");
-  const position = frame?.robot?.position;
+  const position = drawn && !drawn.estimated ? drawn.position : null;
   const reachablePlan = activePlan ?? (realPlan?.status === "done" ? realPlan : null);
   const arrived = reachablePlan && lastWhere(reachablePlan.steps, step => step.kind === "move" && step.status === "done");
   const end = arrived && reachablePlan?.legs.find(leg => leg.stepId === arrived.id)?.end;
@@ -235,8 +227,21 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
       : cameraForActivity({view:v, box:size, furniture, focus, route, resident, robot});
   const last = useRef<Camera | null>(null);
   const cam = want && last.current && still(last.current, want) ? last.current : want;
+  const cut = cam && last.current && (cam.azimuth !== last.current.azimuth || cam.elevation !== last.current.elevation);
   useLayoutEffect(() => { last.current = cam; });
-  const moveMs = useReducedMotionNow() ? 0 : moment ? REFLECT_CAMERA_MS : ACTIVITY_CAMERA_MS;
+  const moveMs = useReducedMotionNow() || cut ? 0 : moment ? REFLECT_CAMERA_MS : ACTIVITY_CAMERA_MS;
+  const projection = useMemo(() => v && cam ? mapProjection(v,cam) : v,[v,cam?.azimuth,cam?.elevation]);
+  const shapes = useMemo(() => homeData && projection && projection !== v
+    ? homeData.index.rooms.map(room => roomShape(room,projection))
+    : homeData?.index.shapes ?? [],[homeData,projection,v]);
+  const frame = useMemo(() => {
+    if (!projection || !homeData) return null;
+    const anchor = (id: string) => engine?.anchor(id, evidenceSurface(homeData.index.objects.get(id)?.type)) ?? null;
+    // 밤 반성 순간: 계획·눈·목표·트레이스 없이 그 순간의 밝힐 방과 표시만
+    if (moment) return { ...twinFrame({ plan: null, eye: null, checks: [], anchor, home: homeData.index, cam: projection, world: null, goal: null, trace: [], plans: [] }), rooms: moment.rooms, trace: moment.marks };
+    return twinFrame({ plan, eye: drawn, checks: list, anchor, home: homeData.index, cam: projection, world: checks.world ?? null, goal, trace, plans });
+  }, [projection, homeData, plan, drawn, list, engine, checks.world, goal, trace, plans, moment]);
+  const roomSets = useMemo(() => (moment ? momentRooms : frame?.plan && homeData ? roomSetsOf(frame.plan, homeData.index) : []), [moment, momentRooms, frame?.plan, homeData]);
   const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
   useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
   // 얹은 것(말풍선 카드·마스코트·미니맵·생각 말풍선) 자리(트윈 칸 px)
@@ -277,7 +282,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
         showActivitySeat={!!evidence?.activity?.withResident} animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
       {v && cam && frame && homeData && (
         <MapOverlay
-          frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
+          frame={frame} checks={list} shapes={shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
           devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}
           foregroundRoute={remainingRoute.length > 1}
         />

@@ -2,11 +2,10 @@
 // 나머지 벽 위쪽은 숨긴다. 낮춘 벽의 문(문틀과 열리거나 닫힌 문짝)·창, 키 큰 가구(view.clip)는 자르기 높이(cut)에서 자르고 단면을 스텐실 뚜껑으로 어둡게 칠한다.
 // 키 큰 가구는 자른 자리에 몸통 색 뚜껑을 덮어 꽉 찬 가구로 보이고, 낮춘 벽의 창은 그 자리 낮은 유리 난간이다.
 import * as THREE from "three";
-import { cameraHeading, collectWalls, cutAction, furnitureAction, upperVisible } from "@viewer/walls.mjs";
+import { collectWalls, cutAction, furnitureAction, upperVisible } from "@viewer/walls.mjs";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import type { Manifest } from "./materials";
-import type { OrthoCamera } from "./projection";
-import { placeCamera, viewTarget } from "./view";
+import { basis, type OrthoCamera } from "./projection";
 
 /** 자른 가구 속(뒷면) = 몸통 색 × 이 값(구운 빛 없이 그늘 정도). */
 const INSIDE = 0.62;
@@ -75,9 +74,9 @@ function levelLid(lid: THREE.Object3D, height: number, box: THREE.Box3): void {
 
 /** 구운 보기 카메라의 수평 방향(평면도 x, y = three x, z). */
 export function viewHeading(v: OrthoCamera): [number, number] {
-  const cam = new THREE.OrthographicCamera();
-  placeCamera(cam, v, { cx: v.width / 2, cy: v.height / 2, scale: 1 }, { width: v.width, height: v.height });
-  return cameraHeading(cam.position.toArray(), viewTarget(v).toArray());
+  const [x,y] = basis(v).toward;
+  const horizontal = Math.hypot(x,y);
+  return horizontal < 1e-9 ? [0,0] : [x/horizontal,-y/horizontal];
 }
 
 /** 기본 보기(auto)에서 위쪽까지 세우는 벽 id(정렬). */
@@ -102,13 +101,9 @@ export function applyDefaultView(o: {
 }) {
   const { root, scene, data, view, heading, cut, target, find } = o;
   const walls = collectWalls(root, data.plan.walls);
-  const upperByWall = new Map(walls.map((w) => [w.id, upperVisible(w as PlanWall, { mode: "auto", heading })]));
-  const visibility = new Map<THREE.Object3D, {map: boolean; interior: boolean; id?: string}>();
-  const show = (node: THREE.Object3D, map: boolean, interior: boolean, id?: string) => {
-    node.visible = map;
-    if (map !== interior) visibility.set(node, {map, interior, id});
-  };
-  for (const w of walls) if (w.upper instanceof THREE.Object3D) show(w.upper, upperByWall.get(w.id) ?? false, true);
+  const uppersFor = (direction: [number,number]) =>
+    new Map(walls.map(w => [w.id,upperVisible(w as PlanWall,{mode:"auto",heading:direction})]));
+  let upperByWall = uppersFor(heading);
   const wallOf = new Map<string, string>();
   for (const d of [...(data.plan.doors ?? []), ...(data.plan.windows ?? [])]) if (d.wall) wallOf.set(d.id, d.wall);
 
@@ -242,69 +237,66 @@ export function applyDefaultView(o: {
   }
   const observer = new Set(["robot", "cloid", "클로이드"]);
   for (const e of data.objects) if (e.type === "robot" || e.type === "cloid") observer.add(e.id);
-  const actions: Record<string, number> = {};
-  for (const e of data.objects) {
+  const managed = data.objects.flatMap(e => {
     const node = find(e.id);
-    if (!node) continue;
-    const furniture = o.dashboardFurniture ? furnitureAction(e, doorIds) : null;
-    if (furniture) {
-      show(node, furniture !== "hide", !observer.has(e.id), e.id);
-      const rail = railOf.get(e.id);
-      if (rail) show(rail, false, false);
-      actions[furniture] = (actions[furniture] ?? 0) + 1;
-      continue;
-    }
-    let act: string = cutAction(e, upperByWall, cut, wallOf);
-    if (tallClip.has(e.id)) act = "clip";
-    if (hideIds.has(e.id) && e.plan?.wall && upperByWall.get(e.plan.wall) === false) act = "hide"; // 낮춘 벽에 높이 걸린 가전도
+    if (!node) return [];
+    const furniture = o.dashboardFurniture ? furnitureAction(e,doorIds) : null;
+    const tall = tallClip.has(e.id);
     const rail = railOf.get(e.id);
-    if (rail) { // 낮춘 벽의 창: 창을 숨기고 그 자리 낮은 유리 난간
-      show(rail, act === "clip", false);
-      if (act === "clip") act = "rail";
-    }
-    show(node, act !== "hide" && act !== "rail", !observer.has(e.id), e.id);
-    if (tallClip.has(e.id)) {
-      setClipped(node, act === "clip", false);
-      setInside(node, act === "clip");
-      setLid(node, act === "clip");
-    } else {
-      // 낮춘 벽의 문은 문틀·문짝(열림·닫힘 모두)을 함께 자른다. 문짝(여닫이 leaf·미닫이 panel)은 구멍·유리 판이 있어 닫힌 몸이
-      // 아니므로 스텐실 뚜껑 대신 뒷면을 문짝 색으로 칠한다(먼저 정한 메시별 자르기 상태를 문 전체 자르기가 그대로 쓴다)
-      if (doorIds.has(e.id)) node.traverse((n) => {
-        if (n.userData?.part === "leaf" || n.userData?.part === "panel") { setClipped(n, act === "clip", false); setInside(n, act === "clip"); }
-      });
-      setClipped(node, act === "clip");
-    }
-    actions[act] = (actions[act] ?? 0) + 1;
-  }
-  for (const id of observer) {
+    const doorParts: THREE.Object3D[] = [];
+    if (doorIds.has(e.id)) node.traverse(n => {
+      if (n.userData?.part === "leaf" || n.userData?.part === "panel") doorParts.push(n);
+    });
+    const variable = furniture || tall || rail || observer.has(e.id) || hideIds.has(e.id) || e.mount === "opening" || e.mount === "wall";
+    return [{e,node,furniture,tall,rail,doorParts,variable}];
+  });
+  const unattachedObservers = [...observer].filter(id => !managed.some(({e}) => e.id === id)).flatMap(id => {
     const node = find(id);
-    if (node && !visibility.has(node)) show(node, node.visible, false, id);
-  }
-  for (const rail of railOf.values()) show(rail, rail.visible, false);
-  const clipped = [...clipState].filter(([node, mesh]) => node.material === mesh.clipped);
+    return node ? [{id,node,visible:node.visible}] : [];
+  });
+  const actions: Record<string, number> = {};
+  const raised: string[] = [];
+  const setInterior = (interior: boolean, removed: (id: string) => boolean, activitySeat: string | null, initial = false) => {
+    raised.splice(0,raised.length,...walls.filter(w => upperByWall.get(w.id)).map(w => w.id).sort());
+    for (const w of walls) if (w.upper instanceof THREE.Object3D) w.upper.visible = interior || upperByWall.get(w.id) === true;
+    for (const rail of railOf.values()) rail.visible = false;
+    for (const key of Object.keys(actions)) delete actions[key];
+    for (const {e,node,furniture,tall,rail,doorParts,variable} of managed) {
+      const hide = hideIds.has(e.id) && e.plan?.wall && upperByWall.get(e.plan.wall) === false;
+      const wallAction = hide ? "hide" : tall ? "clip" : cutAction(e,upperByWall,cut,wallOf);
+      const act = furniture ?? (rail && wallAction === "clip" ? "rail" : wallAction);
+      actions[act] = (actions[act] ?? 0) + 1;
+      if ((!initial && !variable) || removed(e.id)) continue;
+      if (rail) rail.visible = !interior && act === "rail";
+      node.visible = interior ? !observer.has(e.id) : (act !== "hide" && act !== "rail") || activitySeat === e.id;
+      if (furniture) continue;
+      const clip = !interior && act === "clip";
+      for (const part of doorParts) {
+        setClipped(part,clip,false);
+        setInside(part,clip);
+      }
+      setClipped(node,clip,!tall);
+      if (tall) {
+        setInside(node,clip);
+        setLid(node,clip);
+      }
+    }
+    for (const {id,node,visible} of unattachedObservers) if (!removed(id)) node.visible = !interior && visible;
+    capPlane.visible = !interior;
+  };
+  setInterior(false,() => false,null,true);
   return {
-    setInterior(interior: boolean, removed: (id: string) => boolean, activitySeat: string | null) {
-      for (const [node, visible] of visibility) {
-        if (!visible.id || !removed(visible.id)) {
-          node.visible = interior ? visible.interior : visible.map || activitySeat === visible.id;
-        }
-      }
-      capPlane.visible = !interior;
-      for (const [node, mesh] of clipped) {
-        node.material = interior ? mesh.orig : mesh.clipped;
-        for (const mark of mesh.marks) mark.visible = !interior;
-      }
-      for (const inside of insides.values()) inside.visible = !interior;
-      for (const lid of lids.values()) {
-        lid.userData.on = !interior;
-        lid.updateMatrixWorld();
-      }
+    setInterior,
+    setHeading(next: [number,number], removed: (id: string) => boolean, activitySeat: string | null) {
+      const uppers = uppersFor(next);
+      if (!walls.some(w => upperByWall.get(w.id) !== uppers.get(w.id))) return;
+      upperByWall = uppers;
+      setInterior(false,removed,activitySeat);
     },
-    raised: walls.filter((w) => upperByWall.get(w.id)).map((w) => w.id).sort(),
+    raised,
     actions,
-    uppers: walls.flatMap((w) => (w.upper ? [w.upper as unknown as THREE.Object3D] : [])),
+    uppers: walls.flatMap((w) => (w.upper instanceof THREE.Object3D ? [w.upper] : [])),
     rails: [...railOf.values()],
-    keep: [...visibility.keys()],
+    keep: [...managed.filter(object => object.variable).map(object => object.node),...unattachedObservers.map(({node}) => node)],
   };
 }

@@ -1,17 +1,23 @@
 import { Box3 } from "three";
 import type { XZ } from "../../../src/contract/plan";
-import { planToPixel, type OrthoCamera, type TwinEngine } from "../twin";
+import { mapProjection, planToPixel, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, type Bounds, type Camera, type Px } from "./camera";
 import type { BoxSize } from "./fit";
 import type { HomeIndex } from "./home";
 
 export const ACTIVITY_CAMERA_MS = 640;
 
-const FURNITURE = new Set(["dining_table", "sofa", "sink_counter"]);
+type Bearing = Required<Pick<MapCamera,"azimuth"|"elevation">>;
+const STATIONS: Readonly<Record<string,Bearing>> = {
+  dining_table: {azimuth:-125,elevation:48},
+  sofa: {azimuth:-42,elevation:44},
+  sink_counter: {azimuth:-12,elevation:72},
+};
+const TRANSIT: Bearing = {azimuth:-81,elevation:55};
 
 interface ActivityFurniture {
   shared: Bounds | null;
-  objects: ReadonlyMap<string, Bounds>;
+  objects: ReadonlyMap<string,{bounds:Box3;bearing:Bearing}>;
 }
 
 function projectBox(view: OrthoCamera, min: readonly [number, number, number], max: readonly [number, number, number]): Px[] {
@@ -23,23 +29,24 @@ function projectBox(view: OrthoCamera, min: readonly [number, number, number], m
 }
 
 export function activityFurniture(view: OrthoCamera, home: HomeIndex, engine: Pick<TwinEngine, "find"> | null): ActivityFurniture {
-  const objects = new Map<string, Bounds>();
+  const objects = new Map<string,{bounds:Box3;bearing:Bearing}>();
   for (const [id, object] of home.objects) {
-    if (!object.type || !FURNITURE.has(object.type)) continue;
+    const bearing = object.type && STATIONS[object.type];
+    if (!bearing) continue;
     const mesh = engine?.find(id);
-    const bounds = mesh && new Box3().setFromObject(mesh);
     const [x, z] = object.position;
-    const corners = bounds && !bounds.isEmpty() ? bounds.expandByScalar(.35) : null;
-    const points = corners ? projectBox(view, corners.min.toArray(), corners.max.toArray())
-      : projectBox(view, [x - 1, 0, z - 1], [x + 1, 1.2, z + 1]);
-    const projected = boundsOf(points);
-    if (projected) objects.set(id, projected);
+    const bounds = mesh ? new Box3().setFromObject(mesh) : new Box3();
+    if (bounds.isEmpty()) {
+      bounds.min.set(x-1,0,z-1);
+      bounds.max.set(x+1,1.2,z+1);
+    } else bounds.expandByScalar(.35);
+    objects.set(id,{bearing,bounds});
   }
-  const shared = boundsOf([...objects.values()].flatMap(({x0, y0, x1, y1}): Px[] => [[x0, y0], [x1, y1]]));
+  const shared = boundsOf([...objects.values()].flatMap(({bounds}) => projectBox(view,bounds.min.toArray(),bounds.max.toArray())));
   return {objects, shared: shared ?? livedOf(home.shapes)};
 }
 
-export function cameraForActivity({view, box, furniture, focus, route, resident, robot}: {
+export function cameraForActivity({view, box, furniture, focus, route, resident, robot, contextual = true}: {
   view: OrthoCamera;
   box: BoxSize;
   furniture: ActivityFurniture | null;
@@ -47,18 +54,22 @@ export function cameraForActivity({view, box, furniture, focus, route, resident,
   route: readonly XZ[];
   resident?: readonly [number, number] | null;
   robot?: readonly [number, number] | null;
+  contextual?: boolean;
 }): Camera {
   const close = focus ? furniture?.objects.get(focus) : undefined;
-  const context = close ?? furniture?.shared;
-  const points: Px[] = context ? [[context.x0, context.y0], [context.x1, context.y1]] : [];
-  for (const [x, z] of route) points.push(...projectBox(view, [x - .45, 0, z - .45], [x + .45, 1.9, z + .45]));
+  const bearing = contextual ? route.length > 1 ? TRANSIT : close?.bearing : undefined;
+  const oriented = bearing ? mapProjection(view,bearing) : view;
+  const shared = !close && (!contextual || route.length <= 1) ? furniture?.shared : null;
+  const points = close ? projectBox(oriented,close.bounds.min.toArray(),close.bounds.max.toArray())
+    : shared ? [[shared.x0,shared.y0],[shared.x1,shared.y1]] satisfies Px[] : [];
+  for (const [x, z] of route) points.push(...projectBox(oriented, [x - .45, 0, z - .45], [x + .45, 1.9, z + .45]));
   if (robot) {
     const [x, z] = robot;
-    points.push(...projectBox(view, [x - .45, 0, z - .45], [x + .45, 1.9, z + .45]));
+    points.push(...projectBox(oriented, [x - .45, 0, z - .45], [x + .45, 1.9, z + .45]));
   }
   if (resident) {
     const [x, z] = resident;
-    points.push(...projectBox(view, [x - .55, 0, z - .55], [x + .55, 1.9, z + .55]));
+    points.push(...projectBox(oriented, [x - .55, 0, z - .55], [x + .55, 1.9, z + .55]));
   }
   const detail = close && route.length === 0;
   const subject = atLeast(boundsOf(points), detail ? {w:280,h:210} : MIN_FOCUS);
@@ -72,6 +83,7 @@ export function cameraForActivity({view, box, furniture, focus, route, resident,
   const height = Math.max(1, box.height - top - 20);
   const scale = Math.min(detail ? 2.3 : 1.5, width / (subject.x1 - subject.x0), height / (subject.y1 - subject.y0));
   return {
+    ...bearing,
     cx: (subject.x0 + subject.x1) / 2 + (box.width / 2 - left - width / 2) / scale,
     cy: (subject.y0 + subject.y1) / 2 + (box.height / 2 - top - height / 2) / scale,
     scale,

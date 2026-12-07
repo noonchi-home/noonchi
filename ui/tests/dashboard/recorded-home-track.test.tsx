@@ -15,7 +15,7 @@ import type { MapCamera } from "../../src/twin/3d/view";
 import { DashboardScreen } from "../../src/dashboard/DashboardScreen";
 import { screenAt } from "./fixtures";
 import { CAM, HOME, SINK, TABLE } from "./cup-run";
-import { planToPixel } from "../../src/twin";
+import { mapProjection, planToPixel } from "../../src/twin";
 import { toScreen } from "../../src/dashboard/camera";
 import { TAKE09_FILM } from "../../src/twin/3d/resident-replay";
 
@@ -181,16 +181,18 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     const initial = engine.current();
     expect(screen.queryByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeNull();
     view.rerender(at(3.5));
-    const route = screen.getByRole("img", {name:"로봇 이동 목적지 · 식탁"});
+    const route = screen.getByRole("img", {name:"?? ?? ??? ? ??"});
     expect(route).toBeVisible();
     expect(route.querySelector("path")?.getAttribute("d")).toMatch(/^M[^M]+L[^M]+M[^M]+L[^M]+L[^M]+$/);
-    expect(engine.current()).toEqual(initial);
+    const transit = engine.current();
+    expect(transit.azimuth).not.toBe(initial.azimuth);
     view.rerender(at(4));
     expect(screen.queryByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeNull();
     expect(map).toHaveAttribute("aria-label", "집 평면도");
-    expect(engine.current()).toEqual(initial);
+    expect(engine.current().azimuth).not.toBe(transit.azimuth);
     view.rerender(at(3.5));
     expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeVisible();
+    expect(engine.current()).toEqual(transit);
     expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
     expect(load).toHaveBeenCalledTimes(1);
   });
@@ -220,7 +222,8 @@ describe("녹화 재생 트윈의 카메라 길", () => {
       return <RecordedHome session={manual} layout={{...layout,tableId:TABLE,sinkId:SINK}}/>;
     };
     const expectCentered = (id: string) => {
-      const point = toScreen(engine.current(), SIZE, planToPixel(CAM, HOME.objects.get(id)!.position, .75));
+      const view = engine.current();
+      const point = toScreen(view, SIZE, planToPixel(mapProjection(CAM,view), HOME.objects.get(id)!.position, .75));
       expect(point.x).toBeGreaterThan(380);
       expect(point.x).toBeLessThan(620);
       expect(point.y).toBeGreaterThan(180);
@@ -234,9 +237,15 @@ describe("녹화 재생 트윈의 카메라 길", () => {
 
     replay.rerender(frameAt(62499));
     expect(engine.current()).toEqual(atTable);
+    replay.rerender(frameAt(62500));
+    expect(engine.current().azimuth).not.toBe(atTable.azimuth);
+    expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 싱크대"})).toBeVisible();
+    replay.rerender(frameAt(72600));
+    const atSink = engine.current();
+    expect(atSink.elevation).toBeGreaterThan(65);
     replay.rerender(frameAt(76000));
     expectCentered(SINK);
-    expect(engine.current()).not.toEqual(atTable);
+    expect(engine.current()).toEqual(atSink);
     expect(screen.queryByRole("img", {name:/로봇 이동 목적지/})).toBeNull();
     replay.rerender(frameAt(81200));
     expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 대기 자리"})).toBeVisible();

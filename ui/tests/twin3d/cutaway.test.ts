@@ -14,6 +14,30 @@ describe("기본 보기 벽", () => {
   it("세우는 벽 = 굽기 가리개 벽", () => {
     expect(raisedWalls(scene.plan.walls, viewHeading(MOKRYEON_MAP_CAMERA))).toEqual([...manifest.light.occluders.walls].sort());
   });
+  it("lowers the foreground wall and switches its glazed opening to the short rail when the camera crosses it", () => {
+    const root = new THREE.Group();
+    const wall = new THREE.Group();
+    wall.name = "wall_w1";
+    const upper = new THREE.Group();
+    upper.name = "w1_upper";
+    wall.add(upper);
+    const window = new THREE.Group();
+    window.name = "window_1";
+    const rail = new THREE.Group();
+    rail.name = "rail_1";
+    root.add(wall,window,rail);
+    const cutaway = applyDefaultView({root,scene:new THREE.Scene(),target:new THREE.Vector3(),heading:[1,0],cut:1.05,
+      data:{plan:{walls:[{id:"w1",kind:"exterior",faces:[{room:"kitchen",normal:[1,0]}]}]},
+        objects:[{id:"window_1",mount:"opening",plan:{wall:"w1"}}]},
+      view:{...manifest.view,rails:{window_1:"rail_1"}},
+      find:id => root.getObjectByName(id) ?? null,
+    });
+    expect(upper.visible && window.visible && !rail.visible).toBe(true);
+    cutaway.setHeading([-1,0],() => false,null);
+    expect(!upper.visible && !window.visible && rail.visible).toBe(true);
+    cutaway.setHeading([1,0],() => false,null);
+    expect(upper.visible && window.visible && !rail.visible).toBe(true);
+  });
 });
 
 describe("자른 재질", () => {

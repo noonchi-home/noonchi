@@ -94,7 +94,7 @@ function TwinCanvas({ home, box, view, eye, evidence, showActivitySeat, animateR
   }, [home, sized]);
 
   useEffect(() => { engine?.resize(box); }, [engine, box.width, box.height]);
-  useLayoutEffect(() => { engine?.setView(latest.current.view, moveMs); }, [engine, view.cx, view.cy, view.scale, view.azimuth, moveMs]);
+  useLayoutEffect(() => { engine?.setView(latest.current.view, moveMs); }, [engine, view.cx, view.cy, view.scale, view.azimuth, view.elevation, moveMs]);
   useLayoutEffect(() => {
     if (!engine) return;
     if (latest.current.eye || eyeMode.current) engine.setFirstPersonPose(latest.current.eye ?? null);
