@@ -23,7 +23,7 @@ it("uses only existing support geometry and measured floor positions, and remove
   const screen = render(<SurfaceObservations engine={engine} showCupDetail evidence={{cups:[reading],grip:true}}/>);
   const cup = scene.getObjectByName("cup_3");
   expect(cup?.position.toArray()).toEqual([1,.8,2]);
-  expect(contactPoints).toHaveBeenCalledWith("table","top",1);
+  expect(contactPoints).toHaveBeenCalledWith("table","top",expect.any(Number));
   expect(cup?.children.map(part => part instanceof THREE.Mesh && part.geometry.type)).toEqual(["LatheGeometry","TorusGeometry"]);
   expect(new THREE.Box3().setFromObject(cup!).min.y).toBeCloseTo(.8);
   const detail = within(screen.getByRole("complementary",{name:"컵 관찰"}));
@@ -48,6 +48,31 @@ it("uses only existing support geometry and measured floor positions, and remove
   screen.rerender(<SurfaceObservations engine={engine} showCupDetail evidence={{}}/>);
   expect(scene.children.some(child => child.visible)).toBe(false);
   resident.dispose();
+});
+
+it("preserves a numbered cup's representative point when another cup leaves and returns", () => {
+  const scene = new THREE.Scene();
+  const points = [[1,.8,2],[1,.8,2.12],[1,.8,1.88]];
+  const engine = {scene,requestRender:vi.fn(),contactPoints:(_id: string,_surface: string,count: number) => points.slice(0,count)} as unknown as TwinEngine;
+  const frame = (...subjects: string[]) => <SurfaceObservations engine={engine} showCupDetail={false} evidence={{
+    cups:subjects.map((subject): TwinCup => ({subject,id:"table",support:"dining_table",surface:"top",capturedAt:null,
+      fact:{kind:"relation",relation:{subject,relation:"placed_on",object:"dining_table",place:"kitchen"}}})),
+  }}/>;
+  const at = (subject: string) => scene.getObjectByName(subject)?.position.toArray();
+  const {rerender} = render(frame("cup_2","cup_3"));
+  const original = at("cup_3");
+  expect(original).toBeDefined();
+  expect(at("cup_2")).not.toEqual(original);
+  rerender(frame("cup_3"));
+  expect(at("cup_2")).toBeUndefined();
+  expect(at("cup_3")).toEqual(original);
+  rerender(frame("cup_2","cup_3"));
+  expect(at("cup_3")).toEqual(original);
+  rerender(frame("cup_1"));
+  expect(at("cup_1")).toEqual(points[0]);
+  const largeId = "cup_999999999999999999999";
+  rerender(frame(largeId));
+  expect(at(largeId)).toEqual(points[2]);
 });
 
 it("finds a level contact inside a basin and a different contact on a counter with an opening", () => {

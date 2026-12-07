@@ -12,6 +12,8 @@ export interface TwinEvidence {
   grip?: boolean | null;
 }
 
+const CUP_CONTACT_LIMIT = 16;
+
 function Resident({engine, placement, animate, continuity}: {
   engine: TwinEngine; placement: ResidentPlacement; animate: boolean; continuity: number;
 }) {
@@ -28,25 +30,13 @@ export function SurfaceObservations({ engine, evidence, showCupDetail, animateRe
   engine: TwinEngine; evidence: TwinEvidence; showCupDetail: boolean; animateResident?: boolean; residentContinuity?: number;
 }) {
   const observed = evidence.cups ?? [];
-  const groups = new Map<string,TwinCup[]>();
-  for (const cup of observed) {
-    const key = `${cup.id}/${cup.surface}`;
-    const peers = groups.get(key);
-    if (peers) peers.push(cup);
-    else groups.set(key,[cup]);
-  }
-  const contacts = new Map<string,readonly [number,number,number]>();
-  for (const peers of groups.values()) {
-    const [first] = peers;
-    if (!first) continue;
-    const points = engine.contactPoints(first.id,first.surface,peers.length);
-    peers.sort((a,b) => a.subject.localeCompare(b.subject)).forEach((cup,index) => {
-      const point = points[index];
-      if (point) contacts.set(cup.subject,point);
-    });
-  }
   const cups = observed.flatMap(cup => {
-    const at = contacts.get(cup.subject);
+    const points = engine.contactPoints(cup.id,cup.surface,CUP_CONTACT_LIMIT);
+    if (!points.length) return [];
+    const id = /^cup_(\d+)$/.exec(cup.subject)?.[1];
+    const count = BigInt(points.length);
+    const index = id ? Number((BigInt(id) + count - 1n) % count) : 0;
+    const at = points[index];
     return at ? [{cup,at}] : [];
   });
   const [focus] = cups;
