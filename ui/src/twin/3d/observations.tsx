@@ -3,7 +3,7 @@ import type { TwinEngine } from "./engine";
 import { CupModel, type TwinCup } from "./ObservedCup";
 import { residentPlacement, type ResidentLandmark, type ResidentPlacement } from "./resident";
 import { take09ResidentTrack } from "./resident-replay";
-import { resolveCupSurfaces, reviewedCupGrip, REVIEWED_CUP } from "./cup-placement";
+import { resolveCupSurfaces, reviewedCupGrip, reviewedCupTime, REVIEWED_CUP } from "./cup-placement";
 
 export interface TwinEvidence {
   cups?: readonly TwinCup[];
@@ -32,6 +32,9 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
 }) {
   const cups = resolveCupSurfaces(engine,evidence);
   const grip = reviewedCupGrip(evidence);
+  const cupMs = reviewedCupTime(evidence);
+  useLayoutEffect(() => engine.setCupReplayTime(cupMs), [engine,cupMs]);
+  useLayoutEffect(() => () => engine.setCupReplayTime(undefined), [engine]);
   const person = evidence?.person?.every(Number.isFinite) ? evidence.person : null;
   const landmark = evidence?.resident;
   const replay = evidence.residentReplay;

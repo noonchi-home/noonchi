@@ -4,6 +4,7 @@ import type { TwinCup } from "./ObservedCup";
 import type { TwinEvidence } from "./observations";
 import { TAKE09_FILM } from "./resident-replay";
 import type { SurfaceLocation } from "./surface-contact";
+import type { CupReach } from "./cloid-reach";
 
 export type CupGrip = {holder:"resident"; lift?:number} | {holder:"cloid"};
 type Geometry = Pick<TwinEngine, "contactPoints"> & Partial<Pick<TwinEngine, "cupGrip">>;
@@ -35,13 +36,13 @@ const reviewedIntervals = [
   {from:SINK_RELEASE,until:Infinity,placement:reviewedBasin},
 ];
 
-function reviewedTime({residentReplay}: Evidence) {
+export function reviewedCupTime({residentReplay}: Evidence) {
   if (residentReplay?.film === TAKE09_FILM && residentReplay.home === "mokryeon_180b" &&
       Number.isFinite(residentReplay.ms)) return residentReplay.ms;
 }
 
 export function reviewedCupGrip(evidence: Evidence): CupGrip | null {
-  const ms = reviewedTime(evidence);
+  const ms = reviewedCupTime(evidence);
   if (ms === undefined) return null;
   if (ms >= 2300 && ms < FIRST_REST) return {holder:"resident"};
   if (ms >= DRINKING_LIFT && ms < DRINKING_REST) return {holder:"resident",lift:
@@ -50,7 +51,7 @@ export function reviewedCupGrip(evidence: Evidence): CupGrip | null {
 }
 
 export function resolveCupSurfaces(engine: Geometry, evidence: Evidence): SurfacePlacement[] {
-  const ms = reviewedTime(evidence);
+  const ms = reviewedCupTime(evidence);
   const observed = evidence.cups ?? [];
   const placements = observed.filter(cup => ms === undefined || (cup.subject !== REVIEWED_CUP && cup.subject !== "cup")).flatMap(cup => {
     const points = engine.contactPoints(cup.id,cup.surface,CUP_CONTACT_LIMIT);
@@ -77,4 +78,38 @@ export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupP
   const grip = reviewedCupGrip(evidence);
   const at = grip && engine.cupGrip?.(grip.holder);
   return grip && at ? [{cup:{subject:REVIEWED_CUP,holder:grip.holder},at},...placements] : placements;
+}
+
+type ReachKey = readonly [atMs:number, outside:number, lift:number, weight:number];
+const pickup: ReachKey[] = [
+  [57550,.38,.11,0], [58200,.38,.11,1], [58950,0,.11,1], [59500,0,0,1],
+  [59600,0,0,1], [60150,0,.16,1], [60850,.38,.16,1], [61650,.38,.11,0],
+];
+const setdown: ReachKey[] = [
+  [73350,.38,.26,0], [73950,.38,.26,1], [74680,0,.26,1], [75180,0,0,1],
+  [75280,0,0,1], [75930,0,.26,1], [76630,.38,.26,1], [77380,.38,.26,0],
+];
+
+export function reviewedCloidCarry(ms: number | undefined): boolean {
+  return ms !== undefined && ms >= pickup[0]![0] && ms <= setdown.at(-1)![0];
+}
+
+export function reviewedCloidReach(engine: Geometry, ms: number | undefined): CupReach | undefined {
+  if (ms === undefined) return undefined;
+  const work = [{keys:pickup,placement:reviewedTable}, {keys:setdown,placement:reviewedBasin}]
+    .find(({keys}) => keys[0]![0] < ms && ms <= keys.at(-1)![0]);
+  if (!work) return undefined;
+  const {keys,placement:{cup,location}} = work;
+  const next = keys.findIndex(key => key[0] >= ms);
+  if (next < 1) return undefined;
+  const a = keys[next-1]!, b = keys[next]!;
+  const [at] = engine.contactPoints(cup.id,cup.surface,1,location);
+  if (!at) return undefined;
+  const t = MathUtils.smoothstep(ms,a[0],b[0]);
+  return {
+    at, surface:cup.surface,
+    outside:MathUtils.lerp(a[1],b[1],t),
+    height:at[1]+MathUtils.lerp(a[2],b[2],t),
+    weight:MathUtils.lerp(a[3],b[3],t),
+  };
 }

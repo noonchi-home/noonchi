@@ -35,7 +35,7 @@ function fakeEngine() {
     states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
     requestRender: vi.fn(), resize: vi.fn(), dispose: vi.fn(), setArchiveTime: vi.fn(),
     setResident: vi.fn(), setActivitySeat: vi.fn(), prepareResident: vi.fn(),
-    contactPoints: vi.fn(() => []), setCupGrip: vi.fn(),
+    contactPoints: vi.fn(() => []), setCupGrip: vi.fn(), setCupReplayTime: vi.fn(),
     setEye: vi.fn((_eye: EyeEvent | null) => {}),
     setFirstPersonPose: vi.fn(),
     setView: vi.fn((c: MapCamera) => { cur = { ...c }; }),

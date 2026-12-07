@@ -2,12 +2,13 @@ import * as THREE from "three";
 import { STEP_LABEL } from "../../../../src/act/labels.ts";
 import type { StoredNodeDelivery } from "../../../../src/contract/node-delivery.ts";
 import { disposeModel, type ResidentAsset } from "./resident";
+import { mugBase, reachMug, rightGrip, type CupReach } from "./cloid-reach";
 
 type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
 export type CloidMotion = { clip: Clip; seconds: number };
 type RobotChange = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
 type Position = { at: readonly [number, number]; yaw: number; gazeYaw?: number };
-type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null };
+type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null; grip: ReturnType<typeof rightGrip> };
 
 function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
   const head = scene.getObjectByName("Head");
@@ -26,7 +27,7 @@ function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
   return eyes;
 }
 
-export function recordedCloidMotion(events: readonly RobotChange[], startMs: number | undefined, ms: number, moving: boolean): CloidMotion {
+export function recordedCloidMotion(events: readonly RobotChange[], startMs: number | undefined, ms: number, moving: boolean, reviewedReach = false): CloidMotion {
   const at = (startMs ?? 0) + ms;
   let current: RobotChange | undefined;
   if (startMs !== undefined) {
@@ -35,7 +36,7 @@ export function recordedCloidMotion(events: readonly RobotChange[], startMs: num
         event.issued_ms <= at && (!current || current.issued_ms <= event.issued_ms)) current = event;
     }
   }
-  if (current?.robot_state === "run" && (current.step?.label === STEP_LABEL.pickCup || current.step?.label === STEP_LABEL.placeCup)) {
+  if (!reviewedReach && current?.robot_state === "run" && (current.step?.label === STEP_LABEL.pickCup || current.step?.label === STEP_LABEL.placeCup)) {
     return { clip: "CloidAct", seconds: (at - current.issued_ms) / 1000 };
   }
   return { clip: moving ? "CloidDrive" : "CloidIdle", seconds: ms / 1000 };
@@ -53,6 +54,7 @@ export class CloidView {
   private readonly headTurn = new THREE.Quaternion();
   private readonly animatedHead = new THREE.Quaternion();
   private aimedHead: THREE.Object3D | null = null;
+  private posedReach: ReturnType<typeof reachMug> = [];
 
   constructor(
     scene: THREE.Scene,
@@ -66,11 +68,13 @@ export class CloidView {
     scene.add(this.group);
   }
 
-  draw(pose: Position | null, walking: boolean, recorded: CloidMotion | null, now: number): void {
+  draw(pose: Position | null, walking: boolean, recorded: CloidMotion | null, now: number, reach?: CupReach): void {
     this.group.visible = !!pose && this.model !== null;
     if (!pose || this.state === "disposed") return;
     if (this.state === "idle") this.loadModel();
     if (!this.model) return;
+    for (const [bone,rotation] of this.posedReach) bone.quaternion.copy(rotation);
+    this.posedReach = [];
     this.aimedHead?.quaternion.copy(this.animatedHead);
     this.aimedHead = null;
     this.group.position.set(pose.at[0], 0, pose.at[1]);
@@ -95,16 +99,13 @@ export class CloidView {
       head.quaternion.premultiply(this.headTurn.setFromAxisAngle(this.headAxis,THREE.MathUtils.degToRad(pose.yaw-pose.gazeYaw)));
       this.aimedHead = head;
     }
+    if (reach && reach.weight > 0 && this.model.grip) this.posedReach = reachMug(this.group,this.model.grip,reach,head ?? null);
   }
 
   cupGrip(): [number,number,number] | null {
     if (!this.group.visible) return null;
-    const finger = this.group.getObjectByName("Tip2R");
-    const thumb = this.group.getObjectByName("ThumbR");
-    if (!finger || !thumb) return null;
-    const forward = new THREE.Vector3(0,0,.044).applyQuaternion(this.group.quaternion);
-    const grip = finger.getWorldPosition(new THREE.Vector3()).lerp(thumb.getWorldPosition(new THREE.Vector3()),.5);
-    return grip.add(forward).add(new THREE.Vector3(0,-.05,0)).toArray();
+    const grip = this.model?.grip;
+    return grip ? mugBase(this.group,grip).toArray() : null;
   }
 
   cameraOrigin(): THREE.Vector3 | undefined {
@@ -123,7 +124,7 @@ export class CloidView {
         return;
       }
       this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct },
-        eyes: eyeAnchor(asset.scene) };
+        eyes: eyeAnchor(asset.scene), grip:rightGrip(asset.scene) };
       this.state = "ready";
       this.group.add(asset.scene);
       this.requestRender();

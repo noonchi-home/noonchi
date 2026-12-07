@@ -1,8 +1,13 @@
 // @vitest-environment node
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { resolveHome } from "../../../src/layout/homes";
+import { loadScene } from "../../../src/layout/scene";
+import { TwinEngine, type EngineIo } from "../../src/twin/3d/engine";
+import { nativePoseAt } from "../../src/dashboard/native-pose";
 import type { TwinCup } from "../../src/twin/3d/ObservedCup";
 import { resolveCupPlacements } from "../../src/twin/3d/cup-placement";
 import { surfaceContacts, type SurfaceLocation } from "../../src/twin/3d/surface-contact";
@@ -94,3 +99,98 @@ it("keeps one mug with each reviewed holder until the next surface contact", asy
   expect(resolve(74900,[observedSink])).toEqual([{cup:{subject:"cup_1",holder:"cloid"},at:robotHand}]);
   expect(resolve(75578,[observedSink])).toEqual(at(75578));
 });
+
+it("reaches the baked mug contacts without a jump, a moving chassis, or a wrist crossing the counter", async () => {
+  const twin = new URL("../../../twin/",import.meta.url);
+  const homeDir = new URL("./homes/mokryeon_180b/bake/",twin);
+  const model = async (url: URL) => {
+    const bytes = await readFile(url);
+    const gltf = new GLTFLoader().register(() => ({name:"testGeometry",loadTexture:async () => new THREE.Texture()}));
+    return gltf.parseAsync(new Uint8Array(bytes).buffer,"");
+  };
+  const {at,bounds} = await house();
+  const robot = await model(new URL("../../public/models/cloid.glb",import.meta.url));
+  const fixture = loadScene(resolveHome(fileURLToPath(twin),home))!;
+  const manifest = JSON.parse(await readFile(new URL("manifest.json",homeDir),"utf8"));
+  const renderer = {
+    setDrawingBufferSize() {}, shadowMap:{}, info:{reset() {}}, capabilities:{getMaxAnisotropy:()=>1},
+    compileAsync:async()=>{}, render() {}, dispose() {}, forceContextLoss() {},
+  } as unknown as THREE.WebGLRenderer;
+  const io: EngineIo = {
+    renderer:()=>renderer,
+    json:async <T,>(url:string) => (url.endsWith("manifest.json") ? manifest : {scene:fixture}) as T,
+    gltf:async path => path.endsWith("/cloid.glb") ? robot : model(new URL("mokryeon_180b_baked.glb",homeDir)),
+    texture:async()=>new THREE.Texture(),
+  };
+  let pending: FrameRequestCallback | undefined;
+  vi.stubGlobal("requestAnimationFrame",(cb:FrameRequestCallback) => { pending = cb; return 1; });
+  vi.stubGlobal("cancelAnimationFrame",()=>{ pending = undefined; });
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const engine = await TwinEngine.load({canvas:{} as HTMLCanvasElement,home,box:{width:860,height:630},dpr:1,io});
+  onTestFinished(() => engine.dispose());
+  const gripped = new THREE.Group();
+  engine.scene.add(gripped);
+  const calibration = {
+    filmSha:film,track:null,
+    replay:{use:"video" as const,start:[10.8,2.7] as [number,number],startYaw:117,walks:[
+      {fromMs:48500,toMs:55500,to:"table",path:[[9.3,2.7],[9.3,4.5]]},
+      {fromMs:62500,toMs:72600,to:"sink",path:[[9.3,4.5],[9.3,2.7],[6.6,2.7],[6.6,.9]]},
+    ]},
+  } satisfies NonNullable<Parameters<typeof nativePoseAt>[0]>;
+  const seek = (ms:number, reach = true) => {
+    const pose = nativePoseAt(calibration,ms);
+    expect(pose.pose).not.toBeNull();
+    engine.setCupReplayTime(reach ? ms : undefined);
+    engine.setEye({...pose.pose!,at:"",tracking:"ok"}, {clip:"CloidIdle",seconds:ms/1000}, true,pose.chassis?.yawDeg);
+    const cb = pending;
+    pending = undefined;
+    cb?.(ms);
+  };
+  seek(59000);
+  await Promise.resolve();
+  const bone = (name:string) => robot.scene.getObjectByName(name)!;
+  const headForward = () => bone("Head").localToWorld(new THREE.Vector3(0,0,1))
+    .sub(bone("Head").getWorldPosition(new THREE.Vector3())).normalize();
+  const compare = (ms:number, contact:readonly [number,number,number], expectedChassis:THREE.Vector3) => {
+    seek(ms,false);
+    const calibrated = headForward();
+    seek(ms);
+    expect(headForward().angleTo(calibrated)).toBeLessThan(.001);
+    expect(robot.scene.parent?.position.distanceTo(expectedChassis)).toBeLessThan(.001);
+    expect(gripped.visible).toBe(true);
+    expect(gripped.position.distanceTo(new THREE.Vector3(...contact))).toBeLessThan(.02);
+  };
+  engine.setCupGrip(gripped,{holder:"cloid"});
+  const table = at(59500)[0]!.at, basin = at(75270)[0]!.at;
+  for (const offset of [-1000/30,0,1000/30]) {
+    compare(59550+offset,table,new THREE.Vector3(9.3,0,4.5));
+    compare(75233+offset,basin,new THREE.Vector3(6.6,0,.9));
+  }
+  seek(60080);
+  expect(gripped.position.y-table[1]).toBeGreaterThan(.14);
+  expect(gripped.position.x).toBeCloseTo(table[0],2);
+  seek(74750);
+  expect(gripped.position.y).toBeGreaterThan(bounds(sinkId,"top").max.y + .015);
+
+  const countertop = engine.find(sinkId)?.getObjectByName(sinkId+"_top");
+  expect(countertop).toBeTruthy();
+  const down = new THREE.Raycaster(new THREE.Vector3(0,2,0),new THREE.Vector3(0,-1,0));
+  for (const ms of [74300,74600,74900,75000,75133,75233,75350,75750,76050]) {
+    seek(ms);
+    expect(bone("ElbowR").position.length()).toBeCloseTo(.25179,4);
+    expect(bone("WristR").position.length()).toBeCloseTo(.22462,4);
+    for (const name of ["Tapered_forearm_fairing001","Wrist_satin_instrument_cover001","Wrist_white_outer_gauntlet001"]) {
+      const mesh = bone(name);
+      if (!(mesh instanceof THREE.Mesh)) throw new Error(`Missing rig part ${name}`);
+      const vertices = mesh.geometry.getAttribute("position");
+      const point = new THREE.Vector3();
+      for (let index=0; index<vertices.count; index++) {
+        mesh.localToWorld(point.fromBufferAttribute(vertices,index));
+        if (point.x < 5.52 || point.x > 6.179 || point.z < .25 || point.z > 1.08) continue;
+        down.ray.origin.set(point.x,2,point.z);
+        const top = down.intersectObject(countertop!,true)[0]?.point.y;
+        if (top !== undefined) expect(point.y,`${name} at ${ms} ms`).toBeGreaterThan(top);
+      }
+    }
+  }
+},20000);

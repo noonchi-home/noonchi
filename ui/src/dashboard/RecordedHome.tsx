@@ -16,6 +16,7 @@ import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
 import { cloidNow, filmAt } from "./cloid-track";
 import { recordedCloidMotion } from "../twin/3d/cloid";
+import { reviewedCloidCarry, reviewedCupTime } from "../twin/3d/cup-placement";
 import { TAKE09_FILM, take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { api } from "../lib/api";
@@ -300,8 +301,9 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   },[engine,session.exportTime]);
   // 걷는 동안·길을 따르는 동안은 영상 내보내기가 매 프레임 찍도록 움직이는 중으로 답한다
   const robotMoving = !!cloid?.moving;
-  const robotMotion = useMemo(() => filmMs === null ? null : recordedCloidMotion(session.through, session.clipStartMs, filmMs, robotMoving),
-    [session.through, session.clipStartMs, filmMs, robotMoving]);
+  const reviewedReach = evidence !== null && reviewedCloidCarry(reviewedCupTime(evidence));
+  const robotMotion = useMemo(() => filmMs === null ? null : recordedCloidMotion(session.through, session.clipStartMs, filmMs, robotMoving, reviewedReach),
+    [session.through, session.clipStartMs, filmMs, robotMoving, reviewedReach]);
   const walking = useRef(false);
   walking.current = robotMoving || robotMotion?.clip === "CloidAct" || !!native?.moving;
   useEffect(() => {

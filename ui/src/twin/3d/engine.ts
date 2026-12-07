@@ -9,7 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { EyeEvent, Plan2 } from "../../../../src/contract/events.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import type { CaptureSurface } from "./capture-surface";
-import type { CupGrip } from "./cup-placement";
+import { reviewedCloidReach, type CupGrip } from "./cup-placement";
 import { CloidView, type CloidMotion } from "./cloid";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
 import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
@@ -121,6 +121,7 @@ export class TwinEngine {
   private readonly loop: RenderLoop;
   private readonly resident: ResidentView;
   private readonly cloid: CloidView;
+  private reviewedCupMs: number | undefined;
   private grippedCup: {mug:THREE.Object3D; grip:CupGrip} | null = null;
   private cloidYaw = 0;
   private cloidBodyYaw: number | null = null;
@@ -374,6 +375,12 @@ export class TwinEngine {
     if (changed || bodyChanged || motionChanged) this.requestRender();
   }
 
+  setCupReplayTime(ms: number | undefined): void {
+    if (ms === this.reviewedCupMs) return;
+    this.reviewedCupMs = ms;
+    this.requestRender();
+  }
+
   setCupGrip(mug: THREE.Object3D, grip: CupGrip | null): void {
     if (!grip && this.grippedCup?.mug !== mug) return;
     this.grippedCup = grip ? {mug,grip} : null;
@@ -451,9 +458,10 @@ export class TwinEngine {
     const walking = this.eye.tick(now);
     const cloidAt = this.eye.at();
     const bodyYaw = this.cloidBodyYaw;
+    const reach = reviewedCloidReach(this,this.reviewedCupMs);
     this.cloid.draw(cloidAt && !this.interior ? {
       at:cloidAt, yaw:bodyYaw ?? this.cloidYaw, gazeYaw:bodyYaw === null ? undefined : this.cloidYaw,
-    } : null, walking, this.cloidMotion, now);
+    } : null, walking, this.cloidMotion, now, reach);
     const lens = this.cloid.cameraOrigin();
     if (lens) this.eye.setLensOrigin(lens);
     const residentMoving = this.resident.tick(now);
@@ -480,7 +488,7 @@ export class TwinEngine {
     }
     for (const cb of this.draws) cb();
     const more = moving || walking || residentMoving || this.states.spinning();
-    this.archiveMoving=more || this.resident.recordedMoving();
+    this.archiveMoving=more || this.resident.recordedMoving() || !!reach;
     if (!more) this.last = 0;
     return more;
   }

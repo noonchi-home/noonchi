@@ -84,6 +84,7 @@ describe("CLOiD in the twin", () => {
     expect(recordedCloidMotion(history, 10_000, 3_000, true)).toEqual({ clip: "CloidDrive", seconds: 3 });
     expect(recordedCloidMotion(history, 10_000, 5_250, false)).toEqual({ clip: "CloidAct", seconds: 1.25 });
     expect(recordedCloidMotion(history, 10_000, 5_250, true)).toEqual({ clip: "CloidAct", seconds: 1.25 });
+    expect(recordedCloidMotion(history, 10_000, 5_250, true, true)).toEqual({ clip: "CloidDrive", seconds: 5.25 });
     expect(recordedCloidMotion(history, 10_000, 10_000, false)).toEqual({ clip: "CloidIdle", seconds: 10 });
   });
 });
