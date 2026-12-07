@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { CameraTrack } from "../../../src/contract/camera-track";
 import { nativePoseAt } from "../../src/dashboard/native-pose";
-import { recordedGaze, recordedPovEye } from "../../src/dashboard/pov-gaze";
+import { mountedRecordedEye, recordedGaze, recordedPovEye } from "../../src/dashboard/pov-gaze";
 import { fanRim } from "../../src/twin/3d/eye";
 import { placeEyeCamera } from "../../src/twin/3d/view";
 
@@ -54,5 +54,16 @@ describe("로봇 표시용 시선", () => {
       expect(Math.asin(world.y)*180/Math.PI).toBeCloseTo(-35,12);
       expect(camera.position.toArray()).toEqual([3,1.6,7]);
     }
+  });
+
+  it("keeps a nearby surface on the sightline when the view moves down to the robot's camera", () => {
+    const lens = mountedRecordedEye({
+      position:[0, 0], height_m:1.55, yaw_deg:0, pitch_deg:-45,
+    }, [[.68, .87, 0]]);
+    expect(lens.height_m).toBeCloseTo(.95, 2);
+    expect(lens.position[0]).toBeCloseTo(.105, 3);
+    expect(lens.yaw_deg).toBe(0);
+    const reach = .68 - lens.position[0];
+    expect(lens.height_m + reach * Math.tan(lens.pitch_deg * Math.PI / 180)).toBeCloseTo(.87, 2);
   });
 });

@@ -21,7 +21,7 @@ import { api } from "../lib/api";
 import { filmClock } from "./manual-timeline";
 import { nativePoseAt } from "./native-pose";
 import { CaptureSurface, readSurfaceDepth, type SurfaceDepth } from "../twin";
-import { recordedGaze, recordedPovEye } from "./pov-gaze";
+import { mountedRecordedEye, recordedGaze, recordedPovEye } from "./pov-gaze";
 import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence";
 import { recordedRobotActs, useRobotView } from "./robot-view";
 import { RobotLocator } from "./RobotLocator";
@@ -239,8 +239,8 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const take09 = isRecorded09(session);
   const loading09 = !filmSha && isTake09Replay() && new URLSearchParams(location.search).get("film") === TAKE09_FILM;
   const native = useMemo(() => take09 || loading09
-    ? nativePoseAt(take09 && replay?.use === "video" && (!fetched?.track || track) ? {replay, track} : null, filmMs ?? NaN)
-    : null, [take09, loading09, replay, fetched, track, filmMs]);
+    ? nativePoseAt(take09 && replay?.use === "video" && (!fetched?.track || track) ? {replay, track, filmSha} : null, filmMs ?? NaN)
+    : null, [take09, loading09, replay, fetched, track, filmMs, filmSha]);
   const exporting = session.exportTime !== undefined;
   const automatic = !!(native?.pose && filmMs !== null &&
     recordedRobotActs(session.points, session.point, filmMs, replay?.walks ?? []));
@@ -263,7 +263,11 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   }, [take09,filmSha]);
   const gaze = useMemo(() => recordedGaze(take09 ? track : null), [take09, track]);
   const registeredEye = native ? recordedPovEye(native, gaze) : null;
-  const eye = (exporting ? automatic : firstPerson) && matching?.baked ? registeredEye : null;
+  const mountedEye = registeredEye && native?.directionKind === "source-video" ? mountedRecordedEye(registeredEye, [
+    (matching?.tableId && engine?.anchor(matching.tableId, "top")) || null,
+    (matching?.sinkId && engine?.anchor(matching.sinkId, "basin")) || null,
+  ]) : registeredEye;
+  const eye = (exporting ? automatic : firstPerson) && matching?.baked ? mountedEye : null;
   const video = session.videoClock?.current;
   const showSurface=!!(eye && sourceDepth && sourceView && video && session.exportTime === undefined);
   useEffect(() => {
@@ -321,14 +325,17 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const robotMotion = useMemo(() => filmMs === null ? null : recordedCloidMotion(session.through, session.clipStartMs, filmMs, robotMoving),
     [session.through, session.clipStartMs, filmMs, robotMoving]);
   const walking = useRef(false);
-  walking.current = robotMoving || robotMotion?.clip === "CloidAct" || native?.directionStatus === "interpolated";
+  walking.current = robotMoving || robotMotion?.clip === "CloidAct" || !!native?.moving;
   useEffect(() => {
     if (!exporting || !engine) return;
     const inspect=(e:Event) => { (e as CustomEvent<{moving:boolean}>).detail.moving=engine.archiveMoving || walking.current; };
     window.addEventListener("noonchi-archive-motion",inspect);
     return () => window.removeEventListener("noonchi-archive-motion",inspect);
   },[exporting,engine]);
-  const camera = native ? registeredEye : cloid?.eye ?? frame?.camera;
+  const camera = native ? registeredEye && mountedEye && {
+    ...registeredEye, yaw_deg: mountedEye.yaw_deg, pitch_deg: mountedEye.pitch_deg,
+  }
+    : cloid?.eye ?? frame?.camera;
   useEffect(() => {
     engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null, robotMotion, native !== null);
   }, [engine,camera,robotMotion,native]);
@@ -359,7 +366,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
       </>}
       <TwinControls>{!exporting && (replaySelected || navigation) && <>
         {replaySelected && <ReplayControls session={session} ms={filmMs ?? 0} duration={duration}/>}
-        {native && <RobotViewControls eye={matching?.baked ? registeredEye : null} status={POSITION_STATUS[native.status]}
+        {native && <RobotViewControls eye={matching?.baked ? mountedEye : null} status={POSITION_STATUS[native.status]}
           active={!!eye} toggle={toggle}
           cameraSurface={sourceDepth ? {shown:showSurface,side,toggle:() => setSourceView(v => !v),toggleSide:() => setSide(v => !v)} : undefined}/>}
         {navigation}

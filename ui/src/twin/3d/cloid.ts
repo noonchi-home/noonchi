@@ -81,7 +81,7 @@ export class CloidView {
         return;
       }
       this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct },
-        lens: asset.scene.getObjectByName("Primary chest camera glass") };
+        lens: asset.scene.getObjectByName("Primary_chest_camera_glass") };
       this.state = "ready";
       this.group.add(asset.scene);
       this.requestRender();

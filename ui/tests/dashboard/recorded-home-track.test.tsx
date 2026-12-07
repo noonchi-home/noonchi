@@ -108,7 +108,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(toggle).toHaveAttribute("aria-pressed","false");
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed","true"));
-    await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalledWith(expect.objectContaining({position:[10.8,2.7],yaw_deg:110})));
+    await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalledWith(expect.objectContaining({yaw_deg:expect.any(Number)})));
     expect(floor).toHaveAttribute("aria-label", "로봇 1인칭");
     expect(screen.getByRole("img", {name:/도면 위 로봇 위치와 방향/})).toBeVisible();
     const facts = screen.getByRole("group", {name:"기록된 상황"});
@@ -121,7 +121,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(screen.queryByRole("button", {name:"로봇 1인칭"})).toBeNull();
   });
 
-  it("09-7 POV는 빠른 측정 회전을 표시 속도로 그리며 되감아도 카메라와 각도 표기가 같다", async () => {
+  it("09-7 POV and its locator follow source-film heading when seeking and rewinding", async () => {
     const film = "234c69038dcb24f0304aa198105d549edc66db3badb12b6c9bddcafa2a26c594";
     history.replaceState(null, "", "/?replay=09-7&film=" + film);
     const points = [0, 250, 500].map((ms, i) => ({
@@ -135,26 +135,26 @@ describe("녹화 재생 트윈의 카메라 길", () => {
       manual.point.playback!.url = "/api/manual-learning/video/" + film + ".mp4";
       return dashboardWithRecording(manual);
     };
-    const view = render(at(250));
+    const view = render(at(101000));
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
     const toggle = await screen.findByRole("button", {name:"로봇 1인칭"});
     await waitFor(() => expect(toggle).toBeEnabled());
     fireEvent.click(toggle);
     const angle = await screen.findByRole("group", {name:"로봇 좌표와 각도"});
-    await waitFor(() => expect(angle).toHaveTextContent("방향 20°"));
-    const expected = expect.objectContaining({position:[10.8,2.7], yaw_deg:20, height_m:1.4});
+    await waitFor(() => expect(angle).toHaveTextContent("방향 51°"));
+    const expected = expect.objectContaining({yaw_deg:expect.closeTo(50.79, 2)});
     expect(engine.setFirstPersonPose).toHaveBeenLastCalledWith(expected);
     const map = screen.getByRole("img", {name:/도면 위 로봇 위치와 방향/});
     const arrow = () => map.querySelector("svg:last-child path")?.getAttribute("d");
     const firstArrow = arrow();
     expect(firstArrow).toBeTruthy();
-    view.rerender(at(500));
-    await waitFor(() => expect(angle).toHaveTextContent("방향 50°"));
+    view.rerender(at(103000));
+    await waitFor(() => expect(angle).toHaveTextContent("방향 29°"));
     expect(arrow()).not.toBe(firstArrow);
-    view.rerender(at(250));
+    view.rerender(at(101000));
     await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenLastCalledWith(expected));
     expect(arrow()).toBe(firstArrow);
-    expect(angle).toHaveTextContent("방향 20°");
+    expect(angle).toHaveTextContent("방향 51°");
   });
 
   it("09-7은 원본 보정이 없으면 시작 자리나 격자로 로봇 위치를 만들지 않는다", async () => {

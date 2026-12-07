@@ -11,7 +11,7 @@ describe("CLOiD in the twin", () => {
     arm.name = "Arm";
     model.add(arm);
     const lens = new THREE.Object3D();
-    lens.name = "Primary chest camera glass";
+    lens.name = "Primary_chest_camera_glass";
     lens.position.set(0, .95, .14);
     model.add(lens);
     const clip = (name: string, angle: number) => new THREE.AnimationClip(name, 2, [
