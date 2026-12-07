@@ -132,7 +132,8 @@ describe("대시보드 자료 연결", () => {
       setEye: vi.fn<(eye: EyeEvent | null, motion: null, registered: boolean) => void>(),
       setFirstPersonPose: vi.fn(),
       resize: vi.fn(), setView: vi.fn(), dispose: vi.fn(), onView: () => () => {},
-      states: { getState: vi.fn(), getAttrs: vi.fn(), setState: vi.fn() },
+      states: { getState: vi.fn(), getAttrs: vi.fn(), setState: vi.fn(),
+        setDisplayPower: vi.fn<TwinEngine["states"]["setDisplayPower"]>(() => false) },
     };
     const load = vi.spyOn(TwinEngine, "load").mockResolvedValue(engine as unknown as TwinEngine);
     const shown = () => engine.setEye.mock.lastCall?.[0];

@@ -450,7 +450,8 @@ function dashEngine() {
     setCloidRoute: (points: readonly XZ[]) => routes.set([{id:"cloid-route",tone:"route",points,arrow:true}]),
     find: (id: string) => id === "sofa_a848b595" ? sofa : null,
     setFirstPersonPose: vi.fn(),
-    states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
+    states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn(),
+        setDisplayPower: vi.fn<TwinEngine["states"]["setDisplayPower"]>(() => false) },
     layout: { move: vi.fn(() => true), add: vi.fn(async () => true), remove: vi.fn(() => true), restore: vi.fn(() => false), isRemoved: () => false, dispose: vi.fn() },
     requestRender: vi.fn(), layoutChanged: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
     setEye: vi.fn((_eye: EyeEvent | null) => {}),
@@ -608,6 +609,25 @@ describe("대시보드 구운 트윈 위 표시", () => {
       unmount();
       delete window.__twin3d;
     }
+  });
+
+  it("forwards the latest explicit television evidence to the twin screen", async () => {
+    const television = "tv_62442cb3";
+    render(<Dashboard />);
+    await waitFor(() => expect(engine.states.setDisplayPower).toHaveBeenCalledWith(television, null));
+    const socket = FakeSocket.last!;
+    const at = Date.now();
+    const readbackAt = new Date(at - 100).toISOString();
+    act(() => {
+      socket.onopen?.();
+      socket.push({type:"state",state:{id:television,online:true,twin:{power:"on"},matter:{},updatedAt:readbackAt,
+        readback:{source:"relay",deviceId:television,at:readbackAt}}});
+    });
+    expect(engine.states.setDisplayPower).toHaveBeenLastCalledWith(television, "on");
+
+    act(() => socket.push({type:"brain",event:{type:"observe",at_ms:at,captured_at_ms:at,frame_id:"tv-off",yolo:null,vlm:"ok",
+      scene:{observations:[],relations:[{subject:television,relation:"turned_off",object:"none",place:"living_room"}]}}}));
+    expect(engine.states.setDisplayPower).toHaveBeenLastCalledWith(television, "off");
   });
 
   it("keeps the twin mounted and holds the room view through plan steps", async () => {

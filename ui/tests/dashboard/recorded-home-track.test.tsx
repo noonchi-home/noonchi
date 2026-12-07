@@ -39,7 +39,8 @@ function fakeEngine() {
   return {
     scene,
     setCloidRoute,
-    states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
+    states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn(),
+        setDisplayPower: vi.fn<TwinEngine["states"]["setDisplayPower"]>(() => false) },
     requestRender: vi.fn(), resize: vi.fn(), dispose: vi.fn(), setArchiveTime: vi.fn(),
     setResident: vi.fn(), setActivitySeat: vi.fn(), prepareResident: vi.fn(),
     contactPoints: vi.fn(() => []), setCupGrip: vi.fn(), setCupReplayTime: vi.fn(),
