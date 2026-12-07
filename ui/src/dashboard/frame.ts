@@ -33,7 +33,7 @@ export interface PlannedView {
   /** 미리 세운 목표가 선 동안 치울 물건 위 고리 자리. */
   goal: { px: Px } | null;
   /** 미리 그린 길(목표가 준비된 계획, 글 없음): 길 전체, 단계 번호 자리, 진한가(시작). */
-  pre: { route: Px[]; stops: { n: number; px: Px }[]; strong: boolean } | null;
+  pre: { route: Px[]; worldRoute?: XZ[]; stops: { n: number; px: Px }[]; strong: boolean } | null;
 }
 
 export interface TwinFrame {
@@ -51,7 +51,7 @@ export interface TwinFrame {
   rooms: string[];
   planned: PlannedView;
   /** 트윈에 그릴 트레이스 표시(가장 최근 활동 하나, trace-marks.ts)와 그 그림 픽셀 자리. 이동 구간이면 그 구간 길(그림 픽셀 점들). */
-  trace: (TraceMark & { px: Px; path?: Px[] })[];
+  trace: (TraceMark & { px: Px; path?: Px[]; worldPath?: XZ[] })[];
 }
 
 const len = (a: XZ, b: XZ) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -156,13 +156,18 @@ export function twinFrame(o: {
   const toPx = (v: Vec3): Px => planToPixel(cam, [v[0], v[2]], v[1]);
   const tracePlans = [plan, ...(o.plans ?? [])];
   // 이동 안내 줄의 길: 그 계획의 그 단계 구간(앞 구간 끝 ~ 이 구간 끝)
-  const legPath = ({ planId, stepId }: NonNullable<TraceMark["legOf"]>): Px[] => {
+  const legPath = ({ planId, stepId }: NonNullable<TraceMark["legOf"]>): XZ[] => {
     const p = tracePlans.find((x): x is PlanView => !!x && x.id === planId);
     const r = p ? legRanges(p).find((l) => l.stepId === stepId) : undefined;
-    return p && r ? p.path.slice(r.from, r.to + 1).map((q) => planToPixel(cam, q)) : [];
+    return p && r ? p.path.slice(r.from, r.to + 1) : [];
   };
   const trace = traceMarks(o.trace ?? [], tracePlans, o.world ?? null, o.anchor)
-    .map((m) => ({ ...m, px: toPx(m.at), ...(m.legOf ? { path: legPath(m.legOf) } : {}) }));
+    .map((m) => {
+      const mark = { ...m, px: toPx(m.at) };
+      if (!m.legOf) return mark;
+      const worldPath = legPath(m.legOf);
+      return { ...mark, worldPath, path: worldPath.map(p => planToPixel(cam,p)) };
+    });
   // 트레이스 가전 표시는 그 가전 말풍선에 붙는다: 말풍선 자리(marks)에 그 가전을 더한다
   for (const m of trace) if (m.kind === "device" && m.target && !marks.some((x) => x.id === m.target)) marks.push({ id: m.target, px: m.px });
   const planned: PlannedView = {
@@ -171,7 +176,7 @@ export function twinFrame(o: {
     step: pm.step ? { px: toPx(pm.step.at), text: pm.step.text } : null,
     person: pm.person ? { px: toPx(pm.person.at), text: pm.person.text } : null,
     goal: pm.goal ? { px: toPx(pm.goal.at) } : null,
-    pre: pm.pre ? { route: pm.pre.route.map(toPx), stops: pm.pre.stops.map((s) => ({ n: s.n, px: toPx(s.at) })), strong: pm.pre.strong } : null,
+    pre: pm.pre ? { route: pm.pre.route.map(toPx), worldRoute: pm.pre.route.map(([x,,z]) => [x,z]), stops: pm.pre.stops.map((s) => ({ n: s.n, px: toPx(s.at) })), strong: pm.pre.strong } : null,
   };
 
   return {

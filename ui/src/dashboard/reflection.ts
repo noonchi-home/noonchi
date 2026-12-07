@@ -3,6 +3,7 @@
 // 「FSM 바뀜」 칸: 지금 FSM(실선) 위에 후보(점선) → 날마다 뒤따름 수 → 바뀐 FSM(새 판본 그림 after_graph). 채택 검사 단계는 없다. 모델이 쓴 글은 쓰지 않는다.
 import type { HabitFsm } from "../../../src/contract/habit.ts";
 import type { CheckMoment, FsmGraphData, ReflectionCheck, ReflectionDetail } from "../../../src/contract/reflection.ts";
+import type { XZ } from "../../../src/contract/plan.ts";
 import { headWithin } from "../../../src/shared/cut.ts";
 import { atLeast, boundsOf, MIN_FOCUS, MIN_WATCH, type Bounds, type Px } from "./camera";
 import type { RoomShape } from "./home";
@@ -16,7 +17,7 @@ export type ReflectionStep = 0 | 1 | 2 | 3 | 4 | 6 | 7 | 8;
 export interface OutcomeView { trigger: string; left: { title: string; items: string[] }; right: { title: string; items: string[] } }
 /** 트윈 표시 하나: 트레이스 표시 꼴에 그림 위 자리(px)와 정한 색. */
 /** path: 이동 구간(leg)의 화면 점들. done 이동 구간은 이름표 없이 지나온 길 선으로만 그린다(MapOverlay). */
-export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone; path?: Px[] };
+export type ReflectionMark = TraceMark & { px: Px; tone: MarkTone; path?: Px[]; worldPath?: XZ[] };
 export type PaneLine = "solid" | "dashed";
 /** current 지금 FSM 화살표, candidate 후보, adopted 새 판본에 들어감, rejected 새 판본에 들지 않음(뺀 후보 포함). */
 export type PaneTone = "current" | "candidate" | "adopted" | "rejected";
@@ -132,7 +133,7 @@ export function reflectionMoments(d: ReflectionDetail, place: ReflectionPlace): 
     onTable && spot ? [{ rowId: `reflect:${++serial}`, kind, at: spot.at, px: spot.px, text, state: "done", tone }] : [];
   // 식탁 「식탁에서 컵을 사용함」 → 싱크대 「사용한 컵을 싱크대에 놓음」을 잇는 지나온 길 선(이름표 없는 done 이동 구간)
   const cupLine = (): ReflectionMark[] => onTable && place.table && place.sink
-    ? [{ rowId: "reflect:cup:line", kind: "leg", at: place.sink.at, px: place.sink.px, path: [place.table.px, place.sink.px], text: "", state: "done", tone: "default" }] : [];
+    ? [{ rowId: "reflect:cup:line", kind: "leg", at: place.sink.at, px: place.sink.px, path: [place.table.px, place.sink.px], worldPath: [[place.table.at[0],place.table.at[2]],[place.sink.at[0],place.sink.at[2]]], text: "", state: "done", tone: "default" }] : [];
   const out: ReflectionMoment[] = [];
 
   // 1) 하루 묶기: 같은 방·같은 상태가 이어지면 한 덩어리, 마지막 MAX_CHUNKS개

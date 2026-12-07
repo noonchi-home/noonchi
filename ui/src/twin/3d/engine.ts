@@ -15,6 +15,7 @@ import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths
 import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
 import { FAN, createEyeFan, type EyeFan } from "./eye";
 import { bakedGround } from "./ground";
+import { GroundRoutes, type GroundGuide } from "./ground-route";
 import { HOME_LIGHTS, addLights } from "./light";
 import { LayoutOps } from "./live";
 import { asLightmap, bakeMaterials, type Lightmaps, type Manifest } from "./materials";
@@ -99,6 +100,9 @@ export class TwinEngine {
     this.requestRender();
   }
   readonly scene = new THREE.Scene();
+  private readonly floorRoutes = new THREE.Group();
+  private readonly cloidRoute = new GroundRoutes(this.floorRoutes);
+  private readonly routeGuides = new GroundRoutes(this.floorRoutes);
   private readonly mapCamera = new THREE.OrthographicCamera();
   private readonly eyeCamera = new THREE.PerspectiveCamera(40, 1, 0.03, 100);
   private interior = false;
@@ -190,6 +194,7 @@ export class TwinEngine {
     this.resizePerspective(this.eyeCamera);
     placeCamera(this.mapCamera, view, this.cur, this.box);
     this.scene.background = new THREE.Color(scene3d.background);
+    this.scene.add(this.floorRoutes);
     this.root = gltf.scene;
     this.scene.add(this.root);
     this.root.updateMatrixWorld(true);
@@ -375,6 +380,14 @@ export class TwinEngine {
     if (changed || bodyChanged || motionChanged) this.requestRender();
   }
 
+  setCloidRoute(points: readonly Plan2[]): void {
+    if (!this.disposed && this.cloidRoute.set([{id:"cloid-route",tone:"route",points,arrow:true}])) this.requestRender();
+  }
+
+  setRouteGuides(guides: readonly GroundGuide[]): void {
+    if (!this.disposed && this.routeGuides.set(guides)) this.requestRender();
+  }
+
   setCupReplayTime(ms: number | undefined): void {
     if (ms === this.reviewedCupMs) return;
     this.reviewedCupMs = ms;
@@ -422,6 +435,8 @@ export class TwinEngine {
     this.draws.clear();
     this.resident.dispose();
     this.cloid.dispose();
+    this.cloidRoute.dispose();
+    this.routeGuides.dispose();
     this.layout.dispose();
     this.states.dispose();
     const textures = new Set<THREE.Texture>();
@@ -472,6 +487,7 @@ export class TwinEngine {
       held.mug.visible = !!at;
       if (at) held.mug.position.set(...at);
     }
+    this.floorRoutes.visible = !this.interior;
     this.renderer.info.reset();
     if (this.captureSurface && this.interior) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
     else this.renderer.render(this.scene, this.camera);

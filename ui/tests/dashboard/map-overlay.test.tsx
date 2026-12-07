@@ -20,6 +20,9 @@ import { tagSize } from "../../src/dashboard/labels";
 import type { GoalMarkInput } from "../../src/dashboard/plan-marks";
 import { PreDrawing } from "../../src/dashboard/motion";
 import { TwinEngine } from "../../src/twin/3d/engine";
+import { GroundRoutes } from "../../src/twin/3d/ground-route";
+import { TwinRoute } from "../../src/dashboard/TwinRoute";
+import type { XZ } from "../../../src/contract/plan";
 import type { ResidentPlacement } from "../../src/twin/3d/resident";
 import { placeCamera, plateTransform, projectThree, scaleMapCamera, type MapCamera } from "../../src/twin/3d/view";
 import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
@@ -217,6 +220,21 @@ describe("트윈 위 표시 판", () => {
     expect(container.querySelector('[data-line="pre"]')).toBeNull();
     rerender(traced(0, rows, { world, goal: goal("dropped") }));
     expect(container.querySelector('[data-line="pre"]')).toBeNull();
+  });
+
+  it("keeps a plan-only preview on the floor in the 3D view", () => {
+    const frame = twinFrame({ ...moment(0), checks:[], home:HOME, cam:CAM, anchor:anchorOf,
+      world:worldWithCup(), goal:{object:"cup_1",standing:true,stage:"ready",plan:PLAN}, trace:goalRows("goal_ready") });
+    const cam = wideCamera(IMAGE,SIZE,null,PAD);
+    const scene = new Scene();
+    const routes = new GroundRoutes(scene);
+    const engine = {...fakeEngine(cam),setRouteGuides:routes.set.bind(routes)};
+    const {container,unmount} = render(<MapOverlay frame={frame} checks={[]} shapes={HOME.shapes} roomSets={[]}
+      image={IMAGE} size={SIZE} cam={cam} engine={engine} devices={devices} objects={objects} moveMs={0} blocked={[]} />);
+    expect(container.querySelector('[data-line="pre"]')).toBeNull();
+    expect(scene.getObjectByName("route-guide:preview")?.userData.points).toEqual(PLAN.path);
+    unmount();
+    expect(scene.getObjectByName("route-guide:preview")).toBeUndefined();
   });
 
   it("표시는 21st.dev Line Draw SVG를 겹친 것이고, 한 장은 받은 코드처럼 path 하나만 그린다", () => {
@@ -425,8 +443,11 @@ function dashEngine() {
   let cur: MapCamera = { cx: 0, cy: 0, scale: 1 };
   const views = new Set<(c: MapCamera) => void>();
   const sofa = new Group();
+  const scene = new Scene();
+  const routes = new GroundRoutes(scene);
   return {
-    scene: new Scene(),
+    scene,
+    setCloidRoute: (points: readonly XZ[]) => routes.set([{id:"cloid-route",tone:"route",points,arrow:true}]),
     find: (id: string) => id === "sofa_a848b595" ? sofa : null,
     setFirstPersonPose: vi.fn(),
     states: { getState: vi.fn(() => ({})), getAttrs: vi.fn(() => null), setState: vi.fn() },
@@ -512,12 +533,20 @@ describe("대시보드 구운 트윈 위 표시", () => {
     act(() => socket.push({type:"robot_destination", destination:{...destination,route:[[7,7],[8,7]]}}));
     const path = await findByRole("img", {name});
     expect(path).toBeVisible();
-    act(() => engine.draw());
-    const tip = projectFromCamera(engine.current(),[8,0,7]);
-    const end = `${Math.round(tip.x * 10) / 10},${Math.round(tip.y * 10) / 10}`;
-    expect(path.querySelector("path")?.getAttribute("d")).toMatch(new RegExp(`L${end.replaceAll(".", "\\.")}M.+L${end.replaceAll(".", "\\.")}L`));
+    expect(path.querySelector("svg")).toBeNull();
+    expect(engine.scene.getObjectByName("cloid-route")?.userData.points).toEqual([[7,7],[8,7]]);
+    expect(engine.scene.getObjectByName("cloid-route-arrow")).toBeDefined();
     act(() => socket.push({type:"robot_destination", destination:null}));
     expect(queryByRole("img", {name})).toBeNull();
+    expect(engine.scene.getObjectByName("cloid-route")).toBeUndefined();
+  });
+
+  it("draws an accessible SVG arrow in the 2D view", () => {
+    const {cam} = propsAt(1);
+    const {getByRole} = render(<TwinRoute route={[[7,7],[8,7]]} label="Dock" projection={CAM} cam={cam} box={SIZE} engine={null} />);
+    const fallback = getByRole("img", {name:/Dock/});
+    expect(fallback.querySelectorAll("svg")).toHaveLength(3);
+    expect(fallback.querySelector("path")?.getAttribute("d")).toMatch(/^M.+L.+M.+L.+L/);
   });
 
   it("keeps the arrived table in view during a live handoff while the robot is still there", async () => {

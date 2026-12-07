@@ -1,8 +1,7 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import type { XZ } from "../../../src/contract/plan";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { mapProjection, planToPixel, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
-import { projectThree } from "../twin/3d/view";
 import { toScreen } from "./camera";
 import type { BoxSize } from "./fit";
 import { lineLayers } from "./marks";
@@ -16,21 +15,16 @@ export function TwinRoute({route, label, projection, cam, box, engine}: {
   box: BoxSize;
   engine: TwinEngine | null;
 }) {
-  const [path, setPath] = useState("");
-  useLayoutEffect(() => {
-    const draw = (view: MapCamera) => {
-      const oriented = mapProjection(projection,view);
-      const camera = engine?.camera;
-      setPath(routeArrowPath(route.map(([x,z]) => camera
-        ? projectThree(camera, box, [x,0,z])
-        : toScreen(view, box, planToPixel(oriented,[x,z])))));
-    };
-    draw(engine?.current() ?? cam);
-    return engine?.onView(draw);
-  }, [route, projection, cam, box, engine]);
+  useLayoutEffect(() => { engine?.setCloidRoute(route); }, [engine,route]);
+  useLayoutEffect(() => () => engine?.setCloidRoute([]), [engine]);
 
+  const name = `로봇 이동 목적지 · ${label}`;
+  if (engine) return <span role="img" aria-label={name} data-cloid-route className="sr-only" />;
+
+  const oriented = mapProjection(projection,cam);
+  const path = routeArrowPath(route.map(point => toScreen(cam,box,planToPixel(oriented,point))));
   if (!path) return null;
-  return <div role="img" aria-label={`로봇 이동 목적지 · ${label}`} data-cloid-route
+  return <div role="img" aria-label={name} data-cloid-route
     className="pointer-events-none absolute inset-0 overflow-hidden">
     {lineLayers("route", path, 1).map(layer => <LineDrawSvg key={layer.tone} tone={layer.tone}
       path={layer.d} strokeWidth={layer.width} width={box.width} height={box.height} className="absolute inset-0 h-full w-full" />)}

@@ -6,6 +6,7 @@ export { residentPlacement } from "./3d/resident";
 export type { TwinEvidence } from "./3d/observations";
 export { CaptureSurface, readSurfaceDepth, type SurfaceDepth } from "./3d/capture-surface";
 export { type TwinEngine } from "./3d/engine";
+export { type GroundGuide } from "./3d/ground-route";
 export { FAN, fanPixelBox, fanRim } from "./3d/eye";
 export { LiveQueue, attachLive } from "./3d/live";
 export { BAKE_VIEWS, planDirToScreen, planToPixel, screenAngle, type OrthoCamera, pathOf, polygonToPixels } from "./3d/projection";

@@ -5,7 +5,7 @@ import { deviceSummary } from "./bubbles/summary";
 import type { Check } from "./checks/checks";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { Status } from "../components/ui/status";
-import { type TwinEngine, plateTransform, type MapCamera } from "../twin";
+import { type GroundGuide, type TwinEngine, plateTransform, type MapCamera } from "../twin";
 import { edgeFade } from "./checks";
 import type { BoxSize } from "./fit";
 import { withTraceChecks, type TwinFrame } from "./frame";
@@ -55,7 +55,7 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
   size: BoxSize;
   /** 카메라가 옮겨 갈 지도 카메라. 말풍선·이름표 자리와 선 굵기를 정한다. */
   cam: MapCamera;
-  engine: Pick<TwinEngine, "onView" | "current"> | null;
+  engine: (Pick<TwinEngine, "onView" | "current"> & Partial<Pick<TwinEngine, "setRouteGuides">>) | null;
   devices: Map<string, DeviceView>;
   /** 물건 id → 이름. */
   objects: Map<string, string>;
@@ -137,8 +137,23 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
     .filter((m) => m.kind !== "device" && (m.kind !== "leg" || m.state === "pending"))
     .map((m) => ({ m, at: placeTag(screenAt(m.px), m.text, taken, size) }));
   const lookLines = frame.robot ? frame.trace.filter((m) => m.kind === "look" && m.state === "pending") : [];
-  const legs = frame.trace.filter((m) => m.kind === "leg" && (m.path?.length ?? 0) > 1 && (!foregroundRoute || m.state !== "pending"));
+  const legs = useMemo(() => frame.trace.filter((m) =>
+    m.kind === "leg" && (m.path?.length ?? 0) > 1 && (!foregroundRoute || m.state !== "pending")),
+  [frame.trace,foregroundRoute]);
   const goalMark = [...frame.trace].reverse().find((m) => m.kind === "goal");
+  const preview = goalMark ? planned.pre : null;
+  const hasGroundRoutes = !!engine?.setRouteGuides;
+  useLayoutEffect(() => {
+    if (!engine?.setRouteGuides) return;
+    const guides: GroundGuide[] = legs.flatMap(mark => mark.worldPath ? [{
+      id:`route-guide:${mark.rowId}`, tone:mark.state === "pending" ? "route" : "routePassed", points:mark.worldPath,
+    }] : []);
+    if (preview?.worldRoute) guides.push({
+      id:"route-guide:preview",tone:"routeAhead",points:preview.worldRoute,opacity:preview.strong ? 1 : PRE_FADE,
+    });
+    engine.setRouteGuides(guides);
+  }, [engine,legs,preview]);
+  useLayoutEffect(() => () => engine?.setRouteGuides?.([]), [engine]);
   const markTone = (id: string): MarkTone => {
     const d = devices.get(id);
     return d ? deviceSummary(d).tone : "object";
@@ -158,14 +173,14 @@ export function MapOverlay({ frame, checks, shapes, roomSets, image, size, cam, 
         ))}
         {litPath && <div data-room-edge className="absolute inset-0">{draw([roomEdgeLayer(litPath, k)])}</div>}
         {/* 이동 안내 줄: 진행 중이면 진한 지금 구간, 끝났으면 지나온 길 */}
-        {legs.map((m) => (
+        {legs.filter(m => !hasGroundRoutes || !m.worldPath).map((m) => (
           <div key={m.rowId} data-line={m.state === "pending" ? "now" : "done"} data-trace-leg={m.rowId} className="absolute inset-0">
             {draw(lineLayers(m.state === "pending" ? "route" : "routePassed", lineOf(m.path!), k))}
           </div>
         ))}
         {/* 목표 준비·사용자 자리 이탈 줄: 대상 위 고리와 미리 만든 계획의 길(준비됨은 흐림, 시작은 진함) */}
-        {goalMark && planned.pre && planned.pre.route.length > 1 && (
-          <div data-line="pre" className="absolute inset-0 transition-opacity duration-300" style={{ opacity: planned.pre.strong ? 1 : PRE_FADE }}>{draw(lineLayers("routeAhead", lineOf(planned.pre.route), k))}</div>
+        {preview && preview.route.length > 1 && (!hasGroundRoutes || !preview.worldRoute) && (
+          <div data-line="pre" className="absolute inset-0 transition-opacity duration-300" style={{ opacity: preview.strong ? 1 : PRE_FADE }}>{draw(lineLayers("routeAhead", lineOf(preview.route), k))}</div>
         )}
         {goalMark && <div data-goal-ring={goalMark.rowId} className="absolute inset-0">{draw(goalRingLayers(goalMark.px, k))}</div>}
         {frame.marks.map((m) => {
