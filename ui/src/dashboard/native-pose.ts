@@ -1,14 +1,15 @@
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
-import { along, gap, type CloidPose, type XZ } from "../../../src/layout/browser.ts";
+import { along, CLOID, gap, type CloidPose, type XZ } from "../../../src/layout/browser.ts";
 import { TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
+import { sourceDirectionAt } from "./source-direction";
 
-export type NativeCalibration = { replay: CameraTrackReplay; track: CameraTrack | null };
+export type NativeCalibration = { replay: CameraTrackReplay; track: CameraTrack | null; filmSha?: string | null };
 type SavedReplay = Required<CameraTrackReplay> & {
   use: "video";
   walks: (CameraTrackReplay["walks"][number] & { path: XZ[] })[];
 };
 
-export interface ArchivedNativeCalibration {
+export interface ArchivedNativeCalibration extends NativeCalibration {
   ok: true;
   track: CameraTrack;
   replay: SavedReplay;
@@ -109,21 +110,28 @@ function phoneAt(points: CameraTrack["points"], ms: number): PhoneSample | null 
   };
 }
 
-/** Video-ms replay of the registered polyline. Phone calibration supplies orientation on its own saved clock. */
-export function nativePoseAt(calibration: NativeCalibration | ArchivedNativeCalibration | null, ms: number) {
+type DirectionKind = "source-video" | "phone" | "placement";
+
+/** Registered polyline on the film clock with source-film direction where calibrated. */
+export function nativePoseAt(calibration: NativeCalibration | null, ms: number) {
   const data = calibration?.replay.use === "video" && Number.isFinite(ms) && ms >= 0 ? calibration : null;
   const sample = positionAt(data?.replay, ms);
-  const phoneMs = data ? ms + leadAt(data.replay.yawLead, ms) : null;
-  const phone = data?.track && phoneMs !== null ? phoneAt(data.track.points, phoneMs) : null;
-  const yawDeg = phone?.yaw_deg ?? data?.replay.startYaw ?? null;
-  const pose: CloidPose | null = sample.position && phone ? {
-    position: sample.position, yaw_deg: phone.yaw_deg, pitch_deg: phone.pitch_deg, height_m: phone.height_m,
+  const source = data && sourceDirectionAt(data.filmSha ?? data.track?.sha ?? null, ms);
+  const phoneMs = data && !source ? ms + leadAt(data.replay.yawLead, ms) : null;
+  const phone = data?.track ? phoneAt(data.track.points, phoneMs ?? ms) : null;
+  const direction = source ?? phone;
+  const yawDeg = direction?.yaw_deg ?? data?.replay.startYaw ?? null;
+  const directionKind: DirectionKind | null = source ? "source-video" : phone ? "phone" :
+    yawDeg === null ? null : "placement";
+  const pose: CloidPose | null = sample.position && direction ? {
+    position: sample.position, yaw_deg: direction.yaw_deg, pitch_deg: direction.pitch_deg,
+    height_m: phone?.height_m ?? CLOID.height_m,
   } : null;
   return {
-    ...sample, pose, yawDeg, phoneMs, phoneTimesMs: phone?.times ?? [],
-    directionSource: phone && data?.track ? data.track.sha + ".track.json" :
-      yawDeg === null ? null : "placements.json#yawDeg",
-    directionStatus: phone?.status ?? (yawDeg === null ? "unknown" : ms === 0 ? "registered" : "last-known"),
-    moving: sample.leg !== null || phone?.status === "interpolated",
+    ...sample, pose, yawDeg, phoneMs, phoneTimesMs: source ? [] : phone?.times ?? [], directionKind,
+    directionSource: source?.source ?? (phone && data?.track ? data.track.sha + ".track.json" :
+      yawDeg === null ? null : "placements.json#yawDeg"),
+    directionStatus: direction?.status ?? (yawDeg === null ? "unknown" : ms === 0 ? "registered" : "last-known"),
+    moving: sample.leg !== null || (source?.moving ?? phone?.status === "interpolated"),
   };
 }

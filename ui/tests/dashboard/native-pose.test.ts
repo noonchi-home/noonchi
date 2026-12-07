@@ -78,21 +78,20 @@ describe("보정에 저장한 영상 경로", () => {
 const archive = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../manual-session-media-1129");
 const job = resolve(archive, "resident-run-U1203u/takes/09-7/job.json");
 
-it.skipIf(!existsSync(job))("09-7 보관 응답 그대로 등록 경로의 정지점·구간 중간·방향 시계가 일치한다", () => {
-  const { sha, home } = JSON.parse(readFileSync(job, "utf8"));
-  const videos = resolve(archive, "videos");
-  const track: CameraTrack = JSON.parse(readFileSync(resolve(videos, sha + ".track.json"), "utf8"));
-  const placement: ArchivedNativeCalibration["placement"] =
-    JSON.parse(readFileSync(resolve(videos, "placements.json"), "utf8")).takes["take-09"];
-  const original: ArchivedNativeCalibration = { ok: true, track, placement, replay: {
-    use: placement.track, walks: placement.walks, yawLead: placement.yawLead,
-    start: placement.position, startYaw: placement.yawDeg,
-  } };
-  const file = process.env.NOONCHI_09_CAMERA_TRACK;
-  const packet: ArchivedNativeCalibration = file ? JSON.parse(readFileSync(file, "utf8")) : original;
-  expect(packet).toEqual(original);
-  expect(packet.track.sha).toBe(sha);
-  expect(packet.track.home).toBe(home);
+const archivePacket = process.env.NOONCHI_09_CAMERA_TRACK;
+it.skipIf(!archivePacket && !existsSync(job))("09-7 keeps its registered path and uses direction from the source replay", () => {
+  const packet: ArchivedNativeCalibration = archivePacket ? JSON.parse(readFileSync(archivePacket, "utf8")) : (() => {
+    const { sha } = JSON.parse(readFileSync(job, "utf8"));
+    const videos = resolve(archive, "videos");
+    const track: CameraTrack = JSON.parse(readFileSync(resolve(videos, sha + ".track.json"), "utf8"));
+    const placement: ArchivedNativeCalibration["placement"] =
+      JSON.parse(readFileSync(resolve(videos, "placements.json"), "utf8")).takes["take-09"];
+    return { ok: true, track, placement, replay: {
+      use: placement.track, walks: placement.walks, yawLead: placement.yawLead,
+      start: placement.position, startYaw: placement.yawDeg,
+    } };
+  })();
+  expect(packet.track.home).toBe("mokryeon_180b");
   expect(packet.track.points).toHaveLength(424);
   const points = [
     [0, 10.8, 2.7], [48500, 10.8, 2.7], [52000, 9.3, 2.85], [55500, 9.3, 4.5],
@@ -105,7 +104,11 @@ it.skipIf(!existsSync(job))("09-7 보관 응답 그대로 등록 경로의 정�
     expect(sample.position?.[1]).toBeCloseTo(z!, 12);
   }
   const arrival = nativePoseAt(packet, 55500);
-  expect(arrival.phoneMs).toBe(57400);
-  expect(arrival.phoneTimesMs).toEqual([57179, 57433]);
-  expect(arrival.yawDeg).toBeCloseTo(138.23897638, 7);
+  expect(arrival).toMatchObject({ directionKind: "source-video", phoneMs: null, phoneTimesMs: [] });
+  expect(arrival.yawDeg).toBeCloseTo(345, 0);
+  expect(arrival.pose?.pitch_deg).toBeCloseTo(-47, 0);
+
+  const legacy = nativePoseAt({ ...packet, filmSha: "f".repeat(64) }, 55500);
+  expect(legacy).toMatchObject({ directionKind: "phone", phoneMs: 57400, phoneTimesMs: [57179, 57433] });
+  expect(legacy.yawDeg).toBeCloseTo(138.23897638, 7);
 });

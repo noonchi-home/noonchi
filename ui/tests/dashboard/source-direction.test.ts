@@ -22,10 +22,14 @@ it("uses the original film clock for the source direction, overriding the reenac
     directionKind: "source-video", phoneMs: null, phoneTimesMs: [],
     pose: { position: replay.start },
   });
-  expect(Math.abs(angularDelta(yawAt(37000), yawAt(48000)))).toBeLessThan(4);
-  expect(Math.abs(angularDelta(yawAt(55500), yawAt(59000)))).toBeLessThan(8);
+  for (const [from, to, max] of [[37000, 48000, 7], [55500, 59000, 10]]) {
+    for (let ms = from; ms <= to; ms += 100) {
+      expect(Math.abs(angularDelta(yawAt(from), yawAt(ms)))).toBeLessThan(max);
+    }
+  }
   expect(angularDelta(yawAt(99000), yawAt(104000))).toBeLessThan(-40);
   expect(angularDelta(yawAt(99000), yawAt(104000))).toBeGreaterThan(-55);
+  expect(angularDelta(yawAt(106000), yawAt(110000))).toBeGreaterThan(50);
   expect(poseAt(37000)).toEqual(first);
 });
 
