@@ -22,9 +22,10 @@ import { ThreadWriter, type HistoryWriter } from "../record/index.js";
 import { fsmLlmSettings } from "../brain/index.js";
 import type { DeviceHub, DeviceState } from "../contract/devices.js";
 import { loadEndpoints } from "../infer/endpoints.js";
+import { loadPerceptionMode } from "../infer/perception.js";
 import type { LayoutEditor } from "../layout/index.js";
 import { KIND_LABELS } from "../devices/index.js";
-import type { PipelineInject } from "../observe/index.js";
+import { loadDetectorConfig, type PipelineInject } from "../observe/index.js";
 import { resolveTwinStudioDir, type TwinData } from "../layout/index.js";
 import { listHomes } from "../layout/index.js";
 import { androidTwaStatements, androidTwaTarget } from "../phone/index.js";
@@ -79,7 +80,7 @@ export interface StartServerOptions {
    *  PHONE_PORT(있으면 폰 AR 서버), PHONE_HOST(기본 127.0.0.1, 컨테이너 밖에서는 루프백만),
    *  PHONE_EYE_HEIGHT_M(바닥 hit이 없을 때 폰 높이에서 빼는 눈높이, 기본 1.5), PHONE_URL(폰 주소 맨 앞),
    *  FOCUS(1이면 초점 표시를 보낸다, 기본 끔), PHONE_PHOTO_DIR(사진 폴더, 기본 runtime/photos), PHONE_VIDEO_DIR(영상 모드 영상 폴더, 기본 공용 runtime/videos, RUNTIME_DIR와 상관없음), RUNTIME_DIR(배치 수정본·설정의 바탕, 기본 runtime),
-   *  BRAIN(1이면 폰 엔진 프레임으로 관찰 흐름을 돌린다. PHONE_PORT 필요, VLM은 추론 모드가 고른 주소),
+   *  BRAIN(1이면 폰 엔진 프레임으로 관찰 흐름을 돌린다. PHONE_PORT 필요), PERCEPTION_MODE(local-cpu·aws-gpu)와 YOLO_*,
    *  ENGINE_FRAME_MS·VLM_FRAME_MS·VLM_WINDOW_FRAMES·VLM_MAX_INFLIGHT·DETECT_QUEUE_MAX·BRAIN_YOLO_PATH·BRAIN_POSE_PATH·BRAIN_YOLO_THREADS·BRAIN_YOLO_PROVIDER·BRAIN_POSE_EVERY(src/observe/pipeline.ts),
    *  THINQ_TOKEN(실제 모드), THINQ_REGION·THINQ_COUNTRY·THINQ_CLIENT_ID·THINQ_API_KEY·THINQ_BASE_URL·THINQ_TIMEOUT_MS(src/devices/thinq/client.ts),
    *  THINQ_POLL_MS(짝지은 기기 읽기 간격, 기본 15000, 0이면 처음 한 번), THINQ_READBACK_MS(명령 뒤 다시 읽기 전 기다림, 기본 1000,2000,4000),
@@ -181,7 +182,8 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   const boundOrigins = new Set<string>();
   const allowOrigin = (origin: string) => configuredOrigin(origin) || boundOrigins.has(origin);
   // 추론 모드(openai|vllm)와 모델 주소, 판단 LLM 전송 값. 틀린 설정이면 잠금·DB를 열기 전에 시작을 막는다
-  const endpoints = loadEndpoints(env);
+  const endpoints = loadEndpoints(env, { injectedVlm: opts.brain?.vlm !== undefined });
+  if (loadPerceptionMode(env) === "aws-gpu" && !("detector" in (opts.brain ?? {}))) loadDetectorConfig(env);
   for (const w of endpoints.warnings) log(w);
   // 판단 LLM 설정은 반성 작업 스레드가 같은 env로 다시 읽는다. 여기서는 틀렸는지만 본다
   fsmLlmSettings(env);

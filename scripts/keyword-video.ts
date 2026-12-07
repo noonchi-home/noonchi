@@ -4,7 +4,7 @@
 // 판단 글의 장소 칸은 사람·물건 모두 방이다(World State가 트윈으로 채움).
 // 서버는 이 프로세스 안에서 띄운다: HUB=memory(가짜 허브라 실제 가전에 명령이 나가지 않는다), 집 한양목련, 새 임시 RUNTIME_DIR, BRAIN=1.
 // 판단은 부르지 않는다: 판단 LLM 주소를 막힌 주소(OpenRouter)로 둬서 준비 안 됨으로 끝난다. 계획 AI도 열쇠를 주지 않는다.
-// VLM은 이 셸의 VLM_BASE_URL·VLM_MODEL·VLM_API_KEY·VLM_EXTRA_BODY를 그대로 넘긴다(열쇠는 찍지 않는다).
+// 실제 인식은 이 셸의 PERCEPTION_MODE와 VLM·YOLO 설정을 따른다.
 // 영상은 공용 runtime/videos에서 읽고, 화면 없는 크롬의 폰 페이지(영상 모드)가 틀어 엔진 프레임으로 보낸다(scripts/video-check.ts와 같은 길).
 // 변화 줄: 노드 통로의 /world/changes를 그룹 「localize」로 받는다(이 토픽을 받는 기존 그룹 brain·act·goal·recorder와 겹치지 않아 가로채지 않는다).
 // 결과: <clip>.keywords.md(사람이 읽는 것)와 <clip>.keywords.jsonl(한 줄에 {"t": 한국 시각 ISO, "text": 키워드 글}, fsm 쪽 scripts/userfsm-replay.ts 입력 모양),
@@ -63,7 +63,13 @@ async function main(): Promise<number> {
     env: {
       HUB: "memory", PORT: "0", HOST: "127.0.0.1", HOME_ID: HOME, RUNTIME_DIR: runtimeDir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
       PHONE_VIDEO_DIR: join(ROOT, "runtime", "videos"), BRAIN: "1", REFLECT_AT: "off",
+      PERCEPTION_MODE: process.env.PERCEPTION_MODE, VLLM_API_KEY: process.env.VLLM_API_KEY,
       VLM_BASE_URL: process.env.VLM_BASE_URL, VLM_MODEL: process.env.VLM_MODEL, VLM_API_KEY: process.env.VLM_API_KEY, VLM_EXTRA_BODY: process.env.VLM_EXTRA_BODY,
+      VLM_TIMEOUT_MS: process.env.VLM_TIMEOUT_MS,
+      BRAIN_YOLO_PATH: process.env.BRAIN_YOLO_PATH, BRAIN_YOLO_PROVIDER: process.env.BRAIN_YOLO_PROVIDER, BRAIN_YOLO_THREADS: process.env.BRAIN_YOLO_THREADS,
+      BRAIN_POSE_PATH: process.env.BRAIN_POSE_PATH, BRAIN_POSE_EVERY: process.env.BRAIN_POSE_EVERY,
+      YOLO_BASE_URL: process.env.YOLO_BASE_URL, YOLO_MODEL: process.env.YOLO_MODEL, YOLO_POSE_MODEL: process.env.YOLO_POSE_MODEL,
+      YOLO_API_KEY: process.env.YOLO_API_KEY, YOLO_TIMEOUT_MS: process.env.YOLO_TIMEOUT_MS,
       PAM_LLM_BASE_URL: "https://openrouter.ai/api/v1", OPENAI_API_KEY: "",
       VLM_FACTS_ONLY: "1",
     },

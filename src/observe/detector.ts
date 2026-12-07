@@ -53,7 +53,7 @@ export interface Detector {
   readonly name: string;
   /** 관절 모델 이름(없으면 null·없음). */
   readonly pose?: string | null;
-  /** 실제로 붙은 실행 장치(dml·cpu). */
+  /** 실제 실행 장치 또는 원격 제공자. */
   readonly provider: string;
   /** JPEG을 푸는 것(sharp·jpeg-js). */
   readonly decoder?: string;
@@ -70,8 +70,15 @@ const LABEL_ORDER: readonly DetLabel[] = DET_KEYS;
 export const YOLO26_IOU = 0.5;
 const COCO_CLASSES = 80;
 const KEYPOINTS = 17;
+const SEG_CHANNELS = 4 + COCO_CLASSES + COEFFS;
+const POSE_CHANNELS = 5 + KEYPOINTS * 3;
 /** YOLO26 입력 한 변(감지·관절 같은 레터박스). */
 const INPUT_SIZE = 640;
+const ANCHORS = 8400;
+export const YOLO26_INPUT_SHAPE = [1, 3, INPUT_SIZE, INPUT_SIZE] as const;
+export const YOLO26_SEG_SHAPE = [1, SEG_CHANNELS, ANCHORS] as const;
+export const YOLO26_PROTO_SHAPE = [1, COEFFS, PROTO, PROTO] as const;
+export const YOLO26_POSE_SHAPE = [1, POSE_CHANNELS, ANCHORS] as const;
 
 /** 감지·관절 모델(저장소 models/에 커밋). sha256은 deploy/Dockerfile 확인 줄과 같다(scripts/brain-yolo-fetch.ts가 확인). */
 /** 감지는 yolo26s-seg: nano는 실제 영상의 흰 머그·유리컵을 0~0.31점으로만 봐 World State 컵 기준(0.4)에 못 미쳤다(밤 판정 A·B·C).
@@ -216,11 +223,10 @@ function checkShape(out: Float32Array, dims: readonly number[], channels: number
   return n;
 }
 
-/** 프로토 출력 [1, 32, 160, 160]. */
-export interface Protos { data: Float32Array; dims: readonly number[] }
+export interface YoloTensor { data: Float32Array; dims: readonly number[] }
 
 /** YOLO26-seg 감지 출력 [1, 116, N]을 풀어 보는 클래스만, minScore 이상, 원본 픽셀 상자·마스크로. 앵커마다 가장 높은 클래스 하나, 같은 종류끼리 NMS(IoU 0.5). */
-export function decodeYolo26(out: Float32Array, dims: readonly number[], lb: LetterboxPlace, image: { width: number; height: number }, opts: { minScore: number }, protos?: Protos): Detection[] {
+export function decodeYolo26(out: Float32Array, dims: readonly number[], lb: LetterboxPlace, image: { width: number; height: number }, opts: { minScore: number }, protos?: YoloTensor): Detection[] {
   return decodeYolo26All(out, dims, lb, image, opts, protos).detections;
 }
 
@@ -228,8 +234,8 @@ const LANDMARK_SET = new Set(LANDMARK_IDS);
 
 /** decodeYolo26과 같고, 위치 맞추기 기준점 종류(src/phone/sync/classes.ts) 상자도 따로 낸다(같은 종류끼리 NMS, 점수 순, 마스크 없음).
  *  마스크는 NMS 뒤 남은 감지에만 만든다. protos가 없거나 1인 칸이 4칸 미만이면 모델 상자와 빈 마스크다. */
-export function decodeYolo26All(out: Float32Array, dims: readonly number[], lb: LetterboxPlace, image: { width: number; height: number }, opts: { minScore: number }, protos?: Protos): { detections: Detection[]; landmarks: LandmarkBox[] } {
-  const n = checkShape(out, dims, 4 + COCO_CLASSES + COEFFS);
+export function decodeYolo26All(out: Float32Array, dims: readonly number[], lb: LetterboxPlace, image: { width: number; height: number }, opts: { minScore: number }, protos?: YoloTensor): { detections: Detection[]; landmarks: LandmarkBox[] } {
+  const n = checkShape(out, dims, SEG_CHANNELS);
   if (protos && (protos.dims.length !== 4 || protos.dims[1] !== COEFFS || protos.dims[2] !== PROTO || protos.dims[3] !== PROTO || protos.data.length !== COEFFS * PROTO * PROTO)) {
     throw new Error(`YOLO26 프로토 모양이 맞지 않습니다([${protos.dims.join(", ")}], 기대 [1, ${COEFFS}, ${PROTO}, ${PROTO}])`);
   }
@@ -274,7 +280,7 @@ export function decodeYolo26All(out: Float32Array, dims: readonly number[], lb: 
 
 /** YOLO26-pose 출력 [1, 56, N]을 풀어 minScore 이상인 사람의 상자·관절 17개(원본 픽셀)로. 사람끼리 NMS(IoU 0.5), 점수 순. */
 export function decodeYolo26Pose(out: Float32Array, dims: readonly number[], lb: LetterboxPlace, image: { width: number; height: number }, opts: { minScore: number }): Pose[] {
-  const n = checkShape(out, dims, 5 + KEYPOINTS * 3);
+  const n = checkShape(out, dims, POSE_CHANNELS);
   const found: { score: number; box: Box; i: number }[] = [];
   for (let i = 0; i < n; i++) {
     const score = out[4 * n + i]!;
@@ -357,22 +363,81 @@ export interface DetectorSpec {
 
 const fileName = (p: string) => p.replace(/^.*[\\/]/, "").replace(/\.onnx$/, "");
 
+type DetectionSettings = Pick<DetectorSpec, "minScore" | "poseMinPerson" | "poseEvery">;
+
+export function createYoloDetection(options: DetectionSettings & {
+  jpeg: () => JpegDecoder | Promise<JpegDecoder>;
+  segment: (input: Float32Array) => Promise<readonly [YoloTensor, YoloTensor]>;
+  pose: ((input: Float32Array) => Promise<YoloTensor>) | null;
+}): Detector["detect"] {
+  const minScore = options.minScore ?? 0.25;
+  const poseMinPerson = options.poseMinPerson ?? minScore;
+  const poseEvery = options.poseEvery ?? 3;
+  let personRun = 0;
+
+  return async (jpegBytes) => {
+    const t0 = performance.now();
+    const decoder = await options.jpeg();
+    const img = await decoder.decode(jpegBytes);
+    const image = { width: img.width, height: img.height };
+    const tDecode = performance.now();
+    const lb = letterboxYolo26(img, INPUT_SIZE);
+    const tLetterbox = performance.now();
+    const [out, protos] = await options.segment(lb.tensor);
+    const tInfer = performance.now();
+    const { detections, landmarks } = decodeYolo26All(out.data, out.dims, lb, image, { minScore }, protos);
+    const t1 = performance.now();
+    const result: DetectResult = {
+      detections, ms: t1 - t0, ...image, landmarks,
+      steps: { decode: tDecode - t0, letterbox: tLetterbox - tDecode, infer: tInfer - tLetterbox, masks: t1 - tInfer },
+    };
+    if (!detections.some((d) => d.label === "person" && d.score >= poseMinPerson)) {
+      personRun = 0;
+      return result;
+    }
+    if (!options.pose || personRun++ % poseEvery !== 0) return result;
+    const poseOut = await options.pose(lb.tensor);
+    result.poses = decodeYolo26Pose(poseOut.data, poseOut.dims, lb, image, { minScore });
+    result.poseMs = performance.now() - t1;
+    return result;
+  };
+}
+
+function floatTensor(tensor: OrtTensor): YoloTensor {
+  if (!(tensor.data instanceof Float32Array)) throw new Error("YOLO26 출력 데이터가 float32가 아닙니다");
+  return { data: tensor.data, dims: tensor.dims };
+}
+
 /** onnxruntime-node로 감지기(와 관절 모델)를 돌린다. onnxruntime는 감지기를 만들 때만 불러온다(BRAIN을 안 쓰면 읽지 않게).
  *  YOLO26 감지와 관절은 같은 640 레터박스 한 장을 쓴다. */
 export class OnnxDetector implements Detector {
-  /** 사람이 이어서 보인 장 수(안 보이면 0으로). */
-  private personRun = 0;
+  readonly detect: Detector["detect"];
 
   private constructor(
     readonly name: string,
     readonly pose: string | null,
     readonly provider: string,
     private readonly jpeg: JpegDecoder,
-    private readonly spec: Required<Pick<DetectorSpec, "minScore" | "poseMinPerson" | "poseEvery">>,
+    settings: DetectionSettings,
     private readonly session: OrtSession,
     private readonly poseSession: OrtSession | null,
     private readonly Tensor: TensorCtor,
-  ) {}
+  ) {
+    this.detect = createYoloDetection({
+      ...settings,
+      jpeg: () => jpeg,
+      segment: async (input) => {
+        const [out, protos] = await this.run(session, input);
+        if (!out || !protos) throw new Error("YOLO26-seg 출력이 둘(감지·프로토)이 아닙니다");
+        return [floatTensor(out), floatTensor(protos)];
+      },
+      pose: poseSession && (async (input) => {
+        const [out] = await this.run(poseSession, input);
+        if (!out) throw new Error("YOLO26-pose 출력이 없습니다");
+        return floatTensor(out);
+      }),
+    });
+  }
 
   get decoder(): string { return this.jpeg.name; }
 
@@ -395,7 +460,7 @@ export class OnnxDetector implements Detector {
           if (!path) continue;
           const s = (await ort.InferenceSession.create(path, opts)) as OrtSession;
           open.push(s);
-          await s.run({ [s.inputNames[0]!]: new Tensor("float32", blank, [1, 3, INPUT_SIZE, INPUT_SIZE]) });
+          await s.run({ [s.inputNames[0]!]: new Tensor("float32", blank, [...YOLO26_INPUT_SHAPE]) });
         }
         made = { provider, session: open[0]!, poseSession: open[1] ?? null };
         break;
@@ -405,48 +470,17 @@ export class OnnxDetector implements Detector {
       }
     }
     if (!made) throw lastError;
-    const minScore = spec.minScore ?? 0.25;
     return new OnnxDetector(
       fileName(spec.modelPath), spec.posePath ? fileName(spec.posePath) : null, made.provider, deps.jpeg ?? await jpegDecoder(),
-      { minScore, poseMinPerson: spec.poseMinPerson ?? minScore, poseEvery: spec.poseEvery ?? 3 },
-      made.session, made.poseSession, Tensor,
+      spec, made.session, made.poseSession, Tensor,
     );
   }
 
   /** 출력을 이름 순서대로(감지: output0·프로토 output1, 관절: output0). */
   private async run(session: OrtSession, tensor: Float32Array): Promise<OrtTensor[]> {
-    const input = new this.Tensor("float32", tensor, [1, 3, INPUT_SIZE, INPUT_SIZE]);
+    const input = new this.Tensor("float32", tensor, [...YOLO26_INPUT_SHAPE]);
     const result = await session.run({ [session.inputNames[0]!]: input });
     return session.outputNames.map((name) => result[name]!);
-  }
-
-  async detect(jpegBytes: Buffer): Promise<DetectResult> {
-    const t0 = performance.now();
-    const img = await this.jpeg.decode(jpegBytes);
-    const image = { width: img.width, height: img.height };
-    const tDecode = performance.now();
-    const lb = letterboxYolo26(img, INPUT_SIZE);
-    const tLetterbox = performance.now();
-    const [out, protos] = await this.run(this.session, lb.tensor);
-    if (!out || !protos) throw new Error("YOLO26-seg 출력이 둘(감지·프로토)이 아닙니다");
-    const tInfer = performance.now();
-    const { detections, landmarks } = decodeYolo26All(out.data as Float32Array, out.dims, lb, image, { minScore: this.spec.minScore }, { data: protos.data as Float32Array, dims: protos.dims });
-    const t1 = performance.now();
-    const result: DetectResult = {
-      detections, ms: t1 - t0, width: img.width, height: img.height, landmarks,
-      steps: { decode: tDecode - t0, letterbox: tLetterbox - tDecode, infer: tInfer - tLetterbox, masks: t1 - tInfer },
-    };
-    // 관절은 사람이 이어서 보이는 동안 poseEvery장에 한 번(다시 보인 첫 장 포함)만 돌린다
-    if (!detections.some((d) => d.label === "person" && d.score >= this.spec.poseMinPerson)) {
-      this.personRun = 0;
-      return result;
-    }
-    if (!this.poseSession || this.personRun++ % this.spec.poseEvery !== 0) return result;
-    const [poseOut] = await this.run(this.poseSession, lb.tensor);
-    if (!poseOut) throw new Error("YOLO26-pose 출력이 없습니다");
-    result.poses = decodeYolo26Pose(poseOut.data as Float32Array, poseOut.dims, lb, image, { minScore: this.spec.minScore });
-    result.poseMs = performance.now() - t1;
-    return result;
   }
 
   async close(): Promise<void> {

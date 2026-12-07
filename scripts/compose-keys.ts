@@ -6,6 +6,7 @@ export const KEY_OWNERS: Record<string, readonly string[]> = {
   OPENAI_API_KEY: ["noonchi"],
   ANTHROPIC_API_KEY: ["noonchi"],
   VLM_API_KEY: ["noonchi"],
+  YOLO_API_KEY: ["noonchi"],
   THINQ_TOKEN: ["noonchi"],
   THINQ_API_KEY: ["noonchi"],
   TV_RELAY_TOKEN: ["noonchi"],

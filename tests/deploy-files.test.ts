@@ -28,6 +28,13 @@ const NOT_FOR_CONTAINER = new Set(["TWIN_STUDIO_DIR", "PHONE_PHOTO_DIR", "BRAIN_
   "NOONCHI_STDIN_CONTROL"]);
 
 describe("배포 파일", () => {
+  it("passes perception settings only to NOONCHI", () => {
+    const keys = ["PERCEPTION_MODE", "YOLO_BASE_URL", "YOLO_MODEL", "YOLO_POSE_MODEL", "YOLO_API_KEY", "YOLO_TIMEOUT_MS", "BRAIN_POSE_EVERY"];
+    for (const [name, service] of Object.entries(services())) {
+      expect(envNames(service).filter(key => keys.includes(key)).sort()).toEqual(name === "noonchi" ? keys.toSorted() : []);
+    }
+  });
+
   it("Dockerfile: Node 22.15 이상 22.x, 운영 의존성만, 화면 빌드, 트윈 포함, 저장소 models/의 YOLO26 두 개 sha256 검사", () => {
     const d = read("deploy/Dockerfile");
     expect(d).toMatch(/node:22\.(1[5-9]|[2-9]\d)\.\d+-bookworm-slim/);

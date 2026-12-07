@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadEndpoints, VLM_PRESETS, vlmTimeoutMs } from "../src/infer/endpoints.js";
 import { createInference } from "../src/infer/inference.js";
 import { ReachCache, reachable } from "../src/infer/reach.js";
+import { fsmLlmSettings } from "../src/brain/llm/settings.js";
 
 describe("추론 모드", () => {
   it("openai가 기본이고 OpenAI 주소·모델을 고른다", () => {
@@ -74,6 +75,42 @@ describe("추론 모드", () => {
     expect(e.warnings).toEqual(["[경고] INFERENCE_MODE=mock은 openai로 읽어요"]);
     expect(loadEndpoints({ INFERENCE_MODE: "openai" }).warnings).toEqual([]);
     expect(loadEndpoints({}).warnings).toEqual([]);
+  });
+});
+
+describe("인식 프로필", () => {
+  it.each(["openai", "vllm"])("AWS VLM과 %s 판단 LLM을 각각 고른다", (mode) => {
+    const env = { INFERENCE_MODE: mode, OPENAI_API_KEY: "openai-key", VLLM_API_KEY: "aws-key" };
+    const aws = loadEndpoints({ ...env, PERCEPTION_MODE: "aws-gpu", VLM_BASE_URL: "https://vision.example.test/v1///" });
+    expect(aws.mode).toBe(mode);
+    expect(aws.vlm).toEqual({
+      baseUrl: "https://vision.example.test/v1", model: "vlm", closerModel: "vlm", apiKey: "aws-key",
+      extraBody: { chat_template_kwargs: { enable_thinking: false } },
+    });
+    expect(aws.llm).toEqual(loadEndpoints(env).llm);
+    expect(fsmLlmSettings({ ...env, PERCEPTION_MODE: "aws-gpu" })).toEqual(fsmLlmSettings(env));
+  });
+  it.each(["openai", "vllm"])("로컬 CPU는 %s VLM 설정을 유지한다", (mode) => {
+    const env = { INFERENCE_MODE: mode, VLM_BASE_URL: "https://vision.example.test/v1", VLM_MODEL: "custom" };
+    expect(loadEndpoints({ ...env, PERCEPTION_MODE: "local-cpu" }).vlm).toEqual(loadEndpoints(env).vlm);
+  });
+  it("AWS VLM의 모델, 가까이 보기 모델, 키, 요청 본문을 개별로 재정의한다", () => {
+    const { vlm } = loadEndpoints({
+      PERCEPTION_MODE: "aws-gpu", VLM_BASE_URL: "https://vision.example.test/v1", VLM_MODEL: "small", VLM_CLOSER_MODEL: "large",
+      VLM_API_KEY: "vision-key", VLLM_API_KEY: "aws-key", VLM_EXTRA_BODY: '{"temperature":0.1}',
+    });
+    expect(vlm).toMatchObject({ model: "small", closerModel: "large", apiKey: "vision-key", extraBody: { temperature: 0.1 } });
+  });
+  it("AWS VLM 주소가 없거나 잘못되면 설정 이름으로 오류를 낸다", () => {
+    expect(() => loadEndpoints({ PERCEPTION_MODE: "aws-gpu" })).toThrow(/VLM_BASE_URL/);
+    expect(() => loadEndpoints({ PERCEPTION_MODE: "aws-gpu", VLM_BASE_URL: "sftp://example.test/v1" })).toThrow(/VLM_BASE_URL/);
+    for (const url of ["https://user:secret@host/v1", "https://host/v1?token=secret"]) {
+      expect(() => loadEndpoints({ PERCEPTION_MODE: "aws-gpu", VLM_BASE_URL: url })).toThrow(/VLM_BASE_URL/);
+      expect(() => loadEndpoints({ PERCEPTION_MODE: "aws-gpu", VLM_BASE_URL: url })).not.toThrow(/secret/);
+    }
+  });
+  it("인식 프로필의 알 수 없는 값은 명시적으로 거부한다", () => {
+    expect(() => loadEndpoints({ PERCEPTION_MODE: "invalid" })).toThrow(/PERCEPTION_MODE.*local-cpu.*aws-gpu/);
   });
 });
 

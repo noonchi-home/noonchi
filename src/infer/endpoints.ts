@@ -1,8 +1,10 @@
-// 추론 모드(INFERENCE_MODE=openai|vllm)는 미리 정한 VLM·FSM LLM 주소·모델 이름·키 자리·제공자 칸만 고른다. 코드 경로는 두 모드가 같다.
+// 추론 모드(INFERENCE_MODE=openai|vllm)는 VLM과 FSM LLM의 기본값을 고른다. PERCEPTION_MODE=aws-gpu는 VLM 기본값에만 적용된다.
 // openai: 개발(OpenAI API, OPENAI_API_KEY). vllm: AWS 같은 서버 vLLM(VLLM_API_KEY). 시험은 주소를 가짜 서버로 준다.
 // VLM_BASE_URL·VLM_MODEL·VLM_API_KEY·VLM_EXTRA_BODY·PAM_LLM_BASE_URL·PAM_LLM_MODEL·PAM_LLM_API_KEY를 따로 주면 그 값을 쓴다(시험의 가짜 서버도 이 자리에 붙는다).
 // VLM_CLOSER_MODEL은 가까이 보기 VLM 모델 이름만 바꾼다(같은 주소·키·요청 칸, 비우면 VLM 모델과 같음).
 // FSM LLM(FSM 판단·야간 반성) 전송 값(max_tokens·시간 제한·문맥 길이)은 src/brain/llm/settings.ts.
+import { loadPerceptionMode, perceptionBaseUrl } from "./perception.js";
+
 export const INFERENCE_MODES = ["openai", "vllm"] as const;
 export type InferenceMode = (typeof INFERENCE_MODES)[number];
 export interface ModelEndpoint { baseUrl: string; model: string; apiKey: string; extraBody: Record<string, unknown> }
@@ -58,33 +60,47 @@ function extraBodyOf(raw: string): Record<string, unknown> {
   try {
     v = JSON.parse(raw);
   } catch {
-    throw new Error(`VLM_EXTRA_BODY=${raw}: JSON 객체여야 합니다`);
+    throw new Error("VLM_EXTRA_BODY는 JSON 객체여야 합니다.");
   }
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(`VLM_EXTRA_BODY=${raw}: JSON 객체여야 합니다`);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("VLM_EXTRA_BODY는 JSON 객체여야 합니다.");
   return v as Record<string, unknown>;
 }
 
-export function loadEndpoints(env: Env): Endpoints {
+function llmForMode(env: Env, mode: InferenceMode): LlmEndpoint {
+  const preset = LLM_PRESETS[mode];
+  const baseUrl = (env.PAM_LLM_BASE_URL?.trim() || preset.baseUrl).replace(/\/+$/, "");
+  return {
+    baseUrl, model: env.PAM_LLM_MODEL?.trim() || preset.model,
+    apiKey: env.PAM_LLM_API_KEY?.trim() || env[preset.keyEnv]?.trim() || "",
+    thinking: preset.thinking, extraBody: structuredClone(preset.extraBody),
+    ...(OPENROUTER.test(baseUrl) ? { blocked: OPENROUTER_NOTE } : {}),
+  };
+}
+
+export function loadLlmEndpoint(env: Env): LlmEndpoint {
+  return llmForMode(env, modeOf(env).mode);
+}
+
+export function loadEndpoints(env: Env, { injectedVlm = false } = {}): Endpoints {
   const { mode, warnings } = modeOf(env);
+  const perception = loadPerceptionMode(env);
+  const vlmMode = injectedVlm ? "legacy" : perception;
   const v = (k: string) => env[k]?.trim() || undefined;
-  const p = VLM_PRESETS[mode];
-  const pp = LLM_PRESETS[mode];
+  const p = VLM_PRESETS[vlmMode === "aws-gpu" ? "vllm" : mode];
   const extra = v("VLM_EXTRA_BODY");
   const model = v("VLM_MODEL") ?? p.model;
-  const llmUrl = (v("PAM_LLM_BASE_URL") ?? pp.baseUrl).replace(/\/+$/, "");
-  const openRouter = OPENROUTER.test(llmUrl);
+  const baseUrl = vlmMode === "aws-gpu" || (vlmMode === "local-cpu" && v("VLM_BASE_URL"))
+    ? perceptionBaseUrl(env, "VLM_BASE_URL", vlmMode)
+    : (v("VLM_BASE_URL") ?? p.baseUrl).replace(/\/+$/, "");
+  const llm = llmForMode(env, mode);
   return {
     mode,
     vlm: {
-      baseUrl: (v("VLM_BASE_URL") ?? p.baseUrl).replace(/\/+$/, ""), model,
+      baseUrl, model,
       apiKey: v("VLM_API_KEY") ?? v(p.keyEnv) ?? "", extraBody: extra ? extraBodyOf(extra) : { ...p.extraBody },
       closerModel: v("VLM_CLOSER_MODEL") ?? model,
     },
-    llm: {
-      baseUrl: llmUrl, model: v("PAM_LLM_MODEL") ?? pp.model,
-      apiKey: v("PAM_LLM_API_KEY") ?? v(pp.keyEnv) ?? "", thinking: pp.thinking, extraBody: structuredClone(pp.extraBody),
-      ...(openRouter ? { blocked: OPENROUTER_NOTE } : {}),
-    },
-    warnings: [...warnings, ...(openRouter ? [`[경고] ${OPENROUTER_NOTE}`] : [])],
+    llm,
+    warnings: [...warnings, ...(llm.blocked ? [`[경고] ${llm.blocked}`] : [])],
   };
 }

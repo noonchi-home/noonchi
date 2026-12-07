@@ -1,6 +1,6 @@
 # Deploy NOONCHI on an AWS GPU instance
 
-A single EC2 instance runs NOONCHI on the CPU. Its nodes exchange messages over an in-process memory bus, so the deployment has no Redis service. In GPU mode, two vLLM services serve the vision model and the FSM decision language model. Run the commands below from the root of the NOONCHI checkout.
+An EC2 instance runs NOONCHI on the CPU with an in-process memory bus. The optional Compose `gpu` profile serves the vision and FSM decision models from one vLLM service. NOONCHI can run YOLO on its own CPU or call a separate GPU service. Run the commands below from the root of the NOONCHI checkout.
 
 ## 1. Prepare the host
 
@@ -54,7 +54,8 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 
 | Setting | Purpose |
 |---|---|
-| `INFERENCE_MODE` | `vllm` for the GPU deployment or `openai` for hosted inference. |
+| `PERCEPTION_MODE` | `local-cpu` for local CPU detection, `aws-gpu` for remote YOLO and VLM. Leave blank to keep the existing detector and VLM selection. |
+| `INFERENCE_MODE` | `vllm` or `openai` for the FSM decision LLM. Also selects the VLM defaults when perception uses the local detector. |
 | `ALLOWED_ORIGINS` | Dashboard origin, for example `https://<host>.<tailnet>.ts.net`. |
 | `HUB_URL` | Dashboard HTTPS origin for the phone QR when the server cannot discover its own Serve mapping. Include it in `ALLOWED_ORIGINS` and use the port that serves the hub. |
 | `PHONE_URL` | Tailnet HTTPS URL of the camera page at `/phone/`. Set it to the actual AR origin and port. |
@@ -65,16 +66,34 @@ Create the checkout directory with suitable ownership if needed. Supply credenti
 | `VLLM_GPU_SHARE` | GPU memory share of that server. Default 0.92. |
 | `PAM_MAX_MODEL_LEN` | Context limit shared with the decision LLM input budget. Default 32768. |
 | `PAM_LLM_BASE_URL`, `PAM_LLM_MODEL` | Override the decision LLM endpoint and model selected by the inference mode. |
-| `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The voice and planning agent needs a supported provider key in either mode. OpenAI mode also uses an OpenAI key for vision and the FSM decision model. |
+| `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | The voice and planning agent needs a supported provider key. OpenAI also uses `OPENAI_API_KEY` for the FSM decision model and as a default VLM key with local detection. |
 | `HF_TOKEN` | Required only for restricted Hugging Face model downloads. |
 | `THINQ_TOKEN` | Used when connecting to real ThinQ appliances. |
 | `TV_RELAY_URL`, `TV_RELAY_TOKEN`, `TV_RELAY_DEVICE` | Optional TV relay that reads TV power from the TV's Wi-Fi response ([TV relay](ir-bridge.md#tv-relay)). Use an `https` URL, or `http` only with a Tailscale IP. |
 
 Each container receives only the variables listed for its service in `deploy/compose.yaml`. The ownership rules are in `scripts/compose-keys.ts`.
 
-- NOONCHI uses `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `VLM_API_KEY`, `PAM_LLM_API_KEY`, `THINQ_TOKEN`, `THINQ_API_KEY`, `TV_RELAY_TOKEN` and `PLAN_TOKEN`.
+- NOONCHI uses `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `VLM_API_KEY`, `YOLO_API_KEY`, `PAM_LLM_API_KEY`, `THINQ_TOKEN`, `THINQ_API_KEY`, `TV_RELAY_TOKEN` and `PLAN_TOKEN`.
 - The vLLM services use `HF_TOKEN` for downloads. NOONCHI and the model service can use `VLLM_API_KEY` to authenticate inference traffic.
 - Compose sets the internal host and ports, `RUNTIME_DIR=/data`, `PHONE_VIDEO_DIR=/data/videos`, and `MATTER_TRANSPORT=local`. To change published ports, use `NOONCHI_PORT` (8200) and `NOONCHI_PHONE_PORT` (8210). Shell values take precedence over the selected environment file.
+
+### Choose where perception runs
+
+Set `PERCEPTION_MODE=local-cpu` to force CPU inference for the bundled YOLO detection and pose models. Set `PERCEPTION_MODE=aws-gpu` to call your existing OpenAI-compatible VLM and Triton-compatible YOLO services. This setting works with either `INFERENCE_MODE` and applies to new frames in live, test, and video sessions.
+
+```dotenv
+PERCEPTION_MODE=aws-gpu
+VLM_BASE_URL=https://vision.example.com/v1
+YOLO_BASE_URL=https://detector.example.com
+YOLO_MODEL=yolo26s-seg
+YOLO_POSE_MODEL=yolo26n-pose
+```
+
+Set `VLM_MODEL` if the served ID differs from `vlm`. Set `VLM_API_KEY` or use the `VLLM_API_KEY` fallback. For a VLM that uses different request options, set `VLM_EXTRA_BODY` to a JSON object. For the detector, set `YOLO_API_KEY` if its HTTP gateway expects bearer authentication. Set `YOLO_POSE_MODEL=off` to disable remote pose. `BRAIN_POSE_EVERY` defaults to 3 frames with a person. `YOLO_TIMEOUT_MS` defaults to 5000 per request.
+
+The detector endpoint accepts `POST /v2/models/{model}/infer` under `YOLO_BASE_URL`. Serve the unmodified ONNX exports with the Triton V2 binary tensor HTTP extension. The input is `images`, little-endian FP32 RGB CHW, with shape `[1, 3, 640, 640]`. The segmentation model returns FP32 `output0` `[1, 116, 8400]` and `output1` `[1, 32, 160, 160]`. The pose model returns FP32 `output0` `[1, 56, 8400]`. NOONCHI resizes, normalizes and decodes the tensors locally. If your existing endpoint accepts JPEGs or returns detection JSON, use a compatible adapter. [Triton binary tensor protocol](https://docs.nvidia.com/deeplearning/triton-inference-server/archives/triton-inference-server-2650/user-guide/docs/protocol/extension_binary_data.html) · [Model exports](../THIRD_PARTY.md)
+
+When generating production scene caches with `scripts/production-scene-cache.ts`, set `PERCEPTION_CACHE_REVISION` to an immutable deployment revision covering the VLM, YOLO and any enabled pose model. The script uses it to match checkpoints across invocations. If you change a deployment or generate a cache without a revision, use a new `--root` for any subsequent generation of the same film. Previously completed caches still support offline playback.
 
 ## 4. Start and check the services
 
@@ -82,7 +101,7 @@ Each container receives only the variables listed for its service in `deploy/com
 # Hosted inference
 docker compose --env-file .env -f deploy/compose.yaml up -d --build
 
-# Local GPU inference
+# Start the bundled vLLM service for the VLM or FSM decision LLM
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --build
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu ps
 curl -s http://127.0.0.1:8200/api/health
@@ -94,11 +113,11 @@ docker compose --env-file .env -f deploy/compose.yaml --profile gpu logs --tail 
 
 If the model endpoints require a key, pass `-H "Authorization: Bearer $VLLM_API_KEY"`. The default image is `vllm/vllm-openai:v0.17.0`. The first run downloads the model. The default GPU memory share is 0.92. If the model cannot start, review available memory and the context limit.
 
-Check `ready.ok` in `/api/health`. The response includes `vlm.reachable`, `llm.reachable`, `agent.key`, `agent.reachable` and database readiness. The served decision model uses the Qwen reasoning parser so reflection text and the final answer are reported separately.
+Check `ready.ok` in `/api/health`. The response includes `vlm.reachable`, `llm.reachable`, `agent.key`, `agent.reachable` and database readiness. Send an engine frame from the phone or video mode to check actual detection. `/api/brain` reports `perception_mode`, the detector provider and the model names. The served decision model uses the Qwen reasoning parser so reflection text and the final answer are reported separately.
 
 ## 5. Estimate inference traffic
 
-`ENGINE_FRAME_MS` (default 100) controls engine frames. YOLO runs locally. `VLM_FRAME_MS` (default 2000) samples an image every two seconds, about 1,800 samples per hour of continuous observation at that interval. Searches and cup inspections can shorten the interval. Actual model calls depend on frame availability and processing.
+`ENGINE_FRAME_MS` (default 100) controls engine frames. With `aws-gpu`, each segmentation request transfers about 12.1 MB of tensor data in both directions combined. Each pose request adds about 6.8 MB. `VLM_FRAME_MS` (default 2000) samples an image every two seconds, about 1,800 samples per hour of continuous observation at that interval. Searches and cup inspections can shorten the interval. Actual model calls depend on frame availability and processing.
 
 ## 6. Stop or update
 

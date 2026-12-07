@@ -16,10 +16,12 @@ import { join } from "node:path";
 import type { BrainLog, CloserFound, CloserMiss, CloserResult, CloserVlm, EyePose, Plan2, SeenEvent, TopFrame } from "../contract/events.js";
 import type { SceneInput, WorldObject, WorldView, YoloMissing } from "../contract/world.js";
 import { DETECTOR_MODEL, MODELS_DIR, POSE_MODEL, PROVIDERS, WorkerDetector, type DetectResult, type Detector, type DetectorSpec, type Provider } from "./detector.js";
+import { createRemoteDetector } from "./remote-detector.js";
 import type { Detection, Pose, CameraView, EngineFrame, FrameMeta, SceneGraph, SceneObservation } from "../contract/observe.js";
 import { sameDrinkware } from "../world/vocab.js";
 import { hasPrice } from "../infer/cost.js";
 import { vlmTimeoutMs } from "../infer/endpoints.js";
+import { loadPerceptionMode, perceptionBaseUrl, type PerceptionMode } from "../infer/perception.js";
 import { createInference } from "../infer/inference.js";
 import { rawLog, type VlmClient } from "../infer/vlm.js";
 import type { TraceOutput, TracePort } from "../contract/trace.js";
@@ -155,6 +157,7 @@ export interface PipelineOptions {
   recordingScenes?: RecordingSceneSource;
   trace?: TracePort;
   config: ObserveConfig;
+  perceptionMode?: PerceptionMode;
   /** null이면 감지기 없이 VLM만(모델 파일이 없을 때). */
   detector: Detector | null;
   vlm: VlmClient;
@@ -181,12 +184,13 @@ export interface PipelineOptions {
 }
 
 export interface PipelineStatus {
+  perception_mode: PerceptionMode;
   frames: number;
   duplicates: number;
   detector: string | null;
   /** 관절 모델 이름(없으면 null). */
   pose: string | null;
-  /** 감지기가 실제로 붙은 실행 장치(dml·cpu, 감지기 없으면 null). */
+  /** 감지기의 실행 경로(dml, cpu, remote 또는 감지기 없으면 null). */
   provider: string | null;
   vlm_model: string;
   detected: number;
@@ -561,6 +565,7 @@ export class ObservationPipeline {
 
   status(): PipelineStatus {
     return {
+      perception_mode: this.o.perceptionMode ?? "legacy",
       frames: this.frames, duplicates: this.ring.dropped, detector: this.o.detector?.name ?? null, pose: this.o.detector?.pose ?? null, provider: this.o.detector?.provider ?? null, vlm_model: this.o.vlm.model,
       detected: this.detected, detect_ms: mean(this.detectMs), posed: this.posed, pose_ms: mean(this.poseMs),
       queued: this.queue.length, skipped: this.skipped, yolo_missing: { ...this.yoloMissing }, vlm: this.pool.stats(), time_source: this.timeSource, time_err_ms: this.timeErr,
@@ -876,23 +881,56 @@ export interface PipelineInject {
 
 /** 감지기 값: YOLO26n-seg(저장소 models/, BRAIN_YOLO_PATH로 파일 직접)와 관절 YOLO26n-pose(BRAIN_POSE_PATH), CPU 추론 스레드 수 BRAIN_YOLO_THREADS(8),
  *  실행 장치 BRAIN_YOLO_PROVIDER(auto·dml·cpu, 기본 auto), 관절 간격 BRAIN_POSE_EVERY(1 이상 정수, 기본 3). 틀린 장치·간격이면 오류. */
-export function detectorSpec(env: Env): DetectorSpec {
-  const provider = (env.BRAIN_YOLO_PROVIDER?.trim().toLowerCase() || "auto") as Provider;
-  if (!PROVIDERS.includes(provider)) throw new Error(`BRAIN_YOLO_PROVIDER는 auto·dml·cpu 중 하나여야 합니다(${env.BRAIN_YOLO_PROVIDER})`);
-  const every = env.BRAIN_POSE_EVERY?.trim();
-  const poseEvery = every ? Number(every) : 3;
-  if (!Number.isInteger(poseEvery) || poseEvery < 1) throw new Error(`BRAIN_POSE_EVERY는 1 이상 정수여야 합니다(${env.BRAIN_POSE_EVERY})`);
+export function detectorSpec(env: Env, providerOverride?: Provider): DetectorSpec {
+  const selected = env.BRAIN_YOLO_PROVIDER?.trim().toLowerCase() || "auto";
+  const provider = providerOverride ?? PROVIDERS.find((p) => p === selected);
+  if (!provider) throw new Error(`BRAIN_YOLO_PROVIDER는 auto·dml·cpu 중 하나여야 합니다(${env.BRAIN_YOLO_PROVIDER})`);
   return {
     modelPath: env.BRAIN_YOLO_PATH?.trim() || join(MODELS_DIR, DETECTOR_MODEL.file), posePath: env.BRAIN_POSE_PATH?.trim() || join(MODELS_DIR, POSE_MODEL.file),
-    threads: Number(env.BRAIN_YOLO_THREADS) || 8, provider, poseEvery,
+    threads: Number(env.BRAIN_YOLO_THREADS) || 8, provider, poseEvery: poseEveryOf(env),
   };
 }
 
-/** 감지기를 워커로 띄운다. 감지 모델 파일이 없으면 VLM만, 관절 모델 파일이 없으면 감지만(경고). */
+function poseEveryOf(env: Env): number {
+  const every = env.BRAIN_POSE_EVERY?.trim();
+  const poseEvery = every ? Number(every) : 3;
+  if (!Number.isInteger(poseEvery) || poseEvery < 1) throw new Error(`BRAIN_POSE_EVERY는 1 이상 정수여야 합니다(${env.BRAIN_POSE_EVERY})`);
+  return poseEvery;
+}
+
+type DetectorConfig =
+  | { kind: "local"; spec: DetectorSpec; required: boolean }
+  | { kind: "remote"; options: Parameters<typeof createRemoteDetector>[0] };
+
+export function loadDetectorConfig(env: Env): DetectorConfig {
+  const mode = loadPerceptionMode(env);
+  if (mode !== "aws-gpu") {
+    return { kind: "local", spec: detectorSpec(env, mode === "local-cpu" ? "cpu" : undefined), required: mode === "local-cpu" };
+  }
+  const baseUrl = perceptionBaseUrl(env, "YOLO_BASE_URL", mode);
+  const timeoutMs = Number(env.YOLO_TIMEOUT_MS?.trim() || "5000");
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
+    throw new Error("YOLO_TIMEOUT_MS는 1 이상 2147483647 이하의 밀리초 정수여야 합니다.");
+  }
+  const pose = env.YOLO_POSE_MODEL?.trim() || "yolo26n-pose";
+  return {
+    kind: "remote",
+    options: {
+      baseUrl, model: env.YOLO_MODEL?.trim() || "yolo26s-seg", poseModel: pose.toLowerCase() === "off" ? null : pose,
+      apiKey: env.YOLO_API_KEY?.trim() || "", poseEvery: poseEveryOf(env), timeoutMs,
+    },
+  };
+}
+
+/** 선택한 감지기를 만든다. 기존 설정은 로컬 워커를 열지 못할 때 VLM만 쓴다. */
 export async function createDetector(env: Env, log: (line: string) => void): Promise<Detector | null> {
-  const spec = detectorSpec(env);
+  const config = loadDetectorConfig(env);
+  if (config.kind === "remote") return createRemoteDetector(config.options);
+  const { spec, required } = config;
   if (!existsSync(spec.modelPath)) {
-    log(`[경고] YOLO 모델 파일이 없습니다(${spec.modelPath}). VLM만 씁니다. 확인: npx tsx scripts/brain-yolo-fetch.ts`);
+    const message = `YOLO 모델 파일이 없습니다(${spec.modelPath}). npx tsx scripts/brain-yolo-fetch.ts로 모델을 받으세요.`;
+    if (required) throw new Error(`PERCEPTION_MODE=local-cpu. ${message}`);
+    log(`[경고] ${message} VLM만 씁니다.`);
     return null;
   }
   if (spec.posePath && !existsSync(spec.posePath)) {
@@ -902,12 +940,14 @@ export async function createDetector(env: Env, log: (line: string) => void): Pro
   try {
     return await WorkerDetector.create(spec);
   } catch (e) {
-    log(`[경고] YOLO를 불러오지 못했습니다(${(e as Error).message}). VLM만 씁니다.`);
+    const message = `YOLO를 불러오지 못했습니다(${e instanceof Error ? e.message : "알 수 없는 오류"}).`;
+    if (required) throw new Error(`PERCEPTION_MODE=local-cpu. ${message} BRAIN_YOLO_PATH와 ONNX Runtime 설치를 확인하세요.`);
+    log(`[경고] ${message} VLM만 씁니다.`);
     return null;
   }
 }
 
-/** 환경 변수로 관찰 흐름을 만든다. VLM은 추론 모드가 고른 OpenAI 호환 주소(src/infer)이고, 가까이 보기는 같은 주소에 VLM_CLOSER_MODEL 모델로 보낸다. */
+/** 환경 변수로 관찰 흐름을 만든다. 가까이 보기는 같은 VLM 주소에 VLM_CLOSER_MODEL 모델로 보낸다. */
 export async function createPipeline(o: {
   trace?: TracePort;
   needsHouseholdPhoto?: () => boolean;
@@ -921,19 +961,20 @@ export async function createPipeline(o: {
   walkEye?: (position: Plan2) => Plan2;
 }): Promise<ObservationPipeline> {
   const config = loadObserveConfig(o.env);
-  const detector = o.inject && "detector" in o.inject ? o.inject.detector ?? null : await createDetector(o.env, o.log);
+  const perceptionMode = loadPerceptionMode(o.env);
   const made = o.inject?.vlm ? null : createInference(o.env);
   const vlm = o.inject?.vlm ?? made!.vlm;
   const closerVlm = made?.closerVlm ?? vlm;
+  const detector = o.inject && "detector" in o.inject ? o.inject.detector ?? null : await createDetector(o.env, o.log);
   const closerNote = closerVlm.model !== vlm.model ? ` · 가까이 보기 VLM ${closerVlm.model}` : "";
-  o.log(`관찰 흐름: 엔진 프레임 ${config.engineMs}ms · VLM 프레임 ${vlmStepMs(config)}ms · 감지 ${detector ? `${detector.name}(${detector.provider})` : "없음(VLM만)"} · VLM ${vlm.model} 최근 ${config.vlmWindowFrames}장 동시 ${config.vlmMaxInflight}개${closerNote} · 감지 대기열 ${config.detectQueueMax}`);
+  o.log(`관찰 흐름(${perceptionMode}): 엔진 프레임 ${config.engineMs}ms · VLM 프레임 ${vlmStepMs(config)}ms · 감지 ${detector ? `${detector.name}(${detector.provider})` : "없음(VLM만)"} · VLM ${vlm.model} 최근 ${config.vlmWindowFrames}장 동시 ${config.vlmMaxInflight}개${closerNote} · 감지 대기열 ${config.detectQueueMax}`);
   if (detector?.decoder === "jpeg-js") o.log("[경고] sharp를 불러오지 못했습니다. JPEG을 jpeg-js로 풉니다(한 장에 약 30ms 더 걸립니다).");
   if (o.dataset) o.log("[경고] 시험 자료 모으기가 켜져 있습니다. 엔진 프레임을 디스크에 씁니다.");
   if (config.keyword) o.log("[경고] VLM_FACTS_ONLY=1: VLM에 사진 한 장의 장면그래프(상태·자리·사람 → 물건 관계)만 묻습니다(하는 일·순간 동작 없음). 키워드 실험용입니다.");
   for (const w of config.warnings ?? []) o.log(w);
   return new ObservationPipeline({
     recordingScenes: o.env.NOONCHI_VIDEO_EXECUTION === "1" ? o.inject?.recordingScenes : undefined,
-    config, detector, vlm, closerVlm, world: o.world, emit: o.emit, onFrame: o.onFrame, onView: o.onView, onSeen: o.onSeen, dataset: o.dataset, onDetected: o.onDetected, localize:o.localize, needsHouseholdPhoto:o.needsHouseholdPhoto, vlmFast: o.vlmFast, clock: o.inject?.clock, trace: o.trace, walkEye: o.walkEye,
+    perceptionMode, config, detector, vlm, closerVlm, world: o.world, emit: o.emit, onFrame: o.onFrame, onView: o.onView, onSeen: o.onSeen, dataset: o.dataset, onDetected: o.onDetected, localize:o.localize, needsHouseholdPhoto:o.needsHouseholdPhoto, vlmFast: o.vlmFast, clock: o.inject?.clock, trace: o.trace, walkEye: o.walkEye,
   });
 }
 

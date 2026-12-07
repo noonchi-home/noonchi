@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { EngineFrame } from "../src/contract/observe.js";
 import { createInference } from "../src/infer/inference.js";
-import { createDetector, detectorSpec, loadObserveConfig, vlmStepMs } from "../src/observe/pipeline.js";
+import { createDetector, loadDetectorConfig, loadObserveConfig, vlmStepMs } from "../src/observe/pipeline.js";
 import type { RecordedSceneFrame, RecordingSceneSource } from "../src/observe/recorded-scenes.js";
 import { askSceneGraph } from "../src/observe/scene.js";
 import { FrameRing } from "../src/observe/ring.js";
@@ -23,6 +23,28 @@ async function fileSha(path: string) {
   for await (const part of createReadStream(path)) hash.update(part);
   return hash.digest("hex");
 }
+
+const moduleHash = (path: string) => sha(readFileSync(new URL(path, import.meta.url)));
+function endpointIdentity(baseUrl: string) {
+  const url = new URL(baseUrl);
+  return sha(url.origin + url.pathname);
+}
+
+async function detectorFingerprint(env: NodeJS.ProcessEnv) {
+  const config = loadDetectorConfig(env);
+  if (config.kind === "local") {
+    const modelFiles = await Promise.all([config.spec.modelPath, config.spec.posePath].map(p => p && existsSync(p) ? fileSha(p) : null));
+    return { kind: config.kind, spec: config.spec, modelFiles };
+  }
+  const { baseUrl, model, poseModel, poseEvery, timeoutMs } = config.options;
+  const revision = env.PERCEPTION_CACHE_REVISION?.trim();
+  return {
+    kind: config.kind, endpoint: endpointIdentity(baseUrl), model, poseModel, poseEvery, timeoutMs,
+    adapter: moduleHash("../src/observe/remote-detector.ts"),
+    ...(revision ? { revision } : { run: randomUUID() }),
+  };
+}
+
 interface Packet {
   index: number; offsetMs: number; width: number; height: number;
   jpegSha: string; dataSha: string; scene: boolean;
@@ -142,14 +164,14 @@ export async function prepareProductionScenes(file: string, root: string, env: N
     }
   }
   const config = loadObserveConfig(env);
-  const detectorConfig = detectorSpec(env);
-  const detectorProfile = await Promise.all([detectorConfig.modelPath, detectorConfig.posePath].map(p => p && existsSync(p) ? fileSha(p) : null));
+  const detectorProfile = await detectorFingerprint(env);
   const { vlm, endpoints } = createInference(env);
-  const moduleHash = (path: string) => sha(readFileSync(fileURLToPath(new URL(path, import.meta.url))));
   const profile = "production-scene-" + sha(JSON.stringify({ sourceCode: moduleHash("./production-scene-cache.ts"),
     ring: moduleHash("../src/observe/ring.ts"), reader: moduleHash("../src/world/state/scene-graph.ts"), cleared: moduleHash("../src/world/state/cleared-cup.ts"),
-    vocab: moduleHash("../src/world/vocab.ts"), sceneCode: moduleHash("../src/observe/scene.ts"), config, detectorProfile, detectorConfig, reviewProfile, sequenceProfile, tvEvidence, model: vlm.model,
-    endpoint: sha(endpoints.vlm.baseUrl), settings: endpoints.vlm.extraBody }));
+    vocab: moduleHash("../src/world/vocab.ts"), sceneCode: moduleHash("../src/observe/scene.ts"),
+    detectorCode: moduleHash("../src/observe/detector.ts"), mask: moduleHash("../src/shared/mask.ts"),
+    config, detectorProfile, reviewProfile, sequenceProfile, tvEvidence, model: vlm.model,
+    endpoint: endpointIdentity(endpoints.vlm.baseUrl), settings: endpoints.vlm.extraBody }));
   const detector = await createDetector(env, line => console.error(line));
   assert.ok(detector, "이 촬영에 사용할 실제 감지 모델을 열지 못했습니다.");
   const output = join(root, digest), dir = join(output, "packets");
