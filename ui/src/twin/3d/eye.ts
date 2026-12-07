@@ -1,8 +1,5 @@
-// 대시보드 트윈의 맞춘 눈 표시: 보는 방향 시야각 부채꼴.
-// 평면 (x, y) → three (x, 높이, y). 부채꼴은 눈 높이 height_m(서버 카메라 원점 [x, height_m, y]처럼 트윈 높이 0 기준) 수평면에 눕는다.
-// 꼭짓점이 눈 자리, 가운데 방향이 yaw(0 = +x, 90 = +y), 펼친 각이 영상 카메라 가로 시야각이다(pitch는 쓰지 않는다). 맞춘 눈만 보이고 null·추정 눈이면 숨긴다.
-// 꼭짓점에서 진하고 멀어질수록 옅어져 호에서 투명하다(정점 알파 1 → 0).
-// 깊이를 보지 않고 집 그림 위에 그려서 벽에 가려지지 않는다.
+// 대시보드 트윈의 맞춘 눈은 영상 카메라의 가로·세로 시야각을 담은 열린 원뿔로 표시한다.
+// 평면 (x, y)와 눈 높이 height_m를 three (x, 높이, y)로 옮긴다. 원뿔 축은 yaw(0 = +x, 90 = +y)와 pitch(아래가 음수)를 따른다.
 // 그리는 자리만 보정한다(guide, walk.ts): 눈 자리를 방 안·벽에서 떨어진 자리로 옮기고, 새 자리까지는 문·트인 경계를 지나는 길로 걸어간다(tick).
 // 눈 자세 값(World State·판정이 쓰는 것)은 바꾸지 않는다. 거의 같은 눈(2 cm·1° 안)이면 그대로 둬서 집을 다시 그리지 않는다.
 // 색은 토큰만: viz.cone(ok·limited).
@@ -15,11 +12,14 @@ import type { WalkGuide } from "./walk";
 /** 영상 카메라(ui/src/phone/core/video-ar.js CAMERA)의 세로 시야각(도)과 가로 영상 비. 대시보드가 폰 모듈을 싣지 않게 값만 두고, 시험이 같은지 본다. */
 const VIDEO_VFOV_DEG = 40;
 const VIDEO_ASPECT = 16 / 9;
-/** 시야각 부채꼴: 펼친 각(도, 영상 카메라 가로 시야각 ≈ 65.8°)·길이·벽 여유 거리(m), 꼭짓점 불투명도, 그리는 차례, 호를 나눈 칸 수. */
+/** 2D 지도 부채꼴과 시야 표시의 공통 설정. */
 export const FAN = {
   spreadDeg: (2 * Math.atan(Math.tan((VIDEO_VFOV_DEG * Math.PI) / 360) * VIDEO_ASPECT) * 180) / Math.PI,
   length: 2, wallClearance: 0.11, opacity: 0.8, order: 10, segments: 32,
 } as const;
+const CONE_LENGTH = 0.9;
+const CONE_OPACITY = 0.5;
+const CONE_RIM_ALPHA = 0.18;
 /** 이만큼보다 덜 움직이면 그대로 둔다(m, 도). */
 const STILL_M = 0.02;
 const STILL_DEG = 1;
@@ -41,7 +41,7 @@ export function fanRim(position: Plan2, yawDeg: number, offDeg: number): Plan2 {
 
 /**
  * 부채꼴이 구운 보기 그림에서 차지하는 상자(그림 px): 꼭짓점과 호를 다 담는 상자. 보는 방향(yaw)에 따라 달라진다.
- * 호는 그린 칸(FAN.segments)의 네 배로 나눈 점으로 잰다(그린 점을 모두 포함하고, 칸 사이 볼록한 만큼만 조금 크다).
+ * 호는 FAN.segments의 네 배로 나눠 잰다.
  */
 export function fanPixelBox(cam: OrthoCamera, eye: Pick<EyeEvent, "position" | "height_m" | "yaw_deg">): { x0: number; y0: number; x1: number; y1: number } {
   const n = FAN.segments * 4;
@@ -54,7 +54,7 @@ export function fanPixelBox(cam: OrthoCamera, eye: Pick<EyeEvent, "position" | "
 }
 
 export interface EyeFan {
-  /** 부채꼴(eye_fan). 처음에는 숨어 있다. */
+  /** 시야 원뿔(eye_cone). 처음에는 숨어 있다. */
   readonly group: THREE.Group;
   /** 맞춘 눈이면 보이고, null·추정 눈이면 숨긴다. 보이는 모양이 바뀌었거나 걸어갈 길이 생겼으면 true. */
   setEye(eye: EyeEvent | null): boolean;
@@ -72,33 +72,40 @@ const still = (a: Pose, b: Pose) =>
   a.limited === b.limited && Math.hypot(a.x - b.x, a.y - b.y) < STILL_M && Math.abs(a.h - b.h) < STILL_M
   && turn(a.yaw, b.yaw) < STILL_DEG && Math.abs(a.pitch - b.pitch) < STILL_DEG;
 
-/**
- * 시야각 부채꼴: 꼭짓점이 원점이고 가운데 방향이 +x인 수평(y = 0) 부채꼴. 0번 정점이 꼭짓점, 나머지가 호 위 점이다.
- * 정점 색 알파가 꼭짓점 1, 호 0이라 멀어질수록 옅어진다(색은 재질 색, 정점 색 RGB는 흰색). 깊이는 보지도 쓰지도 않는다.
- */
-function viewFan(): { fan: THREE.Group; mat: THREE.MeshBasicMaterial } {
-  const mat = new THREE.MeshBasicMaterial({ name: "fan", color: viz.cone.ok, vertexColors: true, transparent: true, opacity: FAN.opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const n = FAN.segments;
+function viewCone() {
+  const mat = new THREE.MeshBasicMaterial({
+    name: "cone",
+    color: viz.cone.ok,
+    vertexColors: true,
+    transparent: true,
+    opacity: CONE_OPACITY,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const verticalRadius = CONE_LENGTH * Math.tan(rad(VIDEO_VFOV_DEG / 2));
+  const horizontalRadius = verticalRadius * VIDEO_ASPECT;
   const position = [0, 0, 0];
   const color = [1, 1, 1, 1];
   const index: number[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = rad(-FAN.spreadDeg / 2 + (FAN.spreadDeg * i) / n);
-    position.push(Math.cos(a) * FAN.length, 0, Math.sin(a) * FAN.length);
-    color.push(1, 1, 1, 0);
-    if (i < n) index.push(0, i + 1, i + 2);
+  for (let i = 0; i < FAN.segments; i++) {
+    const a = (2 * Math.PI * i) / FAN.segments;
+    position.push(CONE_LENGTH, Math.sin(a) * verticalRadius, Math.cos(a) * horizontalRadius);
+    color.push(1, 1, 1, CONE_RIM_ALPHA);
+    index.push(0, i + 1, (i + 1) % FAN.segments + 1);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 4));
   geometry.setIndex(index);
-  const fan = new THREE.Group();
-  fan.name = "eye_fan";
+  const cone = new THREE.Group();
+  cone.name = "eye_cone";
   const face = new THREE.Mesh(geometry, mat);
-  face.name = "eye_fan_face";
+  face.name = "eye_cone_face";
   face.renderOrder = FAN.order;
-  fan.add(face);
-  return { fan, mat };
+  cone.add(face);
+  return { cone, mat };
 }
 
 const gap = (a: Plan2, b: Plan2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -108,8 +115,8 @@ export function createEyeFan(o: { guide?: WalkGuide } = {}): EyeFan {
   const group = new THREE.Group();
   group.name = "cloid_eye";
   group.visible = false;
-  const { fan, mat } = viewFan();
-  group.add(fan);
+  const { cone, mat } = viewCone();
+  group.add(cone);
   /** 마지막으로 받은 눈. */
   let shown: Pose | null = null;
   /** 지금 그린 자리와 앞으로 걸을 길. */
@@ -126,7 +133,7 @@ export function createEyeFan(o: { guide?: WalkGuide } = {}): EyeFan {
   };
   const place = (p: Plan2) => {
     spot = p;
-    if (shown) fan.position.set(p[0], shown.h, p[1]);
+    if (shown) cone.position.set(p[0], shown.h, p[1]);
   };
 
   return {
@@ -145,8 +152,7 @@ export function createEyeFan(o: { guide?: WalkGuide } = {}): EyeFan {
       }
       if (shown && still(shown, p)) return false;
       shown = p;
-      // +x를 yaw 쪽으로: y축으로 −yaw 돌리면 (cos yaw, 0, sin yaw)가 된다(수평 그대로)
-      fan.rotation.set(0, -rad(p.yaw), 0);
+      cone.rotation.set(0, -rad(p.yaw), rad(p.pitch), "YZX");
       mat.color.set(p.limited ? viz.cone.limited : viz.cone.ok);
       const goal: Plan2 = o.guide ? o.guide.stand([p.x, p.y]) : [p.x, p.y];
       const way = spot && o.guide ? o.guide.path(spot, goal) : null;
