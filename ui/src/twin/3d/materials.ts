@@ -88,6 +88,16 @@ export function bakeMaterials(root: THREE.Object3D, manifest: Pick<Manifest, "no
     if (atlas && maps[atlas] && isCap(own)) { n.material = capMat; n.userData.baked = true; count.cap++; return; }
     if (atlas && maps[atlas] && n.geometry.attributes.uv1 && !own.transparent && !inGlass) {
       if (glowing(own)) { count.glow++; return; }
+      // The basin atlas is black throughout; retain the authored steel color and light its normals.
+      if (n.name === "sink_counter_kitchen_basin" && own instanceof THREE.MeshStandardMaterial) {
+        const steel = own.clone();
+        steel.metalness = .58;
+        steel.roughness = .4;
+        n.material = steel;
+        n.userData.baked = false;
+        count.live++;
+        return;
+      }
       n.material = bakedMat(own, atlas);
       n.userData.baked = true;
       count.baked++;

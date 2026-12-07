@@ -69,3 +69,25 @@ describe("구운 재질", () => {
     expect(a.userData.baked).toBe(true);
   });
 });
+
+it("keeps the sink bowl lit by scene lights without changing the baked steel beside it", () => {
+  const steel = new THREE.MeshStandardMaterial({name:"pre_steel", color:0xb9babd, metalness:1, roughness:.28});
+  const basin = mesh("sink_counter_kitchen_basin", steel);
+  const faucet = mesh("sink_counter_kitchen_faucet_spout", steel);
+  const root = new THREE.Group();
+  root.add(basin,faucet);
+  const lightmap = new THREE.Texture();
+  const manifest = {nodes:{[basin.name]:"lm1",[faucet.name]:"lm1"},transparent:[]};
+  const count = bakeMaterials(root,manifest,{lm1:{tex:lightmap,intensity:5}},{aniso:4});
+
+  expect(basin.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+  if (!(basin.material instanceof THREE.MeshStandardMaterial)) throw new Error("Basin requires scene lighting");
+  expect(basin.material.lightMap).toBeNull();
+  expect(basin.material.color.equals(steel.color)).toBe(true);
+  expect(basin.material.metalness).toBeLessThan(1);
+  expect(steel.metalness).toBe(1);
+  expect(basin.userData.baked).not.toBe(true);
+  expect(faucet.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+  expect(faucet.userData.baked).toBe(true);
+  expect(count).toMatchObject({baked:1,live:1});
+});
