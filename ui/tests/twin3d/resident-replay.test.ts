@@ -71,9 +71,25 @@ it("keeps an avatar through the dining transition and camera occlusion, then cle
   }
   expect((await seek(108517))?.placement).toBeNull();
   expect(actor.scene.parent?.visible).toBe(false);
-  expect(await seek(31300)).toMatchObject({placement:{kind:"walking"},seatId:chairId});
+  expect(await seek(31300)).toMatchObject({placement:{kind:"walking"}});
   expect(actor.scene.parent?.visible).toBe(true);
 });
+
+it("approaches from the kitchen side and displays the dining chair only while it is used", async () => {
+  const {bounds,skinHits,seek} = await rig();
+  const obstacles = ["wall_kitchen_bath", "wall_bath_center_right", "kitchen_cabinet_23109a26", tableId, chairId]
+    .map(id => [id,bounds(id).expandByScalar(-.005)] as const);
+  expect((await seek(0))?.seatId).toBeUndefined();
+  for (let ms = 1800; ms < 10000; ms += 125) {
+    const frame = await seek(ms);
+    expect(frame?.seatId).toBe(chairId);
+    expect(frame?.placement?.at[0]).toBeLessThan(9.35);
+    for (const [id,box] of obstacles) expect(skinHits(box), `${id} at ${ms} ms`).toBe(0);
+  }
+  for (const ms of [10650,11300,25700,26500,27400,28900]) expect((await seek(ms))?.seatId).toBe(chairId);
+  for (const ms of [31300,37000,98400,108517]) expect((await seek(ms))?.seatId).toBeUndefined();
+  expect((await seek(11300))?.seatId).toBe(chairId);
+},20000);
 
 it("takes the dining aisle during the rise and keeps the actor clear of the baked tabletop and coffee table", async () => {
   const {actor,find,bounds,skinHits,seek} = await rig();

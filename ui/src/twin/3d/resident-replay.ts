@@ -84,16 +84,16 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   const sofa = seat(engine,SOFA,"sofa");
   if (!chair || !sofa) return null;
 
-  // The dining chair's front edge is 9.6 cm from the tabletop. Use its southern edge and rise into the aisle.
+  // The chair's front edge is 9.6 cm from the table. Enter from the kitchen and rise into the living-room aisle.
   const dining: ResidentPose = {...chair,at:[chair.at[0]-.035,chair.at[1],chair.at[2]+.075]};
-  const diningSide = floor([dining.at[0]-.04,dining.at[2]+.55],dining.heading);
+  const diningEntry = floor([dining.at[0]-.04,dining.at[2]-.60],dining.heading);
+  const diningExit = floor([dining.at[0]-.04,dining.at[2]+.55],dining.heading);
   const sofaFront = floor([sofa.at[0]+.69,sofa.at[2]],sofa.heading);
-  const walkToChair = walking(floor([6.71,2.57],EAST),
-    [[8.76,2.65],[11.19,2.74],[11.3,4.95],[10.16,5.14]],diningSide);
+  const walkToChair = walking(floor([6.71,2.57],EAST),[[8.42,2.64]],diningEntry);
 
   // Two armchairs sit in front of the sofa. The film shows the resident going around the pair.
   const pastArmchairs: Point[] = [[10.29,6.57],[10.31,8.85],[8.35,8.85]];
-  const walkToSofa = walking(diningSide,pastArmchairs,sofaFront);
+  const walkToSofa = walking(diningExit,pastArmchairs,sofaFront);
   const walkAway = walking(sofaFront,[[8.35,8.85],[10.31,8.85],[10.35,7.55]],floor([11,6.48],2.6));
 
   // Source review at 1.8–7.9 s (arrive), 10–11.3 s (sit), 25.7–27.4 s (rise), 29–37 s (walk/sit),
@@ -101,11 +101,11 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
   const at = (ms: number): Frame => {
     if (!Number.isFinite(ms) || ms < 1800 || ms >= 105000) return empty;
     if (ms < 7900) return walkToChair((ms-1800)/6100);
-    if (ms < 10000) return {placement:diningSide,label:"식탁 옆 · 서 있음"};
-    if (ms < 11300) return changeSeat(dining,diningSide,(ms-10000)/1300,false,.19);
+    if (ms < 10000) return {placement:diningEntry,label:"식탁 옆 · 서 있음"};
+    if (ms < 11300) return changeSeat(dining,diningEntry,(ms-10000)/1300,false,.19);
     if (ms < 25700) return {placement:dining,focusSeat:CHAIR,label:"식탁 의자 · 앉음"};
-    if (ms < 27400) return changeSeat(dining,diningSide,(ms-25700)/1700,true,.19);
-    if (ms < 28900) return {placement:diningSide,label:"식탁 옆 · 서 있음"};
+    if (ms < 27400) return changeSeat(dining,diningExit,(ms-25700)/1700,true,.19);
+    if (ms < 28900) return {placement:diningExit,label:"식탁 옆 · 서 있음"};
     if (ms < 35450) return walkToSofa((ms-28900)/6550);
     if (ms < 37000) return changeSeat(sofa,sofaFront,(ms-35450)/1550,false);
     if (ms < 98400) return {placement:sofa,focusSeat:SOFA,
@@ -113,5 +113,8 @@ export function take09ResidentTrack(engine: Geometry, {film,home}: {film:string;
     if (ms < 100000) return changeSeat(sofa,sofaFront,(ms-98400)/1600,true);
     return walkAway((ms-100000)/5000);
   };
-  return ms => ({...at(ms),seatId:CHAIR});
+  return ms => {
+    const frame = at(ms);
+    return ms >= 1800 && ms < 30000 ? {...frame,seatId:CHAIR} : frame;
+  };
 }
