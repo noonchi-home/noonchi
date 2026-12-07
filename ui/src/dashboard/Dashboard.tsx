@@ -238,7 +238,8 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
   },[expires]);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
-      {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
+      {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence}
+        animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
       {!pov && v && cam && frame && homeData && (
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}

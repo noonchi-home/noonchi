@@ -18,6 +18,7 @@ import { LayoutOps } from "./live";
 import { asLightmap, bakeMaterials, type Lightmaps, type Manifest } from "./materials";
 import { StaticMerge } from "./merge";
 import { BAKE_VIEWS, type OrthoCamera } from "./projection";
+import { ResidentView, type ResidentAsset, type ResidentPlacement } from "./resident";
 import { RenderLoop } from "./schedule";
 import { TwinStates } from "./states";
 import { installAgxHighContrast } from "./tone";
@@ -46,7 +47,7 @@ interface Loaded { data: SceneData; layout: SceneData; manifest: Manifest; gltf:
 export interface EngineIo {
   renderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer;
   json<T>(url: string): Promise<T>;
-  gltf(url: string): Promise<{ scene: THREE.Group }>;
+  gltf(url: string): Promise<ResidentAsset>;
   texture(url: string): Promise<THREE.Texture>;
 }
 const WEB_IO: EngineIo = {
@@ -101,6 +102,7 @@ export class TwinEngine {
   private readonly eye: EyeFan;
   private readonly guide: LiveWalkGuide;
   private readonly loop: RenderLoop;
+  private readonly resident: ResidentView;
   private readonly views = new Set<(c: MapCamera) => void>();
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
   private box: Box;
@@ -136,7 +138,8 @@ export class TwinEngine {
         ...manifest.lightmaps.map((lm) => io.texture(BAKE + lm.webp)),
       ]);
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
-      const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json }, o.eye);
+      const engine = new TwinEngine(renderer, view, light, o.box, { data, layout, manifest, gltf, ground, maps, json: io.json },
+        () => io.gltf("/models/resident.glb"), o.eye);
       await renderer.compileAsync(engine.scene, engine.camera);
       // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
       if (!o.eye) await renderer.compileAsync(engine.eyeLayer, engine.camera);
@@ -154,6 +157,7 @@ export class TwinEngine {
     light: (typeof HOME_LIGHTS)[string],
     box: Box,
     { data, layout, manifest, gltf, ground, maps, json }: Loaded,
+    loadResident: () => Promise<ResidentAsset>,
     eye?: TwinEye | null,
   ) {
     this.box = { width: box.width, height: box.height };
@@ -195,6 +199,7 @@ export class TwinEngine {
     const entries = new Map(data.objects.map((e) => [e.id, e]));
     this.layout = new LayoutOps(this, { entry: (id) => entries.get(id) });
     this.loop = new RenderLoop((now) => this.draw(this.archiveTime ?? now) && this.archiveTime === undefined);
+    this.resident = new ResidentView({scene: this.scene, load: loadResident, requestRender: () => this.requestRender()});
   }
 
   setArchiveTime(now:number|undefined):void {
@@ -298,6 +303,10 @@ export class TwinEngine {
     if (!this.disposed && this.camera instanceof THREE.OrthographicCamera && this.eye.setEye(eye)) this.requestRender();
   }
 
+  setResident(placement: ResidentPlacement | null, animate: boolean): void {
+    this.resident.set(placement, animate && this.archiveTime === undefined);
+  }
+
   /** 부채꼴을 그리는 자리: 눈 자리를 방 안·벽에서 떨어진 자리로 옮긴 것. 화면 표시(말풍선·이름표가 비킬 자리)에만 쓴다. */
   stand(p: Plan2): Plan2 {
     return this.guide.stand(p);
@@ -318,6 +327,7 @@ export class TwinEngine {
     this.disposed = true;
     this.loop.stop();
     this.views.clear();
+    this.resident.dispose();
     this.layout.dispose();
     this.states.dispose();
     const textures = new Set<THREE.Texture>();
@@ -347,6 +357,7 @@ export class TwinEngine {
     if (this.camera instanceof THREE.OrthographicCamera) placeCamera(this.camera, this.view, this.cur, this.box);
     this.states.beforeDraw(Math.min(dt, 0.1));
     const walking = this.eye.tick(now);
+    const residentMoving = this.resident.tick(now);
     this.renderer.info.reset();
     if (this.captureSurface) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
     else this.renderer.render(this.scene, this.camera);
@@ -361,7 +372,7 @@ export class TwinEngine {
       this.sent = this.cur;
       for (const cb of this.views) cb({ ...this.cur });
     }
-    const more = moving || walking || this.states.spinning();
+    const more = moving || walking || residentMoving || this.states.spinning();
     this.archiveMoving=more;
     if (!more) this.last = 0;
     return more;

@@ -20,6 +20,7 @@ import { tagSize } from "../../src/dashboard/labels";
 import type { GoalMarkInput } from "../../src/dashboard/plan-marks";
 import { PreDrawing } from "../../src/dashboard/motion";
 import { TwinEngine } from "../../src/twin/3d/engine";
+import type { ResidentPlacement } from "../../src/twin/3d/resident";
 import { plateTransform, type MapCamera } from "../../src/twin/3d/view";
 import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
 import { planToPixel } from "../../src/twin";
@@ -426,10 +427,11 @@ function dashEngine() {
     layout: { move: vi.fn(() => true), add: vi.fn(async () => true), remove: vi.fn(() => true), restore: vi.fn(() => false), isRemoved: () => false, dispose: vi.fn() },
     requestRender: vi.fn(), layoutChanged: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
     setEye: vi.fn((_eye: EyeEvent | null) => {}),
+    setResident: vi.fn<(placement: ResidentPlacement | null, animate: boolean) => void>(),
     stand: vi.fn((p: [number, number]): [number, number] => [p[0], p[1]]),
     setView: vi.fn((c: MapCamera) => { cur = { ...c }; }),
     current: () => ({ ...cur }),
-    anchor: vi.fn((id: string) => anchorOf(id)),
+    anchor: vi.fn((id: string, surface?: string) => id === "sofa_a848b595" && surface === "seat" ? [7.5,.539,9.81] : anchorOf(id)),
     onView: vi.fn((cb: (c: MapCamera) => void) => { views.add(cb); return () => { views.delete(cb); }; }),
     draw() { for (const cb of [...views]) cb({ ...cur }); },
   };
@@ -463,7 +465,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
   });
 
-  it("receives a live resident over /events on the default map and POV, uses the measured floor and removes it on loss", async () => {
+  it("anchors a live sitter on the sofa in the map and POV and removes it on loss", async () => {
     const {container,getByRole} = render(<Dashboard/>);
     await waitFor(() => expect(load).toHaveBeenCalled());
     const socket = FakeSocket.last!;
@@ -472,21 +474,21 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const t = Date.now();
     act(() => socket.push({type:"brain",event:{type:"observe",at_ms:t,captured_at_ms:t,frame_id:"f",vlm:"ok",yolo:null,
       scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}}));
-    await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 추정 위치")?.children.length).toBeGreaterThan(1));
+    const seated = {kind:"seated",at:[7.5,.539,9.81],heading:0};
+    await waitFor(() => expect(engine.setResident).toHaveBeenLastCalledWith(seated, expect.any(Boolean)));
     expect(container).toHaveTextContent("소파 · 앉음 · 위치 추정");
     const world = worldWithCup();
     const at = Date.now();
     act(() => socket.push({type:"world",world:{...world,at_ms:at,frame_ms:at,
       person:{...world.person,visible:true,count:1,position_ms:at,position:[8.1,9.6],room:"living"}}}));
-    await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 관찰 위치")?.position.x).toBe(8.1));
+    expect(engine.setResident).toHaveBeenLastCalledWith(seated, expect.any(Boolean));
     act(() => socket.push({type:"eye",eye:{position:[8,7],height_m:1.3,yaw_deg:20,pitch_deg:0,at:new Date().toISOString(),tracking:"ok"}}));
     fireEvent.keyDown(window, {key: "1", code: "Digit1", ctrlKey: true});
     fireEvent.click(getByRole("button",{name:"로봇 1인칭"}));
     await waitFor(() => expect(engine.setFirstPersonPose).toHaveBeenCalled());
-    expect(engine.scene.getObjectByName("거주자 · 관찰 위치")?.position.z).toBe(9.6);
+    expect(engine.setResident).toHaveBeenLastCalledWith(seated, expect.any(Boolean));
     act(() => socket.push({type:"world",world:{...world,frame_ms:Date.now(),person:{...world.person,visible:false,count:0}}}));
-    await waitFor(() => expect(engine.scene.getObjectByName("거주자 · 관찰 위치")).toBeUndefined());
-    expect(engine.scene.getObjectByName("거주자 · 추정 위치")).toBeUndefined();
+    await waitFor(() => expect(engine.setResident).toHaveBeenLastCalledWith(null, false));
   });
 
   it("exposes the joinery inspection renderer while still accepting live plan and eye events", async () => {

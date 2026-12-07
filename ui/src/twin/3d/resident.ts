@@ -1,0 +1,289 @@
+import * as THREE from "three";
+import { color } from "../../../../src/design/tokens";
+import type { TwinEngine } from "./engine";
+
+type Posture = "standing" | "seated";
+type Position = readonly [number, number, number];
+type Pose = {kind: Posture; at: Position; heading: number};
+export type ResidentPlacement = Pose | {kind: "located"; at: Position};
+export type ResidentLandmark = {id: string; posture: Posture; label: string; floor?: readonly [number, number] | null};
+const MAX_SEAT_TRACK_DISTANCE = 1.1;
+
+export function residentPlacement(engine: Pick<TwinEngine, "find" | "anchor">, landmark: ResidentLandmark | null | undefined,
+  measured: readonly [number, number] | null): ResidentPlacement | null {
+  const node = landmark && engine.find(landmark.id);
+  const front = new THREE.Vector3(0, 0, 1);
+  if (node) front.applyQuaternion(node.getWorldQuaternion(new THREE.Quaternion()));
+  const heading = Math.atan2(front.x, front.z);
+  const seat = landmark && node ? engine.anchor(landmark.id, "seat") : null;
+  if (landmark?.posture === "seated" && seat &&
+    (!measured || Math.hypot(measured[0] - seat[0], measured[1] - seat[2]) <= MAX_SEAT_TRACK_DISTANCE)) {
+    return {kind: "seated", at: seat, heading};
+  }
+  const standingHeading = node && !seat ? heading + Math.PI : heading;
+  if (measured) {
+    const at: Position = [measured[0], 0, measured[1]];
+    return landmark?.posture === "standing" ? {kind: "standing", at, heading: standingHeading} : {kind: "located", at};
+  }
+  if (landmark?.posture !== "standing" || !node) return null;
+  if (landmark.floor) return {kind: "standing", at: [landmark.floor[0], 0, landmark.floor[1]], heading: standingHeading};
+  const bounds = new THREE.Box3().setFromObject(node);
+  if (bounds.isEmpty()) return null;
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const offset = (Math.abs(front.x) * size.x + Math.abs(front.z) * size.z) / 2 + .24;
+  center.addScaledVector(front, offset);
+  return {kind: "standing", at: [center.x, 0, center.z], heading: standingHeading};
+}
+
+export type ResidentAsset = {scene: THREE.Group; animations?: readonly THREE.AnimationClip[]};
+const NOMINAL_SEAT_HEIGHT = .44;
+
+type ClipName = "StandIdle" | "SitIdle" | "SitDown" | "StandUp";
+type Leg = {thigh: THREE.Bone; shin: THREE.Bone; foot: THREE.Bone};
+type Model = {kind: "ready"; scene: THREE.Group; mixer: THREE.AnimationMixer; clips: Record<ClipName, THREE.AnimationClip>; legs: Leg[]};
+type ModelState = Model | {kind: "idle" | "loading" | "unavailable" | "disposed"};
+type Transition = {from: Pose; to: Pose; clip: THREE.AnimationClip; start?: number};
+
+function readModel(asset: ResidentAsset): Model | null {
+  const clip = (name: ClipName) => asset.animations?.find(c => c.name === name && Number.isFinite(c.duration) && c.duration > 0);
+  const StandIdle = clip("StandIdle"), SitIdle = clip("SitIdle"), SitDown = clip("SitDown"), StandUp = clip("StandUp");
+  let skinned = false;
+  asset.scene.traverse(node => {
+    if (node instanceof THREE.SkinnedMesh) {
+      skinned = true;
+      // Three's default bounds stay at the first sampled pose.
+      node.frustumCulled = false;
+    }
+  });
+  if (!skinned || !StandIdle || !SitIdle || !SitDown || !StandUp) return null;
+  const legs = ["L", "R"].flatMap(side => {
+    const thigh = asset.scene.getObjectByName("Thigh" + side);
+    const shin = asset.scene.getObjectByName("Shin" + side);
+    const foot = asset.scene.getObjectByName("Foot" + side);
+    return thigh instanceof THREE.Bone && shin instanceof THREE.Bone && foot instanceof THREE.Bone ? [{thigh, shin, foot}] : [];
+  });
+  return {kind: "ready", scene: asset.scene, mixer: new THREE.AnimationMixer(asset.scene), clips: {StandIdle, SitIdle, SitDown, StandUp}, legs};
+}
+
+function disposeModel(scene: THREE.Group) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  const skeletons = new Set<THREE.Skeleton>();
+  const images = new Set<ImageBitmap>();
+  scene.traverse(node => {
+    if (node instanceof THREE.SkinnedMesh) skeletons.add(node.skeleton);
+    if (!(node instanceof THREE.Mesh)) return;
+    geometries.add(node.geometry);
+    for (const material of [node.material].flat()) materials.add(material);
+  });
+  for (const skeleton of skeletons) skeleton.dispose();
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) {
+    for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value);
+    material.dispose();
+  }
+  for (const texture of textures) {
+    const image = texture.source.data;
+    if (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) images.add(image);
+    texture.dispose();
+  }
+  for (const image of images) image.close();
+}
+
+function samePlacement(a: ResidentPlacement | null, b: ResidentPlacement | null): boolean {
+  if (!a || !b) return a === b;
+  return a.kind === b.kind && a.at.every((value, index) => value === b.at[index]) &&
+    (a.kind === "located" || (b.kind !== "located" && a.heading === b.heading));
+}
+
+function nearSeat(a: Pose, b: Pose): boolean {
+  const seat = a.kind === "seated" ? a : b;
+  const stand = a.kind === "standing" ? a : b;
+  const dx = stand.at[0] - seat.at[0], dz = stand.at[2] - seat.at[2];
+  const sin = Math.sin(seat.heading), cos = Math.cos(seat.heading);
+  const forward = dx * sin + dz * cos;
+  const side = dx * cos - dz * sin;
+  return forward >= -.12 && forward <= .9 && Math.abs(side) <= .45;
+}
+
+function seatOffset(pose: Pose) {
+  return pose.kind === "seated" ? pose.at[1] - NOMINAL_SEAT_HEIGHT : 0;
+}
+
+function aimBone(bone: THREE.Bone, before: THREE.Vector3, after: THREE.Vector3) {
+  if (!bone.parent) return;
+  const turn = new THREE.Quaternion().setFromUnitVectors(before.normalize(), after.normalize());
+  const world = bone.getWorldQuaternion(new THREE.Quaternion());
+  const inverseParent = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+  bone.quaternion.copy(inverseParent.multiply(turn).multiply(world));
+  bone.updateWorldMatrix(false, true);
+}
+
+function fitLegToFloor({thigh, shin, foot}: Leg, offset: number) {
+  const hip = thigh.getWorldPosition(new THREE.Vector3());
+  const knee = shin.getWorldPosition(new THREE.Vector3());
+  const ankle = foot.getWorldPosition(new THREE.Vector3());
+  const footRotation = foot.getWorldQuaternion(new THREE.Quaternion());
+  const upper = knee.distanceTo(hip);
+  const lower = ankle.distanceTo(knee);
+  const target = ankle.clone();
+  target.y -= offset;
+  const direction = target.sub(hip);
+  const distance = direction.length();
+  if (distance < 1e-5) return;
+  direction.divideScalar(distance);
+  const towardKnee = knee.sub(hip);
+  const bend = towardKnee.clone().addScaledVector(direction, -towardKnee.dot(direction));
+  if (bend.lengthSq() < 1e-10) return;
+  bend.normalize();
+  // Keep the authored knee bend direction and both bone lengths while pinning the shoe to the floor.
+  const reach = THREE.MathUtils.clamp(distance, Math.abs(upper - lower) + 1e-5, upper + lower - 1e-5);
+  const along = (upper * upper + reach * reach - lower * lower) / (2 * reach);
+  const newKnee = direction.clone().multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
+  const newShin = direction.multiplyScalar(reach).sub(newKnee);
+  aimBone(thigh, towardKnee, newKnee);
+  aimBone(shin, foot.getWorldPosition(new THREE.Vector3()).sub(shin.getWorldPosition(new THREE.Vector3())), newShin);
+  foot.quaternion.copy(shin.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(footRotation));
+}
+
+export class ResidentView {
+  private readonly group = new THREE.Group();
+  private readonly marker = new THREE.Mesh(new THREE.RingGeometry(.09, .15, 24),
+    new THREE.MeshBasicMaterial({color: color["mask-person"], toneMapped: false}));
+  private readonly load: () => Promise<ResidentAsset>;
+  private readonly requestRender: () => void;
+  private model: ModelState = {kind: "idle"};
+  private placement: ResidentPlacement | null = null;
+  private transition: Transition | null = null;
+  private action: THREE.AnimationAction | null = null;
+  private readonly authoredRotations = new Map<THREE.Bone, THREE.Quaternion>();
+
+  constructor({scene, load, requestRender}: {scene: THREE.Scene; load: () => Promise<ResidentAsset>; requestRender: () => void}) {
+    this.load = load;
+    this.requestRender = requestRender;
+    this.group.name = "거주자";
+    this.group.visible = false;
+    this.marker.name = "거주자 위치";
+    this.marker.visible = false;
+    this.marker.rotation.x = -Math.PI / 2;
+    scene.add(this.group, this.marker);
+  }
+
+  set(placement: ResidentPlacement | null, animate: boolean) {
+    if (this.model.kind === "disposed") return;
+    if (samePlacement(this.placement, placement)) {
+      if (animate || !this.transition) return;
+      this.showCurrent();
+    } else {
+      const previous = this.placement;
+      this.placement = placement;
+      if (this.model.kind === "idle" && placement && placement.kind !== "located") this.loadModel();
+      if (animate && this.transition && placement && placement.kind === this.transition.to.kind &&
+        Math.hypot(placement.at[0] - this.transition.to.at[0], placement.at[2] - this.transition.to.at[2]) <= .18) return;
+      if (animate && !this.transition && this.model.kind === "ready" && previous && placement &&
+        previous.kind !== "located" && placement.kind !== "located" && previous.kind !== placement.kind && nearSeat(previous, placement)) {
+        const clip = this.model.clips[placement.kind === "seated" ? "SitDown" : "StandUp"];
+        this.transition = {from: previous, to: placement, clip};
+        this.sample(this.model, clip, 0, seatOffset(previous));
+      } else {
+        this.showCurrent();
+      }
+    }
+    this.requestRender();
+  }
+
+  tick(now: number): boolean {
+    const motion = this.transition;
+    if (!motion || this.model.kind !== "ready") return false;
+    motion.start ??= now;
+    const t = (now - motion.start) / (motion.clip.duration * 1000);
+    if (t < 0 || t >= 1) {
+      this.showCurrent();
+      return false;
+    }
+    const lerp = THREE.MathUtils.lerp;
+    const turn = Math.atan2(Math.sin(motion.to.heading - motion.from.heading), Math.cos(motion.to.heading - motion.from.heading));
+    const offset = lerp(seatOffset(motion.from), seatOffset(motion.to), t);
+    this.group.position.set(lerp(motion.from.at[0], motion.to.at[0], t), offset, lerp(motion.from.at[2], motion.to.at[2], t));
+    this.group.rotation.y = motion.from.heading + turn * t;
+    this.sample(this.model, motion.clip, t * motion.clip.duration, offset);
+    return true;
+  }
+
+  dispose() {
+    if (this.model.kind === "disposed") return;
+    if (this.model.kind === "ready") {
+      this.model.mixer.stopAllAction();
+      this.model.mixer.uncacheRoot(this.model.scene);
+      disposeModel(this.model.scene);
+    }
+    this.model = {kind: "disposed"};
+    this.action = null;
+    this.transition = null;
+    this.authoredRotations.clear();
+    this.group.removeFromParent();
+    this.group.clear();
+    this.marker.removeFromParent();
+    this.marker.geometry.dispose();
+    this.marker.material.dispose();
+  }
+
+  private loadModel() {
+    this.model = {kind: "loading"};
+    void this.load().then(asset => {
+      if (this.model.kind !== "loading") { disposeModel(asset.scene); return; }
+      const model = readModel(asset);
+      if (!model) {
+        disposeModel(asset.scene);
+        this.model = {kind: "unavailable"};
+        return;
+      }
+      this.model = model;
+      this.group.add(model.scene);
+      this.showCurrent();
+      this.requestRender();
+    }, () => {
+      if (this.model.kind === "loading") this.model = {kind: "unavailable"};
+    });
+  }
+
+  private showCurrent() {
+    this.transition = null;
+    const placement = this.placement;
+    this.group.visible = false;
+    this.marker.visible = false;
+    if (!placement) return;
+    const [x, y, z] = placement.at;
+    if (placement.kind === "located" || this.model.kind !== "ready") {
+      this.marker.position.set(x, y + .012, z);
+      this.marker.visible = true;
+      return;
+    }
+    const offset = seatOffset(placement);
+    this.group.position.set(x, offset, z);
+    this.group.rotation.y = placement.heading;
+    this.sample(this.model, this.model.clips[placement.kind === "seated" ? "SitIdle" : "StandIdle"], 0, offset);
+    this.group.visible = true;
+  }
+
+  private sample(model: Model, clip: THREE.AnimationClip, time: number, offset: number) {
+    // The mixer skips writing values that match the last sample.
+    for (const [bone, rotation] of this.authoredRotations) bone.quaternion.copy(rotation);
+    this.authoredRotations.clear();
+    if (this.action?.getClip() !== clip) {
+      this.action?.stop();
+      this.action = model.mixer.clipAction(clip).reset().play();
+    }
+    this.action.time = time;
+    model.mixer.update(0);
+    if (Math.abs(offset) > .001) {
+      this.group.updateMatrixWorld(true);
+      for (const leg of model.legs) {
+        for (const bone of [leg.thigh, leg.shin, leg.foot]) this.authoredRotations.set(bone, bone.quaternion.clone());
+        fitLegToFloor(leg, offset);
+      }
+    }
+  }
+}

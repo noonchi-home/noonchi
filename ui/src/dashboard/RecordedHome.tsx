@@ -50,28 +50,35 @@ function useFilmTime(session: SessionController) {
   const src = clip && session.exportTime === undefined ? new URL(replayResource(clip.url), location.href).href : null;
   const [mediaMs, setMediaMs] = useState<number | null>(null);
   const [duration, setDuration] = useState(0);
+  const [seeking, setSeeking] = useState(false);
+  const [continuity, setContinuity] = useState(0);
   const clock = session.videoClock;
   const pausedSeconds = session.playing ? null : clip?.seconds;
   useLayoutEffect(() => {
     const video = clock?.current;
-    if (!video || !src) { setMediaMs(null); setDuration(0); return; }
+    if (!video || !src) { setMediaMs(null); setDuration(0); setSeeking(false); return; }
     const update = () => {
       const current = video.readyState >= 1 && video.currentSrc === src;
       setMediaMs(current ? Math.round(video.currentTime * 1000) : null);
       setDuration(current && Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : 0);
+      setSeeking(current && video.seeking);
     };
+    const seek = () => { setContinuity(previous => previous + 1); update(); };
     update();
-    const events = ["loadedmetadata", "durationchange", "seeking", "seeked", "pause", "timeupdate", "emptied"];
+    const events = ["loadedmetadata", "durationchange", "seeked", "pause", "timeupdate", "emptied"];
+    video.addEventListener("seeking", seek);
     for (const event of events) video.addEventListener(event, update);
     let frame: number | undefined;
     const draw = () => { update(); frame = video.requestVideoFrameCallback(draw); };
     if (video.requestVideoFrameCallback) frame = video.requestVideoFrameCallback(draw);
     return () => {
+      video.removeEventListener("seeking", seek);
       for (const event of events) video.removeEventListener(event, update);
       if (frame !== undefined) video.cancelVideoFrameCallback(frame);
     };
   }, [clock, src, pausedSeconds]);
-  return {sha: film.sha, ms: session.exportTime ?? (clip ? mediaMs ?? Math.round(clip.seconds * 1000) : film.ms), duration};
+  return {sha: film.sha, ms: session.exportTime ?? (clip ? mediaMs ?? Math.round(clip.seconds * 1000) : film.ms),
+    duration, residentMotion: session.playing && mediaMs !== null && !seeking, continuity};
 }
 
 /** 그 실행의 시작 자리(GET /api/phone/start-pose). 없거나 받지 못하면 null. */
@@ -217,7 +224,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   // 이동 단계(식탁·싱크대로 가기) 동안 격자 길을 걷는다(cloid-walk.ts). 남은 길·이동 길은 둘 다 이동 단계 격자 길. 둘 다 모르면 기록된 프레임 카메라.
   // 영상별 재생 설정(yaw · video)이면 자리는 걷기 길, 방향만 카메라 길
   const start = useStartPose();
-  const { sha: filmSha, ms: filmMs, duration } = useFilmTime(session);
+  const { sha: filmSha, ms: filmMs, duration, residentMotion, continuity } = useFilmTime(session);
   const fetched = useCameraTrack(filmSha);
   const track = fetched?.track && matching && fetched.track.home === matching.home && fetched.track.sha === filmSha ? fetched.track : null;
   const replay = fetched?.replay;
@@ -303,7 +310,10 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   return <section aria-label={eye ? "로봇 1인칭" : "집 평면도"} className="h-full min-h-0">
     <div ref={area} className="relative size-full overflow-hidden">
       {matching && projection && cam && <>
-        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} eye={eye} evidence={showSurface ? null : evidence} moveMs={reducedMotion || (!session.playing && session.exportTime === undefined) ? 0 : CAMERA_MS} onEngine={setEngine} onReady={onReady}/>}
+        {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} eye={eye}
+          evidence={showSurface ? null : evidence} animateResident={residentMotion && !reducedMotion && !exporting}
+          residentContinuity={continuity} moveMs={reducedMotion || (!session.playing && !exporting) ? 0 : CAMERA_MS}
+          onEngine={setEngine} onReady={onReady}/>}
         {!eye && !engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
