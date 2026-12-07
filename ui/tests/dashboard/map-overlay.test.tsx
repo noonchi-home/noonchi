@@ -511,6 +511,38 @@ describe("대시보드 구운 트윈 위 표시", () => {
     expect(queryByRole("img", {name:"로봇 이동 목적지 · 충전 자리"})).toBeNull();
   });
 
+  it("keeps the arrived table in view during a live handoff while the robot is still there", async () => {
+    render(<Dashboard/>);
+    const socket = FakeSocket.last!;
+    act(() => {
+      socket.onopen?.();
+      socket.push({type:"hello",devices:0,provider:null,hub:"memory",home:"mokryeon_180b"});
+    });
+    await waitFor(() => expect(load).toHaveBeenCalled(), {timeout:4000});
+    const {plan, eye} = moment(2);
+    if (!plan) throw new Error("The handoff fixture needs a completed movement");
+    const handoff = {...plan,dryRun:false,steps:plan.steps.map(step =>
+      step.status === "active" ? {...step,label:"컵 내용 확인"} : step)};
+    const table = HOME.objects.get(TABLE)!.position;
+    const sofa = HOME.objects.get("sofa_a848b595")!.position;
+    const screen = (position: [number, number]) => toScreen(engine.current(), SIZE, planToPixel(CAM,position,.75));
+    const at = Date.now();
+    act(() => {
+      socket.push({type:"brain",event:{type:"observe",at_ms:at,captured_at_ms:at,frame_id:"f",vlm:"ok",yolo:null,
+        scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}}});
+      socket.push({type:"plan",plan:handoff});
+      socket.push({type:"eye",eye:{...eye,at:new Date(at).toISOString()}});
+    });
+    await waitFor(() => {
+      const p = screen(table);
+      expect(p.x).toBeGreaterThan(580);
+      expect(p.x).toBeLessThan(980);
+    });
+    act(() => socket.push({type:"eye",eye:{...eye,position:sofa,at:new Date(at+1500).toISOString()}}));
+    await waitFor(() => expect(screen(sofa).x).toBeLessThan(980));
+    expect(screen(table).x).toBeGreaterThan(980);
+  });
+
   it("exposes the joinery inspection renderer while still accepting live plan and eye events", async () => {
     history.replaceState(null, "", "/?debug=1");
     const { container, unmount } = render(<Dashboard />);
