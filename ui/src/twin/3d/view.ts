@@ -1,9 +1,9 @@
 // 지도 카메라(그림 픽셀 가운데 + 배율) ↔ three 정사영 틀, 판 transform, 움직임 곡선.
 // 정사영이라 카메라 확대·이동은 화면 위 판의 2D 변환(translate·scale)과 같다.
 import * as THREE from "three";
-import { basis, type OrthoCamera } from "./projection";
+import { basis, planToPixel, type OrthoCamera } from "./projection";
 
-export interface MapCamera { cx: number; cy: number; scale: number }
+export interface MapCamera { cx: number; cy: number; scale: number; azimuth?: number }
 export interface Box { width: number; height: number }
 export interface TwinEye {
   position: readonly [number, number];
@@ -37,7 +37,8 @@ export function frustumOf(v: OrthoCamera, c: MapCamera, box: Box) {
 export function placeCamera(cam: THREE.OrthographicCamera, v: OrthoCamera, c: MapCamera, box: Box): void {
   Object.assign(cam, frustumOf(v, c, box), { near: 1, far: 200 });
   const target = b2t(v.target);
-  cam.position.copy(target).add(b2t(basis(v).toward).multiplyScalar(60));
+  const direction = c.azimuth === undefined ? v : {...v,azimuth:c.azimuth};
+  cam.position.copy(target).add(b2t(basis(direction).toward).multiplyScalar(60));
   cam.up.set(0, 1, 0);
   cam.lookAt(target);
   cam.updateProjectionMatrix();
@@ -56,13 +57,32 @@ export const screenOf = (c: MapCamera, box: Box, [u, v]: [number, number]) => ({
 export const plateTransform = (c: MapCamera, box: Box) => `translate(${box.width / 2 - c.cx * c.scale}px, ${box.height / 2 - c.cy * c.scale}px) scale(${c.scale})`;
 
 /** 두 지도 카메라 사이(t 0~1). 판 transform의 translate·scale을 곧게 잇는다. */
-export function between(a: MapCamera, b: MapCamera, box: Box, t: number): MapCamera {
+export function between(a: MapCamera, b: MapCamera, box: Box, t: number, view?: OrthoCamera): MapCamera {
   if (t <= 0) return a;
+  if (t >= 1) return b;
+  let azimuth = a.azimuth ?? b.azimuth;
+  if (view && a.azimuth !== b.azimuth) {
+    const from = a.azimuth ?? view.azimuth, to = b.azimuth ?? view.azimuth;
+    const degrees = THREE.MathUtils.euclideanModulo(to-from+180,360)-180;
+    azimuth = from + degrees*t;
+    const turned = {...view,azimuth};
+    // Keep the pan centered on the same world points as the projection turns.
+    const reproject = (frame: MapCamera, angle: number) => {
+      const {right,up} = basis({...view,azimuth:angle});
+      const m = view.orthoScale / view.width;
+      const u = (frame.cx - view.width / 2) * m + view.shiftX * view.orthoScale;
+      const v = ((view.height / 2 - frame.cy) * m + view.shiftY * view.orthoScale) / (up[0] ** 2 + up[1] ** 2);
+      const [cx,cy] = planToPixel(turned,[view.target[0] + right[0]*u + up[0]*v, -(view.target[1] + right[1]*u + up[1]*v)],view.target[2]);
+      return {...frame,cx,cy};
+    };
+    a = reproject(a,from);
+    b = reproject(b,to);
+  }
   const T = (c: MapCamera) => [box.width / 2 - c.cx * c.scale, box.height / 2 - c.cy * c.scale] as const;
   const [ax, ay] = T(a); const [bx, by] = T(b);
   const s = a.scale + (b.scale - a.scale) * t;
   const x = ax + (bx - ax) * t; const y = ay + (by - ay) * t;
-  return { scale: s, cx: (box.width / 2 - x) / s, cy: (box.height / 2 - y) / s };
+  return { scale: s, cx: (box.width / 2 - x) / s, cy: (box.height / 2 - y) / s, ...(azimuth !== undefined && {azimuth}) };
 }
 
 /** cubic-bezier(0.22, 1, 0.36, 1)(대시보드 motion EASE와 같은 곡선). */

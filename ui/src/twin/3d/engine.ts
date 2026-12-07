@@ -31,7 +31,6 @@ const BAKE = "/twin/bake/";
 const ANISO = 16;
 type Surface = "object" | "screen" | "basin" | "top" | "seat";
 type Anchor = [number, number, number];
-type DetailView = Box & { camera: THREE.Camera; left: number; top: number };
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -109,7 +108,6 @@ export class TwinEngine {
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
   private readonly contacts = new Map<string, Map<string, readonly Anchor[]>>();
   private box: Box;
-  private detailView: DetailView | null = null;
   private cur: MapCamera;
   private sent: MapCamera | null = null;
   private anim: { from: MapCamera; to: MapCamera; t0: number; ms: number } | null = null;
@@ -216,10 +214,10 @@ export class TwinEngine {
   /** 지도 카메라를 c로 ms 동안 옮긴다(0이면 바로). 움직이는 중에 다시 부르면 지금 자리에서 이어 간다. */
   setView(c: MapCamera, ms: number): void {
     if (this.disposed) return;
-    const to = { cx: c.cx, cy: c.cy, scale: c.scale };
+    const to = {...c};
     if (ms > 0) {
       const goal = this.anim?.to ?? this.cur;
-      if (goal.cx === to.cx && goal.cy === to.cy && goal.scale === to.scale) return;
+      if (goal.cx === to.cx && goal.cy === to.cy && goal.scale === to.scale && goal.azimuth === to.azimuth) return;
       this.anim = { from: this.cur, to, t0: this.archiveTime ?? performance.now(), ms };
     } else { this.anim = null; this.cur = to; }
     this.loop.request();
@@ -313,11 +311,6 @@ export class TwinEngine {
     if (!this.disposed) this.loop.request();
   }
 
-  setDetailView(view: DetailView | null): void {
-    this.detailView = view;
-    this.requestRender();
-  }
-
   /** 배치가 바뀌었다: 부채꼴 걷기 격자를 서버 장면(고친 배치)으로 다시 만든다(서버 계획 선과 같은 격자). */
   layoutChanged(): void {
     if (!this.disposed) void this.guide.reload();
@@ -377,7 +370,7 @@ export class TwinEngine {
     if (this.anim) {
       const t = (now - this.anim.t0) / this.anim.ms;
       if (t >= 1) { this.cur = this.anim.to; this.anim = null; }
-      else { this.cur = between(this.anim.from, this.anim.to, this.box, ease(t)); moving = true; }
+      else { this.cur = between(this.anim.from, this.anim.to, this.box, ease(t), this.view); moving = true; }
     }
     if (this.camera instanceof THREE.OrthographicCamera) placeCamera(this.camera, this.view, this.cur, this.box);
     this.states.beforeDraw(Math.min(dt, 0.1));
@@ -391,19 +384,6 @@ export class TwinEngine {
       this.renderer.autoClear = false;
       this.renderer.render(this.eyeLayer, this.camera);
       this.renderer.autoClear = true;
-    }
-    if (!this.captureSurface && this.detailView) {
-      const {camera,left,top,width,height} = this.detailView;
-      const bottom = this.box.height - top - height;
-      this.renderer.setViewport(left,bottom,width,height);
-      this.renderer.setScissor(left,bottom,width,height);
-      this.renderer.setScissorTest(true);
-      try {
-        this.renderer.render(this.scene,camera);
-      } finally {
-        this.renderer.setScissorTest(false);
-        this.renderer.setViewport(0,0,this.box.width,this.box.height);
-      }
     }
     this.renders++;
     if (this.sent !== this.cur) {

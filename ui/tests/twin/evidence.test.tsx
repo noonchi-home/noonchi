@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import * as THREE from "three";
 import { afterEach, expect, it, vi } from "vitest";
 import { SurfaceObservations } from "../../src/twin/3d/observations";
@@ -13,39 +13,26 @@ it("uses only existing support geometry and measured floor positions, and remove
   const scene = new THREE.Scene();
   const contactPoints = vi.fn((id: string) => id === "table" ? [[1,.8,2]] : []);
   const requestRender = vi.fn();
-  const setDetailView = vi.fn();
-  const renderer = {domElement:document.createElement("canvas")};
   const resident = new ResidentView({scene, load:async () => ({scene:new THREE.Group()}), requestRender});
-  const engine = {scene,contactPoints,renderer,requestRender,setDetailView,setResident:resident.set.bind(resident)} as unknown as TwinEngine;
-  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockReturnValue(DOMRect.fromRect({width:200,height:112}));
+  const engine = {scene,contactPoints,requestRender,setResident:resident.set.bind(resident)} as unknown as TwinEngine;
   const reading: TwinCup = {subject:"cup_3",id:"table",support:"dining_table",surface:"top",capturedAt:1000100,
     fact:{kind:"relation",relation:{subject:"cup_3",relation:"placed_on",object:"dining_table",place:"kitchen"}}};
-  const screen = render(<SurfaceObservations engine={engine} showCupDetail evidence={{cups:[reading],grip:true}}/>);
+  const screen = render(<SurfaceObservations engine={engine} evidence={{cups:[reading],grip:true}}/>);
   const cup = scene.getObjectByName("cup_3");
   expect(cup?.position.toArray()).toEqual([1,.8,2]);
   expect(contactPoints).toHaveBeenCalledWith("table","top",expect.any(Number));
   expect(cup?.children.map(part => part instanceof THREE.Mesh && part.geometry.type)).toEqual(["LatheGeometry","TorusGeometry"]);
   expect(new THREE.Box3().setFromObject(cup!).min.y).toBeCloseTo(.8);
-  const detail = within(screen.getByRole("complementary",{name:"컵 관찰"}));
-  expect(detail.getByRole("img",{name:"컵 3 확대 · 식탁 위"})).toBeVisible();
-  expect(detail.getByText("표면 내 대표 위치")).toBeVisible();
-  expect(detail.getByText(/^촬영 /)).toHaveAttribute("datetime",new Date(1000100).toISOString());
-  expect(setDetailView).toHaveBeenLastCalledWith(expect.objectContaining({camera:expect.any(THREE.PerspectiveCamera)}));
-  fireEvent.click(detail.getByRole("button",{name:"컵 확대 닫기"}));
-  expect(detail.queryByRole("img")).toBeNull();
-  expect(setDetailView).toHaveBeenLastCalledWith(null);
-  expect(scene.getObjectByName("cup_3")).toBe(cup);
-  fireEvent.click(detail.getByRole("button",{name:"컵 확대 보기"}));
-  expect(detail.getByRole("img")).toBeVisible();
-  screen.rerender(<SurfaceObservations engine={engine} showCupDetail evidence={{grip:true,cups:[]}}/>);
+  expect(screen.queryByRole("complementary",{name:"컵 관찰"})).toBeNull();
+  screen.rerender(<SurfaceObservations engine={engine} evidence={{grip:true,cups:[]}}/>);
   expect(scene.children.some(child => child.visible)).toBe(false);
   expect(screen.queryByRole("complementary",{name:"컵 관찰"})).toBeNull();
   expect(screen.container.querySelector("video, canvas")).toBeNull();
-  screen.rerender(<SurfaceObservations engine={engine} showCupDetail evidence={{cups:[{...reading,id:"missing",surface:"basin"}],person:[4,5]}}/>);
+  screen.rerender(<SurfaceObservations engine={engine} evidence={{cups:[{...reading,id:"missing",surface:"basin"}],person:[4,5]}}/>);
   expect(scene.getObjectByName("cup_3")).toBeUndefined();
   expect(scene.getObjectByName("거주자 위치")?.position.toArray()).toEqual([4,.012,5]);
   expect(scene.getObjectByName("거주자")?.visible).toBe(false);
-  screen.rerender(<SurfaceObservations engine={engine} showCupDetail evidence={{}}/>);
+  screen.rerender(<SurfaceObservations engine={engine} evidence={{}}/>);
   expect(scene.children.some(child => child.visible)).toBe(false);
   resident.dispose();
 });
@@ -54,7 +41,7 @@ it("preserves a numbered cup's representative point when another cup leaves and 
   const scene = new THREE.Scene();
   const points = [[1,.8,2],[1,.8,2.12],[1,.8,1.88]];
   const engine = {scene,requestRender:vi.fn(),contactPoints:(_id: string,_surface: string,count: number) => points.slice(0,count)} as unknown as TwinEngine;
-  const frame = (...subjects: string[]) => <SurfaceObservations engine={engine} showCupDetail={false} evidence={{
+  const frame = (...subjects: string[]) => <SurfaceObservations engine={engine} evidence={{
     cups:subjects.map((subject): TwinCup => ({subject,id:"table",support:"dining_table",surface:"top",capturedAt:null,
       fact:{kind:"relation",relation:{subject,relation:"placed_on",object:"dining_table",place:"kitchen"}}})),
   }}/>;
@@ -73,6 +60,19 @@ it("preserves a numbered cup's representative point when another cup leaves and 
   const largeId = "cup_999999999999999999999";
   rerender(frame(largeId));
   expect(at(largeId)).toEqual(points[2]);
+});
+
+it("reveals the occupied seat during its activity shot and restores overview visibility afterwards", () => {
+  const seat = new THREE.Group();
+  seat.visible = false;
+  const engine = {find: () => seat,anchor: () => [1,.44,2],requestRender: vi.fn(),setResident:vi.fn()} as unknown as TwinEngine;
+  const evidence = {resident:{id:"chair",posture:"seated" as const,label:"식탁 의자"}};
+  const screen = render(<SurfaceObservations engine={engine} evidence={evidence}/>);
+  expect(seat.visible).toBe(false);
+  screen.rerender(<SurfaceObservations engine={engine} evidence={evidence} showActivitySeat/>);
+  expect(seat.visible).toBe(true);
+  screen.rerender(<SurfaceObservations engine={engine} evidence={evidence}/>);
+  expect(seat.visible).toBe(false);
 });
 
 it("finds a level contact inside a basin and a different contact on a counter with an opening", () => {

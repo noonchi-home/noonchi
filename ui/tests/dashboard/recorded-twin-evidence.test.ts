@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
+import type { XZ } from "../../../src/contract/plan";
 import { liveResidentMessage, liveResidentEvidence, recordedTwinEvidence, recordedTvState } from "../../src/dashboard/recorded-twin-evidence";
 import type { WorldView } from "../../../src/contract/world";
 import { HOME, SCENE, SINK, TABLE } from "./cup-run";
@@ -13,6 +14,39 @@ const row = (ms: number, fields: Partial<StoredNodeDelivery> = {}): StoredNodeDe
 const scene = (ms: number, subject: string, relation: string, object: string) => row(ms,{relations:[{subject,relation,object,place:"kitchen"}]});
 
 describe("09-7 관찰에서 가져온 트윈 표시", () => {
+  it("tracks dining, sofa and sink activity without keeping an unattended table in focus", () => {
+    const table = {subject:"cup",relation:"placed_on",object:"dining_table",place:"living_room"};
+    const dining = row(100,{relations:[table,{subject:"person",relation:"sitting_on",object:"chair",place:"living_room"}]});
+    const sofa = row(200,{relations:[table,{subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]});
+    const unattended = row(6000,{relations:[table]});
+    const carrying = row(6500,{relations:[{subject:"camera_holder",relation:"holding",object:"cup",place:"kitchen"},
+      {subject:"camera_holder",relation:"standing_at",object:"sink",place:"kitchen"}]});
+    const disposal = scene(7000,"cup","inside","sink");
+    const rows = [dining,sofa,unattended,carrying,disposal];
+    const at = (ms: number) => recordedTwinEvidence(rows,sha,ms,HOME,SCENE.stations.zones);
+    expect(at(100).activity).toEqual({id:TABLE,withResident:true});
+    expect(at(200)).toMatchObject({cup:{id:TABLE},activity:{id:"sofa_a848b595",withResident:true}});
+    expect(at(6000)).toMatchObject({cup:{id:TABLE},activity:null});
+    expect(at(6500)).toMatchObject({cup:null,activity:{id:SINK,withResident:false}});
+    expect(at(7000)).toMatchObject({cup:{id:SINK},activity:{id:SINK,withResident:false}});
+    expect(at(17000).activity).toBeNull();
+    expect(at(100).activity?.id).toBe(TABLE);
+
+    const message = (delivery: StoredNodeDelivery) => ({type:"brain" as const,event:{type:"observe" as const,at_ms:1000,
+      captured_at_ms:delivery.recording!.offsetMs,frame_id:"f",yolo:null,vlm:"ok",scene:{observations:[],relations:delivery.relations}}});
+    const live = rows.reduce((frame,delivery) => liveResidentMessage(frame,message(delivery)),{});
+    expect(liveResidentEvidence(live,HOME,SCENE.stations.zones,7000).activity).toEqual({id:SINK,withResident:false});
+  });
+  it("frames a fresh table placement and a return from held, with a fixed expiry across repeat sightings", () => {
+    const placement = (at: number) => scene(at,"cup","placed_on","dining_table");
+    const rows = [placement(100),placement(5500),scene(6000,"person","holding","cup"),placement(6500)];
+    const at = (ms: number) => recordedTwinEvidence(rows,sha,ms,HOME);
+    expect(at(100).activity).toEqual({id:TABLE,withResident:false});
+    expect(at(5500)).toMatchObject({cup:{id:TABLE},activity:null});
+    expect(at(6000).activity).toBeNull();
+    expect(at(6500).activity).toEqual({id:TABLE,withResident:false});
+  });
+
   it("anchors the observed posture to registered furniture, scopes ambiguous chairs, and clears on loss and rewind", () => {
     const rows = [scene(100,"person","standing_at","refrigerator"), row(220,{relations:[
       {subject:"person",relation:"sitting_on",object:"couch",place:"living_room"}]}), row(270,{relations:[
@@ -26,6 +60,19 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
     expect(at(310).resident).toBeNull();
     expect(recordedTwinEvidence([...rows, rows[1]!],sha,315,HOME).resident).toBeNull();
     expect(at(220).resident?.id).toBe("sofa_a848b595");
+  });
+  it("uses the nearby registered dining side for an unmeasured standing person in any layout orientation", () => {
+    const rows = [row(100,{relations:[{subject:"person",relation:"standing_at",object:"dining_table",place:"living_room"}]})];
+    const zones = SCENE.stations.zones;
+    const floor = recordedTwinEvidence(rows,sha,100,HOME,zones).resident?.floor;
+    expect(floor?.[0]).toBeLessThan(HOME.objects.get(TABLE)!.position[0]);
+    expect(recordedTwinEvidence(rows,sha,100,HOME).resident?.floor).toBeNull();
+    const rotate = ([x,z]: XZ): XZ => [z+4,12-x];
+    const turnedHome = {...HOME,objects:new Map([...HOME.objects].map(([id,object]) => [id,{...object,position:rotate(object.position)}]))};
+    const turnedZones = zones.map(zone => ({...zone,polygon:zone.polygon.map(rotate)}));
+    const turned = recordedTwinEvidence(rows,sha,100,turnedHome,turnedZones).resident?.floor;
+    expect(turned?.[0]).toBeCloseTo(rotate(floor!)[0]);
+    expect(turned?.[1]).toBeCloseTo(rotate(floor!)[1]);
   });
   it("uses live /events full-scene and world payloads, prefers measured XZ and clears on loss, expiry and reconnect", () => {
     const graph = {type:"brain" as const,event:{type:"observe" as const,at_ms:1050,captured_at_ms:1000,frame_id:"f",

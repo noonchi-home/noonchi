@@ -2,6 +2,8 @@
 // 다른 화면은 이 입구로만 가져온다.
 export { Twin3D, useLayoutBox } from "./3d/Twin3D";
 export type { TwinCup } from "./3d/ObservedCup";
+export { residentPlacement } from "./3d/resident";
+export type { TwinEvidence } from "./3d/observations";
 export { CaptureSurface, readSurfaceDepth, type SurfaceDepth } from "./3d/capture-surface";
 export { type TwinEngine } from "./3d/engine";
 export { FAN, fanPixelBox, fanRim } from "./3d/eye";

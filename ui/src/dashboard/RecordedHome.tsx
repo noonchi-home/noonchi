@@ -4,7 +4,8 @@ import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
 import { FAN, fanRim, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
-import { atLeast, boundsOf, livedOf, MIN_FOCUS, toScreen, wholeOf, wideCamera } from "./camera";
+import { atLeast, boundsOf, livedOf, MIN_FOCUS, still, toScreen, wholeOf, wideCamera } from "./camera";
+import { ACTIVITY_CAMERA_MS, cameraForActivity, useRotatedActivity } from "./activity-camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
 import { evidenceSurface, type HomeIndex } from "./home";
 import type { SessionController } from "./ManualSessionPane";
@@ -200,7 +201,7 @@ export function useEvidencePins(entities: readonly RecordedEntity[] | undefined,
   if (!entities || !layout || (layout.baked && !engine) || !view || !box.width || !box.height) return [];
   const pins: EvidencePin[] = [];
   for (const entity of entities) {
-    if (nativeCups && (entity.id === "cup" || entity.id === "cup-last-place" || /^object-cup(?:_\d+)?$/.test(entity.id))) continue;
+    if (nativeCups && isCupLocation(entity)) continue;
     const at = entityPoint(entity, layout, engine);
     if (!at) continue;
     const {x,y} = toScreen(view,box,at);
@@ -212,6 +213,10 @@ export function useEvidencePins(entities: readonly RecordedEntity[] | undefined,
     else pins.push({entities:[entity],p:{x,y,visible:true},device});
   }
   return pins;
+}
+
+export function isCupLocation({id}: RecordedLocation) {
+  return id === "cup" || id === "cup-last-place" || /^object-cup(?:_\d+)?$/.test(id);
 }
 
 export function RecordedHome({session,layout,onReady,navigation}: {session: SessionController; layout?: RecordedLayout; onReady?: () => void; navigation?: ReactNode}) {
@@ -274,9 +279,22 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   // 자리가 걷기 길이면(walkEye) 걷기 방향으로 맞춘다: 기록 방향을 쓰면 폰을 돌릴 때마다 보기가 흔들린다
   const spots = !native && track && !cloid?.walkEye ? trackSpots(track) : cloidSpots(cloid?.walkEye ? { ...cloid, eye: cloid.walkEye } : cloid);
   const focus = frame && matching ? observedFocus([...frame.focus, ...spots], matching, engine) : null;
-  const cam = projection && matching && box.width && box.height
-    ? wideCamera(projection,box,take09 && !exporting ? null : focus ?? livedOf(matching.index.shapes),zero,wholeOf(matching.index.shapes)) : null;
-  const pins = useEvidencePins(eye ? undefined : frame?.entities, matching ?? undefined, cam, box, engine, take09 && !!matching?.baked);
+  const evidence = useMemo(() => take09 && matching && filmSha && filmMs !== null
+    ? recordedTwinEvidence(session.through, filmSha, filmMs, matching.index, matching.zones) : null,
+    [take09, matching, filmSha, filmMs, session.through]);
+  const whole = matching ? wholeOf(matching.index.shapes) : null;
+  const sinkTrip = filmMs !== null && moves.some(m => m.target === "sink" && m.atMs <= filmMs && (m.endMs === null || filmMs < m.endMs));
+  const yaw = native?.directionStatus === "registered" || native?.directionStatus === "interpolated" ? native.pose?.yaw_deg : undefined;
+  const activity = evidence && matching?.baked && !exporting && !eye && box.width && box.height
+    ? cameraForActivity({engine,view:matching.projection,box,whole,yaw,
+      evidence:sinkTrip && matching.sinkId ? {...evidence,activity:{id:matching.sinkId,withResident:false}} : evidence}) : null;
+  const want = projection && matching && box.width && box.height
+    ? activity ?? wideCamera(projection,box,take09 && !exporting ? null : focus ?? livedOf(matching.index.shapes),zero,whole) : null;
+  const last = useRef<MapCamera | null>(null);
+  const cam = take09 && !exporting && want && last.current && still(last.current,want) ? last.current : want;
+  useLayoutEffect(() => { last.current = cam; });
+  const rotated = useRotatedActivity(engine,cam);
+  const pins = useEvidencePins(eye || rotated ? undefined : frame?.entities, matching ?? undefined, cam, box, engine, take09 && !!matching?.baked);
   const reducedMotion = useReducedMotionNow();
   useLayoutEffect(() => {
     if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);
@@ -294,9 +312,6 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   useEffect(() => {
     engine?.setEye(camera ? {...camera,at:"",tracking:"ok"} : null);
   }, [engine,camera]);
-  const evidence = useMemo(() => take09 && matching && filmSha && filmMs !== null
-    ? recordedTwinEvidence(session.through, filmSha, filmMs, matching.index, matching.zones) : null,
-    [take09, matching, filmSha, filmMs, session.through]);
   const television = take09 ? recordedTvState(session.through, matching?.tvId ?? null, session.clipStartMs, filmMs ?? 0) : null;
   const tv = take09 ? television : frame?.power;
   const id = tv && matching?.index.objects.has(tv.id) ? tv.id : matching?.tvId;
@@ -313,14 +328,14 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
     <div ref={area} className="relative size-full overflow-hidden">
       {matching && projection && cam && <>
         {matching.baked && <Twin3D key={matching.home} home={matching.home} box={box} view={cam} eye={eye}
-          evidence={showSurface ? null : evidence} cupDetail={!exporting} animateResident={residentMotion && !reducedMotion && !exporting}
-          residentContinuity={continuity} moveMs={reducedMotion || (!session.playing && !exporting) ? 0 : CAMERA_MS}
+          evidence={showSurface ? null : evidence} showActivitySeat={!!activity} animateResident={residentMotion && !reducedMotion && !exporting}
+          residentContinuity={continuity} moveMs={reducedMotion || (!session.playing && !exporting) ? 0 : take09 && !exporting ? ACTIVITY_CAMERA_MS : CAMERA_MS}
           onEngine={setEngine} onReady={onReady}/>}
         {!eye && !engine && matching.index.shapes.map(room => <LineDrawSvg key={room.id}
           className="absolute inset-0" path={pathOf(room.floor.map(p => {const s=toScreen(cam,box,p);return [s.x,s.y];}))}
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
-        {!eye && cloid?.route && <CloidRoute route={cloid.route} projection={projection} cam={cam} box={box} engine={engine}/>}
-        {!eye && <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>}
+        {!eye && !rotated && cloid?.route && <CloidRoute route={cloid.route} projection={projection} cam={cam} box={box} engine={engine}/>}
+        {!eye && !rotated && <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>}
       </>}
       <TwinControls>{!exporting && (replaySelected || navigation) && <>
         {replaySelected && <ReplayControls session={session} ms={filmMs ?? 0} duration={duration}/>}

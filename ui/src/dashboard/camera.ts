@@ -8,7 +8,7 @@ import type { RoomShape } from "./home";
 
 export type Px = [number, number];
 export interface Bounds { x0: number; y0: number; x1: number; y1: number }
-export interface Camera { cx: number; cy: number; scale: number }
+export interface Camera { cx: number; cy: number; scale: number; azimuth?: number }
 export interface Pad { top: number; right: number; bottom: number; left: number }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -160,7 +160,7 @@ export function livedOf(shapes: RoomShape[]): Bounds | null {
 /** 카메라를 그대로 두는 차이: 가운데가 화면에서 px 안, 배율이 ratio 몫 안. 클로이드가 조금 움직일 때마다 지도를 다시 맞추지 않는다. */
 export const STILL = { px: 6, ratio: 0.015 };
 export const still = (a: Camera, b: Camera) =>
-  a.scale > 0 && b.scale > 0 && Math.abs(a.scale / b.scale - 1) < STILL.ratio && Math.hypot(a.cx - b.cx, a.cy - b.cy) * b.scale < STILL.px;
+  a.azimuth === b.azimuth && a.scale > 0 && b.scale > 0 && Math.abs(a.scale / b.scale - 1) < STILL.ratio && Math.hypot(a.cx - b.cx, a.cy - b.cy) * b.scale < STILL.px;
 
 /** 그림 픽셀 → 상자 안 자리. */
 export const toScreen = (c: Camera, box: BoxSize, [u, v]: Px) => ({ x: box.width / 2 + (u - c.cx) * c.scale, y: box.height / 2 + (v - c.cy) * c.scale });

@@ -6,7 +6,7 @@ type Posture = "standing" | "seated";
 type Position = readonly [number, number, number];
 type Pose = {kind: Posture; at: Position; heading: number};
 export type ResidentPlacement = Pose | {kind: "located"; at: Position};
-export type ResidentLandmark = {id: string; posture: Posture; label: string; floor?: readonly [number, number] | null};
+export type ResidentLandmark = {id: string; posture: Posture; label: string; floor?: readonly [number, number] | null; faceSupport?: boolean};
 const MAX_SEAT_TRACK_DISTANCE = 1.1;
 
 export function residentPlacement(engine: Pick<TwinEngine, "find" | "anchor">, landmark: ResidentLandmark | null | undefined,
@@ -21,12 +21,14 @@ export function residentPlacement(engine: Pick<TwinEngine, "find" | "anchor">, l
     return {kind: "seated", at: seat, heading};
   }
   const standingHeading = node && !seat ? heading + Math.PI : heading;
+  const table = node && landmark?.faceSupport ? engine.anchor(landmark.id,"top") : null;
+  const headingAt = (x: number, z: number) => table ? Math.atan2(table[0]-x,table[2]-z) : standingHeading;
   if (measured) {
     const at: Position = [measured[0], 0, measured[1]];
-    return landmark?.posture === "standing" ? {kind: "standing", at, heading: standingHeading} : {kind: "located", at};
+    return landmark?.posture === "standing" ? {kind: "standing", at, heading: headingAt(at[0],at[2])} : {kind: "located", at};
   }
   if (landmark?.posture !== "standing" || !node) return null;
-  if (landmark.floor) return {kind: "standing", at: [landmark.floor[0], 0, landmark.floor[1]], heading: standingHeading};
+  if (landmark.floor) return {kind: "standing", at: [landmark.floor[0],0,landmark.floor[1]], heading: headingAt(...landmark.floor)};
   const bounds = new THREE.Box3().setFromObject(node);
   if (bounds.isEmpty()) return null;
   const center = bounds.getCenter(new THREE.Vector3());

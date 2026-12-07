@@ -14,7 +14,8 @@ import { useViewer } from "../lib/twin-viewer";
 import { activityFocus, REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
 import { systemState } from "./system-state";
-import { useEvidencePins, observedFocus, type RecordedLayout } from "./RecordedHome";
+import { isCupLocation, useEvidencePins, observedFocus, type RecordedLayout } from "./RecordedHome";
+import { ACTIVITY_CAMERA_MS, cameraForActivity, useRotatedActivity } from "./activity-camera";
 import { cloidWay, type CloidWay } from "./cloid-walk";
 import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
@@ -204,19 +205,23 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
     return () => clearTimeout(timer);
   },[expires]);
   const observation = manual?.live && manual.space && recordedLayout && !frame?.plan && !frame?.planned.goal
-    ? observedFocus(manual.space.focus, recordedLayout, engine) : null;
-  const focus = moment ? moment.focus : evidence?.cups.length && !frame?.plan && !frame?.planned.goal ? null
-    : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
-  // 트윈에 그린 트레이스 줄과 그 색을 트레이스 칸에 알린다
-  const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
-  useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
+    ? observedFocus(manual.space.focus.filter(location => !isCupLocation(location)), recordedLayout, engine) : null;
+  const focus = moment ? moment.focus : observation ?? (frame && homeData ? activityFocus(frame, homeData.index.shapes) : null);
+  const sink = homeData?.sinkId;
+  const goingToSink = sink && frame?.step?.target?.objectId === sink;
+  const activity = v && evidence && !pov && size.width && size.height
+    ? cameraForActivity({engine,view:v,box:size,whole,yaw:measured?.yaw_deg,
+      evidence:goingToSink ? {...evidence,activity:{id:sink,withResident:false}} : evidence}) : null;
   // 맞출 곳(계획 단계는 그 단계에 중요한 것, 지켜보기는 클로이드가 있는 방)을 빈 곳 가운데에 두고 빈 곳을 채우게 당긴다
   const want = !v || size.width <= 0 || size.height <= 0 ? null
-    : moment ? wideCamera(v, size, focus, layout.camPad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale) : wideCamera(v, size, focus, layout.camPad, whole);
+    : activity ?? (moment ? wideCamera(v, size, focus, layout.camPad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale) : wideCamera(v, size, focus, layout.camPad, whole));
   const last = useRef<Camera | null>(null);
   const cam = want && last.current && still(last.current, want) ? last.current : want;
   useLayoutEffect(() => { last.current = cam; });
-  const moveMs = useReducedMotionNow() ? 0 : moment ? REFLECT_CAMERA_MS : CAMERA_MS;
+  const rotated = useRotatedActivity(engine,cam);
+  const moveMs = useReducedMotionNow() ? 0 : moment ? REFLECT_CAMERA_MS : activity || rotated ? ACTIVITY_CAMERA_MS : CAMERA_MS;
+  const drawnRows = useMemo(() => new Map((rotated ? [] : frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace,rotated]);
+  useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
   // 얹은 것(말풍선 카드·마스코트·미니맵·생각 말풍선) 자리(트윈 칸 px)
   const blocked = useMemo(() => layout.blocked.map((r) => ({
     x0: r.left - layout.twin.left, y0: r.top - layout.twin.top, x1: r.left + r.width - layout.twin.left, y1: r.top + r.height - layout.twin.top,
@@ -236,12 +241,12 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, eye, livePov, 
     if (diagnostics && window.__twin3d) window.__twin3d.ready = true;
     toReady();
   }, [diagnostics, toReady]);
-  const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
+  const pins = useEvidencePins(manual?.live && !rotated ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
   return (
     <section ref={box} className="absolute inset-0" aria-label="3D 트윈">
       {home && cam && <Twin3D key={home} home={home} box={size} view={cam} eye={pov} evidence={evidence}
-        animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
-      {!pov && v && cam && frame && homeData && (
+        showActivitySeat={!!activity} animateResident={moveMs > 0} moveMs={moveMs} onEngine={onEngine} onReady={onReady} />}
+      {!pov && !rotated && v && cam && frame && homeData && (
         <MapOverlay
           frame={frame} checks={list} shapes={homeData.index.shapes} roomSets={roomSets} image={v} size={size} cam={cam} engine={engine}
           devices={devices} objects={homeData.names} pins={pins} moveMs={moveMs} blocked={blocked} avoid={AVOID}

@@ -3,7 +3,7 @@ import { FACT_FRESH_MS, STATES } from "../../../src/world/vocab";
 import type { TwinCup } from "../twin";
 import type { HomeIndex } from "./home";
 
-type CupReading = { kind: "placed"; support: TwinCup["support"]; surface: TwinCup["surface"]; id?: string; fact: TwinCup["fact"] }
+type CupReading = { kind: "placed"; support: TwinCup["support"]; surface: TwinCup["surface"]; id?: string; fact: TwinCup["fact"]; placedAt?: number }
   | { kind: "held"; grip: boolean }
   | { kind: "elsewhere" | "unknown" };
 
@@ -17,8 +17,14 @@ const otherPlaces = new Set(Object.entries(STATES).filter(([key, state]) =>
   state.facet === "place" && key !== "on_table" && key !== "in_sink").map(([key]) => key));
 
 function latestCup(previous: CupSample | undefined, next: CupSample): CupSample {
-  if (previous && next.at < previous.at) return previous;
-  if (!previous || next.at > previous.at) return next;
+  if (!previous) return next;
+  if (next.at < previous.at) return previous;
+  if (next.kind === "placed" && previous.kind === "placed" && next.support === previous.support && next.surface === previous.surface &&
+      (!next.id || !previous.id || next.id === previous.id)) {
+    const newest = next.at > previous.at || (next.at === previous.at && (!previous.id || next.id)) ? next : previous;
+    return {...newest,placedAt:Math.min(next.placedAt ?? next.at,previous.placedAt ?? previous.at)};
+  }
+  if (next.at > previous.at) return next;
   if (rank[next.kind] !== rank[previous.kind]) return rank[next.kind] > rank[previous.kind] ? next : previous;
   if (next.kind === "placed" && previous.kind === "placed") {
     if (next.support !== previous.support || (next.id && previous.id && next.id !== previous.id)) {
@@ -80,13 +86,13 @@ export function cupEvidence(input: CupSamples | undefined, home: HomeIndex, now:
   // A generic scene label can corroborate a single tracked cup. With several IDs it cannot identify one.
   const current = !generic || !only ? samples : named.length === 1 ? [{...latestCup(only,generic),subject:only.subject}] : named;
   current.sort((a,b) => b.at - a.at || a.subject.localeCompare(b.subject));
-  const cups = current.flatMap((sample): TwinCup[] => {
+  const cups = current.flatMap((sample): (TwinCup & {placedAt: number})[] => {
     if (sample.kind !== "placed") return [];
     const candidates = sample.id ? [sample.id] : [...home.objects.keys()];
     const supports = candidates.filter(id => home.objects.get(id)?.type === sample.support);
     const [id] = supports;
     return supports.length === 1 && id ? [{id,subject:sample.subject,support:sample.support,surface:sample.surface,
-      fact:sample.fact,capturedAt:sample.capturedAt,offsetMs:recording ? sample.at : undefined}] : [];
+      fact:sample.fact,capturedAt:sample.capturedAt,offsetMs:recording ? sample.at : undefined,placedAt:sample.placedAt ?? sample.at}] : [];
   });
   return {cups,cup:cups[0] ?? null,grip:current.some(sample => sample.kind === "held" && sample.grip)};
 }

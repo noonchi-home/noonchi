@@ -23,6 +23,22 @@ const landmarks = {
   tv_stand: ["tv_stand","TV 받침대"], counter: ["counter","조리대"],
 } as const;
 
+function zoneCenter(zone: Zone): XZ {
+  return zone.polygon.reduce<XZ>((sum,p) => [sum[0]+p[0]/zone.polygon.length,sum[1]+p[1]/zone.polygon.length],[0,0]);
+}
+
+function diningStandingFloor(home: HomeIndex, zones: readonly Zone[], table: string): XZ | null {
+  const object = home.objects.get(table);
+  const zone = zones.find(z => z.id === "dining_seat" && z.room === home.roomOf(table) && z.polygon.length >= 3);
+  if (!zone || !object) return null;
+  const center = zoneCenter(zone);
+  const candidates: XZ[] = [center,...zone.polygon.map(([x,z]): XZ => [center[0]+(x-center[0])*.65,center[1]+(z-center[1])*.65])];
+  const distance = (a: XZ, b: XZ) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const nearby = candidates.filter(p => insidePolygon(p,zone.polygon) && distance(p,object.position) >= .5 && distance(p,object.position) <= 1.6);
+  const chairs = [...home.objects.values()].filter(o => o.type === "dining_chair" && o.room === zone.room);
+  return nearby.find(p => chairs.every(chair => distance(p,chair.position) >= .33)) ?? nearby[0] ?? null;
+}
+
 function residentLandmark(relations: readonly SceneRelation[], room: string | undefined, home: HomeIndex, zones: readonly Zone[]) {
   const poses = relations.filter(r => /^person(?:_\d+)?$/.test(r.subject) && (r.relation === "sitting_on" || r.relation === "standing_at"));
   if (!poses.length || new Set(poses.map(p => p.relation)).size !== 1) return null;
@@ -36,7 +52,7 @@ function residentLandmark(relations: readonly SceneRelation[], room: string | un
   const candidates = [...home.objects].filter(([,o]) => o.type === type && (!room || o.room === room));
   const zoneId = type === "fridge" ? "fridge_front" : type === "dining_chair" || type === "dining_table" ? "dining_seat" : null;
   const zone = zones.find(z => z.id === zoneId && z.room === room && z.polygon.length >= 3);
-  const center: XZ | null = zone ? zone.polygon.reduce<XZ>((sum,p) => [sum[0]+p[0]/zone.polygon.length, sum[1]+p[1]/zone.polygon.length],[0,0]) : null;
+  const center = zone ? zoneCenter(zone) : null;
   let id = candidates.length === 1 ? candidates[0]![0] : null;
   if (type === "dining_chair" && zone && center && relations.some(r => r.object === "dining_table" || r.subject === "dining_table")) {
     // A representative seat in the registered dining zone, even when several seats fit the observation.
@@ -45,7 +61,50 @@ function residentLandmark(relations: readonly SceneRelation[], room: string | un
       .sort((a,b) => distance(a[1].position)-distance(b[1].position) || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
   }
   if (!id) return null;
-  return {id, posture, label: name, floor: posture === "standing" && type === "fridge" ? center : null};
+  return {id,posture,label:name,floor:posture !== "standing" ? null : type === "fridge" ? center
+    : type === "dining_table" ? diningStandingFloor(home,zones,id) : null,faceSupport:type === "dining_table"};
+}
+
+export type ActivityTarget = {id: string; withResident: boolean};
+const isPerson = (name: string) => /^person(?:_\d+)?$/.test(name);
+const isCup = (name: string) => /^cup(?:_\d+)?$/.test(name);
+const furnitureKind = (name: string) => name.replace(/_\d+$/, "");
+
+function observedActivity(frame: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number,
+  person: XZ | null, cups: ReturnType<typeof cupEvidence>["cups"], inspectedAt?: number): ActivityTarget | null {
+  const scene = frame.scene;
+  const relations = scene && scene.at <= now && now - scene.at < FACT_FRESH_MS ? scene.relations : [];
+  const furniture = (type: string, withResident: boolean) => {
+    const candidates = [...home.objects].filter(([,object]) => object.type === type);
+    return candidates.length === 1 && candidates[0] ? {id:candidates[0][0],withResident} : null;
+  };
+  const nearTable = relations.some(r => furnitureKind(r.subject) === "dining_table" || furnitureKind(r.object) === "dining_table");
+  const poseTarget = (r: SceneRelation) => {
+    if (r.relation !== "sitting_on" && r.relation !== "standing_at") return null;
+    const kind = furnitureKind(r.object);
+    if (kind === "dining_table" || (kind === "chair" && nearTable)) return "dining_table";
+    if (kind === "couch" || kind === "sofa") return "sofa";
+    return kind === "sink" || kind === "sink_counter" ? "sink_counter" : null;
+  };
+  const people = relations.filter(r => isPerson(r.subject));
+  const checkedPerson = new Set(people.map(r => r.subject)).size === 1 && !people.some(r => r.relation === "not_visible");
+  const personTargets = new Set(people.map(poseTarget).filter(kind => kind !== null));
+  const [personTarget] = personTargets;
+  if (checkedPerson && personTarget && personTargets.size === 1) return furniture(personTarget,true);
+
+  const held = relations.some(r => r.subject === "camera_holder" && r.relation === "holding" && isCup(r.object));
+  const holder = relations.find(r => r.subject === "camera_holder" && poseTarget(r));
+  const holderTarget = holder && poseTarget(holder);
+  if (held && holderTarget) return furniture(holderTarget,false);
+  if (person && zones.some(zone => zone.id === "dining_seat" && zone.room === home.roomAt(person) && insidePolygon(person,zone.polygon))) {
+    return furniture("dining_table",true);
+  }
+  const sink = cups.find(c => c.support === "sink_counter");
+  if (sink && relations.some(r => isCup(r.subject) && (r.relation === "inside" || r.relation === "placed_on") &&
+      /^(sink|sink_counter)$/.test(furnitureKind(r.object)))) return {id:sink.id,withResident:false};
+  const tableCup = cups.find(c => c.support === "dining_table" && (now - c.placedAt < FRESH_MS ||
+    (inspectedAt !== undefined && now - inspectedAt < FRESH_MS)));
+  return tableCup ? {id:tableCup.id,withResident:false} : null;
 }
 
 function residentEvidence(frame: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
@@ -111,12 +170,19 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
   return previous;
 }
 
+function twinEvidenceAt(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number, recording = false, inspectedAt?: number) {
+  const resident = residentEvidence(input,home,zones,now);
+  const cups = cupEvidence(input.cups,home,now,recording);
+  return {...resident,...cups,activity:observedActivity(input,home,zones,now,resident.person,cups.cups,inspectedAt)};
+}
+
 export function liveResidentEvidence(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
   const expiry = [input.scene && input.scene.at + FACT_FRESH_MS, input.saidRoom && input.saidRoom.at_ms + FACT_FRESH_MS, input.spatial && input.spatial.at + FRESH_MS,
     input.spatial?.positionAt != null ? input.spatial.positionAt + FRESH_MS : undefined,
-    ...[...input.cups?.values() ?? []].map(cup => cup.at + FACT_FRESH_MS)];
+    ...[...input.cups?.values() ?? []].flatMap(cup => [cup.at + FACT_FRESH_MS,
+      cup.kind === "placed" ? (cup.placedAt ?? cup.at) + FRESH_MS : undefined])];
   const expires = expiry.filter((t): t is number => t !== undefined && t > now);
-  return {...residentEvidence(input,home,zones,now),...cupEvidence(input.cups,home,now),expiresAt:expires.length ? Math.min(...expires) : null};
+  return {...twinEvidenceAt(input,home,zones,now),expiresAt:expires.length ? Math.min(...expires) : null};
 }
 
 /** Only the current clip's observations can place an object in the native scene. */
@@ -125,9 +191,11 @@ export function recordedTwinEvidence(rows: readonly StoredNodeDelivery[], sha: s
   const matches = (frame?: {ref: string; offsetMs: number} | null) =>
     !!frame && frame.ref.replace(/^sha256:/, "") === sha && frame.offsetMs <= ms;
   const frame: ResidentFrame = {};
+  let inspectedAt: number | undefined;
   for (const row of rows) {
-    if ((!row.relations && !row.spatial) || !row.recording || !matches(row.recording)) continue;
+    if ((!row.relations && !row.spatial && row.topic !== "/userfsm/happened") || !row.recording || !matches(row.recording)) continue;
     const at = row.recording.offsetMs;
+    if (row.topic === "/userfsm/happened" && row.userfsm?.trigger === "cup became empty" && at > (inspectedAt ?? -Infinity)) inspectedAt = at;
     if (row.topic === "/perception/scene" && row.relations) {
       const closer = row.scene_kind === "closer_scene";
       frame.cups = mergeCups(frame.cups,sceneCups(row.relations,at,row.observed_ms ?? null,closer));
@@ -149,7 +217,7 @@ export function recordedTwinEvidence(rows: readonly StoredNodeDelivery[], sha: s
       frame.cups = mergeCups(frame.cups,samples);
     }
   }
-  return {...residentEvidence(frame,home,zones,ms),...cupEvidence(frame.cups,home,ms,true)};
+  return twinEvidenceAt(frame,home,zones,ms,true,inspectedAt);
 }
 
 /** The initial simulated state seeds the replay. Later changes require a received confirmation. */
