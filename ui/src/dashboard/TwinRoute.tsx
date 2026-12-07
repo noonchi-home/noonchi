@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import type { XZ } from "../../../src/contract/plan";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { planToPixel, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { mapProjection, planToPixel, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
 import { projectThree } from "../twin/3d/view";
 import { toScreen } from "./camera";
 import type { BoxSize } from "./fit";
@@ -19,7 +19,7 @@ export function TwinRoute({route, label, projection, cam, box, engine}: {
   const [path, setPath] = useState("");
   useLayoutEffect(() => {
     const draw = (view: MapCamera) => {
-      const oriented = view.azimuth === undefined ? projection : {...projection, azimuth:view.azimuth};
+      const oriented = mapProjection(projection,view);
       const camera = engine?.camera;
       setPath(routeArrowPath(route.map(([x,z]) => camera
         ? projectThree(camera, box, [x,0,z])

@@ -3,7 +3,7 @@
 // 계획 길(지나온 길·지금 구간·남은 길)과 단계 번호(①②③④, 지금 단계 brand·끝난 단계 흐림)·지금 단계 이름표·사람 이름표를 그린다.
 // 목적지 고리는 그리지 않는다(지금 단계 번호가 그 자리다). 확인한 것 점은 그린다. 목표 글은 트윈에 없다.
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
-import { Group, Scene } from "three";
+import { Group, OrthographicCamera, Scene } from "three";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 import type { DeviceView, EyeEvent, HealthView, ServerMessage } from "../../../src/contract/events.ts";
 import type { TraceEvent, TraceRefs, TraceRow } from "../../../src/contract/trace.ts";
@@ -21,7 +21,7 @@ import type { GoalMarkInput } from "../../src/dashboard/plan-marks";
 import { PreDrawing } from "../../src/dashboard/motion";
 import { TwinEngine } from "../../src/twin/3d/engine";
 import type { ResidentPlacement } from "../../src/twin/3d/resident";
-import { plateTransform, scaleMapCamera, type MapCamera } from "../../src/twin/3d/view";
+import { placeCamera, plateTransform, projectThree, scaleMapCamera, type MapCamera } from "../../src/twin/3d/view";
 import { anchorOf, CAM, HOME, IMAGE, moment, PLAN, PLAN_CHECKS, SCENE, SINK, TABLE } from "./cup-run";
 import { planToPixel } from "../../src/twin";
 import { MIN_FOCUS } from "../../src/dashboard/camera";
@@ -29,6 +29,12 @@ import { reflectionMoments } from "../../src/dashboard/reflection";
 import type { ReflectionDetail } from "../../../src/contract/reflection.ts";
 
 const SIZE = { width: 1320, height: 1020 };
+
+function projectFromCamera(view: MapCamera, point: [number,number,number]) {
+  const camera = new OrthographicCamera();
+  placeCamera(camera,CAM,view,SIZE);
+  return projectThree(camera,SIZE,point);
+}
 // 반성 확대 상한: 지금 값(1.3)은 라이브 상한과 같아 이 집에서는 차이가 보이지 않는다. 이 파일만 더 당기는 값으로 바꿔 대시보드가 그 값을 쓰는지 본다
 vi.mock("../../src/dashboard/camera", async (orig) => ({ ...(await orig<typeof import("../../src/dashboard/camera")>()), REFLECT_ZOOM: { maxZoom: 6, maxScale: 2.3 } }));
 const PAD = { top: 80, right: 40, bottom: 140, left: 40 };
@@ -507,7 +513,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const path = await findByRole("img", {name});
     expect(path).toBeVisible();
     act(() => engine.draw());
-    const tip = toScreen(engine.current(), SIZE, planToPixel(CAM,[8,7]));
+    const tip = projectFromCamera(engine.current(),[8,0,7]);
     const end = `${Math.round(tip.x * 10) / 10},${Math.round(tip.y * 10) / 10}`;
     expect(path.querySelector("path")?.getAttribute("d")).toMatch(new RegExp(`L${end.replaceAll(".", "\\.")}M.+L${end.replaceAll(".", "\\.")}L`));
     act(() => socket.push({type:"robot_destination", destination:null}));
@@ -528,7 +534,7 @@ describe("대시보드 구운 트윈 위 표시", () => {
       step.status === "active" ? {...step,label:"컵 내용 확인"} : step)};
     const table = HOME.objects.get(TABLE)!.position;
     const sofa = HOME.objects.get("sofa_a848b595")!.position;
-    const screen = (position: [number, number]) => toScreen(engine.current(), SIZE, planToPixel(CAM,position,.75));
+    const screen = ([x,z]: [number,number]) => projectFromCamera(engine.current(),[x,.75,z]);
     const at = Date.now();
     act(() => {
       socket.push({type:"brain",event:{type:"observe",at_ms:at,captured_at_ms:at,frame_id:"f",vlm:"ok",yolo:null,
@@ -541,9 +547,16 @@ describe("대시보드 구운 트윈 위 표시", () => {
       expect(p.x).toBeGreaterThan(580);
       expect(p.x).toBeLessThan(980);
     });
+    const tableBearing = engine.current().azimuth;
     act(() => socket.push({type:"eye",eye:{...eye,position:sofa,at:new Date(at+1500).toISOString()}}));
-    await waitFor(() => expect(screen(sofa).x).toBeLessThan(980));
-    expect(screen(table).x).toBeGreaterThan(980);
+    await waitFor(() => {
+      expect(engine.current().azimuth).not.toBe(tableBearing);
+      const p = screen(sofa);
+      expect(p.x).toBeGreaterThan(580);
+      expect(p.x).toBeLessThan(980);
+    });
+    const p = screen(table);
+    expect(p.x < 580 || p.x > 980 || p.y < 0 || p.y > SIZE.height).toBe(true);
   });
 
   it("exposes the joinery inspection renderer while still accepting live plan and eye events", async () => {

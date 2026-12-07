@@ -182,7 +182,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     const initial = engine.current();
     expect(screen.queryByRole("img", {name:"로봇 이동 목적지 · 식탁"})).toBeNull();
     view.rerender(at(3.5));
-    const route = screen.getByRole("img", {name:"?? ?? ??? ? ??"});
+    const route = screen.getByRole("img", {name:"로봇 이동 목적지 · 식탁"});
     expect(route).toBeVisible();
     expect(route.querySelector("path")?.getAttribute("d")).toMatch(/^M[^M]+L[^M]+M[^M]+L[^M]+L[^M]+$/);
     const transit = engine.current();
