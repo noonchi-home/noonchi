@@ -11,7 +11,8 @@ const CONNECTOR_CLEARANCE = 2;
 const MAX_LEADER = 96;
 export const COMPACT_TWIN_WIDTH = 520;
 
-export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: readonly Box[], neighbors: readonly Point[] = []) {
+export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: readonly Box[],
+  neighbors: readonly Point[] = [], uncovered: readonly Box[] = []) {
   if (!contains({x0:EDGE,y0:EDGE,x1:box.width-EDGE,y1:box.height-EDGE}, at) || blocked.some(b => contains(b, at)) ||
       tag.width > box.width - 2 * EDGE || tag.height > box.height - 2 * EDGE) return null;
   const center = at.x - tag.width / 2;
@@ -30,7 +31,7 @@ export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: r
     offsets.map(x => ({x:center+x,y:at.y-tag.height-gap})));
   const compact = box.width <= COMPACT_TWIN_WIDTH;
   if (compact) {
-    const edges = blocked.flatMap(b => [b.x0-tag.width,b.x1]).sort((a,b) => Math.abs(a-center)-Math.abs(b-center));
+    const edges = [...blocked,...uncovered].flatMap(b => [b.x0-tag.width,b.x1]).sort((a,b) => Math.abs(a-center)-Math.abs(b-center));
     preferred.push(...[GAP,GAP-4,GAP+tag.height+6].flatMap(gap =>
       edges.map(x => ({x,y:at.y-tag.height-gap}))));
   }
@@ -44,7 +45,8 @@ export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: r
       x1:Math.max(tip.x,at.x)+CONNECTOR_CLEARANCE,y1:Math.max(tip.y,at.y)+CONNECTOR_CLEARANCE};
     const reach = compact ? Math.max(MAX_LEADER,tag.width*.7) : MAX_LEADER;
     if (gap < GAP - 4 || Math.hypot(at.x-tip.x,at.y-tip.y) > reach ||
-        blocked.some(b => intersects(rect,b) || intersects(leader,b))) continue;
+        blocked.some(b => intersects(rect,b) || intersects(leader,b)) ||
+        uncovered.some(b => intersects(rect,b))) continue;
     return {...rect,tip};
   }
   return null;

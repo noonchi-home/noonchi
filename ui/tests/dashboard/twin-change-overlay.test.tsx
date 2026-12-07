@@ -11,6 +11,38 @@ import { projectThree } from "../../src/twin/3d/view";
 import { HOME, TABLE } from "./cup-run";
 import { liveTwinSignals, recordedTwinSignals, updateLiveTwinPower } from "../../src/dashboard/twin-signals";
 
+it.each([true,false])("keeps the cup card off the resident's face with a posture card present=%s", withPosture => {
+  const box = {width:1159,height:904};
+  const pixelsPerMetre = 180;
+  const camera = new OrthographicCamera(-box.width/360,box.width/360,box.height/360,-box.height/360,1,100);
+  camera.position.z = 10;
+  camera.updateMatrixWorld(true);
+  const at = (x: number,y: number): [number,number,number] =>
+    [(x-box.width/2)/pixelsPerMetre,(box.height/2-y)/pixelsPerMetre,0];
+  const engine = {camera,contactPoints:()=>[[0,0,0]],cupRimAnchor:()=>at(774,579),residentAnchor:()=>at(714,492)} as unknown as TwinEngine;
+  const cup = {subject:"cup",relation:"placed_on",object:"dining_table",place:"kitchen"};
+  const posture = {subject:"person",relation:"standing_at",object:"chair",place:"kitchen"};
+  const changes = sceneChanges([updateSceneChanges(undefined,10200,withPosture ? [posture,cup] : [cup])],10200);
+  const readBounds = vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (!this.matches("[data-twin-change]")) return new DOMRect(0,0,box.width,box.height);
+    const transform = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(this.style.transform);
+    return new DOMRect(Number(transform?.[1] ?? 0),Number(transform?.[2] ?? 0),209,55);
+  });
+  try {
+    const view = render(<TwinChanges changes={changes} engine={engine} home={HOME} box={box}
+      evidence={{cups:[{id:TABLE,subject:"cup",support:"dining_table",surface:"top",capturedAt:10200,
+        fact:{kind:"relation",relation:cup}}]}}/>);
+    const label = view.container.querySelector<HTMLElement>('[data-anchor="cup"]');
+    expect(label).toBeVisible();
+    if (withPosture) expect(view.container.querySelector('[data-anchor="person"]')).toBeVisible();
+    const bounds = label!.getBoundingClientRect();
+    expect(bounds.right <= 694 || bounds.left >= 734 || bounds.bottom <= 492).toBe(true);
+    expect(bounds.bottom).toBeLessThan(579);
+  } finally {
+    readBounds.mockRestore();
+  }
+});
+
 it.each(["live","replay"] as const)("anchors the %s TV readback to the upper edge and keeps its graph values", mode => {
   const box = {width:390,height:270};
   const camera = new OrthographicCamera(-5,5,3,-3,1,100);

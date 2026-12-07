@@ -30,7 +30,10 @@ type Annotation = {key: string; text: string; source?: string; at: number} & (
 const screenVision = (row: SceneRow) => row.attribute?.name === "vision" && kind(row.attribute.node) === "tv";
 
 function ChangeChips({entry}: {entry: Annotation}) {
-  if ("row" in entry) return entry.row.attribute ? <AttributeChips {...entry.row.attribute} /> : <GraphChips {...entry.row} />;
+  if ("row" in entry) {
+    const {attribute, subject, relation, object} = entry.row;
+    return attribute ? <AttributeChips {...attribute} /> : <GraphChips subject={subject} relation={relation} object={object} />;
+  }
   const {signal} = entry;
   if (signal.kind === "power") return <AttributeChips node={signal.device} name="power" value={signal.power} />;
   if (signal.kind === "device-command")
@@ -58,7 +61,8 @@ function observedText(row: SceneRow, cloidGrip: boolean) {
   return [subject,object,relationText(row.relation)].filter(Boolean).join(" ");
 }
 
-function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups: ReturnType<typeof resolveCupPlacements>)
+function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups: ReturnType<typeof resolveCupPlacements>,
+  resident: WorldPoint | null)
   : {id: string; at: WorldPoint} | null {
   const {subject, object} = row;
   const relevantCup = [subject, object].find(id => kind(id) === "cup");
@@ -75,10 +79,7 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
     const at = located && engine.cupRimAnchor(located.cup.subject);
     return at ? {id:located.cup.subject,at} : null;
   }
-  if (isResident(subject)) {
-    const at = engine.residentAnchor?.();
-    return at ? {id:subject, at} : null;
-  }
+  if (isResident(subject)) return resident ? {id:subject,at:resident} : null;
   const id = row.attribute?.node ?? (subject === GRAPH_ACTOR.id ? object : subject);
   if (!id) return null;
   const type = furnitureTypes.get(kind(id)) ?? kind(id);
@@ -88,6 +89,20 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
   if (!known) return null;
   const at = engine.anchor(known[0], known[1].type === "tv" ? "screen-top" : "object");
   return at ? {id:known[0],at} : null;
+}
+
+function faceBox(camera: TwinEngine["camera"], box: BoxSize, crown: WorldPoint): Box {
+  const [x,y,z] = crown;
+  const top = projectThree(camera,box,crown);
+  const chin = projectThree(camera,box,[x,y-.23,z]);
+  const across = projectThree(camera,box,[x+.12,y,z]);
+  const depth = projectThree(camera,box,[x,y,z+.12]);
+  const width = Math.hypot(across.x-top.x,depth.x-top.x);
+  const pitch = Math.hypot(across.y-top.y,depth.y-top.y);
+  return {
+    x0:Math.min(top.x,chin.x)-width-3, x1:Math.max(top.x,chin.x)+width+3,
+    y0:top.y-3, y1:Math.max(top.y,chin.y)+pitch+3,
+  };
 }
 
 export function TwinChanges({changes, signals, engine, evidence, home, box}: {
@@ -134,6 +149,8 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
       const taken: Box[] = [...blocked];
       const anchors = new Set<string>();
       const cups = evidence ? resolveCupPlacements(engine,evidence) : [];
+      const resident = engine.residentAnchor?.() ?? null;
+      const uncovered = resident ? [faceBox(camera,box,resident)] : [];
       const resolved = annotated.map((entry, i) => {
         const tag = tags[i];
         const line = lines[i];
@@ -141,7 +158,7 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
         if (!tag || !line || !dot) return null;
         tag.style.visibility = line.style.visibility = dot.style.visibility = "hidden";
         delete tag.dataset.anchor;
-        if ("row" in entry) return {entry,i,located:resolveAnchor(entry.row,engine,home,cups)};
+        if ("row" in entry) return {entry,i,located:resolveAnchor(entry.row,engine,home,cups,resident)};
         const id = entry.kind === "power" ? entry.signal.device : "cloid";
         const at = entry.kind === "power" ? engine.anchor(id,"screen-top") : engine.cloidAnchor();
         return {entry,i,located:at ? {id,at} : null};
@@ -168,7 +185,7 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
         if (!tag || !line || !dot || !size?.width || !size.height) continue;
         const p = item.point;
         const neighbors = projected.filter(other => other.located.id !== located.id).map(other => other.point);
-        const position = placeChangeTag(p,{width:size.width,height:size.height},box,taken,neighbors);
+        const position = placeChangeTag(p,{width:size.width,height:size.height},box,taken,neighbors,uncovered);
         if (!position) continue;
         anchors.add(anchorKey);
         taken.push({x0:position.x0-6,y0:position.y0-6,x1:position.x1+6,y1:position.y1+6});
