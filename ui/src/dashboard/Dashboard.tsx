@@ -211,20 +211,19 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   const surface = arrived && arrived.target?.objectId;
   const workspace = surface && (surface === homeData?.tableId || surface === homeData?.sinkId) &&
     position && stop && Math.hypot(position[0] - stop[0], position[1] - stop[1]) <= 1.2 ? surface : null;
+  const device = step?.kind === "device" ? step.target?.deviceId : null;
+  const television = device && homeData?.index.objects.get(device)?.type === "tv" ? device : null;
   const actionFocus = step?.label === STEP_LABEL.pickCup ? homeData?.tableId
-    : step?.label === STEP_LABEL.placeCup ? homeData?.sinkId : workspace;
+    : step?.label === STEP_LABEL.placeCup ? homeData?.sinkId : television ?? workspace;
   const focus = destination ? destination.id ?? null : actionFocus ?? evidence?.activity?.id ?? null;
-  const route: XZ[] = destination ? [...activePlan?.path ?? [], [destination.position[0], destination.position[2]]] : [];
-  if (!focus && homeData?.dock) route.push(homeData.dock);
-  const actor = evidence?.person ?? evidence?.resident?.floor ??
+  const route: XZ[] = destination ? liveRoute(destination,activePlan) : [];
+  if (destination && !route.length) route.push([destination.position[0],destination.position[2]]);
+  const resident = evidence?.person ?? evidence?.resident?.floor ??
     (evidence?.resident && homeData?.index.objects.get(evidence.resident.id)?.position);
-  const resident = !focus || evidence?.activity?.id === focus ? actor : null;
-  const anchor = focus ? homeData?.index.objects.get(focus)?.position : null;
-  const robot = !focus || destination || actionFocus || (anchor && position && Math.hypot(position[0] - anchor[0], position[1] - anchor[1]) <= 2)
-    ? position : null;
   const want = !v || size.width <= 0 || size.height <= 0 ? null
     : moment ? scaleMapCamera(v, wideCamera(v, size, moment.focus, layout.camPad, whole, REFLECT_ZOOM.maxZoom, REFLECT_ZOOM.maxScale))
-      : cameraForActivity({view:v, box:size, furniture, focus, route, resident, robot});
+      : cameraForActivity({view:v, box:size, furniture, focus, route, resident, robot:position,
+        robotWorking:!!activePlan && !!actionFocus});
   const last = useRef<Camera | null>(null);
   const cam = want && last.current && still(last.current, want) ? last.current : want;
   const cut = cam && last.current && (cam.azimuth !== last.current.azimuth || cam.elevation !== last.current.elevation);

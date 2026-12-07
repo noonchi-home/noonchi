@@ -275,18 +275,17 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const cameraStep = filmMs === null ? undefined : lastWhere(session.points, point =>
     !!point.playback && point.segment === session.point.segment && point.playback.url === session.point.playback?.url &&
     point.playback.seconds * 1000 <= filmMs && point.delivery?.topic === "/robot/changes")?.delivery?.step?.label;
-  const actionFocus = workspace ?? (cameraStep === STEP_LABEL.pickCup ? matching?.tableId
-    : cameraStep === STEP_LABEL.placeCup ? matching?.sinkId : null);
+  const actionFocus = arrival ? workspace : cameraStep === STEP_LABEL.pickCup ? matching?.tableId
+    : cameraStep === STEP_LABEL.placeCup ? matching?.sinkId : null;
   const seat = occupant?.focusSeat;
-  const seatFocus = seat && matching?.index.objects.get(seat)?.type === "dining_chair" ? matching.tableId : seat;
+  const standby = arrival?.to === "standby" && arrival.room === "living" ? matching?.tvId : null;
   const focusId = travel.length
     ? travelTarget === "table" ? matching?.tableId : travelTarget === "sink" ? matching?.sinkId : null
-    : actionFocus ?? (occupant?.placement ? seatFocus : evidence?.activity?.id);
+    : actionFocus ?? seat ?? standby ?? evidence?.activity?.id;
   const trackedRoute = useMemo(() => track?.points.map(point => point.position) ?? [], [track]);
   const framingRoute = travel.length || focusId || native ? travel : trackedRoute;
-  const robot = travel.length || actionFocus || !focusId ? cloid?.eye.position : null;
-  const resident = occupant?.placement && (!travel.length && (!actionFocus || actionFocus === seatFocus))
-    ? [occupant.placement.at[0],occupant.placement.at[2]] as const : !focusId ? evidence?.person : null;
+  const robot = cloid?.eye.position;
+  const resident = occupant?.placement ? [occupant.placement.at[0],occupant.placement.at[2]] as const : evidence?.person;
   const want = projection && matching && box.width && box.height
     ? matching.baked ? cameraForActivity({view:projection, box, furniture, focus:focusId ?? null, route:framingRoute, resident, robot,
       contextual:take09, robotWorking:take09 && !!actionFocus})

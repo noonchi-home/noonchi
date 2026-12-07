@@ -16,10 +16,45 @@ const engine: Pick<TwinEngine,"find"|"anchor"> = {
 const resident = {id:"table",posture:"standing" as const,label:"식탁",floor:[9.235,3.995] as const,faceSupport:true};
 const home = homeIndexOf({plan:{rooms:[]},objects:[
   {id:"table",type:"dining_table",plan:{position:[9.961,3.924]}},
-  {id:"sofa",type:"sofa",plan:{position:[7.5,9.81]}},
+  {id:"sofa",type:"sofa",room:"living",plan:{position:[7.3864,9.8138]}},
+  {id:"tv",type:"tv",room:"living",plan:{position:[11.4412,9.9068]}},
+  {id:"armchair",type:"armchair",room:"living",plan:{position:[8.6218,8.041]}},
+  {id:"coffee",type:"coffee_table",room:"living",plan:{position:[9.2324,9.9616]}},
   {id:"sink",type:"sink_counter",plan:{position:[6.3,3.31]}},
 ]},view);
 const furniture = activityFurniture(view,home,engine);
+
+it.each([{width:1159,height:900}, {width:390,height:270}])("holds the same living view for the sofa, TV, and standby robot at %j", viewport => {
+  const inputs = [
+    {focus:"table",resident:[10.29,7.85]},
+    {focus:"sofa",resident:[8.35,8.85]},
+    {focus:"tv",resident:[7.5,9.81]},
+    {focus:"coffee",resident:[10.31,8.85],robot:[7.8,7.2]},
+    {focus:"tv",robot:[7.8,7.2]},
+  ] satisfies {focus:string;resident?:[number,number];robot?:[number,number]}[];
+  const shots = inputs.map(input => cameraForActivity({view,box:viewport,furniture,route:[],...input}));
+  const [shot] = shots;
+  for (const next of shots) expect(next).toEqual(shot);
+  if (!shot) throw new Error("Missing living shot");
+  const camera = new OrthographicCamera();
+  placeCamera(camera,view,shot,viewport);
+  // The baked TV screen faces negative world X.
+  expect(camera.getWorldDirection(camera.position.clone()).x).toBeGreaterThan(.25);
+  const visionWidth = Math.min(318, Math.max(165, viewport.width * .36));
+  const points = [
+    [11.408,.525,9.19],[11.408,1.343,10.623],
+    [7.386,.5,8.76],[7.386,.5,10.86],
+    [7.5,1.3,9.81],[7.8,1.9,7.2],[7.8,0,7.2],
+  ] satisfies [number,number,number][];
+  for (const point of points) {
+    const screen = projectThree(camera,viewport,point);
+    expect(screen.x).toBeGreaterThan(12);
+    expect(screen.x).toBeLessThan(viewport.width - 12);
+    expect(screen.y).toBeGreaterThan(12);
+    expect(screen.y).toBeLessThan(viewport.height - 12);
+    expect(screen.x > visionWidth + 12 || screen.y > visionWidth * 9/16 + 12).toBe(true);
+  }
+});
 
 it("fits the active table and standing person from the dining camera", () => {
   const shot = cameraForActivity({view,box,furniture,focus:"table",route:[],resident:resident.floor});

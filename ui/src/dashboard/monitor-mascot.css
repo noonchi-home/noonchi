@@ -36,13 +36,12 @@
   z-index: 10;
   top: 12px;
   left: 12px;
-  width: clamp(110px, 24%, 212px);
-  aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--paper);
 }
+.monitor-vision video { object-fit: contain; }
 .monitor-vision-label {
   position: absolute;
   right: 0;

@@ -198,7 +198,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the arrived workspace in view through command gaps and when seeking or rewinding", async () => {
+  it("keeps each arrived workspace through command gaps and returns to the sofa and TV after standby", async () => {
     const film = TAKE09_FILM;
     history.replaceState(null, "", "/?replay=09-7-learned&film=" + film);
     const walks = [
@@ -210,6 +210,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
       ? Response.json({track:{...TRACK,sha:film},replay:{use:"video",start:[10.8,2.7],startYaw:117,walks}})
       : new Response(null, {status:404})));
     const sofaId = "sofa_a848b595";
+    const tvId = "tv_62442cb3";
     const chairId = "dining_chair_78d2a498";
     const seats = new Map([[sofaId, new Group()], [chairId, new Group()]]);
     engine.find.mockImplementation(id => seats.get(id) ?? null);
@@ -220,7 +221,7 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     const frameAt = (ms: number) => {
       const manual = session(ms / 1000, ms);
       manual.point.playback!.url = "/api/manual-learning/video/" + film + ".mp4";
-      return <RecordedHome session={manual} layout={{...layout,tableId:TABLE,sinkId:SINK}}/>;
+      return <RecordedHome session={manual} layout={{...layout,tableId:TABLE,sinkId:SINK,tvId}}/>;
     };
     const expectCentered = (id: string) => {
       const view = engine.current();
@@ -250,11 +251,26 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(screen.queryByRole("img", {name:/로봇 이동 목적지/})).toBeNull();
     replay.rerender(frameAt(81200));
     expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 대기 자리"})).toBeVisible();
+    replay.rerender(frameAt(94200));
+    expect(lastEye()?.position).toEqual([7.8,7.2]);
+    const atStandby = engine.current();
+    expect(atStandby.azimuth).not.toBe(atSink.azimuth);
+    expect(screen.queryByRole("img", {name:/로봇 이동 목적지/})).toBeNull();
+    replay.rerender(frameAt(111550));
+    expect(engine.current()).toEqual(atStandby);
 
     replay.rerender(frameAt(59000));
     expect(engine.current()).toEqual(atTable);
     replay.rerender(frameAt(45000));
-    expectCentered(sofaId);
+    const living = engine.current();
+    expect(living.azimuth).toBe(atStandby.azimuth);
+    for (const id of [sofaId,tvId]) {
+      const point = toScreen(living, SIZE, planToPixel(mapProjection(CAM,living), HOME.objects.get(id)!.position, .75));
+      expect(point.x).toBeGreaterThan(318 + 12);
+      expect(point.x).toBeLessThan(SIZE.width - 16);
+      expect(point.y).toBeGreaterThan(20);
+      expect(point.y).toBeLessThan(SIZE.height - 20);
+    }
   });
 
   it("보관 영상과 보정의 같은 스코프에서 원본 영상 시각·되감기·내보내기를 따른다", async () => {

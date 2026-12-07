@@ -25,6 +25,7 @@ import { RW } from "./reflection-words";
 import { SystemStatePane } from "./SystemStatePane";
 import { RecordedHome, type RecordedLayout } from "./RecordedHome";
 import { ManualFilm, ManualSessionPane, type SessionController } from "./ManualSessionPane";
+import { visionPanelStyle } from "./vision-panel";
 import type { SystemStateView } from "./system-state";
 import type { SceneRow } from "./scene-graph";
 
@@ -146,13 +147,14 @@ export function DashboardScreen({ index, plan, step, connected, map, mapProvides
   );
   const recording = manual && !manual.live;
   const liveStep = system?.activeStep ?? (plan && step?.status === "active" ? {plan_id: plan.id, number: index, label: step.label} : system?.activeStep);
-  const vision = recording ? <ManualFilm session={manual} showCommand={false} /> :
+  const vision = (contain = false) => recording ? <ManualFilm session={manual} showCommand={false} /> :
     <PhonePane slot={phone} seen={seen} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)}
-      onDelay={onPhoneDelay} onVideoSize={onVideoSize} />;
+      onDelay={onPhoneDelay} onVideoSize={onVideoSize} contain={contain} />;
   const stage = <section role="group" aria-label="Digital Twin" className="monitor-twin">
     {recording ? <RecordedHome session={manual} layout={recordedLayout} onReady={onRecordedReady} navigation={replayNavigation} /> : twin}
-    <div role="group" aria-label="Vision" className="monitor-vision">
-      {vision}
+    <div role="group" aria-label="Vision" className="monitor-vision"
+      style={{ width: visionPanelStyle.width, aspectRatio: visionPanelStyle.aspectRatio }}>
+      {vision(true)}
       <span aria-hidden="true" className="monitor-vision-label">Vision</span>
     </div>
   </section>;
@@ -165,7 +167,7 @@ export function DashboardScreen({ index, plan, step, connected, map, mapProvides
         )}>
           {!mapProvidesSettings && (!recording || inReflection) && <TwinControls/>}
           {reflection || (!manual && !system) ? <>
-            <ScenePanel name="Vision" box={layout.video} hidden={inReflection}>{vision}</ScenePanel>
+            <ScenePanel name="Vision" box={layout.video} hidden={inReflection}>{vision()}</ScenePanel>
             <ScenePanel name="Digital Twin" box={layout.twin}>{twin}</ScenePanel>
             <ScenePanel name={reflection ? RW.pane : "Agent Trace"} box={layout.trace}>
               {reflection ? <FsmPane pane={reflection.pane} /> : liveTrace}
