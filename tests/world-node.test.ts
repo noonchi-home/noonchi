@@ -299,7 +299,7 @@ describe("집 상태 노드", () => {
     expect(changesOf(r.got)).toEqual([...device, ...heard]);
   });
 
-  it("1620be1 다시 들어오기: 변화를 받는 쪽이 같은 콜백 안에서 /world/input을 내도 그 입력은 지금 입력을 다 넣은 뒤에 넣는다", async () => {
+  it("90ac910 다시 들어오기: 변화를 받는 쪽이 같은 콜백 안에서 /world/input을 내도 그 입력은 지금 입력을 다 넣은 뒤에 넣는다", async () => {
     const s = spy(ws());
     const r = await rig(s.proxy);
     r.act.on("/world/changes", async () => { await r.act.publish("/world/input", { kind: "guard", id: "cup_1", on: true, at_ms: 1 }); });
