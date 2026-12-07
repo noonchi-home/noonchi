@@ -42,7 +42,7 @@ export function SurfaceObservations({ engine, evidence, showActivitySeat, animat
   const person = evidence?.person?.every(Number.isFinite) ? evidence.person : null;
   const landmark = evidence?.resident;
   const placement = useMemo(() => residentPlacement(engine,landmark,person),
-    [engine,landmark?.id,landmark?.posture,landmark?.faceSupport,landmark?.floor?.[0],landmark?.floor?.[1],person?.[0],person?.[1]]);
+    [engine,landmark?.id,landmark?.posture,landmark?.seatKind,landmark?.faceSupport,landmark?.floor?.[0],landmark?.floor?.[1],person?.[0],person?.[1]]);
   const seatId = showActivitySeat && placement?.kind === "seated" ? landmark?.id : undefined;
   useLayoutEffect(() => {
     const seat = seatId && engine.find(seatId);

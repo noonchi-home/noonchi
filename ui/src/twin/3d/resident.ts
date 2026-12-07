@@ -6,8 +6,30 @@ type Posture = "standing" | "seated";
 type Position = readonly [number, number, number];
 type Pose = {kind: Posture; at: Position; heading: number};
 export type ResidentPlacement = Pose | {kind: "located"; at: Position};
-export type ResidentLandmark = {id: string; posture: Posture; label: string; floor?: readonly [number, number] | null; faceSupport?: boolean};
+export type ResidentLandmark = {id: string; posture: Posture; label: string; floor?: readonly [number, number] | null; faceSupport?: boolean;
+  seatKind?: "dining_chair" | "sofa"};
 const MAX_SEAT_TRACK_DISTANCE = 1.1;
+const SOFA_SEAT_INSET_M = .22;
+
+function sofaSeat(node: THREE.Object3D, id: string, center: Position, heading: number): Position {
+  const forward = new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+  const anchor = new THREE.Vector3(...center);
+  const corner = new THREE.Vector3();
+  const cushion = `${id}_seat`;
+  let front = -Infinity;
+  node.updateWorldMatrix(true,true);
+  node.traverse(part => {
+    if (!(part instanceof THREE.Mesh) || (part.name !== cushion && !part.name.startsWith(`${cushion}_`))) return;
+    if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+    const bounds = part.geometry.boundingBox;
+    if (!bounds || bounds.isEmpty()) return;
+    const {min,max} = bounds;
+    for (const x of [min.x,max.x]) for (const y of [min.y,max.y]) for (const z of [min.z,max.z]) {
+      front = Math.max(front,corner.set(x,y,z).applyMatrix4(part.matrixWorld).dot(forward));
+    }
+  });
+  return anchor.addScaledVector(forward,Math.max(0,front-anchor.dot(forward)-SOFA_SEAT_INSET_M)).toArray();
+}
 
 export function residentPlacement(engine: Pick<TwinEngine, "find" | "anchor">, landmark: ResidentLandmark | null | undefined,
   measured: readonly [number, number] | null): ResidentPlacement | null {
@@ -18,7 +40,8 @@ export function residentPlacement(engine: Pick<TwinEngine, "find" | "anchor">, l
   const seat = landmark && node ? engine.anchor(landmark.id, "seat") : null;
   if (landmark?.posture === "seated" && seat &&
     (!measured || Math.hypot(measured[0] - seat[0], measured[1] - seat[2]) <= MAX_SEAT_TRACK_DISTANCE)) {
-    return {kind: "seated", at: seat, heading};
+    const at = landmark.seatKind === "sofa" && node ? sofaSeat(node,landmark.id,seat,heading) : seat;
+    return {kind: "seated", at, heading};
   }
   const standingHeading = node && !seat ? heading + Math.PI : heading;
   const table = node && landmark?.faceSupport ? engine.anchor(landmark.id,"top") : null;

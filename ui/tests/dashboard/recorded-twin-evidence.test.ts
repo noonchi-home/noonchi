@@ -54,7 +54,7 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
       {subject:"cup",relation:"placed_on",object:"dining_table",place:"living_room"}]}),row(310,{relations:[]})];
     const at = (ms:number) => recordedTwinEvidence(rows,sha,ms,HOME,SCENE.stations.zones);
     expect(at(100).resident).toMatchObject({id:"fridge_bbc363a3",posture:"standing"});
-    expect(at(220).resident).toMatchObject({id:"sofa_a848b595",posture:"seated"});
+    expect(at(220).resident).toMatchObject({id:"sofa_a848b595",posture:"seated",seatKind:"sofa"});
     expect(at(270).resident?.id).toMatch(/^dining_chair_/);
     expect(recordedTwinEvidence(rows,sha,270,HOME,[]).resident).toBeNull();
     expect(at(310).resident).toBeNull();

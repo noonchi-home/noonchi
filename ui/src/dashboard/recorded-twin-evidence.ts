@@ -62,7 +62,8 @@ function residentLandmark(relations: readonly SceneRelation[], room: string | un
   }
   if (!id) return null;
   return {id,posture,label:name,floor:posture !== "standing" ? null : type === "fridge" ? center
-    : type === "dining_table" ? diningStandingFloor(home,zones,id) : null,faceSupport:type === "dining_table"};
+    : type === "dining_table" ? diningStandingFloor(home,zones,id) : null,faceSupport:type === "dining_table",
+    seatKind:type === "sofa" || type === "dining_chair" ? type : undefined};
 }
 
 export type ActivityTarget = {id: string; withResident: boolean};

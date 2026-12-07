@@ -149,3 +149,44 @@ it("fits the shipped avatar to the sofa cushion and floor at the same body scale
     view.dispose();
   }
 });
+
+it("keeps the shipped avatar's lower legs in front of a rotated, deep sofa", async () => {
+  const sofa = new THREE.Group();
+  sofa.position.set(7,0,9);
+  sofa.rotateY(Math.PI/3);
+  const upholstery = new THREE.MeshBasicMaterial();
+  const front = new THREE.Mesh(new THREE.BoxGeometry(2.1,.30,.95),upholstery);
+  front.position.y = .23;
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.68,.168,.71),upholstery);
+  cushion.name = "sofa_seat_0";
+  cushion.position.set(0,.455,.11);
+  sofa.add(front,cushion);
+  sofa.updateMatrixWorld(true);
+  const center = sofa.localToWorld(new THREE.Vector3(0,.539,.11));
+  const engine = {find:() => sofa,anchor:() => center.toArray()};
+  const reading = {id:"sofa",posture:"seated",label:"소파",seatKind:"sofa"} as const;
+  const placement = residentPlacement(engine,reading,null);
+  expect(placement?.kind).toBe("seated");
+
+  const bytes = await readFile(new URL("../../public/models/resident.glb", import.meta.url));
+  const asset = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, "");
+  const scene = new THREE.Scene();
+  const view = new ResidentView({scene,load:async () => asset,requestRender:() => {}});
+  onTestFinished(() => view.dispose());
+  view.set(placement,false);
+  await Promise.resolve();
+  scene.updateMatrixWorld(true);
+  const posePoint = new THREE.Vector3();
+  let backmostLowerLeg = Infinity;
+  asset.scene.traverse(node => {
+    if (!(node instanceof THREE.SkinnedMesh)) return;
+    const vertices = node.geometry.getAttribute("position");
+    for (let i=0;i<vertices.count;i++) {
+      const local = sofa.worldToLocal(node.localToWorld(node.getVertexPosition(i,posePoint)));
+      if (local.y >= .08 && local.y < .38) backmostLowerLeg = Math.min(backmostLowerLeg,local.z);
+    }
+  });
+  expect(Number.isFinite(backmostLowerLeg)).toBe(true);
+  expect(backmostLowerLeg).toBeGreaterThan(.475);
+  expect(residentPlacement(engine,{...reading,seatKind:"dining_chair"},null)?.at).toEqual(center.toArray());
+});
