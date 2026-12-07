@@ -83,24 +83,37 @@
 .twin-change-tag {
   position: absolute;
   inset: 0 auto auto 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 5px 10px;
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-full);
+  background: var(--paper);
+  color: var(--ink);
   visibility: hidden;
-  line-height: var(--text-caption--line-height);
-}
-.twin-change-tag .monitor-graph-chips { display: flex; flex-wrap: nowrap; gap: 3px; }
-.twin-change-tag [data-graph-chips] :is([data-graph-node], [data-graph-relation], [data-graph-attribute]) {
-  padding: 2px 6px;
   font-size: var(--text-caption);
+  font-weight: var(--font-weight-bold);
   line-height: var(--text-caption--line-height);
 }
-.twin-change-tag [data-graph-mark] { padding-inline: 2px; background: var(--paper); color: var(--ink); }
-.twin-change-leader {
+
+.twin-change-source {
+  color: var(--ink-3);
+  font-weight: var(--font-weight-medium);
+}
+
+.twin-change-leader,
+.twin-change-tail {
   visibility: hidden;
   stroke: var(--brand);
   stroke-width: 1.25;
-  stroke-dasharray: 1.5 3;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
+.twin-change-leader { stroke-dasharray: 1.5 3; }
+.twin-change-tail { fill: var(--paper); }
 
 /* 오른쪽 열: 글 크기·색·선은 토큰 변수만 쓴다(src/design/tokens.json → tokens.css).
    카드 = 위 강조선(brand) + paper 바탕, 제목 componentTitle(title-sm), 줄 글 table(label), 작은 글 caption */

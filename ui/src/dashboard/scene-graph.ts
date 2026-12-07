@@ -2,7 +2,7 @@
 // 답은 /perception/scene 노드 전달의 relations로 온다(받은 차례를 따른다: Agent Trace·현재 판단과 같다). 주어·대상·관계·장소는 받은 키 그대로 보인다.
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { SceneRelation } from "../../../src/contract/observe";
-import { ATTRIBUTE_VALUES, CLASSES, GRAPH_ACTOR, GRAPH_NONE, type AttributeValue, type RoomKey } from "../../../src/world/vocab";
+import { ATTRIBUTE_VALUES, CLASSES, GRAPH_ACTOR, GRAPH_NONE, POSTURE_RELATIONS, type AttributeValue, type RoomKey } from "../../../src/world/vocab";
 
 export const SCENE_MAX = 5;
 
@@ -36,9 +36,12 @@ function graphRow(r: SceneRelation, key: string, changed: boolean): SceneRow {
 }
 
 export const SCENE_CHANGE_DWELL_MS = 6500;
-export type SceneChange = { row: SceneRow; since: number };
+export type SceneChange = { row: SceneRow; since: number; expiresAt: number };
 type SceneChangesAt = { at: number; present: ReadonlyMap<string, SceneChange> };
 export type SceneChangeHistory = Partial<Record<"scene" | "closer", SceneChangesAt>>;
+
+const residentRelations: ReadonlySet<string> = new Set([...POSTURE_RELATIONS, "walking"]);
+export const isResidentSpatial = (row: SceneRow) => kind(row.subject) === "person" && residentRelations.has(row.relation);
 
 export function updateSceneChanges(previous: SceneChangesAt | undefined, at: number, relations: readonly SceneRelation[]): SceneChangesAt {
   if (previous && at < previous.at) return previous;
@@ -46,7 +49,9 @@ export function updateSceneChanges(previous: SceneChangesAt | undefined, at: num
   for (const relation of relations) {
     if (UNSEEN.has(relation.relation) || relation.relation === "not_visible") continue;
     const key = [relation.subject, relation.relation, relation.object, relation.place].join(" ");
-    present.set(key, {row:graphRow(relation,key,true),since:previous?.present.get(key)?.since ?? at});
+    const row = graphRow(relation, key, true);
+    const since = previous?.present.get(key)?.since ?? at;
+    present.set(key, {row, since, expiresAt:(isResidentSpatial(row) ? at : since) + SCENE_CHANGE_DWELL_MS});
   }
   return {at, present};
 }
@@ -56,14 +61,27 @@ const changePriority = (row: SceneRow) => row.attribute?.name === "vision" || IN
   : row.attribute?.name === "place" ? 2 : 1;
 
 export function sceneChanges(samples: readonly (SceneChangesAt | undefined)[], now: number): SceneChange[] {
+  const [wide, ...closer] = samples;
   const changes = new Map<string, SceneChange>();
+  let spatial = wide && wide.at <= now ? wide : undefined;
+  for (const sample of closer) {
+    if (sample && sample.at <= now && (!spatial || sample.at > spatial.at) &&
+        [...sample.present.values()].some(change => isResidentSpatial(change.row))) spatial = sample;
+  }
   for (const sample of samples) {
     if (!sample || sample.at > now) continue;
     for (const [key, change] of sample.present) {
+      if (isResidentSpatial(change.row)) continue;
       if ((changes.get(key)?.since ?? Infinity) > change.since) changes.set(key, change);
     }
   }
-  return [...changes.values()].filter(change => now - change.since < SCENE_CHANGE_DWELL_MS)
+  const posture = new Map<string, SceneChange>();
+  for (const change of spatial?.present.values() ?? []) {
+    if (!isResidentSpatial(change.row)) continue;
+    const id = change.row.subject === "person_1" ? "person" : change.row.subject;
+    if (!posture.has(id) || change.row.relation === "walking") posture.set(id, change);
+  }
+  return [...changes.values(), ...posture.values()].filter(change => now < change.expiresAt)
     .sort((a,b) => changePriority(a.row) - changePriority(b.row) || b.since - a.since);
 }
 
@@ -81,7 +99,7 @@ export function recordedSceneChanges(through: readonly StoredNodeDelivery[], sha
     seen.add(key);
     history[kind] = updateSceneChanges(history[kind], recording.offsetMs, relations);
   }
-  return sceneChanges(Object.values(history), ms);
+  return sceneChanges([history.scene, history.closer], ms);
 }
 
 /** 같은 사진의 답이 여러 노드에 전달돼도 한 답이다. */

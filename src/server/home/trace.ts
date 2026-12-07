@@ -281,7 +281,7 @@ export class HomeTrace extends TraceJournal {
   /** 리모컨 사건: 허브가 쏜 단추(TOOL 리모컨 신호)·사람이 누른 등록 단추(OBSERVATION 리모컨 누름). 단추 이름(사용자 글)은 싣지 않는다. */
   remote(e: RemoteEvent, kind: string | undefined) {
     const target = kind ? { device: kind } : undefined;
-    if (e.kind === "sent") return this.event("remote_sent", { object_id: e.device }, "remote_signal_sent", undefined, target);
+    if (e.kind === "sent") return this.terminal("remote_sent", { object_id: e.device }, "done", "remote_signal_sent", e.at_ms, e.at_ms, undefined, target);
     return this.event("remote_pressed", { object_id: e.device }, "remote_key_pressed", undefined, target);
   }
 

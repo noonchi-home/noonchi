@@ -26,6 +26,7 @@ import { recordedGaze, recordedPovEye } from "./pov-gaze";
 import { recordedTwinEvidence, recordedTvState } from "./recorded-twin-evidence";
 import { TwinRoute } from "./TwinRoute";
 import { TwinChanges } from "./TwinChanges";
+import { activeTwinSignals, recordedTwinSignals } from "./twin-signals";
 import { recordedSceneChanges } from "./scene-graph";
 import { ReplayControls, ReplayFeedback, TwinControls } from "./ReplayControls";
 
@@ -259,6 +260,11 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const routeLabel = recordedDestinationLabel(registeredWalk?.to ?? recordedMove?.target);
   const changes = useMemo(() => filmSha && filmMs !== null ? recordedSceneChanges(session.through, filmSha, filmMs) : [],
     [session.through,filmSha,filmMs]);
+  const segment = session.point.segment;
+  const signalHistory = useMemo(() => segment
+    ? recordedTwinSignals(session.points.filter(point => point.segment === segment), matching?.tvId ?? null) : [],
+    [session.points,segment,matching?.tvId]);
+  const signals = useMemo(() => filmMs === null ? [] : activeTwinSignals(signalHistory,filmMs), [filmMs,signalHistory]);
   const arrival = filmMs === null || !replay ? undefined : lastWhere(replay.walks, walk => !!walk.path?.length && walk.toMs <= filmMs);
   // Robot state changes may arrive after the film shows the robot already working at a surface.
   const workspace = arrival?.to === "table" ? matching?.tableId : arrival?.to === "sink" ? matching?.sinkId : null;
@@ -339,7 +345,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
           width={box.width} height={box.height} tone="roomEdge" strokeWidth={1}/>)}
         {cloid?.moving && cloid.route && <TwinRoute route={cloid.route} label={routeLabel} projection={projection} cam={cam} box={box} engine={engine}/>}
         <BubbleLayer checks={[]} devices={new Map()} points={new Map()} pins={pins}/>
-        {engine && <TwinChanges changes={changes} engine={engine} evidence={evidence} home={matching.index} box={box}/>}
+        {engine && <TwinChanges changes={changes} signals={signals} engine={engine} evidence={evidence} home={matching.index} box={box}/>}
       </>}
       <TwinControls>{!exporting && (replaySelected || navigation) && <>
         {replaySelected && <ReplayControls session={session} ms={filmMs ?? 0} duration={duration}/>}

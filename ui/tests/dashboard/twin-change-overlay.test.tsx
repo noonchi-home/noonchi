@@ -57,7 +57,7 @@ it("links an observed placement to the rendered mug rim and projects again after
   }
 });
 
-it("uses reviewed 09 surfaces, grip and posture to resolve conflicting graph rows", () => {
+it("keeps reviewed cup anchors and shows the observed person posture even when the avatar disagrees", () => {
   const box = {width:500,height:300};
   const camera = new OrthographicCamera(-5,5,3,-3,1,100);
   camera.position.set(0,7,10);
@@ -104,10 +104,15 @@ it("uses reviewed 09 surfaces, grip and posture to resolve conflicting graph row
     view.rerender(sceneAt(25000, held, placed));
     checkOnlyCup("위에 있다",table);
     view.rerender(sceneAt(11300, standing, placed));
-    checkOnlyCup("위에 있다",table);
-    view.rerender(sceneAt(11500, standing, sitting));
+    const person = () => tags().find(tag => tag.dataset.anchor === "person_1");
+    expect(person()).toHaveTextContent("의자 옆에 서 있다");
+    const tail = view.container.querySelector("polyline[data-change-tail][style*='visible']");
+    expect(tail).toBeInTheDocument();
+    view.rerender(sceneAt(28200, {...standing,object:"floor"}));
+    expect(person()).toHaveTextContent("바닥에 서 있다");
+    view.rerender(sceneAt(28500, {...sitting,object:"couch"}));
+    expect(person()).toHaveTextContent("소파에 앉아 있다");
     expect(tags()).toHaveLength(1);
-    expect(tags()[0]).toHaveTextContent("앉아 있다");
     view.rerender(sceneAt(60000, placed, held, cloid, room));
     checkOnlyCup("들고 있다",grip);
     expect(tags()[0]).toHaveTextContent("CLOiD");

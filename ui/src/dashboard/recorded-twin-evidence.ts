@@ -8,6 +8,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { HomeIndex } from "./home";
 import { lastWhere } from "./manual-timeline";
 import { updateSceneChanges, type SceneChangeHistory } from "./scene-graph";
+import { updateLiveTwinPower, type LiveTwinPower } from "./twin-signals";
 import { cupEvidence, mergeCups, sceneCups, worldCup, type CupSample, type CupSamples } from "./twin-cup-evidence";
 
 type ResidentScene = {at: number; relations: readonly SceneRelation[]};
@@ -15,6 +16,7 @@ export type ResidentFrame = {
   scene?: ResidentScene;
   previousScene?: ResidentScene;
   graph?: SceneChangeHistory;
+  televisionPower?: LiveTwinPower;
   spatial?: { at: number; visible: boolean; position: XZ | null; positionAt: number | null; room: string | null;
     count?: number; visibleSince?: number | null };
   saidRoom?: { at_ms: number; room: string };
@@ -140,6 +142,10 @@ function residentEvidence(frame: ResidentFrame, home: HomeIndex, zones: readonly
 
 export function liveResidentMessage(previous: ResidentFrame, message: ServerMessage): ResidentFrame {
   if (message.type === "hello") return {};
+  if (message.type === "state") {
+    const televisionPower = updateLiveTwinPower(previous.televisionPower,message.state);
+    return televisionPower !== previous.televisionPower ? {...previous,televisionPower} : previous;
+  }
   if (message.type === "brain" && !message.replay && message.event.type === "observe") {
     const e = message.event;
     const relations = e.scene?.relations;
@@ -158,7 +164,7 @@ export function liveResidentMessage(previous: ResidentFrame, message: ServerMess
   }
   if (message.type === "world") {
     const {person, frame_ms: at} = message.world;
-    if (at === null) return previous.spatial ? {} : previous;
+    if (at === null) return previous.spatial ? {televisionPower:previous.televisionPower} : previous;
     if (at >= (previous.spatial?.at ?? -Infinity)) {
       const samples: CupSample[] = [];
       for (const object of message.world.objects ?? []) {

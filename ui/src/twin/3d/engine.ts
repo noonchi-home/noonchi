@@ -262,6 +262,10 @@ export class TwinEngine {
     return () => { this.draws.delete(cb); };
   }
 
+  cloidAnchor(): Anchor | null {
+    return this.cloid.cameraOrigin()?.toArray() ?? null;
+  }
+
   residentAnchor(): Anchor | null {
     return this.resident.anchor();
   }

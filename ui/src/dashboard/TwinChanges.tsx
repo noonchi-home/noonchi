@@ -2,16 +2,14 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { ATTRIBUTES, GRAPH_ACTOR, STATES, graphWord } from "../../../src/world/vocab";
 import type { TwinEngine } from "../twin";
 import { REVIEWED_CUP, resolveCupPlacements, reviewedCupGrip } from "../twin/3d/cup-placement";
-import type { ResidentPlacement } from "../twin/3d/resident";
-import { take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { TwinEvidence } from "../twin/3d/observations";
 import { projectThree } from "../twin/3d/view";
 import type { BoxSize } from "./fit";
-import { AttributeChips, GraphChips } from "./GraphChips";
 import { evidenceSurface, type HomeIndex } from "./home";
 import type { Box } from "./labels";
-import type { SceneChange, SceneRow } from "./scene-graph";
+import { isResidentSpatial, type SceneChange, type SceneRow } from "./scene-graph";
 import { placeChangeTag } from "./twin-change-layout";
+import { twinSignalText, type TwinSignal } from "./twin-signals";
 
 const furnitureTypes = new Map([
   ["couch","sofa"], ["chair","dining_chair"], ["refrigerator","fridge"], ["sink","sink_counter"],
@@ -21,19 +19,40 @@ const stateNames = new Map(Object.entries(STATES).map(([key, state]) => [key, st
 const kind = (name: string) => name.replace(/_\d+$/, "");
 const text = (name: string) => graphWord(kind(name));
 const relationText = (relation: string) => stateNames.get(relation) ?? graphWord(relation);
-const isResident = (id: string) => id === "person" || id === "person_1";
+const isResident = (id: string) => kind(id) === "person";
 const cupId = (id: string) => id === "cup" ? REVIEWED_CUP : id;
 const handRelation = (row: SceneRow) => row.relation === "holding" || row.relation === "mouth_on";
 
-function contradictsPosture(relation: string, pose: ResidentPlacement["kind"] | undefined) {
-  if (pose === "seated" || pose === "sitting") return relation === "standing_at" || relation === "lying_on";
-  if (pose === "standing" || pose === "walking" || pose === "rising") return relation === "sitting_on" || relation === "lying_on";
-  return false;
-}
 type WorldPoint = NonNullable<ReturnType<TwinEngine["anchor"]>>;
+type Annotation = {key: string; text: string; source?: string; at: number} & (
+  {kind: "observed-person" | "observed-screen" | "scene"; row: SceneRow} |
+  {kind: TwinSignal["kind"]; signal: TwinSignal}
+);
 
-function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups: ReturnType<typeof resolveCupPlacements>,
-  pose: ResidentPlacement["kind"] | undefined): {id: string; at: WorldPoint} | null {
+const screenVision = (row: SceneRow) => row.attribute?.name === "vision" && kind(row.attribute.node) === "tv";
+
+function observedText(row: SceneRow, cloidGrip: boolean) {
+  const object = text(row.object);
+  if (row.relation === "standing_at" && isResident(row.subject)) {
+    if (kind(row.object) === "floor") return "바닥에 서 있다";
+    return object ? `${object} 옆에 서 있다` : "서 있다";
+  }
+  if (isResidentSpatial(row)) {
+    if (row.relation === "walking") return relationText(row.relation);
+    return [object && `${object}에`, relationText(row.relation)].filter(Boolean).join(" ");
+  }
+  if (row.attribute) {
+    const {node, name, value} = row.attribute;
+    const attribute = screenVision(row) ? "화면" : attributeNames.get(name) ?? name;
+    return [text(node),attribute,text(value)].join(" ");
+  }
+  const subject = cloidGrip && row.subject === GRAPH_ACTOR.id && handRelation(row) && cupId(row.object) === REVIEWED_CUP
+    ? "CLOiD" : text(row.subject);
+  return [subject,object,relationText(row.relation)].filter(Boolean).join(" ");
+}
+
+function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups: ReturnType<typeof resolveCupPlacements>)
+  : {id: string; at: WorldPoint} | null {
   const {subject, object} = row;
   const relevantCup = [subject, object].find(id => kind(id) === "cup");
   if (relevantCup) {
@@ -51,11 +70,10 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
     return {id, at:[x, height+.096, z]};
   }
   if (isResident(subject)) {
-    if (contradictsPosture(row.relation,pose)) return null;
     const at = engine.residentAnchor?.();
     return at ? {id:"person_1", at} : null;
   }
-  const id = subject === GRAPH_ACTOR.id ? object : subject;
+  const id = row.attribute?.node ?? (subject === GRAPH_ACTOR.id ? object : subject);
   if (!id) return null;
   const type = furnitureTypes.get(kind(id)) ?? kind(id);
   const room = row.place === "living_room" ? "living" : row.place;
@@ -66,8 +84,9 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
   return at ? {id:known[0],at} : null;
 }
 
-export function TwinChanges({changes, engine, evidence, home, box}: {
+export function TwinChanges({changes, signals, engine, evidence, home, box}: {
   changes: readonly SceneChange[];
+  signals?: readonly TwinSignal[];
   engine: TwinEngine;
   evidence: TwinEvidence | null;
   home: HomeIndex;
@@ -75,70 +94,93 @@ export function TwinChanges({changes, engine, evidence, home, box}: {
 }) {
 
   const overlay = useRef<HTMLDivElement>(null);
-  const annotated = useMemo(() => changes.filter(({row}) => row.attribute?.name !== "place"), [changes]);
-  const replay = evidence?.residentReplay;
-  const track = useMemo(() => replay ? take09ResidentTrack(engine,replay) : null, [engine,replay?.home,replay?.film]);
-  const pose = replay && track ? track(replay.ms).placement?.kind : undefined;
-  const cloidGrip = evidence && reviewedCupGrip(evidence)?.holder === "cloid";
-  const subjectName = (row: SceneRow) => cloidGrip && row.subject === GRAPH_ACTOR.id && handRelation(row) && cupId(row.object) === REVIEWED_CUP
-    ? "CLOiD" : text(row.subject);
+  const cloidGrip = !!evidence && reviewedCupGrip(evidence)?.holder === "cloid";
+  const annotated = useMemo(() => {
+    const signalTags = (signals ?? []).map((signal): Annotation => ({
+      ...twinSignalText(signal), kind:signal.kind, key:signal.key, at:signal.at, signal,
+    }));
+    const observations = changes.filter(({row}) => row.attribute?.name !== "place").map(({row,since}): Annotation => ({
+      kind:isResidentSpatial(row) ? "observed-person" : screenVision(row) ? "observed-screen" : "scene",
+      key:row.key, at:since, row, text:observedText(row,cloidGrip), ...(screenVision(row) ? {source:"화면 관측"} : {}),
+    }));
+    const screenTags = observations.filter(tag => tag.kind === "observed-screen").sort((a,b) => b.at-a.at);
+    const primary = [...signalTags, ...screenTags, ...observations.filter(tag => tag.kind === "observed-person")];
+    return [...primary, ...observations.filter(tag => tag.kind === "scene")];
+  }, [changes, signals, cloidGrip]);
 
   useLayoutEffect(() => {
     const layer = overlay.current;
     if (!layer || !annotated.length) return;
     const tags = [...layer.querySelectorAll<HTMLElement>("[data-twin-change]")];
     const lines = [...layer.querySelectorAll<SVGLineElement>("[data-change-leader]")];
-    if (tags.length !== annotated.length || lines.length !== annotated.length) return;
+    const tails = [...layer.querySelectorAll<SVGPolylineElement>("[data-change-tail]")];
     const boards = layer.closest(".monitor-twin");
     const draw = () => {
-      const camera = engine.camera;
-      if (!camera) return;
       const area = layer.getBoundingClientRect();
-      const vision = [...boards?.querySelectorAll(".monitor-vision, [data-trace-mark]") ?? []]
+      const blocked = [...boards?.querySelectorAll(".monitor-vision, [data-trace-mark]") ?? []]
         .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)
         .map(rect => ({x0:rect.left-area.left-4,y0:rect.top-area.top-4,x1:rect.right-area.left+4,y1:rect.bottom-area.top+4}));
       const sizes = tags.map(tag => tag.getBoundingClientRect());
-      const taken: Box[] = [...vision];
+      const taken: Box[] = [...blocked];
       const anchors = new Set<string>();
       const cups = evidence ? resolveCupPlacements(engine,evidence) : [];
-      annotated.forEach(({row}, i) => {
+      const resolved = annotated.map((entry, i) => {
         const tag = tags[i];
         const line = lines[i];
+        const tail = tails[i];
+        if (!tag || !line || !tail) return null;
+        tag.style.visibility = line.style.visibility = tail.style.visibility = "hidden";
+        delete tag.dataset.anchor;
+        if ("row" in entry) return {entry,i,located:resolveAnchor(entry.row,engine,home,cups)};
+        const id = entry.kind === "power" ? entry.signal.device : "cloid";
+        const at = entry.kind === "power" ? engine.anchor(id,"screen") : engine.cloidAnchor();
+        return {entry,i,located:at ? {id,at} : null};
+      });
+      const laterScreen = new Map<string,number>();
+      for (const item of resolved) {
+        if (item?.entry.kind === "observed-screen" && item.located)
+          laterScreen.set(item.located.id,Math.max(item.entry.at,laterScreen.get(item.located.id) ?? -Infinity));
+      }
+      for (const item of resolved) {
+        if (!item?.located || !engine.camera || anchors.size >= 2) continue;
+        const {entry, i, located} = item;
+        if (anchors.has(located.id)) continue;
+        if (entry.kind === "power" && (laterScreen.get(located.id) ?? -Infinity) > entry.at) continue;
+        const tag = tags[i];
+        const line = lines[i];
+        const tail = tails[i];
         const size = sizes[i];
-        if (!tag || !line || !size) return;
-        const located = anchors.size < 2 ? resolveAnchor(row,engine,home,cups,pose) : null;
-        const p = located ? projectThree(camera,box,located.at) : null;
-        const {width, height} = size;
-        const position = located && p && width > 0 && height > 0 && !anchors.has(located.id)
-          ? placeChangeTag(p,{width,height},box,taken) : null;
-        tag.style.visibility = position ? "visible" : "hidden";
-        line.style.visibility = position ? "visible" : "hidden";
-        if (!located || !p || !position) {
-          delete tag.dataset.anchor;
-          return;
-        }
+        if (!tag || !line || !tail || !size?.width || !size.height) continue;
+        const p = projectThree(engine.camera,box,located.at);
+        const position = placeChangeTag(p,{width:size.width,height:size.height},box,taken,"signal" in entry);
+        if (!position) continue;
         anchors.add(located.id);
         taken.push({x0:position.x0-6,y0:position.y0-6,x1:position.x1+6,y1:position.y1+6});
         tag.dataset.anchor = located.id;
         tag.style.transform = `translate(${position.x0}px,${position.y0}px)`;
         line.setAttribute("x1",String(p.x));
         line.setAttribute("y1",String(p.y));
-        line.setAttribute("x2",String(Math.max(position.x0,Math.min(position.x1,p.x))));
-        line.setAttribute("y2",String(Math.max(position.y0,Math.min(position.y1,p.y))));
-      });
+        line.setAttribute("x2",String(position.tip.x));
+        line.setAttribute("y2",String(position.tip.y));
+        tail.setAttribute("points",position.tail);
+        tag.style.visibility = line.style.visibility = tail.style.visibility = "visible";
+      }
     };
     draw();
     return engine.onDraw?.(draw);
-  }, [annotated, engine, evidence, home, box, pose]);
+  }, [annotated, engine, evidence, home, box]);
 
   if (!annotated.length) return null;
   return <div ref={overlay} className="pointer-events-none absolute inset-0 z-[9] overflow-hidden">
     <svg aria-hidden="true" className="absolute inset-0 size-full">
-      {annotated.map(({row}) => <line key={row.key} data-change-leader className="twin-change-leader" />)}
+      {annotated.map(({key}) => <g key={key}>
+        <line data-change-leader className="twin-change-leader" />
+        <polyline data-change-tail className="twin-change-tail" />
+      </g>)}
     </svg>
-    {annotated.map(({row}) => <div key={row.key} data-twin-change={row.key} className="twin-change-tag">
-      {row.attribute ? <AttributeChips node={text(row.attribute.node)} name={attributeNames.get(row.attribute.name) ?? row.attribute.name} value={text(row.attribute.value)} />
-        : <GraphChips subject={subjectName(row)} relation={relationText(row.relation)} object={text(row.object)} />}
+    {annotated.map(({key, kind, text:label, source}) => <div key={key} data-twin-change={key} data-twin-kind={kind} className="twin-change-tag">
+      <span>{label}</span>
+      {source && <span className="twin-change-source">{source}</span>}
     </div>)}
   </div>;
 }

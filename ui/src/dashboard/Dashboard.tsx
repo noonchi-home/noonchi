@@ -31,7 +31,7 @@ import { hubOf, useMobileUrl } from "../lib/hub";
 import type { PageLayout } from "./layout";
 import { MapOverlay } from "./MapOverlay";
 import { markTone, type MarkTone } from "./trace-marks";
-import { SCENE_CHANGE_DWELL_MS, rowsFromRelations, sceneChanges } from "./scene-graph";
+import { rowsFromRelations, sceneChanges } from "./scene-graph";
 import { REFLECT_CAMERA_MS, useReducedMotionNow } from "./motion";
 import type { PhoneSlot } from "./PhonePane";
 import { useDash } from "./use-dash";
@@ -43,6 +43,7 @@ import { Button } from "../components/ui/button";
 import { useLivePovGaze } from "./use-live-pov-gaze";
 import { TwinRoute } from "./TwinRoute";
 import { TwinChanges } from "./TwinChanges";
+import { liveTwinSignals, TWIN_SIGNAL_DWELL_MS } from "./twin-signals";
 import { liveRoute } from "./route-arrow";
 import { graphOf, type ReflectionMoment, type ReflectionPlace } from "./reflection";
 import { useReflectionView } from "./use-reflection";
@@ -233,13 +234,23 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   const shapes = useMemo(() => homeData && projection && projection !== v
     ? homeData.index.rooms.map(room => roomShape(room,projection))
     : homeData?.index.shapes ?? [],[homeData,projection,v]);
+  const televisions = useMemo(() => new Set([...homeData?.index.objects ?? []].filter(([,object]) => object.type === "tv").map(([id]) => id)), [homeData]);
+  const signals = useMemo(() => !moment && connected
+    ? liveTwinSignals(residentFrame?.televisionPower,trace,televisions,Date.now()) : [],
+    [moment,connected,residentFrame?.televisionPower,trace,televisions,expiryTick]);
+
   const frame = useMemo(() => {
     if (!projection || !homeData) return null;
     const anchor = (id: string) => engine?.anchor(id, evidenceSurface(homeData.index.objects.get(id)?.type)) ?? null;
     // 밤 반성 순간: 계획·눈·목표·트레이스 없이 그 순간의 밝힐 방과 표시만
     if (moment) return { ...twinFrame({ plan: null, eye: null, checks: [], anchor, home: homeData.index, cam: projection, world: null, goal: null, trace: [], plans: [] }), rooms: moment.rooms, trace: moment.marks };
-    return twinFrame({ plan, eye: drawn, checks: list, anchor, home: homeData.index, cam: projection, world: checks.world ?? null, goal, trace, plans });
-  }, [projection, homeData, plan, drawn, list, engine, checks.world, goal, trace, plans, moment]);
+    const activePower = new Set(signals.filter(signal => signal.kind === "power").map(signal => signal.device));
+    const twinTrace = trace.filter(row => {
+      const id = row.refs.object_id;
+      return !id || !(row.event === "remote_sent" && televisions.has(id) || row.event === "device" && activePower.has(id));
+    });
+    return twinFrame({ plan, eye: drawn, checks: list, anchor, home: homeData.index, cam: projection, world: checks.world ?? null, goal, trace:twinTrace, plans });
+  }, [projection, homeData, plan, drawn, list, engine, checks.world, goal, trace, plans, moment, signals, televisions]);
   const roomSets = useMemo(() => (moment ? momentRooms : frame?.plan && homeData ? roomSetsOf(frame.plan, homeData.index) : []), [moment, momentRooms, frame?.plan, homeData]);
   const drawnRows = useMemo(() => new Map((frame?.trace ?? []).map((m) => [m.rowId, markTone(m)] as const)), [frame?.trace]);
   useEffect(() => { onTwin(drawnRows); }, [drawnRows, onTwin]);
@@ -266,8 +277,9 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   }, [diagnostics, toReady]);
   const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
   const changes = useMemo(() => !moment && connected && residentFrame?.graph
-    ? sceneChanges(Object.values(residentFrame.graph), Date.now()) : [], [moment,connected,residentFrame?.graph,expiryTick]);
-  const changeExpires = changes.length ? Math.min(...changes.map(change => change.since + SCENE_CHANGE_DWELL_MS)) : null;
+    ? sceneChanges([residentFrame.graph.scene, residentFrame.graph.closer], Date.now()) : [], [moment,connected,residentFrame?.graph,expiryTick]);
+  const changeTimes = changes.map(change => change.expiresAt).concat(signals.map(signal => signal.at + TWIN_SIGNAL_DWELL_MS));
+  const changeExpires = changeTimes.length ? Math.min(...changeTimes) : null;
   useEffect(() => {
     if (changeExpires === null) return;
     const timer = setTimeout(() => setExpiryTick(n => n + 1), Math.max(0,changeExpires-Date.now()));
@@ -288,7 +300,7 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
       )}
       {destination && remainingRoute.length > 1 && v && cam &&
         <TwinRoute route={remainingRoute} label={destination.label} projection={v} cam={cam} box={size} engine={engine}/>}
-      {engine && homeData && <TwinChanges changes={changes} engine={engine} evidence={evidence} home={homeData.index} box={size}/>}
+      {engine && homeData && <TwinChanges changes={changes} signals={signals} engine={engine} evidence={evidence} home={homeData.index} box={size}/>}
       <TwinControls>{!diagnostics && !moment && navigation}</TwinControls>
     </section>
   );
