@@ -535,6 +535,47 @@ it("keeps the TV on while the source video stalls before the first dark frame", 
   } finally {vi.useRealTimers();}
 });
 
+it("catches up to the video clock after a jump and keeps the complete event history", async () => {
+  vi.useFakeTimers();
+  try {
+    const errors = vi.spyOn(console, "error");
+    const first = observed(1, 1000, 1000, "tv_on");
+    const overdue = Array.from({ length: 70 }, (_, i) => {
+      const ms = 1010 + 10 * i;
+      return captured(i + 1, 1, ms, ms, ms);
+    });
+    const future = captured(71, 1, 2000, 2000, 2000);
+    const nextTake = captured(72, 1, 2500, 2500, 500);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.includes("/bus?") ? { events: [...overdue, future, nextTake] } : { ...current, entries: [first] }))));
+    const hook = renderHook(() => useManualSession(0));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+    act(() => hook.result.current.seek(1));
+    const video = document.createElement("video");
+    Object.defineProperties(video, {
+      currentSrc: { value: "http://localhost/api/manual-learning/video/" + original + ".mp4" },
+      readyState: { value: 3 },
+    });
+    video.currentTime = 1;
+    hook.result.current.videoClock.current = video;
+    act(() => hook.result.current.toggle());
+
+    video.currentTime = 1.8;
+    await act(async () => { await vi.advanceTimersByTimeAsync(30); });
+    expect(hook.result.current.point.key).toBe("delivery-70");
+    expect(hook.result.current.through).toEqual(overdue);
+    expect(hook.result.current.playing).toBe(true);
+    expect(errors).not.toHaveBeenCalledWith(expect.stringContaining("Maximum update depth exceeded"));
+
+    video.currentTime = 2;
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(hook.result.current.point.key).toBe("delivery-71");
+    expect(hook.result.current.through).toEqual([...overdue, future]);
+    hook.unmount();
+  } finally { vi.useRealTimers(); }
+});
+
 it("seeks the saved film between two observations and rewinds the monitor to the matching observation", async()=>{
   vi.useFakeTimers();
   try {

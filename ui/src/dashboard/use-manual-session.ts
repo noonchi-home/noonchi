@@ -206,10 +206,20 @@ export function useManualSession(connection: number, film: string | null = null,
       const advance = () => {
         const video=videoClock.current;
         if (video?.readyState && !video.seeking && video.currentSrc.endsWith(target.url)) {
-          const remaining=(target.seconds-video.currentTime)*1000;
-          if (remaining<=0) {
-            clock.current={offset:(next.timeMs??0)-remaining,started:performance.now()};
-            setKey(next.key);
+          const sourceSeconds = video.currentTime;
+          const remaining = (target.seconds - sourceSeconds) * 1000;
+          if (remaining <= 0) {
+            let due = next;
+            let dueSeconds = target.seconds;
+            for (let i = index + 2; i < points.length; i++) {
+              const candidate = points[i];
+              const playback = candidate.playback;
+              if (candidate.segment !== next.segment || playback?.url !== target.url || playback.seconds > sourceSeconds) break;
+              due = candidate;
+              dueSeconds = playback.seconds;
+            }
+            clock.current={offset:(due.timeMs??0)+(sourceSeconds-dueSeconds)*1000,started:performance.now()};
+            setKey(due.key);
             return;
           }
           timer=setTimeout(advance,Math.max(8,Math.min(remaining,200)));
@@ -222,7 +232,7 @@ export function useManualSession(connection: number, film: string | null = null,
     const remaining = Math.max(0,(next.timeMs??0)-elapsed);
     const timer = setTimeout(() => setKey(next.key), Math.min(remaining, 2_147_483_647));
     return () => clearTimeout(timer);
-  }, [playing, next?.key, next?.timeMs, point.key, point.timeMs]);
+  }, [playing, points, index, point, next]);
   const seek = (i: number) => {
     const target=points[i];
     setScrub(null);
