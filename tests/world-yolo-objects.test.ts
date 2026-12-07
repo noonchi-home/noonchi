@@ -46,7 +46,7 @@ describe("YOLO 물건 감지는 World State 물건을 바꾸지 않는다", () =
     }
   });
 
-  it("검사는 7607f37의 실제 줄(YOLO 감지로 물건 만들기·관절이 든 물건·마시기)을 잡는다", () => {
+  it("검사는 6a29154의 실제 줄(YOLO 감지로 물건 만들기·관절이 든 물건·마시기)을 잡는다", () => {
     const past = [
       "      const obj = this.match(cls, placed?.position ?? null, used, frame.eye ? frame.eye.position : null, sees, nearest) ?? core.create(cls, at, frame.id);",
       "    const present = [...core.objects.values()].filter((x) => x.confirmed && x.status !== \"gone\").map((x) => x.id);",

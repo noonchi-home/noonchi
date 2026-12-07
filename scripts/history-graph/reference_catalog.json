@@ -1,10 +1,10 @@
 {
-  "revision": "3bdc1184734956d03a011b52a0e6a8e94ebcb3ef",
+  "revision": "866847ac3b22bb661d1b3369686f6356b3ca0067",
   "sources": {
-    "src/world/vocab.ts": "06a64928fa694724520f0cfba7f65bdf4762f7698300dd431e84237e2991e862",
-    "src/brain/keyword/triggers.ts": "5ce354b2a714ad592b58764d99f623e85190be8711632015b649596ed4125a3e",
-    "src/brain/keyword/lists.ts": "765bc5e70dd213cedf2ed94ae800c5dda17a617322382c1396d4095500e5e959",
-    "src/act/labels.ts": "660cfc23f5643d6c50a50a5433d0b2df953bc257e1d2bf5ae2455f01524bbf9f",
+    "src/world/vocab.ts": "5d28129790ec918c4c34fc0173e38ceb55da5f673b592171fe50c7247a545e8f",
+    "src/brain/keyword/triggers.ts": "d46fc1a0fc93c39f3a04007949f4a1f8f56e8adc5ce7aa004ad482cceb97b366",
+    "src/brain/keyword/lists.ts": "7298c6fab13a7a112452b363fd830b9ef05f4c5d2c744fd7c0fc6b9ed99bbdea",
+    "src/act/labels.ts": "431dd99c711fb5154ccf2e3b8e85aae603ab4417a3f490d1ce60249caee09480",
     "src/contract/machines.ts": "e0ab2d00e7c3c9c5b7075cce41b2f3aa81251b4d7d0fe851699cf3440d7425dc",
     "src/machines/view.ts": "92d80292472ce6fc65ae7f3778749c1f29e89021e6a3dc845034dc000bcc2615"
   },

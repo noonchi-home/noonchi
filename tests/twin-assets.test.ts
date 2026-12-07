@@ -158,7 +158,7 @@ describe("저장소 twin/SOURCE.json", () => {
 
   it("이 저장소에서 고친 복사본은 뷰어 live.mjs·main.mjs·scene.mjs·style.css 넷이다(docs/provenance.md, tests/twin-viewer.test.ts, tests/design-font.test.ts)", () => {
     expect(src.files.filter((f) => f.patched).map((f) => [f.path, f.patched])).toEqual([
-      ["apartment/viewer/live.mjs", "35ce6eaf"], ["apartment/viewer/main.mjs", "0f8db6da"], ["apartment/viewer/scene.mjs", "23a8a2f"], ["apartment/viewer/style.css", "baed4780"],
+      ["apartment/viewer/live.mjs", "78134574"], ["apartment/viewer/main.mjs", "64c5ee50"], ["apartment/viewer/scene.mjs", "2203bd7"], ["apartment/viewer/style.css", "b442f02c"],
     ]);
   });
 });
