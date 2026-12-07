@@ -27,9 +27,13 @@ export function StatePair({ person, robot, onOpen }: {
   </Item>;
 }
 
-export function DecisionCard({ action, lines, step, command, trace = [], timerSeconds = null, mascot = <MonitorMascot /> }: {
+const speech = (text: string) => text.trim()
+  .replace(/^(?:"([^"]*)"|“([^“”]*)”)[.。]?$/, "$1$2").trim()
+  .replace(/(?<![.。])[.。]$/, "");
+
+export function DecisionCard({ action, lines, step, command, confirmation, trace = [], timerSeconds = null, mascot = <MonitorMascot /> }: {
   action?: string | null; lines: readonly string[]; step?: RobotStep | null; command?: string | null;
-  trace?: readonly TraceRow[]; timerSeconds?: number | null; mascot?: ReactNode;
+  confirmation?: string; trace?: readonly TraceRow[]; timerSeconds?: number | null; mascot?: ReactNode;
 }) {
   const operation = lastWhere(trace, row => row.state === "pending" &&
     (row.kind === "TOOL" || (row.kind === "EXECUTION" && !!row.refs.step_id)));
@@ -38,9 +42,8 @@ export function DecisionCard({ action, lines, step, command, trace = [], timerSe
     (!command && operation && [operation.input, operation.name].filter(Boolean).join(" · "));
   const active = !!(execution || command);
   const judgment = active ? execution : action;
-  const dialogue = (command || (active ? "" : lines.join(" "))).trim()
-    .replace(/^(?:"([^"]*)"|“([^“”]*)”)[.。]?$/, "$1$2").trim()
-    .replace(/(?<![.。])[.。]$/, "");
+  const dialogue = speech(confirmation || command || (active ? "" : lines.join(" ")));
+  const instruction = confirmation && command ? speech(command) : undefined;
   return <Item asChild variant="verdict" size="decision" className="monitor-dialogue-box">
     <section aria-label={W.decision} data-executing={active || undefined}>
       {mascot}
@@ -48,7 +51,8 @@ export function DecisionCard({ action, lines, step, command, trace = [], timerSe
         <ItemTitle className="flex-wrap items-baseline gap-x-2 gap-y-0">
           <h2>{W.decision}</h2>{judgment && judgment !== dialogue && <span data-decision-action>{judgment}</span>}
         </ItemTitle>
-        {dialogue && <p data-dialogue aria-label={W.speaker}>{dialogue}</p>}
+        {dialogue && <p data-dialogue data-confirmation={confirmation ? true : undefined} aria-label={W.speaker}>{dialogue}</p>}
+        {instruction && instruction !== dialogue && <p data-phone-instruction>{instruction}</p>}
       </div>
       <div className="monitor-timer" role="timer" aria-hidden={timerSeconds === null}>
         {timerSeconds !== null && <><small>{EN.timerTrigger}</small><strong>{EN.seconds(timerSeconds)}</strong></>}

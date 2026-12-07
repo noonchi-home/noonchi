@@ -139,7 +139,8 @@ export class TraceJournal implements TracePort {
     const row = { id: this.epoch + ":" + ++this.seq, activity_id, rev: 1, ...(parent ? { cause_id: parent } : {}), ...(retained ? { retained } : {}),
       refs, event, kind, name, input: description.input ?? fallback,
       ...(target?.fsm ? { fsm: target.fsm } : {}), ...(target?.step ? { step: target.step } : {}),
-      ...(observation && id(observation.subject) ? { observation: { kind: observation.kind, subject: observation.subject, state: observation.state } } : {}),
+      ...(observation && id(observation.subject) ? { observation: { kind: observation.kind, subject: observation.subject, state: observation.state,
+        ...(Number.isFinite(observation.observed_ms) ? { observed_ms: observation.observed_ms } : {}) } } : {}),
       output: output ? description.output ?? OUTPUT[output] : kind === "EXECUTION" ? TRACE_PENDING.execution : TRACE_PENDING.other,
       started_ms, ended_ms, state };
     if (description.output && state === "pending") this.outputDetails.set(row.id, description.output);

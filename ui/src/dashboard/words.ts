@@ -18,6 +18,7 @@ export const WORDS = {
         "turn off tv": { intent: "TV를 끌게요.", doing: "TV를 끄고 있어요.", done: "TV를 껐어요." },
       } as Record<string, { intent: string; doing: string; done: string }>,
       tvOffSeen: "TV가 꺼진 걸 확인했어요.",
+      cupEmptySeen: "컵이 비어 있는 걸 확인했어요.",
       tvOffReceived: "TV 끄기 명령이 접수됐어요.",
       tvVacancy: "시청 구역이 비었는지 확인하고 있어요.",
       tvVacancyTimer: (sec: number) => `시청 구역이 계속 비어 있는지 ${sec}초 더 확인할게요.`,

@@ -14,7 +14,7 @@ import { MonitorLayout } from "./MonitorLayout";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Status } from "../components/ui/status";
 import { filmClock, lastWhere } from "./manual-timeline";
-import { cancelCauses, cancelledRun, displayTimerEnd, lastUserFsmJudgment, tvVacancyWait, userFsmDecision, userFsmState, userFsmTrigger } from "./user-fsm";
+import { cancelCauses, cancelledRun, cupConfirmedAt, displayTimerEnd, lastUserFsmJudgment, tvVacancyWait, userFsmDecision, userFsmState, userFsmTrigger } from "./user-fsm";
 import { useCountdown } from "./use-countdown";
 import { sceneGraphRows, type SceneRow } from "./scene-graph";
 import { SceneGraphCard } from "./SceneGraphCard";
@@ -25,6 +25,8 @@ import { FsmPane } from "./FsmPane";
 import type { PaneEdge } from "./reflection";
 
 const W = WORDS.manual;
+const CUP_CONFIRMATION_MS = 5_000;
+const CUP_ACTIONS = new Set<NonNullable<ManualSnapshot["runtime"]["decision"]>["action"]>(["inspect_cup", "carry_cup", "ask_resident"]);
 function signalLabel(o: ManualObservation) {
   return o.signal === "cup_carried" && o.actor !== "performer" ? W.actors[o.actor] + " · " + W.signals[o.signal] : W.signals[o.signal];
 }
@@ -111,7 +113,7 @@ export function ManualSessionPane({ session, liveTrace=[], liveStep, liveCommand
       return o?.actor==="resident" && o.target===last.device_id && o.signal==="tv_"+last.power &&
         last.recording?.ref===o.evidence.ref && last.recording.offsetMs===o.evidence.offsetMs;
     })) return;
-    return result;
+    return { ...result, atMs: last.observed_ms };
   },[session.through,snapshot]);
   // 사용자 상태 카드와 Trigger 줄은 사용자 FSM 판단 노드의 판단(/userfsm/happened)을 받은 차례로 읽는다(장면 그래프 표와 같은 근거)
   const activity = userFsmState(session.through);
@@ -130,13 +132,25 @@ export function ManualSessionPane({ session, liveTrace=[], liveStep, liveCommand
   const liveVacancy = session.live && liveTvVacancyTimer && timer !== null;
   const fsmDecision = liveVacancy ? tvVacancyWait(timer)
     : userFsmDecision(session.through, entries, tvResult, traceRows.flatMap(row => cancelledRun(row, causes) ?? []), timer, traceRows);
+  const confirmation = fsmDecision?.confirmation;
+  const step = session.live && liveStep !== undefined ? liveStep : robotEvent?.step;
+  const manualChoice = !confirmation && decision?.target && CUP_ACTIONS.has(decision.action) &&
+    entries.find(entry => entry.runtime.decision?.id === decision.id);
+  const manualProof = manualChoice && decision?.target && snapshot && cupConfirmedAt({
+    target: decision.target, since: manualChoice.atMs, session: snapshot.session, planId: step?.plan_id, decisionId: decision.id,
+  }, traceRows, entries, session.through);
+  const cupAt = confirmation?.kind === "cup_empty" ? confirmation.atMs : typeof manualProof === "number" ? manualProof : undefined;
+  const cupUntil = cupAt === undefined ? null : cupAt + CUP_CONFIRMATION_MS;
+  const cupRemaining = useCountdown(cupUntil, frame, session.exportTime === undefined ? film : undefined);
+  const confirmed = confirmation?.kind === "tv_off" ? W.userFsm.tvOffSeen
+    : cupRemaining !== null && cupRemaining > 0 ? W.userFsm.cupEmptySeen : undefined;
   const history = session.live ? "live" : "replay";
   return <>
     <MonitorLayout stage={stage} summary={<>
       {session.error && <p role="alert">{session.error}</p>}
       <DecisionCard action={fsmDecision ? fsmDecision.action : decision && W.actions[decision.action]}
-        step={session.live && liveStep !== undefined ? liveStep : robotEvent?.step}
-        command={session.live ? liveCommand : session.phoneCommand} trace={traceRows}
+        step={step}
+        command={session.live ? liveCommand : session.phoneCommand} trace={traceRows} confirmation={confirmed}
         timerSeconds={timer}
         lines={fsmDecision?.lines ?? decisionDialogue(decision, observation, tvResult, !!running)}
         mascot={<MonitorMascot key={JSON.stringify([session.latest?.session, session.point.segment, session.live])}

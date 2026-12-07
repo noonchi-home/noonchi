@@ -8,7 +8,10 @@ import type { UserFsmEvent } from "../../../src/contract/userfsm";
 import { TV_OFF_DEPARTURE_WINDOW_MS } from "../../../src/shared/userfsm";
 import { ACTION_TASKS } from "../../../src/brain/keyword/lists";
 import { evidenceLine, evidenceText, triggerText, USER_FSM_CANCEL_ROW, USER_FSM_CANCEL_TRIGGERS, type TriggerEvidence } from "../../../src/brain/userfsm/labels";
+import { TRACE_OUTPUT } from "../../../src/record/trace-labels";
 import { lastWhere } from "./manual-timeline";
+import { screenOffAfterCommand } from "./observed-tv-result";
+import type { SessionTraceRow } from "./session-trace";
 import { WORDS } from "./words";
 
 const U = WORDS.manual.userFsm;
@@ -60,7 +63,7 @@ export function displayTimerEnd(timerEnds?: Readonly<Record<string, number>>, ea
   return timerEnds?.[TV_ACTIVITY] ?? earliest ?? null;
 }
 
-export function tvVacancyWait(seconds: number) {
+export function tvVacancyWait(seconds: number): FsmDecision {
   return { action: WORDS.manual.actions.wait, lines: [seconds > 0 ? U.tvVacancyTimer(seconds) : U.tvVacancy] };
 }
 
@@ -92,7 +95,8 @@ export function userFsmState(through: readonly StoredNodeDelivery[]): string | n
   return active.at(-1) ?? state;
 }
 
-export interface FsmDecision { action: string; lines: string[] }
+type Confirmation = { kind: "tv_off" } | { kind: "cup_empty"; atMs: number };
+export interface FsmDecision { action: string; lines: string[]; confirmation?: Confirmation }
 const PLAN_EVENTS: ReadonlySet<UserFsmEvent["kind"]> = new Set(["action", "timer_start", "timer_stop"]);
 const PLAN_STATUS = new Set(["planned", "running", "done", "failed"]);
 const tvDeparture = (event: UserFsmEvent) => event.kind === "move" && event.to === TV_DONE && event.trigger === "left seat(sofa)";
@@ -102,11 +106,53 @@ export function isLearnedTvOffer(event: StoredNodeDelivery) {
     event.message === ACTION_TASKS["turn off tv"] && !!event.task_id;
 }
 
+interface CupInspection {
+  target: string; session: string; since: number; planId?: string; decisionId?: string;
+}
+
+function nextPhoneInstruction(through: readonly StoredNodeDelivery[], session: string, after: number) {
+  return through.some(row => row.session === session && row.topic === "/phone/command_sent" && row.from === "phone" &&
+    row.status === "sent" && row.step_id && row.caption !== null && (row.observed_ms ?? row.received_ms) > after);
+}
+
+export function cupConfirmedAt({ target, session, since, planId, decisionId }: CupInspection, trace: readonly SessionTraceRow[],
+  entries: readonly ManualEntry[], through: readonly StoredNodeDelivery[]) {
+  const readings: { empty: boolean; atMs: number }[] = [];
+  const seen = (empty: boolean, atMs: number | null | undefined) => {
+    if (atMs != null && Number.isFinite(atMs) && atMs >= since) readings.push({ empty, atMs });
+  };
+  for (const row of trace) {
+    const revision = row.recordedRevision;
+    if (row.state !== "done" || (revision && revision.session !== session)) continue;
+    const observation = row.observation;
+    if (row.event === "object_changed" && observation?.kind === "state" && observation.subject === target &&
+        (observation.state === "empty" || observation.state === "has_contents" || observation.state === "contents_unknown")) {
+      seen(observation.state === "empty", observation.observed_ms ?? revision?.atMs);
+    }
+    const proof = row.refs.evidence;
+    if ((row.event === "top" || row.event === "closer") && proof?.source === "photo" && proof.subjectId === target &&
+        row.refs.object_id === target && ((planId && row.refs.plan_id === planId) || (decisionId && row.refs.decision_id === decisionId)) &&
+        (row.output === TRACE_OUTPUT.cup_empty || row.output === TRACE_OUTPUT.cup_contents)) {
+      seen(row.output === TRACE_OUTPUT.cup_empty, proof.observedMs);
+    }
+  }
+  for (const entry of entries) {
+    const o = entry.observation;
+    if (o?.target !== target || (o.evidence.medium !== "video" && o.evidence.medium !== "phone")) continue;
+    if (o.signal === "cup_empty" || o.signal === "cup_contains_drink" || o.signal === "cup_contents_unknown" ||
+        o.signal === "cup_reused" || o.signal === "drinking") seen(o.signal === "cup_empty", o.atMs);
+  }
+  const confirmation = readings.sort((a, b) => a.atMs - b.atMs).at(-1);
+  if (!confirmation?.empty) return;
+  if (!nextPhoneInstruction(through, session, confirmation.atMs + 1000)) return confirmation.atMs;
+}
+
 /** 현재 판단 카드: 사용자 FSM이 마지막으로 낸 행동·타이머와 그 뒤 실행 기록(실행 영수증, 판단을 받은 뒤 차례).
  *  행동이 없거나 타이머가 멈췄으면 기다림, 타이머가 세는 중이면 남은 초, 행동이면 그 행동 이름과 할 말 → 하는 중 → 마침,
  *  실행이 실패·취소로 닫히면 실행 모듈의 까닭 글. TV 끄기는 영상·카메라로 꺼짐을 확인하면 확인 말. 판단이 없으면 null(옛 기록 화면). */
-export function userFsmDecision(through: readonly StoredNodeDelivery[], entries: readonly ManualEntry[], tvResult: { power: "on" | "off"; requestId: string } | undefined,
-  cancelled: readonly CancelledRun[] = [], seconds = userFsmTimer(through), trace: readonly TraceRow[] = []): FsmDecision | null {
+export function userFsmDecision(through: readonly StoredNodeDelivery[], entries: readonly ManualEntry[],
+  tvResult: { power: "on" | "off"; requestId: string; atMs?: number } | undefined,
+  cancelled: readonly CancelledRun[] = [], seconds = userFsmTimer(through), trace: readonly SessionTraceRow[] = []): FsmDecision | null {
   const list = judgments(through);
   const last = list.at(-1);
   if (!last) return null;
@@ -146,8 +192,13 @@ export function userFsmDecision(through: readonly StoredNodeDelivery[], entries:
       const expired = (last.observed_ms ?? last.received_ms) >= departedAt + TV_OFF_DEPARTURE_WINDOW_MS;
       return reentered || expired ? wait : checkingVacancy;
     }
-    if (tvResult?.power === "off" && tvResult.requestId === offer.task_id) return { action: task, lines: [U.tvOffSeen] };
     if (reentered) return wait;
+    const visualAt = screenOffAfterCommand(after, offer, delivery.recording);
+    const matchingResult = tvResult?.power === "off" && tvResult.requestId === offer.task_id;
+    const confirmedAt = visualAt ?? (matchingResult ? tvResult.atMs : undefined);
+    if (confirmedAt !== undefined && nextPhoneInstruction(after, delivery.session, confirmedAt + 1000)) return wait;
+    if (visualAt !== undefined || matchingResult)
+      return { action: task, lines: [U.tvOffSeen], confirmation: { kind: "tv_off" } };
     const receipt = after.find(row => row.id > offer.id && row.topic === "/device/result" && row.from === "devices" && row.to === "act" &&
       row.command_id === offer.task_id && ((row.status === "done" && row.disposition === "requested") ||
         (row.status === "unknown" && row.disposition === "recording_received")));
@@ -173,13 +224,18 @@ export function userFsmDecision(through: readonly StoredNodeDelivery[], entries:
   const planAt = plan?.received_ms ?? -Infinity;
   const runAt = Math.max(activityAt, planAt);
   const state = activityAt >= planAt ? activity?.state : plan?.status;
-  if (state === "planned") return { action: task, lines: say ? [say.intent] : [] };
   const stop = lastWhere(cancelled, row => row.startedMs !== null && row.startedMs >= (accepted?.issued_ms ?? basis.received_ms) &&
     (!accepted || linked(row.decisionId, row.planId)));
   if (state === "cancelled" || state === "failed" || (stop && state !== "running" && state !== "done"))
     return { ...wait, lines: [stop?.cause ? FSM_CANCEL_TEXT[stop.cause.kind] : U.wait] };
-  if (state === "running") return { action: task, lines: say ? [say.doing] : [] };
   if (state === "done") return last.received_ms > runAt ? wait : { action: task, lines: say ? [say.done] : [] };
+  const cupTarget = accepted && lastWhere(trace, row => !!row.refs.object_id && linked(row.refs.decision_id, row.refs.plan_id))?.refs.object_id;
+  const confirmedAt = accepted && cupTarget ? cupConfirmedAt({ target: cupTarget, since: accepted.issued_ms, session: accepted.session,
+    planId, decisionId: accepted.task_id }, trace, entries, through) : undefined;
+  if (confirmedAt !== undefined) return { action: task, lines: [state === "running" ? say?.doing ?? U.wait : say?.intent ?? U.wait],
+    confirmation: { kind: "cup_empty", atMs: confirmedAt } };
+  if (state === "planned") return { action: task, lines: say ? [say.intent] : [] };
+  if (state === "running") return { action: task, lines: say ? [say.doing] : [] };
   const executions = entries.filter(e => e.receipt?.kind === "execution" &&
     (accepted ? e.receipt.planId === planId && e.atMs >= accepted.issued_ms : e.seq > basis.seq));
   const plans = new Set(executions.flatMap(e => e.receipt?.kind === "execution" ? [e.receipt.planId] : []));

@@ -198,7 +198,9 @@ export class HomeTrace extends TraceJournal {
     for (const change of changes) {
       if (!change.meaningful) continue;
       const ref = { source: "world_change", subjectId: change.subject, observedMs: change.at_ms, originId: "" };
-      const target = { observation: { kind: change.kind, subject: change.subject, state: change.state } };
+      const contents = change.kind === "state" && (change.state === "empty" || change.state === "has_contents");
+      const target = { observation: { kind: change.kind, subject: change.subject, state: change.state,
+        ...(contents ? { observed_ms: change.at_ms } : {}) } };
       let row;
       if (change.kind === "person_gone" || change.kind === "person_room" || change.kind === "person_appeared" || change.kind === "person_state") {
         const output = change.kind === "person_gone" ? "person_not_seen" : change.kind === "person_appeared" ? "person_seen"

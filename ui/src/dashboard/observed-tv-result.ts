@@ -1,4 +1,5 @@
 import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
+import { lastWhere } from "./manual-timeline";
 
 type Power = NonNullable<StoredNodeDelivery["power"]>;
 type Sight = { power: Power; at: number; clip?: { ref: string; offsetMs: number } };
@@ -13,6 +14,32 @@ function powerSight(event: StoredNodeDelivery): Sight | undefined {
   if (event.state_source === "video" && event.status === "observed" && event.recording &&
       Number.isSafeInteger(event.recording.offsetMs) && event.recording.offsetMs >= 0)
     return { power: event.power, at, clip: event.recording };
+}
+
+export function screenOffAfterCommand(deliveries: readonly StoredNodeDelivery[], offer: StoredNodeDelivery,
+  recording: StoredNodeDelivery["recording"]): number | undefined {
+  const device = offer.device_id;
+  if (!device) return;
+  const command = lastWhere(deliveries, row => row.session === offer.session && row.id > offer.id && row.device_id === device &&
+    row.topic === "/device/command" && row.from === "act" && row.to === "devices");
+  if (!command || command.command_id !== offer.task_id || command.status !== "requested" || command.message !== "TV 끄기 요청") return;
+
+  let latest: { power: Power; at: number } | undefined;
+  for (const row of deliveries) {
+    if (row.session !== command.session || row.id <= command.id || row.received_ms < command.received_ms) continue;
+    const at = row.observed_ms;
+    if (at === undefined || !Number.isFinite(at) || at <= command.received_ms || at > row.received_ms ||
+        (latest && at <= latest.at) || (recording && row.recording?.ref !== recording.ref)) continue;
+    if (row.topic === "/device/changes" && row.from === "devices" && row.device_id === device) {
+      const sight = powerSight(row);
+      if (sight) latest = sight;
+    }
+    if (row.topic !== "/userfsm/happened" || row.from !== "userfsm") continue;
+    const photo = row.userfsm?.sofa_viewing;
+    if (photo?.frame_id && photo.t === at && photo.observation.kind === "screen_off" && photo.observation.device_id === device)
+      latest = { power: "off", at };
+  }
+  return latest?.power === "off" ? latest.at : undefined;
 }
 
 export function observedTvResults(events: readonly StoredNodeDelivery[]) {

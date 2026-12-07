@@ -6,7 +6,7 @@ import type { DeviceStateKey, WorldChange } from "./world.js";
 
 export type TraceKind = "AGENT" | "OBSERVATION" | "LLM" | "TOOL" | "EXECUTION" | "GUARDRAIL";
 export type TraceState = "pending" | "done" | "failed" | "cancelled";
-export type TraceObservation = Pick<WorldChange, "kind" | "subject" | "state">;
+export type TraceObservation = Pick<WorldChange, "kind" | "subject" | "state"> & { observed_ms?: number };
 export type TraceFsmOperation = "move" | "check" | "action" | "timer_start" | "timer_stop" | "timer_pause" | "timer_resume" | "timer_defer" | "timer_end";
 
 /** IDs of the production messages that led to a public row. Free-form model and user text have no field here. */

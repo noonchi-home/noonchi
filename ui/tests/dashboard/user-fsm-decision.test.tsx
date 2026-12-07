@@ -7,7 +7,7 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { UserFsmEvent } from "../../../src/contract/userfsm.ts";
 import type { TraceRow } from "../../../src/contract/trace.ts";
 import { cancelCauses, cancelledRun, userFsmDecision, userFsmState } from "../../src/dashboard/user-fsm";
-import { recentSessionTraceRows } from "../../src/dashboard/session-trace";
+import { recentSessionTraceRows, type SessionTraceRow } from "../../src/dashboard/session-trace";
 import { ManualSessionPane, type SessionController } from "../../src/dashboard/ManualSessionPane";
 
 const T0 = 1_796_000_000_000;
@@ -98,7 +98,7 @@ it("waits before the accepted TV request and matches visual confirmation to that
   const withdraw: StoredNodeDelivery = { ...offer, id: id++, issued_ms: at(44), received_ms: at(44), status: "withdraw" };
   expect(userFsmDecision([off], [], undefined)).toEqual({ action: "대기", lines: ["시청 구역이 비었는지 확인하고 있어요."] });
   expect(userFsmDecision([off, offer], [], { power: "off", requestId: "other" })).toEqual({ action: "TV 끄기", lines: ["TV를 끌게요."] });
-  expect(userFsmDecision([off, offer], [], { power: "off", requestId: "tv-request" })).toEqual({ action: "TV 끄기", lines: ["TV가 꺼진 걸 확인했어요."] });
+  expect(userFsmDecision([off, offer], [], { power: "off", requestId: "tv-request" })).toMatchObject({ action: "TV 끄기", lines: ["TV가 꺼진 걸 확인했어요."] });
   expect(userFsmDecision([off, offer, withdraw], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
   expect(userFsmDecision([off, offer, receipt, withdraw], [], undefined)).toEqual({ action: "TV 끄기", lines: ["TV 끄기 명령이 접수됐어요."] });
 });
@@ -139,6 +139,82 @@ it("ends the vacancy wait when the resident switches the TV off without a comman
   ], undefined, "left seat(sofa)");
   const off = judged(109, 9, done, [{ t: at(109), kind: "skip", trigger: "tv off", device_id: "tv_living" }], undefined, "tv off");
   expect(userFsmDecision([departed, off], [], undefined)).toEqual({ action: "대기", lines: ["다음 변화를 기다릴게요."] });
+});
+
+it("confirms the camera saw the requested TV go dark only after the matching command", () => {
+  const choice = judged(109, 10, "watching_tv done", [
+    { t: at(109), kind: "action", trigger: "Timeout", action: "turn off tv", activity: "watching_tv", device_id: "tv_living" },
+  ]);
+  const offer = { ...choice, id: id++, topic: "/brain/tv_intent", from: "brain", to: "manager", task_id: "tv-off",
+    device_id: "tv_living", status: "offer", message: "TV 끄기", userfsm: undefined };
+  const command = { ...offer, id: id++, topic: "/device/command", from: "act", to: "devices", status: "requested",
+    command_id: "tv-off", message: "TV 끄기 요청" };
+  const received = { ...command, id: id++, topic: "/device/result", from: "devices", to: "act", status: "unknown",
+    disposition: "recording_received" };
+  const photo = judged(112, 11, "watching_tv done");
+  const screenOff = (device: string, t = at(112)): StoredNodeDelivery => ({ ...photo, observed_ms: t,
+    userfsm: { ...photo.userfsm!, sofa_viewing: { t, frame_id: "photo-dark", observation: { kind: "screen_off", device_id: device } } } });
+  const through = [choice, offer, command, received];
+  const receipt = ["TV 끄기 명령이 접수됐어요."];
+  const confirmed = ["TV가 꺼진 걸 확인했어요."];
+  expect(userFsmDecision(through, [], undefined)?.lines).toEqual(receipt);
+  expect(userFsmDecision([...through, screenOff("tv_bedroom")], [], undefined)?.lines).toEqual(receipt);
+  expect(userFsmDecision([...through, screenOff("tv_living", at(110))], [], undefined)?.lines).toEqual(receipt);
+  expect(userFsmDecision([...through, screenOff("tv_living")], [], undefined)?.lines).toEqual(confirmed);
+  const later = judged(114, 12, "watching_tv done");
+  const notWatching = { ...later, userfsm: { ...later.userfsm!, sofa_viewing: {
+    t: at(114), frame_id: "photo-away", observation: { kind: "not_watching" as const },
+  } } };
+  const screenOn = { ...later, topic: "/device/changes", from: "devices", device_id: "tv_living", power: "on" as const,
+    state_source: "camera" as const, status: "confirmed", userfsm: undefined };
+  expect(userFsmDecision([...through, screenOff("tv_living"), notWatching], [], undefined)?.lines).toEqual(confirmed);
+  expect(userFsmDecision([...through, screenOff("tv_living"), screenOn], [], undefined)?.lines).not.toEqual(confirmed);
+  const turnedBackOn = { ...command, id: id++, command_id: "new-request", message: "TV 켜기 요청", received_ms: at(120) };
+  expect(userFsmDecision([...through, screenOff("tv_living"), turnedBackOn], [], undefined)?.lines).not.toEqual(confirmed);
+  const next = { ...command, id: id++, topic: "/phone/command_sent", from: "phone", status: "sent", received_ms: at(115), observed_ms: at(115),
+    step_id: "new-plan:1", caption: "식탁으로 이동해 주세요" };
+  expect(userFsmDecision([...through, screenOff("tv_living"), next], [], undefined)?.lines).toEqual(["다음 변화를 기다릴게요."]);
+});
+
+it.each([true, false])("live=%s shows the matching cup inspection with the phone instruction", live => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(at(39));
+  const accepted = { ...timeout, id: id++, topic: "/brain/decision", from: "brain", to: "manager", status: "valid",
+    message: "컵 치우기", task_id: "userfsm-cup", userfsm: undefined };
+  const plan = "plan:userfsm-cup";
+  const instruction = { ...accepted, id: id++, topic: "/phone/command_sent", from: "phone", to: "recorder", status: "sent",
+    task_id: plan, step_id: plan + ":1", observed_ms: at(38.3), received_ms: at(38.3) };
+  const target: TraceRow = { id: "move", activity_id: "cup", rev: 1, kind: "EXECUTION", event: "move", name: "이동 안내", input: "컵 1",
+    output: "시연자 수행 대기", state: "pending", started_ms: at(38.3), ended_ms: null, refs: { plan_id: plan, object_id: "cup_1" } };
+  const confirmed: SessionTraceRow = { id: "checked", activity_id: "watch", rev: 1, kind: "OBSERVATION", event: "object_changed",
+    name: "물건 상태 변화", input: "컵 1", output: "상태 변화 확인", state: "done", started_ms: null, ended_ms: null,
+    refs: { object_id: "cup_1" }, observation: { kind: "state", subject: "cup_1", state: "empty", ...(live ? { observed_ms: at(38.8) } : {}) },
+    ...(live ? {} : { recordedRevision: { id: 2000, seq: timeout.seq, session: timeout.session, atMs: at(38.8) } }) };
+  const noChange = judged(38.9, 13, "drinking done");
+  const step = { ...accepted, id: id++, topic: "/robot/changes", from: "act", to: "recorder", robot_state: "run",
+    step: { plan_id: plan, number: 1, label: "식탁으로 가기" } } satisfies StoredNodeDelivery;
+  const dialogue = "컵이 비어 있는 걸 확인했어요";
+  const go = "식탁으로 이동해 주세요";
+  const pick = "컵을 들어 주세요";
+  const controller = (traceRows: SessionTraceRow[], current = go, more: StoredNodeDelivery[] = []) => ({
+    latest: null, shown: null, point: { key: "p", seq: timeout.seq, atMs: at(39) }, through: [timeout, accepted, instruction, noChange, ...more],
+    stateDeliveries: [step], live, playing: false, videoClock: { current: null }, phoneCommand: current, traceRows, exportTime: live ? undefined : 0,
+  }) as unknown as SessionController;
+  const pane = (rows: SessionTraceRow[], current = go, more: StoredNodeDelivery[] = []) =>
+    <ManualSessionPane session={controller(rows, current, more)} liveCommand={current} liveTrace={rows} />;
+  const view = render(pane([target, { ...confirmed, observation: { kind: "state", subject: "cup_1", state: "in_hand" } }]));
+  const card = within(screen.getByRole("region", { name: "현재 판단" }));
+  expect(card.queryByText(dialogue)).not.toBeInTheDocument();
+  view.rerender(pane([target, { ...confirmed, refs: { ...confirmed.refs, object_id: "cup_2" },
+    observation: { kind: "state", subject: "cup_2", state: "empty" } }]));
+  expect(card.queryByText(dialogue)).not.toBeInTheDocument();
+  view.rerender(pane([target, confirmed]));
+  expect(card.getByText(dialogue)).toBeVisible();
+  expect(card.getByText(go)).toBeVisible();
+  const next = { ...instruction, id: id++, step_id: plan + ":2", observed_ms: at(41), received_ms: at(41) };
+  view.rerender(pane([target, confirmed], pick, [next]));
+  expect(card.queryByText(dialogue)).not.toBeInTheDocument();
+  expect(card.getByText(pick)).toBeVisible();
 });
 
 it("restores a missing archived selection from the accepted request at its recorded time", () => {

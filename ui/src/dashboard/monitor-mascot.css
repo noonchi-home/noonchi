@@ -261,6 +261,12 @@
 }
 
 .monitor-decision-copy { min-width: 0; overflow-wrap: anywhere; }
+.monitor-decision-copy [data-phone-instruction] {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+}
 .monitor-dialogue-box h2 {
   color: var(--ink-3);
   font-size: var(--text-caption);
