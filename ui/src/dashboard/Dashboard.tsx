@@ -10,7 +10,8 @@ import { useChecks } from "./checks/use-checks";
 import { useDevices } from "../lib/use-devices";
 import { useEvents } from "../lib/use-events";
 import { useHealth } from "../lib/use-health";
-import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, mapProjection, scaleMapCamera, Twin3D, useLayoutBox, planToPixel } from "../twin";
+import { TwinStage, useAnchors, type TwinEngine, type OrthoCamera, LiveQueue, attachLive, BAKE_VIEWS, mapProjection, scaleMapCamera, Twin3D, useLayoutBox, planToPixel,
+  CLOID_WORK_DRAW_SECONDS, liveCloidMotion } from "../twin";
 import { useViewer } from "../lib/twin-viewer";
 import { REFLECT_ZOOM, still, wholeOf, wideCamera, type Camera } from "./camera";
 import { currentStep, isOpen, stepIndex } from "./data";
@@ -22,7 +23,7 @@ import type { SessionController } from "./ManualSessionPane";
 import type { Zone } from "../../../src/contract/stations.ts";
 import { lastWhere } from "./manual-timeline";
 import { useManualSession } from "./use-manual-session";
-import { liveResidentMessage, liveResidentEvidence, type ResidentFrame } from "./recorded-twin-evidence";
+import { liveResidentMessage, liveResidentEvidence, withLiveDeliveries, type ResidentFrame } from "./recorded-twin-evidence";
 import { goalOf, type GoalNow } from "./goal";
 import { DashboardScreen } from "./DashboardScreen";
 import { roomSetsOf, twinFrame } from "./frame";
@@ -193,9 +194,13 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   const whole = useMemo(() => homeData ? wholeOf(homeData.index.shapes) : null, [homeData]);
   const furniture = useMemo(() => v && homeData ? activityFurniture(v, homeData.index, engine) : null, [v, homeData, engine]);
   const [expiryTick, setExpiryTick] = useState(0);
-  const evidence = useMemo(() => residentFrame && homeData && !moment
-    ? liveResidentEvidence(residentFrame,homeData.index,homeData.zones,Date.now()) : null,
-    [residentFrame,homeData,moment,expiryTick]);
+  // 소켓으로 받은 관찰에, 세션 전달 기록에만 실리는 기기 명령과 컵 비움 판단을 더한다
+  const liveRows = manual?.live ? manual.through : undefined;
+  const observed = useMemo(() => residentFrame && liveRows ? withLiveDeliveries(residentFrame,liveRows,Date.now()) : residentFrame,
+    [residentFrame,liveRows]);
+  const evidence = useMemo(() => observed && homeData && !moment
+    ? liveResidentEvidence(observed,homeData.index,homeData.zones,Date.now()) : null,
+    [observed,homeData,moment,expiryTick]);
   const expires = evidence?.expiresAt;
   useEffect(() => {
     if (expires == null) return;
@@ -239,17 +244,17 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
   useLayoutEffect(() => {
     if (!engine || !homeData) return;
     for (const id of televisions) {
-      const power = connected ? liveTvScreen(id,homeData.index,residentFrame?.televisionPower,residentFrame?.televisionSight) : null;
+      const power = connected ? liveTvScreen(id,homeData.index,observed?.televisionPower,observed?.televisionSight) : null;
       if (engine.states.setDisplayPower(id,power)) engine.requestRender();
     }
-  }, [engine,homeData,televisions,connected,residentFrame?.televisionPower,residentFrame?.televisionSight]);
+  }, [engine,homeData,televisions,connected,observed?.televisionPower,observed?.televisionSight]);
   useLayoutEffect(() => () => {
     if (!engine) return;
     for (const id of televisions) if (engine.states.setDisplayPower(id,null)) engine.requestRender();
   }, [engine,televisions]);
   const signals = useMemo(() => !moment && connected
-    ? liveTwinSignals(residentFrame?.televisionPower,trace,televisions,Date.now()) : [],
-    [moment,connected,residentFrame?.televisionPower,trace,televisions,expiryTick]);
+    ? liveTwinSignals(observed?.televisionPower,trace,televisions,Date.now(),observed?.commands) : [],
+    [moment,connected,observed?.televisionPower,observed?.commands,trace,televisions,expiryTick]);
 
   const frame = useMemo(() => {
     if (!projection || !homeData) return null;
@@ -275,9 +280,20 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
     return mode === "" || mode === "1";
   }, []);
   // 맞춘 눈은 시야각 부채꼴로(엔진이 뜬 뒤에도 마지막 눈을 넣는다). 밤 반성 동안은 부채꼴을 그리지 않는다
+  // 일하는 단계(컵 집기·놓기)면 녹화 재생과 같은 일하는 동작을 그 단계가 시작한 때부터 재생한다
+  const robot = moment ? undefined : observed?.robot;
   useEffect(() => {
-    engine?.setEye(moment ? null : displayEye ?? (measured ? null : eye), null, !!displayEye);
-  }, [engine, eye, moment, measured, displayEye]);
+    if (!engine) return;
+    const shown = moment ? null : displayEye ?? (measured ? null : eye);
+    const draw = () => {
+      const motion = liveCloidMotion(robot, Date.now());
+      engine.setEye(shown, motion, !!displayEye);
+      return motion !== null && motion.seconds < CLOID_WORK_DRAW_SECONDS;
+    };
+    if (!draw()) return;
+    let frame = requestAnimationFrame(function next() { if (draw()) frame = requestAnimationFrame(next); });
+    return () => cancelAnimationFrame(frame);
+  }, [engine, eye, moment, measured, displayEye, robot]);
   const onEngine = useCallback((e: TwinEngine | null) => {
     setEngine(e);
     toLive(e);
@@ -288,8 +304,8 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
     toReady();
   }, [diagnostics, toReady]);
   const pins = useEvidencePins(manual?.live ? manual.space?.entities : undefined, recordedLayout, cam, size, engine, true);
-  const changes = useMemo(() => !moment && connected && residentFrame?.graph
-    ? sceneChanges([residentFrame.graph.scene, residentFrame.graph.closer], Date.now()) : [], [moment,connected,residentFrame?.graph,expiryTick]);
+  const changes = useMemo(() => !moment && connected && observed?.graph
+    ? sceneChanges([observed.graph.scene, observed.graph.closer], Date.now()) : [], [moment,connected,observed?.graph,expiryTick]);
   const changeTimes = changes.map(change => change.expiresAt).concat(signals.map(signal => signal.at + TWIN_SIGNAL_DWELL_MS));
   const changeExpires = changeTimes.length ? Math.min(...changeTimes) : null;
   useEffect(() => {
@@ -375,7 +391,7 @@ export function Dashboard() {
       setAwaitingHello(false);
     }
     apply(m);
-    if (m.type === "hello" || m.type === "state" || m.type === "world" || (m.type === "brain" && m.event.type === "observe")) {
+    if (m.type === "hello" || m.type === "state" || m.type === "world" || m.type === "robot" || (m.type === "brain" && m.event.type === "observe")) {
       setResidentFrame(current => liveResidentMessage(current, m));
     }
     toChecks(m);

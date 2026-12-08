@@ -5,7 +5,8 @@ import type { XZ } from "../../../src/contract/plan";
 import { insidePolygon } from "../../../src/layout/browser.ts";
 import { BubbleLayer, type EvidencePin } from "./bubbles/BubbleLayer";
 import { LineDrawSvg } from "../components/ui/line-draw-svg";
-import { FAN, fanRim, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine } from "../twin";
+import { FAN, fanRim, pathOf, planToPixel, Twin3D, useLayoutBox, type MapCamera, type OrthoCamera, type TwinEngine,
+  recordedCloidMotion, reviewedCloidCarry, reviewedCupTime, TAKE09_FILM, take09ResidentTrack } from "../twin";
 import { atLeast, boundsOf, livedOf, MIN_FOCUS, still, toScreen, wholeOf, wideCamera } from "./camera";
 import { ACTIVITY_CAMERA_MS, activityFurniture, cameraForActivity } from "./activity-camera";
 import { CAMERA_MS, useReducedMotionNow } from "./motion";
@@ -15,9 +16,6 @@ import { replayResource, selectedReplay } from "../lib/replay-source";
 import type { RecordedEntity, RecordedLocation } from "./recorded-entities";
 import { CLOID, cloidMoves, type CloidAt, type CloidWay } from "./cloid-walk";
 import { cloidNow, filmAt } from "./cloid-track";
-import { recordedCloidMotion } from "../twin/3d/cloid";
-import { reviewedCloidCarry, reviewedCupTime } from "../twin/3d/cup-placement";
-import { TAKE09_FILM, take09ResidentTrack } from "../twin/3d/resident-replay";
 import type { CameraTrack, CameraTrackReplay } from "../../../src/contract/camera-track.ts";
 import { api } from "../lib/api";
 import { filmClock, lastWhere } from "./manual-timeline";
@@ -246,9 +244,10 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   // 자리가 걷기 길이면(walkEye) 걷기 방향으로 맞춘다: 기록 방향을 쓰면 폰을 돌릴 때마다 보기가 흔들린다
   const spots = !native && track && !cloid?.walkEye ? trackSpots(track) : cloidSpots(cloid?.walkEye ? { ...cloid, eye: cloid.walkEye } : cloid);
   const focus = frame && matching ? observedFocus([...frame.focus, ...spots], matching, engine) : null;
-  const evidence = useMemo(() => take09 && matching && filmSha && filmMs !== null
+  // 구운 집이면 어느 영상이든 실시간 대시보드와 같은 관찰 근거로 인물·컵을 놓는다. 검수한 09 영상은 그 위에 손으로 맞춘 동작을 얹는다
+  const evidence = useMemo(() => matching?.baked && filmSha && filmMs !== null
     ? {...recordedTwinEvidence(session.through,filmSha,filmMs,matching.index,matching.zones),
-      residentReplay:{home:matching.home,film:filmSha,ms:filmMs}} : null,
+      ...(take09 && {residentReplay:{home:matching.home,film:filmSha,ms:filmMs}})} : null,
     [take09, matching, filmSha, filmMs, session.through]);
   const whole = matching ? wholeOf(matching.index.shapes) : null;
   const furniture = useMemo(() => matching?.baked ? activityFurniture(matching.projection, matching.index, engine) : null,
@@ -299,7 +298,7 @@ export function RecordedHome({session,layout,onReady,navigation}: {session: Sess
   const last = useRef<MapCamera | null>(null);
   const cam = !exporting && want && last.current && still(last.current,want) ? last.current : want;
   useLayoutEffect(() => { last.current = cam; });
-  const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine, take09 && !!matching?.baked);
+  const pins = useEvidencePins(frame?.entities, matching ?? undefined, cam, box, engine, !!matching?.baked);
   const reducedMotion = useReducedMotionNow();
   useLayoutEffect(() => {
     if (session.exportTime !== undefined) engine?.setArchiveTime(session.exportTime);

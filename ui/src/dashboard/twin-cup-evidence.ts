@@ -94,5 +94,6 @@ export function cupEvidence(input: CupSamples | undefined, home: HomeIndex, now:
     return supports.length === 1 && id ? [{id,subject:sample.subject,support:sample.support,surface:sample.surface,
       fact:sample.fact,capturedAt:sample.capturedAt,offsetMs:recording ? sample.at : undefined,placedAt:sample.placedAt ?? sample.at}] : [];
   });
-  return {cups,cup:cups[0] ?? null,grip:current.some(sample => sample.kind === "held" && sample.grip)};
+  const gripped = current.find(sample => sample.kind === "held" && sample.grip);
+  return {cups,cup:cups[0] ?? null,grip:!!gripped,gripSubject:gripped?.subject ?? null};
 }

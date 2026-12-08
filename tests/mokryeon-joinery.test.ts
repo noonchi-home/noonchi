@@ -44,7 +44,9 @@ it("목련의 기존 경첩·미닫이 노드, 변환, 재질과 재질 배정�
     delete node.extras.bake_open;
   }
   expect(digest(nodes)).toBe("33bd7125b78de88560baf671f62bf9a3ae62cc97cbd185f16a5f0669534af635");
-  expect(digest(gltf.materials)).toBe("aa62c548eb49432fdc369d97c1cb82912f138e7433d44b07bfecd7beb38865d9");
+  // Names, order and assignment are the original house's. The sofa, armchair and bedding carry a woven colour map
+  // and the wood a 2k one, to stay distinct at the dashboard's closest zoom.
+  expect(digest(gltf.materials)).toBe("88d1f2ca4692b6ef7eec4de5ade9b4a084bdccfd9694e46c6c5d8871b21c997e");
   expect(digest(gltf.meshes.map((m: { primitives: { material: number }[] }) => m.primitives.map(p => p.material))))
     .toBe("a392c206fa1105b1bf21cb69333f0aca597688b9fc104d40ace95f7d5edfcd78");
   expect(bytes.length).toBe(manifest.glb_bytes);

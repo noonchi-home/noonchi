@@ -30,7 +30,9 @@ export interface NodeDelivery {
   camera?: EyePose | null;
   camera_source?: "video" | "localized" | "estimated";
   spatial?: {
-    person: Pick<WorldPerson,"visible"|"position"|"room_label">;
+    /** count: people in the last detection frame. since: the frame the person came into view, when it is in this source.
+     *  Both let a replay hold a pose over one missed answer as the live dashboard does. Older recordings have neither. */
+    person: Pick<WorldPerson,"visible"|"position"|"room_label"> & { count?: number; since?: SpatialFrame };
     objects: (Pick<WorldObject,"id"|"cls"|"position"|"surface"|"surface_label"|"status"> & {
       /** Confirmed cup place and its own source frame (the World snapshot can be newer). */
       place?: SpatialFrame & { value:string };

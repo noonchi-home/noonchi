@@ -9,54 +9,54 @@
    "name": "lm0",
    "file": "lm0.png",
    "webp": "lm0.webp",
-   "bytes": 854168,
-   "webp_bytes": 602314,
-   "size": 1024,
+   "bytes": 2175047,
+   "webp_bytes": 1518934,
+   "size": 2048,
    "colorSpace": "srgb",
    "flipY": false,
-   "scale": 1.72067,
-   "intensity": 5.405644231252349,
+   "scale": 1.72559,
+   "intensity": 5.421100867108011,
    "rooms": [
     "living",
     "bed_ne",
     "rails"
    ],
-   "density": 34.42,
-   "uv_fill": 0.5086,
+   "density": 76.79,
+   "uv_fill": 0.6328,
    "area": 450.13
   },
   {
    "name": "lm1",
    "file": "lm1.png",
    "webp": "lm1.webp",
-   "bytes": 964369,
-   "webp_bytes": 678140,
-   "size": 1024,
+   "bytes": 2705955,
+   "webp_bytes": 1923300,
+   "size": 2048,
    "colorSpace": "srgb",
    "flipY": false,
-   "scale": 1.68359,
-   "intensity": 5.289153975657239,
+   "scale": 1.67188,
+   "intensity": 5.252365925683703,
    "rooms": [
     "balcony_front",
     "kitchen",
     "alpha",
     "closet"
    ],
-   "density": 30.73,
-   "uv_fill": 0.4091,
+   "density": 73.94,
+   "uv_fill": 0.5921,
    "area": 454.25
   },
   {
    "name": "lm2",
    "file": "lm2.png",
    "webp": "lm2.webp",
-   "bytes": 934460,
-   "webp_bytes": 665746,
-   "size": 1024,
+   "bytes": 2531617,
+   "webp_bytes": 1797678,
+   "size": 2048,
    "colorSpace": "srgb",
    "flipY": false,
-   "scale": 1.68066,
-   "intensity": 5.279949109182222,
+   "scale": 1.66797,
+   "intensity": 5.240082298408167,
    "rooms": [
     "bed_sw",
     "bed_se",
@@ -64,21 +64,21 @@
     "balcony_west",
     "entrance"
    ],
-   "density": 33.26,
-   "uv_fill": 0.4737,
+   "density": 77.42,
+   "uv_fill": 0.6418,
    "area": 449.07
   },
   {
    "name": "lm3",
    "file": "lm3.png",
    "webp": "lm3.webp",
-   "bytes": 779290,
-   "webp_bytes": 553868,
-   "size": 1024,
+   "bytes": 2125336,
+   "webp_bytes": 1488022,
+   "size": 2048,
    "colorSpace": "srgb",
    "flipY": false,
-   "scale": 1.67676,
-   "intensity": 5.267696897833222,
+   "scale": 1.67578,
+   "intensity": 5.264618137032704,
    "rooms": [
     "balcony_north",
     "bath_center",
@@ -86,8 +86,8 @@
     "bath_east",
     "shared"
    ],
-   "density": 48.39,
-   "uv_fill": 0.4611,
+   "density": 107.37,
+   "uv_fill": 0.5674,
    "area": 206.44
   }
  ],
@@ -855,11 +855,16 @@
     0.965,
     0.92
    ],
-   "angle_deg": 11.0
+   "angle_deg": 3.0
   },
   "environment": {
    "hdri": "studio_small_09",
    "intensity": 0.72
+  },
+  "ao": {
+   "distance": 1.0,
+   "strength": 0.7,
+   "samples": 64
   },
   "toneMapping": "AgX",
   "static": "MeshBasicMaterial(map, color) × lightMap; 실시간 빛·환경광을 받지 않는다",
@@ -922,7 +927,7 @@
   "strength": 0.45,
   "colorSpace": "linear",
   "flipY": true,
-  "bytes": 29665
+  "bytes": 29346
  },
- "glb_bytes": 25024216
+ "glb_bytes": 24601220
 }

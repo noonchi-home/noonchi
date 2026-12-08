@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFile } from "node:fs/promises";
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { geometryLoader } from "../helpers/geometry-gltf";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { CloidView, recordedCloidMotion } from "../../src/twin/3d/cloid";
 
@@ -35,7 +35,7 @@ describe("CLOiD in the twin", () => {
 
   it("uses the animated eye geometry as the origin in each clip", async () => {
     const bytes = await readFile(new URL("../../public/models/cloid.glb", import.meta.url));
-    const asset = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, "");
+    const asset = await geometryLoader().parseAsync(new Uint8Array(bytes).buffer, "");
     const scene = new THREE.Scene();
     const view = new CloidView(scene, async () => asset, () => {}, .8);
     onTestFinished(() => view.dispose());

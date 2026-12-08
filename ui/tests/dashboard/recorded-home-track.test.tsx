@@ -341,6 +341,22 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(engine.setView.mock.calls.at(-1)?.[0]).toEqual(first);
   });
 
+  it("places an observed cup in the native twin for any film, as the live dashboard does", async () => {
+    const row = (offsetMs: number, relation: string, object: string): StoredNodeDelivery => ({
+      id: offsetMs, session: "s", seq: 0, event: "node_delivery", from: "perception", to: "world", topic: "/perception/scene", scene_kind: "scene",
+      message: "", issued_ms: offsetMs, received_ms: offsetMs, recording: { ref: "sha256:" + SHA, offsetMs },
+      relations: [{ subject: "cup_1", relation, object, place: "living_room" }],
+    });
+    engine.contactPoints.mockImplementation(((id: string) => id === TABLE ? [[9.9, .74, 3.9]] : []) as never);
+    const manual = session(1.5);
+    manual.through = [row(1000, "placed_on", "dining_table"), row(1800, "inside", "sink")];
+    const view = render(<RecordedHome session={manual} layout={layout}/>);
+    await waitFor(() => expect(engine.scene.getObjectByName("cup_1")?.position.toArray()).toEqual([9.9, .74, 3.9]));
+    // Seeking back before the first sighting removes it: the film's time axis decides, not the arrival order.
+    view.rerender(<RecordedHome session={{ ...manual, point: { ...manual.point, playback: { ...manual.point.playback!, seconds: .5 } } } as SessionController} layout={layout}/>);
+    await waitFor(() => expect(engine.scene.getObjectByName("cup_1")).toBeUndefined());
+  });
+
   it("그 영상의 길이 없으면(404) 지금처럼 시작 자리에 선다", async () => {
     hasTrack = false;
     render(<RecordedHome session={session(1.5)} layout={layout}/>);

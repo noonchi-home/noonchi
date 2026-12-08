@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { ATTRIBUTES, GRAPH_ACTOR, STATES, graphWord } from "../../../src/world/vocab";
-import { REVIEWED_CUP, projectThree, resolveCupPlacements, reviewedCupGrip, type TwinEngine, type TwinEvidence } from "../twin";
+import { REVIEWED_CUP, cupGripOf, projectThree, resolveCupPlacements, type TwinEngine, type TwinEvidence } from "../twin";
 import type { BoxSize } from "./fit";
 import { AttributeChips, GraphChips, TraceInputChips } from "./GraphChips";
 import type { HomeIndex } from "./home";
@@ -41,7 +41,8 @@ function ChangeChips({entry}: {entry: Annotation}) {
   return <TraceInputChips input={{tokens:[{kind:"entity",value:signal.device},{kind:"action",value:"remote_sent"}]}} />;
 }
 
-function observedText(row: SceneRow, cloidGrip: boolean) {
+/** cloidCup: the cup in the robot's grip, if any. The camera holder's hold on it is the robot's. */
+function observedText(row: SceneRow, cloidCup: string | null) {
   const object = text(row.object);
   if (row.relation === "standing_at" && isResident(row.subject)) {
     if (kind(row.object) === "floor") return "바닥에 서 있다";
@@ -56,7 +57,7 @@ function observedText(row: SceneRow, cloidGrip: boolean) {
     const attribute = screenVision(row) ? "화면" : attributeNames.get(name) ?? name;
     return [text(node),attribute,text(value)].join(" ");
   }
-  const subject = cloidGrip && row.subject === GRAPH_ACTOR.id && handRelation(row) && cupId(row.object) === REVIEWED_CUP
+  const subject = cloidCup && row.subject === GRAPH_ACTOR.id && handRelation(row) && cupId(row.object) === cupId(cloidCup)
     ? "CLOiD" : text(row.subject);
   return [subject,object,relationText(row.relation)].filter(Boolean).join(" ");
 }
@@ -115,21 +116,22 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
 }) {
 
   const overlay = useRef<HTMLDivElement>(null);
-  const cloidGrip = !!evidence && reviewedCupGrip(evidence)?.holder === "cloid";
+  const held = evidence && cupGripOf(evidence);
+  const cloidCup = held?.grip.holder === "cloid" ? held.subject : null;
   const annotated = useMemo(() => {
     const signalTags = (signals ?? []).map((signal): Annotation => ({
       ...twinSignalText(signal), kind:signal.kind, key:signal.key, at:signal.at, signal,
     }));
     const observations = changes.filter(({row}) => row.attribute?.name !== "place").map(({row,since}): Annotation => ({
       kind:isResidentSpatial(row) ? "observed-person" : screenVision(row) ? "observed-screen" : "scene",
-      key:row.key, at:since, row, text:observedText(row,cloidGrip), ...(screenVision(row) ? {source:"화면 관측"} : {}),
+      key:row.key, at:since, row, text:observedText(row,cloidCup), ...(screenVision(row) ? {source:"화면 관측"} : {}),
     }));
     const screenTags = observations.filter(tag => tag.kind === "observed-screen").sort((a,b) => b.at-a.at);
     const priority = (tag: Annotation) => box.width <= COMPACT_TWIN_WIDTH && "row" in tag && handRelation(tag.row) ? 0
       : tag.kind === "observed-person" ? 1 : 2;
     const sceneTags = observations.filter(tag => tag.kind !== "observed-screen").sort((a,b) => priority(a)-priority(b));
     return [...signalTags, ...screenTags, ...sceneTags];
-  }, [changes, signals, cloidGrip, box.width]);
+  }, [changes, signals, cloidCup, box.width]);
 
   useLayoutEffect(() => {
     const layer = overlay.current;

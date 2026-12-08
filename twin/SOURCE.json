@@ -1884,45 +1884,45 @@
     },
     {
       "path": "homes/mokryeon_180b/bake/ground.png",
-      "bytes": 29665,
-      "sha256": "ef0b8dbc66d4960e1738f4f02d1e9f1ee49483ddbfd5ae74d509d26bf9ae8293",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 29346,
+      "sha256": "7fd7259987fd5b92fd6908ec64e49d88ae9b289974f67a75fdce2c9977ed527e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm0.webp",
-      "bytes": 602314,
-      "sha256": "435b5577fcefe810473a52c3b1af2e47c67280c29803a528b0fda713d187d39f",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 1518934,
+      "sha256": "10e90942637e32e0fef8f6bebe0fc51b813b7b50ce6d3c2648cf01b3c992e13e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm1.webp",
-      "bytes": 678140,
-      "sha256": "54d56a82168d0b5a2f45942a02b732b63e92384af0f2511a5db95a86b6920173",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 1923300,
+      "sha256": "d4f52519d55ce0121b8a07754f694e1ac2ff2c9c327798976d0f8ee23308d3fc",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm2.webp",
-      "bytes": 665746,
-      "sha256": "486e364186f9b9f88f98dbdcb079010cc53209c3ab669daeb9803f485351f908",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 1797678,
+      "sha256": "b86985b45d64e90aae2dd725411e9300239224f23be4d71df4b30d54c7a55fae",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/bake/lm3.webp",
-      "bytes": 553868,
-      "sha256": "38ad7a00ffd31f1f866a63ae548dc971dc0d95c07c24e308b916a095ddfbd70e",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 1488022,
+      "sha256": "61f630203e8f17a897d83003a93a271a9e6522cf65a5aa6877b4d6a2ce196dfe",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/bake/manifest.json",
-      "bytes": 29896,
-      "sha256": "fa176339bafb0f9a38fd1375bda9f65360a783d33513832725835296ff8fa304",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 29976,
+      "sha256": "aa84349ab11dc7c5a973b68ebba172b9ccec2b4c0e1969ba277c546b9001570a",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/bake/mokryeon_180b_baked.glb",
-      "bytes": 25024216,
-      "sha256": "44199cc2b8049ade39ff177bd9685943126e066f402bb56be1855ceb1f3063af",
-      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/bed3-wardrobes-20261127"
+      "bytes": 24601220,
+      "sha256": "74f0f5474695d358d8d95796cdfb52ad6f5dc2c8c290b7de943d8d8a37ca211e",
+      "commit": "019c8c6c82cb53a64b02646997f4b74f3d37517f+build/sharp-20261208"
     },
     {
       "path": "homes/mokryeon_180b/scene.json",

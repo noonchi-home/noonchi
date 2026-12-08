@@ -14,7 +14,7 @@ type Geometry = Pick<TwinEngine, "contactPoints"> & Partial<Pick<TwinEngine, "cu
 type Cup = Pick<TwinCup, "id" | "subject" | "support" | "surface">;
 type SurfacePlacement = {cup: Cup; at: [number, number, number]; yaw?:number};
 type CupPlacement = {cup: Cup | {subject:string; holder:CupGrip["holder"]}; at: [number, number, number]};
-type Evidence = Pick<TwinEvidence, "cups" | "residentReplay">;
+type Evidence = Pick<TwinEvidence, "cups" | "residentReplay" | "grip" | "gripSubject">;
 const CUP_CONTACT_LIMIT = 16;
 export const REVIEWED_CUP = "cup_1";
 const FIRST_REST = 7300;
@@ -50,6 +50,17 @@ export function reviewedCupGrip(evidence: Evidence): CupGrip | null {
   if (ms >= 2300 && ms < FIRST_REST) return {holder:"resident"};
   if (ms >= DRINKING_LIFT && ms < DRINKING_REST) return {holder:"resident"};
   return ms >= TRANSPORT_LIFT && ms < SINK_RELEASE ? {holder:"cloid"} : null;
+}
+
+/**
+ * The cup in a hand. A reviewed film has its own timing. Otherwise the observed grip of the camera holder,
+ * whose view is the robot's eye: the robot carries the cup.
+ */
+export function cupGripOf(evidence: Evidence): {subject: string; grip: CupGrip} | null {
+  const reviewed = reviewedCupGrip(evidence);
+  if (reviewed) return {subject:REVIEWED_CUP,grip:reviewed};
+  if (reviewedCupTime(evidence) !== undefined || !evidence.grip) return null;
+  return {subject:evidence.gripSubject ?? "cup",grip:{holder:"cloid"}};
 }
 
 export function reviewedResidentCup(engine: Geometry, ms: number | undefined): ResidentCupMotion | undefined {
@@ -90,9 +101,9 @@ export function resolveCupSurfaces(engine: Geometry, evidence: Evidence): Surfac
 
 export function resolveCupPlacements(engine: Geometry, evidence: Evidence): CupPlacement[] {
   const placements = resolveCupSurfaces(engine,evidence);
-  const grip = reviewedCupGrip(evidence);
-  const at = grip && engine.cupGrip?.(grip.holder);
-  return grip && at ? [{cup:{subject:REVIEWED_CUP,holder:grip.holder},at},...placements] : placements;
+  const held = cupGripOf(evidence);
+  const at = held && engine.cupGrip?.(held.grip.holder);
+  return held && at ? [{cup:{subject:held.subject,holder:held.grip.holder},at},...placements] : placements;
 }
 
 type ReachKey = readonly [atMs:number, outside:number, lift:number, weight:number];

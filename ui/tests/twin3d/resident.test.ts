@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFile } from "node:fs/promises";
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { geometryLoader } from "../helpers/geometry-gltf";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { ResidentView, residentPlacement, type ResidentPlacement } from "../../src/twin/3d/resident";
 
@@ -127,7 +127,7 @@ it("keeps the known location visible through a failed model request", async () =
 
 it("fits the shipped avatar to the sofa cushion and floor at the same body scale", async () => {
   const bytes = await readFile(new URL("../../public/models/resident.glb", import.meta.url));
-  const asset = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, "");
+  const asset = await geometryLoader().parseAsync(new Uint8Array(bytes).buffer, "");
   const scene = new THREE.Scene();
   const view = new ResidentView({scene, load: async () => asset, requestRender: () => {}});
   const at = (name: string) => asset.scene.getObjectByName(name)?.getWorldPosition(new THREE.Vector3());
@@ -169,7 +169,7 @@ it("keeps the shipped avatar's lower legs in front of a rotated, deep sofa", asy
   expect(placement?.kind).toBe("seated");
 
   const bytes = await readFile(new URL("../../public/models/resident.glb", import.meta.url));
-  const asset = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, "");
+  const asset = await geometryLoader().parseAsync(new Uint8Array(bytes).buffer, "");
   const scene = new THREE.Scene();
   const view = new ResidentView({scene,load:async () => asset,requestRender:() => {}});
   onTestFinished(() => view.dispose());

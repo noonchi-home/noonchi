@@ -121,8 +121,10 @@ function spatialState(view: WorldView, sourceAt: (at:number|null) => SpatialFram
   const { person } = view;
   const visible = person.visible && !!sourceAt(person.last_seen_ms);
   const positioned = visible && !!sourceAt(person.position_ms);
+  const since = visible ? sourceAt(person.since_ms) : undefined;
   return {
-    person: {visible, position:positioned ? person.position : null, room_label:positioned ? person.room_label : null},
+    person: {visible, position:positioned ? person.position : null, room_label:positioned ? person.room_label : null,
+      count:person.count, ...(since && {since})},
     objects: view.objects.filter(object => sourceAt(object.last_seen_ms)).map(({id,cls,position,surface,surface_label,status,facts,gone_at_ms}) => {
       const place = facts.place;
       const source = cls === "cup" && place?.certainty === "confirmed" ? sourceAt(place.at_ms) : undefined;

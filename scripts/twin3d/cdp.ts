@@ -41,10 +41,10 @@ export function chromeFlags(mode: ChromeGpu): string[] {
 }
 
 /** 크롬을 띄운다: 임시 프로필, 빈 디버그 포트, 창 크기. gpu가 true면 창(window), 문자열이면 그 그리기 방식, 없으면 headless(SwiftShader). */
-export function launchChrome(o: { path: string; size: [number, number]; gpu?: boolean | ChromeGpu }): Chrome {
+export function launchChrome(o: { path: string; size: [number, number]; gpu?: boolean | ChromeGpu; flags?: readonly string[] }): Chrome {
   const profile = mkdtempSync(join(tmpdir(), "twin3d-chrome-"));
   const flags = chromeFlags(o.gpu === true ? "window" : o.gpu === false || o.gpu === undefined ? "swiftshader" : o.gpu);
-  const proc = spawn(o.path, [...flags, "--remote-debugging-port=0", `--user-data-dir=${profile}`, `--window-size=${o.size[0]},${o.size[1]}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  const proc = spawn(o.path, [...flags, ...(o.flags ?? []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, `--window-size=${o.size[0]},${o.size[1]}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
   return { proc, profile };
 }
 

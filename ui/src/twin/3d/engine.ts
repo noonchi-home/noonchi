@@ -509,7 +509,9 @@ export class TwinEngine {
     const walking = this.eye.tick(now);
     const cloidAt = this.eye.at();
     const bodyYaw = this.cloidBodyYaw;
-    const reach = reviewedCloidReach(this,this.reviewedCupMs);
+    // A reviewed film times its own reach. Otherwise the robot carries the cup it was seen to grip.
+    const reach = reviewedCloidReach(this,this.reviewedCupMs) ??
+      (this.reviewedCupMs === undefined && this.grippedCup?.grip.holder === "cloid" ? {kind:"carry" as const} : undefined);
     this.cloid.draw(cloidAt && !this.interior ? {
       at:cloidAt, yaw:bodyYaw ?? this.cloidYaw, gazeYaw:bodyYaw === null ? undefined : this.cloidYaw,
     } : null, walking, this.cloidMotion, now, reach);

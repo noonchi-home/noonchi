@@ -143,6 +143,12 @@ describe("TV power command on the node bus", () => {
         objects:[{...cup,status:"gone",last_seen_ms:70,gone_at_ms:75}]}});
       await settle(raw,[world,brain]);
       expect(rows.at(-1)?.spatial?.objects[0]?.gone).toEqual({ref:"live:one",offsetMs:75,at_ms:75});
+      // The person's count and the frame they came into view travel with the position: a replay holds a pose as the live twin does.
+      await world.publish("/world/state",{rev:++rev,view:{...empty,at_ms:clock.now(),frame_ms:82,
+        person:{...empty.person,visible:true,count:1,since_ms:70,last_seen_ms:82,position_ms:82,position:[1,2],room_label:"거실"}}});
+      await settle(raw,[world,brain]);
+      expect(rows.at(-1)?.spatial?.person).toEqual({visible:true,position:[1,2],room_label:"거실",count:1,
+        since:{ref:"live:one",offsetMs:70,at_ms:70}});
     } finally {await brain.stop();await world.stop();await raw.close();}
   });
   it("correlates actual device receipt, result and duplicate delivery with one operation", async () => {

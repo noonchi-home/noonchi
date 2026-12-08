@@ -8,9 +8,11 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery";
 import type { HomeIndex } from "./home";
 import { lastWhere } from "./manual-timeline";
 import { updateSceneChanges, type SceneChangeHistory } from "./scene-graph";
-import { updateLiveTwinPower, type LiveTwinPower } from "./twin-signals";
+import { updateTwinPower, type LiveTwinPower, type TwinSignal } from "./twin-signals";
 import { updateScreenSight, type ScreenSight } from "./twin-tv-screen";
-import { cupEvidence, mergeCups, sceneCups, worldCup, type CupSample, type CupSamples } from "./twin-cup-evidence";
+import { cupEvidence, mergeCups, sceneCups, type CupSamples } from "./twin-cup-evidence";
+import { deliveryObservations, liveObservations, type TwinObservation } from "./twin-observation";
+import type { RobotChange } from "../twin";
 
 type ResidentScene = {at: number; relations: readonly SceneRelation[]};
 export type ResidentFrame = {
@@ -23,7 +25,16 @@ export type ResidentFrame = {
     count?: number; visibleSince?: number | null };
   saidRoom?: { at_ms: number; room: string };
   cups?: CupSamples;
+  /** When the user FSM last judged the cup empty. */
+  inspectedAt?: number;
+  /** The robot's latest state change. */
+  robot?: RobotChange;
+  /** Device commands the act node sent, newest last. */
+  commands?: readonly TwinSignal[];
 };
+
+/** Commands kept for the twin's signal tags: far more than can still be on screen. */
+const COMMANDS_KEPT = 8;
 
 const landmarks = {
   couch: ["sofa","소파"], sofa: ["sofa","소파"], chair: ["dining_chair","식탁 의자"],
@@ -116,6 +127,10 @@ function observedActivity(frame: ResidentFrame, home: HomeIndex, zones: readonly
   return tableCup ? {id:tableCup.id,withResident:false} : null;
 }
 
+/** A room by its id, its label or the scene answer's word for it. */
+const roomOf = (home: HomeIndex, value: string | null | undefined) =>
+  home.rooms.find(r => r.id === (value === "living_room" ? "living" : value) || r.label === value);
+
 function residentEvidence(frame: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
   const {scene, spatial} = frame;
   const fresh = (at: number | null | undefined, span: number) => at != null && at <= now && now - at < span;
@@ -128,7 +143,7 @@ function residentEvidence(frame: ResidentFrame, home: HomeIndex, zones: readonly
     (seen || !current || sample.positionAt! >= current.at) ? sample.position : null;
   const places = new Set(own.map(r => r.place).filter(p => p !== "unknown"));
   const reported = places.size === 1 ? [...places][0] : null;
-  const room = (value: string | null | undefined) => home.rooms.find(r => r.id === (value === "living_room" ? "living" : value) || r.label === value);
+  const room = (value: string | null | undefined) => roomOf(home,value);
   const sceneRoom = seen && !absent ? room(reported) : null;
   const measuredRoom = position ? room(sample?.room ?? home.roomAt(position)) : null;
   const anchoredRoom = sceneRoom ?? measuredRoom;
@@ -142,51 +157,65 @@ function residentEvidence(frame: ResidentFrame, home: HomeIndex, zones: readonly
   return {person: absent ? null : position, resident, residentRoom: observedRoom?.id ?? null, residentRoomLabel: observedRoom?.label ?? null};
 }
 
+/** What an observation changes about the person, the cups and the robot. Both input modes place the twin from this. */
+function observeEvidence(previous: ResidentFrame, seen: TwinObservation): ResidentFrame {
+  switch (seen.kind) {
+    case "scene": {
+      const cups = mergeCups(previous.cups,sceneCups(seen.relations,seen.at,seen.capturedAt,seen.closer));
+      if (!seen.closer && seen.at >= (previous.scene?.at ?? -Infinity)) {
+        return {...previous,cups,previousScene:seen.at === previous.scene?.at ? previous.previousScene : previous.scene,
+          scene:{at:seen.at,relations:seen.relations}};
+      }
+      return cups === previous.cups ? previous : {...previous,cups};
+    }
+    case "world": {
+      const cups = mergeCups(previous.cups,seen.cups);
+      if (seen.at >= (previous.spatial?.at ?? -Infinity)) return {...previous,cups,saidRoom:seen.saidRoom,spatial:{at:seen.at,...seen.person}};
+      return cups === previous.cups ? previous : {...previous,cups};
+    }
+    // Nothing a camera saw outlasts its frames. The robot's state and the devices' power do.
+    case "world-lost": return previous.spatial ? {televisionPower:previous.televisionPower,robot:previous.robot,commands:previous.commands} : previous;
+    case "inspected": return seen.at > (previous.inspectedAt ?? -Infinity) ? {...previous,inspectedAt:seen.at} : previous;
+    case "robot": {
+      const {at,state,step} = seen, before = previous.robot;
+      if (before && (at < before.at || (before.state === state && before.step === step))) return previous;
+      return {...previous,robot:{at,state,step}};
+    }
+    default: return previous;
+  }
+}
+
+/** What an observation changes about the tags drawn over the twin: scene changes, the TV screen and device signals. */
+function observeDisplay(previous: ResidentFrame, seen: TwinObservation): ResidentFrame {
+  switch (seen.kind) {
+    case "scene": {
+      const televisionSight = updateScreenSight(previous.televisionSight,seen.relations,seen.at);
+      const kind = seen.closer ? "closer" : "scene";
+      const source = updateSceneChanges(previous.graph?.[kind],seen.at,seen.relations);
+      if (source === previous.graph?.[kind] && televisionSight === previous.televisionSight) return previous;
+      return {...previous,graph:{...previous.graph,[kind]:source},televisionSight};
+    }
+    case "power": {
+      const televisionPower = updateTwinPower(previous.televisionPower,seen.device,{at:seen.at,power:seen.power,source:seen.source});
+      return televisionPower === previous.televisionPower ? previous : {...previous,televisionPower};
+    }
+    case "command": {
+      if (previous.commands?.some(command => command.key === seen.key)) return previous;
+      const {key,device,at,power} = seen;
+      return {...previous,commands:[...previous.commands ?? [],{kind:"device-command" as const,key,device,at,power}].slice(-COMMANDS_KEPT)};
+    }
+    default: return previous;
+  }
+}
+
+/** One observation, from either input, into the state the twin is drawn from. The same frame comes back when nothing changed. */
+export function observeTwin(previous: ResidentFrame, seen: TwinObservation): ResidentFrame {
+  return observeDisplay(observeEvidence(previous,seen),seen);
+}
+
 export function liveResidentMessage(previous: ResidentFrame, message: ServerMessage): ResidentFrame {
   if (message.type === "hello") return {};
-  if (message.type === "state") {
-    const televisionPower = updateLiveTwinPower(previous.televisionPower,message.state);
-    return televisionPower !== previous.televisionPower ? {...previous,televisionPower} : previous;
-  }
-  if (message.type === "brain" && !message.replay && message.event.type === "observe") {
-    const e = message.event;
-    const relations = e.scene?.relations;
-    if (relations) {
-      const at = e.captured_at_ms;
-      const televisionSight = updateScreenSight(previous.televisionSight,relations,at);
-      const cups = mergeCups(previous.cups,sceneCups(relations,at,at,!!e.closer));
-      const kind = e.closer ? "closer" : "scene";
-      const source = updateSceneChanges(previous.graph?.[kind], at, relations);
-      const graph = {...previous.graph, [kind]:source};
-      if (!e.closer && at >= (previous.scene?.at ?? -Infinity)) {
-        return {...previous,cups,graph,televisionSight,previousScene:at === previous.scene?.at ? previous.previousScene : previous.scene,
-          scene:{at,relations}};
-      }
-      if (source !== previous.graph?.[kind] || cups !== previous.cups || televisionSight !== previous.televisionSight)
-        return {...previous,cups,graph,televisionSight};
-    }
-  }
-  if (message.type === "world") {
-    const {person, frame_ms: at} = message.world;
-    if (at === null) return previous.spatial ? {televisionPower:previous.televisionPower} : previous;
-    if (at >= (previous.spatial?.at ?? -Infinity)) {
-      const samples: CupSample[] = [];
-      for (const object of message.world.objects ?? []) {
-        if (object.cls !== "cup") continue;
-        const {facts, gone_at_ms:goneAt} = object;
-        if (object.status === "gone") {
-          if (goneAt != null) samples.push({kind:"elsewhere",subject:object.id,at:goneAt,capturedAt:goneAt});
-        } else if (facts.place?.certainty === "confirmed") {
-          const {value,at_ms:capturedAt} = facts.place;
-          samples.push(worldCup(object.id,object.surface,value,capturedAt,capturedAt));
-        }
-      }
-      return {...previous,cups:mergeCups(previous.cups,samples),saidRoom:message.world.person_said_room,
-        spatial:{at,visible:person.visible,position:person.position,positionAt:person.position_ms,room:person.room,
-          count:person.count,visibleSince:person.since_ms}};
-    }
-  }
-  return previous;
+  return liveObservations(message).reduce(observeTwin,previous);
 }
 
 function twinEvidenceAt(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number, recording = false, inspectedAt?: number) {
@@ -197,15 +226,19 @@ function twinEvidenceAt(input: ResidentFrame, home: HomeIndex, zones: readonly Z
 
 const LIVE_POSE_GAP_MS = 1250;
 
-export function liveResidentEvidence(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
-  const evidence = twinEvidenceAt(input,home,zones,now);
+/**
+ * The twin at `now`, on the time axis the frame's observations were dated on. recording: a film, whose cups keep their offset.
+ * A film stored before the person's count was recorded cannot hold a missed pose: it has no proof that one person stayed in view.
+ */
+export function twinEvidence(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number, recording = false) {
+  const evidence = twinEvidenceAt(input,home,zones,now,recording,input.inspectedAt);
   const {scene,previousScene,spatial} = input;
   const canHold = scene && previousScene && spatial?.visible && spatial.count === 1 &&
     spatial.at <= now && (spatial.visibleSince ?? -Infinity) <= previousScene.at &&
     scene.at <= now && !scene.relations.some(r => isPerson(r.subject));
   const holdUntil = canHold ? Math.min(scene.at + LIVE_POSE_GAP_MS,previousScene.at + FACT_FRESH_MS,spatial.at + FRESH_MS) : 0;
   const last = canHold && now < holdUntil ? residentEvidence({...input,scene:previousScene},home,zones,now) : null;
-  const held = last?.resident && (!spatial?.room || spatial.room === last.residentRoom) ? last : null;
+  const held = last?.resident && (!spatial?.room || roomOf(home,spatial.room)?.id === last.residentRoom) ? last : null;
   const expiry = [held ? holdUntil : undefined,input.scene && input.scene.at + FACT_FRESH_MS, input.saidRoom && input.saidRoom.at_ms + FACT_FRESH_MS, input.spatial && input.spatial.at + FRESH_MS,
     input.spatial?.positionAt != null ? input.spatial.positionAt + FRESH_MS : undefined,
     ...[...input.cups?.values() ?? []].flatMap(cup => [cup.at + FACT_FRESH_MS,
@@ -214,39 +247,40 @@ export function liveResidentEvidence(input: ResidentFrame, home: HomeIndex, zone
   return {...evidence,...held,residentLastSeen:!!held,expiresAt:expires.length ? Math.min(...expires) : null};
 }
 
+const LIVE = {kind:"live"} as const;
+
+/**
+ * The live frame with what the socket does not carry: device commands and the emptied cup come from the session's
+ * deliveries, which the dashboard polls. Only rows recent enough to still show are read.
+ */
+export function withLiveDeliveries(frame: ResidentFrame, rows: readonly StoredNodeDelivery[], now: number): ResidentFrame {
+  let first = rows.length;
+  while (first > 0 && rows[first-1]!.received_ms >= now - FACT_FRESH_MS) first--;
+  let next = frame;
+  for (let i = first; i < rows.length; i++) {
+    for (const seen of deliveryObservations(rows[i]!,LIVE)) {
+      if (seen.kind === "command" || seen.kind === "inspected") next = observeTwin(next,seen);
+    }
+  }
+  return next;
+}
+
+export function liveResidentEvidence(input: ResidentFrame, home: HomeIndex, zones: readonly Zone[], now: number) {
+  return twinEvidence(input,home,zones,now);
+}
+
 /** Only the current clip's observations can place an object in the native scene. */
 export function recordedTwinEvidence(rows: readonly StoredNodeDelivery[], sha: string, ms: number,
   home: HomeIndex, zones: readonly Zone[] = []) {
-  const matches = (frame?: {ref: string; offsetMs: number} | null) =>
-    !!frame && frame.ref.replace(/^sha256:/, "") === sha && frame.offsetMs <= ms;
-  const frame: ResidentFrame = {};
-  let inspectedAt: number | undefined;
+  const clock = {kind:"film",sha} as const;
+  let frame: ResidentFrame = {};
   for (const row of rows) {
-    if ((!row.relations && !row.spatial && row.topic !== "/userfsm/happened") || !row.recording || !matches(row.recording)) continue;
-    const at = row.recording.offsetMs;
-    if (row.topic === "/userfsm/happened" && row.userfsm?.trigger === "cup became empty" && at > (inspectedAt ?? -Infinity)) inspectedAt = at;
-    if (row.topic === "/perception/scene" && row.relations) {
-      const closer = row.scene_kind === "closer_scene";
-      frame.cups = mergeCups(frame.cups,sceneCups(row.relations,at,row.observed_ms ?? null,closer));
-      if (!closer && at >= (frame.scene?.at ?? -Infinity)) frame.scene = {at,relations:row.relations};
-    }
-    if (row.topic === "/world/state" && row.spatial) {
-      const {visible,position,room_label} = row.spatial.person;
-      if (at >= (frame.spatial?.at ?? -Infinity)) frame.spatial = {at,visible,position,positionAt:at,room:room_label};
-      const samples: CupSample[] = [];
-      for (const object of row.spatial.objects) {
-        if (object.cls !== "cup") continue;
-        const {place,gone} = object;
-        if (object.status === "gone") {
-          if (gone && matches(gone)) samples.push({kind:"elsewhere",subject:object.id,at:gone.offsetMs,capturedAt:gone.at_ms});
-        } else if (place && matches(place)) {
-          samples.push(worldCup(object.id,object.surface,place.value,place.offsetMs,place.at_ms));
-        }
-      }
-      frame.cups = mergeCups(frame.cups,samples);
+    if (!row.recording) continue;
+    for (const seen of deliveryObservations(row,clock)) {
+      if ((seen.kind === "scene" || seen.kind === "world" || seen.kind === "inspected") && seen.at <= ms) frame = observeEvidence(frame,seen);
     }
   }
-  return twinEvidenceAt(frame,home,zones,ms,true,inspectedAt);
+  return twinEvidence(frame,home,zones,ms,true);
 }
 
 /** The initial simulated state seeds the replay. Later changes require a received confirmation. */

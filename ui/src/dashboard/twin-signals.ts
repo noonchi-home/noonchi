@@ -7,7 +7,7 @@ export const TWIN_SIGNAL_DWELL_MS = 5400;
 
 type Power = "on" | "off";
 const signalNames = {relay:"중계기 신호", thinq:"ThinQ 신호", light_sensor:"센서 신호"} as const;
-type SignalSource = keyof typeof signalNames;
+export type SignalSource = keyof typeof signalNames;
 type PowerReading = {at: number; power: Power; source: SignalSource};
 export type TwinSignal = {key: string; device: string; at: number} & (
   {kind: "power"; power: Power; source: SignalSource} |
@@ -31,17 +31,26 @@ export function activeTwinSignals(signals: readonly TwinSignal[], now: number): 
   return [...current.values()];
 }
 
+/** A newer power readback of one device. The transition keeps the time the power last changed. */
+export function updateTwinPower(previous: LiveTwinPower | undefined, device: string, reading: PowerReading): LiveTwinPower | undefined {
+  const before = previous?.get(device);
+  if (!Number.isFinite(reading.at) || reading.at <= (before?.last ?? -Infinity)) return previous;
+  const next = new Map(previous);
+  next.set(device,{last:reading.at,transition:before?.transition.power === reading.power ? before.transition : reading});
+  return next;
+}
+
 export function updateLiveTwinPower(previous: LiveTwinPower | undefined, state: DeviceState): LiveTwinPower | undefined {
   const source = state.readback?.source;
   const power = state.twin.power;
   if (!source || !isPower(power)) return previous;
-  const at = Date.parse(state.readback.at);
-  const before = previous?.get(state.id);
-  if (!Number.isFinite(at) || at <= (before?.last ?? -Infinity)) return previous;
-  const reading = {at,power,source};
-  const next = new Map(previous);
-  next.set(state.id,{last:at,transition:before?.transition.power === power ? before.transition : reading});
-  return next;
+  return updateTwinPower(previous,state.id,{at:Date.parse(state.readback.at),power,source});
+}
+
+/** The power a device command asks for, read from the delivery the act node sent to the devices node. */
+export function commandPower(row: StoredNodeDelivery): Power | undefined {
+  if (row.topic !== "/device/command" || row.status !== "requested" || row.from !== "act" || row.to !== "devices") return undefined;
+  return row.message === "TV 끄기 요청" ? "off" : row.message === "TV 켜기 요청" ? "on" : undefined;
 }
 
 function remoteSignal(row: TraceRow, at: number | null): TwinSignal[] {
@@ -49,11 +58,12 @@ function remoteSignal(row: TraceRow, at: number | null): TwinSignal[] {
     ? [{kind:"remote-sent",key:row.id,device:row.refs.object_id,at}] : [];
 }
 
+/** commands: the device commands the delivery bus carried (the socket has none). */
 export function liveTwinSignals(power: LiveTwinPower | undefined, trace: readonly TraceRow[],
-  televisions: ReadonlySet<string>, now: number): TwinSignal[] {
+  televisions: ReadonlySet<string>, now: number, commands: readonly TwinSignal[] = []): TwinSignal[] {
   const readbacks = [...power ?? []].map(([device,{transition}]): TwinSignal =>
     ({kind:"power",key:`${device}:${transition.at}`,device,...transition}));
-  return activeTwinSignals([...trace.flatMap(row => remoteSignal(row,row.ended_ms)), ...readbacks]
+  return activeTwinSignals([...trace.flatMap(row => remoteSignal(row,row.ended_ms)), ...commands, ...readbacks]
     .filter(signal => televisions.has(signal.device)), now);
 }
 
@@ -81,13 +91,11 @@ export function recordedTwinSignals(points: readonly SessionPoint[], device: str
       power = row.power;
       signals.push({kind:"power",key:`delivery:${row.id}`,device,at,power,source:row.state_source});
     }
-    if (row.topic === "/device/command" && row.status === "requested" && row.from === "act" && row.to === "devices") {
-      const requested = row.message === "TV 끄기 요청" ? "off" : row.message === "TV 켜기 요청" ? "on" : undefined;
-      const key = `command:${row.command_id ?? row.id}`;
-      if (requested && !seen.has(key)) {
-        seen.add(key);
-        signals.push({kind:"device-command",key,device,at,power:requested});
-      }
+    const requested = commandPower(row);
+    const key = `command:${row.command_id ?? row.id}`;
+    if (requested && !seen.has(key)) {
+      seen.add(key);
+      signals.push({kind:"device-command",key,device,at,power:requested});
     }
   }
   return signals;

@@ -6,7 +6,9 @@ import { mugBase, reachMug, rightGrip, type CupReach } from "./cloid-reach";
 
 type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
 export type CloidMotion = { clip: Clip; seconds: number };
-type RobotChange = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
+type RobotDelivery = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_state"> & { step?: { label: string } | null };
+/** The robot's state from `at` on, on the display's time axis (ms): what both input modes pick its motion from. */
+export type RobotChange = { at: number; state: NonNullable<StoredNodeDelivery["robot_state"]>; step: string | null };
 type Position = { at: readonly [number, number]; yaw: number; gazeYaw?: number };
 type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null; grip: ReturnType<typeof rightGrip> };
 
@@ -27,19 +29,32 @@ function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
   return eyes;
 }
 
-export function recordedCloidMotion(events: readonly RobotChange[], startMs: number | undefined, ms: number, moving: boolean, reviewedReach = false): CloidMotion {
+/** The working motion while the robot picks up or sets down the cup, timed from the start of that step. */
+function cloidWork(change: RobotChange | undefined, now: number): CloidMotion | null {
+  const working = change?.state === "run" && (change.step === STEP_LABEL.pickCup || change.step === STEP_LABEL.placeCup);
+  return working && change.at <= now ? { clip: "CloidAct", seconds: (now - change.at) / 1000 } : null;
+}
+
+/** A live working step keeps the twin drawing this long: a little longer than the working clip, which then holds its last pose. */
+export const CLOID_WORK_DRAW_SECONDS = 4;
+
+/** Live input: only the working motion. Driving and idling follow the robot's measured movement in the engine. */
+export function liveCloidMotion(change: RobotChange | undefined, now: number): CloidMotion | null {
+  return cloidWork(change, now);
+}
+
+export function recordedCloidMotion(events: readonly RobotDelivery[], startMs: number | undefined, ms: number, moving: boolean, reviewedReach = false): CloidMotion {
   const at = (startMs ?? 0) + ms;
-  let current: RobotChange | undefined;
+  let current: RobotDelivery | undefined;
   if (startMs !== undefined) {
     for (const event of events) {
       if (event.topic === "/robot/changes" && event.robot_state !== undefined &&
         event.issued_ms <= at && (!current || current.issued_ms <= event.issued_ms)) current = event;
     }
   }
-  if (!reviewedReach && current?.robot_state === "run" && (current.step?.label === STEP_LABEL.pickCup || current.step?.label === STEP_LABEL.placeCup)) {
-    return { clip: "CloidAct", seconds: (at - current.issued_ms) / 1000 };
-  }
-  return { clip: moving ? "CloidDrive" : "CloidIdle", seconds: ms / 1000 };
+  const change = current?.robot_state === undefined ? undefined
+    : { at: current.issued_ms, state: current.robot_state, step: current.step?.label ?? null };
+  return (!reviewedReach && cloidWork(change, at)) || { clip: moving ? "CloidDrive" : "CloidIdle", seconds: ms / 1000 };
 }
 
 export class CloidView {

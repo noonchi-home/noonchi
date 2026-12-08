@@ -2,7 +2,9 @@
 // 다른 화면은 이 입구로만 가져온다.
 export { Twin3D, useLayoutBox } from "./3d/Twin3D";
 export type { TwinCup } from "./3d/ObservedCup";
-export { REVIEWED_CUP, resolveCupPlacements, reviewedCupGrip } from "./3d/cup-placement";
+export { REVIEWED_CUP, cupGripOf, resolveCupPlacements, reviewedCloidCarry, reviewedCupGrip, reviewedCupTime } from "./3d/cup-placement";
+export { CLOID_WORK_DRAW_SECONDS, liveCloidMotion, recordedCloidMotion, type RobotChange } from "./3d/cloid";
+export { TAKE09_FILM, take09ResidentTrack } from "./3d/resident-replay";
 export { residentPlacement } from "./3d/resident";
 export type { TwinEvidence } from "./3d/observations";
 export { CaptureSurface, readSurfaceDepth, type SurfaceDepth } from "./3d/capture-surface";
