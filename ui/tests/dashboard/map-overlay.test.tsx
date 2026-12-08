@@ -10,6 +10,7 @@ import type { TraceEvent, TraceRefs, TraceRow } from "../../../src/contract/trac
 import type { WorldView } from "../../../src/contract/world.ts";
 import { TraceJournal } from "../../../src/record/trace.ts";
 import { observedWorld } from "./fixtures";
+import { visionPanelSize } from "../../src/dashboard/vision-panel";
 import type { Check } from "../../src/dashboard/checks/checks";
 import { atLeast, boundsOf, coverScale, focusOf, MIN_WATCH, REFLECT_ZOOM, toScreen, wholeOf, wideCamera } from "../../src/dashboard/camera";
 import { REFLECT_CAMERA_MS } from "../../src/dashboard/motion";
@@ -565,6 +566,9 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const table = HOME.objects.get(TABLE)!.position;
     const sofa = HOME.objects.get("sofa_a848b595")!.position;
     const screen = ([x,z]: [number,number]) => projectFromCamera(engine.current(),[x,.75,z]);
+    // The camera frames the action in the part of the twin right of the Vision panel: the furniture arrived at sits around its middle.
+    const middle = (visionPanelSize(SIZE).width + 28 + SIZE.width - 16) / 2;
+    const [left,right] = [middle - 245, middle + 155];
     const at = Date.now();
     act(() => {
       socket.push({type:"brain",event:{type:"observe",at_ms:at,captured_at_ms:at,frame_id:"f",vlm:"ok",yolo:null,
@@ -574,19 +578,19 @@ describe("대시보드 구운 트윈 위 표시", () => {
     });
     await waitFor(() => {
       const p = screen(table);
-      expect(p.x).toBeGreaterThan(580);
-      expect(p.x).toBeLessThan(980);
+      expect(p.x).toBeGreaterThan(left);
+      expect(p.x).toBeLessThan(right);
     });
     const tableBearing = engine.current().azimuth;
     act(() => socket.push({type:"eye",eye:{...eye,position:sofa,at:new Date(at+1500).toISOString()}}));
     await waitFor(() => {
       expect(engine.current().azimuth).not.toBe(tableBearing);
       const p = screen(sofa);
-      expect(p.x).toBeGreaterThan(580);
-      expect(p.x).toBeLessThan(980);
+      expect(p.x).toBeGreaterThan(left);
+      expect(p.x).toBeLessThan(right);
     });
     const p = screen(table);
-    expect(p.x < 580 || p.x > 980 || p.y < 0 || p.y > SIZE.height).toBe(true);
+    expect(p.x < left || p.x > right || p.y < 0 || p.y > SIZE.height).toBe(true);
   });
 
   it("exposes the joinery inspection renderer while still accepting live plan and eye events", async () => {

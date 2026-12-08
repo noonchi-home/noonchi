@@ -13,6 +13,10 @@ The dashboard renders the baked Mokryeon 180B home with three.js. Homes without 
 
 Layout edits appear immediately. Rebake the home to update shadows after moving or adding furniture.
 
+The resident and CLOiD are not part of the bake, so the dashboard lays their shadows on the floor itself (`ui/src/twin/3d/contact-shadow.ts`): a dark patch under the feet or the base, and a soft shadow cast away from the baked sun (`light.sun.direction` in the bake manifest) as long as the body is tall. A seated resident casts none. A patch under the base alone is hidden by the base and does not read as a shadow.
+
+In the live dashboard the Vision panel lies over the twin. When it would cover CLOiD, the work CLOiD is facing, the resident or a callout, it moves to a free corner and the callouts keep clear of it (`ui/src/dashboard/vision-dock.ts`).
+
 ## Rebuild and import assets
 
 1. From the twin asset authoring checkout, build the home before baking it. This refreshes the individual door and wardrobe models, the assembled apartment and the Blender scene used for baking. The shipped bake uses these settings: four 2048 px light maps at 74 to 107 texels a metre, a 3° sun and shading under furniture and in corners (`ao`). The sharp sun is what makes furniture and wall shadows read as shapes; the density lets those edges hold at the dashboard's 3.2 times zoom. Raising the density alone, with the earlier 11° sun, changed under 1% of the pixels in the default view.

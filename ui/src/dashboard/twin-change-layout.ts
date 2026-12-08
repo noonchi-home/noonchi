@@ -6,10 +6,15 @@ const intersects = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1
 const contains = (box: Box, p: Point) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
 const clamp = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high);
 const EDGE = 8;
-const GAP = 19;
+const GAP = 30;
 const CONNECTOR_CLEARANCE = 2;
 const MAX_LEADER = 96;
 export const COMPACT_TWIN_WIDTH = 520;
+
+/** 대상 바로 위에 뜬 말풍선과 이음줄이 차지하는 자리: Vision 화면이 여기를 비켜야 말풍선이 뜬다. */
+export function tagReach(at: Point, tag: BoxSize): Box {
+  return {x0:at.x-tag.width/2, y0:at.y-tag.height-GAP, x1:at.x+tag.width/2, y1:at.y+EDGE};
+}
 
 export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: readonly Box[],
   neighbors: readonly Point[] = [], uncovered: readonly Box[] = []) {

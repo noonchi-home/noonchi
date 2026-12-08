@@ -43,6 +43,10 @@
   background: var(--paper);
 }
 .monitor-vision video { object-fit: contain; }
+/* 로봇 · 사람 · 말풍선을 가리면 빈 모서리로 옮긴다(TwinChanges가 transform을 준다). */
+@media (prefers-reduced-motion: no-preference) {
+  .monitor-vision { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
+}
 .monitor-vision-label {
   position: absolute;
   right: 0;

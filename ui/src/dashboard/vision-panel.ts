@@ -1,8 +1,8 @@
 import type { BoxSize } from "./fit";
 
-const MIN_WIDTH = 165;
-const MAX_WIDTH = 318;
-const WIDTH_RATIO = .36;
+const MIN_WIDTH = 185;
+const MAX_WIDTH = 360;
+const WIDTH_RATIO = .4;
 const ASPECT = 16 / 9;
 
 export const visionPanelStyle = {

@@ -214,3 +214,102 @@ it("keeps reviewed cup anchors and shows the observed person posture even when t
     rect.mockRestore();
   }
 });
+
+function dockStage(box: {width:number; height:number}) {
+  const real = (name: string) => Object.getOwnPropertyDescriptor(HTMLElement.prototype,name)!;
+  const saved = ["offsetWidth","offsetHeight","offsetLeft","offsetTop"].map(name => [name,real(name)] as const);
+  const client = ["clientWidth","clientHeight"].map(name => [name,Object.getOwnPropertyDescriptor(Element.prototype,name)!] as const);
+  const sizes: Record<string,number> = {offsetWidth:360,offsetHeight:202.5,offsetLeft:12,offsetTop:12};
+  for (const [name] of saved) Object.defineProperty(HTMLElement.prototype,name,{configurable:true,
+    get(this: HTMLElement) { return this.matches(".monitor-vision") ? sizes[name] : 0; }});
+  Object.defineProperty(Element.prototype,"clientWidth",{configurable:true,get(this: Element) { return this.matches(".monitor-twin") ? box.width : 0; }});
+  Object.defineProperty(Element.prototype,"clientHeight",{configurable:true,get(this: Element) { return this.matches(".monitor-twin") ? box.height : 0; }});
+  const rect = vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function (this:HTMLElement) {
+    return this.matches("[data-twin-change]") ? new DOMRect(0,0,120,24) : new DOMRect(0,0,box.width,box.height);
+  });
+  return () => {
+    rect.mockRestore();
+    for (const [name,descriptor] of saved) Object.defineProperty(HTMLElement.prototype,name,descriptor);
+    for (const [name,descriptor] of client) Object.defineProperty(Element.prototype,name,descriptor);
+  };
+}
+
+it("moves the Vision panel off the robot to a free corner, with nothing to call out", () => {
+  const box = {width:1159,height:784};
+  const camera = new OrthographicCamera(-box.width/360,box.width/360,box.height/360,-box.height/360,1,100);
+  camera.position.z = 10;
+  camera.updateMatrixWorld(true);
+  // In this flat view the floor (y = 0) is the middle row of the screen and 1 m is 180 px.
+  const head = (x: number,y: number): [number,number,number] => [(x-box.width/2)/180,(box.height/2-y)/180,0];
+  let robot = head(200,100);
+  const onDraw = vi.fn<(draw: () => void) => () => void>(() => () => {});
+  const engine = {camera,onDraw,cloidAnchor:() => robot,residentAnchor:() => null,requestRender:() => {}} as unknown as TwinEngine;
+  const restore = dockStage(box);
+  try {
+    const view = render(<div className="monitor-twin">
+      <TwinChanges changes={[]} engine={engine} evidence={null} home={HOME} box={box}/>
+      <div className="monitor-vision" />
+    </div>);
+    const vision = view.container.querySelector<HTMLElement>(".monitor-vision")!;
+    expect(vision.dataset.corner).toBe("bottom-left");
+    expect(vision.style.transform).toBe("translate(0px, 557.5px)");
+    // The robot drives off: the panel has no reason to move again.
+    robot = head(800,200);
+    act(() => { onDraw.mock.lastCall?.[0](); });
+    expect(vision.dataset.corner).toBe("bottom-left");
+    view.unmount();
+    expect(vision.style.transform).toBe("");
+    expect(vision.dataset.corner).toBeUndefined();
+  } finally {
+    restore();
+  }
+});
+
+it("shows a callout whose anchor the Vision panel was covering, by moving the panel away", () => {
+  const box = {width:1159,height:784};
+  const camera = new OrthographicCamera(-box.width/360,box.width/360,box.height/360,-box.height/360,1,100);
+  camera.position.z = 10;
+  camera.updateMatrixWorld(true);
+  const rim: [number,number,number] = [(200-box.width/2)/180,(box.height/2-150)/180,0];
+  const engine = {camera,contactPoints:()=>[[0,0,0]],anchor:() => null,cupRimAnchor:() => rim,cloidAnchor:() => null,
+    residentAnchor:() => null,requestRender:() => {}} as unknown as TwinEngine;
+  const change = {subject:"cup_1", relation:"placed_on", object:"dining_table", place:"kitchen"};
+  const changes = sceneChanges([updateSceneChanges(undefined,1000,[change])],1500);
+  const restore = dockStage(box);
+  try {
+    const view = render(<div className="monitor-twin">
+      <TwinChanges changes={changes} engine={engine} home={HOME} box={box}
+        evidence={{cups:[{id:TABLE,subject:change.subject,support:"dining_table",surface:"top",capturedAt:1000,
+          fact:{kind:"relation",relation:change}}]}} />
+      <div className="monitor-vision" />
+    </div>);
+    expect(view.container.querySelector<HTMLElement>(".monitor-vision")!.dataset.corner).toBe("bottom-left");
+    const tag = view.container.querySelector<HTMLElement>("[data-twin-change]");
+    expect(tag).toBeVisible();
+    expect(tag).toHaveAttribute("data-anchor","cup_1");
+  } finally {
+    restore();
+  }
+});
+
+it("moves the Vision panel off the work the robot is facing, not only off the robot itself", () => {
+  const box = {width:1159,height:784};
+  const camera = new OrthographicCamera(-box.width/360,box.width/360,box.height/360,-box.height/360,1,100);
+  // The floor (y = 0) is 180 px above the middle row here: the work surface in front of the robot lies under the panel's corner.
+  camera.position.set(0,-1,10);
+  camera.updateMatrixWorld(true);
+  const across = (x: number) => (x-box.width/2)/180;
+  const onDraw = vi.fn<(draw: () => void) => () => void>(() => () => {});
+  const engine = {camera,onDraw,cloidAnchor:(): [number,number,number] => [across(600),1.2,0],cloidView:(): [number,number] => [across(200),0],
+    residentAnchor:() => null,requestRender:() => {}} as unknown as TwinEngine;
+  const restore = dockStage(box);
+  try {
+    const view = render(<div className="monitor-twin">
+      <TwinChanges changes={[]} engine={engine} evidence={null} home={HOME} box={box}/>
+      <div className="monitor-vision" />
+    </div>);
+    expect(view.container.querySelector<HTMLElement>(".monitor-vision")!.dataset.corner).toBe("bottom-left");
+  } finally {
+    restore();
+  }
+});

@@ -1,3 +1,4 @@
+import { visionPanelSize } from "../../src/dashboard/vision-panel";
 // 녹화 재생 트윈(RecordedHome)이 지금 영상의 카메라 길(GET /api/phone/camera-track/<sha>)을 받아,
 // 그 영상 시각의 길 자세를 엔진 눈(setEye)에 넣는다. 길이 없으면(404) 지금처럼 시작 자리 자동 걷기.
 import { Group, Scene } from "three";
@@ -277,12 +278,13 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     const living = engine.current();
     expect(living.azimuth).toBe(atStandby.azimuth);
     for (const id of [sofaId,tvId]) {
+      const vision = visionPanelSize(SIZE);
       const point = toScreen(living, SIZE, planToPixel(mapProjection(CAM,living), HOME.objects.get(id)!.position, .75));
       expect(point.x).toBeGreaterThan(16);
       expect(point.x).toBeLessThan(SIZE.width - 16);
       expect(point.y).toBeGreaterThan(20);
       expect(point.y).toBeLessThan(SIZE.height - 20);
-      expect(point.x > 318 + 12 || point.y > 318*9/16 + 12).toBe(true);
+      expect(point.x > vision.width + 12 || point.y > vision.height + 12).toBe(true);
     }
   });
 

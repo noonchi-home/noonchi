@@ -13,7 +13,7 @@ import { reviewedCloidCupYaw, reviewedCloidReach, reviewedResidentCup, type CupG
 import { CloidView, type CloidMotion } from "./cloid";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../../src/shared/scene-paths.ts";
 import { applyDefaultView, viewHeading, type SceneData } from "./cutaway";
-import { FAN, createEyeFan, type EyeFan } from "./eye";
+import { FAN, createEyeFan, fanRim, type EyeFan } from "./eye";
 import { bakedGround } from "./ground";
 import { GroundRoutes, type GroundGuide } from "./ground-route";
 import { HOME_LIGHTS, addLights } from "./light";
@@ -227,8 +227,9 @@ export class TwinEngine {
     const entries = new Map(data.objects.map((e) => [e.id, e]));
     this.layout = new LayoutOps(this, { entry: (id) => entries.get(id) });
     this.loop = new RenderLoop((now) => this.draw(this.archiveTime ?? now) && this.archiveTime === undefined);
-    this.resident = new ResidentView({scene: this.scene, load: () => loadActor("resident"), requestRender: () => this.requestRender()});
-    this.cloid = new CloidView(this.scene, () => loadActor("cloid"), () => this.requestRender(), 1);
+    const sun = manifest.light.sun.direction;
+    this.resident = new ResidentView({scene: this.scene, load: () => loadActor("resident"), requestRender: () => this.requestRender(), sun});
+    this.cloid = new CloidView(this.scene, () => loadActor("cloid"), () => this.requestRender(), 1, sun);
   }
 
   setArchiveTime(now:number|undefined):void {
@@ -268,6 +269,14 @@ export class TwinEngine {
 
   residentAnchor(): Anchor | null {
     return this.resident.anchor();
+  }
+
+  /** The middle of what CLOiD's view fan covers, on the floor plan: the work it is facing. Null when the fan is not drawn. */
+  cloidView(): Plan2 | null {
+    const at = this.eye.at();
+    if (!at || this.interior || !this.eye.group.visible) return null;
+    const rim = fanRim(at,this.cloidYaw,0);
+    return [(at[0]+rim[0])/2,(at[1]+rim[1])/2];
   }
 
   /** 구운 메시의 화면 중앙·상단 또는 지지면 윗면. 소파 좌판은 쿠션 전체를 한 자리로 본다. */

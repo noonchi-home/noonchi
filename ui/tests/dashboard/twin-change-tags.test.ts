@@ -85,7 +85,7 @@ describe("world-anchored twin changes", () => {
     expect(position).not.toBeNull();
     expect(position?.x0).toBeLessThan(250);
     expect(position?.x1).toBeGreaterThan(250);
-    expect(145 - (position?.y1 ?? 145)).toBeGreaterThanOrEqual(18);
+    expect(145 - (position?.y1 ?? 145)).toBeGreaterThanOrEqual(26);
   });
 
   it("uses the last distinct part of the visible route to point the arrow", () => {

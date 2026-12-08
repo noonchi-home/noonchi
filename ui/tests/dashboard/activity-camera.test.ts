@@ -1,3 +1,4 @@
+import { visionPanelSize } from "../../src/dashboard/vision-panel";
 import { BoxGeometry, Mesh, OrthographicCamera } from "three";
 import { expect, it } from "vitest";
 import { activityFurniture, cameraForActivity } from "../../src/dashboard/activity-camera";
@@ -41,7 +42,7 @@ it.each([{width:1159,height:900}, {width:390,height:270}])("holds the same livin
   placeCamera(camera,view,standby,viewport);
   // The baked TV screen faces negative world X.
   expect(camera.getWorldDirection(camera.position.clone()).x).toBeGreaterThan(.25);
-  const visionWidth = Math.min(318, Math.max(165, viewport.width * .36));
+  const visionWidth = visionPanelSize(viewport).width;
   const points = [
     [11.408,.525,9.19],[11.408,1.343,10.623],
     [7.386,.5,8.76],[7.386,.5,10.86],
@@ -134,7 +135,8 @@ it.each([
   const input = {view,box:viewport,furniture,focus:id,route:[],robot};
   const wide = cameraForActivity(input);
   const work = cameraForActivity({...input,robotWorking:true});
-  expect(work.scale).toBeGreaterThan(wide.scale * 1.29);
+  // The shot leaves the Vision panel's width free, so a wider panel loosens it: 360 px gives 1.28.
+  expect(work.scale).toBeGreaterThan(wide.scale * 1.25);
   expect(work.elevation).toBeGreaterThan(53);
   expect(work.elevation).toBeLessThan(66);
   const camera = new OrthographicCamera();

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ATTRIBUTES, GRAPH_ACTOR, STATES, graphWord } from "../../../src/world/vocab";
 import { REVIEWED_CUP, cupGripOf, projectThree, resolveCupPlacements, type TwinEngine, type TwinEvidence } from "../twin";
 import type { BoxSize } from "./fit";
@@ -6,8 +6,9 @@ import { AttributeChips, GraphChips, TraceInputChips } from "./GraphChips";
 import type { HomeIndex } from "./home";
 import type { Box } from "./labels";
 import { isResidentSpatial, type SceneChange, type SceneRow } from "./scene-graph";
-import { COMPACT_TWIN_WIDTH, placeChangeTag } from "./twin-change-layout";
+import { COMPACT_TWIN_WIDTH, placeChangeTag, tagReach } from "./twin-change-layout";
 import { twinSignalText, type TwinSignal } from "./twin-signals";
+import { VisionDock, cornerBox, standingBox, type Subject } from "./vision-dock";
 
 const furnitureTypes = new Map([
   ["couch","sofa"], ["chair","dining_chair"], ["refrigerator","fridge"], ["sink","sink_counter"],
@@ -106,6 +107,18 @@ function faceBox(camera: TwinEngine["camera"], box: BoxSize, crown: WorldPoint):
   };
 }
 
+/**
+ * What the Vision panel must not cover, as reach at the floor and at the top (m) and weight: the robot, the resident,
+ * and the work the robot is facing (the middle of its view fan, up to counter height).
+ */
+const KEEP = {
+  cloid:{base:.32,crown:.16,weight:3}, resident:{base:.3,crown:.14,weight:2}, work:{base:.45,crown:.45,height:.9,weight:1},
+} as const;
+
+/**
+ * The callouts on the twin. It also keeps the Vision panel off what matters: when the panel would cover the robot,
+ * the resident, the work the robot is facing or a callout, it moves to a free corner of the twin, and the callouts keep clear of where it lands.
+ */
 export function TwinChanges({changes, signals, engine, evidence, home, box}: {
   changes: readonly SceneChange[];
   signals?: readonly TwinSignal[];
@@ -116,6 +129,15 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
 }) {
 
   const overlay = useRef<HTMLDivElement>(null);
+  const dock = useMemo(() => new VisionDock(), []);
+  const docked = useRef<HTMLElement | null>(null);
+  const recheck = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => {
+    clearTimeout(recheck.current);
+    if (!docked.current) return;
+    docked.current.style.transform = "";
+    delete docked.current.dataset.corner;
+  }, []);
   const held = evidence && cupGripOf(evidence);
   const cloidCup = held?.grip.holder === "cloid" ? held.subject : null;
   const annotated = useMemo(() => {
@@ -135,7 +157,7 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
 
   useLayoutEffect(() => {
     const layer = overlay.current;
-    if (!layer || !annotated.length) return;
+    if (!layer) return;
     const tags = [...layer.querySelectorAll<HTMLElement>("[data-twin-change]")];
     const lines = [...layer.querySelectorAll<SVGLineElement>("[data-change-leader]")];
     const dots = [...layer.querySelectorAll<SVGCircleElement>("[data-change-point]")];
@@ -144,11 +166,7 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
       const camera = engine.camera;
       if (!camera) return;
       const area = layer.getBoundingClientRect();
-      const blocked = [...boards?.querySelectorAll(".monitor-vision, [data-trace-mark]") ?? []]
-        .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)
-        .map(rect => ({x0:rect.left-area.left-4,y0:rect.top-area.top-4,x1:rect.right-area.left+4,y1:rect.bottom-area.top+4}));
       const sizes = tags.map(tag => tag.getBoundingClientRect());
-      const taken: Box[] = [...blocked];
       const anchors = new Set<string>();
       const cups = evidence ? resolveCupPlacements(engine,evidence) : [];
       const resident = engine.residentAnchor?.() ?? null;
@@ -175,6 +193,41 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
         if (item.entry.kind === "power" && (laterScreen.get(item.located.id) ?? -Infinity) > item.entry.at) return [];
         return [{...item, located:item.located, point:projectThree(camera,box,item.located.at)}];
       });
+      // Vision 화면을 먼저 빈 모서리에 두고, 말풍선은 그 화면이 갈 자리를 비켜 놓는다.
+      const panel = boards?.querySelector<HTMLElement>(".monitor-vision");
+      let vision: Box | null = null;
+      if (boards && panel && panel.offsetWidth > 0 && panel.offsetHeight > 0) {
+        const frame = boards.getBoundingClientRect();
+        const shift = {x:area.left-frame.left-boards.clientLeft, y:area.top-frame.top-boards.clientTop};
+        const onStage = (b: Box, weight: number): Subject => ({x0:b.x0+shift.x,y0:b.y0+shift.y,x1:b.x1+shift.x,y1:b.y1+shift.y,weight});
+        const project = (point: [number,number,number]) => projectThree(camera,box,point);
+        const standing = (top: readonly [number,number,number], {base,crown,weight}: {base:number; crown:number; weight:number}) =>
+          onStage(standingBox(project,top,base,crown),weight);
+        const cloid = engine.cloidAnchor?.();
+        const work = engine.cloidView?.();
+        const subjects = [
+          ...(cloid ? [standing(cloid,KEEP.cloid)] : []),
+          ...(work ? [standing([work[0],KEEP.work.height,work[1]],KEEP.work)] : []),
+          ...(resident ? [standing(resident,KEEP.resident)] : []),
+          ...projected.map(item => onStage(tagReach(item.point,sizes[item.i] ?? {width:0,height:0}),2)),
+        ];
+        const stage = {width:boards.clientWidth,height:boards.clientHeight};
+        const corner = {x0:panel.offsetLeft,y0:panel.offsetTop,x1:panel.offsetLeft+panel.offsetWidth,y1:panel.offsetTop+panel.offsetHeight};
+        const wait = dock.place(performance.now(),corner,stage,subjects);
+        clearTimeout(recheck.current);
+        if (wait !== null) recheck.current = setTimeout(() => engine.requestRender?.(),wait);
+        const to = cornerBox(dock.corner,corner,stage);
+        const transform = to.x0 === corner.x0 && to.y0 === corner.y0 ? "" : `translate(${to.x0-corner.x0}px, ${to.y0-corner.y0}px)`;
+        if (panel.style.transform !== transform) panel.style.transform = transform;
+        panel.dataset.corner = dock.corner;
+        docked.current = panel;
+        vision = {x0:to.x0-shift.x,y0:to.y0-shift.y,x1:to.x1-shift.x,y1:to.y1-shift.y};
+      }
+      const blocked = [...boards?.querySelectorAll(vision ? "[data-trace-mark]" : ".monitor-vision, [data-trace-mark]") ?? []]
+        .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)
+        .map(rect => ({x0:rect.left-area.left,y0:rect.top-area.top,x1:rect.right-area.left,y1:rect.bottom-area.top}))
+        .concat(vision ? [vision] : []).map(b => ({x0:b.x0-4,y0:b.y0-4,x1:b.x1+4,y1:b.y1+4}));
+      const taken: Box[] = [...blocked];
       for (const item of projected) {
         if (anchors.size >= 2) break;
         const {i, located} = item;
@@ -204,9 +257,8 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
     };
     draw();
     return engine.onDraw?.(draw);
-  }, [annotated, engine, evidence, home, box]);
+  }, [annotated, engine, evidence, home, box, dock]);
 
-  if (!annotated.length) return null;
   return <div ref={overlay} className="pointer-events-none absolute inset-0 z-[9] overflow-hidden">
     <svg aria-hidden="true" className="absolute inset-0 size-full">
       {annotated.map(({key}) => <g key={key}>

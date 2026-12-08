@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { STEP_LABEL } from "../../../../src/act/labels.ts";
 import type { StoredNodeDelivery } from "../../../../src/contract/node-delivery.ts";
+import { ContactShadow } from "./contact-shadow";
 import { disposeModel, type ResidentAsset } from "./resident";
 import { mugBase, reachMug, rightGrip, type CupReach } from "./cloid-reach";
 
@@ -10,7 +11,12 @@ type RobotDelivery = Pick<StoredNodeDelivery, "topic" | "issued_ms" | "robot_sta
 /** The robot's state from `at` on, on the display's time axis (ms): what both input modes pick its motion from. */
 export type RobotChange = { at: number; state: NonNullable<StoredNodeDelivery["robot_state"]>; step: string | null };
 type Position = { at: readonly [number, number]; yaw: number; gazeYaw?: number };
-type Model = { mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null; grip: ReturnType<typeof rightGrip> };
+type Model = { scene: THREE.Group; mixer: THREE.AnimationMixer; clips: Record<Clip, THREE.AnimationClip>; eyes: THREE.Object3D | null; grip: ReturnType<typeof rightGrip> };
+/**
+ * The floor shadow under the robot reaches `reach` times the base radius: the base hides the rest.
+ * The shadow it casts is as wide as `body` times the base, the robot being narrower above it.
+ */
+const SHADOW = {reach:1.5, body:.8};
 
 function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
   const head = scene.getObjectByName("Head");
@@ -70,21 +76,27 @@ export class CloidView {
   private readonly animatedHead = new THREE.Quaternion();
   private aimedHead: THREE.Object3D | null = null;
   private posedReach: ReturnType<typeof reachMug> = [];
+  private readonly shadow: ContactShadow;
+  /** The model's base half-sizes and height (m), measured when it loads. */
+  private base: {across: number; along: number; height: number} | null = null;
 
   constructor(
     scene: THREE.Scene,
     private readonly load: () => Promise<ResidentAsset>,
     private readonly requestRender: () => void,
     footprint: number,
+    sun?: readonly [number, number, number],
   ) {
+    this.shadow = new ContactShadow(sun);
     this.group.name = "CLOiD";
     this.group.visible = false;
     this.group.scale.set(footprint, 1, footprint);
-    scene.add(this.group);
+    scene.add(this.group, this.shadow.group);
   }
 
   draw(pose: Position | null, walking: boolean, recorded: CloidMotion | null, now: number, reach?: CupReach): void {
     this.group.visible = !!pose && this.model !== null;
+    if (!this.group.visible) this.shadow.set(null);
     if (!pose || this.state === "disposed") return;
     if (this.state === "idle") this.loadModel();
     if (!this.model) return;
@@ -94,6 +106,13 @@ export class CloidView {
     this.aimedHead = null;
     this.group.position.set(pose.at[0], 0, pose.at[1]);
     this.group.rotation.y = THREE.MathUtils.degToRad(90 - pose.yaw);
+    const base = this.base;
+    const wide = this.group.scale.x;
+    this.shadow.set(base && {
+      x: pose.at[0], z: pose.at[1], heading: this.group.rotation.y,
+      across: base.across * wide * SHADOW.reach, along: base.along * wide * SHADOW.reach,
+      body: {radius: Math.max(base.across, base.along) * wide * SHADOW.body, height: base.height},
+    });
     const clip = this.model.clips[recorded?.clip ?? (walking ? "CloidDrive" : "CloidIdle")];
     if (!this.action || this.action.getClip() !== clip) {
       this.action?.stop();
@@ -150,7 +169,10 @@ export class CloidView {
         this.state = "unavailable";
         return;
       }
-      this.model = { mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct },
+      // Measured before the model joins the group, so in the group's own axes. The base is the widest part and sits on the origin.
+      const box = new THREE.Box3().setFromObject(asset.scene);
+      this.base = box.isEmpty() ? null : {across: (box.max.x - box.min.x) / 2, along: (box.max.z - box.min.z) / 2, height: box.max.y};
+      this.model = { scene: asset.scene, mixer: new THREE.AnimationMixer(asset.scene), clips: { CloidIdle, CloidDrive, CloidAct },
         eyes: eyeAnchor(asset.scene), grip:rightGrip(asset.scene) };
       this.state = "ready";
       this.group.add(asset.scene);
@@ -163,11 +185,11 @@ export class CloidView {
   dispose(): void {
     if (this.state === "disposed") return;
     this.state = "disposed";
-    const asset = this.group.children[0];
-    if (asset instanceof THREE.Group && this.model) {
-      this.model.mixer.stopAllAction().uncacheRoot(asset);
-      disposeModel(asset);
+    if (this.model) {
+      this.model.mixer.stopAllAction().uncacheRoot(this.model.scene);
+      disposeModel(this.model.scene);
     }
+    this.shadow.dispose();
     this.model = null;
     this.action = null;
     this.group.removeFromParent();

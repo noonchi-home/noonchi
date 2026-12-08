@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { color } from "../../../../src/design/tokens";
+import { ContactShadow } from "./contact-shadow";
 import type { TwinEngine } from "./engine";
 import { DINING_MUG_YAW, MUG_HANDLE_X, MUG_HANDLE_Y, MUG_RIM_HEIGHT, MUG_RIM_RADIUS } from "./mug";
 
@@ -227,6 +228,12 @@ const STANCE = .62;
 const PALM = new THREE.Vector3(0,.053,0);
 const HANDLE = new THREE.Vector3(MUG_HANDLE_X+.019,MUG_HANDLE_Y,0);
 const UP = new THREE.Vector3(0,1,0);
+/**
+ * The shipped avatar's foot around its ankle bone (m): the sole reaches `side` outward and `half` fore and aft of a point `ahead` of the ankle.
+ * The floor shadow spreads `reach` times that. It fades as the lower ankle rises from `lifted` to `gone` (a standing ankle is at .09).
+ * The shadow the body casts is `body` wide (half-width) and as tall as the head bone plus `crown`.
+ */
+const FOOT = {side:.08, half:.125, ahead:.045, reach:1.7, lifted:.16, gone:.5, body:.17, crown:.2};
 
 export class ResidentView {
   private readonly group = new THREE.Group();
@@ -243,10 +250,15 @@ export class ResidentView {
   private authoredPelvis: THREE.Vector3 | null = null;
   private cupBones: {bone:THREE.Bone; rotation:THREE.Quaternion}[] = [];
   private posedCup: {at:[number,number,number]; rotation:THREE.Quaternion} | null = null;
+  private readonly shadow: ContactShadow;
+  private crown: THREE.Object3D | null | undefined;
 
-  constructor({scene, load, requestRender, footprint = 1}: {
+  /** sun: the direction to the baked home's sun, for the shadow the resident casts. */
+  constructor({scene, load, requestRender, footprint = 1, sun}: {
     scene: THREE.Scene; load: () => Promise<ResidentAsset>; requestRender: () => void; footprint?: number;
+    sun?: readonly [number, number, number];
   }) {
+    this.shadow = new ContactShadow(sun);
     this.load = load;
     this.requestRender = requestRender;
     this.footprint = footprint;
@@ -256,7 +268,7 @@ export class ResidentView {
     this.marker.name = "거주자 위치";
     this.marker.visible = false;
     this.marker.rotation.x = -Math.PI / 2;
-    scene.add(this.group, this.marker);
+    scene.add(this.group, this.marker, this.shadow.group);
   }
 
   prepare() {
@@ -279,6 +291,7 @@ export class ResidentView {
         const clip = this.model.clips[placement.kind === "seated" ? "SitDown" : "StandUp"];
         this.transition = {from: previous, to: placement, clip};
         this.sample(this.model, clip, 0, residentSeatOffset(previous));
+        this.ground();
       } else {
         this.showCurrent();
       }
@@ -381,6 +394,7 @@ export class ResidentView {
     this.group.position.set(lerp(motion.from.at[0], motion.to.at[0], t), offset, lerp(motion.from.at[2], motion.to.at[2], t));
     this.group.rotation.y = motion.from.heading + turn * t;
     this.sample(this.model, motion.clip, t * motion.clip.duration, offset);
+    this.ground();
     return true;
   }
 
@@ -401,6 +415,7 @@ export class ResidentView {
     this.marker.removeFromParent();
     this.marker.geometry.dispose();
     this.marker.material.dispose();
+    this.shadow.dispose();
   }
 
   private loadModel() {
@@ -427,6 +442,7 @@ export class ResidentView {
     const placement = this.placement;
     this.group.visible = false;
     this.marker.visible = false;
+    this.shadow.set(null);
     if (!placement) return;
     const [x, y, z] = placement.at;
     if (placement.kind === "located" || this.model.kind !== "ready") {
@@ -459,6 +475,33 @@ export class ResidentView {
       this.sample(this.model,this.model.clips[placement.kind === "seated" ? "SitIdle" : "StandIdle"],0,offset,placement.feet);
     }
     this.group.visible = true;
+    this.ground();
+  }
+
+  /**
+   * Lays the floor shadow under both feet: wider when they are apart, gone when they are off the floor.
+   * Unless seated (the body then rests on the seat, not the floor), the body also casts its shadow from there.
+   */
+  private ground() {
+    const legs = this.model.kind === "ready" ? this.model.legs : [];
+    if (legs.length < 2) { this.shadow.set(null); return; }
+    this.group.updateMatrixWorld(true);
+    const [a,b] = legs.map(leg => leg.foot.getWorldPosition(new THREE.Vector3())) as [THREE.Vector3,THREE.Vector3];
+    const heading = this.group.rotation.y;
+    const forward = new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+    const side = new THREE.Vector3(forward.z,0,-forward.x);
+    const between = b.clone().sub(a);
+    const centre = a.clone().add(b).multiplyScalar(.5).addScaledVector(forward,FOOT.ahead*this.footprint);
+    const seated = !this.transition && this.placement?.kind === "seated";
+    if (this.crown === undefined && this.model.kind === "ready") this.crown = this.model.scene.getObjectByName("Head") ?? null;
+    const head = seated ? null : this.crown;
+    this.shadow.set({
+      x:centre.x, z:centre.z, heading,
+      across:(Math.abs(between.dot(side))/2 + FOOT.side*this.footprint)*FOOT.reach,
+      along:(Math.abs(between.dot(forward))/2 + FOOT.half*this.footprint)*FOOT.reach,
+      strength:1 - THREE.MathUtils.smoothstep(Math.min(a.y,b.y),FOOT.lifted,FOOT.gone),
+      ...(head ? {body:{radius:FOOT.body*this.footprint, height:head.getWorldPosition(new THREE.Vector3()).y + FOOT.crown}} : {}),
+    });
   }
 
   private sample(model: Model, clip: THREE.AnimationClip, time: number, offset: number, feet?: ResidentFeet) {
