@@ -1,8 +1,5 @@
-// 기록 DB(src/brain/history/db.ts): 런타임 볼륨의 SQLite 파일 하나. WAL, 잠금 대기 5초. 한 시간축 표(events)와 기록기(src/brain/history/recorder.ts).
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+// 기록 DB(src/brain/history/db.ts): 메모리 표 위의 기록과 Neo4j 저장(시험은 MemoryGraph). 한 시간축 표(events)와 기록기(src/brain/history/recorder.ts).
+import { MemoryGraph } from "../src/store/graph.js";
 import { describe, expect, it } from "vitest";
 import type { BrainLog } from "../src/contract/events.js";
 import type { PlanView } from "../src/contract/plan.js";
@@ -18,62 +15,52 @@ import type { CupEvent } from "../src/contract/cup.js";
 import type { TvHabitEvent } from "../src/contract/tv-habit.js";
 
 describe("기록 DB", () => {
-  it("폴더를 만들고 WAL·잠금 대기 5초·쓰기마다 디스크 동기화(FULL)로 연다", () => {
-    const path = join(mkdtempSync(join(tmpdir(), "db-")), "a", "noonchi.db");
-    const h = HistoryDb.open(path);
-    try {
-      expect(existsSync(path)).toBe(true);
-      expect(h.ok()).toBe(true);
-      expect(h.db.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
-      expect(h.db.prepare("PRAGMA busy_timeout").get()).toEqual({ timeout: 5000 });
-      // 기억·컵 답 같은 쓰기는 정전에도 남아야 한다: 기본은 FULL이다.
-      expect(h.db.prepare("PRAGMA synchronous").get()).toEqual({ synchronous: 2 });
-      // 시간축 한 줄(add)만 동기화 없이 넣고(엔진 프레임 → 집 상태 지연, tests/latency-world.test.ts) 끝나면 FULL로 돌아온다.
-      h.add("vlm", 1, "한 줄");
-      expect(h.db.prepare("PRAGMA synchronous").get()).toEqual({ synchronous: 2 });
-      h.cupAnswers.remember("home", "resident", true);
-      expect(h.cupAnswers.allowDiscard("home", "resident")).toBe(true);
-    } finally {
-      h.close();
-    }
+  it("저장소에서 불러온 기록은 커밋마다 저장되고, 다시 불러오면 같은 줄 · 같은 번호다(처리표 bus_seen은 저장하지 않는다)", async () => {
+    const g = new MemoryGraph();
+    const h = await HistoryDb.load(g, "rt");
+    h.add("vlm", 1, "한 줄", { data: { a: [1, { b: null }] } });
+    h.cupAnswers.remember("home", "resident", true);
+    h.once({ topic: "/t", group: "g", key: "k", msg: "m", boot: "b" }, () => h.add("device", 2, "둘"));
+    await h.flush();
+    await h.close();
+    expect(await g.load("rt", "BusSeen").catch(() => [])).toEqual([]);
+    const again = await HistoryDb.load(g, "rt");
+    expect(again.list({}).map((r) => [r.id, r.text, r.data])).toEqual([[1, "한 줄", { a: [1, { b: null }] }], [2, "둘", null]]);
+    expect(again.cupAnswers.allowDiscard("home", "resident")).toBe(true);
+    again.add("vlm", 3, "셋");
+    expect(again.list({}).at(-1)!.id).toBe(3);
   });
 
-  it("연 뒤 첫 줄부터 시간축 줄은 NORMAL로 넣는다", () => {
-    // 구조를 바꾸지 않고 본다(트리거를 만들면 준비해 둔 문장이 다시 준비되어 실제와 다르게 돈다): 시간축 INSERT가 실행되기 직전의 설정을 읽는다.
-    const proto = DatabaseSync.prototype;
-    const prepare = proto.prepare;
-    const seen: number[] = [];
-    let h: HistoryDb | undefined;
-    try {
-      proto.prepare = function (this: DatabaseSync, sql: string) {
-        const st = prepare.call(this, sql);
-        if (!sql.startsWith("INSERT INTO events")) return st;
-        return new Proxy(st, {
-          get: (t, k) => k === "run"
-            ? (...a: Parameters<typeof t.run>) => { seen.push((prepare.call(this, "PRAGMA synchronous").get() as { synchronous: number }).synchronous); return t.run(...a); }
-            : typeof Reflect.get(t, k) === "function" ? (Reflect.get(t, k) as (...x: unknown[]) => unknown).bind(t) : Reflect.get(t, k),
-        });
-      } as typeof prepare;
-      h = HistoryDb.open(join(mkdtempSync(join(tmpdir(), "db-")), "sync.db"));
-      h.add("vlm", 1, "첫 줄");
-      h.add("vlm", 2, "둘째 줄");
-      h.add("vlm", 3, "셋째 줄");
-      expect(seen).toEqual([1, 1, 1]);
-      expect(h.db.prepare("PRAGMA synchronous").get()).toEqual({ synchronous: 2 });
-    } finally {
-      proto.prepare = prepare;   // 열기가 실패해도 다음 시험에 감싼 prepare가 남지 않게 먼저 되돌린다
-      h?.close();
-    }
+  it("저장이 실패하면 ok()가 false이고 flush가 던진다. 다음 저장이 되면 다시 true", async () => {
+    const g = new MemoryGraph();
+    const h = await HistoryDb.load(g, "rt");
+    g.fail();
+    h.add("vlm", 1, "한 줄");
+    await expect(h.flush()).rejects.toThrow();
+    expect(h.ok()).toBe(false);
+    h.add("vlm", 2, "둘");
+    await h.flush();
+    expect(h.ok()).toBe(true);
+    expect((await g.load("rt", "Event")).length).toBe(2);
+  });
+
+  it("읽기 전용 보기는 같은 줄을 읽고 쓰면 readonly 오류", () => {
+    const h = HistoryDb.memory();
+    const ro = h.readOnly();
+    h.add("vlm", 1, "한 줄");
+    expect(ro.list({}).map((r) => r.text)).toEqual(["한 줄"]);
+    expect(() => ro.add("vlm", 2, "둘")).toThrow(/readonly/i);
+    expect(() => ro.cupAnswers.remember("h", "r", true)).toThrow(/readonly/i);
   });
 
   it("닫은 뒤에는 ok()가 false다", () => {
-    const h = HistoryDb.open(":memory:");
+    const h = HistoryDb.memory();
     h.close();
     expect(h.ok()).toBe(false);
   });
 
   it("한 시간축에 종류별로 쌓고 하루·종류·시각으로 꺼낸다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const t = Date.UTC(2026, 10, 7, 12); // 서울 21:00
     db.add("detection", t, "컵 보임", { subject: "cup_1" });
     db.add("decision", t + 1000, "대기", { data: { task_index: -1 } });
@@ -88,7 +75,7 @@ describe("기록 DB", () => {
   });
 
   it("같은 시각이면 넣은 순으로 꺼낸다(latest도 같은 순)", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const t = Date.UTC(2026, 10, 7, 12);
     for (const [i, kind] of (["yolo", "device", "mode", "decision"] as HistoryKind[]).entries()) db.add(kind, t, String(i + 1));
     const q = { day: "2026-11-07", kinds: ["yolo", "device", "mode", "decision"] as HistoryKind[] };
@@ -97,17 +84,39 @@ describe("기록 DB", () => {
     expect(db.list({ latest: true, limit: 3 }).map((r) => r.text)).toEqual(["2", "3", "4"]);
   });
 
-  it("다시 열어도 기록이 남는다", () => {
-    const path = join(mkdtempSync(join(tmpdir(), "db-")), "noonchi.db");
-    const a = HistoryDb.open(path);
+  it("집 사건을 세션 · 집 · 사건 종류 · id · 시각 · seq로 거르고 id 순으로 반환한다", () => {
+    const db = HistoryDb.memory();
+    const data = { home_id: "home", event: "node_delivery", seq: 2 };
+    const add = (text: string, options: {
+      atMs?: number; subject?: string; kind?: HistoryKind; data?: Record<string, unknown>;
+    } = {}) => db.add(options.kind ?? "household", options.atMs ?? 20, text, {
+      subject: options.subject ?? "session", data: { ...data, ...options.data },
+    });
+    add("이미 본 id");
+    add("첫째");
+    add("다른 세션", { subject: "another" });
+    add("다른 집", { data: { home_id: "other" } });
+    add("다른 사건", { data: { event: "agent_trace" } });
+    add("다른 종류", { kind: "execution" });
+    add("나중 시각", { atMs: 21 });
+    add("다음 seq", { data: { seq: 3 } });
+    add("seq 없음", { data: { seq: undefined } });
+    add("둘째", { atMs: 10, data: { seq: 1 } });
+
+    const query = { session: "session", home: "home", event: "node_delivery", afterId: 1, untilMs: 20, maxSeq: 2, limit: 10 };
+    const read = db.readOnly();
+    expect(read.householdRows(query).map((row) => [row.id, row.text])).toEqual([[2, "첫째"], [10, "둘째"]]);
+    expect(read.householdRows({ ...query, limit: 1 }).map((row) => row.id)).toEqual([2]);
+    expect(read.householdRows({ ...query, untilMs: undefined, maxSeq: undefined }).map((row) => row.id)).toEqual([2, 7, 8, 10]);
+  });
+
+  it("다시 불러와도 기록이 남는다", async () => {
+    const g = new MemoryGraph();
+    const a = await HistoryDb.load(g, "rt");
     a.add("feedback", 1, "다 마신 뒤에만 치워 줘");
-    a.close();
-    const b = HistoryDb.open(path);
-    try {
-      expect(b.list({}).map((r) => r.text)).toEqual(["다 마신 뒤에만 치워 줘"]);
-    } finally {
-      b.close();
-    }
+    await a.close();
+    const b = await HistoryDb.load(g, "rt");
+    expect(b.list({}).map((r) => r.text)).toEqual(["다 마신 뒤에만 치워 줘"]);
   });
 
   it("날짜는 HISTORY_TZ_MINUTES 시간대(기본 540)로 나눈다. 틀린 값이면 시작을 막는다", () => {
@@ -116,7 +125,7 @@ describe("기록 DB", () => {
     expect(historyTzMinutes({ HISTORY_TZ_MINUTES: "-300" })).toBe(-300);
     expect(() => historyTzMinutes({ HISTORY_TZ_MINUTES: "9시" })).toThrow(/HISTORY_TZ_MINUTES/);
     expect(() => historyTzMinutes({ HISTORY_TZ_MINUTES: "900" })).toThrow(/HISTORY_TZ_MINUTES/);
-    const utc = HistoryDb.open(":memory:", 0);
+    const utc = HistoryDb.memory(0);
     expect(utc.offsetMinutes).toBe(0);
     expect(utc.dayOf(Date.UTC(2026, 10, 7, 23))).toBe("2026-11-07");
   });
@@ -127,7 +136,7 @@ describe("기록기", () => {
   const NOW = Date.UTC(2026, 10, 7, 11); // 서울 20:00
 
   function wired() {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const subs: {
       device?: (s: DeviceState, o?: DeviceNote) => void; brain?: (l: BrainLog) => void; plan?: (p: PlanView) => void; mode?: (m: ControlMode) => void;
     } = {};
@@ -239,7 +248,7 @@ describe("기록기", () => {
   });
 
   it("떼면 더 적지 않는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     let offs = 0;
     const stop = attachRecorder(db, {
       onDevice: () => () => { offs++; }, onBrain: () => () => { offs++; }, onPlan: () => () => { offs++; }, onMode: () => () => { offs++; },
@@ -253,7 +262,7 @@ describe("한 번만 쓰기(기록 노드)", () => {
   const key = (msg: string, boot = "b1") => ({ topic: "/world/changes", group: "recorder", key: "_", msg, boot });
 
   it("같은 메시지 열쇠는 한 번만 쓰고, 기록 줄과 처리표가 한 트랜잭션이다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     expect(db.once(key("b1/h#1/world/i1/1"), () => db.add("world", 1000, "컵 보임"))).toBe(true);
     expect(db.once(key("b1/h#1/world/i1/1"), () => db.add("world", 1000, "컵 보임"))).toBe(false);
     expect(() => db.once(key("b1/h#1/world/i1/2"), () => { db.add("world", 2000, "반쯤 쓴 줄"); throw new Error("쓰다 실패"); })).toThrow("쓰다 실패");
@@ -263,7 +272,7 @@ describe("한 번만 쓰기(기록 노드)", () => {
   });
 
   it("다른 기동의 처리표 줄을 지운다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.once(key("b0/h#1/world/i1/1", "b0"), () => {});
     db.once(key("b1/h#1/world/i1/1", "b1"), () => {});
     db.forgetOtherBoots("b1");
@@ -272,7 +281,7 @@ describe("한 번만 쓰기(기록 노드)", () => {
   });
 
   it("가전 지난 값을 기기마다 남기고 읽는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     expect(db.deviceLast("tv")).toBeNull();
     db.setDeviceLast("tv", { on: true });
     db.setDeviceLast("tv", { on: false });
@@ -282,7 +291,7 @@ describe("한 번만 쓰기(기록 노드)", () => {
 
 describe("기억 종류 나누기", () => {
   it("후보 판본(fsm_candidates)은 실행 기억으로 뽑히지 않고 candidatesFor로만 읽는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const robot = db.saveMemory({ kind: "fsm", memory: CUP_FSM_MEMORY, day: "2026-11-10", appliesDay: "2026-11-11", source: "reflection" });
     const cand = db.saveMemory({ kind: "fsm_candidates", memory: candidateFsmOf(CUP_FSM_MEMORY), day: "2026-11-10", appliesDay: "2026-11-11", source: "reflection" });
     expect(cand).toBeGreaterThan(robot);
@@ -297,7 +306,7 @@ describe("기억 종류 나누기", () => {
 
 describe("TV 시청 종료 기록", () => {
   it("/act/tv_habit을 「TV 시청 관측」 줄로 남기고, tvHabitEvents가 시스템 날 범위의 사건을 시각 차례로 돌려준다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       const write = machineWrites(db)["/act/tv_habit"] as (body: TvHabitEvent) => void;
       const at = Date.parse("2026-11-20T11:00:00Z");
@@ -315,7 +324,7 @@ describe("TV 시청 종료 기록", () => {
 
 describe("컵 사건 기록", () => {
   it("/act/cup_observation을 「컵 사용 관측」 줄로 남기고, cupEvents가 시스템 날 범위의 사건을 시각 차례로 돌려준다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       const write = machineWrites(db)["/act/cup_observation"] as (body: CupEvent) => void;
       const base = { home: "h", cup: "cup_1", surface: "table_1" };

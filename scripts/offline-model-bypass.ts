@@ -15,6 +15,8 @@ import { TriggerPicker } from "../src/brain/userfsm/pick.js";
 import { judgmentKey } from "../src/brain/userfsm/recorded.js";
 import { IDLE, NOTHING, UserFsmRunner, type CameraResult, type Happened } from "../src/brain/userfsm/run.js";
 import { readOpening, type Opening } from "./offline-bypass-input.js";
+import dotenv from "dotenv";
+import { graphConfig, openGraph } from "../src/store/graph.js";
 import { cacheEntries, captureApi, captureOpening } from "./offline-bypass-capture.js";
 
 const num = z.number().finite();
@@ -132,8 +134,7 @@ function archived(j: Row) {
     ...(j.activities ? { activities: j.activities } : {}), ...(j.timer_ends ? { timer_ends: j.timer_ends } : {}) };
 }
 
-async function evaluate(dir: string, cache: string | undefined, offsetMinutes: number, captureDir?: string) {
-  const input = readOpening(dir, offsetMinutes);
+async function evaluate(dir: string, input: Opening | null, cache: string | undefined, offsetMinutes: number, captureDir?: string) {
   const selection = input && openingRule(input, offsetMinutes);
   const eligible = selection ? input : null;
   const bytes = readFileSync(join(dir, "evidence.json"));
@@ -249,16 +250,22 @@ function benchmark(inputs: Opening[], offsetMinutes: number) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  dotenv.config({ quiet: true });
   const { positionals, values } = parseArgs({ allowPositionals: true, options: {
-    out: { type: "string" }, "capture-src": { type: "string", multiple: true }, "cache-root": { type: "string" },
+    out: { type: "string" }, scope: { type: "string", multiple: true }, "capture-src": { type: "string", multiple: true }, "cache-root": { type: "string" },
     "offset-minutes": { type: "string", default: "540" } } });
-  if (!positionals.length) throw Error("Usage: node --import tsx scripts/offline-model-bypass.ts [--cache-root DIR] [--capture-src DIR per take] [--offset-minutes 540] [--out FILE] TAKE_DIR ...");
+  const scopes = values.scope ?? [];
+  if (!positionals.length || scopes.length !== positionals.length) throw Error("Usage: node --import tsx scripts/offline-model-bypass.ts --scope SCOPE TAKE_DIR [--scope SCOPE TAKE_DIR ...] [--cache-root DIR] [--capture-src DIR per take] [--offset-minutes 540] [--out FILE]");
   if (values["capture-src"]) assert.equal(values["capture-src"].length, positionals.length, "Supply one capture checkout per take");
   const offset = z.coerce.number().int().min(-840).max(840).parse(values["offset-minutes"]);
   const dirs = positionals.map(p => resolve(p));
+  const graph = await openGraph(graphConfig(process.env));
+  let openings: (Opening | null)[];
+  try { openings = await Promise.all(scopes.map((scope) => readOpening(graph, scope, offset))); }
+  finally { await graph.close(); }
   const takes = [];
-  for (const [i, dir] of dirs.entries()) takes.push(await evaluate(dir, values["cache-root"], offset, values["capture-src"]?.[i]));
-  const inputs = dirs.map(dir => readOpening(dir, offset)).filter((x): x is Opening => x !== null && openingRule(x, offset) !== null);
+  for (const [i, dir] of dirs.entries()) takes.push(await evaluate(dir, openings[i] ?? null, values["cache-root"], offset, values["capture-src"]?.[i]));
+  const inputs = openings.filter((x): x is Opening => x !== null && openingRule(x, offset) !== null);
   const result = JSON.stringify({ scope: "Fixed recorded requests and alarm publications. Recorded post-picker fallbacks.",
     offsetMinutes: offset, node: process.version, cpu: cpus()[0]?.model, parallelism: availableParallelism(),
     ruleBenchmark: benchmark(inputs, offset), observedEndToEndSpeedup: null, takes }, null, 2);

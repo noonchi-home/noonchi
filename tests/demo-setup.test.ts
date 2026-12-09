@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
-import { HistoryDb } from "../src/brain/history/db.js";
+import { openRuntimeHistory } from "../src/brain/history/runtime.js";
 import { learnedEdges, type EdgeLine } from "../src/brain/history/habits.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { findRoutines, routineEdge, STUDY_STATE } from "../src/brain/history/routines.js";
@@ -109,7 +109,7 @@ async function fakeServer(home = "mokryeon_180b"): Promise<Fake> {
 const runs = (f: Fake) => f.calls.filter((c) => c === "POST /api/reflection/run");
 
 describe("시연 폴더(day1·week)", () => {
-  it("day1이 설정·시작 위치·빈 기록 DB 세 파일을 쓴다", async () => {
+  it("day1이 설정·시작 위치와 Neo4j 초기 값을 저장한다", async () => {
     const dir = join(tmp(), "day1");
     await run(["day1", "--dir", dir]);
     const home = join(dir, "homes", "mokryeon_180b");
@@ -118,26 +118,37 @@ describe("시연 폴더(day1·week)", () => {
     expect(start.version).toBe(1);
     const pose = startFor(loadScene(resolveHome("twin", "mokryeon_180b"))!, DEMO_STARTS.cup.target, DEMO_STARTS.cup.distanceM);
     expect(start.start.position).toEqual(pose.position);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     expect(db.list({ limit: 10 })).toEqual([]);
     expect(db.cupAnswers.allowDiscard("mokryeon_180b", db.cupAnswers.demoResident("mokryeon_180b", 1))).toBe(true);
-    db.close();
+    await dbHandle.close();
   });
 
   it("기록 DB가 있는 폴더에 week를 다시 하면 멈추고, --fresh는 옛 폴더를 옮기고 새로 만든다. 서버가 켜져 있으면 --fresh도 멈춘다", async () => {
     const base = tmp();
     const dir = join(base, "week");
     await run(["week", "--dir", dir, "--api", CLOSED]);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     expect(db.list({ kinds: ["reflection"] })).toEqual([]);
     expect(db.list({ limit: 10 }).length).toBeGreaterThan(0);
-    db.close();
+    db.add("feedback", NOW, "백업에서 읽을 기록");
+    await dbHandle.close();
     await expect(run(["week", "--dir", dir, "--api", CLOSED])).rejects.toThrow(/--fresh로 새로 시작하세요/);
     const up = await fakeServer();
     await expect(run(["week", "--dir", dir, "--fresh", "--api", up.url])).rejects.toThrow(/서버를 먼저 끄세요/);
     await run(["week", "--dir", dir, "--fresh", "--api", CLOSED]);
-    expect(readdirSync(base).filter((n) => n.startsWith("week.old-"))).toHaveLength(1);
-    expect(existsSync(join(dir, "noonchi.db"))).toBe(true);
+    const backups = readdirSync(base).filter((n) => n.startsWith("week.old-"));
+    expect(backups).toHaveLength(1);
+    expect(existsSync(join(dir, "setup.json"))).toBe(true);
+    const old = await openRuntimeHistory(join(base, backups[0]!), { env });
+    const fresh = await openRuntimeHistory(dir, { env });
+    try {
+      const rows = (history: typeof old) => history.db.list({ kinds: ["feedback"], since: NOW }).map((row) => row.text);
+      expect(rows(old)).toEqual(["백업에서 읽을 기록"]);
+      expect(rows(fresh)).toEqual([]);
+    } finally { await Promise.all([old.close(), fresh.close()]); }
   }, 60_000);
 });
 
@@ -158,9 +169,10 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
     await expect(run(["week", "--dir", dir, "--fresh", "--api", slow])).rejects.toThrow(/서버가 꺼졌는지 알 수 없어요/);
     expect(readdirSync(base)).toEqual(["week"]);
     await expect(run(["reflect", "--scripted", "--dir", dir, "--api", slow])).rejects.toThrow(/서버가 꺼졌는지 알 수 없어요/);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     expect(db.list({ kinds: ["reflection"] })).toEqual([]);
-    db.close();
+    await dbHandle.close();
   }, 60_000);
 
   it("그 폴더를 쓰는 서버가 다른 포트에서 돌면(그 폴더의 서버 잠금이 잡혀 있음) --api가 꺼져 있어도 --fresh·--scripted가 멈추고, 놓으면 진행한다", async () => {
@@ -173,9 +185,10 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
       await expect(run(["week", "--dir", dir, "--fresh", "--api", CLOSED])).rejects.toThrow(/서버를 먼저 끄세요: 이 폴더를 쓰는 서버가 켜져 있어요/);
       expect(readdirSync(base)).toEqual(["week"]);
       await expect(run(["reflect", "--scripted", "--dir", dir, "--api", CLOSED])).rejects.toThrow(/서버를 먼저 끄세요: 이 폴더를 쓰는 서버가 켜져 있어요/);
-      const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+      const dbHandle = await openRuntimeHistory(dir, { env });
+      const db = dbHandle.db;
       expect(db.list({ kinds: ["reflection"] })).toEqual([]);
-      db.close();
+      await dbHandle.close();
     } finally {
       held.release();
     }
@@ -214,9 +227,9 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
     expect(results.map((r) => (r.status === "rejected" ? String(r.reason) : "떴음"))).toEqual(results.map(() => expect.stringMatching(/이 폴더를 쓰는 서버가 이미 있어요/)));
     const moved = readdirSync(base).filter((n) => n.startsWith("week.old-"));
     expect(moved).toHaveLength(1);
-    expect(readdirSync(join(base, moved[0]!))).toEqual(expect.arrayContaining(["noonchi.db", "setup.json"]));
-    expect(readdirSync(join(base, moved[0]!)).some((n) => n.startsWith("server.lock.db"))).toBe(false);
-    expect(existsSync(join(dir, "noonchi.db"))).toBe(true);
+    expect(readdirSync(join(base, moved[0]!))).toEqual(expect.arrayContaining(["homes", "setup.json"]));
+    expect(readdirSync(join(base, moved[0]!)).some((n) => n.startsWith("server.lock"))).toBe(false);
+    expect(existsSync(join(dir, "setup.json"))).toBe(true);
     expect(lockFree(dir)).toBe(true);
   }, 60_000);
 
@@ -242,12 +255,7 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
     const runs = await Promise.all([once(), once()]);
     expect(runs.map((r) => r.code).sort()).toEqual([0, 1]);
     expect(runs.find((r) => r.code === 1)!.err).toMatch(/서버를 먼저 끄세요|기록 DB가 이미 있어요/);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
-    try {
-      expect(db.list({ limit: 1 })).toHaveLength(1);
-    } finally {
-      db.close();
-    }
+    expect(JSON.parse(readFileSync(join(dir, "setup.json"), "utf8"))).toMatchObject({ done: true });
   }, 120_000);
 
   it("--fresh 백업 폴더 이름이 이미 있으면(같은 초) 그 폴더는 건드리지 않고 뒤에 번호를 붙인 새 이름으로 옮긴다", async () => {
@@ -262,8 +270,8 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
     expect(readdirSync(taken)).toEqual(["keep.txt"]);
     const fresh = readdirSync(base).filter((n) => n.startsWith("week.old-") && join(base, n) !== taken);
     expect(fresh).toEqual([`${basename(taken)}-2`]);
-    expect(readdirSync(join(base, fresh[0]!))).toEqual(expect.arrayContaining(["noonchi.db", "setup.json"]));
-    expect(existsSync(join(dir, "noonchi.db"))).toBe(true);
+    expect(readdirSync(join(base, fresh[0]!))).toEqual(expect.arrayContaining(["homes", "setup.json"]));
+    expect(existsSync(join(dir, "setup.json"))).toBe(true);
   }, 60_000);
 
   it("--fresh는 옮기기 전에 표시 파일(RESTORE_NEEDED.json)을 먼저 쓴다: 쓰기가 실패하면 아무것도 옮기지 않고 멈추고, 옮기기·새로 쓰기가 다 끝나면 표시 파일이 남지 않는다", async () => {
@@ -288,7 +296,8 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
     const base = tmp();
     const dir = join(base, "week");
     await run(["week", "--dir", dir, "--api", CLOSED]);
-    const names = readdirSync(dir).filter((n) => !n.startsWith("server.lock.db")).sort();
+    writeFileSync(join(dir, "extra.json"), "{}");
+    const names = readdirSync(dir).filter((n) => !n.startsWith("server.lock")).sort();
     expect(names.length).toBeGreaterThanOrEqual(3);
     const first = names[0]!;
     const last = names.at(-1)!;
@@ -317,19 +326,23 @@ describe("서버가 꺼졌는지(--fresh·--scripted)", () => {
     await expect(run(["reflect", "--scripted", "--dir", dir, "--api", CLOSED])).rejects.toThrow(/--fresh 복구가 덜 끝났어요/);
   }, 60_000);
 
-  it.skipIf(process.platform !== "win32")("--fresh: 옛 항목 가운데 열린 파일이 있어 옮기지 못하면 옮긴 것을 되돌리고 멈춘다(Windows)", async () => {
+  it("--fresh는 파일 이동이 실패하면 옮긴 항목을 돌려놓고 기록을 보존한다", async () => {
     const base = tmp();
     const dir = join(base, "week");
     await run(["week", "--dir", dir, "--api", CLOSED]);
     const before = readdirSync(dir).sort();
-    // 잠금 없이 그 폴더의 기록 DB를 연다
-    const open = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const rename = (from: string, to: string) => {
+      if (dirname(from) === dir && basename(from) === "setup.json") throw Object.assign(new Error("busy"), { code: "EBUSY" });
+      renameSync(from, to);
+    };
+    await expect(demoSetup(["week", "--dir", dir, "--fresh", "--api", CLOSED], { env, now: () => NOW, rename })).rejects.toThrow(/옛 항목을 옮기지 못했어요/);
+    expect(readdirSync(base)).toEqual(["week"]);
+    expect(readdirSync(dir).sort()).toEqual(before);
+    const history = await openRuntimeHistory(dir, { env });
     try {
-      await expect(run(["week", "--dir", dir, "--fresh", "--api", CLOSED])).rejects.toThrow(/옛 항목을 옮기지 못했어요/);
-      expect(readdirSync(base)).toEqual(["week"]);
-      expect(readdirSync(dir)).toEqual(expect.arrayContaining(before));
+      expect(history.db.list({ limit: 1 })).toHaveLength(1);
     } finally {
-      open.close();
+      await history.close();
     }
   }, 60_000);
 
@@ -420,14 +433,15 @@ describe("오늘부터 쓰는 반성(reflect)", () => {
     const dir = join(tmp(), "week");
     await run(["week", "--dir", dir, "--api", CLOSED]);
     await run(["reflect", "--scripted", "--dir", dir, "--api", CLOSED]);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     const v = db.memoryFor(TODAY)!;
     expect(v).toMatchObject({ source: "synthetic", appliesDay: TODAY });
     expect(learnedEdges(CUP_FSM_MEMORY, v.memory as FsmMemory).some(silentAircon)).toBe(true);
     const row = db.list({ kinds: ["reflection"] }).at(-1)!;
     expect(row.data).toMatchObject({ synthetic: true, ok: true, version: v.version, applies_day: TODAY });
     expect((row.data as { active: EdgeLine[] }).active.some(silentAircon)).toBe(true);
-    db.close();
+    await dbHandle.close();
   }, 60_000);
 });
 
@@ -435,17 +449,19 @@ describe("하루를 넘긴 폴더(하루 마치기)", () => {
   it("learned·water·reflect --scripted는 하루를 넘긴 폴더면 넣지 않고 멈춘다", async () => {
     const dir = join(tmp(), "week");
     await run(["week", "--dir", dir, "--api", CLOSED]);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     db.skipDay(NOW - 60_000, db.dayOf(NOW - 60_000));
     const versions = db.latestMemoryVersion();
-    db.close();
+    await dbHandle.close();
     for (const args of [["learned"], ["water"], ["reflect", "--scripted"]]) {
       await expect(run([...args, "--dir", dir, "--api", CLOSED]), args.join(" ")).rejects.toThrow(/하루를 넘긴 폴더예요/);
     }
-    const after = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const afterHandle = await openRuntimeHistory(dir, { env });
+    const after = afterHandle.db;
     expect(after.latestMemoryVersion()).toBe(versions);
     expect(after.list({ kinds: ["help"] })).toEqual([]);
-    after.close();
+    await afterHandle.close();
   }, 60_000);
 });
 
@@ -454,10 +470,11 @@ describe("배운 뒤 기억 넣기(learned)", () => {
     const dir = join(tmp(), "day1");
     await run(["day1", "--dir", dir, "--api", CLOSED]);
     const logs = await run(["learned", "--dir", dir, "--api", CLOSED]);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     expect(db.memoryVersion(db.pinnedMemory(TODAY)!)!.memory).toEqual(LEARNED_FSM_MEMORY);
     expect(db.list({ kinds: ["reflection"] }).at(-1)!.data).toMatchObject({ synthetic: true, ok: true, applies_day: TODAY });
-    db.close();
+    await dbHandle.close();
     expect(logs.at(-1)).toMatch(/^배운 뒤 기억 \d+판을 2026-11-14부터 쓰게 넣었어요$/);
   });
 
@@ -470,9 +487,10 @@ describe("배운 뒤 기억 넣기(learned)", () => {
     } finally {
       held.release();
     }
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     expect(db.pinnedMemory(TODAY)).toBeNull();
-    db.close();
+    await dbHandle.close();
   });
 });
 
@@ -482,7 +500,8 @@ describe("시나리오 2 나흘째 준비(water)", () => {
     await run(["day1", "--dir", dir, "--api", CLOSED]);
     const logs = await run(["water", "--dir", dir, "--api", CLOSED]);
     await run(["water", "--dir", dir, "--api", CLOSED]);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const dbHandle = await openRuntimeHistory(dir, { env });
+    const db = dbHandle.db;
     const helps = db.list({ kinds: ["help"] });
     expect(helps.map((r) => r.text)).toEqual([
       "20:02 · 책상에서 공부 중 · 물 한 잔 요청 · 전달 완료",
@@ -497,7 +516,7 @@ describe("시나리오 2 나흘째 준비(water)", () => {
     const study = memory.states.find((s) => s.id === STUDY_STATE)!;
     expect(study.next.some((e) => e.action === WATER_ACTION && e.on === routineEdge(routines[0]!).on)).toBe(true);
     expect(db.list({ kinds: ["reflection"] }).at(-1)!.data).toMatchObject({ synthetic: true, ok: true, applies_day: TODAY });
-    db.close();
+    await dbHandle.close();
     expect(logs.at(-1)).toMatch(/^지난 사흘 물 한 잔 도움 기록을 넣고, 습관 화살표를 든 기억 \d+판을 2026-11-14부터 쓰게 넣었어요$/);
   });
 });

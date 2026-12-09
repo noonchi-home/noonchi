@@ -14,7 +14,23 @@ The default view has three panels: Vision (16:9) on top of the left column, Digi
 
 The Agent Trace lists activities oldest first, so the newest activity is at the bottom. While the reader is at the bottom, the panel follows new activities. Scrolling up keeps the position, and a **N new** pill counts the activities that arrived below; pressing it returns to the bottom. The feed groups rows by `activity_id` and applies revisions to the existing row ID. A running activity shows the current row's `NAME · INPUT`, and an ended one shows its result and reason. Expanding an activity lists its rows as `NAME · INPUT → OUTPUT` with the time taken. Related model calls nest under their active tool when the same activity has a recorded `cause_id`. An activity folds about two seconds after an explicit end or stop; earlier updates cannot reopen it, and the reader can still expand it. Observation rows without references (VLM 장면 해석, 사용자 상태 변화, 안전 상태) collect in one folded **지켜보기** activity. Public rows use fixed labels and scoped evidence references. See the [Trace contract](../src/contract/trace.ts).
 
-`TWIN_STUDIO_DIR` selects a local twin asset tree (default `twin/`). `HOME_ID` overrides the default home in `homes.json`. `RUNTIME_DIR` contains the SQLite history database and per-home settings. One server or setup operation may hold its exclusive lock at a time. Stop the process using a runtime directory before resetting that directory. Back up the runtime volume before replacing it.
+`TWIN_STUDIO_DIR` selects a local twin asset tree (default `twin/`). `HOME_ID` overrides the default home in `homes.json`. `RUNTIME_DIR` holds per-home settings, photos, and `server.lock`. A server or setup operation holds the lock while it changes the runtime. Neo4j stores history, manual learning, and user FSM versions under a scope derived from the runtime directory and learning session. Keep both the runtime directory and the Neo4j data volume when you back up a deployment. Recordings and footage checkpoints use JSONL.
+
+### Migrate existing records
+
+Stop the server that owns the runtime. Back up its files and start Neo4j. Run the importer from the environment that will run NOONCHI, using the same `RUNTIME_DIR` and learning session.
+
+```bash
+npx tsx scripts/import-sqlite-history.ts --source runtime
+```
+
+The importer reads `noonchi.db`, `manual-learning.db`, and `userfsm.db` when present. For a named session, it selects `manual-sessions/<hash>/noonchi.db` and the manual learning rows for that session. Use `--history-file FILE` to select a different history file for that session. Use `--runtime DIR` when the source is a backup outside the runtime directory. Pass an empty `--session` value if the server runs without a manual learning session. The command prints the scope used by `--scope` in the replay tools. `--replace` replaces existing records for the imported stores in that scope.
+
+For a deployed Compose runtime, stop `noonchi`, start `neo4j`, then run `docker compose --env-file .env -f deploy/compose.yaml run --rm noonchi node --import tsx scripts/import-sqlite-history.ts --source /data` before restarting the server.
+
+For archived recordings, `--bag FILE` and `--footage FILE` write an adjacent `.jsonl` file. The importer preserves the SQLite source files and leaves saved photo paths in place.
+
+The demo command `--fresh` copies old records into the backup directory's Neo4j scope before replacing the active scope. Use the `.old-*` directory and the same learning session to open those backed-up records.
 
 ## Runtime settings
 
@@ -30,6 +46,9 @@ The Agent Trace lists activities oldest first, so the newest activity is at the 
 | `VLM_WINDOW_FRAMES` | `1` | Maximum number of images in a scene request. |
 | `BRAIN_YOLO_PATH`, `BRAIN_POSE_PATH` | Segmentation and pose ONNX files under `models/` | Local perception models. `BRAIN_POSE_EVERY` controls pose sampling. |
 | `HISTORY_TZ_MINUTES`, `REFLECT_AT` | `540`, `23:30` | Local day boundary and scheduled reflection time. |
+| `NEO4J_URL`, `NEO4J_USER`, `NEO4J_DATABASE` | `bolt://127.0.0.1:7687`, `neo4j`, `neo4j` | Record store connection and database. Compose uses `bolt://neo4j:7687`. |
+| `NEO4J_PASSWORD` | Unset | Neo4j password. Development Compose uses `noonchi-dev`. |
+| `NOONCHI_LEARNING_SESSION` | `resident` for a fresh runtime | Stable learning session ID. Set an empty value to select daily mode. With the setting omitted, an existing daily runtime reopens in daily mode. |
 | `KEEP_HEARD_TEXT` | Off | Controls retention of speech text. |
 | `VOICE_REQUESTS` | Off | `1` sends phone speech that is not an answer to the shown command or question to the decision input and the dialog agent. Off drops that speech with an empty reply. |
 | `PHONE_VIDEO_DIR` | Repository `runtime/videos` | Source directory for phone video mode. Compose sets it to `/data/videos`. |

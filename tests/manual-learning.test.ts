@@ -11,6 +11,7 @@ import { makeHome } from "./helpers/home.js";
 import { VideoEvidence } from "../src/phone/video-evidence.js";
 import { engineHeader } from "../src/phone/server.js";
 import { fetchRetry } from "../src/shared/net.js";
+import { MemoryGraph } from "../src/store/graph.js";
 
 describe("수동 자기반성 세션", () => {
   const observation = (signal: ManualSignal, offsetMs: number, ref = "clip"): ManualObservation => ({
@@ -20,7 +21,7 @@ describe("수동 자기반성 세션", () => {
 
   it("같은 촬영의 시청과 화면 켜짐을 수신 순서와 무관하게 재생·반성하고 소등 요청 없이 시청을 마친다", () => {
     for (const pair of [["tv_on","watching"],["watching","tv_on"]] as const) {
-      const store = new ManualLearning(":memory:", "order", "home");
+      const store = ManualLearning.memory("order", "home");
       try {
         const inputs = [observation("tv_off",5), ...pair.map(signal => observation(signal,20)), observation("tv_off",35)];
         inputs.forEach(o => store.observe(o,"connection"));
@@ -56,7 +57,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("소등 뒤 늦게 수신한 과거 시청을 같은 녹화 구간 안에서만 촬영 순으로 검토하고 수신 원장을 보존한다", () => {
-    const store = new ManualLearning(":memory:","late","home");
+    const store = ManualLearning.memory("late","home");
     try {
       const ordered = [observation("tv_on",10), observation("tv_off",30), observation("watching",20)];
       const entries = ordered.map((o,i) => store.observe({...o,atMs:100+i},"recording"));
@@ -75,7 +76,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("빈 상태에서 사용자가 끈 관찰을 보존하고 버튼을 누른 뒤에만 TV를 한 번 끈다", () => {
-    const store = new ManualLearning(":memory:", "one", "home");
+    const store = ManualLearning.memory("one", "home");
     const input = (signal: ManualSignal, atMs: number, ref = "take1"): ManualObservation =>
       ({ atMs, signal, target: "living-tv", actor: "resident", scene: "거실", evidence: { ref, offsetMs: atMs, medium: "video" } });
     try {
@@ -102,7 +103,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("반례를 나중에 알고도 옛 판단을 바꾸지 않으며, 다른 촬영의 재사용과 실제로 도운 장면을 함께 비교한다", () => {
-    const store = new ManualLearning(":memory:", "one", "home");
+    const store = ManualLearning.memory("one", "home");
     let at = 100;
     let ref = "direct";
     const input = (signal: ManualSignal, actor: ManualObservation["actor"] = "resident", target = "cup_1") =>
@@ -139,7 +140,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("한 세션에서 TV 습관을 보존한 채 컵 반례를 배우고 두 작업을 차례로 판단한다", () => {
-    const store = new ManualLearning(":memory:", "combined", "home");
+    const store = ManualLearning.memory("combined", "home");
     let at = 0;
     let scene = "tv-example";
     const record = (target: string, signal: ManualSignal, actor: ManualObservation["actor"] = "resident") =>
@@ -180,7 +181,7 @@ describe("수동 자기반성 세션", () => {
 
   it("실제 HTTP 진입점에서 관찰·반성·과거 시점 조회를 분리한다", async () => {
     const home = makeHome();
-    const manual = new ManualLearning(":memory:", "session", "home");
+    const manual = ManualLearning.memory("session", "home");
     const app = createApp({ hub: home.hub, policy: home.policy, manual });
     const { url } = await app.listen(0, "127.0.0.1");
     const request = (path: string, body?: unknown) => fetchRetry(url + "/api/manual-learning" + path, body === undefined ? {} : {
@@ -203,7 +204,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("소등 주체를 모르거나 모의 전원만 있으면 개인 습관을 만들지 않는다", () => {
-    const store = new ManualLearning(":memory:", "uncertain", "home");
+    const store = ManualLearning.memory("uncertain", "home");
     let at = 0;
     const take = (ref: string, signals: ManualSignal[], actor: ManualObservation["actor"], medium: ManualObservation["evidence"]["medium"] = "video") => {
       for (const signal of signals) store.observe({signal, target:"tv", atMs:++at, actor: signal === "tv_off" ? actor : "resident",
@@ -221,7 +222,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("같은 사용자의 직접 소등·직접 정리·같은 컵 재사용으로 판본을 차례로 갱신한다", () => {
-    const store = new ManualLearning(":memory:", "resident-one", "home");
+    const store = ManualLearning.memory("resident-one", "home");
     let at = 0;
     let scene = "direct-off";
     const see = (target: string, signal: ManualSignal, actor: ManualObservation["actor"] = "resident") =>
@@ -258,7 +259,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("치워 준 기록이 있어도, 치운 컵을 사용자가 되찾은 이른 정리와 같은 컵 재사용을 보면 다음 활동을 기다리는 판본을 고른다", () => {
-    const store = new ManualLearning(":memory:", "resident-run", "home");
+    const store = ManualLearning.memory("resident-run", "home");
     let at = 0;
     let scene = "01";
     const see = (signal: ManualSignal, actor: ManualObservation["actor"] = "resident", target = "cup") =>
@@ -295,7 +296,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("컵 안을 확인하는 중에 시연자가 그 컵을 먼저 들어도 떠난 컵으로 남아, 손에서 본 빔 확정으로 바로 운반을 고른다(실제 04: 59.98초 듦, 61.21초 빔)", () => {
-    const store = new ManualLearning(":memory:", "resident-run", "home");
+    const store = ManualLearning.memory("resident-run", "home");
     let at = 0;
     let scene = "01";
     const see = (signal: ManualSignal, actor: ManualObservation["actor"] = "resident", target = "cup") =>
@@ -348,7 +349,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it.each(["cup_carried_by_resident","cup_carried"] as const)("마신 컵을 직접 들고 간 기록(%s)과 식탁에 남기고 떠난 기록을 구별한다", carried => {
-    const store = new ManualLearning(":memory:", "carry", "home");
+    const store = ManualLearning.memory("carry", "home");
     try {
       const observations = ["drinking","cup_on_table",carried,"cup_in_sink"] as const;
       for (const [atMs, signal] of observations.entries()) store.observe({atMs,signal,target:"cup",actor:"resident",scene:"kitchen",evidence:{ref:"recording",offsetMs:atMs,medium:"external"}});
@@ -364,7 +365,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it.each(["performer","agent"] as const)("다른 주체(%s)가 든 컵은 식탁에서 지우고 개인의 정리 습관으로 학습하지 않는다", carrier => {
-    const store = new ManualLearning(":memory:", "transit", "home");
+    const store = ManualLearning.memory("transit", "home");
     const record = (atMs:number, signal:ManualSignal, actor:ManualObservation["actor"]) =>
       store.observe({atMs,signal,actor,target:"cup",scene:"kitchen",evidence:{ref:"recording",offsetMs:atMs,medium:"external"}});
     try {
@@ -380,7 +381,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("같은 방의 다른 촬영으로 넘어가면 이전 시야로 소등하지 않고 배운 판본은 유지한다", () => {
-    const store = new ManualLearning(":memory:", "resident", "home");
+    const store = ManualLearning.memory("resident", "home");
     let at = 0;
     const see = (ref: string, signal: ManualSignal) => store.observe({ atMs: ++at, actor:"resident", target:"tv",
       scene:"living-room", signal, evidence:{ref, offsetMs:at, medium:"video"} });
@@ -398,7 +399,7 @@ describe("수동 자기반성 세션", () => {
   });
 
   it("폰 안내·응답을 소유한 계획에 멱등 기록하고 컵 운반 결과는 따로 기다린다", () => {
-    const store = new ManualLearning(":memory:", "phone", "home");
+    const store = ManualLearning.memory("phone", "home");
     try {
       const command = {kind:"phone_command",planId:"plan:manual-123",step:"pick",text:"컵을 들어 주세요"} as const;
       expect(store.receipt(command, 2, "step")).toBeUndefined();
@@ -441,25 +442,69 @@ describe("수동 자기반성 세션", () => {
     } finally { rmSync(folder,{recursive:true,force:true}); }
   });
 
-  it("한 SQLite 파일에서 세션·집을 분리하고 원래 입력을 다시 가져와도 새 증거가 생기지 않는다", () => {
-    const folder = mkdtempSync(join(tmpdir(),"noonchi-learner-"));
-    const path = join(folder,"sessions.db");
-    const one = new ManualLearning(path, "one","a");
-    const two = new ManualLearning(path, "two","a");
-    const otherHome = new ManualLearning(path, "one","b");
-    const input: ManualObservation = { atMs:2,scene:"s",actor:"resident",target:"cup",signal:"drinking",evidence:{ ref:"digest",offsetMs:4,medium:"video" } };
+  it("다시 열면 증거 순서와 판본이 같고 세션·집·런타임이 분리된다", async () => {
+    const graph = new MemoryGraph();
+    const one = await ManualLearning.load(graph, "runtime", "one", "a");
+    const two = await ManualLearning.load(graph, "runtime", "two", "a");
+    const otherHome = await ManualLearning.load(graph, "runtime", "one", "b");
+    const otherRuntime = await ManualLearning.load(graph, "other", "one", "a");
+    const input = observation("tv_off", 5);
+    const more = [observation("tv_on", 10), observation("watching", 20), observation("tv_off", 35)];
+    let snapshot: ReturnType<ManualLearning["snapshot"]>;
     try {
       one.observe(input);
       expect(one.observe({...input,atMs:20,scene:"replay"}).seq).toBe(1);
       expect(() => one.observe({...input,actor:"performer"})).toThrow();
       expect(two.cursor).toBe(0);
       expect(otherHome.cursor).toBe(0);
+      expect(otherRuntime.cursor).toBe(0);
       expect(() => one.reflect("obsolete",0,3)).toThrow();
       expect(() => one.restore("unseen",1,{fsm:77,policy:22},4)).toThrow();
       expect(one.cursor).toBe(1);
-    } finally { one.close(); two.close(); otherHome.close(); }
-    const reopened = new ManualLearning(path,"one","a");
-    try { expect(reopened.snapshot().entries[0]?.observation).toEqual(input); }
-    finally { reopened.close(); rmSync(folder,{recursive:true,force:true}); }
+      more.forEach(o => one.observe(o));
+      const reflected = one.reflect("review", 4, 36);
+      expect(reflected.versions.fsm).toBe(1);
+      expect(one.reflect("review-repeat", 4, 37)).toEqual(reflected);
+      expect(one.claimDispatch("manual-restart", 38)).toBe(true);
+      snapshot = one.snapshot();
+    } finally { await Promise.all([one.close(), two.close(), otherHome.close(), otherRuntime.close()]); }
+    const reopened = await ManualLearning.load(graph, "runtime", "one", "a");
+    try {
+      expect(reopened.snapshot()).toEqual(snapshot);
+      expect(reopened.observe(input).seq).toBe(1);
+      expect(reopened.reflect("review-repeat", 4, 39)).toEqual(snapshot.entries.at(-1));
+      expect(reopened.claimDispatch("manual-restart", 40)).toBe(false);
+      expect(reopened.receipt({ kind: "phone_command", planId: "plan:manual-restart", step: "off", text: "TV 끄기" }, 41, "done")?.receipt?.selection)
+        .toEqual({ seq: snapshot.seq, versions: snapshot.versions });
+    } finally { await reopened.close(); }
+  });
+
+  it("저장 실패를 알리고 다음 쓰기에서 앞선 증거도 저장한다", async () => {
+    const graph = new MemoryGraph();
+    const logs: string[] = [];
+    const store = await ManualLearning.load(graph, "runtime", "one", "a", { log: line => logs.push(line) });
+    await store.flush();
+    graph.fail();
+    store.observe(observation("tv_on", 5));
+    await expect(store.flush()).rejects.toThrow("그래프 저장 실패");
+    await expect(store.flush()).rejects.toThrow("그래프 저장 실패");
+    expect(store.healthy()).toBe(false);
+    expect(logs).toContainEqual(expect.stringContaining("Neo4j 저장 실패(runtime)"));
+
+    const gate = graph.gate();
+    store.observe(observation("watching", 10));
+    let closed = false;
+    const closing = store.close().then(() => { closed = true; });
+    try {
+      expect(await graph.load("runtime", "ManualEntry")).toEqual([]);
+      expect(closed).toBe(false);
+    } finally {
+      gate.open();
+      await closing;
+    }
+    expect(store.healthy()).toBe(true);
+    const reopened = await ManualLearning.load(graph, "runtime", "one", "a");
+    expect(reopened.snapshot().entries.map(entry => entry.observation?.signal)).toEqual(["tv_on", "watching"]);
+    await reopened.close();
   });
 });

@@ -14,7 +14,7 @@ const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanup.splice(0)) await close(); });
 
 async function house(opts: { initial?: "on" | "off"; result?: ToolResult; noReply?: boolean; recording?: boolean } = {}) {
-  const db = HistoryDb.open(":memory:");
+  const db = HistoryDb.memory();
   const epoch = {boot:"one", home:"house#1"};
   const clock = new VirtualClock(10);
   const log = () => {};
@@ -55,7 +55,7 @@ describe("TV power command on the node bus", () => {
     ]));
   });
   it("records an original movie offset only for a corresponding received camera frame", async () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const epoch={boot:"one",home:"house#1"}, clock=new VirtualClock(9000);
     const raw=new MemoryBus({clock});
     const ref="sha256:"+"a1".repeat(32);

@@ -56,10 +56,12 @@ describe("서버 입구", () => {
     const { bootServer } = await import("../src/server/boot.js");
     try {
       const original = await bootServer({ env: { ...env, NOONCHI_LEARNING_SESSION: "" }, log: () => {} });
-      await original.close();
+      try { await original.historyWriter.add("feedback", Date.now(), "다시 읽을 기록"); }
+      finally { await original.close(); }
       const reopened = await bootServer({ env, log: () => {} });
       try {
         expect((await fetchRetry(reopened.url + "/api/manual-learning")).status).toBe(404);
+        expect(reopened.history.list({ kinds: ["feedback"] }).map((row) => row.text)).toEqual(["다시 읽을 기록"]);
       } finally {
         await reopened.close();
       }

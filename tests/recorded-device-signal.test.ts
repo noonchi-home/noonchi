@@ -67,7 +67,7 @@ describe("녹화 읽기 연결", () => {
 
   it("녹화 근거의 tv_on은 수동 원장이 런타임을 비우지 않는다(실시간 근거였다면 다음 영상 관찰에서 비워진다)", () => {
     const run = (tvOn: ManualEvidence) => {
-      const store = new ManualLearning(":memory:", "recorded-signal", "home");
+      const store = ManualLearning.memory("recorded-signal", "home");
       const seen = (signal: ManualObservation["signal"], offsetMs: number, evidence: ManualEvidence = { ref: CLIP, offsetMs, medium: "video" }): ManualObservation =>
         ({ signal, target: signal.startsWith("cup_") || signal === "drinking" ? "cup_1" : TV, actor: "resident", scene: evidence.ref, atMs: 1000 + offsetMs, evidence });
       store.observe(seen("drinking", 20_400), "run");

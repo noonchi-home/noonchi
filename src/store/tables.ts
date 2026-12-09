@@ -23,6 +23,8 @@ export class Tables {
   #depth = 0;
   #capturing = false;
   onCommit: ((changes: Change[]) => void) | null = null;
+  /** 바뀐 것이 있었던 바깥 커밋 수(붙잡기 포함). */
+  commits = 0;
 
   constructor(names: readonly string[], shared?: Shared, readOnly = false) {
     this.#s = shared ?? new Shared(names);
@@ -120,6 +122,7 @@ export class Tables {
     this.#depth--;
     if (outer) {
       const changes = this.#changes(0);
+      if (changes.length) this.commits++;
       if (this.#capturing) {
         // 붙잡기: 바뀜만 들고 표는 되돌린다(Neo4j 커밋 뒤 apply)
         this.#rollback(0);

@@ -4,7 +4,7 @@ export { captureDetails } from "./capture-details.js";
 export { OUTPUT as TRACE_OUTPUT, TraceJournal } from "./trace.js";
 export { historyRoutes, historyRoutesVia } from "./history.js";
 export { directWriter, writeBatch, type HistoryWriter, type WriterStats } from "./writer.js";
-export { ThreadWriter } from "./thread-writer.js";
+export { GraphWriter } from "./graph-writer.js";
 export { startRecorder } from "./node.js";
 export { REPLAY_INPUTS, replay, settle } from "./replay.js";
 export { goalRecorder } from "./machines.js";

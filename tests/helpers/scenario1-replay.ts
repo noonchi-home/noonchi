@@ -561,7 +561,7 @@ export async function replayScenario(
   const memory = o.memory ?? AFTER_NEXT_FSM_MEMORY;
   const bag = Bag.open(":memory:"),
     trace: ScenarioEvent[] = [];
-  const db = HistoryDb.open(":memory:"),
+  const db = HistoryDb.memory(),
     live = new LiveScenario(scene);
   const received: PlannedCommand[] = [];
   /** 폰에 보낸 가기 명령(보낸 시각, 목적지 id). */

@@ -1,4 +1,4 @@
-// 합성 기록 넣기: 한 사람이 사는 집(기본 한양목련 180B)의 지난 며칠(기본 7일, 어제까지)을 기록 DB(RUNTIME_DIR/noonchi.db)에 넣는다.
+// 합성 기록 넣기: 한 사람이 사는 집(기본 한양목련 180B)의 지난 며칠(기본 7일, 어제까지)을 기록 DB(RUNTIME_DIR에 대응하는 Neo4j 기록 범위)에 넣는다.
 // 실시험 판단이 기댈 지난 기록(하루 요약·판단 기록·반성·기억 판본)을 만든다. 판단·OpenAI를 부르지 않는다.
 // 서버와 같은 길로 쓴다: 관찰(World State 글)·판단·계획(PlanHub, 에이전트가 낼 도구 호출 대본을 같은 계획 검사 PlanDraft에 넣음)·실행 추적(ExecutionTracker: 실제 폰 명령)을 기록기(attachRecorder)가 적고,
 // 피드백·반성 줄은 서버와 같은 글로 HistoryDb.add, 판단 기억은 memoryForDay, 기억 판본은 saveMemory로 쓴다. 관찰 텍스트는 textFromWorld가 만든다.
@@ -24,7 +24,9 @@ import type { CandidateFsm } from "../src/contract/fsm-memory.js";
 import type { PlanView, XZ } from "../src/contract/plan.js";
 import type { ControlMode } from "../src/contract/setup.js";
 import type { Facet, ObjClass, WorldChange, WorldChangeKind, WorldEye, WorldFact, WorldObject, WorldPerson, WorldView } from "../src/contract/world.js";
-import { HistoryDb, historyTzMinutes, type HistoryKind } from "../src/brain/history/db.js";
+import { type HistoryDb, type HistoryKind } from "../src/brain/history/db.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
+import { acquireServerLock, restoreNeeded } from "../src/server/lock.js";
 import { SKIPPED_FOLDER } from "./water-habit.js";
 import { FEEDBACK_TEXT, REFLECT_TEXT } from "../src/brain/history/labels.js";
 import { attachRecorder, topic, type DeviceNote } from "../src/brain/history/recorder.js";
@@ -91,13 +93,6 @@ function loadHome(id: string, twinDir?: string): HomeInfo {
   return { fp, roomAt, table, sink, side, livingAc: { id: livingAc.id, label: livingAc.label, kind: livingAc.kind }, bedAc: { id: bedAc.id, label: bedAc.label, kind: bedAc.kind }, eye };
 }
 
-/** add마다 data.synthetic = true를 붙이는 기록 DB(나머지는 그대로). */
-function marked(db: HistoryDb): HistoryDb {
-  const m = Object.create(db) as HistoryDb;
-  m.add = (kind, atMs, text, o = {}) => db.add(kind, atMs, text, { ...o, data: { ...(o.data && typeof o.data === "object" ? o.data : {}), synthetic: true } });
-  return m;
-}
-
 /** 한 주를 서버처럼 흘린다. 날마다 서버를 새로 켠 것처럼 World State·판단 번호·계획·실행 추적을 새로 둔다. */
 class Week {
   t = 0;
@@ -109,6 +104,7 @@ class Week {
   private readonly devices = topic<[DeviceState, DeviceNote?]>();
   private readonly modes = topic<[ControlMode]>();
   private readonly detach: () => void;
+  private readonly add: HistoryDb["add"];
   private readonly twin = new Map<string, Record<string, unknown>>();
   private objects = new Map<string, WorldObject>();
   private counters = new Map<string, number>();
@@ -127,7 +123,10 @@ class Week {
 
   /** seedOnly: 날마다 판본을 넣지 않는 주(memories none)의 seed 판본. 판단은 그 판본을 쓰고 그날 기억을 고정하지 않는다. */
   constructor(private readonly db: HistoryDb, readonly home: HomeInfo, private readonly seedOnly: number | null = null) {
-    this.detach = attachRecorder(db, {
+    this.add = (kind, atMs, text, o = {}) => db.add(kind, atMs, text, {
+      ...o, data: { ...(o.data && typeof o.data === "object" ? o.data : {}), synthetic: true },
+    });
+    this.detach = attachRecorder({ add: this.add, deviceLast: db.deviceLast.bind(db), setDeviceLast: db.setDeviceLast.bind(db) }, {
       onDevice: (cb) => this.devices.on(cb), onBrain: (cb) => this.brain.on(cb), onPlan: (cb) => this.plansOut.on(cb), onMode: (cb) => this.modes.on(cb), now: () => this.t,
     });
   }
@@ -383,7 +382,7 @@ class Week {
     const open = this.open();
     const picked = open.choices.find((c) => c.id === choice);
     if (!picked || !this.tracker.onAnswer(open.planId, open.stepId, choice)) throw new Error(`${this.stamp()}: ${choice} 답을 받지 않았어요`);
-    this.db.add("feedback", this.t, FEEDBACK_TEXT.answer(picked.label, open.kind, open.text), { subject: open.planId, data: { choice, via: "button" } });
+    this.add("feedback", this.t, FEEDBACK_TEXT.answer(picked.label, open.kind, open.text), { subject: open.planId, data: { choice, via: "button" } });
   }
 
   /** 실제 폰이 들은 말(src/server/home/phone.ts onAnswer와 같다). 새 폰처럼 말할 때 떠 있던 지금 명령을 at으로 싣는다. */
@@ -392,7 +391,7 @@ class Week {
     const open = this.open();
     const heard = this.tracker.onHeard(text, { kind: "command", id: open.planId, step: open.stepId });
     if (heard?.kind !== "answer") throw new Error(`${this.stamp()}: 「${text}」를 답으로 받지 않았어요`);
-    this.db.add("feedback", this.t, FEEDBACK_TEXT.answer(text, open.kind, open.text), { subject: open.planId, data: { choice: heard.choice.id, via: "voice" } });
+    this.add("feedback", this.t, FEEDBACK_TEXT.answer(text, open.kind, open.text), { subject: open.planId, data: { choice: heard.choice.id, via: "voice" } });
   }
 
   /** 이동 단계: walk면 폰 눈이 목표 1.2m 안으로 들어와 넘어가고, 아니면 목표 가까이(1.2m 밖)에서 「완료」 단추나 그 말로 넘긴다. */
@@ -435,7 +434,7 @@ class Week {
     while (this.db.pinnedMemory(appliesDay) !== null) appliesDay = addDays(appliesDay, 1);
     this.wait(38);
     const version = this.db.saveMemory({ kind: "fsm", memory, day: this.day, appliesDay, source: "synthetic" });
-    this.db.add("reflection", this.t, REFLECT_TEXT.done(version, appliesDay), { data: { day: this.day, ok: true, version, applies_day: appliesDay } });
+    this.add("reflection", this.t, REFLECT_TEXT.done(version, appliesDay), { data: { day: this.day, ok: true, version, applies_day: appliesDay } });
     this.reflections.push({ version, appliesDay });
   }
 }
@@ -665,7 +664,7 @@ export function seedHistory(db: HistoryDb, o: SeedOptions): SeedResult {
   const days = Array.from({ length: n }, (_, i) => addDays(o.end, i - n + 1));
   const seed = db.saveMemory({ kind: "fsm", memory: CUP_FSM_MEMORY, day: null, appliesDay: null, source: "synthetic" });
   const scripted = (o.memories ?? "scripted") === "scripted";
-  const w = new Week(marked(db), home, scripted ? null : seed);
+  const w = new Week(db, home, scripted ? null : seed);
   try {
     days.forEach((day, i) => liveDay(w, day, i, { scripted }));
   } finally {
@@ -681,38 +680,45 @@ export function seedHistory(db: HistoryDb, o: SeedOptions): SeedResult {
   };
 }
 
-/** 명령줄. 기록 DB는 RUNTIME_DIR/noonchi.db, 날짜는 HISTORY_TZ_MINUTES 시간대. */
-export function main(argv: string[], env: Record<string, string | undefined>, log: (line: string) => void = console.log): SeedResult | ReturnType<HistoryDb["removeSynthetic"]> {
+/** 명령줄. 기록 DB는 RUNTIME_DIR에 대응하는 Neo4j 기록 범위, 날짜는 HISTORY_TZ_MINUTES 시간대. */
+export async function main(argv: string[], env: Record<string, string | undefined>, log: (line: string) => void = console.log): Promise<SeedResult | ReturnType<HistoryDb["removeSynthetic"]>> {
   const arg = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-  const path = join(env.RUNTIME_DIR?.trim() || DEFAULT_RUNTIME_DIR, "noonchi.db");
-  const db = HistoryDb.open(path, historyTzMinutes(env));
+  const path = env.RUNTIME_DIR?.trim() || DEFAULT_RUNTIME_DIR;
+  const lock = acquireServerLock(path);
+  const messages: string[] = [];
   try {
-    if (argv.includes("--clear")) {
-      const r = db.removeSynthetic();
-      log(`합성 기록을 지웠어요: 줄 ${r.events}개, 기억 판본 ${r.memories}개, 날 고정 ${r.pins}개 (${path})`);
-      return r;
-    }
-    if (db.skips().length) throw new Error(SKIPPED_FOLDER);
-    const end = arg("--end") ?? addDays(db.dayOf(Date.now()), -1);
-    const r = seedHistory(db, { home: arg("--home") ?? (env.HOME_ID?.trim() || "mokryeon_180b"), end, days: Number(arg("--days") ?? 7), twinDir: env.TWIN_STUDIO_DIR });
-    if (r.cleared.events) log(`앞서 넣은 합성 기록 ${r.cleared.events}줄을 지웠어요`);
-    log(`합성 기록을 넣었어요: ${r.days[0]} ~ ${r.days.at(-1)} (${path})`);
-    log(`  ${Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(", ")}`);
-    if (r.latest) {
-      log(`  기억 판본 ${r.versions[0]}~${r.latest.version}판, 마지막 ${r.latest.version}판은 ${r.latest.appliesDay}부터`);
-      if (r.latest.appliesDay !== r.today.day) log(`  오늘(${r.today.day}) 판단은 이미 기억 ${r.today.version}판으로 정해서 합성 기억은 ${r.latest.appliesDay}부터 써요`);
-    }
-    log("  지우기: npx tsx scripts/seed-history.ts --clear");
-    return r;
+    const unfinished = restoreNeeded(path);
+    if (unfinished) throw new Error(unfinished);
+    const result = await withRuntimeHistory(path, (db) => db.tx(() => {
+        if (argv.includes("--clear")) {
+          const r = db.removeSynthetic();
+          messages.push(`합성 기록을 지웠어요: 줄 ${r.events}개, 기억 판본 ${r.memories}개, 날 고정 ${r.pins}개 (${path})`);
+          return r;
+        }
+        if (db.skips().length) throw new Error(SKIPPED_FOLDER);
+        const end = arg("--end") ?? addDays(db.dayOf(Date.now()), -1);
+        const r = seedHistory(db, { home: arg("--home") ?? (env.HOME_ID?.trim() || "mokryeon_180b"), end, days: Number(arg("--days") ?? 7), twinDir: env.TWIN_STUDIO_DIR });
+        if (r.cleared.events) messages.push(`앞서 넣은 합성 기록 ${r.cleared.events}줄을 지웠어요`);
+        messages.push(`합성 기록을 넣었어요: ${r.days[0]} ~ ${r.days.at(-1)} (${path})`);
+        messages.push(`  ${Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+        if (r.latest) {
+          messages.push(`  기억 판본 ${r.versions[0]}~${r.latest.version}판, 마지막 ${r.latest.version}판은 ${r.latest.appliesDay}부터`);
+          if (r.latest.appliesDay !== r.today.day) messages.push(`  오늘(${r.today.day}) 판단은 이미 기억 ${r.today.version}판으로 정해서 합성 기억은 ${r.latest.appliesDay}부터 써요`);
+        }
+        messages.push("  지우기: npx tsx scripts/seed-history.ts --clear");
+        return r;
+    }), { env, log });
+    for (const line of messages) log(line);
+    return result;
   } finally {
-    db.close();
+    lock.release();
   }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   dotenv.config({ quiet: true });
   try {
-    main(process.argv.slice(2), process.env);
+    await main(process.argv.slice(2), process.env);
   } catch (e) {
     console.error(`합성 기록을 넣지 못했어요: ${(e as Error).message}`);
     process.exit(1);

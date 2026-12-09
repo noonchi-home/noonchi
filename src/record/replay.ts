@@ -12,7 +12,7 @@ export const REPLAY_INPUTS: readonly TopicName[] = [
 ];
 
 /** 처리 장벽: 모든 노드의 줄이 비고 통로에 예약된 배달이 없는 상태가 두 번 이어질 때까지 기다린다(이어지는 발행이 몇 단계여도).
- *  writes: 차례마다 기다릴 기록 쓰기(서버의 historyWriter.flush, 기다린 쓰기 수를 준다). 기록 노드는 기록 작업 스레드가 커밋한 뒤에야 배달을 마치므로,
+ *  writes: 차례마다 기다릴 기록 쓰기(서버의 historyWriter.flush, 기다린 쓰기 수를 준다). 기록 노드는 Neo4j가 커밋한 뒤에야 배달을 마치므로,
  *  기다리지 않으면 커밋이 늦을 때(병렬 시험) 장벽이 그동안 헛돌아 maxRounds를 넘긴다. 쓰기를 기다린 차례는 조용한 차례로 세지 않는다
  *  (쓰기의 then에서 이어 보낸 쓰기를 다음 차례에 기다린다). */
 export async function settle(bus: MemoryBus, nodes: readonly BusNode[], maxRounds = 10_000, writes?: () => Promise<number>): Promise<void> {

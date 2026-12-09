@@ -400,7 +400,7 @@ describe("정적 파일·CORS", () => {
 
   it("health에 기록 시간대(분, HISTORY_TZ_MINUTES)를 담는다: 대시보드 날짜·시간 칩이 그 시간대로 쓴다. 기록 DB가 없으면 칸이 없다", async () => {
     const home = makeHome();
-    const app = createApp({ hub: home.hub, policy: home.policy, rooms: ROOMS, log: () => {}, history: HistoryDb.open(":memory:", 540) });
+    const app = createApp({ hub: home.hub, policy: home.policy, rooms: ROOMS, log: () => {}, history: HistoryDb.memory(540) });
     const { url } = await app.listen(0, "127.0.0.1");
     cleanups.push(() => app.close());
     expect((await api(url, "/api/health")).json.tz_minutes).toBe(540);

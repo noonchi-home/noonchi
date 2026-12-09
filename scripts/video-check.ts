@@ -71,7 +71,8 @@ import type { HistoryRow } from "../src/contract/history.js";
 import type { WorldObject, WorldView } from "../src/contract/world.js";
 import { EXEC_TEXT } from "../src/act/labels.js";
 import { ANY_STATE, isOldFsm } from "../src/brain/decision.js";
-import { HistoryDb, historyTzMinutes } from "../src/brain/history/db.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
+import { historyTzMinutes } from "../src/brain/history/db.js";
 import { saveLearned } from "./learned-memory.js";
 import { CLASSES, STATES } from "../src/world/vocab.js";
 import { KINDS, type DeviceKind } from "../src/devices/kinds.js";
@@ -690,8 +691,8 @@ async function startFake(clip: string, steps: string[]): Promise<Fake> {
   const runtimeDir = mkdtempSync(join(tmpdir(), "video-check-"));
   mkdirSync(join(runtimeDir, "homes", HOME), { recursive: true });
   // 치우기를 보는 판정은 배운 뒤 기억(오늘 판본)으로 돈다. seed 기억이면 떠날 때 묻는다
-  const db = HistoryDb.open(join(runtimeDir, "noonchi.db"), historyTzMinutes(process.env));
-  try { saveLearned(db, db.dayOf(Date.now())); } finally { db.close(); }
+  const graphEnv = { NEO4J_URL: "memory:" };
+  await withRuntimeHistory(runtimeDir, (db) => saveLearned(db, db.dayOf(Date.now())), { env: graphEnv });
   const logs: string[] = [];
   const closers: (() => Promise<unknown>)[] = [];
   const close = async () => {
@@ -716,7 +717,7 @@ async function startFake(clip: string, steps: string[]): Promise<Fake> {
     const srv = await startServer({
       env: {
         HUB: "memory", PORT: "0", HOST: "127.0.0.1", HOME_ID: HOME, RUNTIME_DIR: runtimeDir, PHONE_PORT: "0", PHONE_HOST: "127.0.0.1",
-        BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, OPENAI_BASE_URL: `${fake.url}/v1`, OPENAI_API_KEY: "fake-key", ...fsmLlmEnv(fakeLlm),
+        ...graphEnv, BRAIN: "1", VLM_BASE_URL: `${fake.url}/v1`, OPENAI_BASE_URL: `${fake.url}/v1`, OPENAI_API_KEY: "fake-key", ...fsmLlmEnv(fakeLlm),
       },
       // 첫 엔진 프레임부터 30초는 사람+컵, 그 뒤 컵만
       brain: { detector: new ScriptedDetector(() => {

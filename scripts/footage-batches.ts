@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, mkdirSync, statSync } from "node:fs";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, statSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { createInterface } from "node:readline";
-import { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
+import { z } from "zod";
+import { readJsonl } from "../src/record/jsonl.js";
+import { acquireFileLock } from "../src/server/lock.js";
 
 export interface FootageFrame {
   index: number;
@@ -43,17 +45,27 @@ export interface FootageCoverage {
   complete: boolean;
 }
 
-interface Identity {
-  revision: number;
-  mediaSha256: string;
-  sourceRef: string;
-  profile: string;
-  batchSize: number;
-  overlap: number;
-  width: number;
-}
+const identitySchema = z.object({
+  revision: z.literal(1), mediaSha256: z.string(), sourceRef: z.string(), profile: z.string(),
+  batchSize: z.number().int().positive(), overlap: z.number().int().nonnegative(), width: z.number().int().min(2),
+});
+type Identity = z.infer<typeof identitySchema>;
 
-const databaseFile = (output: string) => join(output, "footage.sqlite");
+const sourceSchema = z.object({ kind: z.literal("source"), identity: identitySchema,
+  numerator: z.number().int().positive(), denominator: z.number().int().positive(), pts: z.array(z.number().int()).nonempty() });
+const blockSchema = z.object({ kind: z.literal("block"), first: z.number().int().nonnegative(), last: z.number().int().nonnegative(),
+  result: z.unknown(), complete: z.boolean() });
+type Source = z.infer<typeof sourceSchema>;
+type SavedBlock = z.infer<typeof blockSchema>;
+
+export function footageCheckpointPath(output: string): string {
+  const path = join(output, "footage.jsonl");
+  if (!existsSync(path)) {
+    const legacy = join(output, "footage.sqlite");
+    if (existsSync(legacy)) throw new Error(`Convert ${legacy} using scripts/import-sqlite-history.ts --footage before opening ${path}`);
+  }
+  return path;
+}
 
 async function* outputOf(command: string, args: string[]) {
   const proc = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
@@ -74,16 +86,15 @@ async function* outputOf(command: string, args: string[]) {
 }
 
 // Store integer presentation ticks. Floating point seconds and nominal FPS cannot distinguish every VFR input.
-async function indexFrames(file: string, db: DatabaseSync, identity: Identity) {
-  const put = db.prepare("INSERT INTO frames(frame_index,pts) VALUES(?,?)");
-  let index = 0, previous = -Infinity;
+async function indexFrames(file: string, identity: Identity): Promise<Source> {
+  const ticks: number[] = [];
+  let previous = -Infinity;
   let numerator = 0, denominator = 0;
   const input = Readable.from(outputOf("ffprobe", [
     "-v", "error", "-threads", "1", "-select_streams", "v:0", "-show_frames", "-show_streams",
     "-show_entries", "frame=best_effort_timestamp:stream=time_base,nb_frames", "-of", "compact", file,
   ]));
   const lines = createInterface({ input, crlfDelay: Infinity });
-  db.exec("BEGIN IMMEDIATE");
   try {
     for await (const line of lines) {
       const parts = line.split("|");
@@ -93,22 +104,18 @@ async function indexFrames(file: string, db: DatabaseSync, identity: Identity) {
         if (!raw || !/^-?\d+$/.test(raw)) throw Error("A decoded frame has no presentation timestamp");
         const pts = Number(raw);
         if (!Number.isSafeInteger(pts) || pts < previous) throw Error("Unordered or unsafe frame timestamp: " + raw);
-        put.run(index++, pts);
+        ticks.push(pts);
         previous = pts;
       } else if (parts[0] === "stream") {
         const fraction = fields.get("time_base")?.split("/").map(Number);
         if (fraction?.length !== 2 || !fraction.every(n => Number.isSafeInteger(n) && n > 0)) throw Error("Missing video time base");
         [numerator, denominator] = fraction;
         const count = fields.get("nb_frames");
-        if (count && count !== "N/A" && Number(count) !== index) throw Error("Decoded frame count differs from the stream header");
+        if (count && count !== "N/A" && Number(count) !== ticks.length) throw Error("Decoded frame count differs from the stream header");
       }
     }
-    if (!index || !denominator) throw Error("No indexed video stream");
-    db.prepare("INSERT INTO source VALUES (1, ?, ?, ?, ?, 0)").run(JSON.stringify(identity), numerator, denominator, index);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
+    if (!ticks.length || !denominator) throw Error("No indexed video stream");
+    return sourceSchema.parse({kind:"source", identity, numerator, denominator, pts:ticks});
   } finally {
     lines.close();
     input.destroy();
@@ -147,67 +154,58 @@ async function* decode(file: string, width: number, start: number) {
   if (length || (buffer.length && !/^\s*--ffmpeg(?:--)?\s*$/.test(buffer.toString("ascii")))) throw Error("Incomplete multipart stream");
 }
 
-function coverage(db: DatabaseSync): FootageCoverage {
-  const src = db.prepare("SELECT identity,total,complete FROM source WHERE id=1").get();
-  if (!src) throw Error("The video index has not committed");
-  const id: Identity = JSON.parse(String(src.identity));
-  const row = db.prepare(`
-    WITH ordered AS (
-      SELECT first, last, LAG(last, 1, -1) OVER (ORDER BY first) AS previous FROM blocks
-    )
-    SELECT COUNT(*) AS blocks, COALESCE(MAX(last) + 1, 0) AS covered,
-           COUNT(*) FILTER (WHERE first <> previous + 1) AS gaps
-    FROM ordered
-  `).get()!;
-  if (row.gaps || Number(row.covered) > Number(src.total) || (src.complete && src.total !== row.covered)) {
-    throw Error("Non-contiguous footage checkpoint");
+function loadCheckpoint(path: string) {
+  const { rows, bytes, size } = readJsonl(path);
+  const [head, ...lines] = rows;
+  const source = head === undefined ? undefined : sourceSchema.parse(head);
+  const blocks = lines.map(line => blockSchema.parse(line));
+  if (source && source.pts.some((tick, index) => index > 0 && tick < source.pts[index - 1])) {
+    throw Error("Unordered frame timestamps in the footage checkpoint");
   }
-  return { mediaSha256:id.mediaSha256, sourceRef:id.sourceRef, profile:id.profile, frames:Number(src.total),
-    blocks:Number(row.blocks), covered:Number(row.covered), complete:src.complete === 1 };
+  for (const [index, block] of blocks.entries()) {
+    const frames = source?.pts.length ?? 0;
+    const next = index ? blocks[index - 1].last + 1 : 0;
+    if (block.first !== next || block.last < next || block.last >= frames || (block.complete && block.last !== frames - 1)) {
+      throw Error("Non-contiguous footage checkpoint");
+    }
+  }
+  return { source, blocks, bytes, size };
 }
 
-export function readFootageCoverage(output: string) {
-  const db = new DatabaseSync(databaseFile(output), { readOnly:true });
-  try { return coverage(db); } finally { db.close(); }
+function readCheckpoint(output: string) {
+  const { source, blocks } = loadCheckpoint(footageCheckpointPath(output));
+  if (!source) throw Error("The video index has not committed");
+  return { source, blocks };
+}
+
+function coverage(source: Source, blocks: SavedBlock[]): FootageCoverage {
+  const { mediaSha256, sourceRef, profile } = source.identity;
+  const last = blocks.at(-1);
+  return { mediaSha256, sourceRef, profile, frames:source.pts.length,
+    blocks:blocks.length, covered:(last?.last ?? -1) + 1, complete:last?.complete ?? false };
+}
+
+export function readFootageCoverage(output: string): FootageCoverage {
+  const { source, blocks } = readCheckpoint(output);
+  return coverage(source, blocks);
 }
 
 export function readFootageSettings(output: string): Pick<Identity, "batchSize" | "overlap" | "width"> {
-  const db = new DatabaseSync(databaseFile(output), { readOnly: true });
-  try {
-    const row = db.prepare("SELECT identity FROM source WHERE id=1").get();
-    if (!row) throw Error("The video index has not committed");
-    const { batchSize, overlap, width }: Identity = JSON.parse(String(row.identity));
-    return { batchSize, overlap, width };
-  } finally { db.close(); }
+  const { batchSize, overlap, width } = readCheckpoint(output).source.identity;
+  return { batchSize, overlap, width };
 }
 
 export function* readFootageResults(output: string): Generator<{first:number; last:number; result:unknown}> {
-  const db = new DatabaseSync(databaseFile(output), { readOnly:true });
-  try {
-    db.exec("BEGIN");
-    const nextBlock = db.prepare("SELECT first,last,result FROM blocks WHERE first >= ? ORDER BY first LIMIT 1");
-    let next = 0;
-    for (;;) {
-      const row = nextBlock.get(next);
-      if (!row) break;
-      next = Number(row.last) + 1;
-      yield { first:Number(row.first), last:Number(row.last), result:JSON.parse(String(row.result)) };
-    }
-  } finally { db.close(); }
+  for (const { first, last, result } of readCheckpoint(output).blocks) yield { first, last, result };
+}
+
+function toMs(source: Source, tick: number): number {
+  return tick * source.numerator * 1000 / source.denominator;
 }
 
 export function* readFootageTimeline(output: string): Generator<{index:number; ptsMs:number}> {
-  const db = new DatabaseSync(databaseFile(output), { readOnly:true });
-  try {
-    db.exec("BEGIN");
-    const ratio = db.prepare("SELECT numerator,denominator FROM source WHERE id=1").get()!;
-    const frameAt = db.prepare("SELECT pts FROM frames WHERE frame_index=?");
-    for (let index = 0; ; index++) {
-      const row = frameAt.get(index);
-      if (!row) break;
-      yield {index, ptsMs:Number(row.pts) * Number(ratio.numerator) * 1000 / Number(ratio.denominator)};
-    }
-  } finally { db.close(); }
+  const { source } = readCheckpoint(output);
+  for (const [index, tick] of source.pts.entries()) yield { index, ptsMs:toMs(source, tick) };
 }
 
 function resultJson(result: unknown) {
@@ -221,7 +219,7 @@ function resultJson(result: unknown) {
   return json;
 }
 
-async function processFile(db: DatabaseSync, options: FootageOptions, sameFile: () => void) {
+async function processFile(checkpoint: string, options: FootageOptions, sameFile: () => void) {
   const {file, batchSize=12, overlap=2, width=480} = options;
   if (!options.profile.trim() || ![batchSize,overlap,width].every(Number.isSafeInteger) ||
       batchSize < 1 || overlap < 0 || width < 2) throw Error("Invalid footage analysis profile");
@@ -230,20 +228,19 @@ async function processFile(db: DatabaseSync, options: FootageOptions, sameFile: 
   const mediaSha256 = hash.digest("hex");
   sameFile();
   const identity: Identity = {revision:1, mediaSha256, sourceRef:options.sourceRef ?? mediaSha256, profile:options.profile, batchSize, overlap, width};
-  db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;" +
-    "CREATE TABLE IF NOT EXISTS source(id INTEGER PRIMARY KEY CHECK(id=1),identity TEXT NOT NULL,numerator INTEGER NOT NULL,denominator INTEGER NOT NULL,total INTEGER NOT NULL,complete INTEGER NOT NULL);" +
-    "CREATE TABLE IF NOT EXISTS frames(frame_index INTEGER PRIMARY KEY,pts INTEGER NOT NULL);" +
-    "CREATE TABLE IF NOT EXISTS blocks(first INTEGER PRIMARY KEY,last INTEGER UNIQUE NOT NULL CHECK(last>=first),result TEXT NOT NULL CHECK(json_valid(result)));");
-  const existing = db.prepare("SELECT identity FROM source WHERE id=1").get();
-  if (!existing) await indexFrames(file, db, identity);
-  else if (existing.identity !== JSON.stringify(identity)) throw Error("Footage source or analysis profile differs from the checkpoint");
-  const state = coverage(db);
+  const { source: existing, blocks, bytes, size } = existsSync(checkpoint) ? loadCheckpoint(checkpoint) :
+    { source:undefined, blocks:[], bytes:0, size:0 };
+  if (existing && JSON.stringify(existing.identity) !== JSON.stringify(identity)) throw Error("Footage source or analysis profile differs from the checkpoint");
+  if (size !== bytes) truncateSync(checkpoint, bytes);
+  const source = existing ?? await indexFrames(file, identity);
+  if (!existing) {
+    sameFile();
+    appendFileSync(checkpoint, JSON.stringify(source) + "\n", { flush:true });
+  }
+  const state = coverage(source, blocks);
   if (state.complete) return state;
-  const ratio = db.prepare("SELECT numerator,denominator FROM source WHERE id=1").get()!;
-  const ptsFor = db.prepare("SELECT pts FROM frames WHERE frame_index=?");
-  const save = db.prepare("INSERT INTO blocks(first,last,result) VALUES(?,?,?)");
-  const prior = db.prepare("SELECT result FROM blocks ORDER BY first DESC LIMIT 1").get();
-  let previous:unknown = prior ? JSON.parse(String(prior.result)) : undefined;
+  if (state.covered === state.frames) throw Error("Missing completion marker in the footage checkpoint");
+  let previous:unknown = blocks.at(-1)?.result;
   let first = state.covered;
   let index = Math.max(0, first-overlap);
   let frames: FootageFrame[] = [];
@@ -251,46 +248,37 @@ async function processFile(db: DatabaseSync, options: FootageOptions, sameFile: 
     const last = index - 1;
     sameFile();
     const result = await options.analyze({first,last,frames}, previous);
-    const json = resultJson(result);
+    const block: SavedBlock = { kind:"block", first, last, result:JSON.parse(resultJson(result)), complete:final };
     sameFile();
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      save.run(first,last,json);
-      if (final) db.exec("UPDATE source SET complete=1 WHERE id=1");
-      db.exec("COMMIT");
-    } catch (error) { db.exec("ROLLBACK"); throw error; }
-    previous = JSON.parse(json);
+    appendFileSync(checkpoint, JSON.stringify(block) + "\n", { flush:true });
+    blocks.push(block);
+    previous = block.result;
     first = index;
     frames = overlap ? frames.slice(-overlap) : [];
   };
   for await (const jpeg of decode(file, width, index)) {
-    const stamp = ptsFor.get(index);
-    if (!stamp) throw Error("Decoder emitted more frames than indexed");
+    const stamp = source.pts[index];
+    if (stamp === undefined) throw Error("Decoder emitted more frames than indexed");
     const sizes = await sharp(jpeg).metadata();
-    const ptsMs = Number(stamp.pts) * Number(ratio.numerator) * 1000 / Number(ratio.denominator);
+    const ptsMs = toMs(source, stamp);
     frames.push({index:index++, ptsMs, width:sizes.width, height:sizes.height, jpeg});
     if (index-first === batchSize && index < state.frames) await commitBlock(false);
   }
   if (index !== state.frames || first >= index) throw Error("Decoder did not reach the last indexed frame");
   await commitBlock(true);
-  return coverage(db);
+  return coverage(source, blocks);
 }
 
 export async function runFootageBatches(options: FootageOptions): Promise<FootageCoverage> {
   mkdirSync(options.output, { recursive:true });
-  // A transaction on its own database gives a single writer across API waits and releases on process death.
-  const owner = new DatabaseSync(join(options.output, "writer.sqlite"));
+  const owner = acquireFileLock(join(options.output, "writer.lock"));
   try {
-    owner.exec("BEGIN IMMEDIATE");
     const before = statSync(options.file, {bigint:true});
-    const db = new DatabaseSync(databaseFile(options.output));
-    try {
-      return await processFile(db, options, () => {
-        const now = statSync(options.file, {bigint:true});
-        if (now.ino !== before.ino || now.size !== before.size || now.mtimeNs !== before.mtimeNs || now.ctimeNs !== before.ctimeNs) {
-          throw Error("Input footage changed while processing");
-        }
-      });
-    } finally { db.close(); }
-  } finally { owner.close(); }
+    return await processFile(footageCheckpointPath(options.output), options, () => {
+      const now = statSync(options.file, {bigint:true});
+      if (now.ino !== before.ino || now.size !== before.size || now.mtimeNs !== before.mtimeNs || now.ctimeNs !== before.ctimeNs) {
+        throw Error("Input footage changed while processing");
+      }
+    });
+  } finally { owner.release(); }
 }

@@ -6,7 +6,7 @@ import { memoryForDay } from "../src/brain/history/reflect.js";
 
 describe("기억 판본", () => {
   it("그날 첫 판단이 판본을 정해 고정한다. 판본이 없으면 컵 FSM 기억을 1판으로 저장한다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     expect(memoryForDay(db, "2026-11-07")).toEqual({ memory: CUP_FSM_MEMORY, kind: "fsm", version: 1 });
     expect(db.pinnedMemory("2026-11-07")).toBe(1);
     expect(memoryForDay(db, "2026-11-07").version).toBe(1);
@@ -31,7 +31,7 @@ describe("seed 판본 올리기", () => {
   };
 
   it("판본 조회는 출처(source)를 돌려준다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.saveMemory({ kind: "fsm", memory: OLD_SEED, day: null, appliesDay: null, source: "seed" });
     db.saveMemory({ kind: "fsm", memory: OLD_SEED, day: "2026-11-07", appliesDay: "2026-11-08", source: "reflection" });
     expect(db.memoryVersion(1)?.source).toBe("seed");
@@ -40,7 +40,7 @@ describe("seed 판본 올리기", () => {
   });
 
   it("옛 seed만 있는 DB는 새 seed 판본을 받는다. 이미 옛 seed로 고정한 날도 새 판본으로 다시 고정하고, 그 뒤에는 더 올리지 않는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     expect(db.saveMemory({ kind: "fsm", memory: OLD_SEED, day: null, appliesDay: null, source: "seed" })).toBe(1);
     db.pinMemory("2026-11-12", 1);
     // 아직 고정하지 않은 날
@@ -56,7 +56,7 @@ describe("seed 판본 올리기", () => {
   });
 
   it("지금 seed와 같은 seed는 올리지 않는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     expect(memoryForDay(db, "2026-11-13").version).toBe(1);
     expect(memoryForDay(db, "2026-11-13").version).toBe(1);
     expect(memoryForDay(db, "2026-11-14").version).toBe(1);
@@ -67,7 +67,7 @@ describe("seed 판본 올리기", () => {
 describe("옛 모양 기억", () => {
   const OLD = { initial_state: "drinking", states: [{ id: "drinking", description: "먹는 중", rules: [{ trigger: "컵이 빈다.", action: "컵에 물 채워 주기" }], next: [] }] };
   it("그날 판본이 옛 모양이면 옮기지 않고 새 seed 판본을 올려 쓰고 로그에 한 줄 남긴다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const old = db.saveMemory({ kind: "fsm", memory: OLD, day: "2026-11-18", appliesDay: "2026-11-19", source: "reflection" });
     const lines: string[] = [];
     const m = memoryForDay(db, "2026-11-19", { log: (l) => lines.push(l) });

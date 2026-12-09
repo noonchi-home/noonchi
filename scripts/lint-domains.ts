@@ -59,6 +59,8 @@ const FOUNDATION: Record<string, Kind> = {
   "src/contract/": "contract",
   "src/shared/": "shared",
   "src/infer/": "infer",
+  // 기록 저장소(메모리 표 · Neo4j 저장): 기록 DB · 수동 학습 저장소가 쓴다
+  "src/store/": "store",
   "src/design/": "design",
   "ui/src/components/": "ui-common",
   "ui/src/lib/": "ui-common",
@@ -71,13 +73,12 @@ export const PATHS_FILE = "src/shared/paths.ts";
 /** 글자 그대로가 아닌 import()·require를 써도 되는 파일과 까닭. 옮기면 새 자리로 고친다. */
 export const DYNAMIC_OK: Record<string, string> = {
   "src/observe/detector-worker.mjs": "Worker 입구: workerData로 받은 감지 스레드 파일(같은 폴더 detector-thread.ts)을 연다",
-  "src/record/writer-worker.mjs": "Worker 입구: workerData로 받은 기록 DB 쓰기 스레드 파일(같은 폴더 writer-thread.ts)을 연다",
 };
 
 export interface Config { deps: Record<string, readonly string[]>; legacy: Record<string, string>; tables: readonly string[]; dynamicOk: readonly string[] }
 export const CONFIG: Config = { deps: DEPS, legacy: LEGACY, tables: TABLES, dynamicOk: Object.keys(DYNAMIC_OK) };
 
-type Kind = "domain" | "table" | "contract" | "shared" | "infer" | "design" | "ui-common" | "unknown";
+type Kind = "domain" | "table" | "contract" | "shared" | "infer" | "store" | "design" | "ui-common" | "unknown";
 interface Place { kind: Kind; domain?: string; unit: string }
 
 export interface Violation { key: string; message: string }
@@ -154,6 +155,11 @@ export function checkTree(root: string, config: Config = CONFIG): Violation[] {
   const places = new Map(files.map((f) => [f, placeOf(f, config)]));
   const place = (f: string) => places.get(f) ?? placeOf(f, config);
   const refsOf = new Map<string, { ref: ImportRef; to?: string; external?: string; builtin?: boolean }[]>();
+  const checkSqlite = (file: string, refs: readonly ImportRef[]) => {
+    if (file !== "scripts/import-sqlite-history.ts" && refs.some(({ spec }) => spec === "node:sqlite")) {
+      add(`sqlite ${file}`, `\`${file}\`: node:sqlite는 scripts/import-sqlite-history.ts에서만 써요. 기록은 src/store/graph.ts와 HistoryDb.load를 사용하세요`);
+    }
+  };
 
   // 의존 표 자체에 고리가 없어야 한다
   for (const cycle of tableCycles(config.deps)) add(`deps-cycle ${cycle.join(" -> ")}`, `의존 표에 고리가 있어요: ${cycle.map((d) => `\`${d}\``).join(" → ")}`);
@@ -167,7 +173,9 @@ export function checkTree(root: string, config: Config = CONFIG): Violation[] {
     if (pf.kind === "unknown") add(`unknown ${f}`, `\`${f}\`가 어느 도메인·기반층에도 없어요. scripts/lint-domains.ts 표(2.1)에 넣으세요`);
     const ast = parseCode(f, readFileSync(join(root, f), "utf8"));
     const list: { ref: ImportRef; to?: string; external?: string; builtin?: boolean }[] = [];
-    for (const ref of importsOf(ast)) {
+    const refs = importsOf(ast);
+    checkSqlite(f, refs);
+    for (const ref of refs) {
       const r = resolveSpec(f, ref.spec, exists);
       if ("missing" in r) { add(`missing ${f} -> ${ref.spec}`, `\`${f}\`가 가져오는 \`${ref.spec}\` 파일이 없어요`); continue; }
       if ("external" in r) { list.push({ ref, external: r.external, builtin: r.builtin }); continue; }
@@ -203,11 +211,18 @@ export function checkTree(root: string, config: Config = CONFIG): Violation[] {
   for (const v of fileCycles([...edges.values()], (f) => place(f).unit)) add(v.key, v.message);
   // 화면 시험(ui/tests, jsdom): 다른 규칙은 보지 않고 node 모듈 길만 본다
   const testFiles = listUnder(root, "ui/tests").filter(isCode);
+  for (const folder of ["scripts", "tests"]) {
+    for (const f of listUnder(root, folder).filter(isCode)) {
+      checkSqlite(f, importsOf(parseCode(f, readFileSync(join(root, f), "utf8"))));
+    }
+  }
   const testSet = new Set(testFiles);
   const testRefs = new Map<string, { ref: ImportRef; to?: string }[]>();
   for (const f of testFiles) {
     const list: { ref: ImportRef; to?: string }[] = [];
-    for (const ref of importsOf(parseCode(f, readFileSync(join(root, f), "utf8")))) {
+    const refs = importsOf(parseCode(f, readFileSync(join(root, f), "utf8")));
+    checkSqlite(f, refs);
+    for (const ref of refs) {
       const r = resolveSpec(f, ref.spec, (p) => fileSet.has(p) || testSet.has(p));
       if ("path" in r) list.push({ ref, to: r.path });
     }
@@ -234,7 +249,8 @@ function edgeRules(from: string, to: string, typeOnly: boolean, pf: Place, pt: P
       return out;
     case "shared":
     case "infer":
-      if (!(pt.kind === "contract" || pt.kind === "shared" || (pf.kind === "infer" && pt.kind === "infer"))) {
+    case "store":
+      if (!(pt.kind === "contract" || pt.kind === "shared" || pf.kind === pt.kind)) {
         out.push({ key: `foundation ${from} -> ${to}`, message: `${at}: 기반층은 도메인을 몰라야 해요. \`${to}\`을 가져오지 마세요` });
       }
       return out;

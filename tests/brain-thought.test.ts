@@ -144,7 +144,7 @@ describe("메시지 상자 문장 보내기(thoughtFeed)", () => {
   });
 
   it("닫힌 기록 DB에 쓰다 던지거나 보내기가 던져도 문장은 남고 처리되지 않은 거절이 생기지 않는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.close();
     const feed = thoughtFeed({ send: () => { throw new Error("끊긴 소켓"); }, record: (m) => storeThought(db, "mokryeon_180b", m) });
     feed.decision(decision("fsm-1", "컵 치우기", clearStep()));
@@ -172,7 +172,7 @@ describe("생각 메시지 기록", () => {
   const msg = (n: number, at: number): ThoughtMessage => ({ id: `fsm-${n}@${at}:0`, text: `메시지 ${n}`, at_ms: at, decision: `fsm-${n}` });
 
   it("메시지는 하나씩 기록 DB(thought)에 집 id와 함께 남고, 다시 띄울 때 THOUGHT_KEEP_MS 안의 이 집 것 최근 THOUGHT_KEEP개를 차례대로 읽는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     expect(lastStoredThoughts(db, HOME, 1_000_000)).toEqual([]);
     for (let n = 1; n <= 7; n++) storeThought(db, HOME, msg(n, 1_000_000 + n));
     storeThought(db, "apartment", msg(8, 1_000_008));
@@ -186,7 +186,7 @@ describe("생각 메시지 기록", () => {
   });
 
   it("다른 집 메시지가 그 뒤에 많이 쌓여도(250건) 10분 안의 이 집 메시지를 되살린다: 집을 먼저 거르고 개수를 센다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     storeThought(db, HOME, msg(1, 1_000_000));
     for (let n = 0; n < 250; n++) storeThought(db, "apartment", { id: `a${n}`, text: `다른 집 ${n}`, at_ms: 1_000_001 + n, decision: "fsm-a" });
     expect(lastStoredThoughts(db, HOME, 1_000_300)).toEqual([msg(1, 1_000_000)]);

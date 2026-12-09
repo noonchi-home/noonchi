@@ -3,11 +3,11 @@ import {execFileSync} from "node:child_process";
 import {createHash,randomUUID} from "node:crypto";
 import {createReadStream,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from "node:fs";
 import {join,resolve} from "node:path";
-import {DatabaseSync} from "node:sqlite";
 import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
 import sharp from "sharp";
 import {z} from "zod";
+import {acquireFileLock} from "../src/server/lock.js";
 import {VlmClient} from "../src/infer/vlm.js";
 import {loadEndpoints,vlmTimeoutMs} from "../src/infer/endpoints.js";
 import {loadFootageAnalysis} from "./footage-fsm.js";
@@ -193,9 +193,8 @@ async function main(){
   const source={sha:base.digest,profile:base.coverage.profile,frames:base.pts.length,model,notesHash:hash(JSON.stringify(base.notes)),
     settings:hash(JSON.stringify([hash(readFileSync(fileURLToPath(import.meta.url))),hash(ep.baseUrl),body]))};
   const dir=resolve(v.output);assert.notEqual(dir,resolve(v.reviewed));mkdirSync(dir,{recursive:true});
-  const lock=new DatabaseSync(join(dir,"tv-sequence-writer.sqlite"));
+  const lock=acquireFileLock(join(dir,"tv-sequence-writer.lock"));
   try {
-    lock.exec("BEGIN IMMEDIATE");
     const one=async(phase:string,ids:number[],text:string)=>{
       const file=join(dir,phase+".json");
       if(!existsSync(file)){
@@ -215,6 +214,6 @@ async function main(){
     const result=assess(base,dir),receipt=join(dir,"sequence.json");
     if(!existsSync(receipt)){const temp=receipt+"."+randomUUID()+".tmp";writeFileSync(temp,JSON.stringify(result,null,2)+"\n");renameSync(temp,receipt);}
     console.log(JSON.stringify(readTvSequence(base,dir)));
-  } finally {lock.close();}
+  } finally {lock.release();}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exitCode=1;});

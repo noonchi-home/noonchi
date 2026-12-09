@@ -1,10 +1,9 @@
 // 사용자 FSM 행동 → 실행 잇기.
 // 판단 노드(src/brain/userfsm/node.ts)가 낸 /userfsm/happened를 brain 노드가 받아 그날 기록(판본 DB)에 쌓고, 행동은 UserFsmAct가
 // 판단 기록(/brain/decision)·TV 끄기 요청(/brain/tv_intent)·미리 계획·실행 중 취소로 바꾼다. 밤에는 그날 기록으로 새 판본을 만든다.
-import { join } from "node:path";
 import { ACTION_TASKS, LISTS } from "../../brain/keyword/lists.js";
-import { FsmLlm, fsmLlmSettings, reflectUserFsm, SOFA_DEPARTURE, TIMEOUT, tvVacancyState, UserFsmAct, UserFsmVersions,
-  WATCHING_DONE, WATCHING_TV, type FsmJudgment, type UserFsmVersion } from "../../brain/index.js";
+import { FsmLlm, fsmLlmSettings, reflectUserFsm, SOFA_DEPARTURE, TIMEOUT, tvVacancyState, UserFsmAct,
+  WATCHING_DONE, WATCHING_TV, type FsmJudgment, type UserFsmVersion, type UserFsmVersions } from "../../brain/index.js";
 import { checkDecision } from "../../act/index.js";
 import type { HomeCore } from "./core.js";
 import { UserFsmTv } from "./userfsm-tv.js";
@@ -13,10 +12,9 @@ export function hasLearnedTvOff(core: HomeCore): boolean {
   return core.userFsm.states.some(state => state.next.some(edge => edge.action === "turn off tv"));
 }
 
-/** 판본 DB를 열고 지금 판본을 판단 노드 FSM으로 둔다. 실행 추적(core.tracker)을 만든 뒤, 노드를 띄우기 전에 부른다. */
-export function startUserFsmAct(core: HomeCore): void {
+/** 불러온 판본을 판단 노드 FSM으로 둔다. 실행 추적(core.tracker)을 만든 뒤, 노드를 띄우기 전에 부른다. */
+export function startUserFsmAct(core: HomeCore, versions: UserFsmVersions): void {
   const { ctx } = core;
-  const versions = new UserFsmVersions(join(ctx.runtimeDir, "userfsm.db"), core.twin.home.id);
   core.userFsmVersions = versions;
   core.userFsm = versions.migrateTvVacancyTimer(core.nowMs()).fsm;
   core.userFsmTv = new UserFsmTv({

@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import dotenv from "dotenv";
 import { z } from "zod";
 import { startServer } from "../src/server/start.js";
 import { PLANNER_PROMPT } from "../src/agent/planInput.js";
+import { HistoryDb } from "../src/brain/history/db.js";
 import { VlmClient } from "../src/infer/vlm.js";
 import type { RecordingSceneSource } from "../src/observe/recorded-scenes.js";
+import { graphConfig, openGraph, type GraphStore } from "../src/store/graph.js";
+import { runtimeScope } from "../src/store/scope.js";
 import { ArchivedPhotoJudgments } from "./archived-photo-judgments.js";
 import { startFakeOpenAI } from "./fake-openai.js";
 import { ProductionSceneCache } from "./production-scene-cache.js";
@@ -45,29 +48,17 @@ async function waitFor<T>(probe: () => Promise<T | undefined>, description: stri
   throw Error(description);
 }
 
-function seedLearned(source: string, target: string, home: string, version: number) {
-  const original = new DatabaseSync(source, { readOnly: true });
-  const fresh = new DatabaseSync(target);
-  try {
-    fresh.exec(`CREATE TABLE userfsm_versions (
-      home TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(home,version)
-    )`);
-    const insert = fresh.prepare("INSERT INTO userfsm_versions VALUES (?,?,?)");
-    const rows = original.prepare("SELECT version,body FROM userfsm_versions WHERE home=? ORDER BY version").all(home);
-    const current = learnedVersion.parse(JSON.parse(String(rows.at(-1)?.body)));
-    assert.equal(current.version, version, "Recorded input and learned FSM version differ");
-    assert.equal(current.kept, false, "Learned FSM version was not accepted");
-    assert.equal(current.fsm.states.find(s => s.id === "drinking ongoing")?.timerSec, 30, "Expected the learned 30 s variant");
-    for (const row of rows) {
-      assert.equal(typeof row.version, "number");
-      assert.equal(typeof row.body, "string");
-      insert.run(home, row.version, row.body);
-    }
-    return current;
-  } finally {
-    fresh.close();
-    original.close();
-  }
+async function seedLearned(graph: GraphStore, source: string, target: string, home: string, version: number) {
+  const label = "UserFsmVersion";
+  const rows = (await graph.load(source, label)).filter(({ props }) => props.home === home)
+    .map((row) => ({ ...row, version: z.number().int().parse(row.props.version) }))
+    .sort((a, b) => a.version - b.version);
+  const current = learnedVersion.parse(JSON.parse(z.string().parse(rows.at(-1)?.props.body)));
+  assert.equal(current.version, version, "Recorded input and learned FSM version differ");
+  assert.equal(current.kept, false, "Learned FSM version was not accepted");
+  assert.equal(current.fsm.states.find(s => s.id === "drinking ongoing")?.timerSec, 30, "Expected the learned 30 s variant");
+  await graph.save(target, rows.map(({ key, props }) => ({ label, key, props })));
+  return current;
 }
 
 const plannerEvent = z.object({
@@ -78,21 +69,19 @@ const plannerRequest = z.object({
   input: z.tuple([z.object({ role: z.literal("user"), content: z.string() })]),
 });
 
-function archivedPlan(source: string) {
-  const root = join(dirname(source), "runtime", "video-execution", "manual-sessions");
-  const files = readdirSync(root).map(session => join(root, session, "noonchi.db")).filter(existsSync);
-  assert.equal(files.length, 1, "Expected one original take recorder");
-  const db = new DatabaseSync(files[0], { readOnly: true });
+async function archivedPlan(graph: GraphStore, scope: string) {
+  const db = await HistoryDb.load(graph, scope);
   try {
-    const rows = db.prepare("SELECT id,data FROM events WHERE kind='planner' AND json_type(data,'$.error')='null'").all();
+    const rows = db.list({ kinds: ["planner"], limit: Number.MAX_SAFE_INTEGER }).filter(({ data }) =>
+      typeof data === "object" && data !== null && "error" in data && data.error === null);
     const answers = new Map(rows.map(row => {
-      const plan = plannerEvent.parse(JSON.parse(String(row.data)));
+      const plan = plannerEvent.parse(row.data);
       return [plan.task, { steps: plan.steps, sourceEventId: row.id }];
     }));
     assert.equal(answers.size, rows.length, "Ambiguous recorded plans");
     return answers;
   } finally {
-    db.close();
+    await db.close();
   }
 }
 
@@ -121,8 +110,8 @@ function reviewedScenes(cache: ProductionSceneCache, reviewFile: string | undefi
   };
 }
 
-async function capture(options: { source: string; learnedDb: string; archive: string; videos: string; out: string; id: string; reviewFile?: string; vacancyFile?: string; gpu: ChromeGpu }) {
-  const { source, learnedDb, archive, videos, out, id, reviewFile, vacancyFile, gpu } = options;
+async function capture(options: { graph: GraphStore; source: string; scope: string; learnedScope: string; archive: string; videos: string; out: string; id: string; reviewFile?: string; vacancyFile?: string; gpu: ChromeGpu }) {
+  const { graph, source, scope, learnedScope, archive, videos, out, id, reviewFile, vacancyFile, gpu } = options;
   const take = takeMeta.parse(read(join(archive, "take.json")));
   assert.notEqual(id, take.id, "Use a new id for the recomputed replay");
   const input = inputs.parse(read(source));
@@ -144,7 +133,7 @@ async function capture(options: { source: string; learnedDb: string; archive: st
     copyFileSync(join(dirname(source), "runtime", "video-execution", "homes", take.home, file), join(geometry, file));
   for (const file of [clip, "sources.json", "placements.json", take.film + ".track.json"])
     copyFileSync(join(videos, file), join(privateVideos, file));
-  const version = seedLearned(learnedDb, join(exec, "userfsm.db"), take.home, input.before);
+  const version = await seedLearned(graph, learnedScope, runtimeScope(exec, id), take.home, input.before);
   const scenes = new ProductionSceneCache(input.cache, { ...input.registration, home: take.home,
     ...(vacancyFile ? { vacancyFile } : {}),
   });
@@ -152,7 +141,7 @@ async function capture(options: { source: string; learnedDb: string; archive: st
   const judgments = new ArchivedPhotoJudgments(ref, input.judgments, input.bus);
   const disabled = "http://127.0.0.1:1/v1";
   const recordingScenes = reviewedScenes(scenes, reviewFile, take.film);
-  const plans = archivedPlan(source);
+  const plans = await archivedPlan(graph, scope);
   const reusedPlans: unknown[] = [];
   const planner = await startFakeOpenAI({ respond: body => {
     const request = plannerRequest.safeParse(body);
@@ -164,6 +153,7 @@ async function capture(options: { source: string; learnedDb: string; archive: st
     return { calls: [{ name: "submit_plan", args: { steps: plan.steps } }] };
   } });
   const server = await startServer({
+    graph,
     env: {
       HOME_ID: take.home, RUNTIME_DIR: runtime, PHONE_VIDEO_DIR: privateVideos, NOONCHI_VIDEO_EXECUTION: "1",
       NOONCHI_LEARNING_SESSION: id, BRAIN: "1", ENGINE_FRAME_MS: "500", VLM_FRAME_MS: "1800", VLM_MAX_INFLIGHT: "9",
@@ -249,7 +239,7 @@ async function capture(options: { source: string; learnedDb: string; archive: st
       },
     });
     write(output, "capture.json", {
-      source, learnedDb, reviewFile, vacancyFile, end, coverage, version, reusedPlans,
+      source, scope, learnedScope, reviewFile, vacancyFile, end, coverage, version, reusedPlans,
       exactJudgments: judgments.exact, ruleFallbacks: judgments.fallback,
     });
     if (reviewFile) copyFileSync(reviewFile, join(output, "sofa-attention-review.json"));
@@ -262,8 +252,9 @@ async function capture(options: { source: string; learnedDb: string; archive: st
   }
 }
 
+dotenv.config({ quiet: true });
 const { values } = parseArgs({ options: {
-  source: { type: "string" }, "learned-db": { type: "string" }, archive: { type: "string" },
+  source: { type: "string" }, scope: { type: "string" }, "learned-scope": { type: "string" }, archive: { type: "string" },
   videos: { type: "string" }, review: { type: "string" }, vacancy: { type: "string" }, out: { type: "string" }, id: { type: "string", default: "09-7-learned" },
   // The film page's Chrome: swiftshader (software GL, default), headless-gpu or window. Software GL can die mid-film on a PC whose GPU process is unstable.
   chrome: { type: "string", default: "swiftshader" },
@@ -274,8 +265,13 @@ const path = (raw: string | undefined, name: string) => {
 };
 const id = identifier.parse(values.id);
 const gpu = z.enum(CHROME_GPU as [ChromeGpu, ...ChromeGpu[]]).parse(values.chrome);
-await capture({
-  source: path(values.source, "source"), learnedDb: path(values["learned-db"], "learned-db"),
-  archive: path(values.archive, "archive"), videos: path(values.videos, "videos"), out: path(values.out, "out"), id, reviewFile: values.review && resolve(values.review),
-  vacancyFile: values.vacancy && resolve(values.vacancy), gpu,
-});
+const scope = values.scope?.trim();
+assert.ok(scope, "--scope is required");
+const graph = await openGraph(graphConfig(process.env));
+try {
+  await capture({
+    graph, scope, learnedScope: values["learned-scope"]?.trim() || scope, source: path(values.source, "source"),
+    archive: path(values.archive, "archive"), videos: path(values.videos, "videos"), out: path(values.out, "out"), id, reviewFile: values.review && resolve(values.review),
+    vacancyFile: values.vacancy && resolve(values.vacancy), gpu,
+  });
+} finally { await graph.close(); }

@@ -8,6 +8,8 @@ import type { DeviceState } from "../../contract/devices.js";
 import { CHANGE_TEXT } from "../../world/labels.js";
 import { becameKey, deviceText } from "../../world/index.js";
 import type { HistoryDb } from "./db.js";
+
+type RecorderStore = Pick<HistoryDb, "add" | "deviceLast" | "setDeviceLast">;
 import { DECISION_TEXT, MODE_TEXT, PLAN_STATUS_TEXT } from "./labels.js";
 
 /** 가전 상태와 함께 오는 것: initial이면 처음 알린 상태(적지 않고 기억만), label은 기록 글에 쓸 가전 이름, kind는 사건 글(세탁 멈춤)을 고를 가전 종류.
@@ -35,7 +37,7 @@ const DETECTION = new Set(["appeared", "gone", "person_appeared", "person_gone"]
 
 /** 가전 기록기: 가전 상태 하나를 지난 값(기록 DB device_last)과 견줘 바뀐 속성마다 device 줄을 쓰고 지난 값을 바꾼다.
  *  initial이면 지난 값만 바꾼다. 메모리에 들지 않아 기록 노드를 다시 만들어도 이어진다(기록 노드는 db.once 트랜잭션 안에서 부른다). */
-export function deviceRecorder(db: HistoryDb, now: () => number): (s: DeviceState, note?: DeviceNote) => void {
+export function deviceRecorder(db: RecorderStore, now: () => number): (s: DeviceState, note?: DeviceNote) => void {
   return (s, note) => {
     const prev = db.deviceLast(s.id);
     db.setDeviceLast(s.id, { ...s.twin });
@@ -58,7 +60,7 @@ export function deviceRecorder(db: HistoryDb, now: () => number): (s: DeviceStat
 }
 
 /** 판단 쪽 기록 하나(관찰·World State 변화·판단·실행·연결·계기·보기)를 기록 DB 줄로 쓴다. 반성은 runReflection이 쓴다. */
-export function recordBrainLog(db: HistoryDb, l: BrainLog): void {
+export function recordBrainLog(db: Pick<RecorderStore, "add">, l: BrainLog): void {
   switch (l.type) {
     case "observe":
       if (l.yolo_missing) {
@@ -104,13 +106,13 @@ export function recordFeedback(db: HistoryDb, f: FeedbackLog): void {
   db.add("feedback", f.at_ms, f.text, { subject: f.subject, data: f.data });
 }
 
-export function recordPlan(db: HistoryDb, p: PlanView, now: number): void {
+export function recordPlan(db: Pick<RecorderStore, "add">, p: PlanView, now: number): void {
   db.add("plan", Date.parse(p.updatedAt) || now, `${p.goal} ${PLAN_STATUS_TEXT[p.status]}`, {
     subject: p.id, data: { revision: p.revision, status: p.status, steps: p.steps.map((s) => ({ id: s.id, kind: s.kind, label: s.label, status: s.status })) },
   });
 }
 
-export function attachRecorder(db: HistoryDb, o: RecorderSources): () => void {
+export function attachRecorder(db: RecorderStore, o: RecorderSources): () => void {
   const now = o.now ?? (() => Date.now());
   const offs = [
     o.onDevice(deviceRecorder(db, now)),

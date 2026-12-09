@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type WebSocket from "ws";
-import { HistoryDb } from "../src/brain/history/db.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { HEARD_MARK } from "../src/world/labels.js";
@@ -156,11 +156,8 @@ describe("서버: 실제 폰 말 → 외부 연락 → 전화 서비스 → 기�
     await phoneClosed;
     expect(phone.messages.filter((m) => m.type === "reply").map((m) => m.text)).toContain("AS센터 전화 요청이 접수됐는지 확인하지 못했어요.");
     expect(fake.requests).toHaveLength(1);
-    const db = HistoryDb.open(join(runtime, "noonchi.db"));
-    try {
+    await withRuntimeHistory(runtime, (db) => {
       expect(db.list({ kinds: ["service"] }).map((r) => (r.data as Msg).outcome)).toEqual(["unknown"]);
-    } finally {
-      db.close();
-    }
+    });
   }, SLOW);
 });

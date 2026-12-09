@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { failWrites } from "./helpers/fail-writes.js";
 import { assistanceOutcome } from "../src/act/help-record.js";
 import { HistoryDb } from "../src/brain/index.js";
 import type { AssistanceProofKind } from "../src/contract/assistance-outcome.js";
@@ -28,7 +29,7 @@ function save(db: HistoryDb, date = day, appliesDay = next) {
 describe("intervention learning", () => {
   it("changes only next day's matching proactive context after two separate explicit declines", () => {
     for (const [sample, expected] of [["explicit_decline", "defer_proactive"], ["explicit_accept", "default"], [undefined, "default"]] as const) {
-      const db = HistoryDb.open(":memory:");
+      const db = HistoryDb.memory();
       try {
         observed(db, "first", at("2026-11-21"), "explicit_decline");
         observed(db, "second", at(day), sample);
@@ -50,7 +51,7 @@ describe("intervention learning", () => {
   });
 
   it("uses the last valid response of a day, verifies self-resolution, and resets after two proactive acceptances", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       observed(db, "first", at("2026-11-21"), "self_resolved");
       observed(db, "old-second", at(day, "19:00"), "explicit_decline");
@@ -68,7 +69,7 @@ describe("intervention learning", () => {
   });
 
   it("clears a scope only with an explicit ongoing preference and ignores earlier refusals afterwards", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       observed(db, "first", at("2026-11-21"), "explicit_decline");
       observed(db, "second", at(day), "explicit_decline");
@@ -87,15 +88,15 @@ describe("intervention learning", () => {
   });
 
   it("rolls back policy, memory and the night marker together, then commits the night once", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       observed(db, "first", at("2026-11-21"), "explicit_decline");
       observed(db, "second", at(day), "explicit_decline");
-      db.db.exec("CREATE TRIGGER reject_reflection BEFORE INSERT ON events WHEN NEW.kind = 'reflection' BEGIN SELECT RAISE(ABORT, 'test write failed'); END");
+      const allow = failWrites(db, (table, row) => table === "events" && row.kind === "reflection");
       expect(() => save(db)).toThrow("test write failed");
       expect(db.memoryFor(next)).toBeNull();
       expect(db.policyFor?.(home, user, habit, next) ?? "default").toBe("default");
-      db.db.exec("DROP TRIGGER reject_reflection");
+      allow();
       const first = save(db);
       expect(save(db)).toEqual(first);
       expect(db.policyFor?.(home, user, habit, "2027-02-01") ?? "default").toBe("defer_proactive");

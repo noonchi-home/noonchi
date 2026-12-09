@@ -238,7 +238,7 @@ export interface ReadyView {
   llm: { base_url: string; model: string; key: boolean; reachable: boolean; reason?: string };
   /** 폰 대화 에이전트(상용 LLM). 키가 있고 주소가 답해야 준비됨이다. 키가 없어도 다른 공급자로 바꾸지 않는다. */
   agent: { provider: "openai" | "anthropic"; base_url: string; model: string; key: boolean; reachable: boolean };
-  /** 기록 DB(RUNTIME_DIR/noonchi.db)를 쓸 수 있는가. */
+  /** Neo4j 기록 저장소에 쓸 수 있는가. */
   db: boolean;
 }
 

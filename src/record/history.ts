@@ -1,7 +1,7 @@
-// history.ts — 기록 노드가 기록 DB(noonchi.db)에 쓰는 토픽과 줄(+ 녹화). 반성(DAY_KINDS·HABIT_KINDS)이 읽는 종류는 모두 RELIABLE에서 온다.
+// 기록 노드가 저장하거나 녹화하는 토픽과 줄. 반성(DAY_KINDS·HABIT_KINDS)이 읽는 종류는 모두 RELIABLE에서 온다.
 // 메시지 하나의 기록 줄과 처리표(bus_seen, msgId)는 한 트랜잭션이다(db.once): 다시 온 메시지는 쓰지 않는다. 가전 지난 값(device_last)도 같은 트랜잭션이다.
 // 녹화는 같은 메시지를 다시 남기지 않는다. 다 쓰면 콜백이 끝나 실행기가 ack한다(실패하면 던져 다시 받는다).
-// 서버는 historyRoutesVia로 같은 쓰기 표를 기록 작업 스레드에서 돌리고, 커밋이 끝난 뒤에 ack한다.
+// 서버는 historyRoutesVia로 같은 쓰기 표를 GraphWriter에서 돌리고, Neo4j 커밋 뒤에 ack한다.
 // 녹화하는 SENSOR(record: true)는 커서(mode "all")로 다 읽는다. 사진 토픽과 /bus/dead는 녹화하지 않는다.
 import type { BrainLog, DecisionRecord, FeedbackLog } from "../contract/events.js";
 import type { PlanView } from "../contract/plan.js";
@@ -46,7 +46,7 @@ function forBag(e: Envelope<TopicName>, keep: boolean): Envelope<TopicName> {
 /** 기록 노드 쓰기 표의 설정: keepHeard(들은 말 원문을 남김), machinesOnly(서버 기록 노드: 상태 기계·판단·실행 기록만). */
 export interface RecordOptions { keepHeard: boolean; machinesOnly: boolean }
 
-/** 토픽마다 기록 DB에 쓰는 것(기록 노드가 db.once 트랜잭션 안에서 부른다). 서버는 기록 작업 스레드(src/record/writer.ts)에서 같은 표를 쓴다. */
+/** 토픽마다 기록 DB에 쓰는 것(기록 노드가 db.once 트랜잭션 안에서 부른다). */
 export function recordWrites(db: HistoryDb, o: { now: () => number; keepHeard?: boolean; machinesOnly?: boolean; memo?: RecordMemo }): Partial<Record<TopicName, Write>> {
   const keep = o.keepHeard ?? false;
   const device = deviceRecorder(db, o.now);
@@ -97,7 +97,7 @@ export function historyRoutes(node: BusNode, db: HistoryDb, o: { bag?: Bag; now:
 }
 
 let sessions = 0;
-/** 서버 기록 노드: 쓰기를 기록 작업 스레드(writer.record)로 보내고 ack는 커밋이 끝난 뒤로 미룬다(ctx.defer). 쓰기가 실패하면 ack하지 않아 버스가 다시 준다.
+/** 서버 기록 노드: writer.record에 쓰기를 보내고 ack는 Neo4j 커밋 뒤로 미룬다(ctx.defer). 쓰기가 실패하면 ack하지 않아 버스가 다시 준다.
  *  미루는 동안 노드는 다음 메시지를 받으므로 여러 토픽의 메시지가 한 커밋에 묶인다. 녹화는 하지 않는다.
  *  중복 막기 상태(RecordMemo)는 이 노드가 들고, 일마다 그 토픽의 칸을 실어 보내 커밋된 뒤 돌아온 값으로 바꾼다. */
 export function historyRoutesVia(node: BusNode, writer: Pick<HistoryWriter, "record">, o: { now: () => number; keepHeard?: boolean; machinesOnly?: boolean; log?: (line: string) => void }): void {

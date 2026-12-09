@@ -1,9 +1,8 @@
-// 기록 DB: 런타임 볼륨의 SQLite 파일 하나(node:sqlite, Node 22.15는 플래그 없이 쓴다).
+// 기록 DB: 메모리 표(src/store/tables.ts) 위의 기록과 Neo4j 저장(src/store/graph.ts).
+// 서버가 시작할 때 그 런타임(scope)의 기록을 Neo4j에서 불러오고(HistoryDb.load), 읽기는 메모리에서 바로 한다.
+// 서버의 쓰기는 GraphWriter(src/record/graph-writer.ts)가 Neo4j 커밋 뒤에 메모리에 적용한다. 직접 쓰기(스크립트)는 커밋마다 차례대로 저장하고 flush가 기다린다.
 // events 한 시간축 기록, memories 기억 판본, photos 디스크에 둔 사진(사진 찍기·시험 자료), meta 설정 값,
-// bus_seen 기록 노드가 처리한 메시지(다시 와도 한 번만 쓰기), device_last 가전마다 지난 값(가전 기록기가 이전 값·같은 값을 가린다).
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+// bus_seen 기록 노드가 처리한 메시지(다시 와도 한 번만 쓰기, 그 기동 동안만 필요해 저장하지 않는다), device_last 가전마다 지난 값.
 import { CupAnswers } from "./cup-answer.js";
 import type { DecisionRow, HistoryKind, HistoryRow } from "../../contract/history.js";
 import type { AssistanceOutcome } from "../../contract/assistance-outcome.js";
@@ -11,6 +10,9 @@ import type { BeerEvent, BeerRule } from "../../contract/beer.js";
 import type { CupEvent } from "../../contract/cup.js";
 import type { TvHabitEvent } from "../../contract/tv-habit.js";
 import { interventionChanges, type CurrentIntervention, type HabitContext, type Intervention, type InterventionPreference } from "./intervention.js";
+import { Tables, type Change, type Row } from "../../store/tables.js";
+import { loadTables, Persister, type TableSpec } from "../../store/persist.js";
+import type { GraphStore } from "../../store/graph.js";
 
 export type { DecisionRow, HistoryKind, HistoryRow } from "../../contract/history.js";
 
@@ -19,40 +21,26 @@ export const HISTORY_KINDS: readonly HistoryKind[] = [
   "device", "detection", "vlm", "yolo", "world", "pam_text", "mode", "decision", "plan", "execution", "reflection", "feedback", "photo", "link", "trigger", "look", "thought", "service", "bus_gap", "goal", "planner", "person", "robot", "manager", "household", "help", "assistance_outcome", "userfsm",
 ];
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at_ms INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT, text TEXT NOT NULL, data TEXT);
-CREATE INDEX IF NOT EXISTS idx_events_at ON events(at_ms);
-CREATE INDEX IF NOT EXISTS idx_household_photos_at ON events(at_ms) WHERE kind='household' AND json_extract(data,'$.event')='photo';
-CREATE INDEX IF NOT EXISTS idx_events_day_kind ON events(day, kind);
-CREATE INDEX IF NOT EXISTS idx_help_at ON events(at_ms) WHERE kind='help';
-CREATE TABLE IF NOT EXISTS memories (version INTEGER PRIMARY KEY, created_ms INTEGER NOT NULL, day TEXT, applies_day TEXT, kind TEXT NOT NULL, memory TEXT NOT NULL, source TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, at_ms INTEGER NOT NULL, path TEXT NOT NULL, origin TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS bus_seen (topic TEXT NOT NULL, grp TEXT NOT NULL, msg_key TEXT NOT NULL, msg TEXT NOT NULL, boot TEXT NOT NULL, PRIMARY KEY (topic, grp, msg_key, msg));
-CREATE TABLE IF NOT EXISTS device_last (id TEXT PRIMARY KEY, twin TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS assistance_seen (home TEXT NOT NULL, boot TEXT NOT NULL, home_epoch TEXT NOT NULL, attempt_id TEXT NOT NULL, PRIMARY KEY (home, boot, home_epoch, attempt_id));
-CREATE INDEX IF NOT EXISTS idx_assistance_outcome_day ON events(day, at_ms) WHERE kind = 'assistance_outcome';
-CREATE INDEX IF NOT EXISTS idx_beer_observation_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'beer_observation';
-CREATE INDEX IF NOT EXISTS idx_cup_observation_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'cup_observation';
-CREATE INDEX IF NOT EXISTS idx_tv_habit_day ON events(day, at_ms) WHERE kind = 'household' AND json_extract(data, '$.event') = 'tv_habit';
-CREATE TABLE IF NOT EXISTS beer_rules (version INTEGER PRIMARY KEY, rules TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS assistance_nights (day TEXT PRIMARY KEY, robot INTEGER NOT NULL, candidates INTEGER NOT NULL, result TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS intervention_preferences (
-  home TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, context TEXT NOT NULL,
-  at_ms INTEGER NOT NULL, origin_id TEXT NOT NULL, PRIMARY KEY (home, user, action, context, origin_id)
-);
-CREATE TABLE IF NOT EXISTS intervention_policy (
-  home TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, context TEXT NOT NULL,
-  applies_day TEXT NOT NULL, version INTEGER NOT NULL, policy TEXT NOT NULL,
-  PRIMARY KEY (home, user, action, context, applies_day, version)
-);
-CREATE TABLE IF NOT EXISTS cup_answers (
-  home TEXT NOT NULL, resident TEXT NOT NULL, discard_leftover_cup INTEGER NOT NULL CHECK(discard_leftover_cup IN (0,1)),
-  single_demo INTEGER NOT NULL DEFAULT 0 CHECK(single_demo IN (0,1)), PRIMARY KEY(home, resident)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS single_demo_resident ON cup_answers(home) WHERE single_demo = 1;
-CREATE TABLE IF NOT EXISTS day_skips (at_ms INTEGER PRIMARY KEY, from_day TEXT NOT NULL UNIQUE, to_day TEXT NOT NULL UNIQUE);
-`;
+/** 표와 Neo4j 라벨. bus_seen은 저장하지 않는다(기동마다 지운다). */
+export const HISTORY_SPECS: readonly TableSpec[] = [
+  { table: "meta", label: "Meta" },
+  { table: "events", label: "Event" },
+  { table: "memories", label: "Memory" },
+  { table: "photos", label: "Photo" },
+  { table: "photo_deletions", label: "PhotoDeletion" },
+  { table: "device_last", label: "DeviceLast" },
+  { table: "assistance_seen", label: "AssistanceSeen" },
+  { table: "beer_rules", label: "BeerRules" },
+  { table: "assistance_nights", label: "AssistanceNight" },
+  { table: "intervention_preferences", label: "InterventionPreference" },
+  { table: "intervention_policy", label: "InterventionPolicy" },
+  { table: "cup_answers", label: "CupAnswer" },
+  { table: "day_skips", label: "DaySkip" },
+];
+const TABLES = [...HISTORY_SPECS.map((s) => s.table), "bus_seen"];
+const SAVED = new Set(HISTORY_SPECS.map((s) => s.table));
+/** 저장할 바뀜만(bus_seen 뺌). */
+export const savedChanges = (changes: readonly Change[]): Change[] => changes.filter((c) => SAVED.has(c.table));
 
 /** 기록 날짜의 시간대(분). HISTORY_TZ_MINUTES(기본 540 = 서울). -720~840 사이 정수가 아니면 시작을 막는다. */
 export function historyTzMinutes(env: Record<string, string | undefined>): number {
@@ -91,82 +79,142 @@ export type MemoryKind = "list" | "fsm" | "fsm_candidates";
 export interface MemoryVersion { version: number; kind: "list" | "fsm"; memory: unknown; appliesDay: string | null; source: MemorySource; day: string | null }
 /** 후보 판본 하나(fsm_candidates). */
 export interface CandidateVersion { version: number; kind: "fsm_candidates"; memory: unknown; appliesDay: string | null; source: MemorySource; day: string | null }
-type RawMemory = { version: number; kind: MemoryKind; memory: string; applies_day: string | null; source: MemorySource; day: string | null };
-const memoryRow = <T extends MemoryVersion | CandidateVersion>(r: RawMemory): T => ({ version: r.version, kind: r.kind, memory: JSON.parse(r.memory) as unknown, appliesDay: r.applies_day, source: r.source, day: r.day }) as T;
-/** 실행 기억만 고르는 조건(후보 판본은 판단 기억으로 뽑히지 않는다). */
-const EXEC = "kind != 'fsm_candidates'";
 
-type RawRow = Omit<HistoryRow, "data"> & { data: string | null };
-const parseRow = (r: RawRow): HistoryRow => ({ ...r, data: r.data === null ? null : JSON.parse(r.data) as unknown });
+/** household 줄 고르기(src/server/home/node-deliveries.ts): 세션 · 집 · 사건 종류, id 뒤, 시각 · seq 까지, id 차례. */
+export interface HouseholdQuery { session: string; home: string; event: string; afterId: number; untilMs?: number; maxSeq?: number; limit: number }
+
+type EventRow = { id: number; at_ms: number; day: string; kind: HistoryKind; subject: string | null; text: string; data: unknown };
+type MemoryRow = { version: number; created_ms: number; day: string | null; applies_day: string | null; kind: MemoryKind; memory: unknown; source: MemorySource };
+
+const clone = <T>(v: T): T => (v === null || typeof v !== "object" ? v : structuredClone(v));
+/** JSON으로 저장되는 값(undefined · 함수 빼기, Date는 글). */
+const json = (v: unknown): unknown => (v === undefined ? null : JSON.parse(JSON.stringify(v)) as unknown);
+const tuple = (...parts: (string | number | null)[]): string => JSON.stringify(parts);
+const dataOf = (r: EventRow): Record<string, unknown> => (r.data && typeof r.data === "object" ? r.data as Record<string, unknown> : {});
+const byTime = (a: EventRow, b: EventRow) => a.at_ms - b.at_ms || a.id - b.id;
+const toRow = (r: EventRow): HistoryRow => ({ id: r.id, at_ms: r.at_ms, day: r.day, kind: r.kind, subject: r.subject, text: r.text, data: clone(r.data) });
+const memoryOut = <T extends MemoryVersion | CandidateVersion>(r: MemoryRow): T =>
+  ({ version: r.version, kind: r.kind, memory: clone(r.memory), appliesDay: r.applies_day, source: r.source, day: r.day }) as T;
+const isExec = (r: MemoryRow) => r.kind !== "fsm_candidates";
+
+/** events 색인: 시각 차례 배열, 날 · 종류 · subject마다 줄 묶음. 표가 바뀔 때마다(되돌리기 포함) 맞춘다. */
+class EventIndex {
+  readonly order: EventRow[] = [];
+  readonly byDay = new Map<string, Set<EventRow>>();
+  readonly byKind = new Map<string, Set<EventRow>>();
+  readonly bySubject = new Map<string, Set<EventRow>>();
+  readonly #ids: number[] = [];
+
+  get maxId(): number { return this.#ids.at(-1) ?? 0; }
+
+  #idPos(id: number): number {
+    let lo = 0, hi = this.#ids.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.#ids[mid]! < id) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  #pos(r: EventRow): number {
+    let lo = 0, hi = this.order.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (byTime(this.order[mid]!, r) < 0) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  /** at_ms가 ms 이상인 첫 자리. */
+  from(ms: number): number {
+    let lo = 0, hi = this.order.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (this.order[mid]!.at_ms < ms) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  static #add(m: Map<string, Set<EventRow>>, k: string, r: EventRow) { let s = m.get(k); if (!s) m.set(k, s = new Set()); s.add(r); }
+  static #del(m: Map<string, Set<EventRow>>, k: string, r: EventRow) { const s = m.get(k); if (s) { s.delete(r); if (!s.size) m.delete(k); } }
+
+  change(before: EventRow | undefined, after: EventRow | undefined): void {
+    if (before) {
+      const i = this.#pos(before);
+      if (this.order[i] === before) this.order.splice(i, 1);
+      else { const j = this.order.indexOf(before); if (j >= 0) this.order.splice(j, 1); }
+      EventIndex.#del(this.byDay, before.day, before);
+      EventIndex.#del(this.byKind, before.kind, before);
+      if (before.subject !== null) EventIndex.#del(this.bySubject, before.subject, before);
+    }
+    if (after) {
+      const last = this.order[this.order.length - 1];
+      if (!last || byTime(last, after) < 0) this.order.push(after); else this.order.splice(this.#pos(after), 0, after);
+      EventIndex.#add(this.byDay, after.day, after);
+      EventIndex.#add(this.byKind, after.kind, after);
+      if (after.subject !== null) EventIndex.#add(this.bySubject, after.subject, after);
+    }
+    if (before?.id === after?.id) return;
+    if (before) this.#ids.splice(this.#idPos(before.id), 1);
+    if (after) this.#ids.splice(this.#idPos(after.id), 0, after.id);
+  }
+}
 
 export class HistoryDb {
   readonly cupAnswers: CupAnswers;
-  private constructor(readonly db: DatabaseSync, readonly offsetMinutes: number) {
-    this.cupAnswers = new CupAnswers(db);
-  }
+  readonly #ev: EventIndex;
+  #closed = false;
 
-  /** readOnly: 서버 메인 스레드의 읽기 연결(쓰기는 기록 작업 스레드만 한다, src/record/thread-writer.ts). 쓰면 SQLite가 오류를 던진다.
-   *  읽기 전용은 표를 만들지 않으므로 쓰기 연결이 먼저 연 파일에만 쓴다. */
-  static open(path: string, offsetMinutes = 540, o: { readOnly?: boolean } = {}): HistoryDb {
-    if (o.readOnly) {
-      const db = new DatabaseSync(path, { readOnly: true });
-      db.exec("PRAGMA busy_timeout = 5000");
-      return new HistoryDb(db, offsetMinutes);
+  private constructor(readonly tables: Tables, readonly offsetMinutes: number, ev: EventIndex | null, readonly persister: Persister | null) {
+    if (ev) this.#ev = ev;
+    else {
+      this.#ev = new EventIndex();
+      const index = this.#ev;
+      tables.watch("events", (_k, before, after) => index.change(before as EventRow | undefined, after as EventRow | undefined));
     }
-    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-    const db = new DatabaseSync(path);
-    db.exec(`PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; ${SCHEMA}`);
-    return new HistoryDb(db, offsetMinutes);
+    this.cupAnswers = new CupAnswers(tables);
   }
 
-  /** 파일과 표를 만든다(쓰기 연결을 열었다 바로 닫는다). 서버는 돌기 전에 한 번 부르고, 그 뒤 메인 스레드는 읽기 전용으로만 연다. */
-  static create(path: string): void {
-    HistoryDb.open(path).close();
+  /** 저장하지 않는 기록 DB(시험 · 한 번 쓰고 버리는 계산). */
+  static memory(offsetMinutes = 540): HistoryDb {
+    return new HistoryDb(new Tables(TABLES), offsetMinutes, null, null);
   }
 
-  #depth = 0;
-  /** fn을 트랜잭션 하나로 감싼다: 바깥이면 BEGIN IMMEDIATE … COMMIT, 이미 트랜잭션 안이면 SAVEPOINT(기록 작업 스레드가 묶음 안 일마다 나눈다).
-   *  fn이 던지면 그 안에서 쓴 것만 되돌리고 다시 던진다. 바깥 COMMIT이 실패해도 되돌리고 던진다. */
+  /** scope의 기록을 Neo4j(또는 가짜 저장소)에서 불러온다. 직접 쓰기는 커밋마다 차례대로 저장한다(flush가 기다린다).
+   *  서버는 GraphWriter로만 쓴다: Neo4j 커밋 뒤에 메모리에 적용한다. */
+  static async load(store: GraphStore, scope: string, offsetMinutes = 540, o: { log?: (line: string) => void } = {}): Promise<HistoryDb> {
+    const tables = new Tables(TABLES);
+    const db = new HistoryDb(tables, offsetMinutes, null, new Persister(store, scope, HISTORY_SPECS));
+    await loadTables(store, scope, HISTORY_SPECS, tables);
+    db.persister!.attach(tables, o.log);
+    return db;
+  }
+
+  /** 같은 기록을 읽고 쓰기는 막는 보기(서버 메인 쪽). 쓰면 readonly 오류. */
+  readOnly(): HistoryDb {
+    return new HistoryDb(this.tables.readOnlyView(), this.offsetMinutes, this.#ev, this.persister);
+  }
+
+  /** fn을 트랜잭션 하나로 감싼다(안이면 SAVEPOINT). fn이 던지면 그 안에서 쓴 것만 되돌리고 다시 던진다. */
   tx<T>(fn: () => T): T {
-    const name = `tx${this.#depth}`;
-    const outer = this.#depth === 0;
-    this.db.exec(outer ? "BEGIN IMMEDIATE" : `SAVEPOINT ${name}`);
-    this.#depth++;
-    let value: T;
-    try {
-      value = fn();
-    } catch (e) {
-      this.#depth--;
-      this.db.exec(outer ? "ROLLBACK" : `ROLLBACK TO ${name}; RELEASE ${name}`);
-      throw e;
-    }
-    this.#depth--;
-    try {
-      this.db.exec(outer ? "COMMIT" : `RELEASE ${name}`);
-    } catch (e) {
-      // COMMIT이 실패하면(잠김 등) 트랜잭션이 열린 채 남는다. 이미 닫혔으면 ROLLBACK이 던지니 삼킨다
-      if (outer) try { this.db.exec("ROLLBACK"); } catch { /* 열린 트랜잭션 없음 */ }
-      throw e;
-    }
-    return value;
+    return this.tables.tx(fn);
   }
 
   ok(): boolean {
-    try { return (this.db.prepare("SELECT 1 AS one").get() as { one: number }).one === 1; } catch { return false; }
+    return !this.#closed && (this.persister?.healthy() ?? true);
   }
 
-  #skipCount: ReturnType<DatabaseSync["prepare"]> | null = null;
+  /** 직접 쓴 것이 모두 저장될 때까지 기다린다(저장소가 없으면 바로). 저장이 실패했으면 던진다. */
+  async flush(): Promise<void> {
+    await this.persister?.flush();
+  }
 
-  /** ms → 시스템 날짜 YYYY-MM-DD: 기록 시간대의 달력 날짜 + 그 시각까지 한 넘김 수(day_skips). 옛 시각은 그때 날짜다.
-   *  읽기 전용 연결도 매번 표를 읽어 넘긴 뒤 다시 열 일이 없다. */
+  // ── 날 ──
+
+  /** ms → 시스템 날짜 YYYY-MM-DD: 기록 시간대의 달력 날짜 + 그 시각까지 한 넘김 수(day_skips). 옛 시각은 그때 날짜다. */
   dayOf(ms: number): string {
-    const n = (this.#skipCount ??= this.db.prepare("SELECT COUNT(*) AS n FROM day_skips WHERE at_ms <= ?")).get(ms) as { n: number };
-    return addDays(calendarDay(ms, this.offsetMinutes), n.n);
+    let n = 0;
+    for (const r of this.tables.rows("day_skips")) if ((r.at_ms as number) <= ms) n++;
+    return addDays(calendarDay(ms, this.offsetMinutes), n);
   }
 
   /** 넘김 전부(시각 차례). */
   skips(): DaySkip[] {
-    return this.db.prepare(`SELECT at_ms AS atMs, from_day AS "from", to_day AS "to" FROM day_skips ORDER BY at_ms`).all() as unknown as DaySkip[];
+    return [...this.tables.rows("day_skips")].map((r) => ({ atMs: r.at_ms as number, from: r.from_day as string, to: r.to_day as string }))
+      .sort((a, b) => a.atMs - b.atMs);
   }
 
   /** 그날의 [시작, 끝) ms. 넘긴 날은 넘긴 때 시작하고 그다음 달력 자정에 끝난다. */
@@ -193,91 +241,168 @@ export class HistoryDb {
       const today = this.dayOf(atMs);
       if (today !== from) throw new Error(`오늘은 ${today}이에요(받은 날 ${from})`);
       const to = addDays(from, 1);
-      this.db.prepare("INSERT INTO day_skips (at_ms, from_day, to_day) VALUES (?, ?, ?)").run(atMs, from, to);
-      this.db.prepare("UPDATE events SET day = ? WHERE at_ms >= ? AND day = ?").run(to, atMs, from);
+      for (const r of this.tables.rows("day_skips")) if (r.from_day === from || r.to_day === to) throw new Error(`이미 넘긴 날: ${from}`);
+      this.tables.put("day_skips", String(atMs), { at_ms: atMs, from_day: from, to_day: to });
+      const moved = [...(this.#ev.byDay.get(from) ?? [])].filter((r) => r.at_ms >= atMs);
+      for (const r of moved) this.tables.put("events", String(r.id), { ...r, day: to });
       return { from, to };
     });
   }
 
-  /** 시간축 한 줄 넣기는 프레임마다 여러 번 불린다. 문장은 한 번만 준비하고, 그 한 줄만 디스크 동기화 없이(NORMAL) 넣은 뒤 FULL로 돌린다.
-   *  줄마다 동기화하면 엔진 프레임 → 집 상태 지연에 약 3ms가 더해진다. 정전 때 잃을 수 있는 것은 마지막 디스크 동기화 뒤에 넣은
-   *  시간축 줄들이다. 기억·컵 답 같은 다른 쓰기는 FULL 그대로이고, 그 커밋이 앞선 시간축 줄도 함께 동기화한다.
-   *  트랜잭션 안에서는 이 설정을 바꿀 수 없다: 그때는 그대로 넣고, 그 트랜잭션의 커밋(FULL)이 동기화한다.
-   *  설정은 매번 exec로 바꾼다: 준비해 둔 PRAGMA 문장은 준비할 때 적용되고 다시 실행해도 적용되지 않을 때가 있다(첫 줄이 FULL로 들어갔다). */
-  #insert: ReturnType<DatabaseSync["prepare"]> | null = null;
+  // ── 시간축 ──
 
   add(kind: HistoryKind, atMs: number, text: string, o: { subject?: string; data?: unknown } = {}): void {
-    let relaxed = false;
-    try {
-      this.db.exec("PRAGMA synchronous = NORMAL");
-      relaxed = true;
-    } catch {
-      // 트랜잭션 안: FULL 그대로 넣는다
-    }
-    try {
-      (this.#insert ??= this.db.prepare("INSERT INTO events(at_ms, day, kind, subject, text, data) VALUES (?, ?, ?, ?, ?, ?)"))
-        .run(atMs, this.dayOf(atMs), kind, o.subject ?? null, text, o.data === undefined ? null : JSON.stringify(o.data));
-    } finally {
-      if (relaxed) this.db.exec("PRAGMA synchronous = FULL");
-    }
+    this.tx(() => {
+      const id = this.#ev.maxId + 1;
+      this.tables.put("events", String(id), { id, at_ms: atMs, day: this.dayOf(atMs), kind, subject: o.subject ?? null, text, data: json(o.data) });
+    });
   }
 
   /** 시각 순(같으면 넣은 순). limit 기본 10,000. */
   list(q: HistoryQuery): HistoryRow[] {
-    const where: string[] = [];
-    const args: (string | number)[] = [];
-    if (q.since !== undefined) { where.push("at_ms >= ?"); args.push(q.since); }
-    if (q.until !== undefined) { where.push("at_ms <= ?"); args.push(q.until); }
-    if (q.day) { where.push("day = ?"); args.push(q.day); }
-    if (q.kinds?.length) { where.push(`kind IN (${q.kinds.map(() => "?").join(",")})`); args.push(...q.kinds); }
-    const order = q.latest ? "at_ms DESC, id DESC" : "at_ms, id";
-    const sql = `SELECT id, at_ms, day, kind, subject, text, data FROM events ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${order} LIMIT ?`;
-    const rows = (this.db.prepare(sql).all(...args, q.limit ?? 10_000) as unknown as RawRow[]).map(parseRow);
-    return q.latest ? rows.reverse() : rows;
+    const limit = q.limit ?? 10_000;
+    const kinds = q.kinds?.length ? new Set<string>(q.kinds) : null;
+    const keep = (r: EventRow) => (q.since === undefined || r.at_ms >= q.since) && (q.until === undefined || r.at_ms <= q.until)
+      && (!q.day || r.day === q.day) && (!kinds || kinds.has(r.kind));
+    let pool: EventRow[];
+    if (q.day) pool = [...(this.#ev.byDay.get(q.day) ?? [])].sort(byTime);
+    else if (kinds && kinds.size <= 4) pool = [...kinds].flatMap((k) => [...(this.#ev.byKind.get(k) ?? [])]).sort(byTime);
+    else {
+      const start = q.since === undefined ? 0 : this.#ev.from(q.since);
+      const end = q.until === undefined ? this.#ev.order.length : this.#ev.from(q.until + 1);
+      pool = this.#ev.order.slice(start, end);
+    }
+    const out: EventRow[] = [];
+    if (q.latest) {
+      for (let i = pool.length - 1; i >= 0 && out.length < limit; i--) if (keep(pool[i]!)) out.push(pool[i]!);
+      out.reverse();
+    } else {
+      for (const r of pool) { if (out.length >= limit) break; if (keep(r)) out.push(r); }
+    }
+    return out.map(toRow);
+  }
+
+  /** household 줄(세션 · 집 · 사건): id 뒤, 시각 · seq 까지, id 차례로 limit줄. seq가 없는 줄은 고르지 않는다. */
+  householdRows(q: HouseholdQuery): HistoryRow[] {
+    const untilMs = q.untilMs ?? Number.MAX_SAFE_INTEGER;
+    const maxSeq = q.maxSeq ?? Number.MAX_SAFE_INTEGER;
+    const rows = [...(this.#ev.bySubject.get(q.session) ?? [])].filter((r) => {
+      if (r.kind !== "household" || r.id <= q.afterId || r.at_ms > untilMs) return false;
+      const d = dataOf(r);
+      return d.home_id === q.home && d.event === q.event && typeof d.seq === "number" && d.seq <= maxSeq;
+    }).sort((a, b) => a.id - b.id);
+    return rows.slice(0, q.limit).map(toRow);
+  }
+
+  /** household 사건 줄(data.event)의 observation, 날 firstDay~lastDay, 시각 차례. */
+  #observations<T>(event: string, firstDay: string, lastDay: string): T[] {
+    const rows = [...(this.#ev.byKind.get("household") ?? [])]
+      .filter((r) => r.day >= firstDay && r.day <= lastDay && dataOf(r).event === event).sort(byTime);
+    return rows.map((r) => clone(dataOf(r).observation) as T);
+  }
+
+  /** 컵 사건(src/goal/cup.ts, 「컵 사용 관측」 줄): 시스템 날 firstDay~lastDay, 시각 차례. */
+  cupEvents(firstDay: string, lastDay: string): CupEvent[] { return this.#observations("cup_observation", firstDay, lastDay); }
+  /** TV 시청 종료(「TV 시청 관측」 줄, src/goal/tv-habit.ts). */
+  tvHabitEvents(firstDay: string, lastDay: string): TvHabitEvent[] { return this.#observations("tv_habit", firstDay, lastDay); }
+  beerEvents(firstDay: string, lastDay: string): BeerEvent[] { return this.#observations("beer_observation", firstDay, lastDay); }
+
+  /** 그날까지 기록이 있는 날(차례). kinds가 없으면 모든 종류. */
+  daysUpTo(day: string, kinds: readonly HistoryKind[] = ["detection", "world", "device", "vlm", "yolo", "decision", "execution", "feedback"]): string[] {
+    const days = new Set<string>();
+    for (const k of kinds) for (const r of this.#ev.byKind.get(k) ?? []) if (r.day <= day) days.add(r.day);
+    return [...days].sort();
+  }
+
+  /** 그날 종류별 줄 수. */
+  counts(day: string): Partial<Record<HistoryKind, number>> {
+    const out: Partial<Record<HistoryKind, number>> = {};
+    for (const r of this.#ev.byDay.get(day) ?? []) out[r.kind] = (out[r.kind] ?? 0) + 1;
+    return out;
+  }
+
+  /** 그날 분석 수: VLM 답(vlm 줄 중 이유 없음), VLM 분석 없음(이유 있는 vlm 줄 + VLM도 못 한 yolo 줄), YOLO 분석 없음(yolo 줄). */
+  analysisTally(day: string): { vlm: number; vlmMissing: number; yoloMissing: number } {
+    let vlm = 0, vlmMissing = 0, yoloMissing = 0;
+    for (const r of this.#ev.byDay.get(day) ?? []) {
+      const d = dataOf(r);
+      if (r.kind === "vlm") { if (d.missing == null) vlm++; else vlmMissing++; }
+      else if (r.kind === "yolo") { yoloMissing++; if (d.vlm_missing != null) vlmMissing++; }
+    }
+    return { vlm, vlmMissing, yoloMissing };
+  }
+
+  /** 최근 판단 limit개(시각 순)와 그때 보낸 관찰 텍스트(같은 번호·같은 시각의 pam_text). */
+  decisions(limit: number): DecisionRow[] {
+    const all = [...(this.#ev.byKind.get("decision") ?? [])].sort(byTime);
+    const pam = [...(this.#ev.byKind.get("pam_text") ?? [])];
+    return all.slice(Math.max(0, all.length - limit)).map((r) => {
+      const sent = pam.filter((p) => p.subject === r.subject && p.at_ms === r.at_ms).sort((a, b) => b.id - a.id)[0];
+      const d = dataOf(r) as Partial<Pick<DecisionRow, "seq" | "status" | "prediction" | "memory_version" | "world">>;
+      return {
+        id: r.subject ?? "", at_ms: r.at_ms, day: r.day, text: r.text, text_sent: sent ? sent.text : null, seq: d.seq ?? 0, status: d.status ?? "failed",
+        prediction: clone(d.prediction) ?? null, memory_version: d.memory_version ?? 0, world: clone(d.world) ?? null,
+      };
+    });
+  }
+
+  removeExpiredHouseholdPhotos(cutoffMs: number): void {
+    this.tx(() => {
+      for (const r of [...(this.#ev.byKind.get("household") ?? [])]) if (r.at_ms <= cutoffMs && dataOf(r).event === "photo") this.tables.del("events", String(r.id));
+    });
+  }
+
+  // ── 기억 ──
+
+  #memories(): MemoryRow[] {
+    return ([...this.tables.rows("memories")] as MemoryRow[]).sort((a, b) => a.version - b.version);
   }
 
   /** 기억 판본을 저장하고 새 번호를 돌려준다(1부터). appliesDay가 없으면(seed) 어느 날에나 쓸 수 있다. synthetic은 합성 기록(scripts/seed-history.ts)이다. */
   saveMemory(m: { kind: MemoryKind; memory: unknown; day: string | null; appliesDay: string | null; source: MemorySource }): number {
-    const next = this.nextMemoryVersion();
-    this.db.prepare("INSERT INTO memories(version, created_ms, day, applies_day, kind, memory, source) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(next, Date.now(), m.day, m.appliesDay, m.kind, JSON.stringify(m.memory), m.source);
-    return next;
+    return this.tx(() => {
+      const next = this.nextMemoryVersion();
+      this.tables.put("memories", String(next), { version: next, created_ms: Date.now(), day: m.day, applies_day: m.appliesDay, kind: m.kind, memory: json(m.memory), source: m.source });
+      return next;
+    });
   }
 
   /** 다음에 저장할 기억 판본 번호(후보 판본까지 센다). */
   nextMemoryVersion(): number {
-    return (this.db.prepare("SELECT COALESCE(MAX(version), 0) + 1 AS v FROM memories").get() as { v: number }).v;
+    let max = 0;
+    for (const r of this.tables.rows("memories")) max = Math.max(max, r.version as number);
+    return max + 1;
   }
 
   /** 그날 쓸 수 있는 실행 기억 판본(applies_day가 없거나 그날 이전) 중 가장 새 것. */
   memoryFor(day: string): MemoryVersion | null {
-    const r = this.db.prepare(`SELECT version, kind, memory, applies_day, source, day FROM memories WHERE ${EXEC} AND (applies_day IS NULL OR applies_day <= ?) ORDER BY version DESC LIMIT 1`).get(day);
-    return r ? memoryRow<MemoryVersion>(r as RawMemory) : null;
+    const r = this.#memories().filter((m) => isExec(m) && (m.applies_day === null || m.applies_day <= day)).at(-1);
+    return r ? memoryOut<MemoryVersion>(r) : null;
   }
 
   /** 가장 새 실행 기억 판본 번호(언제부터 쓰는지와 상관없이). 없으면 null. */
   latestMemoryVersion(): number | null {
-    return (this.db.prepare(`SELECT MAX(version) AS v FROM memories WHERE ${EXEC}`).get() as { v: number | null }).v;
+    return this.#memories().filter(isExec).at(-1)?.version ?? null;
   }
 
   /** 실행 기억 판본 하나(후보 판본 번호면 null). */
   memoryVersion(version: number): MemoryVersion | null {
-    const r = this.db.prepare(`SELECT version, kind, memory, applies_day, source, day FROM memories WHERE version = ? AND ${EXEC}`).get(version);
-    return r ? memoryRow<MemoryVersion>(r as RawMemory) : null;
+    const r = this.tables.get("memories", String(version)) as MemoryRow | undefined;
+    return r && isExec(r) ? memoryOut<MemoryVersion>(r) : null;
   }
 
   /** 실행 기억 판본 전부(번호 차례). */
   memoryVersions(): MemoryVersion[] {
-    return (this.db.prepare(`SELECT version, kind, memory, applies_day, source, day FROM memories WHERE ${EXEC} ORDER BY version`).all() as unknown as RawMemory[]).map((r) => memoryRow<MemoryVersion>(r));
+    return this.#memories().filter(isExec).map((r) => memoryOut<MemoryVersion>(r));
   }
 
   /** 그날 이전에 저장한 가장 새 후보 판본(applies_day가 없거나 그날 이전): 그날 밤 반성의 입력. 없으면 null. */
   candidatesFor(day: string): CandidateVersion | null {
-    const r = this.db.prepare("SELECT version, kind, memory, applies_day, source, day FROM memories WHERE kind = 'fsm_candidates' AND (applies_day IS NULL OR applies_day <= ?) ORDER BY version DESC LIMIT 1").get(day);
-    return r ? memoryRow<CandidateVersion>(r as RawMemory) : null;
+    const r = this.#memories().filter((m) => m.kind === "fsm_candidates" && (m.applies_day === null || m.applies_day <= day)).at(-1);
+    return r ? memoryOut<CandidateVersion>(r) : null;
   }
 
-  /** 밤 저장 하나(BEGIN IMMEDIATE): 로봇 판본·후보 판본·반성 기록을 함께 쓰고, 어느 하나라도 던지면 모두 되돌린 뒤 다시 던진다.
+  /** 밤 저장 하나(한 트랜잭션): 로봇 판본·후보 판본·반성 기록을 함께 쓰고, 어느 하나라도 던지면 모두 되돌린 뒤 다시 던진다.
    *  reflection은 로봇 판본 번호로 반성 기록 줄(시각·글·data)을 만든다. */
   saveNight(o: { day: string; appliesDay: string; robot: unknown; candidates: unknown; kind?: "list" | "fsm"; pin?: () => void; beerRules?: readonly BeerRule[];
     reflection: (robot: number) => { atMs: number; text: string; data: unknown } }): { robot: number; candidates: number } {
@@ -289,54 +414,35 @@ export class HistoryDb {
       const candidates = o.kind === "list" ? 0
         : this.saveMemory({ kind: "fsm_candidates", memory: o.candidates, day: o.day, appliesDay: o.appliesDay, source: "reflection" });
       const firstDay = addDays(o.day, -29);
-      const rows = (this.db.prepare(`SELECT id, at_ms, day, kind, subject, text, data FROM events
-        WHERE kind = 'assistance_outcome' AND day BETWEEN ? AND ? ORDER BY at_ms, id`).all(firstDay, o.day) as unknown as RawRow[]).map(parseRow);
-      const preferences = this.db.prepare(`SELECT home, user, action, context, at_ms AS atMs, origin_id AS originId
-        FROM intervention_preferences WHERE at_ms < ? ORDER BY at_ms, origin_id`).all(this.rangeOf(o.day).end) as unknown as InterventionPreference[];
+      const rows = [...(this.#ev.byKind.get("assistance_outcome") ?? [])].filter((r) => r.day >= firstDay && r.day <= o.day).sort(byTime).map(toRow);
+      const end = this.rangeOf(o.day).end;
+      const preferences = ([...this.tables.rows("intervention_preferences")] as unknown as InterventionPreference[])
+        .filter((p) => p.atMs < end).sort((a, b) => a.atMs - b.atMs || (a.originId < b.originId ? -1 : a.originId > b.originId ? 1 : 0))
+        .map((p) => ({ home: p.home, user: p.user, action: p.action, context: p.context, atMs: p.atMs, originId: p.originId }));
       const changes = interventionChanges(rows, preferences, scope => this.interventionAt(scope.home, scope.user, scope, o.day), ms => this.dayOf(ms));
-      const insert = this.db.prepare("INSERT INTO intervention_policy (home, user, action, context, applies_day, version, policy) VALUES (?, ?, ?, ?, ?, ?, ?)");
-      for (const change of changes) insert.run(change.home, change.user, change.action, change.context, o.appliesDay, robot, change.policy);
-      if (o.beerRules?.length) this.db.prepare("INSERT INTO beer_rules (version, rules) VALUES (?, ?)").run(robot, JSON.stringify(o.beerRules));
+      for (const c of changes) {
+        this.tables.put("intervention_policy", tuple(c.home, c.user, c.action, c.context, o.appliesDay, robot),
+          { home: c.home, user: c.user, action: c.action, context: c.context, applies_day: o.appliesDay, version: robot, policy: c.policy });
+      }
+      if (o.beerRules?.length) {
+        if (this.tables.has("beer_rules", String(robot))) throw new Error(`beer_rules ${robot}: 이미 있어요`);
+        this.tables.put("beer_rules", String(robot), { version: robot, rules: json(o.beerRules) });
+      }
       const r = o.reflection(robot);
       this.add("reflection", r.atMs, r.text, { data: r.data });
-      this.db.prepare("INSERT INTO assistance_nights (day, robot, candidates, result) VALUES (?, ?, ?, ?)")
-        .run(o.day, robot, candidates, JSON.stringify(r.data));
+      this.tables.put("assistance_nights", o.day, { day: o.day, robot, candidates, result: json(r.data) });
       return { robot, candidates };
     });
   }
 
-  /** 컵 사건(src/goal/cup.ts, 「컵 사용 관측」 줄): 시스템 날 firstDay~lastDay, 시각 차례. */
-  cupEvents(firstDay: string, lastDay: string): CupEvent[] {
-    const rows = this.db.prepare(`SELECT data FROM events
-      WHERE kind = 'household' AND json_extract(data, '$.event') = 'cup_observation' AND day BETWEEN ? AND ?
-      ORDER BY at_ms, id`).all(firstDay, lastDay) as { data: string }[];
-    return rows.map(row => (JSON.parse(row.data) as { observation: CupEvent }).observation);
-  }
-
-  /** TV 시청 종료(「TV 시청 관측」 줄, src/goal/tv-habit.ts). */
-  tvHabitEvents(firstDay: string, lastDay: string): TvHabitEvent[] {
-    const rows = this.db.prepare(`SELECT data FROM events
-      WHERE kind = 'household' AND json_extract(data, '$.event') = 'tv_habit' AND day BETWEEN ? AND ?
-      ORDER BY at_ms, id`).all(firstDay, lastDay) as { data: string }[];
-    return rows.map(row => (JSON.parse(row.data) as { observation: TvHabitEvent }).observation);
-  }
-
-  beerEvents(firstDay: string, lastDay: string): BeerEvent[] {
-    const rows = this.db.prepare(`SELECT data FROM events
-      WHERE kind = 'household' AND json_extract(data, '$.event') = 'beer_observation' AND day BETWEEN ? AND ?
-      ORDER BY at_ms, id`).all(firstDay, lastDay) as { data: string }[];
-    return rows.map(row => (JSON.parse(row.data) as { observation: BeerEvent }).observation);
-  }
-
   beerRules(version: number): BeerRule[] {
-    const row = this.db.prepare("SELECT rules FROM beer_rules WHERE version = ?").get(version) as { rules: string } | undefined;
-    return row ? JSON.parse(row.rules) as BeerRule[] : [];
+    const row = this.tables.get("beer_rules", String(version));
+    return row ? clone(row.rules) as BeerRule[] : [];
   }
 
   night(day: string): { robot: number; candidates: number; result: unknown } | null {
-    const row = this.db.prepare("SELECT robot, candidates, result FROM assistance_nights WHERE day = ?").get(day) as
-      { robot: number; candidates: number; result: string } | undefined;
-    return row ? { ...row, result: JSON.parse(row.result) as unknown } : null;
+    const row = this.tables.get("assistance_nights", day);
+    return row ? { robot: row.robot as number, candidates: row.candidates as number, result: clone(row.result) } : null;
   }
 
   policyFor(home: string, user: string | null, habit: HabitContext, day: string): Intervention {
@@ -347,140 +453,160 @@ export class HistoryDb {
     if (!user || !habit.context) return null;
     const version = this.pinnedMemory(day) ?? this.memoryFor(day)?.version;
     if (version === undefined) return null;
-    const row = this.db.prepare(`SELECT policy, applies_day AS appliesDay FROM intervention_policy
-      WHERE home = ? AND user = ? AND action = ? AND context = ? AND applies_day <= ? AND version <= ?
-      ORDER BY applies_day DESC, version DESC LIMIT 1`).get(home, user, habit.action, habit.context, day, version) as CurrentIntervention | undefined;
-    return row ?? null;
+    let best: Row | null = null;
+    for (const r of this.tables.rows("intervention_policy")) {
+      if (r.home !== home || r.user !== user || r.action !== habit.action || r.context !== habit.context) continue;
+      if ((r.applies_day as string) > day || (r.version as number) > version) continue;
+      if (!best || (r.applies_day as string) > (best.applies_day as string)
+        || (r.applies_day === best.applies_day && (r.version as number) > (best.version as number))) best = r;
+    }
+    return best ? { policy: best.policy as Intervention, appliesDay: best.applies_day as string } : null;
   }
 
   hasInterventionPreference(day: string): boolean {
     const { start, end } = this.rangeOf(day);
-    return !!this.db.prepare("SELECT 1 FROM intervention_preferences WHERE at_ms >= ? AND at_ms < ? LIMIT 1").get(start, end);
+    for (const r of this.tables.rows("intervention_preferences")) if ((r.atMs as number) >= start && (r.atMs as number) < end) return true;
+    return false;
   }
 
   recordInterventionPreference(p: InterventionPreference): boolean {
     if (!p.originId || !Number.isSafeInteger(p.atMs) || this.policyFor(p.home, p.user, p, this.dayOf(p.atMs)) !== "defer_proactive") return false;
-    const row = this.db.prepare(`INSERT INTO intervention_preferences (home, user, action, context, at_ms, origin_id)
-      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(p.home, p.user, p.action, p.context, p.atMs, p.originId);
-    return row.changes > 0;
-  }
-
-  /** 그날까지 기록이 있는 날(차례). kinds가 없으면 모든 종류. */
-  daysUpTo(day: string, kinds: readonly HistoryKind[] = ["detection", "world", "device", "vlm", "yolo", "decision", "execution", "feedback"]): string[] {
-    return (this.db.prepare(`SELECT DISTINCT day FROM events WHERE day <= ? AND kind IN (${kinds.map(() => "?").join(",")}) ORDER BY day`).all(day, ...kinds) as { day: string }[]).map((r) => r.day);
+    const key = tuple(p.home, p.user, p.action, p.context, p.originId);
+    return this.tx(() => {
+      if (this.tables.has("intervention_preferences", key)) return false;
+      this.tables.put("intervention_preferences", key, { home: p.home, user: p.user, action: p.action, context: p.context, atMs: p.atMs, originId: p.originId });
+      return true;
+    });
   }
 
   /** 그날 판단에 고정한 판본(meta memory_day:<날짜>). */
   pinnedMemory(day: string): number | null {
-    const r = this.db.prepare("SELECT value FROM meta WHERE key = ?").get(`memory_day:${day}`) as { value: string } | undefined;
+    const r = this.tables.get("meta", `memory_day:${day}`);
     return r ? Number(r.value) : null;
   }
 
   /** 그날 판본을 고정한다. 이미 고정한 날은 바꾸지 않는다. replace면 바꾼다(코드의 seed가 바뀌어 seed 판본을 올릴 때만, src/brain/history/reflect.ts). */
   pinMemory(day: string, version: number, replace = false): void {
-    const kind = (this.db.prepare("SELECT kind FROM memories WHERE version = ?").get(version) as { kind: MemoryKind } | undefined)?.kind;
+    const kind = (this.tables.get("memories", String(version)) as MemoryRow | undefined)?.kind;
     if (kind === "fsm_candidates") throw new Error(`memory ${version}: not an execution memory`);
-    this.db.prepare(`INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO ${replace ? "UPDATE SET value = excluded.value" : "NOTHING"}`).run(`memory_day:${day}`, String(version));
+    const key = `memory_day:${day}`;
+    this.tx(() => { if (replace || !this.tables.has("meta", key)) this.tables.put("meta", key, { key, value: String(version) }); });
   }
 
+  /** meta 값 하나(없으면 null). */
+  meta(key: string): string | null {
+    const r = this.tables.get("meta", key);
+    return r ? String(r.value) : null;
+  }
+
+  setMeta(key: string, value: string): void {
+    this.tx(() => this.tables.put("meta", key, { key, value }));
+  }
+
+  /** meta 열쇠 전부(차례). */
+  metaKeys(prefix = ""): string[] {
+    return [...this.tables.rows("meta")].map((r) => String(r.key)).filter((k) => k.startsWith(prefix)).sort();
+  }
+
+  // ── 사진 ──
 
   /** 디스크에 둔 사진 하나(photo 사진 찍기, dataset 시험 자료). 보관 기간이 지나면 retention.sweep이 지운다. */
   addPhoto(p: StoredPhoto): void {
-    this.db.prepare("INSERT OR REPLACE INTO photos(id, at_ms, path, origin) VALUES (?, ?, ?, ?)").run(p.id, p.atMs, p.path, p.origin);
+    this.tx(() => {
+      this.tables.put("photos", p.id, { id: p.id, at_ms: p.atMs, path: p.path, origin: p.origin });
+      this.tables.del("photo_deletions", p.path);
+    });
   }
 
   listPhotos(): StoredPhoto[] {
-    return (this.db.prepare("SELECT id, at_ms, path, origin FROM photos ORDER BY at_ms, id").all() as unknown as { id: string; at_ms: number; path: string; origin: StoredPhoto["origin"] }[])
-      .map((r) => ({ id: r.id, atMs: r.at_ms, path: r.path, origin: r.origin }));
-  }
-
-  removeExpiredHouseholdPhotos(cutoffMs: number): void {
-    this.db.prepare("DELETE FROM events WHERE kind='household' AND json_extract(data,'$.event')='photo' AND at_ms <= ?").run(cutoffMs);
+    return [...this.tables.rows("photos")].map((r) => ({ id: r.id as string, atMs: r.at_ms as number, path: r.path as string, origin: r.origin as StoredPhoto["origin"] }))
+      .sort((a, b) => a.atMs - b.atMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
   removePhoto(id: string): void {
-    this.db.prepare("DELETE FROM photos WHERE id = ?").run(id);
+    this.tx(() => { this.tables.del("photos", id); });
   }
 
-  /** 그날 종류별 줄 수. */
-  counts(day: string): Partial<Record<HistoryKind, number>> {
-    const rows = this.db.prepare("SELECT kind, COUNT(*) AS n FROM events WHERE day = ? GROUP BY kind").all(day) as unknown as { kind: HistoryKind; n: number }[];
-    return Object.fromEntries(rows.map((r) => [r.kind, r.n]));
+  queuePhotoDeletion(path: string): void {
+    this.tx(() => this.tables.put("photo_deletions", path, { path }));
   }
 
-  /** 그날 분석 수: VLM 답(vlm 줄 중 이유 없음), VLM 분석 없음(이유 있는 vlm 줄 + VLM도 못 한 yolo 줄), YOLO 분석 없음(yolo 줄). */
-  analysisTally(day: string): { vlm: number; vlmMissing: number; yoloMissing: number } {
-    const r = this.db.prepare(`SELECT
-      COALESCE(SUM(kind = 'vlm' AND json_extract(data, '$.missing') IS NULL), 0) AS vlm,
-      COALESCE(SUM((kind = 'vlm' AND json_extract(data, '$.missing') IS NOT NULL) OR (kind = 'yolo' AND json_extract(data, '$.vlm_missing') IS NOT NULL)), 0) AS vlm_missing,
-      COALESCE(SUM(kind = 'yolo'), 0) AS yolo_missing
-      FROM events WHERE day = ? AND kind IN ('vlm', 'yolo')`).get(day) as { vlm: number; vlm_missing: number; yolo_missing: number };
-    return { vlm: r.vlm, vlmMissing: r.vlm_missing, yoloMissing: r.yolo_missing };
+  queuedPhotoDeletions(): string[] {
+    return [...this.tables.entries("photo_deletions")].map(([path]) => path);
   }
 
-  /** 최근 판단 limit개(시각 순)와 그때 보낸 관찰 텍스트(같은 번호·같은 시각의 pam_text). */
-  decisions(limit: number): DecisionRow[] {
-    const rows = this.db.prepare(`SELECT d.*, (SELECT p.text FROM events p WHERE p.kind = 'pam_text' AND p.subject = d.subject AND p.at_ms = d.at_ms ORDER BY p.id DESC LIMIT 1) AS text_sent
-      FROM (SELECT * FROM events WHERE kind = 'decision' ORDER BY at_ms DESC, id DESC LIMIT ?) d ORDER BY d.at_ms, d.id`).all(limit) as unknown as (RawRow & { text_sent: string | null })[];
-    return rows.map((raw) => {
-      const r = parseRow(raw);
-      const d = (r.data ?? {}) as Partial<Pick<DecisionRow, "seq" | "status" | "prediction" | "memory_version" | "world">>;
-      return {
-        id: r.subject ?? "", at_ms: r.at_ms, day: r.day, text: r.text, text_sent: raw.text_sent, seq: d.seq ?? 0, status: d.status ?? "failed",
-        prediction: d.prediction ?? null, memory_version: d.memory_version ?? 0, world: d.world ?? null,
-      };
+  confirmPhotoDeletions(paths: readonly string[]): void {
+    this.tx(() => {
+      for (const path of paths) this.tables.del("photo_deletions", path);
     });
   }
 
   /** 합성 기록(scripts/seed-history.ts)만 지운다: data.synthetic이 참인 줄, source가 synthetic인 기억 판본, 그 판본에 고정한 날·넣은 seed 바뀜 표시. 지운 수를 돌려준다. */
   removeSynthetic(): { events: number; memories: number; pins: number } {
     return this.tx(() => {
-      const versions = (this.db.prepare("SELECT version FROM memories WHERE source = 'synthetic'").all() as { version: number }[]).map((r) => String(r.version));
-      const pins = versions.length
-        ? Number(this.db.prepare(`DELETE FROM meta WHERE key LIKE 'memory_day:%' AND value IN (${versions.map(() => "?").join(",")})`).run(...versions).changes)
-        : 0;
-      // 합성 판본에 넣은 seed 바뀜 표시도 지운다(새 합성 기록에 다시 넣는다)
-      if (versions.length) this.db.prepare(`DELETE FROM meta WHERE key LIKE 'seed_patch:%' AND value IN (${versions.map(() => "?").join(",")})`).run(...versions);
-      const memories = Number(this.db.prepare("DELETE FROM memories WHERE source = 'synthetic'").run().changes);
-      const events = Number(this.db.prepare("DELETE FROM events WHERE json_extract(data, '$.synthetic') = 1").run().changes);
-      return { events, memories, pins };
+      const versions = new Set(([...this.tables.rows("memories")] as MemoryRow[]).filter((m) => m.source === "synthetic").map((m) => String(m.version)));
+      let pins = 0;
+      for (const r of [...this.tables.rows("meta")]) {
+        const key = String(r.key);
+        if (!versions.has(String(r.value))) continue;
+        if (key.startsWith("memory_day:")) { this.tables.del("meta", key); pins++; }
+        // 합성 판본에 넣은 seed 바뀜 표시도 지운다(새 합성 기록에 다시 넣는다)
+        else if (key.startsWith("seed_patch:")) this.tables.del("meta", key);
+      }
+      for (const v of versions) this.tables.del("memories", v);
+      let events = 0;
+      for (const r of [...this.#ev.order]) {
+        const s = dataOf(r).synthetic;
+        if (s === true || s === 1) { this.tables.del("events", String(r.id)); events++; }
+      }
+      return { events, memories: versions.size, pins };
     });
   }
 
   /** Called inside the recorder's envelope transaction, before it acknowledges delivery. */
   recordAssistanceOutcome(outcome: AssistanceOutcome): void {
-    const added = this.db.prepare("INSERT INTO assistance_seen(home, boot, home_epoch, attempt_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
-      .run(outcome.home, outcome.key.boot, outcome.key.homeEpoch, outcome.key.attemptId).changes;
-    if (added) this.add("assistance_outcome", outcome.endedMs, `${outcome.action} · ${outcome.execution} · ${outcome.reaction}`,
-      { subject: outcome.key.attemptId, data: outcome });
+    const key = tuple(outcome.home, outcome.key.boot, outcome.key.homeEpoch, outcome.key.attemptId);
+    this.tx(() => {
+      if (this.tables.has("assistance_seen", key)) return;
+      this.tables.put("assistance_seen", key, { home: outcome.home, boot: outcome.key.boot, home_epoch: outcome.key.homeEpoch, attempt_id: outcome.key.attemptId });
+      this.add("assistance_outcome", outcome.endedMs, `${outcome.action} · ${outcome.execution} · ${outcome.reaction}`,
+        { subject: outcome.key.attemptId, data: outcome });
+    });
   }
 
-  /** 메시지 하나를 한 번만 쓴다: 처리표에 넣고 write(같은 연결의 add 등)를 한 트랜잭션으로(이미 트랜잭션 안이면 SAVEPOINT). 이미 처리했으면 쓰지 않고 false.
+  /** 메시지 하나를 한 번만 쓴다: 처리표에 넣고 write(같은 기록의 add 등)를 한 트랜잭션으로(이미 트랜잭션 안이면 SAVEPOINT). 이미 처리했으면 쓰지 않고 false.
    *  write가 던지면 처리표 줄까지 되돌리고 다시 던진다. */
   once(k: SeenKey, write: () => void): boolean {
     return this.tx(() => {
-      const fresh = Number(this.db.prepare("INSERT OR IGNORE INTO bus_seen(topic, grp, msg_key, msg, boot) VALUES (?, ?, ?, ?, ?)").run(k.topic, k.group, k.key, k.msg, k.boot).changes) > 0;
-      if (fresh) write();
-      return fresh;
+      const key = tuple(k.topic, k.group, k.key, k.msg);
+      if (this.tables.has("bus_seen", key)) return false;
+      this.tables.put("bus_seen", key, { boot: k.boot });
+      write();
+      return true;
     });
   }
 
   /** 다른 기동의 처리표 줄을 지운다(기록 노드가 시작할 때). */
   forgetOtherBoots(boot: string): void {
-    this.db.prepare("DELETE FROM bus_seen WHERE boot <> ?").run(boot);
+    this.tx(() => {
+      for (const [key, r] of [...this.tables.entries("bus_seen")]) if (r.boot !== boot) this.tables.del("bus_seen", key);
+    });
   }
 
   /** 가전의 지난 값(없으면 null). */
   deviceLast(id: string): Record<string, unknown> | null {
-    const r = this.db.prepare("SELECT twin FROM device_last WHERE id = ?").get(id) as { twin: string } | undefined;
-    return r ? JSON.parse(r.twin) as Record<string, unknown> : null;
+    const r = this.tables.get("device_last", id);
+    return r ? clone(r.twin) as Record<string, unknown> : null;
   }
 
   setDeviceLast(id: string, twin: Record<string, unknown>): void {
-    this.db.prepare("INSERT INTO device_last(id, twin) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET twin = excluded.twin").run(id, JSON.stringify(twin));
+    this.tx(() => this.tables.put("device_last", id, { id, twin: json(twin) }));
   }
 
-  close(): void {
-    try { this.db.close(); } catch { /* 이미 닫힘 */ }
+  /** 직접 쓴 것을 저장하고 닫는다. 저장소(Neo4j 연결)는 연 쪽이 닫는다. */
+  async close(): Promise<void> {
+    if (this.#closed) return;
+    this.#closed = true;
+    await this.persister?.flush().catch(() => { /* 실패는 ok()·로그가 알린다 */ });
   }
 }

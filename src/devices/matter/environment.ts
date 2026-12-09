@@ -39,7 +39,7 @@ export type StorageDriver = "file" | "sqlite";
  * matter.js 저장소 드라이버(전역, 노드를 만들기 전에 정한다).
  * 기본 sqlite: file 드라이버는 속성 하나가 파일 하나라 65개 기기 컨트롤러 캐시가 파일 3천 개가 넘고,
  * Windows에서 종료 때 캐시를 쓰는 데 10초 넘게 걸린다(sqlite는 파일 하나, 1초 미만).
- * Node 22의 node:sqlite는 실험 기능이라 처음 열 때 ExperimentalWarning이 한 줄 나온다.
+ * Node 22는 Matter가 SQLite 저장소를 처음 열 때 ExperimentalWarning을 출력한다.
  * MATTER_STORAGE_DRIVER 환경 변수가 있으면 matter.js가 이미 적용했으므로 건드리지 않는다.
  */
 export function setStorageDriver(driver?: StorageDriver): void {

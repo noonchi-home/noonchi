@@ -116,7 +116,7 @@ function movement(start: WorldView, planner: TrackerFixture["planner"], ports: P
 }
 
 it("records a single cancelled outcome when closer evidence invalidates a plan still being drafted", async () => {
-  const db = HistoryDb.open(":memory:");
+  const db = HistoryDb.memory();
   try {
     const d = { ...decision, action: "컵에 물 채워 주기" };
     const trace = new HomeTrace("b:h#1", () => 1000, () => {});

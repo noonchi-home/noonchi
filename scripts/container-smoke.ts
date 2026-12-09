@@ -35,6 +35,7 @@ const PLAN_TOKEN = "check-plan-token";
 /** 확인용 폰 주소. /api/health 폰 주소는 이것 하나여야 한다(컨테이너 안 주소는 밖에서 열 수 없어 넣지 않는다). */
 const CHECK_PHONE_URL = "https://noonchi-check.example/phone/";
 const CHECK_ENV = {
+  NEO4J_PASSWORD: "noonchi-check-db",
   HUB: "memory", BRAIN: "1", INFERENCE_MODE: "vllm", VLM_BASE_URL: "http://fake-openai:8500/v1", PAM_LLM_BASE_URL: "http://fake-openai:8500/v1",
   AGENT_PROVIDER: "openai", OPENAI_API_KEY: "fake-key", OPENAI_BASE_URL: "http://fake-openai:8500/v1", PLAN_TOKEN, PHONE_URL: CHECK_PHONE_URL,
 };
@@ -58,7 +59,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 모든 키에 확인용 값을 넣은 env 파일로 compose 설정(gpu·check 프로필 포함)을 풀어, 키를 받는 서비스가 KEY_OWNERS와 다른 것을 낸다. 값은 찍지 않는다. */
 function keyLeaks(): string[] {
   const keysFile = join(tmp, "keys.env");
-  writeFileSync(keysFile, Object.keys(KEY_OWNERS).map((k) => `${k}=check-${k.toLowerCase()}\n`).join(""));
+  const keys = Object.keys(KEY_OWNERS).map((k) => `${k}=check-${k.toLowerCase()}`);
+  writeFileSync(keysFile, [`NEO4J_PASSWORD=${CHECK_ENV.NEO4J_PASSWORD}`, ...keys, ""].join("\n"));
   const r = spawnSync("docker", ["compose", "--env-file", keysFile, "-f", COMPOSE_FILE, "-p", "noonchi-check", "--profile", "gpu", "--profile", "check", "config", "--format", "json"],
     { cwd: ROOT, env, encoding: "utf8" });
   if (r.status !== 0) return ["docker compose config 실패"];

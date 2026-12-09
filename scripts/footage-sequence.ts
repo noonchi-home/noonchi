@@ -6,8 +6,8 @@ import {join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {parseArgs} from "node:util";
 import sharp from "sharp";
-import {DatabaseSync} from "node:sqlite";
 import {z} from "zod";
+import {acquireFileLock} from "../src/server/lock.js";
 import {loadEndpoints,vlmTimeoutMs} from "../src/infer/endpoints.js";
 import {VlmClient} from "../src/infer/vlm.js";
 import {readFootageCoverage,readFootageResults,readFootageTimeline} from "./footage-batches.js";
@@ -210,9 +210,8 @@ async function main() {
   const identity={sha:base.coverage.mediaSha256,profile:base.coverage.profile,frames:base.pts.length,notesHash:base.notesHash,model,
     settings:sha(JSON.stringify([sha(readFileSync(fileURLToPath(import.meta.url))),sha(ep.baseUrl),body]))};
   const dir=resolve(v.output);assert.notEqual(dir,resolve(v.reviewed));mkdirSync(dir,{recursive:true});
-  const lock=new DatabaseSync(join(dir,"sequence-writer.sqlite"));
+  const lock=acquireFileLock(join(dir,"sequence-writer.lock"));
   try {
-  lock.exec("BEGIN IMMEDIATE");
   const overview=join(dir,"overview.json"),final=join(dir,"sequence.json");
   if(!existsSync(overview)){
     const ids=overviewFrames(base.pts.length),sheets=await makeSheets(v.file,dir,"overview",ids,base.pts);
@@ -230,6 +229,6 @@ async function main() {
     save(final,{schemaVersion:2,source:identity,firstDigest:sha(readFileSync(overview)),sheets,prompt,texts,...outcome});
   }
   const result=readFootageSequence(v.reviewed,dir);console.log(JSON.stringify({file:final,source:identity.sha,model,groups:result.episodes.map(e=>e.observations.length)}));
-  } finally {lock.close();}
+  } finally {lock.release();}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exitCode=1;});

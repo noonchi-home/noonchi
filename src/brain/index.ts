@@ -5,7 +5,8 @@ export { TEMP_STATE, type FsmMemory, type DecisionMemory, edgeLearned, isoWithOf
 export { PersonLane, stateOfWorld } from "./person.js";
 export { type GoalPick, goalAhead } from "./goal.js";
 export { habitView } from "./habit.js";
-export { HISTORY_KINDS, HistoryDb, addDays, calendarDay, dayWindow, historyTzMinutes, type DaySkip, type HistoryKind, type StoredPhoto } from "./history/db.js";
+export { openRuntimeHistory, withRuntimeHistory, type RuntimeHistory } from "./history/runtime.js";
+export { HISTORY_KINDS, HISTORY_SPECS, HistoryDb, savedChanges, addDays, calendarDay, dayWindow, historyTzMinutes, type DaySkip, type HistoryKind, type StoredPhoto } from "./history/db.js";
 export { policyFor, type HabitContext, type Intervention, type InterventionPreference } from "./history/intervention.js";
 export { learnBeerRules, matchesBeerRule, type BeerEvent, type BeerRule } from "./history/beer-rules.js";
 export { CUP_LEAVE_ON, CUP_NEXT_ON, cupChecks, cupRuleOf, withCupRule, type CupRule } from "./history/cup-rules.js";
@@ -14,7 +15,7 @@ export { publicReflection } from "./history/reflection-wire.js";
 export { reflectionDetail } from "./history/reflection-detail.js";
 export { type DeviceNote, attachRecorder, deviceRecorder, recordBrainLog, recordPlan, recordFeedback, topic } from "./history/recorder.js";
 export { memoryForDay, previewDayMemory } from "./history/reflect.js";
-export { datasetWriter, loadRetention, sweep } from "./history/retention.js";
+export { datasetWriter, loadRetention, queueExpiredPhotos, removeQueuedPhotoFiles, sweep } from "./history/retention.js";
 export { daySummary, isDay } from "./history/summary.js";
 export { FsmLlm, fsmLlmSettings } from "./llm/index.js";
 export { type ThoughtFeed, decisionLines, lastStoredThoughts, storeThought, thoughtFeed } from "./thought.js";

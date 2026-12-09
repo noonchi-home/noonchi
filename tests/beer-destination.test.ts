@@ -14,7 +14,7 @@ it("rejects a plan that takes beer to a surface outside the verified viewer room
   const action = "맥주 가져다주기";
   let now = start;
   let tv = { online: true, twin: { power: "off" }, updatedAt: new Date(now).toISOString() };
-  const db = HistoryDb.open(":memory:");
+  const db = HistoryDb.memory();
   try {
     // This unit test starts with a previously learned rule for the exact home.
     db.saveNight({ day: "2026-11-20", appliesDay: "2026-11-21", robot: {}, candidates: {},

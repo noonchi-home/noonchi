@@ -20,18 +20,49 @@ export function loadRetention(env: Record<string, string | undefined>): { photoD
   return { photoDays: days(env, "PHOTO_RETENTION_DAYS"), datasetDays: days(env, "DATASET_RETENTION_DAYS") };
 }
 
-export function sweep(db: HistoryDb, o: { photoDays: number; datasetDays: number; nowMs: number }): { photos: number; dataset: number } {
-  const out = { photos: 0, dataset: 0 };
-  db.removeExpiredHouseholdPhotos(o.nowMs - o.photoDays * DAY_MS);
-  for (const p of db.listPhotos()) {
-    const keep = (p.origin === "dataset" ? o.datasetDays : o.photoDays) * DAY_MS;
-    if (o.nowMs - p.atMs < keep) continue;
-    rmSync(p.path, { force: true });
-    rmSync(p.path.replace(/\.jpe?g$/i, ".json"), { force: true });
-    db.removePhoto(p.id);
-    if (p.origin === "dataset") out.dataset++;
-    else out.photos++;
+interface RetentionSweep { photoDays: number; datasetDays: number; nowMs: number }
+
+export function queueExpiredPhotos(db: HistoryDb, o: RetentionSweep): { photos: number; dataset: number } {
+  return db.tx(() => {
+    const out = { photos: 0, dataset: 0 };
+    db.removeExpiredHouseholdPhotos(o.nowMs - o.photoDays * DAY_MS);
+    const retainedPaths = new Set<string>();
+    const expired = db.listPhotos().filter((photo) => {
+      const keep = (photo.origin === "dataset" ? o.datasetDays : o.photoDays) * DAY_MS;
+      if (o.nowMs - photo.atMs >= keep) return true;
+      retainedPaths.add(photo.path);
+      return false;
+    });
+    for (const photo of expired) {
+      db.removePhoto(photo.id);
+      if (!retainedPaths.has(photo.path)) db.queuePhotoDeletion(photo.path);
+      if (photo.origin === "dataset") out.dataset++;
+      else out.photos++;
+    }
+    return out;
+  });
+}
+
+export function removeQueuedPhotoFiles(db: HistoryDb): { removed: string[]; errors: unknown[] } {
+  const removed: string[] = [];
+  const errors: unknown[] = [];
+  for (const path of db.queuedPhotoDeletions()) {
+    try {
+      rmSync(path, { force: true });
+      rmSync(path.replace(/\.jpe?g$/i, ".json"), { force: true });
+      removed.push(path);
+    } catch (e) {
+      errors.push(e);
+    }
   }
+  return { removed, errors };
+}
+
+export function sweep(db: HistoryDb, o: RetentionSweep): { photos: number; dataset: number } {
+  const out = queueExpiredPhotos(db, o);
+  const { removed, errors } = removeQueuedPhotoFiles(db);
+  db.confirmPhotoDeletions(removed);
+  if (errors.length) throw errors[0];
   return out;
 }
 

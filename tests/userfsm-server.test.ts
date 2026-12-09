@@ -1,11 +1,11 @@
 // 사용자 FSM 서버 잇기(src/server/home/userfsm.ts): /userfsm/happened → 그날 기록 · 행동 실행(판단 기록 · TV 끄기 요청), 밤 → 새 판본.
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import type { DecisionRecord } from "../src/contract/events.js";
 import type { HouseholdPhoto, WorldObject, WorldView } from "../src/contract/world.js";
 import type { FsmTimerTrace } from "../src/contract/userfsm.js";
 import type { FsmJudgment } from "../src/brain/index.js";
+import { UserFsmVersions } from "../src/brain/manual/store.js";
+import { MemoryGraph } from "../src/store/graph.js";
 import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { UserFsm } from "../src/brain/userfsm/fsm.js";
 import { UserFsmJudge } from "../src/brain/userfsm/node.js";
@@ -44,7 +44,7 @@ function rig(onDecision?: (end: number | null) => void) {
   const powered = new Map([["tv_living", "on"], ["tv_other", "on"]]);
   const sources = new Map<number, string>();
   const core = {
-    ctx: { runtimeDir: mkdtempSync(tmpdir() + "/userfsm-server-"), log: () => {}, env: {}, history: { db: { offsetMinutes: 540 } } },
+    ctx: { log: () => {}, env: {}, history: { db: { offsetMinutes: 540 } } },
     twin: { home: { id: "h" } },
     specOf: new Map([["tv_living", { kind: HOUSEHOLD_KINDS.viewerPower }], ["lamp", { kind: "light" }]]),
     out: { brain: { push: (topic: string, body: unknown) => {
@@ -61,7 +61,7 @@ function rig(onDecision?: (end: number | null) => void) {
     view: () => world,
     userFsm: { states: [] }, userFsmVersions: null, userFsmAct: null, userFsmTv: null,
   } as unknown as HomeCore;
-  startUserFsmAct(core);
+  startUserFsmAct(core, UserFsmVersions.memory("h"));
   core.userFsm = V3;
   const photo = (sec: number, options: { watch?: string; off?: string; since?: number; people?: number; room?: string; source?: string } = {}) => {
     now = T(sec);
@@ -206,13 +206,14 @@ describe("사용자 FSM 서버 잇기", () => {
     expect(pushed).toEqual([["/brain/tv_intent", expect.objectContaining({ op: "offer", target_id: "tv_living" })]]);
   });
 
-  it("loads a persisted vacancy-timer policy without rewriting the archived policy", () => {
+  it("loads a persisted vacancy-timer policy without rewriting the archived policy", async () => {
     const { core } = rig();
-    const versions = core.userFsmVersions!;
+    const graph = new MemoryGraph();
+    const versions = await UserFsmVersions.load(graph, "runtime", "h");
     versions.save({ fsm: V3, tries: 1, kept: false, errors: [] }, T(10));
-    versions.close();
+    await versions.close();
 
-    startUserFsmAct(core);
+    startUserFsmAct(core, await UserFsmVersions.load(graph, "runtime", "h"));
     expect(core.userFsmVersions!.versions()).toMatchObject([
       { version: 1, day: 1, fsm: V3 },
       { version: 2, day: 1, migration: "tv_vacancy_timer" },
@@ -225,10 +226,11 @@ describe("사용자 FSM 서버 잇기", () => {
       on: ["left seat(sofa)"], to: "watching_tv done",
     });
     expect(core.userFsm.states.find(s => s.id === "drinking ongoing")?.timerSec).toBe(16);
-    core.userFsmVersions!.close();
+    await core.userFsmVersions!.close();
 
-    startUserFsmAct(core);
+    startUserFsmAct(core, await UserFsmVersions.load(graph, "runtime", "h"));
     expect(core.userFsmVersions!.versions()).toHaveLength(2);
+    await core.userFsmVersions!.close();
   });
 
   it("실시간 대시보드와 재접속에 같은 FSM 기한을 보내고 취소 때 비운다", () => {

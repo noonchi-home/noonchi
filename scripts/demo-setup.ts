@@ -9,19 +9,24 @@
 //   water [--dir runtime/demo/day1]                       서버를 끈 채 지난 사흘(20:00·19:58·20:04) 침실 1 책상 물 한 잔 도움 기록과 그 습관 화살표를 든 오늘 기억을 넣는다(시나리오 2 나흘째: 20:00 전후 부르지 않고 확인하러 감)
 // 한 폴더 안에서 판본·날 고정을 지우거나 덮지 않는다. 다시 할 때는 서버를 끄고 week --fresh부터 한다.
 import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import dotenv from "dotenv";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 import { learnedEdges, type EdgeLine } from "../src/brain/history/habits.js";
-import { HistoryDb, calendarDay, historyTzMinutes } from "../src/brain/history/db.js";
+import { HISTORY_SPECS, HistoryDb, calendarDay, historyTzMinutes } from "../src/brain/history/db.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
 import { REFLECT_TEXT } from "../src/brain/history/labels.js";
 import { isDay } from "../src/brain/history/summary.js";
+import { MANUAL_SPECS, USER_FSM_SPECS } from "../src/brain/manual/store.js";
 import { DEFAULT_TWIN_DIR, resolveTwinStudioDir } from "../src/layout/twin-files.js";
 import { ServerLockError, acquireServerLock, restoreNeeded, restoreNeededPath, serverLockPath, type HeldServerLock } from "../src/server/lock.js";
 import { resolveHome } from "../src/layout/homes.js";
 import { loadScene } from "../src/layout/scene.js";
 import { describeStart, parseStartPose, startPosePath, type DescribeObject } from "../src/phone/sync/start.js";
+import { graphConfig, openGraph } from "../src/store/graph.js";
+import { toNodes } from "../src/store/persist.js";
+import { DAILY_HISTORY_MODE, runtimeLearningSession, runtimeScope } from "../src/store/scope.js";
 import { DEMO_STARTS, startFor, type DemoScene } from "./demo-start.js";
 import { saveLearned } from "./learned-memory.js";
 import { SKIPPED_FOLDER, seedWaterHabit } from "./water-habit.js";
@@ -81,7 +86,7 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
     if (!r.ok) throw new DemoStop(`${method} ${path} 실패(${r.status}): ${json.error ?? ""}`.trim());
     return json;
   };
-  // 그 폴더의 서버 잠금(RUNTIME_DIR/server.lock.db, src/server/lock.ts)을 잡는다: 그 폴더를 쓰는 서버가 켜져 있으면(다른 포트여도) 잡지 못해 멈춘다.
+  // 그 폴더의 서버 잠금(RUNTIME_DIR/server.lock, src/server/lock.ts)을 잡는다: 그 폴더를 쓰는 서버가 켜져 있으면(다른 포트여도) 잡지 못해 멈춘다.
   // 잡은 동안에는 서버가 그 폴더로 뜨지 못한다. 일이 끝나면 놓는다
   const holdFolder = (dir: string): HeldServerLock => {
     let held: HeldServerLock;
@@ -99,15 +104,15 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
     }
     return held;
   };
-  // --fresh: 잠금 파일(server.lock.db…)·표시 파일을 뺀 옛 항목을 <dir>.old-<시각>/(그 이름이 이미 있으면 <dir>.old-<시각>-2/…)으로 하나씩 옮긴다.
+  // --fresh: 잠금·표시 파일을 뺀 옛 항목을 <dir>.old-<시각>/으로 옮긴다. 기존 Neo4j 기록도 백업 폴더의 범위로 복사한다.
   // 옮기기 전에 표시 파일(RESTORE_NEEDED.json: 백업 위치·옮길 항목)을 먼저 쓰고, 쓰지 못하면 아무것도 옮기지 않고 멈춘다.
   // 표시 파일은 옮기기와 새로 쓰기가 다 끝났을 때(또는 옮기기가 실패해 다 되돌렸을 때)만 지운다. 그 전에는 서버·준비 명령이 그 폴더로 시작하지 않는다.
   // 하나라도 못 옮기면 옮긴 것을 끝까지 되돌려 보고, 못 돌린 항목은 표시 파일에 적는다. 돌려준 값: 다 끝난 뒤 지울 표시 파일(옮길 것이 없으면 null)
-  const moveOldEntries = (dir: string): string | null => {
+  const moveOldEntries = (dir: string, hasRecords: boolean): { path: string; backup: string } | null => {
     const lockFile = basename(serverLockPath(dir));
     const marker = restoreNeededPath(dir);
-    const names = readdirSync(dir).filter((n) => !n.startsWith(lockFile) && n !== basename(marker));
-    if (!names.length) return null;
+    const names = readdirSync(dir).filter((n) => n !== lockFile && !n.startsWith(`${lockFile}.`) && !n.startsWith(".noonchi-lock-") && n !== basename(marker));
+    if (!names.length && !hasRecords) return null;
     // 백업 폴더는 새로 만들어서 이름을 잡는다: 같은 이름(같은 초)이 이미 있으면 그 폴더는 두고 뒤에 -2, -3…을 붙인다
     const stamp = `${dir}.old-${new Date(now()).toISOString().replace(/[-:]/g, "").replace(/\..*$/, "")}`;
     let old = "";
@@ -164,7 +169,7 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
       throw new DemoStop(restoreNeeded(dir)!);
     }
     log(`옛 항목을 옮겼어요: ${old}`);
-    return marker;
+    return { path: marker, backup: old };
   };
   // --api 주소의 서버도 꺼져 있어야 한다: 연결을 거부할 때(ECONNREFUSED)만 꺼졌다고 본다. 답이 늦거나(시간 초과) 그 밖의 오류면 켜져 있을 수 있어 멈춘다
   const requireServerOff = async () => {
@@ -188,39 +193,68 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
   };
   const rulesLine = (rs: EdgeLine[]) => (rs.length ? rs.map((x) => `${x.from} → ${x.to}: ${x.on} → ${x.action}`).join(" / ") : "없음");
 
+  const hasHistory = (db: HistoryDb) => HISTORY_SPECS.some(({ table }) => !db.tables.rows(table).next().done);
+  const editHistory = async (dir: string, prepare: string, edit: (db: HistoryDb) => string[]) => {
+    const folder = holdFolder(dir);
+    try {
+      await requireServerOff();
+      const messages = await withRuntimeHistory(dir, (db) => {
+        if (!hasHistory(db)) throw new DemoStop(`기록 DB가 없어요(${dir}). ${prepare}부터 하세요`);
+        return db.tx(() => edit(db));
+      }, { env: deps.env, log });
+      for (const message of messages) log(message);
+    } finally {
+      folder.release();
+    }
+  };
+
   const [cmd, scene] = argv;
   if (cmd === "day1" || cmd === "week") {
     const dir = resolve(arg("--dir") ?? join("runtime", "demo", cmd));
     const fresh = has("--fresh");
-    const dbPath = join(dir, "noonchi.db");
+    const end = cmd === "week" ? day("--end", addDays(today, -1)) : null;
     mkdirSync(dir, { recursive: true });
-    // 그 폴더 잠금을 끝까지 한 번도 놓지 않는다(그동안 서버가 이 폴더로 뜨지 못한다). --fresh는 폴더를 옮기지 않고 잠금을 쥔 채 옛 항목을 옮긴다
     const folder = holdFolder(dir);
     try {
-      let marker: string | null = null;
-      if (fresh) {
-        await requireServerOff();
-        marker = moveOldEntries(dir);
-      }
-      // 잠금을 잡은 뒤에 본다: 준비 명령 둘이 같은 폴더를 함께 돌려도 뒤쪽은 앞쪽이 만든 DB를 보고 멈춘다
-      if (existsSync(dbPath)) throw new DemoStop(`기록 DB가 이미 있어요(${dbPath}). --fresh로 새로 시작하세요`);
-      writeFileSync(join(dir, "setup.json"), `${JSON.stringify({ version: 1, home: DEMO_HOME, done: true, mode: "test" }, null, 2)}
-`);
-      writeStart(dir, twinDir, cmd === "day1" ? "cup" : "tv");
-      const db = HistoryDb.open(dbPath, tz);
+      if (fresh) await requireServerOff();
+      const setupPath = join(dir, "setup.json");
+      const graph = await openGraph(graphConfig(deps.env));
       try {
-        db.cupAnswers.seedDemo(DEMO_HOME);
-        if (cmd === "week") {
-          const end = day("--end", addDays(today, -1));
-          const r = seedHistory(db, { home: DEMO_HOME, end, memories: "none", twinDir });
-          log(`합성 관찰 7일을 넣었어요: ${r.days[0]} ~ ${r.days.at(-1)}, 기억 판본 ${r.versions.join(", ")}판(seed)`);
+        const session = await runtimeLearningSession(graph, dir, deps.env.NOONCHI_LEARNING_SESSION?.trim());
+        const scope = runtimeScope(dir, session);
+        const previous = (await Promise.all([...HISTORY_SPECS, ...MANUAL_SPECS, ...USER_FSM_SPECS].map(async ({ label }) =>
+          (await graph.load(scope, label)).map(({ key, props }) => ({ label, key, props }))))).flat();
+        if (!fresh && (existsSync(setupPath) || previous.length)) {
+          throw new DemoStop(`기록 DB가 이미 있어요(${dir}). --fresh로 새로 시작하세요`);
         }
-      } finally {
-        db.close();
-      }
-      // 옮기기와 새로 쓰기가 다 끝났다: 표시 파일을 지운다
-      if (marker) rmSync(marker, { force: true });
-      log(`시연 폴더를 만들었어요: ${dir} (RUNTIME_DIR=${dir})`);
+        const start = demoStart(twinDir, cmd === "day1" ? "cup" : "tv");
+        const db = HistoryDb.memory(tz);
+        const { changes, value: r } = db.tables.capture(() => {
+          if (session === "") db.setMeta(DAILY_HISTORY_MODE, "1");
+          db.cupAnswers.seedDemo(DEMO_HOME);
+          return end ? seedHistory(db, { home: DEMO_HOME, end, memories: "none", twinDir }) : null;
+        });
+        const marker = fresh ? moveOldEntries(dir, previous.length > 0) : null;
+        if (marker && previous.length) {
+          const copy = previous.map((record) => {
+            const { label, key, props } = record;
+            if ((label !== "Photo" && label !== "PhotoDeletion") || typeof props.path !== "string") return record;
+            const suffix = relative(dir, resolve(props.path));
+            if (!suffix || suffix === ".." || suffix.startsWith(`..${sep}`) || isAbsolute(suffix)) return record;
+            const path = join(marker.backup, suffix);
+            return { label, key: label === "PhotoDeletion" ? path : key, props: { ...props, path } };
+          });
+          await graph.save(runtimeScope(marker.backup, session), copy);
+        }
+        const path = startPosePath(dir, DEMO_HOME);
+        mkdirSync(join(dir, "homes", DEMO_HOME), { recursive: true });
+        writeFileSync(path, `${JSON.stringify({ version: 1, start }, null, 2)}\n`);
+        await graph.save(scope, toNodes(HISTORY_SPECS, changes), { replace: fresh });
+        writeFileSync(setupPath, `${JSON.stringify({ version: 1, home: DEMO_HOME, done: true, mode: "test" }, null, 2)}\n`);
+        if (marker) rmSync(marker.path, { force: true });
+        if (r) log(`합성 관찰 7일을 넣었어요: ${r.days[0]} ~ ${r.days.at(-1)}, 기억 판본 ${r.versions.join(", ")}판(seed)`);
+        log(`시연 폴더를 만들었어요: ${dir} (RUNTIME_DIR=${dir})`);
+      } finally { await graph.close(); }
     } finally {
       folder.release();
     }
@@ -240,25 +274,12 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
 
   if (cmd === "reflect" && has("--scripted")) {
     const dir = resolve(arg("--dir") ?? join("runtime", "demo", "week"));
-    const dbPath = join(dir, "noonchi.db");
-    if (!existsSync(dbPath)) throw new DemoStop(`기록 DB가 없어요(${dbPath}). week부터 하세요`);
-    // 그 폴더의 잠금을 쥔 채로 넣는다(그동안 서버가 이 폴더로 뜨지 못한다)
-    const folder = holdFolder(dir);
-    try {
-      await requireServerOff();
-      // 잠금을 잡은 뒤에 다시 본다(그 사이 다른 준비 명령이 옛 항목을 옮겼을 수 있다)
-      if (!existsSync(dbPath)) throw new DemoStop(`기록 DB가 없어요(${dbPath}). week부터 하세요`);
-    } catch (e) {
-      folder.release();
-      throw e;
-    }
-    const db = HistoryDb.open(dbPath, tz);
-    try {
+    await editHistory(dir, "week", (db) => {
       if (db.skips().length) throw new DemoStop(SKIPPED_FOLDER);
       if (db.pinnedMemory(today) !== null) throw new DemoStop(`오늘(${today}) 기억이 이미 고정됐어요. 폰을 켜기 전에 넣어야 해요. week --fresh로 다시 시작하세요`);
       // 합성 대본 판본(scripted)의 마지막 판본(memoryAfter(6): 배운 컵 치우기·말없이 에어컨): 서버와 같은 기록 DB 함수로 만든다
       const yesterday = addDays(today, -1);
-      const scratch = HistoryDb.open(":memory:", tz);
+      const scratch = HistoryDb.memory(tz);
       let memory: FsmMemory;
       try {
         const r = seedHistory(scratch, { home: DEMO_HOME, end: yesterday, memories: "scripted", twinDir });
@@ -271,61 +292,33 @@ export async function demoSetup(argv: string[], deps: DemoDeps): Promise<void> {
       const active = learnedEdges(CUP_FSM_MEMORY, memory);
       const version = db.saveMemory({ kind: "fsm", memory, day: yesterday, appliesDay: today, source: "synthetic" });
       db.add("reflection", now(), REFLECT_TEXT.done(version, today), { data: { day: yesterday, ok: true, version, applies_day: today, synthetic: true, learned, active, dropped: [] } });
-      log(`합성 판본 ${version}판을 ${today}부터 쓰게 넣었어요. 영상 자막: 합성 기록으로 만든 습관`);
-      log(`  쓰는 습관: ${rulesLine(active)}`);
-    } finally {
-      db.close();
-      folder.release();
-    }
+      return [`합성 판본 ${version}판을 ${today}부터 쓰게 넣었어요. 영상 자막: 합성 기록으로 만든 습관`, `  쓰는 습관: ${rulesLine(active)}`];
+    });
     return;
   }
 
   if (cmd === "learned") {
     const dir = resolve(arg("--dir") ?? join("runtime", "demo", "day1"));
-    const dbPath = join(dir, "noonchi.db");
-    if (!existsSync(dbPath)) throw new DemoStop(`기록 DB가 없어요(${dbPath}). day1부터 하세요`);
-    // 그 폴더의 잠금을 쥔 채로 넣는다(그동안 서버가 이 폴더로 뜨지 못한다)
-    const folder = holdFolder(dir);
-    try {
-      await requireServerOff();
-      const db = HistoryDb.open(dbPath, tz);
-      try {
-        if (db.skips().length) throw new DemoStop(SKIPPED_FOLDER);
-        const before = (db.memoryFor(today)?.memory as FsmMemory | undefined) ?? CUP_FSM_MEMORY;
-        const version = saveLearned(db, today);
-        db.cupAnswers.seedDemo(DEMO_HOME);
-        const memory = db.memoryVersion(version)!.memory as FsmMemory;
-        db.add("reflection", now(), REFLECT_TEXT.done(version, today), {
-          data: { day: addDays(today, -1), ok: true, version, applies_day: today, synthetic: true, learned: learnedEdges(before, memory), active: learnedEdges(CUP_FSM_MEMORY, memory), dropped: [] },
-        });
-        log(`배운 뒤 기억 ${version}판을 ${today}부터 쓰게 넣었어요`);
-      } finally {
-        db.close();
-      }
-    } finally {
-      folder.release();
-    }
+    await editHistory(dir, "day1", (db) => {
+      if (db.skips().length) throw new DemoStop(SKIPPED_FOLDER);
+      const before = (db.memoryFor(today)?.memory as FsmMemory | undefined) ?? CUP_FSM_MEMORY;
+      const version = saveLearned(db, today);
+      db.cupAnswers.seedDemo(DEMO_HOME);
+      const memory = db.memoryVersion(version)!.memory as FsmMemory;
+      db.add("reflection", now(), REFLECT_TEXT.done(version, today), {
+        data: { day: addDays(today, -1), ok: true, version, applies_day: today, synthetic: true, learned: learnedEdges(before, memory), active: learnedEdges(CUP_FSM_MEMORY, memory), dropped: [] },
+      });
+      return [`배운 뒤 기억 ${version}판을 ${today}부터 쓰게 넣었어요`];
+    });
     return;
   }
 
   if (cmd === "water") {
     const dir = resolve(arg("--dir") ?? join("runtime", "demo", "day1"));
-    const dbPath = join(dir, "noonchi.db");
-    if (!existsSync(dbPath)) throw new DemoStop(`기록 DB가 없어요(${dbPath}). day1부터 하세요`);
-    // 그 폴더의 잠금을 쥔 채로 넣는다(그동안 서버가 이 폴더로 뜨지 못한다)
-    const folder = holdFolder(dir);
-    try {
-      await requireServerOff();
-      const db = HistoryDb.open(dbPath, tz);
-      try {
-        const { version } = seedWaterHabit(db, today, now());
-        log(`지난 사흘 물 한 잔 도움 기록을 넣고, 습관 화살표를 든 기억 ${version}판을 ${today}부터 쓰게 넣었어요`);
-      } finally {
-        db.close();
-      }
-    } finally {
-      folder.release();
-    }
+    await editHistory(dir, "day1", (db) => {
+      const { version } = seedWaterHabit(db, today, now());
+      return [`지난 사흘 물 한 잔 도움 기록을 넣고, 습관 화살표를 든 기억 ${version}판을 ${today}부터 쓰게 넣었어요`];
+    });
     return;
   }
 
@@ -376,15 +369,11 @@ function sceneOf(twinDir: string) {
   return scene;
 }
 
-/** 장면 시작 위치를 그 집 폴더 phone-start.json에 쓴다(설정 화면 저장과 같은 모양·검사). */
-function writeStart(dir: string, twinDir: string, scene: DemoScene): void {
+function demoStart(twinDir: string, scene: DemoScene) {
   const s = sceneOf(twinDir);
   const pose = startFor(s, DEMO_STARTS[scene].target, DEMO_STARTS[scene].distanceM);
   const rooms = (s.plan.rooms ?? []) as { label?: string; polygon?: number[][] }[];
-  const start = parseStartPose(pose, null, (p, yaw) => describeStart(s.objects as DescribeObject[], rooms, p, yaw), rooms);
-  const path = startPosePath(dir, DEMO_HOME);
-  mkdirSync(join(dir, "homes", DEMO_HOME), { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ version: 1, start }, null, 2)}\n`);
+  return parseStartPose(pose, null, (p, yaw) => describeStart(s.objects as DescribeObject[], rooms, p, yaw), rooms);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

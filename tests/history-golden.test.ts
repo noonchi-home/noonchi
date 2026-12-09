@@ -5,7 +5,7 @@ import { reflectionRows } from "./helpers/history-golden.js";
 
 type Row = [kind: string, text: string, subject?: string, data?: Record<string, unknown>];
 const day = (rows: Row[]) => {
-  const db = HistoryDb.open(":memory:");
+  const db = HistoryDb.memory();
   rows.forEach(([kind, text, subject, data], i) => db.add(kind as never, 1000 + i, text, { subject, data: data ?? (kind === "decision" ? { status: "valid" } : undefined) }));
   return reflectionRows(db);
 };

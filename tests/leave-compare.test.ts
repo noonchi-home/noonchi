@@ -36,7 +36,7 @@ function seed(db: HistoryDb) {
 
 describe("판단 비교", () => {
   it("첫 선택이 컵 정리 시작에서 다음 활동 관찰로 바뀌고, 바뀐 판본 적용일과 더한 관찰 둘을 낸다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const { v1, v2 } = seed(db);
     const c = leaveCompare(db, "2026-11-29", "2026-11-30");
     expect(c.from).toEqual({ day: "2026-11-29", at_ms: at("2026-11-29", "10:00:00"), first: "clear", rule: "cup_leave_clear", version: v1, since_day: "2026-11-28", outcome: "missed" });
@@ -48,7 +48,7 @@ describe("판단 비교", () => {
   });
 
   it("날 목록은 컵 떠남이 있는 시스템 날이고, from이 없으면 to 전 날 가운데 첫 선택이 컵 정리 시작인 가장 늦은 날이다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     seed(db);
     cup(db, "2026-11-28", "09:00:00", "cup_left");
     decide(db, "2026-11-28", "09:00:01", "컵 치우기", { fsm: { from: "drinking", to: "*", on: CUP_LEAVE_ON, action: "컵 치우기", next_index: 0, learned: true }, action: "컵 치우기", memory_version: 1 });
@@ -61,7 +61,7 @@ describe("판단 비교", () => {
   });
 
   it("미리 세운 목표가 낸 컵 치우기 판단(화살표 없는 답)도 컵 정리 시작이고 그 판본의 바로 정리 규칙을 싣는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const v = db.saveMemory({ kind: "fsm", memory: withCupRule(CUP_FSM_MEMORY, "cup_leave_clear"), day: "2026-11-27", appliesDay: "2026-11-28", source: "synthetic" });
     cup(db, "2026-11-29", "10:00:00", "cup_left");
     decide(db, "2026-11-29", "10:00:03", "컵 치우기", { fsm: { from: "drinking", to: null, on: null, action: null, next_index: -1, learned: false }, goal: true, action: "컵 치우기", memory_version: v });
@@ -70,7 +70,7 @@ describe("판단 비교", () => {
   });
 
   it("판단 없이 목표가 확인 중이 되면 다음 활동 관찰(사용 뒤 정리 규칙)이고, 판본은 그날 고정한 판본, 없으면 그날 쓸 수 있는 판본이다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const v1 = db.saveMemory({ kind: "fsm", memory: withCupRule(CUP_FSM_MEMORY, "cup_leave_clear"), day: "2026-11-27", appliesDay: "2026-11-28", source: "synthetic" });
     const v2 = db.saveMemory({ kind: "fsm", memory: withCupRule(CUP_FSM_MEMORY, "cup_after_next"), day: "2026-11-29", appliesDay: "2026-11-30", source: "synthetic" });
     const checking = (day: string) => {
@@ -85,7 +85,7 @@ describe("판단 비교", () => {
   });
 
   it("같은 상태로 가는 판단(마시는 중 → 마시는 중 물 채우기)은 첫 선택이 아니다: 그 뒤 정리 판단이 첫 선택이다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     cup(db, "2026-11-29", "10:00:00", "cup_left");
     decide(db, "2026-11-29", "09:59:59", "컵에 물 채워 주기", { fsm: { from: "drinking", to: "drinking", on: "사용자가 컵을 비웠다.", action: "컵에 물 채워 주기", next_index: 0, learned: false }, action: "컵에 물 채워 주기", memory_version: 1 });
     decide(db, "2026-11-29", "10:00:02", "컵 치우기", { fsm: { from: "drinking", to: "*", on: CUP_LEAVE_ON, action: "컵 치우기", next_index: 1, learned: true }, action: "컵 치우기", memory_version: 1 });
@@ -93,7 +93,7 @@ describe("판단 비교", () => {
   });
 
   it("컵 떠남 2초 전부터 15초 뒤까지의 판단만 첫 선택으로 보고, 그 밖이면 선택 없음이다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     cup(db, "2026-11-29", "10:00:00", "cup_left");
     decide(db, "2026-11-29", "10:00:16", "컵 치우기", { fsm: { from: "drinking", to: "*", on: CUP_LEAVE_ON, action: "컵 치우기", next_index: 0, learned: true }, action: "컵 치우기", memory_version: 1 });
     expect(leaveChoice(db, "2026-11-29")).toMatchObject({ first: "none", rule: null, version: null });
@@ -102,7 +102,7 @@ describe("판단 비교", () => {
 
 describe("촬영 전 TV 확인", () => {
   it("그 시스템 날 TV 전원 줄마다 바꾼 쪽을 사용자 리모컨 · TV 규칙 · FSM 판단 계획 · 모름으로 낸다(다른 가전 · 다른 날 · 전원 아닌 속성은 뺀다)", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const power = (hms: string, to: string, extra: Record<string, unknown> = {}, subject = "tv_1", day = "2026-11-29") =>
       db.add("device", at(day, hms), "TV 바뀜", { subject, data: { attr: "power", from: to === "on" ? "off" : "on", to, ...extra } });
     power("21:00:00", "on", { by: "resident" });

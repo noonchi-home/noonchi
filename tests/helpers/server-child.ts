@@ -6,7 +6,7 @@ const runtime = process.argv[2];
 if (!runtime) throw new Error("런타임 폴더가 필요해요");
 const srv = await startServer({
   env: {
-    HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, REFLECT_AT: "off",
+    HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, REFLECT_AT: "off", NEO4J_URL: "memory:",
     VLM_BASE_URL: "http://127.0.0.1:9/v1", PAM_LLM_BASE_URL: "http://127.0.0.1:9/v1", OPENAI_BASE_URL: "http://127.0.0.1:9/v1",
   },
   log: () => {},

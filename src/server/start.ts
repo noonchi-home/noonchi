@@ -2,9 +2,8 @@
 // 설정 흐름(집 → 가전 → 운영 모드 → 위치 동기화 → 대시보드): 집을 고르면 묶음을 닫고 새 집으로 다시 만든다. 포트는 그대로다.
 // 운영 모드에서만 짝지은 가전을 실제로 다룬다. 목련의 기본 연결은 테스트 모드에서도 가전 목록을 읽을 수 있다.
 
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { Worker } from "node:worker_threads";
 import type { Agent, Policy } from "../agent/index.js";
 import { openBus, realClock, type Bus, type Clock } from "../bus/index.js";
 import { agentEndpoint } from "../agent/index.js";
@@ -18,7 +17,9 @@ import { LEARNING_TEXT } from "../brain/index.js";
 import { Learning, learningBody } from "./learning.js";
 import { topic, type DeviceNote } from "../brain/index.js";
 import { loadRetention } from "../brain/index.js";
-import { ThreadWriter, type HistoryWriter } from "../record/index.js";
+import { GraphWriter, type HistoryWriter } from "../record/index.js";
+import { graphConfig, openGraph, type GraphStore } from "../store/graph.js";
+import { DAILY_HISTORY_MODE, runtimeLearningSession, runtimeScope } from "../store/scope.js";
 import { fsmLlmSettings } from "../brain/index.js";
 import type { DeviceHub, DeviceState } from "../contract/devices.js";
 import { loadEndpoints } from "../infer/endpoints.js";
@@ -75,7 +76,7 @@ export interface StartServerOptions {
    *  HUB_URL(허브의 공개 주소를 자동으로 찾을 수 없는 곳에서 쓰는 QR 주소),
    *  ALLOWED_ORIGINS(이 PC 말고 대시보드를 여는 출처, 쉼표로 여러 개), PLAN_TOKEN(다른 주소에서 POST /api/plan을 받을 토큰),
    *  추론 모드(openai 기본·vllm)·VLM_BASE_URL·VLM_MODEL·VLM_CLOSER_MODEL·VLM_API_KEY·VLM_EXTRA_BODY·PAM_LLM_*(src/infer/endpoints.ts),
-   *  기록 DB는 RUNTIME_DIR/noonchi.db, HISTORY_TZ_MINUTES(기록 날짜의 시간대 분, 기본 540), REFLECT_AT(매일 반성 시각 HH:MM, 기본 23:30, off면 끔),
+   *  기록 저장소는 NEO4J_URL로 연결한다. HISTORY_TZ_MINUTES(기본 540), REFLECT_AT(기본 23:30, off면 끔),
    *  PHOTO_RETENTION_DAYS·DATASET_RETENTION_DAYS(사진 찍기 사진·시험 자료 보관 일, 기본 7), DATASET_COLLECT(1이면 엔진 프레임을 시험 자료로 저장),
    *  PHONE_PORT(있으면 폰 AR 서버), PHONE_HOST(기본 127.0.0.1, 컨테이너 밖에서는 루프백만),
    *  PHONE_EYE_HEIGHT_M(바닥 hit이 없을 때 폰 높이에서 빼는 눈높이, 기본 1.5), PHONE_URL(폰 주소 맨 앞),
@@ -106,8 +107,10 @@ export interface StartServerOptions {
   servedHubUrls?: (hubPort: number) => Promise<string[]>;
   /** 대시보드·설정 화면 폴더. 기본은 React 빌드(ui/dist). */
   webDir?: string;
-  /** 시험용: 기록 작업 스레드를 띄울 때마다 받는다(끝내 보는 시험). */
-  onHistoryWorker?: (w: Worker) => void;
+  /** 시험용: 기록 저장소(기본 NEO4J_URL로 연다). 서버가 닫지 않는다. */
+  graph?: GraphStore;
+  /** 서버 입구에서 새 런타임을 기본 수동 학습 세션으로 연다. */
+  defaultLearningSession?: boolean;
   /** 시험용: 노드 통로 열기(기본 openBus: REDIS_URL이면 RedisBus, 아니면 MemoryBus). */
   openBus?: (env: Env, o: { boot: string; log?: (s: string) => void; onLost: (err: Error) => void }) => Promise<Bus>;
   /** 통로를 잃었을 때(Redis가 다시 켜짐) 서버를 닫은 뒤 부르는 끝내기(기본 process.exit). */
@@ -139,9 +142,9 @@ export interface RunningServer {
   readonly setup: SetupStore;
   /** 지금 운영 모드. */
   readonly mode: ControlMode;
-  /** 기록 DB(RUNTIME_DIR/noonchi.db). 집을 바꿔도 같다. */
+  /** 이 런타임의 읽기 전용 기록. 집을 바꿔도 같다. */
   readonly history: HistoryDb;
-  /** 기록 DB 쓰기 함수 묶음(HistoryWriter, 기록 작업 스레드가 쓴다). history는 읽기 전용 연결이라 쓰기는 모두 이리로 간다. */
+  /** Neo4j에 커밋한 뒤 읽기 전용 기록을 갱신하는 쓰기 함수. */
   readonly historyWriter: HistoryWriter;
   /** 다른 집으로 바꾼다(POST /api/setup/home과 같음). */
   switchHome(id: string): Promise<void>;
@@ -187,32 +190,48 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   for (const w of endpoints.warnings) log(w);
   // 판단 LLM 설정은 반성 작업 스레드가 같은 env로 다시 읽는다. 여기서는 틀렸는지만 본다
   fsmLlmSettings(env);
-  const manualSession = env.NOONCHI_LEARNING_SESSION?.trim();
+  const requestedSession = env.NOONCHI_LEARNING_SESSION?.trim();
+  let manualSession = requestedSession;
   const retention = loadRetention(env);
-  // 이 런타임 폴더를 쓰는 서버라는 표시(RUNTIME_DIR/server.lock.db의 SQLite 배타 잠금, src/server/lock.ts). DB를 열기 전에 잡는다:
-  // 같은 폴더를 쓰는 서버·시연 준비가 이미 있으면 여기서 멈춘다. 끌 때·시작이 실패할 때 놓고, 프로세스가 죽으면 OS가 푼다
+  const tz = historyTzMinutes(env);
+  // 이 런타임 폴더를 쓰는 서버라는 표시(RUNTIME_DIR/server.lock 잠금 파일, src/server/lock.ts). 기록을 불러오기 전에 잡는다:
+  // 같은 폴더를 쓰는 서버·시연 준비가 이미 있으면 여기서 멈춘다. 끌 때·시작이 실패할 때 놓고, 프로세스가 죽으면 다음 서버가 가져간다
   const lock = acquireServerLock(runtimeDir);
-  // 시연 준비 --fresh가 옛 항목을 다 되돌리지 못한 폴더면 DB를 열기 전에 멈춘다(파일이 두 폴더에 나뉘어 있다)
+  // 시연 준비 --fresh가 옛 항목을 다 되돌리지 못한 폴더면 기록을 불러오기 전에 멈춘다(파일이 두 폴더에 나뉘어 있다)
   const unfinished = restoreNeeded(runtimeDir);
   if (unfinished) {
     lock.release();
     throw new Error(unfinished);
   }
-  // 기록 DB(RUNTIME_DIR/noonchi.db)와 기록기. 집 묶음이 가전·관찰·판단·계획을 넘기고, 운영 모드는 여기서 넘긴다. 시작이 실패하면 닫는다
-  // 쓰기는 기록 작업 스레드 하나가 쓰기 연결로 하고(src/record/thread-writer.ts: 메인 스레드는 FULL 커밋의 fsync를 기다리지 않는다),
-  // 메인 스레드는 읽기 전용 연결만 연다(빠뜨린 쓰기 경로는 SQLite 오류로 바로 드러난다). 표는 서버가 돌기 전에 여기서 한 번 만든다.
-  // 작업 스레드는 모듈을 불러오는 데 2초쯤 걸려 집을 여는 동안 띄워 두고, 듣기 전에 준비를 기다린다(그사이 쓰기는 모아 두었다가 보낸다)
-  const dbPath = manualSession ? join(runtimeDir, "manual-sessions", createHash("sha256").update(manualSession).digest("hex"), "noonchi.db") : join(runtimeDir, "noonchi.db");
-  const tz = historyTzMinutes(env);
-  let db: HistoryDb;
+  // 기록 DB: 이 런타임 폴더(학습 세션이면 세션마다)의 기록을 Neo4j에서 메모리로 불러온다(src/brain/history/db.ts).
+  // 쓰기는 GraphWriter 하나가 Neo4j에 커밋한 뒤 메모리에 적용하고(src/record/graph-writer.ts), 서버의 나머지는 읽기 전용 보기만 쓴다
+  // (빠뜨린 쓰기 경로는 readonly 오류로 바로 드러난다). 시작이 실패하면 연결을 닫는다
+  let graph: GraphStore;
+  let writeDb: HistoryDb;
+  let scope: string;
   try {
-    HistoryDb.create(dbPath);
-    db = HistoryDb.open(dbPath, tz, { readOnly: true });
+    graph = opts.graph ?? await openGraph(graphConfig(env));
   } catch (e) {
     lock.release();
     throw e;
   }
-  const writer = ThreadWriter.start(dbPath, { offsetMinutes: tz, log, onWorker: opts.onHistoryWorker });
+  const closeGraph = async () => { if (!opts.graph) await graph.close().catch(() => {}); };
+  try {
+    const session = await runtimeLearningSession(graph, runtimeDir, requestedSession);
+    if (opts.defaultLearningSession) manualSession = session;
+    scope = runtimeScope(runtimeDir, session);
+    writeDb = await HistoryDb.load(graph, scope, tz, { log });
+    if (session === "" && writeDb.meta(DAILY_HISTORY_MODE) === null) {
+      writeDb.setMeta(DAILY_HISTORY_MODE, "1");
+      await writeDb.flush();
+    }
+  } catch (e) {
+    await closeGraph();
+    lock.release();
+    throw e;
+  }
+  const db = writeDb.readOnly();
+  const writer = GraphWriter.open(writeDb, { log });
   const write = writer.api();
   const writeFailed = (e: Error) => log(`[경고] 기록 DB에 쓰지 못했어요: ${e.message}`);
   const feed = { device: topic<[DeviceState, DeviceNote?]>(), brain: topic<[BrainLog]>(), plan: topic<[PlanView]>(), mode: topic<[ControlMode]>() };
@@ -227,11 +246,12 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       log(`관찰 학습: ${on ? "켬" : "끔"}`);
     }),
   ];
-  /** 남은 쓰기를 커밋하고 작업 스레드·읽기 연결을 닫는다. */
+  /** 남은 쓰기를 커밋하고 기록 저장소 연결을 닫는다. */
   const closeDb = async () => {
     for (const off of stopFeeds) off();
     await writer.close();
-    db.close();
+    await writeDb.close();
+    await closeGraph();
   };
   // 노드 통로(src/bus): 기동마다 새 boot로 하나 열고 집을 바꿔도 같은 통로를 쓴다. 집을 열 때마다 집 세대(<집 id>#<연 횟수>)가 새로 붙는다.
   // Redis가 다시 켜져 이번 기동을 잃으면 그 까닭을 남기고 서버를 닫은 뒤 끝 코드 1로 끝낸다(compose restart가 새 기동으로 띄운다)
@@ -272,8 +292,10 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       return addresses;
     } : undefined,
     savedStations: (homeId, defaults) => store.stations(homeId, defaults),
-    sources: (homeId, ids) => store.sources(homeId, ids), mode: () => mode, learning: () => learning.get(), allowOrigin, planToken: env.PLAN_TOKEN?.trim() || undefined, ready: makeReady({ endpoints, agent: agentEndpoint(env), db, writable: () => write.writable() }),
+    sources: (homeId, ids) => store.sources(homeId, ids), mode: () => mode, learning: () => learning.get(), allowOrigin, planToken: env.PLAN_TOKEN?.trim() || undefined,
+    ready: makeReady({ endpoints, agent: agentEndpoint(env), db, writable: () => write.writable() && (current?.learningHealthy() ?? true) }),
     history: { db, write, device: feed.device.emit, brain: feed.brain.emit, plan: feed.plan.emit, day: dayView },
+    graph, scope, manualSession,
     bus, epochOf: (homeId) => ({ boot, home: `${homeId}#${++opened}` }),
   };
   const studioDir = resolveTwinStudioDir(env.TWIN_STUDIO_DIR);
@@ -372,16 +394,6 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
       rt = await openHome(fallbackHome);
     }
   } catch (e) {
-    await bus.close().catch(() => {});
-    await closeDb();
-    lock.release();
-    throw e;
-  }
-  try {
-    await writer.ready();
-  } catch (e) {
-    irSetup.detach();
-    await rt.close().catch(() => {});
     await bus.close().catch(() => {});
     await closeDb();
     lock.release();

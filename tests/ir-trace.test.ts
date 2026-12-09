@@ -39,7 +39,7 @@ describe("누가 TV를 껐나", () => {
   });
 
   it("기록 줄은 누가를 싣고 글을 가른다(사용자는 끔·켬, 눈치는 끔·켬)", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       const rec = deviceRecorder(db, () => 1);
       const s = (power: string, at: string) => ({ id: "tv_1", online: true, twin: { power }, updatedAt: at } as never);

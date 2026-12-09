@@ -35,7 +35,9 @@ A saved replay is a folder `<RUNTIME_DIR>/replays/<id>/` opened with `/?replay=<
 
 The observer sometimes names the wrong room for a person on furniture: a person on a dining chair is reported in the kitchen while the dining chairs are registered in the living room. When the reported room has none of that furniture and one other room has all of it, the resident is placed on that furniture; a person measured in the reported room stays there (`ui/src/dashboard/recorded-twin-evidence.ts`). The live dashboard does the same.
 
-Make one from a recorded take, then add the object detections drawn on the Vision film:
+The export reads the Neo4j recording for the take's `runtime/video-execution` folder and the session in `job.json`. Use `--scope <Neo4j scope>` if the recording was imported into a different scope. For a take saved with SQLite, first run `npx tsx scripts/import-sqlite-history.ts --source <legacy database folder> --runtime <take/runtime/video-execution> --session <session from job.json>`.
+
+Make a replay from a recorded take, then add the object detections drawn on the Vision film.
 
 ```bash
 npx tsx scripts/export-take-replay.ts --take <takes/04-8> --videos <film folder> --out <RUNTIME_DIR>

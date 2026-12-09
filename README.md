@@ -58,9 +58,9 @@ The prototype splits the robot across an Android phone, a local Node.js service 
 | **Decision Agent** | During the day, the agent reads changes in World State and selects an event supported by those records. The user FSM checks the current state and transition conditions before starting a timer, cancelling a plan or requesting a task. At night the agent reviews events and outcomes to revise transition rules and timers. |
 | **Execution Module** | When a transition requests a task, this module rechecks its preconditions and runs the robot FSM steps. It can stop if the scene changes. The prototype controls appliances through Matter or LG ThinQ; a person stands in for the robot's arm and wheels. |
 
-**State and transport.** World State holds the current scene, and Redis Streams carries events between modules. A photo updates the scene, an event records what changed, and an FSM rule decides whether the robot acts. The design keeps the ontology, user FSM, robot FSM and history in Neo4j; the current code keeps history in SQLite.
+**State and transport.** World State holds the current scene, and Redis Streams carries events between modules. A photo updates the scene, an event records what changed, and an FSM rule decides whether the robot acts. Neo4j stores history, manual learning, and user FSM versions by runtime and learning session.
 
-**What runs by default.** The `gpu` profile of [Docker Compose](deploy/compose.yaml) starts one vLLM service, Qwen3.5-35B-A3B (FP8), for both vision and reasoning. With no `REDIS_URL`, modules use the in-process bus. [History](src/brain/history/db.ts) is stored in SQLite. See [.env.example](.env.example) for overrides.
+**What runs by default.** Docker Compose starts Neo4j. The `gpu` profile also starts one Qwen3.5-35B-A3B (FP8) vLLM service for vision and reasoning. With no `REDIS_URL`, modules use the in-process bus. [Docker Compose](deploy/compose.yaml) · [Environment settings](.env.example)
 
 **Why this model?** Two separate L40S experiments used five home videos of one person. In the [photo experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-04_photo-ai-size-aws/report.pdf), median time per photo fell from 7.18 s (9B) to 4.02 s (35B-A3B); GPU memory allocations and run dates differed. In the [judgment experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-03_judge-model-size-aws/report.pdf), median time fell from 6.22 s (27B) to 1.31 s (35B-A3B), with 132 vs. 134 correct answers out of 180. The two roles were measured separately.
 
@@ -238,7 +238,7 @@ Saved replays are played on the dashboard with the film. In films where the phon
 
 ## Getting Started
 
-Starting NOONCHI with a fresh runtime opens the manual dashboard and resumes its `resident` session on later launches. Existing daily histories reopen in their original mode. To name a separate filming session, set `NOONCHI_LEARNING_SESSION` to a stable ID and use a separate `RUNTIME_DIR`. Reuse both values across TV, cup and combined scenes. To prepare recordings on a machine with Python 3.11+, FFmpeg and FFprobe, run `npm run heavy -- python scripts/import-session-videos.py SOURCE OUTPUT` and point `PHONE_VIDEO_DIR` at the output directory. Its private `sources.json` lists each original recording, duration and phone input URL. Keep both directories outside version control.
+NOONCHI opens the `resident` learning session for a fresh runtime. Existing daily histories reopen in daily mode. To name a separate filming session, set `NOONCHI_LEARNING_SESSION` to a stable ID and use a separate `RUNTIME_DIR`. Reuse both values across TV, cup and combined scenes. To prepare recordings on a machine with Python 3.11+, FFmpeg and FFprobe, run `npm run heavy -- python scripts/import-session-videos.py SOURCE OUTPUT` and point `PHONE_VIDEO_DIR` at the output directory. Its private `sources.json` lists each original recording, duration and phone input URL. Keep both directories outside version control.
 
 ```bash
 npm install
@@ -246,15 +246,16 @@ npm --prefix ui install
 cp .env.example .env
 ```
 
-Set `OPENAI_API_KEY` in `.env`, then start the server.
+Set `OPENAI_API_KEY` and `NEO4J_PASSWORD=noonchi-dev` in `.env`, then start Neo4j and the server. To move existing records first, follow the migration steps. [SQLite migration](docs/reference.md#migrate-existing-records)
 
 ```bash
+docker compose -f deploy/compose.dev.yaml up -d --wait neo4j
 npm start
 ```
 
 Open the local dashboard at `http://127.0.0.1:8200`. To connect a physical phone, expose the hub on an HTTPS origin that the phone can reach. Scan the dashboard's QR code inside the installed Android app, or open the same `/mobile/` URL in the browser. Configure the AR origin and the APK's public signing certificate before using TWA.
 
-To run the server with one shared Qwen3.5-35B-A3B vLLM service on a GPU:
+For the GPU deployment, set `NEO4J_PASSWORD` in `.env` to a password of at least eight characters and start Compose.
 
 ```bash
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --build

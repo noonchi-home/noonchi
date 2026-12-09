@@ -21,7 +21,7 @@ import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
 const AWAY_ASKS: FsmMemory = { ...CUP_FSM_MEMORY, states: CUP_FSM_MEMORY.states.map((s) => (s.id !== "away" ? s : { ...s, next: [...s.next,
   { to: "away", on: "식탁에 컵이 남아 있다.", action: "사용자에게 물어보기" }, { to: "away", on: "집이 덥다.", action: "에어컨 켜기" }] })) };
 /** 그 기억을 오늘 판본으로 넣은 runtime 폴더. */
-const runtimeWithAsks = () => { const dir = mkdtempSync(join(tmpdir(), "rt-")); useLearnedMemory(dir, AWAY_ASKS); return dir; };
+const runtimeWithAsks = async () => { const dir = mkdtempSync(join(tmpdir(), "rt-")); await useLearnedMemory(dir, AWAY_ASKS); return dir; };
 
 
 type Msg = Record<string, any>;
@@ -110,7 +110,7 @@ describe("startServer(BRAIN=1): 명령의 답이 아닌 들은 말(TV 소리 등
     llm = await startFakeLlm({ "TV 소리 좀 줄여 봐": ["알겠어요"] });
     fakeLlm = await startFakeFsmLlm();
     srv = await startServer({
-      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", RUNTIME_DIR: runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
+      env: { HUB: "memory", PORT: "0", SCENARIO_EDGES: "0", RUNTIME_DIR: await runtimeWithAsks(), PHONE_PORT: "0", PHONE_HOST: "127.0.0.1", BRAIN: "1",
         VLM_BASE_URL: `${fake.url}/v1`, ...fsmLlmEnv(fakeLlm), ...llm.env, ...(voice ? { VOICE_REQUESTS: "1" } : {}) },
       brain: { detector: new ScriptedDetector(() => []) }, log: () => {},
     });

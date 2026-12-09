@@ -15,7 +15,7 @@ function agentProbe(a: AgentEndpoint, fetchImpl?: typeof fetch): () => Promise<b
   return () => reachable(`${a.baseUrl}/models`, { headers: a.apiKey ? { authorization: `Bearer ${a.apiKey}` } : {}, fetchImpl });
 }
 
-/** writable: 기록 DB에 쓸 수 있는가(기록 작업 스레드가 연속 3번 끝나면 false). */
+/** writable은 Neo4j 기록 쓰기와 현재 집의 학습 저장 상태를 확인한다. */
 export function makeReady(o: { endpoints: Endpoints; agent: AgentEndpoint; db: HistoryDb; writable?: () => boolean; cache?: ReachCache; fetchImpl?: typeof fetch }): () => Promise<ReadyView> {
   const cache = o.cache ?? new ReachCache();
   const { vlm, llm, mode } = o.endpoints;

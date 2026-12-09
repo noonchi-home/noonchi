@@ -1,9 +1,7 @@
-// 서버 잠금: 런타임 폴더 안 파일(RUNTIME_DIR/server.lock.db)의 SQLite 배타 잠금(OS 파일 잠금).
-// 서버는 기록 DB를 열기 전에 잡고(같은 폴더의 두 번째 서버·시연 준비가 쥔 동안에는 멈춘다), 프로세스가 죽으면 OS가 푼다.
-// 같은 파일이면 정션·심볼릭 링크·대소문자가 다른 경로도 같은 잠금이다.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { once } from "node:events";
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ServerLockError, acquireServerLock, serverLockPath, type HeldServerLock } from "../src/server/lock.js";
@@ -33,7 +31,7 @@ afterEach(async () => {
 });
 const start = async (runtime: string, extra: Record<string, string> = {}) => {
   const srv = await startServer({ env: {
-    HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, REFLECT_AT: "off",
+    HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, REFLECT_AT: "off", NEO4J_URL: "memory:",
     VLM_BASE_URL: "http://127.0.0.1:9/v1", PAM_LLM_BASE_URL: "http://127.0.0.1:9/v1", OPENAI_BASE_URL: "http://127.0.0.1:9/v1", ...extra,
   }, log: () => {} });
   servers.push(srv);
@@ -56,30 +54,52 @@ const free = (dir: string): boolean => {
 };
 const BUSY = /이 폴더를 쓰는 서버가 이미 있어요/;
 
-describe("서버 잠금(RUNTIME_DIR/server.lock.db 파일 잠금)", () => {
-  it("같은 폴더를 두 번 잡으면 두 번째는 멈춘다. 놓으면 바로 다시 잡고, 잠금 파일이 남아도 남은 잠금이 아니다", () => {
+describe("서버 잠금(RUNTIME_DIR/server.lock)", () => {
+  it("같은 폴더를 두 번 잡으면 두 번째는 멈춘다. 놓으면 파일이 지워져 바로 다시 잡는다", () => {
     const dir = tempDir();
     const first = hold(dir);
     expect(() => acquireServerLock(dir)).toThrow(ServerLockError);
     expect(() => acquireServerLock(dir)).toThrow(BUSY);
     first.release();
-    expect(existsSync(serverLockPath(dir))).toBe(true);
+    first.release();
+    expect(existsSync(serverLockPath(dir))).toBe(false);
     expect(free(dir)).toBe(true);
   });
 
-  it("다른 프로세스가 잠금 파일을 잠깐 읽는 중(SHARED)이면 곧 놓이니 잠깐 다시 해 보고 잡는다: 준비 명령 둘이 함께 잡으려 할 때 둘 다 멈추지 않는다", async () => {
+  it("죽은 프로세스의 잠금에 두 자식이 동시에 도전해도 한 자식만 잡는다", async () => {
     const dir = tempDir();
-    acquireServerLock(dir).release();
-    // 자식: 배타 잠금 방식으로 잠금 파일을 읽어 SHARED를 쥐고 「ready」를 찍은 뒤 120ms 뒤에 놓는다(함께 잡으려던 다른 준비 명령과 같은 모양)
-    const code = `const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(${JSON.stringify(serverLockPath(dir))});
-      db.exec("PRAGMA locking_mode=EXCLUSIVE; BEGIN; SELECT count(*) FROM held;"); console.log("ready"); setTimeout(() => { db.close(); process.exit(0); }, 120);`;
-    const kid = spawn(process.execPath, ["-e", code], { stdio: ["ignore", "pipe", "inherit"] });
-    kids.push(kid);
-    await new Promise<void>((ok) => kid.stdout!.on("data", (d) => { if (String(d).includes("ready")) ok(); }));
-    const held = acquireServerLock(dir);
-    locks.push(held);
+    const exited = spawn(process.execPath, ["-e", "process.exit(0)"]);
+    const pid = exited.pid;
+    await once(exited,"exit");
+    writeFileSync(serverLockPath(dir), JSON.stringify({ pid, host:hostname(), at:Date.now() }));
+    const code = `
+      import { once } from "node:events";
+      import { acquireServerLock, ServerLockError } from "./src/server/lock.ts";
+      console.log("ready");
+      await once(process.stdin,"data");
+      try {
+        acquireServerLock(process.argv[1]);
+        console.log("held");
+        setInterval(() => {},1000);
+      } catch (error) {
+        if (!(error instanceof ServerLockError)) throw error;
+        console.log("busy");
+      }
+    `;
+    const children = Array.from({ length:2 }, () => {
+      const child = spawn(process.execPath,["--import","tsx","--input-type=module","-e",code,dir],{ stdio:["pipe","pipe","inherit"] });
+      kids.push(child);
+      return child;
+    });
+    await Promise.all(children.map(child => once(child.stdout,"data")));
+    const results = children.map(async child => {
+      const answer = once(child.stdout,"data");
+      child.stdin.end("start");
+      return String((await answer)[0]).trim();
+    });
+    expect((await Promise.all(results)).sort()).toEqual(["busy","held"]);
     expect(free(dir)).toBe(false);
-  });
+  }, 15_000);
 
   it("정션(심볼릭 링크)·대소문자가 다른 경로로 열어도 같은 잠금이다", () => {
     const dir = tempDir();
@@ -115,7 +135,7 @@ describe("서버 잠금(RUNTIME_DIR/server.lock.db 파일 잠금)", () => {
     expect(free(runtime)).toBe(true);
   }, 60_000);
 
-  it("서버 프로세스를 강제 종료해도 OS가 잠금을 풀어 같은 폴더로 바로 다시 뜬다", async () => {
+  it("서버 프로세스를 강제 종료하면 죽은 잠금 소유자를 확인해 같은 폴더로 바로 다시 뜬다", async () => {
     const runtime = tempDir();
     const kid = spawn(process.execPath, ["--import", "tsx", join("tests", "helpers", "server-child.ts"), runtime], { stdio: ["ignore", "pipe", "inherit"] });
     kids.push(kid);

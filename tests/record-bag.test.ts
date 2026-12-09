@@ -1,6 +1,6 @@
 // 기록 노드: 반성용 기록 DB 줄은 쓴 뒤에만 ack하고, 기록 줄과 처리표가 한 트랜잭션이라 다시 와도 한 번만 남는다.
 // 가전 기록기는 기기마다 지난 값을 든다. 녹화는 사진 칸을 뺀다.
-import { mkdtempSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ const sender = async (name: "world" | "phone" | "devices" | "act" | "goal", bus:
 describe("기록 노드", () => {
   it("World State 바뀜을 기록 DB에 지금과 같은 줄로 쓴다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db });
     rec.start();
     const world = await sender("world", bus);
@@ -33,7 +33,7 @@ describe("기록 노드", () => {
 
   it("미리 세운 목표의 전환(/brain/goal_changes, RELIABLE)은 한 번에 몰려도 녹화와 기록 DB에 같은 차례로 한 줄씩 남는다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const bag = Bag.open(":memory:");
     const rec = await startRecorder({ bus, epoch: EPOCH, db, bag });
     rec.start();
@@ -63,7 +63,7 @@ describe("기록 노드", () => {
 
   it("World State 변화의 프레임마다 분석 없음은 world_change로 다시 쓰지 않고(관찰 기록으로 남음), 들은 말은 표시만 쓴다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db });
     rec.start();
     const world = await sender("world", bus);
@@ -77,7 +77,7 @@ describe("기록 노드", () => {
   it("들은 말은 KEEP_HEARD_TEXT가 아니면 기록 DB와 녹화 모두 표시만 남기고, 켜면 그대로 남긴다", async () => {
     for (const keepHeard of [false, true]) {
       const bus = new MemoryBus();
-      const db = HistoryDb.open(":memory:");
+      const db = HistoryDb.memory();
       const bag = Bag.open(":memory:");
       const rec = await startRecorder({ bus, epoch: EPOCH, db, bag, keepHeard });
       rec.start();
@@ -97,7 +97,7 @@ describe("기록 노드", () => {
 
   it("World State 변화의 기록 시각은 처리 시각이고, 근거(촬영) 시각은 data.observed_ms로 따로 남긴다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db, clock: { now: () => 50_000, every: () => () => {}, after: () => () => {} } });
     rec.start();
     const world = await sender("world", bus);
@@ -109,7 +109,7 @@ describe("기록 노드", () => {
 
   it("녹화가 실패해 같은 메시지를 다시 받아도 기록 DB 줄은 한 번만 남는다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const bag = Bag.open(":memory:");
     const write = bag.write.bind(bag);
     let fail = 1;
@@ -126,7 +126,7 @@ describe("기록 노드", () => {
 
   it("가전 기록기는 기기마다 지난 값을 들어, 처음 상태는 적지 않고 같은 값은 다시 적지 않는다. 기록 노드를 다시 만들어도 이어진다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const tv = (on: boolean) => ({ id: "tv", online: true, twin: { on }, matter: {}, updatedAt: "2026-11-17T12:00:00Z" });
     const note = { label: "TV", kind: "tv" };
     const rec1 = await startRecorder({ bus, epoch: EPOCH, db });
@@ -150,7 +150,7 @@ describe("기록 노드", () => {
 
   it("노드를 다시 만들어 seq가 1로 돌아와도 새 메시지는 중복으로 버려지지 않는다", async () => {
     const bus = new MemoryBus();
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db });
     rec.start();
     for (const text of ["컵 cup_1 보임", "컵 cup_2 보임"]) {
@@ -165,7 +165,7 @@ describe("기록 노드", () => {
 
   it("/act/log의 사용자 답(feedback)을 기록 DB feedback 줄로 쓴다(반성 입력)", async () => {
     const bus = new MemoryBus({ warn: () => {} });
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db });
     rec.start();
     const act = new BusNode({ name: "act", bus, epoch: EPOCH, log: () => {} });
@@ -182,17 +182,60 @@ describe("기록 노드", () => {
   });
 
   it("녹화에 사진 바이트(jpeg_b64)는 남기지 않는다", async () => {
-    const path = join(mkdtempSync(join(tmpdir(), "bag-")), "bag.sqlite");
+    const dir = mkdtempSync(join(tmpdir(), "bag-"));
+    const path = join(dir, "bag.jsonl");
     const bus = new MemoryBus();
     const bag = Bag.open(path);
-    const rec = await startRecorder({ bus, epoch: EPOCH, db: HistoryDb.open(":memory:"), bag });
-    rec.start();
     const phone = await sender("phone", bus);
     const b64 = Buffer.from("SECRET-PHOTO-BYTES").toString("base64");
-    await phone.publish("/perception/frame", { jpeg_b64: b64, width: 4, height: 3, observed_ms: 1000 });
-    await tick();
-    await rec.idle();
+    bag.write(phone.envelope("/perception/frame", { jpeg_b64:b64, width:4, height:3, observed_ms:1000 }), 1001);
     bag.close();
-    expect(readFileSync(path).includes(Buffer.from(b64))).toBe(false);
+    try {
+      const content = readFileSync(path, "utf8");
+      expect(content).toContain("/perception/frame");
+      expect(content).not.toContain(b64);
+      const reopened = Bag.open(path);
+      expect(reopened.range(0, Number.MAX_SAFE_INTEGER)).toEqual([]);
+      reopened.close();
+    } finally {
+      await phone.stop();
+      await bus.close();
+      rmSync(dir, { recursive:true, force:true });
+    }
   });
+});
+
+it("파일을 다시 열면 도착 순서와 토픽별 중복 판정을 복원하고 덜 쓴 마지막 줄을 복구한다", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "bag-"));
+  const path = join(dir, "bag.jsonl");
+  const bus = new MemoryBus();
+  const phone = await sender("phone", bus);
+  try {
+    const heard = (text: string) => phone.envelope("/phone/heard", { text, observed_ms:10 });
+    const first = heard("첫째");
+    const second = heard("둘째");
+    const next = heard("이어 쓰기");
+    const bag = Bag.open(path);
+    bag.write(first, 20);
+    bag.write(second, 10);
+    bag.close();
+    appendFileSync(path, '{"arrival":3,"raw":"잘린');
+
+    const recovered = Bag.open(path);
+    const other = Bag.open(path);
+    recovered.write(first, 30);
+    expect(recovered.range(10, 21)).toEqual([{ e:first, arrivalMs:20 }, { e:second, arrivalMs:10 }]);
+    expect(recovered.range(10, 20, { topics:["/phone/heard"] })).toEqual([{ e:second, arrivalMs:10 }]);
+    other.write(next, 20);
+    recovered.write(next, 30);
+    expect(recovered.range(20, 21)).toEqual([{ e:first, arrivalMs:20 }, { e:next, arrivalMs:20 }]);
+    expect(recovered.range(10, 31, { topics:["/perception/view"] })).toEqual([]);
+    expect(readFileSync(path, "utf8")).not.toContain("잘린");
+    other.close();
+    recovered.close();
+  } finally {
+    await phone.stop();
+    await bus.close();
+    rmSync(dir, { recursive:true, force:true });
+  }
 });

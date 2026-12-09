@@ -91,7 +91,7 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
 
   it.each(["same","different file","different playback","no hand","different frame","two people"] as const)(
     "위치를 모르는 구역에서도 같은 사람의 손·같은 컵·같은 촬영 실행의 근거만 원장에 싣는다 %s", mode => {
-      const manual = new ManualLearning(":memory:","scope","home");
+      const manual = ManualLearning.memory("scope","home");
       const photo = 9000, carry = 10_000, release = 12_000;
       let now = photo;
       const core = {manual,epoch:{boot:"boot"}, nowMs:() => now, goalFacts:{meal:{zone:null,surfaces:[],dining:[]}},
@@ -127,7 +127,7 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
 
   it.each(["in_sink later","in_hand still","performer"] as const)(
     "보이는 주민이 싱크대에 놓고 그 뒤 사진까지 싱크대 안(추정)이면 영상 끝 전에도 싱크대에 넣음을 싣는다(실제 03: 48.5초 놓음, 50.5초 끝) %s", mode => {
-      const manual = new ManualLearning(":memory:","scope","home");
+      const manual = ManualLearning.memory("scope","home");
       const photo = 9000, release = 12_000, later = 14_000;
       let now = photo;
       const core = {manual,epoch:{boot:"boot"}, nowMs:() => now, goalFacts:{meal:{zone:null,surfaces:[],dining:[]}},
@@ -203,7 +203,7 @@ describe("마시기·따르기 사건(VLM 순간 값)", () => {
       const view = w.view(at);
       expect(view.person.facts.activity?.value).not.toBe("drinking");
       expect(view.household_photo?.proof?.drinking_cup).toBe(mode === "named" ? "cup_1" : null);
-      const manual = new ManualLearning(":memory:","scope","home");
+      const manual = ManualLearning.memory("scope","home");
       try {
         const core = {manual,nowMs:()=>at,epoch:{boot:"boot"},goalFacts:{meal:{zone:null,surfaces:[],dining:[]}},
           phone:{cameraInput:(_ref:string,t:number)=>({source:"video",evidence:{medium:"video",ref:"clip",offsetMs:t}}),videoRun:()=>"run"}};

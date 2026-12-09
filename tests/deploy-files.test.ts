@@ -25,7 +25,7 @@ function serverEnvNames(): Set<string> {
 /** 컨테이너에 넘기지 않는 서버 설정: 호스트 경로(이미지 안 twin/·모델, RUNTIME_DIR/photos), MCP 서버용 주소, matter.js 안쪽 값. */
 const NOT_FOR_CONTAINER = new Set(["TWIN_STUDIO_DIR", "PHONE_PHOTO_DIR", "BRAIN_YOLO_PATH", "BRAIN_POSE_PATH", "TWIN_HOME_URL", "MATTER_RUNTIME_SIGNALS",
   // 데스크톱 허브 앱(apps/desktop)만 넘긴다: 표준 입력으로 서버를 끄는 설정(src/server/shutdown.ts)
-  "NOONCHI_STDIN_CONTROL"]);
+  "NOONCHI_STDIN_CONTROL", "VITEST"]);
 
 describe("배포 파일", () => {
   it("passes perception settings only to NOONCHI", () => {

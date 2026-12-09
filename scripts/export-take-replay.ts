@@ -1,17 +1,23 @@
 // 녹화 실행 기록(take 폴더)을 대시보드 다시 보기 폴더(<out>/replays/<id>)로 옮긴다. 어느 take든 같은 방법으로 옮긴다:
-// 그 기록의 런타임 사본으로 서버를 띄워 대시보드가 읽는 API 답을 그대로 받아 적는다(판단을 다시 하지 않는다).
+// 런타임 파일과 Neo4j 기록을 복사해 대시보드가 읽는 API 답을 받아 적는다.
 //
-//   npx tsx scripts/export-take-replay.ts --take <takes/04-8> --videos <영상 폴더> --out <RUNTIME_DIR> [--id 04-8]
+//   npx tsx scripts/export-take-replay.ts --take <takes/04-8> --videos <영상 폴더> --out <RUNTIME_DIR> [--id 04-8] [--scope <Neo4j scope>]
 //
-// take 폴더: job.json(session · home · sha · take.title)과 runtime/video-execution(기록 DB).
+// take 폴더: job.json(session · home · sha · take.title)과 runtime/video-execution.
 // 영상 폴더: <sha>.mp4, <sha>.track.json, placements.json, sources.json.
 import assert from "node:assert/strict";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import dotenv from "dotenv";
 import { z } from "zod";
+import { HISTORY_SPECS } from "../src/brain/history/db.js";
+import { MANUAL_SPECS, USER_FSM_SPECS } from "../src/brain/manual/store.js";
+import { acquireServerLock, serverLockPath } from "../src/server/lock.js";
 import { startServer } from "../src/server/start.js";
+import { graphConfig, MemoryGraph, openGraph } from "../src/store/graph.js";
+import { runtimeScope } from "../src/store/scope.js";
 
 const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, ""));
 const write = (dir: string, name: string, data: unknown) => writeFileSync(join(dir, name), JSON.stringify(data));
@@ -23,7 +29,7 @@ const snapshot = z.object({ session: identifier, home: identifier, seq: z.number
 const rows = z.object({ events: z.array(z.object({ id: z.number().int() }).passthrough()), trace: z.array(z.object({ id: z.number().int() }).passthrough()) });
 const track = z.object({ ok: z.literal(true), track: z.object({ sha: z.string(), points: z.array(z.unknown()) }).passthrough().nullable() }).passthrough();
 
-async function exportTake(options: { take: string; videos: string; out: string; id: string }) {
+async function exportTake(options: { take: string; videos: string; out: string; id: string; scope?: string }) {
   const { take, videos, out, id } = options;
   const meta = job.parse(read(join(take, "job.json")));
   const clip = meta.sha + ".mp4";
@@ -31,11 +37,33 @@ async function exportTake(options: { take: string; videos: string; out: string; 
   const destination = join(replays, id);
   assert.ok(!existsSync(destination), "Replay id already exists: " + destination);
   mkdirSync(replays, { recursive: true });
-  // 서버가 DB를 열면 WAL을 쓴다: 원본 기록은 건드리지 않고 사본으로 띄운다
   const work = mkdtempSync(join(tmpdir(), "noonchi-replay-"));
   try {
     const runtime = join(work, "runtime");
-    cpSync(join(take, "runtime"), runtime, { recursive: true, filter: source => basename(source) !== "server.lock.db" });
+    const original = join(take, "runtime", "video-execution");
+    assert.ok(existsSync(original), "The take has no video-execution runtime: " + original);
+    const lockFile = basename(serverLockPath(original));
+    const local = new MemoryGraph();
+    const archiveLock = acquireServerLock(original);
+    try {
+      cpSync(join(take, "runtime"), runtime, { recursive: true, filter: source => {
+        const name = basename(source);
+        return name !== lockFile && !name.startsWith(lockFile + ".") && !name.startsWith(".noonchi-lock-");
+      } });
+      const source = await openGraph(graphConfig(process.env));
+      try {
+        const scope = options.scope ?? runtimeScope(original, meta.session);
+        // The scratch server also runs photo retention. Keep the original archive's paths out of its store.
+        const specs = [...HISTORY_SPECS, ...MANUAL_SPECS, ...USER_FSM_SPECS]
+          .filter(({ table }) => table !== "photos" && table !== "photo_deletions");
+        const groups = await Promise.all(specs.map(async ({ label }) =>
+          (await source.load(scope, label)).map(row => ({ label, ...row }))));
+        const rows = groups.flat();
+        assert.ok(rows.some(row => row.label === "ManualEntry" && row.props.session === meta.session && row.props.home === meta.home),
+          `No session ${meta.session} for home ${meta.home} in Neo4j scope ${scope}. Import legacy SQLite archives first.`);
+        await local.save(runtimeScope(join(runtime, "video-execution"), meta.session), rows);
+      } finally { await source.close(); }
+    } finally { archiveLock.release(); }
     const privateVideos = join(work, "videos");
     mkdirSync(privateVideos);
     for (const file of [clip, "sources.json", "placements.json", meta.sha + ".track.json"])
@@ -46,6 +74,7 @@ async function exportTake(options: { take: string; videos: string; out: string; 
         HOME_ID: meta.home, RUNTIME_DIR: runtime, PHONE_VIDEO_DIR: privateVideos, NOONCHI_VIDEO_EXECUTION: "1",
         NOONCHI_LEARNING_SESSION: meta.session, BRAIN: "0", DATASET_COLLECT: "0", REFLECT_AT: "off",
       },
+      graph: local,
       irPorts: async () => [],
       log: () => {},
     });
@@ -92,12 +121,14 @@ async function exportTake(options: { take: string; videos: string; out: string; 
   }
 }
 
+dotenv.config({ quiet: true });
 const { values } = parseArgs({ options: {
-  take: { type: "string" }, videos: { type: "string" }, out: { type: "string" }, id: { type: "string" },
+  take: { type: "string" }, videos: { type: "string" }, out: { type: "string" }, id: { type: "string" }, scope: { type: "string" },
 } });
 const path = (raw: string | undefined, name: string) => {
   assert.ok(raw, `--${name} is required`);
   return resolve(raw);
 };
 const take = path(values.take, "take");
-await exportTake({ take, videos: path(values.videos, "videos"), out: path(values.out, "out"), id: identifier.parse(values.id ?? basename(take)) });
+await exportTake({ take, videos: path(values.videos, "videos"), out: path(values.out, "out"),
+  id: identifier.parse(values.id ?? basename(take)), scope: values.scope });

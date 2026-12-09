@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ASK_ACTION } from "../src/act/tasks.js";
 import { CUP_FSM_MEMORY, type FsmMemory } from "../src/brain/decision.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
 import { HistoryDb, addDays } from "../src/brain/history/db.js";
 import { REFLECT_TEXT } from "../src/brain/history/labels.js";
 import { memoryForDay } from "../src/brain/history/reflect.js";
@@ -31,8 +32,7 @@ function nightSave(db: HistoryDb, a: { day: string; appliesDay: string; robot: u
   });
 }
 
-function saved(path = ":memory:"): HistoryDb {
-  const db = HistoryDb.open(path);
+function saved(db = HistoryDb.memory()): HistoryDb {
   const at = Date.parse(`${DAY}T15:03:00+09:00`);
   nightSave(db, {
     day: DAY, appliesDay: "2026-11-28", robot: learnedMemory, candidates: { initial_state: "away", states: [] }, atMs: at, learnedCount: 1, used: {},
@@ -89,7 +89,7 @@ describe("반성 하나 읽기", () => {
   });
 
   it("전에 배운 화살표가 새 판본에서 빠지면(그날 반성이 내지 않음) 새 판본 그림에 없다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.saveMemory({ kind: "fsm", memory: learnedMemory, day: addDays(DAY, -1), appliesDay: DAY, source: "reflection" });
     nightSave(db, {
       day: DAY, appliesDay: "2026-11-28", robot: CUP_FSM_MEMORY, candidates: { initial_state: "away", states: [] }, atMs: Date.parse(`${DAY}T15:03:00+09:00`), learnedCount: 0, used: {},
@@ -113,7 +113,7 @@ describe("반성 하나 읽기", () => {
 
 describe("컵·TV 습관 검사", () => {
   it("저장된 습관의 규칙(rule)과 발생 결과(outcome)를 그대로 싣고, 규칙이 다르면 같은 (출발, 도착, 행동)이어도 묶지 않으며, 그날 발생이 있는지(today)를 싣는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const at = Date.parse(`${DAY}T23:30:00+09:00`);
     nightSave(db, {
       day: DAY, appliesDay: "2026-11-28", robot: learnedMemory, candidates: { initial_state: "away", states: [] }, atMs: at, learnedCount: 0, used: {},
@@ -139,9 +139,9 @@ describe("GET /api/reflection/:day", { timeout: 20_000 }, () => {
 
   it("기록 DB의 그날 반성을 읽는다: done, 넘긴 날, FSM 그림. 검사 숫자·기준·모델 글 칸은 없다", async () => {
     const runtime = mkdtempSync(join(tmpdir(), "rt-"));
-    const db = saved(join(runtime, "noonchi.db"));
-    db.skipDay(Date.parse(`${DAY}T15:04:00+09:00`), DAY);
-    db.close();
+    await withRuntimeHistory(runtime, (w) => {
+      saved(w).skipDay(Date.parse(`${DAY}T15:04:00+09:00`), DAY);
+    });
     const today = DAY;
     fakeLlm = await startFakeFsmLlm();
     srv = await startServer({ env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, ...fsmLlmEnv(fakeLlm) }, log: () => {} });

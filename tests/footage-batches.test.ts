@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { readFootageCoverage, readFootageResults, readFootageSettings, readFootageTimeline, runFootageBatches } from "../scripts/footage-batches.js";
+import { footageCheckpointPath, readFootageCoverage, readFootageResults, readFootageSettings, readFootageTimeline, runFootageBatches } from "../scripts/footage-batches.js";
+import { FileLockError } from "../src/shared/file-lock.js";
 
 function sevenFrames(temp: string) {
   const file = join(temp, "seven.mkv");
@@ -25,7 +26,7 @@ it("resumes only unaccepted ordinals, including identical frames at VFR timestam
       attempts.push(block.frames.map(f => f.index));
       if (block.first === 0) {
         expect(previous).toBeUndefined();
-        await expect(runFootageBatches({ ...options, analyze: async () => ({unexpected: true}) })).rejects.toThrow(/locked|busy/i);
+        await expect(runFootageBatches({ ...options, analyze: async () => ({unexpected: true}) })).rejects.toThrow(FileLockError);
         return { acceptedThrough: block.last };
       }
       expect(previous).toEqual({ acceptedThrough: 1 });
@@ -70,6 +71,7 @@ it("releases its writer lock after a process dies inside the next analysis call"
       });
     `, JSON.stringify(options)], { encoding: "utf8", timeout: 15_000, windowsHide: true });
     expect(child.status, child.error?.message ?? child.stderr).toBe(91);
+    appendFileSync(footageCheckpointPath(options.output), '{"kind":"block","incomplete');
     expect(readFootageCoverage(options.output)).toMatchObject({ covered: 3, complete: false });
     const ranges: number[][] = [];
     const state = await runFootageBatches({ ...options, analyze: async ({ first, last }, previous) => {

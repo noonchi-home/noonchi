@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import dotenv from "dotenv";
 import { z } from "zod";
-import { ManualLearning } from "../src/brain/manual/store.js";
+import { MANUAL_SPECS, ManualLearning } from "../src/brain/manual/store.js";
 import { sourceKey } from "../src/brain/manual/runtime.js";
+import { acquireServerLock } from "../src/server/lock.js";
+import { graphConfig, MemoryGraph, openGraph, type GraphStore } from "../src/store/graph.js";
+import { runtimeScope } from "../src/store/scope.js";
 import { readFootageCoverage, readFootageResults, readFootageTimeline } from "./footage-batches.js";
 import { footageVisionResultSchema, type FootageVisionResult } from "./footage-vision.js";
 
@@ -15,20 +18,23 @@ type Fact = FootageVisionResult["observations"][number];
 const stageSchema = z.enum(["cleanup","reuse","observe"]);
 type Stage = z.infer<typeof stageSchema>;
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
-const tables = ["manual_entries","manual_versions","manual_click_aliases","manual_dispatches"] as const;
+const storedRows = z.array(z.object({ label:z.string(), key:z.string(), props:z.record(z.string(),z.unknown()) }));
+type StoredRows = z.infer<typeof storedRows>;
+const rowKey = (row: StoredRows[number]) => JSON.stringify([row.label,row.key]);
+const rowBody = (row: StoredRows[number]) => JSON.stringify(Object.entries(row.props).sort(([a],[b])=>a.localeCompare(b)));
+const stagedPath = (output: string) => join(output,"manual-learning.json");
+
+async function residentRows(graph: GraphStore, scope: string, home: string, session: string): Promise<StoredRows> {
+  const byLabel = await Promise.all(MANUAL_SPECS.map(async ({ label }) =>
+    (await graph.load(scope,label)).filter(({ props }) => props.home === home && props.session === session).map(row => ({ label,...row }))));
+  return byLabel.flat();
+}
 
 /** Includes receipts, aliases and claimed actions so a stale rehearsal cannot overwrite live work. */
-function residentDigest(db: DatabaseSync, scope: string, schema: "main" | "staged" = "main") {
+function residentDigest(rows: StoredRows) {
   const hash = createHash("sha256");
-  for (const table of tables) {
-    hash.update(table + "\n");
-    const rows = db.prepare(`SELECT * FROM ${schema}.${table} WHERE scope=? ORDER BY 1,2,3 LIMIT 64 OFFSET ?`);
-    for (let offset=0; ; offset+=64) {
-      const page=rows.all(scope,offset);
-      for(const row of page) hash.update(JSON.stringify(row)+"\n");
-      if(page.length<64) break;
-    }
-  }
+  const ordered = rows.map(row => [rowKey(row), rowBody(row)].join(" ")).sort();
+  for (const row of ordered) hash.update(row + "\n");
   return hash.digest("hex");
 }
 
@@ -83,7 +89,8 @@ export function findCupChain(facts: Fact[], stage: Exclude<Stage,"observe">): Fa
   return [];
 }
 
-type Options = { analysis:string; episodes?:string; sequence?:string; residentDb:string; output:string; session:string; home:string; stage:Stage; expectedFsm:number };
+type ResidentGraph = { graph:GraphStore; scope:string };
+type Options = ResidentGraph & { analysis:string; episodes?:string; sequence?:string; output:string; session:string; home:string; stage:Stage; expectedFsm:number };
 
 export function loadFootageAnalysis(analysis:string) {
   const coverage = readFootageCoverage(analysis);
@@ -125,17 +132,14 @@ export async function stageFootage(opts: Options) {
   mkdirSync(dirname(output),{recursive:true});
   const temp = mkdtempSync(join(dirname(output),basename(output)+".staging-"));
   try {
-    const dbPath = join(temp,"manual-learning.db");
-    const source = new DatabaseSync(opts.residentDb,{readOnly:true});
-    try { source.prepare("VACUUM INTO ?").run(dbPath); } finally { source.close(); }
-    const scope = JSON.stringify([home,session]);
-    const snapshot = new DatabaseSync(dbPath,{readOnly:true});
-    let baseDigest: string;
-    try {
-      assert.ok(snapshot.prepare("SELECT 1 FROM manual_versions WHERE scope=?").get(scope),"지정한 집과 사용자의 기존 세션이 없습니다.");
-      baseDigest=residentDigest(snapshot,scope);
-    } finally { snapshot.close(); }
-    const store = new ManualLearning(dbPath,session,home);
+    const { scope } = opts;
+    const base = await residentRows(opts.graph,scope,home,session);
+    const versionLabel = MANUAL_SPECS.find(spec => spec.table === "manual_versions")?.label;
+    assert.ok(base.some(row => row.label === versionLabel),"지정한 집과 사용자의 기존 세션이 없습니다.");
+    const baseDigest = residentDigest(base);
+    const rehearsal = new MemoryGraph();
+    await rehearsal.save(scope,base);
+    const store = await ManualLearning.load(rehearsal,scope,session,home);
     const ref = "sha256:"+digest;
     const scene = "offline:"+digest+":"+(episodeAnalysis?.coverage.profile??coverage.profile);
     try {
@@ -178,17 +182,18 @@ export async function stageFootage(opts: Options) {
       const after=last.versions;
       const status = stage === "observe" ? "observed" : !chain.length ? "needs-evidence" :
         after.fsm === expectedFsm+1 ? "advanced" : "no-advance";
-      const stagedDb = new DatabaseSync(dbPath,{readOnly:true});
-      let stagedDigest: string;
-      try { stagedDigest=residentDigest(stagedDb,scope); } finally { stagedDb.close(); }
-      const report = {status,stage,session,home,baseDigest,stagedDigest,before:before.versions,after,baseSeq:before.seq,endSeq:last.seq,
+      await store.flush();
+      const staged = await residentRows(rehearsal,scope,home,session);
+      const stagedDigest = residentDigest(staged);
+      writeFileSync(stagedPath(temp),JSON.stringify(staged)+"\n");
+      const report = {status,stage,session,home,scope,baseDigest,stagedDigest,before:before.versions,after,baseSeq:before.seq,endSeq:last.seq,
         coverage,analysis:resolve(analysis),episodeEvidence:episodeAnalysis && {method:opts.sequence?"whole_take":"window_episode",
           directory:resolve((opts.sequence??opts.episodes)!),coverage:episodeAnalysis.coverage,selectedEpisode:episodeId??null},
         chain:chain.map(f => ({...f,seq:eventSeqs.get(f)})),events,sceneNotes:notes,
         reflection:reflected?.reflection ?? null,commandReceipts:[],replay:{film:"?film="+digest,firstSeq:first.seq,lastSeq:last.seq,
           firstFrame:0,lastFrame,firstPtsMs:pts[0],lastPtsMs:pts[lastFrame],lastOffsetMs:offset(lastFrame)}};
       writeFileSync(join(temp,"report.json"),JSON.stringify(report,null,2)+"\n");
-    } finally { store.close(); }
+    } finally { await store.close(); }
     renameSync(temp,output);
   } catch (e) {
     // Only the temporary directory created by this invocation can be removed.
@@ -201,7 +206,7 @@ export async function stageFootage(opts: Options) {
 const cursor = z.number().int().nonnegative();
 const versions = z.object({fsm:cursor,policy:cursor});
 const reportHeader = z.object({status:z.enum(["advanced","observed","needs-evidence","no-advance"]),stage:stageSchema,
-  session:z.string(),home:z.string(),baseDigest:sha,stagedDigest:sha,before:versions,after:versions,baseSeq:cursor,endSeq:cursor,
+  session:z.string(),home:z.string(),scope:z.string(),baseDigest:sha,stagedDigest:sha,before:versions,after:versions,baseSeq:cursor,endSeq:cursor,
   chain:z.array(z.object({signal:z.string(),target:z.string(),actorId:z.string(),frame:cursor,ptsMs:z.number(),seq:cursor,evidence:z.string()})),
   coverage:z.object({sourceRef:z.string(),mediaSha256:sha,frames:cursor,covered:cursor,complete:z.boolean(),profile:z.string()}),
   replay:z.object({film:z.string(),firstSeq:cursor,lastSeq:cursor,firstFrame:cursor,lastFrame:cursor,
@@ -217,45 +222,46 @@ export function readFootageReport(output:string) {
 }
 
 /** Commit the already verified suffix once, preserving all other resident scopes and real dispatch tables. */
-export function applyStagedFootage(output:string,residentDb:string) {
+export async function applyStagedFootage(output:string,{graph,scope}:ResidentGraph) {
   const report = readFootageReport(output);
   assert.ok(report.status === "advanced" || report.status === "observed","증거가 부족하거나 학습이 검증되지 않은 복사본입니다.");
-  const scope = JSON.stringify([report.home,report.session]);
-  const stagedPath = resolve(output,"manual-learning.db");
-  assert.ok(existsSync(residentDb) && existsSync(stagedPath) && resolve(residentDb) !== stagedPath);
-  const db = new DatabaseSync(residentDb);
-  try {
-    db.exec("PRAGMA busy_timeout=5000");
-    db.prepare("ATTACH DATABASE ? AS staged").run(stagedPath);
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      assert.equal(residentDigest(db,scope,"staged"),report.stagedDigest,"검증 이후 복사본이 달라졌습니다.");
-      const current = residentDigest(db,scope);
-      if (current === report.stagedDigest) { db.exec("COMMIT"); return "already-applied"; }
-      if (current !== report.baseDigest && tables.every(table =>
-        !db.prepare(`SELECT * FROM staged.${table} WHERE scope=? EXCEPT SELECT * FROM main.${table} WHERE scope=? LIMIT 1`).get(scope,scope))) {
-        db.exec("COMMIT"); return "already-applied";
-      }
-      assert.equal(current,report.baseDigest,"검증 이후 실제 세션이 바뀌었습니다. 새 복사본에서 다시 검증하세요.");
-      for (const table of ["manual_entries","manual_versions"] as const) {
-        db.prepare(`INSERT INTO main.${table} SELECT * FROM staged.${table} WHERE scope=?
-          EXCEPT SELECT * FROM main.${table} WHERE scope=?`).run(scope,scope);
-      }
-      assert.equal(residentDigest(db,scope),report.stagedDigest,"검증된 변경에 실제 장치 요청 또는 다른 변경이 포함되어 있습니다.");
-      db.exec("COMMIT");
-      return "applied";
-    } catch (e) { db.exec("ROLLBACK"); throw e; }
-  } finally { db.close(); }
+  assert.equal(scope,report.scope,"검증한 Neo4j scope가 다릅니다.");
+  const staged = storedRows.parse(JSON.parse(readFileSync(stagedPath(output),"utf8")));
+  assert.equal(residentDigest(staged),report.stagedDigest,"검증 이후 복사본이 달라졌습니다.");
+  const current = await residentRows(graph,scope,report.home,report.session);
+  const live = new Map(current.map(row => [rowKey(row),rowBody(row)]));
+  if (staged.every(row => live.get(rowKey(row)) === rowBody(row))) return "already-applied";
+  assert.equal(residentDigest(current),report.baseDigest,"검증 이후 실제 세션이 바뀌었습니다. 새 복사본에서 다시 검증하세요.");
+  const proposed = new Map(staged.map(row => [rowKey(row),rowBody(row)]));
+  const suffix = staged.filter(row => !live.has(rowKey(row)));
+  const labels = new Set(MANUAL_SPECS.filter(spec => spec.table === "manual_entries" || spec.table === "manual_versions").map(spec => spec.label));
+  assert.ok(proposed.size === staged.length && current.every(row => proposed.get(rowKey(row)) === rowBody(row)) &&
+    suffix.every(row => labels.has(row.label) && row.props.home === report.home && row.props.session === report.session &&
+      row.key.startsWith(JSON.stringify([report.home,report.session]).slice(0,-1)+",")),
+    "검증된 변경에 실제 장치 요청 또는 다른 변경이 포함되어 있습니다.");
+  await graph.save(scope,suffix);
+  return "applied";
 }
 
 async function main() {
-  const {values:v}=parseArgs({options:{analysis:{type:"string"},episodes:{type:"string"},sequence:{type:"string"},"resident-db":{type:"string"},output:{type:"string"},
+  dotenv.config({quiet:true});
+  const {values:v}=parseArgs({options:{analysis:{type:"string"},episodes:{type:"string"},sequence:{type:"string"},runtime:{type:"string"},output:{type:"string"},
     session:{type:"string"},home:{type:"string"},stage:{type:"string"},"expected-fsm":{type:"string"},apply:{type:"boolean"}}});
-  assert.ok(v.output && v["resident-db"],"--output와 --resident-db가 필요합니다.");
-  if (v.apply) { console.log(applyStagedFootage(v.output,v["resident-db"])); return; }
-  assert.ok(v.analysis && v.session && v.home && v["expected-fsm"]?.match(/^\d+$/),"--analysis, --session, --home, --stage, --expected-fsm을 지정하세요.");
-  console.log(await stageFootage({analysis:v.analysis,episodes:v.episodes,sequence:v.sequence,output:v.output,residentDb:v["resident-db"],session:v.session,
-    home:v.home,stage:stageSchema.parse(v.stage),expectedFsm:Number(v["expected-fsm"])}));
+  assert.ok(v.output && v.runtime,"--output과 --runtime이 필요합니다.");
+  const lock = acquireServerLock(v.runtime);
+  try {
+    const graph = await openGraph(graphConfig(process.env));
+    try {
+      if (v.apply) {
+        const report = readFootageReport(v.output);
+        console.log(await applyStagedFootage(v.output,{graph,scope:runtimeScope(v.runtime,report.session)}));
+        return;
+      }
+      assert.ok(v.analysis && v.session && v.home && v["expected-fsm"]?.match(/^\d+$/),"--analysis, --session, --home, --stage, --expected-fsm을 지정하세요.");
+      console.log(await stageFootage({analysis:v.analysis,episodes:v.episodes,sequence:v.sequence,output:v.output,graph,
+        scope:runtimeScope(v.runtime,v.session),session:v.session,home:v.home,stage:stageSchema.parse(v.stage),expectedFsm:Number(v["expected-fsm"])}));
+    } finally { await graph.close(); }
+  } finally { lock.release(); }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(e => { console.error(e); process.exitCode=1; });

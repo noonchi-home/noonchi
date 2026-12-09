@@ -23,7 +23,7 @@ it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 �
   const g = { id: "g", action: "컵 치우기", status: "armed" as const,
     prep: "waiting" as const, reason: null, gone_ms: null };
   const bus = new MemoryBus(), clock = new VirtualClock(1);
-  const db = HistoryDb.open(":memory:");
+  const db = HistoryDb.memory();
   const nodes = (["act", "goal", "manager"] as const).map((name) => new BusNode({ name, bus, epoch, clock }));
   const [act, goal, manager] = nodes;
   goalRoutes(goal, clock);
@@ -75,7 +75,7 @@ it("같은 입력을 다시 흘리면 목표·관리자의 전이와 마지막 �
 
 it("판단 메시지는 집별 기록에 한 번 남긴다", async () => {
   const epoch = { boot: "b", home: "h#1" };
-  const db = HistoryDb.open(":memory:"), bus = new MemoryBus();
+  const db = HistoryDb.memory(), bus = new MemoryBus();
   const rec = await startRecorder({ bus, epoch, db });
   const brain = new BusNode({ name: "brain", bus, epoch });
   try {

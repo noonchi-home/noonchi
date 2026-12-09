@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { HistoryDb } from "../src/brain/history/db.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
 import { CUP_FSM_MEMORY } from "../src/brain/decision.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
 import { fetchRetry } from "../src/shared/net.js";
@@ -87,7 +88,7 @@ describe("기억 상태 API(GET /api/memory/day/:day)", () => {
   it("판단 전에는 pinned null, 첫 판단(그날 기억 고정) 뒤에는 그 판본이다. 이 API를 불러도 고정되지 않는다", async () => {
     const runtime = mkdtempSync(join(tmpdir(), "rt-"));
     srv = await startServer({ env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtime }, log: () => {} });
-    const db = srv.history;
+    let db = srv.history;
     const today = db.dayOf(Date.now());
     expect((await get(`/api/memory/day/${today}`)).json).toEqual({ ok: true, day: today, pinned: null, uses: null, latest: null });
     expect(db.pinnedMemory(today)).toBeNull();
@@ -96,10 +97,11 @@ describe("기억 상태 API(GET /api/memory/day/:day)", () => {
     expect((await get(`/api/memory/day/${today}`)).json).toEqual({ ok: true, day: today, pinned: 1, uses: { version: 1, source: "seed", appliesDay: null, day: null, memory: CUP_FSM_MEMORY }, latest: 1 });
     // 다음 날부터 쓰는 반성 판본: 내일은 아직 고정 전이지만 쓸 판본은 그것이다(부르기만 해서는 고정하지 않는다)
     const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-    // 밤 반성이 저장한 판본(시험이 따로 연 쓰기 연결로 넣는다)
-    const writable = HistoryDb.open(join(runtime, "noonchi.db"));
-    const v2 = writable.saveMemory({ kind: "fsm", memory: LEARNED_FSM_MEMORY, day: today, appliesDay: tomorrow, source: "reflection" });
-    writable.close();
+    // 밤 반성이 저장한 판본(반성 스크립트처럼 서버를 끈 동안 그 런타임 기록에 넣고 다시 켠다)
+    await srv.close();
+    const v2 = await withRuntimeHistory(runtime, (w) => w.saveMemory({ kind: "fsm", memory: LEARNED_FSM_MEMORY, day: today, appliesDay: tomorrow, source: "reflection" }));
+    srv = await startServer({ env: { HUB: "memory", PORT: "0", RUNTIME_DIR: runtime }, log: () => {} });
+    db = srv.history;
     expect((await get(`/api/memory/day/${tomorrow}`)).json).toEqual({ ok: true, day: tomorrow, pinned: null, uses: { version: v2, source: "reflection", appliesDay: tomorrow, day: today, memory: LEARNED_FSM_MEMORY }, latest: v2 });
     expect(db.pinnedMemory(tomorrow)).toBeNull();
     expect((await get(`/api/memory/day/${today}`)).json).toMatchObject({ pinned: 1, uses: { version: 1 }, latest: v2 });

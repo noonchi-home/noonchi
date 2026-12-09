@@ -1,9 +1,9 @@
-// writer.ts — 기록 DB(noonchi.db) 쓰기 일 표(WRITE_OPS)와 HistoryWriter(일 이름마다, 그 일을 쓰기 연결에서 돌리고 커밋 뒤 결과를 주는 함수 묶음).
-// 서버는 ThreadWriter(thread-writer.ts)가 만든 HistoryWriter를 쓴다: 쓰기 연결을 작업 스레드 혼자 갖고 메인 스레드는 읽기 전용 연결만 쓴다.
-// 시험·오프라인 도구는 directWriter가 만든 HistoryWriter를 쓴다: 같은 일 표를 부르는 즉시 그 연결에서 돈다.
+// writer.ts — 기록 DB 쓰기 일 표(WRITE_OPS)와 HistoryWriter(일 이름마다, 그 일을 쓰기 기록에서 돌리고 커밋 뒤 결과를 주는 함수 묶음).
+// 서버는 GraphWriter(graph-writer.ts)가 만든 HistoryWriter를 쓴다: Neo4j에 커밋한 뒤 메모리 기록에 적용하고, 서버의 나머지는 읽기 전용 보기만 쓴다.
+// 시험·오프라인 도구는 directWriter가 만든 HistoryWriter를 쓴다: 같은 일 표를 부르는 즉시 그 기록에서 돈다.
 // 일마다 넘기는 값은 구조 복제(structured clone)가 되는 값이어야 한다(함수를 넘기지 않는다).
 import {
-  MODE_TEXT, datasetWriter, deviceRecorder, findRoutines, memoryForDay, readDayMemory, recordBrainLog, recordPlan, routineEdge, sweep,
+  MODE_TEXT, datasetWriter, deviceRecorder, findRoutines, memoryForDay, queueExpiredPhotos, readDayMemory, recordBrainLog, recordPlan, removeQueuedPhotoFiles, routineEdge,
   type DeviceNote, type HelpRoutine, type HistoryDb, type HistoryKind, type InterventionPreference, type StoredPhoto,
 } from "../brain/index.js";
 import type { BrainLog } from "../contract/events.js";
@@ -90,9 +90,9 @@ export const WRITE_OPS = {
     const moved = ctx.db.skipDay(a.atMs, a.from);
     return { ...moved, atMs: a.atMs, version: memoryForDay(ctx.db, moved.to).version };
   },
-  /** 보관 기간이 지난 사진·시험 자료(파일과 표 줄)를 지운다. */
+  /** 보관 기간이 지난 사진·시험 자료를 파일 삭제 대기열로 옮긴다. */
   sweep(ctx: WriteCtx, o: { photoDays: number; datasetDays: number; nowMs: number }): { photos: number; dataset: number } {
-    return sweep(ctx.db, o);
+    return queueExpiredPhotos(ctx.db, o);
   },
   /** 도움 습관(시나리오 2): 지난 30일 help 줄에서 찾은 습관 가운데 그날 기억에 화살표가 든 것. 읽기만 한다(고정하지 않는다). */
   routines(ctx: WriteCtx, now: number): HelpRoutine[] {
@@ -112,14 +112,14 @@ export type WriteArgs<K extends WriteOp> = Rest<WriteOps[K]>;
 export type WriteResult<K extends WriteOp> = ReturnType<WriteOps[K]>;
 
 /** 일 하나의 결과(던졌으면 error). */
-export type WriterResult = { id: number; value?: unknown; error?: string };
+export type WriterResult<T> = { id: number; value: T } | { id: number; error: string };
 
-/** 묶음 하나를 한 트랜잭션(BEGIN IMMEDIATE … COMMIT)으로 쓴다: 일마다 SAVEPOINT라 한 일이 던지면 그 일이 쓴 것만 되돌리고 그 일만 실패다.
- *  바깥 BEGIN·COMMIT이 실패하면 묶음 전부 실패이고 아무것도 남지 않는다. committed: 커밋해 바뀐 것이 있다(fsync가 났다). */
-export function writeBatch<J extends { id: number }>(db: HistoryDb, jobs: readonly J[], run: (job: J) => unknown): { results: WriterResult[]; committed: boolean } {
-  const total = () => Number((db.db.prepare("SELECT total_changes() AS n").get() as { n: number }).n);
+/** 묶음 하나를 한 트랜잭션으로 쓴다: 일마다 SAVEPOINT라 한 일이 던지면 그 일이 쓴 것만 되돌리고 그 일만 실패다.
+ *  바깥 트랜잭션이 실패하면 묶음 전부 실패이고 아무것도 남지 않는다. committed: 커밋해 바뀐 것이 있다. */
+export function writeBatch<J extends { id: number }, T>(db: HistoryDb, jobs: readonly J[], run: (job: J) => T): { results: WriterResult<T>[]; committed: boolean } {
+  const total = () => db.tables.commits;
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-  const results: WriterResult[] = [];
+  const results: WriterResult<T>[] = [];
   const before = total();
   try {
     db.tx(() => {
@@ -137,7 +137,7 @@ export function writeBatch<J extends { id: number }>(db: HistoryDb, jobs: readon
   }
 }
 
-/** 커밋 수(synchronous = FULL이라 커밋마다 WAL fsync 한 번)·묶음 수·일 수. */
+/** 커밋 수(Neo4j 트랜잭션 수)·묶음 수·일 수. */
 export interface WriterStats { commits: number; batches: number; jobs: number }
 
 /** 기록 DB 쓰기 함수 묶음: 일 표의 일마다 같은 이름의 함수(커밋이 끝나면 풀리는 Promise). */
@@ -145,7 +145,7 @@ export type HistoryWriter = { [K in WriteOp]: (...args: WriteArgs<K>) => Promise
   /** 지금까지 보낸 쓰기가 모두 커밋(또는 실패)될 때까지 기다린다. 기다린 쓰기 수를 준다(재생 장벽이 이어 보낸 쓰기를 알아본다). */
   flush(): Promise<number>;
   stats(): Promise<WriterStats>;
-  /** 기록 DB에 쓸 수 있는가(작업 스레드가 연속 3번 죽으면 false). */
+  /** 기록 DB에 쓸 수 있는가(Neo4j에 연속 3번 쓰지 못하면 false). */
   writable(): boolean;
   /** 남은 쓰기를 커밋하고 닫는다. */
   close(): Promise<void>;
@@ -180,8 +180,18 @@ export function directWriter(db: HistoryDb): HistoryWriter {
       return Promise.reject(e);
     }
   };
+  const ops = writerOps(call);
   return {
-    ...writerOps(call),
+    ...ops,
+    sweep: async (o) => {
+      const value = await ops.sweep(o);
+      await db.flush();
+      const { removed, errors } = removeQueuedPhotoFiles(db);
+      db.confirmPhotoDeletions(removed);
+      await db.flush();
+      if (errors.length) throw errors[0];
+      return value;
+    },
     flush: async () => 0,
     stats: async () => ({ ...stats }),
     writable: () => !closed,

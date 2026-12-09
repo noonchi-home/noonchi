@@ -1,4 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { failWrites } from "./helpers/fail-writes.js";
+import { MemoryGraph } from "../src/store/graph.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -42,13 +44,12 @@ describe("assistance outcomes", () => {
   });
 
   it("retries a failed write and keeps the first result across reopened databases and new envelopes", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "assistance-outcomes-"));
-    const path = join(dir, "history.db");
+    const graph = new MemoryGraph();
     const clock = new VirtualClock(2_000);
     const bus = new MemoryBus({ clock });
     const act = new BusNode({ name: "act", bus, epoch, clock });
     const out = new Outbox(act, { clock, log: () => {} });
-    let db = HistoryDb.open(path);
+    let db = await HistoryDb.load(graph, "rt");
     const recorder = (scoped = epoch) => {
       const node = new BusNode({ name: "recorder", bus, epoch: scoped, clock, log: () => {} });
       historyRoutes(node, db, { now: () => clock.now(), machinesOnly: true });
@@ -61,20 +62,20 @@ describe("assistance outcomes", () => {
     const rows = () => db.list({}).filter(row => row.kind === ("assistance_outcome" as string));
     try {
       expect(rows()).toEqual([]);
-      db.db.exec("CREATE TRIGGER reject_outcome BEFORE INSERT ON events WHEN NEW.kind = 'assistance_outcome' BEGIN SELECT RAISE(ABORT, 'test write failed'); END");
+      const allow = failWrites(db, (table, row) => table === "events" && row.kind === "assistance_outcome");
       await start();
       const outcome = help.assistanceOutcome?.(attempt, "cancelled", 2_000, [proof]);
       const envelope = outcome && act.envelope(topic, outcome);
       if (outcome) help.publishAssistanceOutcome?.(out, outcome);
       await barrier();
       expect(rows()).toEqual([]);
-      expect(db.db.prepare("SELECT count(*) AS n FROM bus_seen WHERE topic = ?").get(topic)).toEqual({ n: 0 });
-      db.db.exec("DROP TRIGGER reject_outcome");
+      expect([...db.tables.entries("bus_seen")].filter(([k]) => (JSON.parse(k) as string[])[0] === topic)).toEqual([]);
+      allow();
       await clock.advanceTo(clock.now() + RETRY_MS, barrier);
       expect(rows()).toHaveLength(1);
       await rec.stop();
-      db.close();
-      db = HistoryDb.open(path);
+      await db.close();
+      db = await HistoryDb.load(graph, "rt");
       rec = recorder();
       await start();
       if (envelope) await bus.publish(envelope);
@@ -96,8 +97,7 @@ describe("assistance outcomes", () => {
     } finally {
       await rec.stop();
       await bus.close();
-      db.close();
-      rmSync(dir, { recursive: true, force: true });
+      await db.close();
     }
   });
 });

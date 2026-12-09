@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { graphConfig, MemoryGraph } from "../src/store/graph.js";
 
 describe("graphConfig", () => {
-  it("값이 없으면 로컬 Neo4j 기본값", () => {
-    expect(graphConfig({})).toEqual({ url: "bolt://127.0.0.1:7687", user: "neo4j", password: "", database: "neo4j" });
+  it("값이 없으면 vitest 안에서는 프로세스 안 저장소(memory:)", () => {
+    expect(graphConfig({})).toEqual({ url: "memory:", user: "neo4j", password: "", database: "neo4j" });
   });
 
   it("NEO4J_* 값을 쓰고, bolt · neo4j 주소가 아니면 시작을 막는다", () => {

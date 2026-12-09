@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PlanView } from "../src/contract/plan.js";
 import { HistoryDb } from "../src/brain/history/db.js";
+import { withRuntimeHistory } from "../src/brain/history/runtime.js";
 import { recordWrites } from "../src/record/history.js";
 import { fetchRetry } from "../src/shared/net.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
@@ -42,18 +43,15 @@ describe("서버 기록 연결", () => {
     expect(srv.history.list({ kinds: ["plan"] }).map((r) => [r.subject, r.text])).toEqual([["cup-1", "컵 치우기 진행 중"]]);
     await srv.close();
     srv = undefined;
-    const db = HistoryDb.open(join(runtime, "noonchi.db"));
-    try {
+    await withRuntimeHistory(runtime, (db) => {
       expect(db.list({ kinds: ["device", "plan"] }).length).toBe(rows.length + 1);
-    } finally {
-      db.close();
-    }
+    });
   });
 });
 
 describe("사람 방 기록", () => {
   it("사람 방 변화 줄 data에 방 id를 남긴다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const T = Date.parse("2026-11-27T08:10:00+09:00");
     recordWrites(db, { now: () => T })["/world/changes"]!({ changes: [{ kind: "person_room", at_ms: T, subject: "person", text: "사람 주방에 있음", meaningful: true, room: "kitchen" }] }, T, {} as never);
     expect(db.list({ kinds: ["world"] })[0]!.data).toMatchObject({ kind: "person_room", room: "kitchen" });
@@ -62,7 +60,7 @@ describe("사람 방 기록", () => {
 
 describe("사용자 FSM 판단 기록", () => {
   it("/userfsm/happened 판단 하나는 사진 시각의 userfsm 줄 하나로 남고, data에 판단 전체(밤 반성 재료)가 있다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const T = Date.parse("2026-12-03T10:00:04+09:00");
     const judgment = { observed_ms: T, trigger: "left seat", evidence: { class: "person", attribute: "place", to: "not_visible" }, rejected: [],
       happened: [{ t: T, kind: "timer_start", trigger: "left seat" }], state: "drinking ongoing" };

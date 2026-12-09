@@ -6,10 +6,12 @@ import neo4j, { type Driver } from "neo4j-driver";
 
 export interface GraphConfig { url: string; user: string; password: string; database: string }
 
-/** NEO4J_URL(기본 bolt://127.0.0.1:7687) · NEO4J_USER(neo4j) · NEO4J_PASSWORD · NEO4J_DATABASE(neo4j). bolt · neo4j 주소가 아니면 시작을 막는다. */
+/** NEO4J_URL(기본 bolt://127.0.0.1:7687) · NEO4J_USER(neo4j) · NEO4J_PASSWORD · NEO4J_DATABASE(neo4j).
+ *  memory:는 프로세스 안 저장소(끄면 사라진다): 시험 · 한 번 돌리는 계산. vitest 안에서 NEO4J_URL이 없으면 memory:다.
+ *  bolt · neo4j · memory: 주소가 아니면 시작을 막는다. */
 export function graphConfig(env: Record<string, string | undefined>): GraphConfig {
-  const url = env.NEO4J_URL?.trim() || "bolt://127.0.0.1:7687";
-  if (!/^(bolt|neo4j)(\+s|\+ssc)?:\/\//.test(url)) throw new Error(`NEO4J_URL=${url}: bolt:// 또는 neo4j:// 주소여야 합니다`);
+  const url = env.NEO4J_URL?.trim() || (process.env.VITEST ? "memory:" : "bolt://127.0.0.1:7687");
+  if (url !== "memory:" && !/^(bolt|neo4j)(\+s|\+ssc)?:\/\//.test(url)) throw new Error(`NEO4J_URL=${url}: bolt:// · neo4j:// 주소 또는 memory:여야 합니다`);
   return { url, user: env.NEO4J_USER?.trim() || "neo4j", password: env.NEO4J_PASSWORD ?? "", database: env.NEO4J_DATABASE?.trim() || "neo4j" };
 }
 
@@ -18,8 +20,8 @@ export interface NodeChange { label: string; key: string; props: Record<string, 
 export interface StoredNode { key: string; props: Record<string, unknown> }
 
 export interface GraphStore {
-  /** 바뀜을 트랜잭션 하나로 저장한다. 하나라도 실패하면 아무것도 남지 않고 던진다. 같은 열쇠가 여러 번 오면 마지막 것만 남는다. */
-  save(scope: string, changes: readonly NodeChange[]): Promise<void>;
+  /** 한 트랜잭션으로 저장한다. replace면 같은 트랜잭션에서 기존 범위를 비운다. */
+  save(scope: string, changes: readonly NodeChange[], options?: { replace?: boolean }): Promise<void>;
   /** 그 scope · 라벨의 줄 전부(차례 없음). */
   load(scope: string, label: string): Promise<StoredNode[]>;
   /** 그 scope의 줄을 모두 지운다(demo-setup --fresh 등). */
@@ -79,9 +81,9 @@ export class Neo4jGraph implements GraphStore {
     }
   }
 
-  async save(scope: string, changes: readonly NodeChange[]): Promise<void> {
+  async save(scope: string, changes: readonly NodeChange[], options: { replace?: boolean } = {}): Promise<void> {
     const list = last(changes);
-    if (!list.length) return;
+    if (!list.length && !options.replace) return;
     const byLabel = new Map<string, { put: Record<string, unknown>[]; del: string[] }>();
     for (const c of list) {
       const g = byLabel.get(c.label) ?? { put: [], del: [] };
@@ -89,13 +91,23 @@ export class Neo4jGraph implements GraphStore {
       else g.del.push(c.key);
       byLabel.set(c.label, g);
     }
-    await this.#ensure(byLabel.keys());
+    const eventRows = byLabel.get("Event")?.put;
+    await this.#ensure(eventRows?.length ? [...byLabel.keys(), "Day"] : byLabel.keys());
     const session = this.driver.session({ database: this.database });
     try {
       await session.executeWrite(async (tx) => {
+        if (options.replace) await tx.run("MATCH (n {scope: $scope}) DETACH DELETE n", { scope });
         for (const [label, g] of byLabel) {
           if (g.del.length) await tx.run(`UNWIND $keys AS k MATCH (n:${label} {scope: $scope, key: k}) DETACH DELETE n`, { scope, keys: g.del });
-          if (g.put.length) await tx.run(`UNWIND $rows AS r MERGE (n:${label} {scope: $scope, key: r.key}) SET n = r.props`, { scope, rows: g.put });
+          if (!g.put.length) continue;
+          const linkDay = label === "Event" ? `
+            WITH n OPTIONAL MATCH (n)-[old:ON_DAY]->(previous:Day)
+            WHERE n.day IS NULL OR previous.key <> n.day
+            DELETE old
+            WITH DISTINCT n WHERE n.day IS NOT NULL
+            MERGE (d:Day {scope: $scope, key: n.day}) ON CREATE SET d.day = n.day
+            MERGE (n)-[:ON_DAY]->(d)` : "";
+          await tx.run(`UNWIND $rows AS r MERGE (n:${label} {scope: $scope, key: r.key}) SET n = r.props ${linkDay}`, { scope, rows: g.put });
         }
       });
     } finally {
@@ -109,7 +121,7 @@ export class Neo4jGraph implements GraphStore {
   }
 
   async clear(scope: string): Promise<void> {
-    await this.driver.executeQuery("MATCH (n {scope: $scope}) CALL { WITH n DETACH DELETE n } IN TRANSACTIONS OF 5000 ROWS", { scope }, { database: this.database });
+    await this.save(scope, [], { replace: true });
   }
 
   async ping(): Promise<boolean> {
@@ -138,16 +150,17 @@ export class MemoryGraph implements GraphStore {
     return { open: () => { if (this.#gate === gate) this.#gate = null; open(); } };
   }
 
-  async save(scope: string, changes: readonly NodeChange[]): Promise<void> {
-    const list = last(changes);
+  async save(scope: string, changes: readonly NodeChange[], options: { replace?: boolean } = {}): Promise<void> {
+    const list = last(changes).map(({ label, key, props }) => ({ label, key, props: props && JSON.parse(JSON.stringify(props)) as Record<string, unknown> }));
     if (this.#gate) await this.#gate;
     if (this.#fail > 0) { this.#fail--; throw new Error("그래프 저장 실패(시험)"); }
+    if (options.replace) this.#nodes.delete(scope);
     const labels = this.#nodes.get(scope) ?? new Map<string, Map<string, Record<string, unknown>>>();
     this.#nodes.set(scope, labels);
     for (const c of list) {
       const rows = labels.get(c.label) ?? new Map<string, Record<string, unknown>>();
       labels.set(c.label, rows);
-      if (c.props) rows.set(c.key, JSON.parse(JSON.stringify(c.props)) as Record<string, unknown>);
+      if (c.props) rows.set(c.key, c.props);
       else rows.delete(c.key);
     }
     this.saves++;
@@ -161,4 +174,15 @@ export class MemoryGraph implements GraphStore {
   async clear(scope: string): Promise<void> { this.#nodes.delete(scope); }
   async ping(): Promise<boolean> { return true; }
   async close(): Promise<void> { /* 없음 */ }
+  /** 같은 줄을 쓰는 손잡이: close해도 공유 저장소는 남는다. */
+  handle(): GraphStore {
+    return { save: (s, c, options) => this.save(s, c, options), load: (s, l) => this.load(s, l), clear: (s) => this.clear(s), ping: () => this.ping(), close: async () => {} };
+  }
+}
+
+let shared: MemoryGraph | null = null;
+/** 설정대로 연다: memory:면 프로세스에 하나인 MemoryGraph(서버를 껐다 켜도 같은 프로세스 안에서는 남는다), 아니면 Neo4j에 연결한다. */
+export async function openGraph(c: GraphConfig): Promise<GraphStore> {
+  if (c.url === "memory:") return (shared ??= new MemoryGraph()).handle();
+  return Neo4jGraph.connect(c);
 }

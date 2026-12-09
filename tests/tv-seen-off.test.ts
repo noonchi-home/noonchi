@@ -25,7 +25,7 @@ function rig(infrared = false) {
     hub.setInfrared({ device: id, port: "COM3", codes: { toggle: TOGGLE }, offBelow: 200, onAbove: 350, holdMs: 600, confirmOnMs: 8000, confirmOffMs: 8000 }, open);
     rx("ready");
   }
-  const db = HistoryDb.open(":memory:");
+  const db = HistoryDb.memory();
   const record = deviceRecorder(db, () => Date.now());
   for (const s of hub.states()) record(s, { initial: true, label: spec.label, kind: "tv" });
   const trace = new HomeTrace("b:h#1", () => Date.now(), () => {});

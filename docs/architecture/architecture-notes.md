@@ -24,8 +24,8 @@ The EC2 server stands in for the robot's onboard computer. Everything the robot 
 - **Home** contains the phone app, which serves as CLOiD's eyes, and the household appliances.
 - **LG ThinQ Cloud** is an external service operated by LG.
 - **AWS Cloud → EC2 (g6e.2xlarge · Ubuntu)** represents one rented server, used as the robot's onboard computer.
-- **Docker Compose** runs three containers on that server (`noonchi`, `yolo`, and `vllm`, which serves Qwen3.5-35B-A3B for both vision and decisions).
-- **Matter and SQLite** run inside the noonchi container. Both are libraries in the same Node.js process. The SQLite file and saved photos live on the `noonchi-data` volume on the same server.
+- **Docker Compose** starts `noonchi` and `neo4j`. The GPU profile adds `vllm`, which serves Qwen3.5-35B-A3B for both vision and decisions.
+- **Matter** runs inside the noonchi process. Neo4j runs in its own container and keeps its data in `neo4j-data`. Saved photos and home settings live in `noonchi-data`.
 
 ### How to read the arrows
 
@@ -38,13 +38,13 @@ The numbers follow one cup-clearing pass from the stored rules to the stored res
 
 | Step | Connection | What happens when clearing a cup |
 |---|---|---|
-| ① | noonchi ↔ SQLite · History [Read/Write] | noonchi reads the current habit rules (an FSM) and recent history. |
+| ① | noonchi ↔ Neo4j · History [Bolt] | noonchi loads the current habit rules and recent history into memory. |
 | ② | Phone App → noonchi · Frames + Pose [WSS] | The phone sends a frame and its pose every 0.1 seconds over the private Tailscale network. |
 | ③ | noonchi ↔ YOLO26 · Object Detection | YOLO26 finds people and objects in every frame and returns their positions, shapes, and poses. |
 | ④ | noonchi ↔ Qwen3.5-35B-A3B · Scene Query [HTTP] | Every 2 seconds, noonchi sends one frame with the YOLO detections and receives a scene description such as “An empty cup is on the table. The person has left.” |
 | ⑤ | noonchi ↔ EXAONE 4.5 33B · Decision & Reflection [HTTP] | Every 5 seconds, noonchi sends observation text and the habit rules and receives a task such as “Clear the cup,” then the steps for it. The same model handles nightly reflection. |
 | ⑥ | noonchi → Phone App · Step Commands [WSS] | noonchi sends instructions such as “Please go to the table” and “Please pick up the cup” over the same connection as step ②. |
-| ⑦ | noonchi ↔ SQLite · History [Read/Write] | noonchi writes what happened. |
+| ⑦ | noonchi ↔ Neo4j · History [Bolt] | noonchi saves what happened before acknowledging the delivery. |
 
 ### Unnumbered connections
 
@@ -64,7 +64,7 @@ The numbers follow one cup-clearing pass from the stored rules to the stored res
 
 The parts inside noonchi do not call each other. Each part publishes messages to the **Memory Bus** and reads the messages it needs from it. The bus only delivers messages. It keeps them, hands them to subscribers, and retries failed deliveries. It decides nothing. It runs inside the same Node.js process, so no separate message server is needed.
 
-Calls to the models, the appliances, and SQLite do not go through the bus. The part that needs them calls them directly.
+The model, appliance, and Neo4j clients make their requests directly.
 
 ### Agent
 
@@ -95,7 +95,7 @@ Each label sits next to the arrowhead it arrives at. On the Brain ↔ EXAONE lin
 4. Every 5 seconds, **Brain** sends observation text and the habit rules to **EXAONE 4.5 33B**. EXAONE returns a task such as “Clear the cup.” Brain sends the chosen task back and receives the step plan.
 5. **Act** sends the steps to the phone, such as “Please go to the table” and “Please pick up the cup.”
 6. **Devices** reads and controls appliances. The Matter link goes to Home Appliances and the ThinQ link goes to LG appliances.
-7. **Recorder** subscribes to all changes on the bus and writes them to SQLite.
+7. **Recorder** subscribes to changes on the bus and commits batches to Neo4j. The server then updates its in-memory view.
 8. **Nightly reflection at 23:30 (purple dotted line)** sends the day's history to EXAONE and receives the habit rules for the next day. With `FINISH_DAY=1`, the dashboard settings dialog can finish the day early: the same reflection runs now and the system day moves forward by one.
 
 The `__ ms` fields mark timings that are still unmeasured.

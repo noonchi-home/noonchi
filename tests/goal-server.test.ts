@@ -17,7 +17,7 @@ describe("미리 세운 목표 잇기", () => {
   it("목표가 바뀌면 전환은 /brain/goal_changes로 모두 녹화되고 /brain/goal은 마지막 보기이며, 대시보드로 {type:\"goal\"}을 보내고 마지막 목표를 둔다", async () => {
     const bus = new MemoryBus();
     const bag = Bag.open(":memory:");
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db, bag });
     rec.start();
     const goal = new BusNode({ name: "goal", bus, epoch: EPOCH, log: () => {} });
@@ -51,7 +51,7 @@ describe("기계 상태 통로와 기록", () => {
   it("로봇 전이는 같은 봉투가 다시 와도 한 줄이며 늦게 붙은 구독자는 끝의 상태와 시각을 받는다", async () => {
     const bus = new MemoryBus();
     const bag = Bag.open(":memory:");
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const rec = await startRecorder({ bus, epoch: EPOCH, db, bag });
     const act = new BusNode({ name: "act", bus, epoch: EPOCH });
     const late = new BusNode({ name: "phone", bus, epoch: EPOCH });
@@ -96,7 +96,7 @@ describe("기계 상태 통로와 기록", () => {
 
 describe("미리 세운 목표 기록(기록 DB goal 줄, 영상 판정 시각표가 읽는다)", () => {
   it("전환마다 「세움 · 컵 치우기」·「계획 미리 만드는 중」·「계획 준비됨」·「사람 떠남 · 판단 부름」·「준비한 계획으로 시작」 줄을 남기고, 버림은 까닭을 붙인다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const record = goalRecorder(db);
     const steps: PendingGoal[] = [
       GOAL, { ...GOAL, prep: "planning" }, { ...GOAL, prep: "ready" }, { ...GOAL, status: "fired", prep: "ready" }, { ...GOAL, status: "used", prep: "ready" },
@@ -113,7 +113,7 @@ describe("미리 세운 목표 기록(기록 DB goal 줄, 영상 판정 시각�
 
 describe("미리 세운 목표 기록: 준비한 계획을 버린 까닭", () => {
   it("까닭(error)이 있으면 버림은 「준비한 계획 버림 · <까닭>」, 미리 만들기 실패는 「계획 못 만듦 · <까닭>」이고, data의 까닭(reason)은 실행 기록과 같은 칸에 글로 싣는다(버린 종류는 drop)", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const record = goalRecorder(db);
     record(GOAL, 1);
     record({ ...GOAL, prep: "failed", error: "모델 차례 3번 안에 맞는 계획을 내지 못함" }, 2);
@@ -132,7 +132,7 @@ describe("미리 세운 목표 기록: 준비한 계획을 버린 까닭", () =>
   });
 
   it("떠난 뒤 판단이 그 일을 고르지 않아 버린 목표는 우리 부품 이름으로 적는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const record = goalRecorder(db);
     record(GOAL, 1);
     record({ ...GOAL, status: "dropped", reason: "fsm" }, 2);

@@ -9,7 +9,7 @@ import { loadRetention, sweep } from "../src/brain/history/retention.js";
 describe("보관 기간", () => {
   it("기간이 지난 사진 찍기 사진과 시험 자료만 지운다(같은 이름의 .json도)", () => {
     const dir = mkdtempSync(join(tmpdir(), "ph-"));
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const day = 86_400_000;
     const now = 100 * day;
     for (const [id, at, origin] of [["old", now - 8 * day, "photo"], ["new", now - day, "photo"], ["ds", now - 3 * day, "dataset"]] as const) {
@@ -27,7 +27,7 @@ describe("보관 기간", () => {
   });
 
   it("보관 기간이 지난 집 사진 줄만 지우고 같은 날의 TV 전원 기록을 남긴다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     try {
       for (const [event, at] of [["photo", 1], ["power_request", 1], ["photo", 3]] as const)
         db.add("household", at, event, { data: { event } });
@@ -37,7 +37,7 @@ describe("보관 기간", () => {
   });
 
   it("파일이 이미 없어도 표 줄은 지운다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.addPhoto({ id: "gone", atMs: 0, path: join(tmpdir(), "no-such-photo-xyz.jpg"), origin: "photo" });
     expect(sweep(db, { photoDays: 1, datasetDays: 1, nowMs: 2 * 86_400_000 })).toEqual({ photos: 1, dataset: 0 });
     expect(db.listPhotos()).toEqual([]);

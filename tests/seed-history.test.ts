@@ -12,6 +12,7 @@ import { daySummary } from "../src/brain/history/summary.js";
 import { candidateMoments } from "../src/brain/history/adopt-moments.js";
 import type { FsmStep } from "../src/contract/fsm-memory.js";
 import { LEARNED_FSM_MEMORY } from "../scripts/learned-memory.js";
+import { openRuntimeHistory } from "../src/brain/history/runtime.js";
 import { SYNTH_CANDIDATES, TV_START_ON, main, memoryAfter, seedHistory, weekMarks } from "../scripts/seed-history.js";
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -20,19 +21,21 @@ const END = "2026-11-08";
 const DAYS = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"];
 const WEEKDAYS = DAYS.slice(0, 5);
 const hourOf = (r: HistoryRow) => new Date(r.at_ms + 540 * 60_000).getUTCHours() + new Date(r.at_ms + 540 * 60_000).getUTCMinutes() / 60;
-const memorySources = (db: HistoryDb) => db.db.prepare("SELECT version, source FROM memories ORDER BY version").all() as { version: number; source: string }[];
+const memorySources = (db: HistoryDb) => db.memoryVersions().map(({ version, source }) => ({ version, source }));
 /** 한양목련 180B 합성 일주일(scripted). */
-const seedWeek = () => { const db = HistoryDb.open(":memory:", 540); seedHistory(db, { home: "mokryeon_180b", end: END }); return db; };
+const seedWeek = () => { const db = HistoryDb.memory(540); seedHistory(db, { home: "mokryeon_180b", end: END }); return db; };
 /** memoryAfter가 읽는 집 자료(식탁 이름). */
 const HOME = { table: { label: "거실·복도 식탁" } };
-const pins = (db: HistoryDb) => Object.fromEntries((db.db.prepare("SELECT key, value FROM meta WHERE key LIKE 'memory_day:%'").all() as { key: string; value: string }[]).map((r) => [r.key.slice(11), Number(r.value)]));
+const pins = (db: HistoryDb) => Object.fromEntries([...db.tables.rows("meta")]
+  .filter((row) => String(row.key).startsWith("memory_day:"))
+  .map((row) => [String(row.key).slice(11), Number(row.value)]));
 
 describe("합성 기록 넣기", () => {
   it("기록 DB API로만 쓰고, 모든 줄에 data.synthetic, 모든 기억 판본에 source synthetic을 단다. 어제까지 7일이고 AI를 부르지 않는다", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const add = vi.spyOn(HistoryDb.prototype, "add");
     const save = vi.spyOn(HistoryDb.prototype, "saveMemory");
-    const db = HistoryDb.open(":memory:", 540);
+    const db = HistoryDb.memory(540);
     const r = seedHistory(db, { home: "mokryeon_180b", end: END });
     const rows = db.list({ limit: 1_000_000 });
     expect(r.days).toEqual(DAYS);
@@ -47,7 +50,7 @@ describe("합성 기록 넣기", () => {
   });
 
   it("우리 집 이름과 지금 규칙으로 쓴다: 방·면·가전 이름, 묻기 답 「치워 주세요」·「완료」 답, 컵 치우기 완료, 평일 낮 외출", () => {
-    const db = HistoryDb.open(":memory:", 540);
+    const db = HistoryDb.memory(540);
     seedHistory(db, { home: "mokryeon_180b", end: END });
     const texts = (kind: HistoryRow["kind"]) => db.list({ kinds: [kind], limit: 1_000_000 }).map((x) => x.text);
     expect(texts("detection")).toContain("컵 cup_1 보임 · 거실·복도 식탁 위");
@@ -82,7 +85,7 @@ describe("합성 기록 넣기", () => {
   });
 
   it("반성은 날마다 다음 날부터 쓰는 판본을 남기고, 오늘 쓸 판본은 마시다 떠나면 치우고 밤에는 묻지 않기를 바란다는 기억이다", () => {
-    const db = HistoryDb.open(":memory:", 540);
+    const db = HistoryDb.memory(540);
     const r = seedHistory(db, { home: "mokryeon_180b", end: END });
     expect(db.list({ kinds: ["reflection"] }).map((x) => x.text)).toEqual(DAYS.map((_d, i) => `반성 완료: 기억 ${i + 2}판, ${i < 6 ? DAYS[i + 1] : "2026-11-09"}부터`));
     expect(DAYS.map((d) => pins(db)[d])).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -98,7 +101,7 @@ describe("합성 기록 넣기", () => {
     expect(db.decisions(500).filter((d) => d.text === "사용자에게 물어보기" && hourOf({ at_ms: d.at_ms } as HistoryRow) >= 22)).toEqual([]);
   });
 
-  const versions = (db: HistoryDb) => (db.db.prepare("SELECT version FROM memories ORDER BY version").all() as { version: number }[]).map((r) => db.memoryVersion(r.version)!);
+  const versions = (db: HistoryDb) => db.memoryVersions();
 
   it("합성 일주일: 상태는 seed 넷, 떠날 때 1·2일째는 묻고 둘째 밤 반성이 낸 후보로 3일째부터 치운다", () => {
     const db = seedWeek();
@@ -151,7 +154,7 @@ describe("합성 기록 넣기", () => {
   });
 
   it("날마다 TV 장면 뒤 1분 안에 거실 에어컨이 켜진다. 1일차에는 「사람이 말함」 줄과 에어컨 켜기 판단이 있고, 4일차부터는 말 없이 에어컨 켜기 판단이 있다", () => {
-    const db = HistoryDb.open(":memory:", 540);
+    const db = HistoryDb.memory(540);
     seedHistory(db, { home: "mokryeon_180b", end: END });
     const rows = db.list({ limit: 1_000_000 });
     const onSoon = DAYS.filter((day) => {
@@ -166,7 +169,7 @@ describe("합성 기록 넣기", () => {
   });
 
   it("memories none이면 판본은 seed 하나, 반성 줄 0, 2~7일 날 고정이 없고, 합성 판단 기록의 memory_version은 seed 판본이다", () => {
-    const db = HistoryDb.open(":memory:", 540);
+    const db = HistoryDb.memory(540);
     const r = seedHistory(db, { home: "mokryeon_180b", end: END, memories: "none" });
     expect(versions(db).map((v) => [v.version, v.source])).toEqual([[1, "synthetic"]]);
     expect(versions(db)[0]!.memory).toEqual(CUP_FSM_MEMORY);
@@ -179,44 +182,48 @@ describe("합성 기록 넣기", () => {
     expect(r.latest).toBeNull();
   });
 
-  it("하루 마치기로 날을 넘긴 기록 DB에는 합성 기록을 넣지 않고 멈춘다", () => {
+  it("하루 마치기로 날을 넘긴 기록 DB에는 합성 기록을 넣지 않고 멈춘다", async () => {
     const dir = mkdtempSync(join(tmpdir(), "seed-"));
-    const real = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    const original = await openRuntimeHistory(dir);
+    const real = original.db;
     const t = Date.parse("2026-11-09T12:00:00Z");
     real.skipDay(t, real.dayOf(t));
-    real.close();
-    expect(() => main(["--end", END, "--home", "mokryeon_180b"], { RUNTIME_DIR: dir, HISTORY_TZ_MINUTES: "540" }, () => {})).toThrow(/하루를 넘긴 폴더예요/);
-    const db = HistoryDb.open(join(dir, "noonchi.db"), 540);
+    await original.close();
+    await expect(main(["--end", END, "--home", "mokryeon_180b"], { RUNTIME_DIR: dir, HISTORY_TZ_MINUTES: "540" }, () => {})).rejects.toThrow(/하루를 넘긴 폴더예요/);
+    const history = await openRuntimeHistory(dir);
+    const db = history.db;
     expect(db.list({ limit: 10 })).toEqual([]);
-    db.close();
+    await history.close();
   });
 
-  it("--clear는 합성 줄·판본·그 판본 고정만 지우고 실제 기록·판본·고정은 그대로 둔다. 다시 넣으면 앞 합성 기록을 바꾼다", () => {
+  it("--clear는 합성 줄·판본·그 판본 고정만 지우고 실제 기록·판본·고정은 그대로 둔다. 다시 넣으면 앞 합성 기록을 바꾼다", async () => {
     const dir = mkdtempSync(join(tmpdir(), "seed-"));
-    const path = join(dir, "noonchi.db");
-    const real = HistoryDb.open(path, 540);
+    const original = await openRuntimeHistory(dir);
+    const real = original.db;
     const t = Date.parse("2026-11-09T12:00:00Z");
     real.add("world", t, "VLM: An empty room corner is visible.", { data: { kind: "vlm" } });
     real.add("vlm", t, "An empty room corner is visible.", { subject: "e1", data: { captured_at_ms: t - 1000, missing: null } });
     expect(memoryForDay(real, "2026-11-09").version).toBe(1); // 실제 판단이 오늘 판본(1판 seed)을 정함
-    real.close();
+    await original.close();
     const logs: string[] = [];
     const env = { RUNTIME_DIR: dir, HISTORY_TZ_MINUTES: "540" };
-    main(["--end", END, "--home", "mokryeon_180b"], env, (l) => logs.push(l));
-    main(["--end", END, "--home", "mokryeon_180b"], env, (l) => logs.push(l)); // 다시 넣기: 앞 합성 기록을 지우고 새로
-    let db = HistoryDb.open(path, 540);
+    await main(["--end", END, "--home", "mokryeon_180b"], env, (l) => logs.push(l));
+    await main(["--end", END, "--home", "mokryeon_180b"], env, (l) => logs.push(l)); // 다시 넣기: 앞 합성 기록을 지우고 새로
+    let history = await openRuntimeHistory(dir);
+    let db = history.db;
     const once = db.list({ limit: 1_000_000 }).length;
     expect(db.list({ kinds: ["reflection"] })).toHaveLength(7);
     // 오늘은 실제 판단이 이미 1판으로 정해 합성 기억은 내일부터. 다시 넣으면 지운 판본 번호(2~9)를 다시 쓴다
     expect(db.list({ kinds: ["reflection"] }).at(-1)!.text).toBe("반성 완료: 기억 9판, 2026-11-10부터");
     expect(logs.join("\n")).toContain("2026-11-10");
-    db.close();
+    await history.close();
     expect(once).toBeGreaterThan(500);
-    main(["--clear"], env, (l) => logs.push(l));
-    db = HistoryDb.open(path, 540);
+    await main(["--clear"], env, (l) => logs.push(l));
+    history = await openRuntimeHistory(dir);
+    db = history.db;
     expect(db.list({ limit: 1_000_000 }).map((x) => x.text)).toEqual(["VLM: An empty room corner is visible.", "An empty room corner is visible."]);
     expect(memorySources(db)).toEqual([{ version: 1, source: "seed" }]);
     expect(pins(db)).toEqual({ "2026-11-09": 1 });
-    db.close();
+    await history.close();
   }, 60_000);
 });

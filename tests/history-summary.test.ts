@@ -8,7 +8,7 @@ const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 
 describe("하루 요약", () => {
   it("관찰 텍스트는 감지·World State·가전 변화와 하루 분석 수, 행동 요약은 판단·실행·피드백을 시각 순으로", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.add("detection", t(7, 58), "사람 보임");
     db.add("vlm", t(7, 59), "컵이 식탁 위");
     db.add("yolo", t(7, 59, 1), "감지 오류로 YOLO 분석 없음");
@@ -28,7 +28,7 @@ describe("하루 요약", () => {
   });
 
   it("VLM 분석 없음은 vlm 줄의 이유와 대기열 초과 yolo 줄로 센다. 이어진 같은 줄은 묶는다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     db.add("vlm", t(9, 0), "가짜 장면", { data: { missing: null } });
     db.add("vlm", t(9, 0, 1), "시간 초과로 VLM 분석 없음", { data: { missing: "timeout" } });
     db.add("yolo", t(9, 0, 2), "요청이 몰려 YOLO·VLM 분석 없음", { data: { yolo_missing: "cap", vlm_missing: "cap" } });
@@ -40,7 +40,7 @@ describe("하루 요약", () => {
   });
 
   it("한도 안이면 줄이지 않고, 한쪽이 작으면 남는 몫을 다른 쪽이 쓴다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     for (let i = 0; i < 200; i++) db.add("world", t(10, 0, i), `컵 cup_1 상태 ${i}`);
     db.add("decision", t(11, 0), "대기");
     const full = daySummary(db, "2026-11-07");
@@ -54,7 +54,7 @@ describe("하루 요약", () => {
   });
 
   it("1초 간격 3시간치 기록도 반성 입력 한도 안에 든다. 한도가 작으면 오래된 줄부터 뺀다", () => {
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const start = t(7, 0);
     for (let i = 0; i < 3 * 3600; i++) {
       db.add("vlm", start + i * 1000, i % 7 ? "사람이 식탁 앞에 앉아 컵을 들고 있음" : "VLM 분석 없음", { data: { missing: i % 7 ? null : "cap" } });

@@ -1,9 +1,6 @@
 // 밤 자기반성 → 사용자 FSM 판본.
 // 낮 판단(/userfsm/happened 몸)을 그날 기록으로 쌓고, 밤에 night.ts로 한 번 만든 FSM을 그날 판본으로 저장한 뒤 날을 넘긴다.
 // 다음 날은 그 판본으로 돈다. 날은 밤마다 나뉜다(1일 01 → 2일 02·03 → 3일 04~07 → 4일 08·09).
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { LlmMessage } from "../src/brain/llm/index.js";
 import type { Lists, UserFsm } from "../src/brain/userfsm/fsm.js";
@@ -11,6 +8,7 @@ import { UserFsmRunner } from "../src/brain/userfsm/run.js";
 import type { FsmJudgment } from "../src/brain/userfsm/exec.js";
 import { UserFsmVersions } from "../src/brain/manual/store.js";
 import { reflectUserFsm, TIMER_SEC, WATCH_EDGE } from "../src/brain/manual/reflection.js";
+import { MemoryGraph } from "../src/store/graph.js";
 
 const lists: Lists = {
   states: ["drinking ongoing", "drinking done"],
@@ -46,11 +44,9 @@ function day(fsm: UserFsm, rows: { t: number; trigger: string; said?: string }[]
   });
 }
 
-const open = (dir = mkdtempSync(join(tmpdir(), "userfsm-"))) => ({ dir, v: new UserFsmVersions(join(dir, "userfsm.db"), "h") });
-
 describe("사용자 FSM 판본: 밤마다 저장하고 날을 나눈다", () => {
   it("keeps independent timers and re-normalizes a new nightly sofa-off proposal", async () => {
-    const v = new UserFsmVersions(join(mkdtempSync(tmpdir() + "/userfsm-tv-migrate-"), "userfsm.db"), "h");
+    const v = UserFsmVersions.memory("h");
     const proposal: UserFsm = { states: [
       { id: "drinking ongoing", timerSec: 30, next: V2.states[0]!.next },
       V2.states[1]!,
@@ -70,17 +66,17 @@ describe("사용자 FSM 판본: 밤마다 저장하고 날을 나눈다", () => 
     expect(learned.fsm.states[2]?.next.some(edge => edge.on.includes("left seat(sofa)") && edge.action === "turn off tv")).toBe(false);
     expect(learned.fsm.states[3]).toMatchObject({ timerSec: 2, timerEvidence: "tv_viewing_area" });
     expect(v.migrateTvVacancyTimer(s(4)).version).toBe(learned.version);
-    v.close();
+    await v.close();
   });
 
   it("처음은 1일이고 빈 FSM(판본 0)으로 돈다", () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     expect(v.day()).toBe(1);
     expect(v.latest()).toMatchObject({ version: 0, fsm: { states: [] } });
   });
 
   it("밤에 그날 기록으로 한 번 만든 FSM을 그날 판본으로 저장하고 다음 날로 넘긴다. 다음 날 runner는 그 판본으로 돕는다", async () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "drinking started", said: "drinking ongoing" }, { t: s(6), trigger: "left seat" }])) v.record(j);
     const llm = fakeLlm([JSON.stringify(V1)]);
     const saved = await reflectUserFsm(llm, v, lists, { atMs: s(100) });
@@ -97,7 +93,7 @@ describe("사용자 FSM 판본: 밤마다 저장하고 날을 나눈다", () => 
   });
 
   it("둘째 밤은 둘째 날 기록만 보고 전날 판본을 고친다(1일 01 → 2일 02·03)", async () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) v.record(j);
     await reflectUserFsm(fakeLlm([JSON.stringify(V1)]), v, lists, { atMs: s(100) });
     for (const j of day(V1, [{ t: s(1000), trigger: "drinking started", said: "drinking ongoing" }, { t: s(1004), trigger: "sat down" }])) v.record(j);
@@ -116,21 +112,29 @@ ${first}`);
   });
 
   it("같은 판단이 다시 와도 한 번만 쌓고, 다시 열어도 판본과 날이 남는다", async () => {
-    const { dir, v } = open();
-    const [j] = day({ states: [] }, [{ t: s(0), trigger: "left seat" }]);
+    const graph = new MemoryGraph();
+    const v = await UserFsmVersions.load(graph, "scope", "h");
+    const [j, later] = day({ states: [] }, [{ t: s(6), trigger: "left seat" }, { t: s(0), trigger: "sat down" }]);
     v.record(j!);
     v.record(j!);
-    expect(v.records(1)).toHaveLength(1);
+    v.record(later!);
+    expect(v.records(1)).toEqual([j, later]);
     await reflectUserFsm(fakeLlm([JSON.stringify(V1)]), v, lists, { atMs: s(100) });
-    v.close();
-    const again = new UserFsmVersions(join(dir, "userfsm.db"), "h");
+    await v.close();
+    const again = await UserFsmVersions.load(graph, "scope", "h");
     expect(again.day()).toBe(2);
     expect(again.latest()).toMatchObject({ version: 1, day: 1, fsm: V1 });
-    expect(new UserFsmVersions(join(dir, "userfsm.db"), "other").day()).toBe(1);
+    expect(again.records(1)).toEqual([j, later]);
+    again.record(j!);
+    expect(again.records(2)).toEqual([]);
+    const other = await UserFsmVersions.load(graph, "scope", "other");
+    expect(other.day()).toBe(1);
+    expect(other.records(1)).toEqual([]);
+    await Promise.all([again.close(), other.close()]);
   });
 
   it("밤 LLM이 낸 전이는 그대로 두고 타이머 초만 16초로 저장한다", async () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) v.record(j);
     const saved = await reflectUserFsm(fakeLlm([JSON.stringify(V2)]), v, lists, { atMs: s(100) });
     expect(TIMER_SEC).toBe(16);
@@ -165,7 +169,7 @@ ${first}`);
       { id: "drinking done", next: [{ on: ["drinking started"], to: "drinking ongoing" }] },
       ...tv,
     ] };
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat(chair)" }])) v.record(j);
     const saved = await reflectUserFsm(fakeLlm([JSON.stringify(V3)]), v, lists, { atMs: s(100) });
     expect(saved.fsm.states[0]).toEqual({ id: "drinking ongoing", timerSec: TIMER_SEC, next: [
@@ -201,19 +205,19 @@ ${first}`);
       { id: "drinking done", next: [{ on: ["drinking started"], to: "drinking ongoing" }] },
       ...tv,
     ] };
-    const w = open().v;
+    const w = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat(chair)" }])) w.record(j);
     const noCupTimer = (await reflectUserFsm(fakeLlm([JSON.stringify(V2tv)]), w, lists, { atMs: s(100) })).fsm;
     expect(noCupTimer.states.slice(0, 2)).toEqual(V2tv.states.slice(0, 2));
     expect(noCupTimer.states.find(state => state.id === "watching_tv done")?.timerSec).toBe(2);
-    const x = open().v;
+    const x = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) x.record(j);
     expect((await reflectUserFsm(fakeLlm([JSON.stringify(V2)]), x, lists, { atMs: s(100) })).fsm.states[0]!.next).toEqual(V2.states[0]!.next);
   });
 
   // 타이머 끝 알람의 판단(node.ts: trigger Timeout, said 없음)은 LLM이 본 카메라 결과가 아니다(실제 08: Timeout을 끝나는 때 낸다)
   it("타이머 끝 알람의 판단은 낮 카메라 줄에 넣지 않고 그 한 일(Timeout 행동)만 남긴다", async () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     const r = new UserFsmRunner(V2);
     const rows: FsmJudgment[] = [];
     const cam = (t: number, trigger: string, said?: string) => {
@@ -234,7 +238,7 @@ ${first}`);
   });
 
   it("FSM이 아닌 답이면 전날 판본을 그대로 이어 쓰고(kept) 날은 넘긴다", async () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     for (const j of day({ states: [] }, [{ t: s(0), trigger: "left seat" }])) v.record(j);
     await reflectUserFsm(fakeLlm([JSON.stringify(V1)]), v, lists, { atMs: s(100) });
     const saved = await reflectUserFsm(fakeLlm(["모르겠다"]), v, lists, { atMs: s(2000) });
@@ -243,7 +247,7 @@ ${first}`);
   });
 
   it("여러 활동을 말한 판단(said_states)은 밤의 낮 기록 줄에 활동마다의 상태로 들어간다", async () => {
-    const { v } = open();
+    const v = UserFsmVersions.memory("h");
     v.record({ observed_ms: s(0), trigger: "none", said_states: ["drinking ongoing", "watching_tv ongoing"], happened: [], state: "idle" });
     const llm = fakeLlm([JSON.stringify(V1)]);
     await reflectUserFsm(llm, v, lists, { atMs: s(100) });

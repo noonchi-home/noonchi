@@ -10,6 +10,7 @@ import { fetchRetry, listenRetry } from "../src/shared/net.js";
 import { startServer, type RunningServer } from "../src/server/start.js";
 import { HistoryDb } from "../src/brain/history/db.js";
 import { loadEndpoints } from "../src/infer/endpoints.js";
+import { serverLockPath } from "../src/server/lock.js";
 import { makeReady } from "../src/server/ready.js";
 
 let srv: RunningServer | undefined;
@@ -39,7 +40,7 @@ describe("준비 상태", () => {
       vlm: { base_url: `${base}/v1`, model: "vlm", key: false, reachable: true },
       llm: { base_url: `${base}/v1`, model: "q", key: false, reachable: true },
       agent: { provider: "openai", base_url: `${base}/v1`, model: "gpt-5.5", key: true, reachable: true } });
-    expect(existsSync(join(runtime, "noonchi.db"))).toBe(true);
+    expect(existsSync(serverLockPath(runtime))).toBe(true);
     expect(JSON.stringify(h)).not.toContain("fake-key");
   });
 
@@ -71,7 +72,7 @@ describe("준비 상태", () => {
     const base = { HUB: "memory", PORT: "0", RUNTIME_DIR: runtime, VLM_BASE_URL: "http://127.0.0.1:9/v1", PAM_LLM_BASE_URL: "http://127.0.0.1:9/v1", OPENAI_BASE_URL: "http://127.0.0.1:9/v1" };
     for (const bad of [{ PAM_MAX_MODEL_LEN: "16384" }, { PAM_LLM_TIMEOUT_S: "0" }]) {
       await expect(startServer({ env: { ...base, ...bad }, log: () => {} })).rejects.toThrow(/PAM_MAX_MODEL_LEN|PAM_LLM_TIMEOUT_S/);
-      expect(existsSync(join(runtime, "noonchi.db")), JSON.stringify(bad)).toBe(false);
+      expect(existsSync(serverLockPath(runtime)), JSON.stringify(bad)).toBe(false);
     }
     srv = await startServer({ env: base, log: () => {} });
     expect(srv.url).toMatch(/^http:/);
@@ -90,7 +91,7 @@ describe("준비 상태", () => {
     const endpoints = loadEndpoints({ PAM_LLM_BASE_URL: "https://openrouter.ai/api/v1", VLM_BASE_URL: "http://127.0.0.1:9/v1" });
     const asked: string[] = [];
     const fetchImpl = (async (url: string) => { asked.push(String(url)); return new Response("{}", { status: 200 }); }) as unknown as typeof fetch;
-    const db = HistoryDb.open(":memory:");
+    const db = HistoryDb.memory();
     const ready = await makeReady({ endpoints, agent: { provider: "openai", baseUrl: "http://127.0.0.1:9/v1", model: "m", apiKey: "k" } as never, db, fetchImpl })();
     expect(ready.ok).toBe(false);
     expect(ready.llm).toMatchObject({ reachable: false, reason: "OpenRouter는 더 쓰지 않아요, PAM_LLM_BASE_URL을 지우세요" });
