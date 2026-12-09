@@ -7,7 +7,6 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![three.js](https://img.shields.io/badge/three.js-r187-000000?logo=threedotjs&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis_Streams-8.10-FF4438?logo=redis&logoColor=white)
-![Neo4j](https://img.shields.io/badge/Neo4j-graph-4581C3?logo=neo4j&logoColor=white)
 ![Matter](https://img.shields.io/badge/matter.js-0.17-1A1A1A)
 ![MCP](https://img.shields.io/badge/MCP_SDK-1.32-D97757)
 ![Qwen](https://img.shields.io/badge/Qwen3.5--35B--A3B_FP8-615CED)
@@ -32,7 +31,7 @@ NOONCHI is a prototype of the decision system for LG's home robot CLOiD. It is b
 | | Idea | What it means |
 |---|---|---|
 | 01 | **Home-robot ontology** | The VLM, the FSM and the agent share one vocabulary, so they connect without translation and every decision leaves its evidence. |
-| 02 | **User FSM** | The FSM models the state of the person who lives in the home, not the robot or the objects, and the robot's actions follow from it. |
+| 02 | **User FSM** | The FSM models the state of the resident, and the robot's actions follow from it. |
 | 03 | **Proactive decision** | The agent reads the scene graph, decides when and how to help before being asked, and adjusts to the situation. |
 | 04 | **Self-reflection** | Every night the agent reviews help that went wrong and fixes the conditions and timers of the user FSM. |
 
@@ -59,11 +58,11 @@ The prototype splits the robot across an Android phone, a local Node.js service 
 | **Decision Agent** | During the day, the agent reads changes in World State and selects an event supported by those records. The user FSM checks the current state and transition conditions before starting a timer, cancelling a plan or requesting a task. At night the agent reviews events and outcomes to revise transition rules and timers. |
 | **Execution Module** | When a transition requests a task, this module rechecks its preconditions and runs the robot FSM steps. It can stop if the scene changes. The prototype controls appliances through Matter or LG ThinQ; a person stands in for the robot's arm and wheels. |
 
-**State and transport.** World State holds the current scene; Redis Streams carries events between modules. The architecture assigns the ontology, user FSM, robot FSM and history to Neo4j. These are different responsibilities: a photo updates the scene, an event describes what changed, and an FSM rule determines whether the robot should act.
+**State and transport.** World State holds the current scene, and Redis Streams carries events between modules. A photo updates the scene, an event records what changed, and an FSM rule decides whether the robot acts. The design keeps the ontology, user FSM, robot FSM and history in Neo4j; the current code keeps history in SQLite.
 
-**What runs by default.** The diagram shows the selected design, not the configuration started by [Docker Compose](deploy/compose.yaml). The checked-in GPU profile starts one vLLM service, Qwen3.5-35B-A3B, for both vision and reasoning. With no `REDIS_URL`, modules use the in-process bus; the [history implementation](src/brain/history/db.ts) uses SQLite. See [.env.example](.env.example) for overrides.
+**What runs by default.** The `gpu` profile of [Docker Compose](deploy/compose.yaml) starts one vLLM service, Qwen3.5-35B-A3B (FP8), for both vision and reasoning. With no `REDIS_URL`, modules use the in-process bus. [History](src/brain/history/db.ts) is stored in SQLite. See [.env.example](.env.example) for overrides.
 
-**Why this model?** Two separate L40S experiments used five home videos of one person. In the [photo experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-04_photo-ai-size-aws/report.pdf), median time per photo fell from 7.18 s (9B) to 4.02 s (35B-A3B); GPU memory allocations and run dates differed. In the [judgment experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-03_judge-model-size-aws/report.pdf), median time fell from 6.22 s (27B) to 1.31 s (35B-A3B), with 132 vs. 134 correct answers out of 180. Neither experiment measured both roles running together end to end.
+**Why this model?** Two separate L40S experiments used five home videos of one person. In the [photo experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-04_photo-ai-size-aws/report.pdf), median time per photo fell from 7.18 s (9B) to 4.02 s (35B-A3B); GPU memory allocations and run dates differed. In the [judgment experiment](https://github.com/noonchi-home/experiment/blob/b90a6ec13c7b2a68fd005da05eed5222971ecfb0/seokjun/2026-12-03_judge-model-size-aws/report.pdf), median time fell from 6.22 s (27B) to 1.31 s (35B-A3B), with 132 vs. 134 correct answers out of 180. The two roles were measured separately.
 
 ## III. How It Works
 
@@ -94,13 +93,13 @@ VLM output                                   Scene graph G_t
                                              TV1 [visual state = off]
 ```
 
-**The same observed relation has the same label across frames.** Short, enum-only output lowers latency, leaves less room for hallucination, and feeds World State and FSM conditions directly. Every scene graph passes a format check against the ontology. World State adds a relation after two agreeing observations and removes it after three misses; what is out of view is not evidence, and appliance signals arrive separately from Matter and ThinQ.
+**The same observed relation has the same label across frames.** Short, enum-only output lowers latency, leaves less room for hallucination, and feeds World State and FSM conditions directly. Every scene graph passes a format check against the ontology. World State adds a relation when two different frames agree. It removes an object after three photos that show its place without it; an object outside the camera view is marked out of view and kept. Appliance signals come separately from Matter and ThinQ.
 
 ### B. FSM-Gated Proactive Decision Agent
 
-The Decision Agent uses the shared model to interpret changes; the FSM, not the model, determines which transition can run.
+The Decision Agent uses the shared model to interpret changes. The FSM decides which transition can run.
 
-**1. Trigger Perception.** The agent reads timestamped changes in the scene graph, not the photos themselves. For example, a change in the person's location from the living room to `not_visible` is evidence for `person disappeared`. A cup that remains on the table is context, not a new event. The [trigger picker](src/brain/userfsm/pick.ts) rejects camera triggers whose evidence does not match a new observation.
+**1. Trigger Perception.** The agent reads timestamped changes in the scene graph. For example, a change in the person's location from the living room to `not_visible` is evidence for `person disappeared`. A cup that stays on the table is context. The [trigger picker](src/brain/userfsm/pick.ts) rejects camera triggers whose evidence does not match a new observation.
 
 **2. User FSM.** Triggers move the resident's activity FSM. Each transition may carry a guard, a timer and a robot task. The FSM starts in idle and tracks each ongoing activity separately. For example, the resident can keep drinking when they start watching TV. See the [activity and timer rules](docs/keyword-pipeline.md#fsm-활동과-타이머).
 
@@ -202,7 +201,9 @@ Photos from the same video were described either as free-form text or as an onto
 
 Learned replay starts with a saved learned FSM. It uses recorded camera observations and appliance events, with human-reviewed frame metadata for TV attention and for viewing-area coverage and occupancy when supplied. It reuses archived user FSM model judgments matched by source frame time and archived planner responses matched by task. The runtime recomputes FSM transitions and execution results from those inputs. [Replay script](scripts/record-learned-take.ts).
 
-The film has no phone position, so the runtime reads arrival from the picture: going to the table ends on the first photo after the go command that reads the inside of the cup the next step picks up (empty or not, `picturedCupArrival` in `src/act/robot/steps.ts`), and going to the sink ends as `picturedSinkArrival` describes. Without the first rule the pick-up command left only after the performer was seen holding the cup (film 09: 63.8 s, the hand reaches at 57.6 s; with the rule 56.3 s). Pass `--chrome headless-gpu` to `scripts/record-learned-take.ts` when the film page dies part-way under the default software GL. The run is real time: the TV-off at the end of film 09 needs the frame results inside its 2 s vacancy timer and came in one of four complete runs, so check the result for `/manager/directive` and run again when it is missing.
+The film has no phone position, so the runtime reads arrival from the picture. Going to the table ends on the first photo after the go command that shows the inside of the cup to pick up (`picturedCupArrival` in `src/act/robot/steps.ts`). Going to the sink ends by `picturedSinkArrival`. The run is real time: check the result for `/manager/directive` (the TV-off at the end of film 09) and run again if it is missing. Pass `--chrome headless-gpu` if the film page stops under the default software GL.
+
+Saved replays are played on the dashboard with the film. In films where the phone never left its spot (film 08), CLOiD stays in place in the twin and a move command is drawn as its planned route until it is cancelled.
 
 ## V. Limitations and Next Steps
 
@@ -253,7 +254,7 @@ npm start
 
 Open the local dashboard at `http://127.0.0.1:8200`. To connect a physical phone, expose the hub on an HTTPS origin that the phone can reach. Scan the dashboard's QR code inside the installed Android app, or open the same `/mobile/` URL in the browser. Configure the AR origin and the APK's public signing certificate before using TWA.
 
-To run the checked-in two-service GPU profile (not the shared 35B-A3B configuration in the architecture diagram):
+To run the server with one shared Qwen3.5-35B-A3B vLLM service on a GPU:
 
 ```bash
 docker compose --env-file .env -f deploy/compose.yaml --profile gpu up -d --build
