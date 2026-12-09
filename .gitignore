@@ -6,6 +6,7 @@ coverage/
 *.log
 runtime/
 runtime-3d/
+/.trail/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
