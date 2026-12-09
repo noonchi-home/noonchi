@@ -1,4 +1,6 @@
-# 이 PC 개발·시험용 Redis(노드 통로). 배포는 메모리 버스이고, Redis 통로(src/bus/redis.ts)를 시험할 때만 켠다(저장소 뿌리에서): docker compose -f deploy/compose.dev.yaml up -d redis
+# 이 PC 개발·시험용 Neo4j(기록 저장소)와 Redis(노드 통로).
+# Neo4j: docker compose -f deploy/compose.dev.yaml up -d neo4j → NEO4J_URL=bolt://127.0.0.1:7687, NEO4J_PASSWORD=noonchi-dev(개발용 고정값).
+# Redis: 배포는 메모리 버스이고, Redis 통로(src/bus/redis.ts)를 시험할 때만 켠다(저장소 뿌리에서): docker compose -f deploy/compose.dev.yaml up -d redis
 # 시험·개발 서버는 REDIS_URL=redis://127.0.0.1:6379. 디스크 저장은 끈다(켜져 있으면 서버가 시작하지 않는다).
 # 프로젝트 이름을 정해 둔다(없으면 파일 자리 폴더 이름 deploy가 된다).
 name: noonchi-dev
@@ -8,3 +10,15 @@ services:
     container_name: noonchi-redis
     command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:6379:6379"]
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: noonchi-neo4j
+    environment:
+      NEO4J_AUTH: neo4j/noonchi-dev
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    ports: ["127.0.0.1:7687:7687"]
+    volumes: [neo4j-dev-data:/data]
+volumes:
+  neo4j-dev-data:

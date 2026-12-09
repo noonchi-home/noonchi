@@ -35,6 +35,7 @@
     "@modelcontextprotocol/sdk": "^1.32.1",
     "dotenv": "^18.0.7",
     "jpeg-js": "^0.4.4",
+    "neo4j-driver": "^6.3.2",
     "onnxruntime-node": "^1.31.1",
     "openai": "^7.32.0",
     "redis": "6.3.1",
