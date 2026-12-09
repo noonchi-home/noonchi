@@ -4,6 +4,7 @@ import type { StoredNodeDelivery } from "../../../../src/contract/node-delivery.
 import { ContactShadow } from "./contact-shadow";
 import { disposeModel, type ResidentAsset } from "./resident";
 import { mugBase, reachMug, rightGrip, type CupReach } from "./cloid-reach";
+import type { Body } from "./see-through";
 
 type Clip = "CloidIdle" | "CloidDrive" | "CloidAct";
 export type CloidMotion = { clip: Clip; seconds: number };
@@ -17,6 +18,9 @@ type Model = { scene: THREE.Group; mixer: THREE.AnimationMixer; clips: Record<Cl
  * The shadow it casts is as wide as `body` times the base, the robot being narrower above it.
  */
 const SHADOW = {reach:1.5, body:.8};
+/** CLOiD's height and the reach of its base (m) until the model is measured. */
+const HEIGHT_M = 1.3;
+const RADIUS_M = .3;
 
 function eyeAnchor(scene: THREE.Group): THREE.Object3D | null {
   const head = scene.getObjectByName("Head");
@@ -146,6 +150,13 @@ export class CloidView {
 
   cameraOrigin(): THREE.Vector3 | undefined {
     if (this.group.visible) return this.model?.eyes?.getWorldPosition(this.eyesWorld);
+  }
+
+  /** The column CLOiD's body fills, from the floor to its top (m). Null while hidden. */
+  body(): Body | null {
+    if (!this.group.visible) return null;
+    const base = this.base;
+    return {x:this.group.position.x, z:this.group.position.z, bottom:0, top:base?.height ?? HEIGHT_M, radius:base ? Math.max(base.across,base.along) : RADIUS_M};
   }
 
   anchor(): [number,number,number] | null {

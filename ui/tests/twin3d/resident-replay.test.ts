@@ -219,3 +219,19 @@ it.each([.8,1])("reaches the baked mug contact, drinks at the lip, and sets it d
     expect(skinHits(top),`tabletop at ${ms} ms`).toBe(0);
   }
 });
+
+it.each([.8,1])("keeps the wrist nearly straight while holding and drinking from the mug at footprint %s", async footprint => {
+  const {actor,seek,view,bone,cup} = await rig(footprint);
+  await seek(18300);
+  const hand = actor.scene.getObjectByName("HandR")!;
+  let worst = {ms:0,deg:0};
+  for (let ms = 18200; ms < 24800; ms += 100) {
+    view.poseCup(cup(ms));
+    actor.scene.updateWorldMatrix(true,true);
+    const forearm = bone("HandR").sub(bone("ForearmR")).normalize();
+    const fingers = new THREE.Vector3(0,1,0).transformDirection(hand.matrixWorld);
+    const deg = THREE.MathUtils.radToDeg(forearm.angleTo(fingers));
+    if (deg > worst.deg) worst = {ms,deg};
+  }
+  expect(worst.deg,`wrist bend at ${worst.ms} ms`).toBeLessThan(30);
+});

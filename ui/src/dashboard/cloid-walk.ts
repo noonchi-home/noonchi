@@ -37,6 +37,19 @@ export function cloidMoves(events: readonly StoredNodeDelivery[], clipStartMs: n
   return moves;
 }
 
+/** 영상 시각 ms에 진행 중인 이동 단계의 가려던 길(처음 자리 → 대상 가구 앞자리). 영상 설정의 가려던 길(plans)이 있으면 그 길, 없으면 격자 길.
+ *  진행 중인 단계가 없으면 null. */
+export function cloidPlan(start: XZ, moves: readonly CloidMove[], way: CloidWay, ms: number, plans?: Partial<Record<CloidTarget, readonly XZ[]>>): XZ[] | null {
+  const move = [...moves].reverse().find(m => m.atMs <= ms && (m.endMs === null || ms < m.endMs));
+  if (!move) return null;
+  const given = plans?.[move.target];
+  if (given?.length) return clean([start, ...given]);
+  const place = way.place(move.target, start);
+  if (!place) return null;
+  const path = clean(way.route(start, place.stop) ?? [start, place.stop]);
+  return path.length > 1 ? path : null;
+}
+
 /** 영상 시각 ms의 클로이드 자세. moves는 시작 시각 차례다. */
 export function cloidAt(start: { position: XZ; yaw_deg: number }, moves: readonly CloidMove[], way: CloidWay, ms: number): CloidAt {
   let at: XZ = start.position;

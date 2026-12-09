@@ -18,10 +18,13 @@ import { loadScene, withFootprints } from "../../../src/layout/scene.ts";
 import { BAKED_SCENE_PATH, SCENE_PATH } from "../../../src/shared/scene-paths.ts";
 import { TwinEngine, bakedMerge, twinScenes, type EngineIo } from "../../src/twin/3d/engine";
 import { LayoutOps } from "../../src/twin/3d/live";
+import { SEE_THROUGH_OPACITY } from "../../src/twin/3d/see-through";
 
 const home = resolveHome(resolve(dirname(fileURLToPath(import.meta.url)), "../../../twin"), "mokryeon_180b");
 const REMOVED = ["coffee_table_38536572", "stand_ac_dc22b8f3", "wardrobe_0358a8fe"];
 const KEPT = "sofa_a848b595";
+/** 안 쓰는 방(침실 1)의 침대: 합치지 않고 흐리게 그린다. */
+const UNUSED_BED = "bed_queen_aedb6a01";
 
 /** 조상까지 모두 보이는가(그려지는가). */
 const drawn = (n: THREE.Object3D): boolean => n.visible && (!n.parent || drawn(n.parent));
@@ -99,7 +102,7 @@ describe("배치 편집으로 뺀 구운 물건", () => {
       furniture.name = "furniture";
       root.add(furniture);
       const wood = new THREE.MeshStandardMaterial({ name: "wood" });
-      const parts: [string, string][] = [["coffee_table_38536572", "coffee_table_38536572_top"], ["wardrobe_0358a8fe", "wardrobe_0358a8fe_carcass"], ["stand_ac_dc22b8f3", "stand_ac_dc22b8f3_body"], [KEPT, "sofa_a848b595_back"]];
+      const parts: [string, string][] = [["coffee_table_38536572", "coffee_table_38536572_top"], ["wardrobe_0358a8fe", "wardrobe_0358a8fe_carcass"], ["stand_ac_dc22b8f3", "stand_ac_dc22b8f3_body"], [KEPT, "sofa_a848b595_back"], [UNUSED_BED, `${UNUSED_BED}_base`]];
       const meshes = new Map<string, THREE.Mesh>();
       for (const [id, part] of parts) {
         const node = new THREE.Group();
@@ -145,6 +148,10 @@ describe("배치 편집으로 뺀 구운 물건", () => {
       for (const id of REMOVED) expect(drawn(meshes.get(id)!), id).toBe(false);
       const merged = engine.scene.children.filter((c): c is THREE.Mesh => c instanceof THREE.Mesh && c.name.startsWith("merged_"));
       expect(merged.reduce((n, m) => n + m.geometry.attributes.position!.count, 0)).toBe(meshes.get(KEPT)!.geometry.attributes.position!.count);
+      // 안 쓰는 방의 침대는 합치지 않고 따로 흐리게 그린다
+      const bed = meshes.get(UNUSED_BED)!;
+      expect(drawn(bed)).toBe(true);
+      expect(bed.material).toMatchObject({ transparent: true, opacity: SEE_THROUGH_OPACITY });
       engine.dispose();
     } finally {
       rmSync(runtimeDir, { recursive: true, force: true });

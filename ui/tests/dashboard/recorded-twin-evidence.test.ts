@@ -62,6 +62,29 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
     expect(recordedTwinEvidence([...rows, rows[1]!],sha,315,HOME).resident).toBeNull();
     expect(at(220).resident?.id).toBe("sofa_a848b595");
   });
+  it("keeps the resident on the furniture when the reported room has none of it and one other room has all of it", () => {
+    // The dining chairs and the table stand in the living room. Seen from the kitchen door the observer sometimes calls the spot "kitchen".
+    const seated = (place: string) => [{subject:"person",relation:"sitting_on",object:"chair",place},
+      {subject:"cup",relation:"placed_on",object:"dining_table",place}];
+    const rows = [row(100,{relations:seated("living_room")}), row(200,{relations:seated("kitchen")}),
+      row(300,{relations:[{subject:"person",relation:"standing_at",object:"dining_table",place:"kitchen"}]}),
+      row(400,{relations:[{subject:"person",relation:"standing_at",object:"refrigerator",place:"kitchen"}]})];
+    const zones = SCENE.stations.zones;
+    const at = (ms: number, home = HOME) => recordedTwinEvidence(rows,sha,ms,home,zones);
+    expect(at(100).resident?.id).toMatch(/^dining_chair_/);
+    expect(at(200).resident).toEqual(at(100).resident);
+    expect(at(200).residentRoom).toBe(at(100).residentRoom);
+    expect(at(300).resident).toMatchObject({id:TABLE,posture:"standing"});
+    expect(at(300).residentRoom).toBe(at(100).residentRoom);
+    // Furniture that the reported room does have stays in that room.
+    expect(at(400)).toMatchObject({resident:{id:"fridge_bbc363a3"},residentRoom:"kitchen"});
+    // With such chairs in two other rooms the furniture no longer says which room it was.
+    const chair = [...HOME.objects].find(([,object]) => object.type === "dining_chair")![1];
+    const elsewhere = HOME.rooms.find(room => room.id !== chair.room && room.id !== "kitchen")!.id;
+    const twoRooms = {...HOME,objects:new Map([...HOME.objects,["dining_chair_far",{...chair,room:elsewhere}]])};
+    expect(at(200,twoRooms).resident).toBeNull();
+    expect(at(100,twoRooms).resident?.id).toMatch(/^dining_chair_/);
+  });
   it("uses the nearby registered dining side for an unmeasured standing person in any layout orientation", () => {
     const rows = [row(100,{relations:[{subject:"person",relation:"standing_at",object:"dining_table",place:"living_room"}]})];
     const zones = SCENE.stations.zones;
@@ -74,6 +97,18 @@ describe("09-7 관찰에서 가져온 트윈 표시", () => {
     const turned = recordedTwinEvidence(rows,sha,100,turnedHome,turnedZones).resident?.floor;
     expect(turned?.[0]).toBeCloseTo(rotate(floor!)[0]);
     expect(turned?.[1]).toBeCloseTo(rotate(floor!)[1]);
+  });
+  it("does not move a person measured in the reported room to furniture in another room", () => {
+    const fridge = HOME.objects.get("fridge_bbc363a3")!;
+    const seen = liveResidentMessage({},{type:"brain",event:{type:"observe",at_ms:1050,captured_at_ms:1000,frame_id:"f",
+      yolo:null,vlm:"ok",scene:{observations:[],relations:[{subject:"person",relation:"sitting_on",object:"chair",place:"kitchen"},
+        {subject:"cup",relation:"placed_on",object:"dining_table",place:"kitchen"}]}}});
+    const read = (frame: typeof seen) => liveResidentEvidence(frame,HOME,SCENE.stations.zones,1100);
+    // Unmeasured, the chairs say where the person is. Measured in the kitchen, the measurement does.
+    expect(read(seen).resident?.id).toMatch(/^dining_chair_/);
+    const measured = liveResidentMessage(seen,{type:"world",world:{at_ms:1060,frame_ms:1050,
+      person:{visible:true,count:1,position:fridge.position,position_ms:1050,last_seen_ms:1050,room:"kitchen"}} as WorldView});
+    expect(read(measured)).toMatchObject({person:fridge.position,resident:null,residentRoom:"kitchen"});
   });
   it("uses live /events full-scene and world payloads, prefers measured XZ and clears on loss, expiry and reconnect", () => {
     const graph = {type:"brain" as const,event:{type:"observe" as const,at_ms:1050,captured_at_ms:1000,frame_id:"f",

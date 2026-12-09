@@ -4,6 +4,8 @@ import type { StoredNodeDelivery } from "../../../src/contract/node-delivery.ts"
 import type { RobotStep } from "../../../src/contract/machines";
 import { VisionPhoneLine } from "../components/phone-top-line";
 import { replayResource } from "../lib/replay-source";
+import { FilmDetections } from "./FilmDetections";
+import { FilmPoints } from "./FilmPoints";
 import { DecisionCard, StatePair } from "./MonitorPane";
 import { SessionAgentTrace } from "./SessionAgentTrace";
 import type { TraceRow } from "../../../src/contract/trace";
@@ -87,6 +89,8 @@ export function ManualFilm({ session, showCommand = true }: { session:Pick<Sessi
   }, [clip?.url, clip?.seconds, session.playing, session.seekKey, session.point.segment]);
   return clip ? <div className="relative size-full overflow-hidden">
     <video ref={video} aria-label={W.replayVideo} src={replayResource(clip.url)} muted playsInline className="size-full object-cover" />
+    <FilmDetections video={video} film={/\/([a-f0-9]{64})\.mp4$/.exec(clip.url)?.[1] ?? null} />
+    <FilmPoints video={video} film={/\/([a-f0-9]{64})\.mp4$/.exec(clip.url)?.[1] ?? null} />
     {showCommand && session.phoneCommand && <VisionPhoneLine text={session.phoneCommand} />}
   </div> : <p>{W.noVideo}</p>;
 }

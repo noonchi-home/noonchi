@@ -5,8 +5,10 @@ import { LiquidGlass } from "../components/ui/liquid-glass";
 import { QRCode } from "../components/ui/qr-code";
 import { EyeVideo } from "./EyeVideo";
 import { fitBox, useBoxSize, type BoxSize } from "./fit";
+import { LivePoints, type Picture } from "./LivePoints";
 import type { Rect } from "./layout";
 import { MaskLayer } from "./MaskLayer";
+import type { XrPose } from "./PointsLayer";
 import type { SeenStore } from "./masks";
 import { createSceneSync } from "./scene-sync";
 import { WORDS } from "./words";
@@ -63,8 +65,9 @@ function ConnectQr({ url, live, slot }: { url: string; live: boolean; slot: { wi
  * 폰 서버 상태를 아직 모르면(none) 빈 칸이다.
  * 실시간 영상은 장면·마스크 짝을 맞춘다(scene-sync.ts): 장면을 마스크 지연만큼 늦게 그리고, 그린 장면마다 그 촬영 시각의 마스크를 얹는다. onDelay로 그 지연을 알린다.
  * 실제 폰이 인코딩한 방향 세모는 영상에 이미 들어 있다. 칸은 마우스를 받지 않는다.
+ * eye를 주면(null 포함) 실시간 영상 위에 특징점을 그리고 그 옆에 폰의 WebXR 자세를 적는다(LivePoints). 생략하면 그리지 않는다.
  */
-export function PhonePane({ slot, seen, box, connected, command, onVideoSize, onDelay, contain = false }: {
+export function PhonePane({ slot, seen, box, connected, command, onVideoSize, onDelay, contain = false, eye }: {
   slot: PhoneSlot;
   /** 마지막 물체 모양(seen) 저장소. 마스크 층만 듣는다. */
   seen: SeenStore;
@@ -79,8 +82,11 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
   /** 실시간 장면을 늦게 그리는 시간(ms, 마스크 지연만큼)이 바뀌면 부른다. */
   onDelay?: (ms: number) => void;
   contain?: boolean;
+  /** 폰이 WebXR로 보낸 지금 눈 자세. null은 아직 모름(특징점 개수만 적는다), 생략은 특징점을 그리지 않는다(미니맵 녹화). */
+  eye?: XrPose | null;
 }) {
   const video = useRef<HTMLDivElement>(null);
+  const picture = useRef<(() => Picture | null) | null>(null);
   const size = useBoxSize(video);
   const live = slot.kind === "live";
   // 장면·마스크 짝: 서버 seen을 받는 대로 넣고, 그린 장면마다 그 시각의 마스크를 고른다
@@ -108,8 +114,9 @@ export function PhonePane({ slot, seen, box, connected, command, onVideoSize, on
         <div ref={video} data-video className="relative size-full overflow-hidden">
           <div className="absolute inset-0" style={{ left: fitted?.left, top: fitted?.top,
             width: fitted ? display.width : undefined, height: fitted ? display.height : undefined }}>
-            {live && <EyeVideo connected={connected} onShown={setShown} onSize={setStreamed} sync={sync} />}
+            {live && <EyeVideo connected={connected} onShown={setShown} onSize={setStreamed} sync={sync} picture={picture} />}
             {visible ? <MaskLayer seen={sync.store} size={display} ceiling={0} /> : slot.kind === "none" ? null : <ConnectQr url={slot.url} live={live} slot={size} />}
+            {visible && eye !== undefined && <LivePoints picture={() => picture.current?.() ?? null} eye={eye} />}
           </div>
           {command !== undefined && (slot.kind !== "none" || command) && <VisionPhoneLine text={command} />}
         </div>

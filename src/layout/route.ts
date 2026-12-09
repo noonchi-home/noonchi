@@ -8,7 +8,7 @@ export { floorPlanFrom };
 
 const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function roomAt(fp: FloorPlan, [x, z]: XZ): string | null {
+export function roomAt(fp: Pick<FloorPlan, "rooms">, [x, z]: XZ): string | null {
   for (const r of fp.rooms) {
     let inside = false;
     for (let i = 0, j = r.polygon.length - 1; i < r.polygon.length; j = i++) {

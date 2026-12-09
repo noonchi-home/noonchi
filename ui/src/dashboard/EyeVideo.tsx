@@ -11,9 +11,11 @@ const streamUrl = () => `/api/eye/stream?t=${Date.now()}`;
  * 서버가 다시 떴으면(연결이 끊겼다 붙음) 끊긴 MJPEG 스트림도 다시 붙이고, 스트림이 끊기면 2초 뒤 다시 붙인다.
  * sync(장면·마스크 짝, scene-sync.ts)가 있으면 canvas 장면이 올 때·그릴 때마다 그 촬영 시각을 알리고, sync가 정한 지연만큼 장면을 늦게 그린다.
  * 그린 장면의 촬영 시각은 data-scene-at에 둔다(미니맵 녹화가 읽는다). MJPEG로 돌아가면 sync를 처음으로 돌린다.
+ * picture를 주면 지금 보이는 그림(H.264 canvas, 아니면 첫 장이 온 MJPEG img)을 주는 함수를 거기 둔다(특징점 층이 그 그림을 읽는다).
  */
-export function EyeVideo({ connected, onShown, onSize, sync }: {
+export function EyeVideo({ connected, onShown, onSize, sync, picture }: {
   connected: boolean | null; onShown: (shown: boolean) => void; onSize?: (size: { width: number; height: number } | null) => void; sync?: SceneSync;
+  picture?: { current: (() => HTMLCanvasElement | HTMLImageElement | null) | null };
 }) {
   const [src, setSrc] = useState(streamUrl);
   const [shown, setShown] = useState(false);
@@ -24,6 +26,7 @@ export function EyeVideo({ connected, onShown, onSize, sync }: {
   const syncRef = useRef(sync);
   syncRef.current = sync;
   const img = useRef<HTMLImageElement>(null);
+  const drawn = useRef<HTMLCanvasElement | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wasConnected = useRef(connected);
   const report = useRef(onShown);
@@ -59,6 +62,7 @@ export function EyeVideo({ connected, onShown, onSize, sync }: {
     canvas.className = "size-full object-cover";
     canvas.setAttribute("aria-label", "폰 카메라 영상");
     box.append(canvas);
+    drawn.current = canvas;
     const video = attachEyeVideo({
       canvas,
       onMode: (m) => {
@@ -80,8 +84,14 @@ export function EyeVideo({ connected, onShown, onSize, sync }: {
     });
     handle.current = video;
     video.setDelay(syncRef.current?.delayMs() ?? 0);
-    return () => { handle.current = null; video.close(); canvas.remove(); };
+    return () => { handle.current = null; drawn.current = null; video.close(); canvas.remove(); };
   }, []);
+
+  useEffect(() => {
+    if (!picture) return;
+    picture.current = () => modeRef.current === "video" ? drawn.current : (img.current?.naturalWidth ?? 0) > 0 ? img.current : null;
+    return () => { picture.current = null; };
+  }, [picture]);
 
   // 마스크 지연이 바뀌면 영상 일꾼에 알린다
   useEffect(() => {

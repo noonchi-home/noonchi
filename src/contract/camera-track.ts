@@ -34,6 +34,9 @@ export interface CameraTrackReplay {
   start?: [number, number];
   startYaw?: number;
   yawLead?: [number, number][];
+  /** 로봇이 처음 자리를 떠나지 않은 영상(yaw, 폰이 서 있기만 함)에서 이동 명령을 받았을 때 그리는 가려던 길: 처음 자리 다음 점부터 그 앞자리까지.
+   *  없으면 걷기 격자 길. */
+  plans?: Partial<Record<"table" | "sink", [number, number][]>>;
 }
 
 /** 보정 화면의 영상 하나(GET /api/phone/camera-track). start: 그 영상을 찍은 자리·방향(placements.json), 모르면 null. points: 기록 점 수. */

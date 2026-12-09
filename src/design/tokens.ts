@@ -362,6 +362,13 @@ export const viz = {
     "opacity": 0.45,
     "groups": "person 사람 · vessel 컵·병·그릇 · fixture 가전 설비 · object 그 밖의 물건. 테두리 선은 그리지 않는다"
   },
+  "point": {
+    "color": "#a1143e",
+    "casing": "#ffffff",
+    "radiusShare": 0.006,
+    "casingShare": 0.003,
+    "note": "다시 보기 Vision 영상 위 특징점(영상에서 찾아 따라가는 모서리): 진홍 점에 흰 테. 반지름·테 굵기는 영상 칸 너비에 대한 비"
+  },
   "touchPins": {
     "a": "#e8590c",
     "b": "#1c7ed6"

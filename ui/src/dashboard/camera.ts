@@ -164,5 +164,14 @@ export const still = (a: Camera, b: Camera) =>
   a.azimuth === b.azimuth && a.elevation === b.elevation && a.scale > 0 && b.scale > 0 &&
   Math.abs(a.scale / b.scale - 1) < STILL.ratio && Math.hypot(a.cx - b.cx, a.cy - b.cy) * b.scale < STILL.px;
 
+/**
+ * 다른 장면으로 보는 카메라 차이: 보는 방향이 바뀌거나, 가운데가 화면에서 SHOT.px 넘게 · 배율이 SHOT.ratio 몫 넘게 바뀐다.
+ * 비전 화면은 장면이 바뀌면 카메라가 새 장면에 닿자마자 자리를 고른다(vision-dock.ts).
+ */
+export const SHOT = { px: 60, ratio: 0.1 };
+export const sameShot = (a: Camera, b: Camera) =>
+  a.azimuth === b.azimuth && a.elevation === b.elevation && a.scale > 0 && b.scale > 0 &&
+  Math.abs(a.scale / b.scale - 1) < SHOT.ratio && Math.hypot(a.cx - b.cx, a.cy - b.cy) * b.scale < SHOT.px;
+
 /** 그림 픽셀 → 상자 안 자리. */
 export const toScreen = (c: Camera, box: BoxSize, [u, v]: Px) => ({ x: box.width / 2 + (u - c.cx) * c.scale, y: box.height / 2 + (v - c.cy) * c.scale });

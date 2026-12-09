@@ -40,7 +40,7 @@ export const WORDS = {
     signals: { watching: "시청 시작", viewer_left: "시청 자리 떠남", viewing_area_empty: "시청 자리 빔", viewer_present: "시청 자리에 사람 옴", tv_on: "TV 켜짐", tv_off: "TV 꺼짐",
       drinking: "마시기 시작", cup_left: "컵 두고 떠남", cup_on_table: "식탁에 컵 놓임", cup_reused: "같은 컵 다시 씀", cup_missing_on_return: "돌아와 컵 없음",
       cup_in_sink: "컵 싱크대에 놓임", cup_carried: "컵 들고 감", cup_carried_by_resident: "사용자가 컵 들고 감", cup_empty: "컵 비었음 확인", cup_contains_drink: "음료 남음 확인", cup_contents_unknown: "내용물 확인 못 함", drink_finished: "마시기 끝", timeout: "타이머 끝남" },
-    beforeMove: "운반 시작 전", asOf: "기록 시각", timer: "타이머", replayVideo: "관찰 영상",
+    beforeMove: "운반 시작 전", asOf: "기록 시각", timer: "타이머", replayVideo: "관찰 영상", featurePoints: "특징점", xrHeading: "WebXR 방향", xrPitch: "기울기",
     cost: ["너무 이른 정리", "놓친 도움", "불필요한 이동", "불필요한 질문", "중복 명령"], before: "이전", candidate: "후보",
     twin: "기록된 집 상태", power: { on: "켜짐", off: "꺼짐", unknown: "미확인" },
     personGraph: "사용자 상태도", robotGraph: "로봇 상태도", noVideo: "이 시점의 영상 없음",

@@ -24,6 +24,7 @@ import { MUG_RIM_HEIGHT, MUG_RIM_RADIUS } from "./mug";
 import { BAKE_VIEWS, type OrthoCamera } from "./projection";
 import { ResidentView, type ResidentAsset, type ResidentPlacement } from "./resident";
 import { RenderLoop } from "./schedule";
+import { SOLID_WALLS, UNUSED_ROOMS, covering, fadeStep, type Blocker } from "./see-through";
 import { TwinStates } from "./states";
 import { surfaceContacts, type SurfaceLocation } from "./surface-contact";
 import { installAgxHighContrast } from "./tone";
@@ -52,7 +53,7 @@ async function getJson<T>(url: string): Promise<T> {
 export const wholeCamera = (v: OrthoCamera, box: Box): MapCamera => ({ cx: v.width / 2, cy: v.height / 2, scale: Math.max(box.width / v.width, box.height / v.height) });
 
 /** data: 구운 장면(/api/scene/baked, 배치를 고치기 전). 구운 GLB 물건의 상태·정적 합치기·기본 보기를 잇는다. layout: 고친 배치(/api/scene). 부채꼴 걷기 격자를 만든다. */
-interface Loaded { data: SceneData; layout: SceneData; manifest: Manifest; gltf: { scene: THREE.Group }; ground: THREE.Texture | null; maps: Lightmaps; json: EngineIo["json"] }
+interface Loaded { data: SceneData; layout: SceneData; manifest: Manifest; gltf: { scene: THREE.Group }; ground: THREE.Texture | null; maps: Lightmaps; json: EngineIo["json"]; unused: readonly string[]; solidWalls: readonly string[] }
 
 /** 엔진이 밖에서 받는 것: 렌더러, 서버 JSON, 구운 GLB, 그림. 시험은 가짜로 바꿔 넣어 불러오기·생성자를 그대로 지난다. */
 export interface EngineIo {
@@ -135,6 +136,10 @@ export class TwinEngine {
   private readonly views = new Set<(c: MapCamera) => void>();
   private readonly draws = new Set<() => void>();
   private readonly anchors = new Map<string, Map<Surface, Anchor | null>>();
+  /** 비쳐 보이기: 물건 id → 흐린 정도, 물건 상자(합쳐 그리는 물건은 빈 상자), 장면에서 카메라 쪽. */
+  private readonly faded = new Map<string, number>();
+  private readonly blockerBoxes = new Map<string, THREE.Box3>();
+  private readonly towardCamera = new THREE.Vector3();
   private readonly contacts = new Map<string, Map<string, readonly Anchor[]>>();
   private box: Box;
   private cur: MapCamera;
@@ -168,7 +173,7 @@ export class TwinEngine {
         ...manifest.lightmaps.map((lm) => io.texture(BAKE + lm.webp)),
       ]);
       const maps: Lightmaps = Object.fromEntries(manifest.lightmaps.map((lm, i) => [lm.name, { tex: asLightmap(lms[i]!, manifest.channel, lm.name), intensity: lm.intensity }]));
-      const engine = new TwinEngine(renderer, view, light, o.box, o.dpr, { data, layout, manifest, gltf, ground, maps, json: io.json },
+      const engine = new TwinEngine(renderer, view, light, o.box, o.dpr, { data, layout, manifest, gltf, ground, maps, json: io.json, unused: UNUSED_ROOMS[o.home] ?? [], solidWalls: SOLID_WALLS[o.home] ?? [] },
         name => io.gltf(`/models/${name}.glb`));
       await renderer.compileAsync(engine.scene, engine.camera);
       // 눈이 처음 올 때 셰이더를 만들며 끊기지 않게 숨은 부채꼴 재질도 미리 만든다
@@ -188,7 +193,7 @@ export class TwinEngine {
     light: (typeof HOME_LIGHTS)[string],
     box: Box,
     private readonly dpr: number,
-    { data, layout, manifest, gltf, ground, maps, json }: Loaded,
+    { data, layout, manifest, gltf, ground, maps, json, unused, solidWalls }: Loaded,
     loadActor: (name: "resident" | "cloid") => Promise<ResidentAsset>,
   ) {
     this.box = { width: box.width, height: box.height };
@@ -207,7 +212,7 @@ export class TwinEngine {
     const cut = data.plan.wall_cut_height ?? manifest.light.occluders.cut ?? 1.05;
     const find = (id: string) => this.find(id);
     const shown = applyDefaultView({ root: this.root, scene: this.scene, data, view: manifest.view,
-      dashboardFurniture: true, heading: viewHeading(view), cut, target, find });
+      dashboardFurniture: true, heading: viewHeading(view), cut, target, find, unused, solidWalls });
     this.cutaway = shown;
     if (ground && manifest.ground) this.scene.add(bakedGround(manifest.ground, ground));
     this.states = new TwinStates(this.scene, this.root);
@@ -314,8 +319,31 @@ export class TwinEngine {
 
   /** 배치가 바뀌면 그 물건(없으면 전부)의 자리를 다시 셈하게 한다. */
   forgetAnchor(id?: string): void {
-    if (id === undefined) { this.anchors.clear(); this.contacts.clear(); }
-    else { this.anchors.delete(id); this.contacts.delete(id); }
+    if (id === undefined) { this.anchors.clear(); this.contacts.clear(); this.blockerBoxes.clear(); }
+    else { this.anchors.delete(id); this.contacts.delete(id); this.blockerBoxes.delete(id); }
+  }
+
+  /**
+   * 지도 보기에서 사람 · CLOiD 앞을 가린 키 큰 물건(문 · 붙박이장 · 냉장고)을 비쳐 보이게 한다. 아직 흐려지는 중이면 true.
+   * 합쳐 그리는 물건은 따로 흐리게 할 수 없어 뺀다: 키 큰 물건은 모두 따로 그린다(벽걸이 · 문 · 자르는 가구 · 가전).
+   */
+  private seeThrough(dt: number): boolean {
+    const bodies = this.interior ? [] : [this.resident.body(),this.cloid.body()].flatMap(body => body ?? []);
+    const blockers: Blocker[] = [];
+    if (bodies.length) for (const id of this.cutaway.standing) {
+      let box = this.blockerBoxes.get(id);
+      if (!box) {
+        const node = this.merge.mergedOf(id) ? null : this.find(id);
+        box = node ? new THREE.Box3().setFromObject(node) : new THREE.Box3();
+        this.blockerBoxes.set(id,box);
+      }
+      if (!box.isEmpty()) blockers.push({id,box});
+    }
+    this.mapCamera.updateMatrixWorld();
+    this.towardCamera.setFromMatrixColumn(this.mapCamera.matrixWorld,2).normalize();
+    const moving = fadeStep(this.faded,covering(this.towardCamera,bodies,blockers),dt);
+    this.cutaway.setSeeThrough(this.faded);
+    return moving;
   }
 
   contactPoints(id: string, surface: "top" | "basin", count: number, location?: SurfaceLocation): readonly Anchor[] {
@@ -544,6 +572,7 @@ export class TwinEngine {
       }
     }
     this.floorRoutes.visible = !this.interior;
+    const fading = this.seeThrough(dt);
     this.renderer.info.reset();
     if (this.captureSurface && this.interior) this.captureSurface.draw(this.renderer,this.box.width,this.box.height);
     else this.renderer.render(this.scene, this.camera);
@@ -559,7 +588,7 @@ export class TwinEngine {
       for (const cb of this.views) cb({ ...this.cur });
     }
     for (const cb of this.draws) cb();
-    const more = moving || walking || residentMoving || this.states.spinning();
+    const more = moving || walking || residentMoving || fading || this.states.spinning();
     this.archiveMoving=more || this.resident.recordedMoving() || !!reach;
     if (!more) this.last = 0;
     return more;

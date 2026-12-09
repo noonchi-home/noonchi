@@ -568,7 +568,8 @@ describe("대시보드 구운 트윈 위 표시", () => {
     const screen = ([x,z]: [number,number]) => projectFromCamera(engine.current(),[x,.75,z]);
     // The camera frames the action in the part of the twin right of the Vision panel: the furniture arrived at sits around its middle.
     const middle = (visionPanelSize(SIZE).width + 28 + SIZE.width - 16) / 2;
-    const [left,right] = [middle - 245, middle + 155];
+    // The sofa is one end of the living shot (the TV is the other). From the south-west (-140°) it is the near left end, ~400 px left of the middle.
+    const [left,right] = [middle - 430, middle + 215];
     const at = Date.now();
     act(() => {
       socket.push({type:"brain",event:{type:"observe",at_ms:at,captured_at_ms:at,frame_id:"f",vlm:"ok",yolo:null,

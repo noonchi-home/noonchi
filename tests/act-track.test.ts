@@ -3875,6 +3875,30 @@ describe("사용자 FSM 컵 치우기: 미리 계획 · 실행 · 취소", () =>
     s.t.stop();
   });
 
+  // 실제 09: 폰 자리가 없는 녹화라 식탁 도착을 가리지 못해, 시연자가 컵을 든 것을 확인한 뒤에야(63.8초) 「컵을 들어 주세요」가 나갔다(손은 57.6초에 뻗는다).
+  // 컵 안을 읽은 첫 사진은 56.0초에 찍혀 57.3초에 왔다.
+  it.each(["cup read", "cup too far to read", "read before the go command", "cup seen in an older photo", "phone position known"] as const)(
+    "폰 자리가 없는 녹화에서 이동 명령 뒤 사진이 집을 컵 안을 읽었으면(내용물 답) 식탁에 도착한 것으로 보고 집기 명령을 보낸다: %s", async mode => {
+      let w = onTable();
+      const s = fsmSetup(() => w);
+      await s.decide(fsmCup("userfsm-act", 31_000));
+      expect(s.last()).toMatchObject({ kind: "go", text: "식탁으로 이동해 주세요" });
+      s.clock.t += 600;
+      const at = s.clock.t;
+      const readAt = mode === "read before the go command" ? 9_500 : at;
+      const seenAt = mode === "cup seen in an older photo" ? at - 300 : readAt;
+      const seen: WorldObject = { ...cup("present", "on_table", seenAt), facts: {
+        place: { value: "on_table", at_ms: seenAt, since_ms: 9_000, certainty: "confirmed" },
+        contents: { value: mode === "cup too far to read" ? "contents_unknown" : "empty", at_ms: seenAt, since_ms: seenAt, certainty: "inferred" },
+      } };
+      w = { ...world([seen], undefined, readAt), household_photo: { id: "photo" + readAt, at_ms: readAt, serial: readAt, proof: null } };
+      if (mode === "phone position known") s.t.onEye([1, 2]);
+      s.t.onWorld();
+      if (mode === "cup read") expect(s.last()).toMatchObject({ kind: "pick", text: "컵을 들어 주세요" });
+      else expect(s.commands().some(m => m.kind === "pick")).toBe(false);
+      s.t.stop();
+    });
+
   it("사용자 FSM에서 오지 않은 계획(옛 수동 컵·FSM 판단)은 이 취소로 멈추지 않는다", async () => {
     const s = fsmSetup(onTable);
     await s.decide({ ...decision, id: "fsm-9", seq: 9 });

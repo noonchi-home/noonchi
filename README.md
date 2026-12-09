@@ -202,6 +202,8 @@ Photos from the same video were described either as free-form text or as an onto
 
 Learned replay starts with a saved learned FSM. It uses recorded camera observations and appliance events, with human-reviewed frame metadata for TV attention and for viewing-area coverage and occupancy when supplied. It reuses archived user FSM model judgments matched by source frame time and archived planner responses matched by task. The runtime recomputes FSM transitions and execution results from those inputs. [Replay script](scripts/record-learned-take.ts).
 
+The film has no phone position, so the runtime reads arrival from the picture: going to the table ends on the first photo after the go command that reads the inside of the cup the next step picks up (empty or not, `picturedCupArrival` in `src/act/robot/steps.ts`), and going to the sink ends as `picturedSinkArrival` describes. Without the first rule the pick-up command left only after the performer was seen holding the cup (film 09: 63.8 s, the hand reaches at 57.6 s; with the rule 56.3 s). Pass `--chrome headless-gpu` to `scripts/record-learned-take.ts` when the film page dies part-way under the default software GL. The run is real time: the TV-off at the end of film 09 needs the frame results inside its 2 s vacancy timer and came in one of four complete runs, so check the result for `/manager/directive` and run again when it is missing.
+
 ## V. Limitations and Next Steps
 
 **From a decision system to a real robot.**

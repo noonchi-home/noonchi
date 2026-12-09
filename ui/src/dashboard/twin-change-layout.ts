@@ -11,14 +11,21 @@ const CONNECTOR_CLEARANCE = 2;
 const MAX_LEADER = 96;
 export const COMPACT_TWIN_WIDTH = 520;
 
-/** 대상 바로 위에 뜬 말풍선과 이음줄이 차지하는 자리: Vision 화면이 여기를 비켜야 말풍선이 뜬다. */
-export function tagReach(at: Point, tag: BoxSize): Box {
+/** 말풍선은 대상이 트윈 안(가장자리 EDGE 안쪽)에 보일 때만 뜬다. */
+const shownAt = (at: Point, box: BoxSize) => contains({x0:EDGE,y0:EDGE,x1:box.width-EDGE,y1:box.height-EDGE}, at);
+
+/**
+ * 대상 바로 위에 뜬 말풍선과 이음줄이 차지하는 자리: Vision 화면이 여기를 비켜야 말풍선이 뜬다.
+ * 대상이 화면 밖이면 말풍선이 뜨지 않으므로 null이다.
+ */
+export function tagReach(at: Point, tag: BoxSize, box: BoxSize): Box | null {
+  if (!shownAt(at, box)) return null;
   return {x0:at.x-tag.width/2, y0:at.y-tag.height-GAP, x1:at.x+tag.width/2, y1:at.y+EDGE};
 }
 
 export function placeChangeTag(at: Point, tag: BoxSize, box: BoxSize, blocked: readonly Box[],
   neighbors: readonly Point[] = [], uncovered: readonly Box[] = []) {
-  if (!contains({x0:EDGE,y0:EDGE,x1:box.width-EDGE,y1:box.height-EDGE}, at) || blocked.some(b => contains(b, at)) ||
+  if (!shownAt(at, box) || blocked.some(b => contains(b, at)) ||
       tag.width > box.width - 2 * EDGE || tag.height > box.height - 2 * EDGE) return null;
   const center = at.x - tag.width / 2;
   let nearest = Infinity;

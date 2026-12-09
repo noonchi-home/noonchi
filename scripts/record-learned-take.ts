@@ -12,7 +12,7 @@ import type { RecordingSceneSource } from "../src/observe/recorded-scenes.js";
 import { ArchivedPhotoJudgments } from "./archived-photo-judgments.js";
 import { startFakeOpenAI } from "./fake-openai.js";
 import { ProductionSceneCache } from "./production-scene-cache.js";
-import { chromePath, closeChrome, devtoolsPort, launchChrome, openPage } from "./twin3d/cdp.js";
+import { CHROME_GPU, chromePath, closeChrome, devtoolsPort, launchChrome, openPage, type ChromeGpu } from "./twin3d/cdp.js";
 
 const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const write = (dir: string, name: string, data: unknown) => writeFileSync(join(dir, name), JSON.stringify(data));
@@ -121,8 +121,8 @@ function reviewedScenes(cache: ProductionSceneCache, reviewFile: string | undefi
   };
 }
 
-async function capture(options: { source: string; learnedDb: string; archive: string; videos: string; out: string; id: string; reviewFile?: string; vacancyFile?: string }) {
-  const { source, learnedDb, archive, videos, out, id, reviewFile, vacancyFile } = options;
+async function capture(options: { source: string; learnedDb: string; archive: string; videos: string; out: string; id: string; reviewFile?: string; vacancyFile?: string; gpu: ChromeGpu }) {
+  const { source, learnedDb, archive, videos, out, id, reviewFile, vacancyFile, gpu } = options;
   const take = takeMeta.parse(read(join(archive, "take.json")));
   assert.notEqual(id, take.id, "Use a new id for the recomputed replay");
   const input = inputs.parse(read(source));
@@ -196,7 +196,7 @@ async function capture(options: { source: string; learnedDb: string; archive: st
       assert.equal(tv?.timerSec, 2, "Expected a 2 s TV vacancy timer");
       assert.equal(tv.timerEvidence, "tv_viewing_area", "TV timer must use viewing-area evidence");
     }
-    chrome = launchChrome({ path: chromePath(), size: [800, 540] });
+    chrome = launchChrome({ path: chromePath(), size: [800, 540], gpu });
     const page = await openPage(await devtoolsPort(chrome), line => console.log("Phone:", line));
     const phoneUrl = new URL("/phone/", server.phoneUrls[0]);
     phoneUrl.search = new URLSearchParams({ clip, end: "stop", engineSource: "recording" }).toString();
@@ -265,14 +265,17 @@ async function capture(options: { source: string; learnedDb: string; archive: st
 const { values } = parseArgs({ options: {
   source: { type: "string" }, "learned-db": { type: "string" }, archive: { type: "string" },
   videos: { type: "string" }, review: { type: "string" }, vacancy: { type: "string" }, out: { type: "string" }, id: { type: "string", default: "09-7-learned" },
+  // The film page's Chrome: swiftshader (software GL, default), headless-gpu or window. Software GL can die mid-film on a PC whose GPU process is unstable.
+  chrome: { type: "string", default: "swiftshader" },
 } });
 const path = (raw: string | undefined, name: string) => {
   assert.ok(raw, `--${name} is required`);
   return resolve(raw);
 };
 const id = identifier.parse(values.id);
+const gpu = z.enum(CHROME_GPU as [ChromeGpu, ...ChromeGpu[]]).parse(values.chrome);
 await capture({
   source: path(values.source, "source"), learnedDb: path(values["learned-db"], "learned-db"),
   archive: path(values.archive, "archive"), videos: path(values.videos, "videos"), out: path(values.out, "out"), id, reviewFile: values.review && resolve(values.review),
-  vacancyFile: values.vacancy && resolve(values.vacancy),
+  vacancyFile: values.vacancy && resolve(values.vacancy), gpu,
 });

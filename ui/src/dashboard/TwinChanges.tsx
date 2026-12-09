@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Box3 } from "three";
 import { ATTRIBUTES, GRAPH_ACTOR, STATES, graphWord } from "../../../src/world/vocab";
 import { REVIEWED_CUP, cupGripOf, projectThree, resolveCupPlacements, type TwinEngine, type TwinEvidence } from "../twin";
+import { sameShot, type Camera } from "./camera";
 import type { BoxSize } from "./fit";
 import { AttributeChips, GraphChips, TraceInputChips } from "./GraphChips";
 import type { HomeIndex } from "./home";
@@ -8,7 +10,7 @@ import type { Box } from "./labels";
 import { isResidentSpatial, type SceneChange, type SceneRow } from "./scene-graph";
 import { COMPACT_TWIN_WIDTH, placeChangeTag, tagReach } from "./twin-change-layout";
 import { twinSignalText, type TwinSignal } from "./twin-signals";
-import { VisionDock, cornerBox, standingBox, type Subject } from "./vision-dock";
+import { VisionDock, cornerBox, standingBox, type Shot, type Subject } from "./vision-dock";
 
 const furnitureTypes = new Map([
   ["couch","sofa"], ["chair","dining_chair"], ["refrigerator","fridge"], ["sink","sink_counter"],
@@ -93,12 +95,16 @@ function resolveAnchor(row: SceneRow, engine: TwinEngine, home: HomeIndex, cups:
   return at ? {id:known[0],at} : null;
 }
 
-function faceBox(camera: TwinEngine["camera"], box: BoxSize, crown: WorldPoint): Box {
+/** Heads the callouts keep off: the resident's face, and CLOiD's, whose eyes the camera turns to show. */
+const FACE = {resident:{drop:.23,half:.12}, cloid:{drop:.3,half:.16}} as const;
+
+/** The screen place of a head under its crown: drop (m) from crown to chin, half (m) from the middle to a side. */
+function faceBox(camera: TwinEngine["camera"], box: BoxSize, crown: WorldPoint, {drop,half}: {drop: number; half: number} = FACE.resident): Box {
   const [x,y,z] = crown;
   const top = projectThree(camera,box,crown);
-  const chin = projectThree(camera,box,[x,y-.23,z]);
-  const across = projectThree(camera,box,[x+.12,y,z]);
-  const depth = projectThree(camera,box,[x,y,z+.12]);
+  const chin = projectThree(camera,box,[x,y-drop,z]);
+  const across = projectThree(camera,box,[x+half,y,z]);
+  const depth = projectThree(camera,box,[x,y,z+half]);
   const width = Math.hypot(across.x-top.x,depth.x-top.x);
   const pitch = Math.hypot(across.y-top.y,depth.y-top.y);
   return {
@@ -109,27 +115,59 @@ function faceBox(camera: TwinEngine["camera"], box: BoxSize, crown: WorldPoint):
 
 /**
  * What the Vision panel must not cover, as reach at the floor and at the top (m) and weight: the robot, the resident,
- * and the work the robot is facing (the middle of its view fan, up to counter height).
+ * the work the robot is facing (the middle of its view fan, up to counter height) and a TV's picture.
+ * The robot's work counts only while the robot is in the shot. The panel never moves onto a TV's picture (never), whatever it covers where it is.
  */
 const KEEP = {
   cloid:{base:.32,crown:.16,weight:3}, resident:{base:.3,crown:.14,weight:2}, work:{base:.45,crown:.45,height:.9,weight:1},
+  screen:{weight:2,never:true},
 } as const;
+
+type Project = (point: [number,number,number]) => {x: number; y: number};
+
+/** A TV's picture on the twin: the box of its panel (or its screen, when it has no panel part). Null when the TV is not drawn. */
+function screenBox(engine: TwinEngine, id: string, project: Project): Box | null {
+  const node = engine.find?.(id);
+  const part = node?.getObjectByName(`${id}_panel`) ?? node?.getObjectByName(`${id}_screen`);
+  if (!part) return null;
+  const {min,max} = new Box3().setFromObject(part,true);
+  if (min.x > max.x) return null;
+  const box = {x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
+  for (const x of [min.x,max.x]) for (const y of [min.y,max.y]) for (const z of [min.z,max.z]) {
+    const p = project([x,y,z]);
+    box.x0 = Math.min(box.x0,p.x); box.x1 = Math.max(box.x1,p.x);
+    box.y0 = Math.min(box.y0,p.y); box.y1 = Math.max(box.y1,p.y);
+  }
+  return box;
+}
 
 /**
  * The callouts on the twin. It also keeps the Vision panel off what matters: when the panel would cover the robot,
- * the resident, the work the robot is facing or a callout, it moves to a free corner of the twin, and the callouts keep clear of where it lands.
+ * the resident, the work the robot is facing, a TV's picture or a callout for a while, it moves to the other top corner of the twin, and the callouts
+ * keep clear of where it lands. `clock` is the time (ms) those waits are counted in: a replay passes the film's time, so the panel
+ * moves at the same moments of the film whatever speed it is played at. `view` is the camera the twin is moving to and `moveMs` how long
+ * that move takes: when the view turns to another shot, the panel picks its corner as soon as the camera arrives.
  */
-export function TwinChanges({changes, signals, engine, evidence, home, box}: {
+export function TwinChanges({changes, signals, engine, evidence, home, box, clock, view, moveMs = 0}: {
   changes: readonly SceneChange[];
   signals?: readonly TwinSignal[];
   engine: TwinEngine;
   evidence: TwinEvidence | null;
   home: HomeIndex;
   box: BoxSize;
+  clock?: () => number;
+  view?: Camera | null;
+  moveMs?: number;
 }) {
 
   const overlay = useRef<HTMLDivElement>(null);
   const dock = useMemo(() => new VisionDock(), []);
+  const clockNow = useRef(clock);
+  clockNow.current = clock;
+  const shot = useRef<{view: Camera} & Shot | null>(null);
+  useLayoutEffect(() => {
+    if (view && (!shot.current || !sameShot(shot.current.view,view))) shot.current = {view,id:(shot.current?.id ?? 0) + 1,moveMs};
+  }, [view, moveMs]);
   const docked = useRef<HTMLElement | null>(null);
   const recheck = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => {
@@ -162,6 +200,7 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
     const lines = [...layer.querySelectorAll<SVGLineElement>("[data-change-leader]")];
     const dots = [...layer.querySelectorAll<SVGCircleElement>("[data-change-point]")];
     const boards = layer.closest(".monitor-twin");
+    const tvs = [...home.objects].filter(([,object]) => object.type === "tv").map(([id]) => id);
     const draw = () => {
       const camera = engine.camera;
       if (!camera) return;
@@ -170,7 +209,8 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
       const anchors = new Set<string>();
       const cups = evidence ? resolveCupPlacements(engine,evidence) : [];
       const resident = engine.residentAnchor?.() ?? null;
-      const uncovered = resident ? [faceBox(camera,box,resident)] : [];
+      const head = engine.cloidAnchor?.() ?? null;
+      const uncovered = [...(resident ? [faceBox(camera,box,resident)] : []), ...(head ? [faceBox(camera,box,head,FACE.cloid)] : [])];
       const resolved = annotated.map((entry, i) => {
         const tag = tags[i];
         const line = lines[i];
@@ -199,21 +239,33 @@ export function TwinChanges({changes, signals, engine, evidence, home, box}: {
       if (boards && panel && panel.offsetWidth > 0 && panel.offsetHeight > 0) {
         const frame = boards.getBoundingClientRect();
         const shift = {x:area.left-frame.left-boards.clientLeft, y:area.top-frame.top-boards.clientTop};
-        const onStage = (b: Box, weight: number): Subject => ({x0:b.x0+shift.x,y0:b.y0+shift.y,x1:b.x1+shift.x,y1:b.y1+shift.y,weight});
-        const project = (point: [number,number,number]) => projectThree(camera,box,point);
+        const onStage = (b: Box, weight: number, never = false): Subject => ({x0:b.x0+shift.x,y0:b.y0+shift.y,x1:b.x1+shift.x,y1:b.y1+shift.y,weight,never});
+        const project: Project = point => projectThree(camera,box,point);
         const standing = (top: readonly [number,number,number], {base,crown,weight}: {base:number; crown:number; weight:number}) =>
           onStage(standingBox(project,top,base,crown),weight);
+        const inShot = (b: Box) => b.x1 > 0 && b.y1 > 0 && b.x0 < box.width && b.y0 < box.height;
         const cloid = engine.cloidAnchor?.();
-        const work = engine.cloidView?.();
+        // Out of the shot, what CLOiD looks at is not what the shot is about: in 09 the living shot moved the panel onto the TV
+        // because CLOiD, off the top-left corner at the table, faced into that corner.
+        const seen = cloid && inShot(standingBox(project,cloid,KEEP.cloid.base,KEEP.cloid.crown)) ? cloid : null;
+        const work = seen ? engine.cloidView?.() : null;
+        const screens = tvs.flatMap(id => {
+          const picture = screenBox(engine,id,project);
+          return picture && inShot(picture) ? [onStage(picture,KEEP.screen.weight,KEEP.screen.never)] : [];
+        });
         const subjects = [
-          ...(cloid ? [standing(cloid,KEEP.cloid)] : []),
+          ...(seen ? [standing(seen,KEEP.cloid)] : []),
           ...(work ? [standing([work[0],KEEP.work.height,work[1]],KEEP.work)] : []),
           ...(resident ? [standing(resident,KEEP.resident)] : []),
-          ...projected.map(item => onStage(tagReach(item.point,sizes[item.i] ?? {width:0,height:0}),2)),
+          ...screens,
+          ...projected.flatMap(item => {
+            const reach = tagReach(item.point,sizes[item.i] ?? {width:0,height:0},box);
+            return reach ? [onStage(reach,2)] : [];
+          }),
         ];
         const stage = {width:boards.clientWidth,height:boards.clientHeight};
         const corner = {x0:panel.offsetLeft,y0:panel.offsetTop,x1:panel.offsetLeft+panel.offsetWidth,y1:panel.offsetTop+panel.offsetHeight};
-        const wait = dock.place(performance.now(),corner,stage,subjects);
+        const wait = dock.place(clockNow.current?.() ?? performance.now(),corner,stage,subjects,shot.current ?? undefined);
         clearTimeout(recheck.current);
         if (wait !== null) recheck.current = setTimeout(() => engine.requestRender?.(),wait);
         const to = cornerBox(dock.corner,corner,stage);

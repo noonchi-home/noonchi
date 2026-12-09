@@ -179,6 +179,20 @@ describe("폰 보정 기록", () => {
     expect(rig(dir).recorder.replay(SHA)).toEqual({use:"video",walks,yawLead,start:[10.8,2.7],startYaw:117});
   });
 
+  it("로봇이 떠나지 않은 영상(08 타이머 뒤 복귀)은 이동 명령 때 그릴 가려던 길(plans)을 읽는다", () => {
+    const dir = tempDir();
+    const plans = {table:[[9.3,2.54],[9.3,4.5]]};
+    writeFileSync(join(dir,"sources.json"), JSON.stringify([{source:"08.MOV",ref:SHA}]));
+    writeFileSync(join(dir,"placements.json"), JSON.stringify({takes:{
+      t:{title:"08",source:"08.MOV",position:[10.84,2.54],yawDeg:116,track:"yaw",plans}
+    }}));
+    expect(rig(dir).recorder.replay(SHA)).toEqual({use:"yaw",walks:[],plans});
+    writeFileSync(join(dir,"placements.json"), JSON.stringify({takes:{
+      t:{title:"08",source:"08.MOV",position:[10.84,2.54],yawDeg:116,track:"yaw",plans:{bed:[[1,1]]}}
+    }}));
+    expect(() => rig(dir).recorder.replay(SHA)).toThrow(CameraTrackError);
+  });
+
   it("영상 목록: macOS에서 온 sources.json의 NFD 한글 이름도 placements.json의 NFC 이름과 짝짓는다", () => {
     const dir = tempDir();
     const nfd = "시나리오 2_(물컵)/물컵치우기(기다림x).MOV".normalize("NFD");

@@ -3,9 +3,11 @@
 // 키 큰 가구는 자른 자리에 몸통 색 뚜껑을 덮어 꽉 찬 가구로 보이고, 낮춘 벽의 창은 그 자리 낮은 유리 난간이다.
 import * as THREE from "three";
 import { collectWalls, cutAction, furnitureAction, upperVisible } from "@viewer/walls.mjs";
+import type { XZ } from "../../../../src/contract/plan.ts";
 import { scene3d } from "../../../../src/design/tokens.ts";
 import type { Manifest } from "./materials";
 import { basis, type OrthoCamera } from "./projection";
+import { seeThroughOpacity, unusedRoomParts } from "./see-through";
 
 /** 자른 가구 속(뒷면) = 몸통 색 × 이 값(구운 빛 없이 그늘 정도). */
 const INSIDE = 0.62;
@@ -13,13 +15,17 @@ const INSIDE = 0.62;
 const LID = 0.9;
 /** 뚜껑은 자르기 높이보다 이만큼 위(m): 자른 판 끝과 겹쳐 깜박이지 않게. */
 const LID_LIFT = 0.002;
+/** 비치는 벽 밑을 배경색으로 덮는 토막: 바닥판 밑(m)부터 바닥 바로 위(m)까지. 바닥 위로 3mm 올라와야 벽 자리 바닥 가장자리의 검은 줄이 가려진다. */
+const FOOT_BOTTOM = -0.3;
+const FOOT_TOP = 0.003;
 
-export interface PlanWall { id: string; kind?: string; faces?: { room?: string; normal: number[] }[] }
+export interface PlanWall { id: string; kind?: string; thickness?: number | null; a?: readonly number[] | null; b?: readonly number[] | null; faces?: { room?: string; normal: number[] }[] }
 /** 서버 장면(/api/scene)에서 쓰는 칸만. */
 export interface SceneData {
   plan: {
+    rooms?: { id: string; polygon: XZ[] }[];
     walls: PlanWall[];
-    doors?: { id: string; wall?: string; kind?: string }[];
+    doors?: { id: string; wall?: string; kind?: string; connects?: string[] }[];
     windows?: { id: string; wall?: string }[];
     wall_cut_height?: number;
   };
@@ -30,6 +36,7 @@ export interface SceneEntry {
   type?: string;
   category?: string;
   mount?: string;
+  room?: string | null;
   plan?: { wall?: string | null; elevation?: number } | null;
   attrs?: Record<string, unknown[]>;
   states?: Record<string, unknown>;
@@ -98,6 +105,10 @@ export function applyDefaultView(o: {
   /** 단면 뚜껑 판의 가운데(three 좌표). */
   target: THREE.Vector3;
   find: (id: string) => THREE.Object3D | null;
+  /** 안 쓰는 방 id(see-through.ts UNUSED_ROOMS). 기본 보기에서 그 방의 벽 · 문 · 창 · 가구 · 바닥을 늘 비쳐 보이게 그린다. */
+  unused?: readonly string[];
+  /** 안 쓰는 방에 닿아도 그대로 그리는 벽 id(see-through.ts SOLID_WALLS). */
+  solidWalls?: readonly string[];
 }) {
   const { root, scene, data, view, heading, cut, target, find } = o;
   const walls = collectWalls(root, data.plan.walls);
@@ -254,9 +265,79 @@ export function applyDefaultView(o: {
     const node = find(id);
     return node ? [{id,node,visible:node.visible}] : [];
   });
+  // 안 쓰는 방: 기본 보기에서 늘 다 흐린 정도로 그린다. 합치지 않고(keep), 잘라도 어두운 단면 · 뚜껑 · 속을 달지 않는다(흐린 물건 위에 진하게 뜬다).
+  const drawn = (root.getObjectByName("drawn")?.children ?? []).map(n => {
+    const center = new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
+    return {id:n.name.replace(/^drawn_/,""),at:[center.x,center.z] as XZ};
+  });
+  const unusedParts = unusedRoomParts(data,o.unused ?? [],drawn,o.solidWalls);
+  const unused = new Map(unusedParts.ids.flatMap(id => {
+    const node = find(id);
+    return node ? [[id,node] as const] : [];
+  }));
+  // 비치는 벽 밑: 구운 빛이 벽 자리 바닥 가장자리를 검게 남겼다. 배경색 토막으로 덮어 벽이 없는 자리처럼 보이게 한다.
+  const footMaterial = new THREE.MeshBasicMaterial({ name: "unused_wall_foot", color: scene3d.background, toneMapped: false });
+  const feet = unusedParts.feet.map(({a:[ax,az],b:[bx,bz],thickness}) => {
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(bx-ax,bz-az) + thickness,FOOT_TOP - FOOT_BOTTOM,thickness),footMaterial);
+    foot.name = "unused_wall_foot";
+    foot.position.set((ax+bx)/2,(FOOT_TOP+FOOT_BOTTOM)/2,(az+bz)/2);
+    foot.rotation.y = -Math.atan2(bz-az,bx-ax);
+    scene.add(foot);
+    return foot;
+  });
   const actions: Record<string, number> = {};
   const raised: string[] = [];
+  // 비쳐 보이기: 통째로 서 있는 물건(standing)을 흐리게 그린다. 물건마다 흐린 정도가 달라 재질을 물건마다 따로 복사해 둔다.
+  // 자르기를 다시 정할 때는 먼저 원래 재질로 되돌린다: 자른 재질 · 원래 재질을 고르는 쪽이 흐린 재질을 원래 것으로 알면 안 된다.
+  const nodeOf = new Map(managed.map(({e,node}) => [e.id,node]));
+  const standing: string[] = [];
+  const faint = new Map<string, { solid: Map<THREE.Mesh, Mats>; copies: Map<string, THREE.Material>; level: number }>();
+  let levels: ReadonlyMap<string, number> = new Map();
+  let mapView = false;
+  const levelOf = (id: string) => mapView && unused.has(id) ? 1 : standing.includes(id) ? levels.get(id) ?? 0 : 0;
+  const solidify = (id: string) => {
+    const state = faint.get(id);
+    if (!state) return;
+    for (const [mesh,material] of state.solid) mesh.material = material;
+    state.solid.clear();
+  };
+  const paintSeeThrough = () => {
+    for (const [id,state] of faint) {
+      if (levelOf(id) > 0) continue;
+      solidify(id);
+      for (const copy of state.copies.values()) copy.dispose();
+      faint.delete(id);
+    }
+    for (const id of new Set([...levels.keys(),...(mapView ? unused.keys() : [])])) {
+      const node = nodeOf.get(id) ?? unused.get(id);
+      const level = levelOf(id);
+      if (!node || level <= 0) continue;
+      const state = faint.get(id) ?? { solid: new Map<THREE.Mesh, Mats>(), copies: new Map<string, THREE.Material>(), level: -1 };
+      // 그려 둔 그대로면 건너뛴다: 그림마다 부르고, 안 쓰는 방은 메시가 많다
+      if (state.level === level && state.solid.size) continue;
+      state.level = level;
+      faint.set(id,state);
+      const opacity = seeThroughOpacity(level);
+      node.traverse((m) => {
+        if (!(m instanceof THREE.Mesh) || m.userData.isStencil || m.userData.isInside || m.userData.isLid) return;
+        if (!state.solid.has(m)) state.solid.set(m,m.material as Mats);
+        const solid = state.solid.get(m)!;
+        const faded = flat(solid).map((x) => {
+          let copy = state.copies.get(x.uuid);
+          // 깊이는 쓰지 않는다: 뒤에 그리는 반투명한 것(그림자 · 유리)이 흐린 물건에 가려 사라지지 않게.
+          if (!copy) { copy = Object.assign(x.clone(), { transparent: true, depthWrite: false }); state.copies.set(x.uuid,copy); }
+          copy.opacity = x.opacity * opacity;
+          return copy;
+        });
+        m.material = Array.isArray(solid) ? faded : faded[0]!;
+      });
+    }
+  };
   const setInterior = (interior: boolean, removed: (id: string) => boolean, activitySeat: string | null, initial = false) => {
+    for (const id of faint.keys()) solidify(id);
+    mapView = !interior;
+    for (const foot of feet) foot.visible = !interior;
+    standing.length = 0;
     raised.splice(0,raised.length,...walls.filter(w => upperByWall.get(w.id)).map(w => w.id).sort());
     for (const w of walls) if (w.upper instanceof THREE.Object3D) w.upper.visible = interior || upperByWall.get(w.id) === true;
     for (const rail of railOf.values()) rail.visible = false;
@@ -266,23 +347,26 @@ export function applyDefaultView(o: {
       const wallAction = hide ? "hide" : tall ? "clip" : cutAction(e,upperByWall,cut,wallOf);
       const act = furniture ?? (rail && wallAction === "clip" ? "rail" : wallAction);
       actions[act] = (actions[act] ?? 0) + 1;
+      if (!interior && act === "none" && !observer.has(e.id) && !removed(e.id)) standing.push(e.id);
       if ((!initial && !variable) || removed(e.id)) continue;
       if (rail) rail.visible = !interior && act === "rail";
       node.visible = interior ? !observer.has(e.id) : (act !== "hide" && act !== "rail") || activitySeat === e.id;
       if (furniture) continue;
       const clip = !interior && act === "clip";
+      const faded = unused.has(e.id);
       for (const part of doorParts) {
         setClipped(part,clip,false);
-        setInside(part,clip);
+        if (!faded) setInside(part,clip);
       }
-      setClipped(node,clip,!tall);
-      if (tall) {
+      setClipped(node,clip,!tall && !faded);
+      if (tall && !faded) {
         setInside(node,clip);
         setLid(node,clip);
       }
     }
     for (const {id,node,visible} of unattachedObservers) if (!removed(id)) node.visible = !interior && visible;
     capPlane.visible = !interior;
+    paintSeeThrough();
   };
   setInterior(false,() => false,null,true);
   return {
@@ -295,8 +379,15 @@ export function applyDefaultView(o: {
     },
     raised,
     actions,
+    /** 지금 통째로 서 있는 물건 id: 자르거나 숨기지 않은 것. 이 가운데 몸을 가린 것만 비쳐 보이게 할 수 있다. */
+    standing,
+    /** 물건 id → 흐린 정도(0 그대로 … 1 다 흐림). 빠진 물건은 원래 재질로 돌아온다. 넘긴 표를 그대로 들고 있다가 자르기를 다시 정할 때 또 읽는다. */
+    setSeeThrough(next: ReadonlyMap<string, number>) {
+      levels = next;
+      paintSeeThrough();
+    },
     uppers: walls.flatMap((w) => (w.upper instanceof THREE.Object3D ? [w.upper] : [])),
     rails: [...railOf.values()],
-    keep: [...managed.filter(object => object.variable).map(object => object.node),...unattachedObservers.map(({node}) => node)],
+    keep: [...managed.filter(object => object.variable).map(object => object.node),...unattachedObservers.map(({node}) => node),...unused.values()],
   };
 }

@@ -150,6 +150,37 @@ describe("cloidNow: 영상별 재생 설정(placements.json track)", () => {
     expect([at(null, 2000).moving, at(null, 4000).moving]).toEqual([true, false]);
   });
 
+  it("폰이 처음 자리에 서 있기만 한 영상(08 타이머 뒤 복귀: 사람이 돌아와 폰은 가지 않았다)은 로봇이 제자리에 있고 이동 명령은 가려던 길로만 그린다", () => {
+    // 폰은 [9,0] 둘레 20cm 안에 있었다. 로봇은 6초에 식탁 앞 [4,0]으로 가라는 명령을 받고, 사람이 돌아와 앉아 14초에 취소된다.
+    const still = track([
+      { ms: 0, position: [9, 0], yaw_deg: 120, pitch_deg: -25, height_m: 1.4 },
+      { ms: 5000, position: [9.1, .1], yaw_deg: 124, pitch_deg: -25, height_m: 1.4 },
+      { ms: 19000, position: [8.95, 0], yaw_deg: 122, pitch_deg: -25, height_m: 1.4 },
+    ]);
+    const moves = [{ atMs: 6000, endMs: 14000, target: "table" as const }];
+    const at = (ms: number) => cloidNow({ start: begin, moves, way, track: still, ms, replay: { use: "yaw", walks: [] } })!;
+    for (const ms of [2500, 6000, 8500, 13999, 14000, 18000]) {
+      expect(at(ms).eye.position).toEqual([9, 0]);
+      expect(at(ms).eye.yaw_deg).toBeCloseTo(trackPose(still, ms)!.yaw_deg);
+      expect(at(ms).moving).toBe(false);
+    }
+    // 명령을 받은 때부터 취소될 때까지 처음 자리 → 식탁 앞 길 전체를 그린다
+    for (const ms of [6000, 8500, 13999]) {
+      expect(at(ms).route).toEqual([[9, 0], [4, 0]]);
+      expect(at(ms).leg).toEqual([[9, 0], [4, 0]]);
+      expect(at(ms).planned).toBe(true);
+    }
+    for (const ms of [5999, 14000, 18000]) {
+      expect(at(ms).route).toBeNull();
+      expect(at(ms).planned).toBeFalsy();
+    }
+    // 영상 설정에 가려던 길(plans)이 있으면 격자 길 대신 그 길(09 컵 치우기 길처럼 옆으로 간 뒤 식탁 쪽으로)
+    const replay = { use: "yaw" as const, walks: [], plans: { table: [[9, 3], [4, 3], [4, 0]] as XZ[] } };
+    const planned = cloidNow({ start: begin, moves, way, track: still, ms: 8500, replay })!;
+    expect(planned.route).toEqual([[9, 0], [9, 3], [4, 3], [4, 0]]);
+    expect(planned.eye.position).toEqual([9, 0]);
+  });
+
   it("방향 기록이 없는 20초 칸(보정 화면 칸)은 걷기 방향, 기록이 있는 칸은 기록 방향", () => {
     // TWO는 0~20초 칸에만 점이 있다(1·2초). 20~40초 칸에서 식탁으로 걷는다
     const replay = { use: "video" as const, walks: [{ fromMs: 21000, toMs: 23000, to: "table" as const }] };

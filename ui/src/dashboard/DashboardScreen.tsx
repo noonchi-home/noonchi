@@ -10,6 +10,7 @@ import type { PageLayout, Rect } from "./layout";
 import { MASCOT } from "../lib/mascot-image";
 import { PreDrawing, useFontsLoaded, usePredecode, usePreDraw } from "./motion";
 import { PhonePane, type PhoneSlot } from "./PhonePane";
+import type { XrPose } from "./PointsLayer";
 import { TwinControls, TwinSettings } from "./ReplayControls";
 import { SettingsDialog } from "./SettingsDialog";
 import { TraceTable } from "./TraceTable";
@@ -49,6 +50,8 @@ export interface ScreenProps {
   /** 지도가 첫 그림을 다 그렸는가. */
   mapReady: boolean;
   phone: PhoneSlot;
+  /** 폰이 WebXR로 보낸 지금 눈 자세(없으면 null). 라이브 Vision의 특징점 옆에 방향 · 기울기로 적는다. */
+  eye?: XrPose | null;
   /** 마지막 물체 모양(seen) 저장소. 대시보드 폰 칸의 마스크 층만 듣는다. */
   seen: SeenStore;
   hub: HubState;
@@ -113,7 +116,7 @@ function useSettings(): [boolean, (open: boolean) => void] {
  * 라이브와 녹화 세션은 MonitorLayout에서 판단·트윈·관찰 기록을 배치한다.
  * 설정 창은 Ctrl+1로만 연다(기본 라이브 보기에는 설정 단추가 없다).
  */
-export function DashboardScreen({ index, plan, step, connected, map, mapProvidesSettings = false, mapReady, trace, onTwin, command, onPhoneDelay, phone, seen, hub,
+export function DashboardScreen({ index, plan, step, connected, map, mapProvidesSettings = false, mapReady, trace, onTwin, command, onPhoneDelay, phone, eye = null, seen, hub,
   day = null, reflecting, onFinishDay, finishFailed = false, finishReopen = 0, reflection = null, learning, onLearning, compare, onCompare, system, sceneRows, manual, recordedLayout, replayNavigation }: ScreenProps) {
   const main = useRef<HTMLElement>(null);
   const view = useBoxSize(main, true);
@@ -147,9 +150,9 @@ export function DashboardScreen({ index, plan, step, connected, map, mapProvides
   );
   const recording = manual && !manual.live;
   const liveStep = system?.activeStep ?? (plan && step?.status === "active" ? {plan_id: plan.id, number: index, label: step.label} : system?.activeStep);
-  const vision = (contain = false) => recording ? <ManualFilm session={manual} showCommand={false} /> :
+  const vision = (contain = false) => recording ? <ManualFilm session={manual} /> :
     <PhonePane slot={phone} seen={seen} connected={connected} command={command ?? (learning && phone.kind !== "none" ? WORDS.learning : null)}
-      onDelay={onPhoneDelay} onVideoSize={onVideoSize} contain={contain} />;
+      onDelay={onPhoneDelay} onVideoSize={onVideoSize} contain={contain} eye={eye} />;
   const stage = <section role="group" aria-label="Digital Twin" className="monitor-twin">
     {recording ? <RecordedHome session={manual} layout={recordedLayout} onReady={onRecordedReady} navigation={replayNavigation} /> : twin}
     <div role="group" aria-label="Vision" className="monitor-vision"

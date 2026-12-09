@@ -4,7 +4,11 @@ import { TAKE09_WORK_HEADINGS } from "../../../src/shared/take09-calibration.ts"
 import { TRACK_SEG_MS } from "../../../src/shared/track-segment.ts";
 import { REGISTERED_SOURCE_FILM, sourceDirectionAt } from "./source-direction";
 
-export type NativeCalibration = { replay: CameraTrackReplay; track: CameraTrack | null; filmSha?: string | null };
+/**
+ * body: the robot's body turns along each walk and pivots at its corners, which takes part of the walk's time.
+ * Without it the position moves evenly along the walk. Left out, only the film with a source-direction calibration has a body.
+ */
+export type NativeCalibration = { replay: CameraTrackReplay; track: CameraTrack | null; filmSha?: string | null; body?: boolean };
 type SavedReplay = Required<CameraTrackReplay> & {
   use: "video";
   walks: (CameraTrackReplay["walks"][number] & { path: XZ[] })[];
@@ -84,12 +88,13 @@ function chassisOnRoute(leg: XZ[], initialYaw: number, elapsed: number, duration
   return {at:leg.at(-1)!,rest:[],chassis};
 }
 
-function positionAt(replay: CameraTrackReplay | undefined, ms: number, film: string | null): PositionSample {
+function positionAt(replay: CameraTrackReplay | undefined, ms: number, film: string | null, body: boolean): PositionSample {
   let position = replay?.start ?? null;
   let source = position ? "placements.json#position" : null;
   let at = 0;
   let connected = position !== null;
-  let workYaw = film === REGISTERED_SOURCE_FILM ? replay?.startYaw ?? null : null;
+  // The body starts facing the way the film was shot from (placements.json yawDeg) and turns along each walk.
+  let workYaw = body ? replay?.startYaw ?? null : null;
   let arrivalYaw = workYaw;
   const station = (time: number) => {
     if (arrivalYaw === null || workYaw === null) return null;
@@ -157,7 +162,8 @@ interface PhoneSample {
   status: Status;
 }
 
-function phoneAt(points: CameraTrack["points"], ms: number): PhoneSample | null {
+/** 영상 시각 ms에 녹화된 폰(WebXR) 자세: 두 기록 사이는 고르게 잇고, 기록이 빈 구간에서는 앞 기록을 둔다. 첫 기록 전이면 null. */
+export function phoneAt(points: CameraTrack["points"], ms: number): PhoneSample | null {
   let lo = 0, hi = points.length;
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2);
@@ -186,7 +192,7 @@ type DirectionKind = "source-video" | "phone" | "placement";
 export function nativePoseAt(calibration: NativeCalibration | null, ms: number) {
   const data = calibration?.replay.use === "video" && Number.isFinite(ms) && ms >= 0 ? calibration : null;
   const film = data?.filmSha ?? data?.track?.sha ?? null;
-  const sample = positionAt(data?.replay, ms, film);
+  const sample = positionAt(data?.replay, ms, film, data?.body ?? film === REGISTERED_SOURCE_FILM);
   const source = data && sourceDirectionAt(film, ms);
   const phoneMs = data && !source ? ms + leadAt(data.replay.yawLead, ms) : null;
   const phone = data?.track ? phoneAt(data.track.points, phoneMs ?? ms) : null;

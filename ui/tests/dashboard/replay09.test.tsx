@@ -165,7 +165,8 @@ it("restores the original phone caption and video time when seeking back across 
     expect(!!within(settings).queryByText(waitCaption)).toBe(caption);
     fireEvent.keyDown(settings, {key:"Escape"});
     expect(video.currentTime).toBe(seconds);
-    expect(within(vision).queryByText(waitCaption)).toBeNull();
+    // The Vision film is the phone's camera: it carries the command the phone shows at that moment.
+    expect(!!within(vision).queryByText(waitCaption)).toBe(caption);
   }
 });
 

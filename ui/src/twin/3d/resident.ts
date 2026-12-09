@@ -3,6 +3,7 @@ import { color } from "../../../../src/design/tokens";
 import { ContactShadow } from "./contact-shadow";
 import type { TwinEngine } from "./engine";
 import { DINING_MUG_YAW, MUG_HANDLE_X, MUG_HANDLE_Y, MUG_RIM_HEIGHT, MUG_RIM_RADIUS } from "./mug";
+import type { Body } from "./see-through";
 
 type Posture = "standing" | "seated";
 type Position = readonly [number, number, number];
@@ -228,12 +229,30 @@ const STANCE = .62;
 const PALM = new THREE.Vector3(0,.053,0);
 const HANDLE = new THREE.Vector3(MUG_HANDLE_X+.019,MUG_HANDLE_Y,0);
 const UP = new THREE.Vector3(0,1,0);
+/** Most the hand's finger axis may turn away from the forearm while holding the mug (rad); the relaxed seated hand already sits ~19° off. */
+const WRIST_BEND = THREE.MathUtils.degToRad(22);
+
+/** `hand` turned the least amount that brings its finger axis within `limit` of `forearm`. */
+function withinBend(hand: THREE.Quaternion, forearm: THREE.Vector3, limit: number) {
+  const fingers = UP.clone().applyQuaternion(hand);
+  const angle = fingers.angleTo(forearm);
+  if (angle <= limit) return hand.clone();
+  const axis = new THREE.Vector3().crossVectors(forearm,fingers);
+  if (axis.lengthSq() < 1e-10) return hand.clone();
+  const allowed = forearm.clone().applyAxisAngle(axis.normalize(),limit);
+  return new THREE.Quaternion().setFromUnitVectors(fingers,allowed).multiply(hand);
+}
 /**
  * The shipped avatar's foot around its ankle bone (m): the sole reaches `side` outward and `half` fore and aft of a point `ahead` of the ankle.
  * The floor shadow spreads `reach` times that. It fades as the lower ankle rises from `lifted` to `gone` (a standing ankle is at .09).
  * The shadow the body casts is `body` wide (half-width) and as tall as the head bone plus `crown`.
  */
 const FOOT = {side:.08, half:.125, ahead:.045, reach:1.7, lifted:.16, gone:.5, body:.17, crown:.2};
+/** How high the resident's head reaches (m), standing and seated. */
+const STANDING_M = 1.7;
+const SEATED_M = 1.3;
+/** Half the resident's width (m). */
+const BODY_RADIUS_M = .22;
 
 export class ResidentView {
   private readonly group = new THREE.Group();
@@ -299,6 +318,13 @@ export class ResidentView {
     this.requestRender();
   }
 
+  /** The column the resident's body fills (m): from the floor, or from the seat while seated, to the head. Null while hidden. */
+  body(): Body | null {
+    if (!this.group.visible) return null;
+    const seated = !this.transition && this.placement?.kind === "seated";
+    return {x:this.group.position.x, z:this.group.position.z, bottom:seated ? NOMINAL_SEAT_HEIGHT : 0, top:seated ? SEATED_M : STANDING_M, radius:BODY_RADIUS_M};
+  }
+
   anchor(): [number, number, number] | null {
     if (!this.group.visible || this.model.kind !== "ready" || !this.model.head.length) return null;
     this.group.updateMatrixWorld(true);
@@ -357,14 +383,26 @@ export class ResidentView {
     const fingers = new THREE.Vector3(-1,0,0).applyQuaternion(rotation);
     const handRotation = new THREE.Quaternion().setFromUnitVectors(UP.clone().applyQuaternion(restHand),fingers)
       .multiply(restHand);
-    const wrist = this.group.localToWorld(palmTarget).sub(PALM.clone().applyQuaternion(handRotation));
     const extend = THREE.MathUtils.smoothstep(reach,.19,.99);
-    const target = hand.getWorldPosition(new THREE.Vector3()).lerp(wrist,extend);
-    target.y += .14*Math.sin(Math.PI*reach);
+    const restWrist = hand.getWorldPosition(new THREE.Vector3());
     const bend = elbow.getWorldPosition(new THREE.Vector3()).sub(shoulder.getWorldPosition(new THREE.Vector3())).normalize()
       .lerp(new THREE.Vector3(-1,-.62,.15).normalize().applyQuaternion(this.group.quaternion),extend);
-    fitLimb(shoulder,elbow,hand,target,bend);
-    hand.quaternion.copy(elbow.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(restHand.slerp(handRotation,extend)));
+    const grip = restHand.clone().slerp(handRotation,extend);
+    const arm = [shoulder,elbow,hand].map(bone => bone.quaternion.clone());
+    let held = grip.clone();
+    // The grip alone ignores where the forearm can come from and bent the wrist ~80° while drinking: keep the hand
+    // within WRIST_BEND of the forearm, refit the arm so the palm still meets the handle, and repeat until both agree.
+    for (let pass = 0; pass < 4; pass++) {
+      [shoulder,elbow,hand].forEach((bone,i) => bone.quaternion.copy(arm[i]!));
+      this.group.updateMatrixWorld(true);
+      const wrist = this.group.localToWorld(palmTarget.clone()).sub(PALM.clone().applyQuaternion(held));
+      const target = restWrist.clone().lerp(wrist,extend);
+      target.y += .14*Math.sin(Math.PI*reach);
+      fitLimb(shoulder,elbow,hand,target,bend);
+      const forearm = hand.getWorldPosition(new THREE.Vector3()).sub(elbow.getWorldPosition(new THREE.Vector3())).normalize();
+      held = withinBend(grip,forearm,WRIST_BEND);
+    }
+    hand.quaternion.copy(elbow.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(held));
     this.group.scale.set(this.footprint,1,this.footprint);
     this.posedCup = {at:hand.localToWorld(PALM.clone()).sub(handle).toArray(),rotation};
   }

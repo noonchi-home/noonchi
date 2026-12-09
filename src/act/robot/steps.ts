@@ -314,6 +314,13 @@ export class Steps extends Part {
     // 따라가는 컵이 새 id로 이어졌으면 따르기 창도 옮긴다
     if (step.kind === "do") this.window(r, windowOf(step));
     const world = this.o.state.view();
+    const read=this.picturedCupArrival(r,step,next,world);
+    if (read!==null) {
+      // 도착 사진이 떠난 뒤 그 컵을 다시 본 사진이다(start.ts held): 다음 사진을 더 기다리지 않는다
+      if (r.meal && !r.verify && r.leftAt!=null) r.verify={objectId:next!.object ?? r.meal.object,since:r.leftAt,at:read};
+      this.advance(r);
+      return true;
+    }
     if (this.picturedSinkArrival(r,step,next,world)) {
       this.advance(r);
       return true;
@@ -362,6 +369,27 @@ export class Steps extends Part {
     const taken=!!cup && performerHolds(cup);
     if (taken) r.heldBeforePick=true;
     return taken;
+  }
+
+  /** 폰 자리가 없는 녹화의 식탁 도착: 이동 명령 뒤에 찍힌 지금 사진이 다음 단계에서 집을 컵 안을 읽었으면(그 사진의 내용물 답: 비었음 · 남음) 그 컵 앞에 와 있다.
+   *  그 사진의 촬영 시각, 아니면 null. 멀리서 본 사진은 「안이 안 보임」이라 도착이 아니다.
+   *  이 규칙이 없으면 이동 단계가 시연자가 컵을 든 것을 확인한 뒤에야 끝나(performerTookCup) 집기 명령이 든 뒤에 나간다
+   *  (실제 09: 컵 안을 읽은 사진 56.0초, 손 뻗음 57.6초, 든 것 확인 63.8초). */
+  private picturedCupArrival(r:Run, step:AgentStep, next:AgentStep | undefined, world:WorldView):number | null {
+    const manual=r.decision.manualCup, photo=world.household_photo;
+    if (!photo || photo.proof || r.asking || manual?.selection!=="carry_cup" || manual.inspectOnly) return null;
+    if (step.kind!=="go" || !step.until || !("phone_near" in step.until) || step.until.phone_near!==step.target ||
+      step.until.within_m!==undefined) return null;
+    if (next?.kind!=="pick" || !next.object || next.target!==next.object) return null;
+    const now=this.clock.now();
+    const eye=this.conditionView(world).eye;
+    if (eye && now-eye.at_ms<=FRESH_MS) return null;
+    if (photo.at_ms<r.stepAt || photo.at_ms!==world.frame_ms || photo.at_ms>now || now-photo.at_ms>(this.o.staleMs ?? STALE_DEFAULT_MS)) return null;
+    const target=followedId(world,r.alias.get(next.object) ?? next.object);
+    const cup=world.objects.find(o=>o.id===target && o.cls==="cup" && o.status==="present" && o.last_seen_ms===photo.at_ms);
+    const inside=cup?.facts.contents;
+    if (!cup || cup.carried || cup.facts.place?.value==="in_hand" || !inside || inside.at_ms!==photo.at_ms) return null;
+    return inside.value==="empty" || inside.value==="has_contents" ? photo.at_ms : null;
   }
 
   private picturedSinkArrival(r:Run, step:AgentStep, next:AgentStep | undefined, world:WorldView):boolean {

@@ -70,6 +70,18 @@ export function replayRoutes({route,opts}: RouteKit) {
     if (meta.film !== sha) throw new HttpError(404,"영상의 깊이 자료가 없습니다.");
     return read(dir,"surface.json");
   });
+  // 그 영상의 프레임별 물체 모양(scripts/replay-detections.ts). Vision 화면이 영상 위에 그린다
+  route("GET",/^\/api\/replays\/([\w-]+)\/api\/manual-learning\/seen\/([a-f0-9]{64})$/, async (_,__,[id,sha]) => {
+    const {dir,meta} = getTake(opts.sceneRuntimeDir,id);
+    if (meta.film !== sha) throw new HttpError(404,"영상의 물체 인식 기록이 없습니다.");
+    return read(dir,"seen.json");
+  });
+  // 그 영상에서 찾아 따라간 특징점(scripts/replay-points.ts). Vision 화면이 영상 위에 점으로 그린다
+  route("GET",/^\/api\/replays\/([\w-]+)\/api\/manual-learning\/points\/([a-f0-9]{64})$/, async (_,__,[id,sha]) => {
+    const {dir,meta} = getTake(opts.sceneRuntimeDir,id);
+    if (meta.film !== sha) throw new HttpError(404,"영상의 특징점 기록이 없습니다.");
+    return read(dir,"points.json");
+  });
   route("GET",/^\/api\/replays\/([\w-]+)\/api\/phone\/camera-track\/([a-f0-9]{64})$/,async (_,__,[id,sha]) => {
     const {dir,meta} = getTake(opts.sceneRuntimeDir,id);
     if (meta.film !== sha) throw new HttpError(404,"영상의 보정 기록이 없습니다.");

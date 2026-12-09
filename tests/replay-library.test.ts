@@ -28,6 +28,16 @@ it("opens an installed take, its own clock and seekable film on the normal hub w
     file("surface.json",{version:1,film:meta.film,times:[0]});
     expect(await (await fetch(base+"/surface/"+meta.film)).json()).toMatchObject({film:meta.film,times:[0]});
     expect((await fetch(base+"/surface/"+"2".repeat(64))).status).toBe(404);
+    // Object shapes detected on the film, drawn over the Vision film.
+    expect((await fetch(base+"/manual-learning/seen/"+meta.film)).status).toBe(404);
+    file("seen.json",{version:1,film:meta.film,stepMs:100,frame:{width:960,height:540},frames:[[]]});
+    expect(await (await fetch(base+"/manual-learning/seen/"+meta.film)).json()).toMatchObject({film:meta.film,stepMs:100,frames:[[]]});
+    expect((await fetch(base+"/manual-learning/seen/"+"2".repeat(64))).status).toBe(404);
+    // Points followed on the film, drawn over the Vision film.
+    expect((await fetch(base+"/manual-learning/points/"+meta.film)).status).toBe(404);
+    file("points.json",{version:1,film:meta.film,stepMs:100,frame:{width:320,height:180},frames:[[1,10,20]],turnDeg:[0]});
+    expect(await (await fetch(base+"/manual-learning/points/"+meta.film)).json()).toMatchObject({film:meta.film,stepMs:100,frames:[[1,10,20]],turnDeg:[0]});
+    expect((await fetch(base+"/manual-learning/points/"+"2".repeat(64))).status).toBe(404);
     expect(await (await fetch(url+"/api/replays")).json()).toEqual({replays:[meta]});
     expect(await (await fetch(base+"/manual-learning?seq=0")).json()).toEqual(snapshot);
     expect(await (await fetch(base+"/manual-learning/bus?afterId=1&limit=1&traceAfterId=0")).json()).toEqual({events:[{id:3}],trace:[{id:2}]});

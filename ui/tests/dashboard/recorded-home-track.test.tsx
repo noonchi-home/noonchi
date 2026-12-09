@@ -210,6 +210,50 @@ describe("녹화 재생 트윈의 카메라 길", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it("frames any saved replay like 09: the robot follows that film's registered walks and the camera goes where it works", async () => {
+    const film = "44fd268a9ac74ea9320b61001fed991ba016a125af5e78d6ab269c55cb4f9021";
+    history.replaceState(null, "", "/?replay=04-8&film=" + film);
+    const walks = [
+      {fromMs:45800,toMs:52300,to:"table",path:[[9.3,2.7],[9.3,4.5]]},
+      {fromMs:63700,toMs:77400,to:"sink",path:[[9.3,4.5],[9.3,2.7],[6.6,2.7],[6.6,0.9]]},
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => path.endsWith(film)
+      ? Response.json({track:{...TRACK,sha:film},replay:{use:"video",start:[10.8,2.7],startYaw:118,walks}})
+      : new Response(null, {status:404})));
+    const frameAt = (ms: number) => {
+      const manual = session(ms / 1000, ms);
+      manual.point.playback!.url = "/api/manual-learning/video/" + film + ".mp4";
+      return <RecordedHome session={manual} layout={{...layout,tableId:TABLE,sinkId:SINK}}/>;
+    };
+    const replay = render(frameAt(59000));
+    await waitFor(() => expect(lastEye()?.position).toEqual([9.3,4.5]));
+    const view = engine.current();
+    const table = toScreen(view, SIZE, planToPixel(mapProjection(CAM,view), HOME.objects.get(TABLE)!.position, .75));
+    expect(table.x).toBeGreaterThan(380);
+    expect(table.x).toBeLessThan(620);
+    expect(table.y).toBeGreaterThan(180);
+    expect(table.y).toBeLessThan(430);
+    // The robot turns its body along the way, as in 09: the chassis heading comes with the pose.
+    expect((engine.setEye.mock.calls.at(-1) as unknown[] | undefined)?.[3]).toEqual(expect.any(Number));
+    replay.rerender(frameAt(63700));
+    expect(screen.getByRole("img", {name:"로봇 이동 목적지 · 싱크대"})).toBeVisible();
+    expect(engine.current().azimuth).not.toBe(view.azimuth);
+    expect(engine.setFirstPersonPose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the robot at its start in a saved replay whose film has no registered walks", async () => {
+    const film = "6e2a0d36b2e7cbc8c1059d20de28f6843024f19053359bb901735e65e674a1b1";
+    history.replaceState(null, "", "/?replay=08-6&film=" + film);
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => path.endsWith("start-pose")
+      ? Response.json({ok:true,start:{position:[10.8,2.7],yaw_deg:116}})
+      : path.endsWith(film) ? Response.json({track:{...TRACK,sha:film},replay:{use:"yaw",start:[10.8,2.7],startYaw:116,walks:[]}})
+      : new Response(null, {status:404})));
+    const manual = session(5, 5000);
+    manual.point.playback!.url = "/api/manual-learning/video/" + film + ".mp4";
+    render(<RecordedHome session={manual} layout={{...layout,tableId:TABLE,sinkId:SINK}}/>);
+    await waitFor(() => expect(lastEye()?.position).toEqual([10.8,2.7]));
+  });
+
   it("keeps each arrived workspace through command gaps and returns to the sofa and TV after standby", async () => {
     const film = TAKE09_FILM;
     history.replaceState(null, "", "/?replay=09-7-learned&film=" + film);

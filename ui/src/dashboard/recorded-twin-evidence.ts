@@ -58,7 +58,8 @@ function diningStandingFloor(home: HomeIndex, zones: readonly Zone[], table: str
   return nearby.find(p => chairs.every(chair => distance(p,chair.position) >= .33)) ?? nearby[0] ?? null;
 }
 
-function residentLandmark(relations: readonly SceneRelation[], room: string | undefined, home: HomeIndex, zones: readonly Zone[]) {
+/** roomReported: the room is only what the observer called it, not where the person was measured. */
+function residentLandmark(relations: readonly SceneRelation[], room: string | undefined, home: HomeIndex, zones: readonly Zone[], roomReported = false) {
   const poses = relations.filter(r => /^person(?:_\d+)?$/.test(r.subject) && (r.relation === "sitting_on" || r.relation === "standing_at"));
   if (!poses.length || new Set(poses.map(p => p.relation)).size !== 1) return null;
   const pose = poses.find(p => p.object === "chair") ?? poses[0]!;
@@ -68,9 +69,15 @@ function residentLandmark(relations: readonly SceneRelation[], room: string | un
   const [type, name] = landmarks[key as keyof typeof landmarks];
   const posture = pose.relation === "sitting_on" ? "seated" as const : "standing" as const;
   if (posture === "seated" && type !== "dining_chair" && type !== "sofa") return null;
-  const candidates = [...home.objects].filter(([,o]) => o.type === type && (!room || o.room === room));
+  const all = [...home.objects].filter(([,o]) => o.type === type);
+  const reported = all.filter(([,o]) => !room || o.room === room);
+  // Rooms without a wall between them are easy to mistake, the furniture is not: when the reported room has none of it
+  // and one other room has all of it, the person is there. A measured position is not second-guessed.
+  const elsewhere = roomReported && !reported.length && all.length && all.every(([,o]) => o.room === all[0]![1].room);
+  const candidates = elsewhere ? all : reported;
+  const within = elsewhere ? all[0]![1].room : room;
   const zoneId = type === "fridge" ? "fridge_front" : type === "dining_chair" || type === "dining_table" ? "dining_seat" : null;
-  const zone = zones.find(z => z.id === zoneId && z.room === room && z.polygon.length >= 3);
+  const zone = zones.find(z => z.id === zoneId && z.room === within && z.polygon.length >= 3);
   const center = zone ? zoneCenter(zone) : null;
   let id = candidates.length === 1 ? candidates[0]![0] : null;
   if (type === "dining_chair" && zone && center && relations.some(r => r.object === "dining_table" || r.subject === "dining_table")) {
@@ -149,11 +156,14 @@ function residentEvidence(frame: ResidentFrame, home: HomeIndex, zones: readonly
   const anchoredRoom = sceneRoom ?? measuredRoom;
   const canUseLandmark = seen && !absent && places.size <= 1 && (!reported || sceneRoom) &&
     (!sceneRoom || !measuredRoom || sceneRoom.id === measuredRoom.id);
-  const resident = canUseLandmark ? residentLandmark(current!.relations,anchoredRoom?.id,home,zones) : null;
+  const resident = canUseLandmark ? residentLandmark(current!.relations,anchoredRoom?.id,home,zones,!measuredRoom) : null;
   const said = frame.saidRoom;
   const worldRoom = said && sample?.visible && sample.count === 1 && fresh(said.at_ms,FACT_FRESH_MS) &&
     (!current || said.at_ms >= current.at && seen) ? room(said.room) : null;
-  const observedRoom = measuredRoom ?? sceneRoom ?? worldRoom ?? (resident ? room(home.objects.get(resident.id)?.room) : null);
+  // The furniture the person is at says which room it is, over a reported room that does not have it.
+  const furnitureRoom = resident ? room(home.objects.get(resident.id)?.room) : null;
+  const corrected = furnitureRoom && sceneRoom && furnitureRoom.id !== sceneRoom.id ? furnitureRoom : null;
+  const observedRoom = measuredRoom ?? corrected ?? sceneRoom ?? worldRoom ?? furnitureRoom;
   return {person: absent ? null : position, resident, residentRoom: observedRoom?.id ?? null, residentRoomLabel: observedRoom?.label ?? null};
 }
 

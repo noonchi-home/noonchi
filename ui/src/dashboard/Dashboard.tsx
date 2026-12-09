@@ -328,7 +328,8 @@ function BakedStage({ home, homeData, layout, trace, plans, plan, destination, e
       )}
       {destination && remainingRoute.length > 1 && v && cam &&
         <TwinRoute route={remainingRoute} label={destination.label} projection={v} cam={cam} box={size} engine={engine}/>}
-      {engine && homeData && <TwinChanges changes={changes} signals={signals} engine={engine} evidence={evidence} home={homeData.index} box={size}/>}
+      {engine && homeData && <TwinChanges changes={changes} signals={signals} engine={engine} evidence={evidence} home={homeData.index} box={size}
+        view={cam} moveMs={moveMs}/>}
       <TwinControls>{!diagnostics && !moment && navigation}</TwinControls>
     </section>
   );
@@ -507,7 +508,7 @@ export function Dashboard() {
   return (
     <DashboardScreen
       index={stepIndex(plan)} plan={plan} step={currentStep(plan)} connected={connected} map={map} mapProvidesSettings mapReady={mapReady}
-      phone={phone} command={command} onPhoneDelay={onPhoneDelay}
+      phone={phone} eye={dash.eye} command={command} onPhoneDelay={onPhoneDelay}
       trace={dash.trace} onTwin={onTwin} seen={seen} sceneRows={sceneRows}
       hub={hub}
       day={dash.day} onFinishDay={onFinishDay} finishFailed={finish.failed} finishReopen={finish.reopen}
