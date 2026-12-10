@@ -16,6 +16,7 @@ import { eyeHeightOf, floorLookup, homeBounds, readScenePlan } from "../../layou
 import { EyeFeed, StartStore, createPhoneServer, describeStart, estimateViewpoint, orderPhoneUrls, readStartPose, startPosePath, twinLandmarks, wallSegments, type StartPose } from "../../phone/index.js";
 import { androidTwaStatements } from "../../phone/index.js";
 import { repoPath } from "../../shared/paths.js";
+import { PHOTO_KEYWORD_FRAME_MS, photoKeywordCamera } from "../../observe/index.js";
 import { PHONE_SESSION, TALK_QUIET_MS, type HomeCore } from "./core.js";
 import { photoRecorder } from "./history-writes.js";
 import { eyeWalkerOf } from "./walking.js";
@@ -228,12 +229,15 @@ export async function startPhone(core: HomeCore): Promise<void> {
       return { handled: false };
     },
     ...(observe ? {
-      engineMs: observe.config.engineMs,
+      engineMs: core.photoKeywords ? Math.min(PHOTO_KEYWORD_FRAME_MS, observe.config.engineMs) : observe.config.engineMs,
       onEngine: (jpeg, h, eye, view, at, connection) => {
+        if (core.closed) return;
+        core.photoKeywords?.onEngine(jpeg, h, at, connection, h.tracking === "limited" ? undefined : photoKeywordCamera(view, h.width, h.height));
         if (core.manual && core.phone && !core.phone.acceptsManualActions()) core.tracker?.cancelManualCup({kind:"replay"});
         engineHeaders.set(jpeg, h);
         observe.onEngine(jpeg, h, eye, view, at, connection);
       },
+      onEngineEnd: (...source) => { void core.photoKeywords?.endConnection(...source); },
     } : {}),
   });
   core.phone = phone;

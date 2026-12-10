@@ -44,6 +44,17 @@ COPY package.json tsconfig.json ./
 COPY src src
 COPY twin twin
 COPY scripts scripts
+COPY services/photo-keywords services/photo-keywords
+ARG KEYWORD_SOURCE=world
+RUN if [ "$KEYWORD_SOURCE" = yolo ]; then \
+      apt-get update && apt-get install -y --no-install-recommends python3-venv libgl1 libglib2.0-0 git ffmpeg && \
+      python3 -m venv /opt/photo-keywords && \
+      /opt/photo-keywords/bin/pip install --no-cache-dir -r services/photo-keywords/requirements.txt && \
+      /opt/photo-keywords/bin/pip uninstall -y onnxruntime && \
+      /opt/photo-keywords/bin/pip install --no-cache-dir --force-reinstall --no-deps onnxruntime-gpu && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+ENV PATH="/opt/photo-keywords/bin:${PATH}"
 COPY --from=ui /app/ui/dist ui/dist
 RUN mkdir -p /data && chown node:node /data
 USER node

@@ -100,6 +100,7 @@ export interface PhoneServerOptions {
   onSay?: (text: string) => Promise<PhoneReply>;
   /** 관찰 흐름(BRAIN=1): 엔진 프레임을 그 순간의 눈 자세·카메라(맞추기 전 null)와 함께 넘긴다. */
   onEngine?: (jpeg: Buffer, header: FrameHeader, eye: EyeEvent | null, view: CameraView | null, receivedAtMs: number, connection: number) => void;
+  onEngineEnd?: (connection: number, expectsFrames: boolean) => void;
   /** 엔진 프레임 간격(ms). 있으면 상태 메시지에 engine_ms로 실어 폰이 그 간격으로 보낸다. */
   engineMs?: number;
   /** 실제 폰 답 단추({type:"answer", id, step, choice}: 「완료」·질문 답). */
@@ -423,6 +424,8 @@ export function createPhoneServer(opts: PhoneServerOptions): PhoneServer {
     }
     log(`[phone] 폰 연결(지금 ${wss.clients.size}대)`);
     ws.on("close", () => {
+      // 영상 모드: 카메라 입력
+      opts.onEngineEnd?.(source, video && ok(ws));
       if (owner?.client === ws) { owner = null; current = null; }
       if(navSources.delete(ws)) invalidate();
       notifyReady();

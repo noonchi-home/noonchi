@@ -13,7 +13,8 @@ import type { FloorPlan, HomePlan, PlaceNames, TwinData, loadLayout, loadScene }
 import { realClock, type Body, type BusNode, type Clock, type Outbox } from "../../bus/index.js";
 import { HomeMachines } from "./machines.js";
 import type { HomeTrace } from "./trace.js";
-import type { LookClient, ObservationPipeline, PerceptionNode } from "../../observe/index.js";
+import type { LookClient, ObservationPipeline, PerceptionNode, PhotoKeywords } from "../../observe/index.js";
+import type { KeywordSource } from "../../contract/photo-keywords.js";
 import type { WorldView } from "../../contract/world.js";
 import type { EyeFeed, FrameHeader, PhoneServer, StartStore, TrackEye, twinLandmarks } from "../../phone/index.js";
 import type { PlaneSurface, WorldMirror, WorldNode, WorldState } from "../../world/index.js";
@@ -104,6 +105,8 @@ export class HomeCore {
   routinesChanged = () => {};
   world: WorldState | null = null;
   pipeline: ObservationPipeline | null = null;
+  photoKeywords?: PhotoKeywords;
+  keywordEvents?: import("../routes/keywords.js").PhotoKeywordEvents;
   // 노드(src/bus): 집 세대, 인식·집 상태·거울(act)·폰·가전 노드
   epoch!: { boot: string; home: string };
   looks: LookClient | null = null;
@@ -176,7 +179,7 @@ export class HomeCore {
   // 앱(index.ts)
   app: TwinHomeApp | undefined;
 
-  constructor(readonly ctx: HomeContext) {}
+  constructor(readonly ctx: HomeContext, readonly keywordSource: KeywordSource = "world") {}
 
   /** 지금 시각(시험 시계가 있으면 그 시계). */
   nowMs(): number {

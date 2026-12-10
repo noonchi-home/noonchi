@@ -1,0 +1,13 @@
+services:
+  noonchi:
+    build:
+      args:
+        KEYWORD_SOURCE: yolo
+    environment:
+      KEYWORD_SOURCE: yolo
+    gpus: all
+    volumes:
+      - photo-keyword-cache:/home/node/.cache
+
+volumes:
+  photo-keyword-cache:

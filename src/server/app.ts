@@ -21,6 +21,8 @@ import type { LayoutEditor } from "../layout/index.js";
 import type { PhoneServer, SyncState } from "../phone/index.js";
 import type { StartPose } from "../phone/index.js";
 import { repoPath } from "../shared/paths.js";
+import { PHOTO_KEYWORD_PATH } from "../bus/index.js";
+import type { PhotoKeywordEvents } from "./routes/keywords.js";
 import type { PlanHub } from "../act/index.js";
 import { listenRetry } from "../shared/net.js";
 import { serveFile, serveRange } from "../shared/static.js";
@@ -42,6 +44,7 @@ export { HttpError, readJson } from "./routes/kit.js";
 export { canSendPlan, isLoopback } from "./routes/plan.js";
 
 export interface AppOptions {
+  keywords?: PhotoKeywordEvents;
   hub: DeviceHub;
   policy?: Policy;
   agent?: Agent;
@@ -260,6 +263,15 @@ export function createApp(opts: AppOptions): TwinHomeApp {
       return;
     }
     const path = url.pathname;
+    if (path === PHOTO_KEYWORD_PATH) {
+      if (!allowed || !opts.keywords || req.method !== "GET") {
+        const status = !allowed ? 403 : !opts.keywords ? 404 : 405;
+        sendJson(res, status, { ok: false, error: "Photo keyword stream is unavailable" });
+      } else {
+        opts.keywords.connect(res);
+      }
+      return;
+    }
     if ((req.method === "GET" || req.method === "HEAD") && serveReplayVideo(req,res,path,opts.sceneRuntimeDir)) return;
     if (opts.manualVideoDir && (req.method === "GET" || req.method === "HEAD")) {
       const clip = /^\/api\/manual-learning\/video\/([a-f0-9]{64}\.mp4)$/.exec(path);
@@ -423,6 +435,7 @@ export function createApp(opts: AppOptions): TwinHomeApp {
     async close() {
       if (closed) return;
       closed = true;
+      opts.keywords?.close();
       unsubHub();
       unsubAgent?.();
       unsubLayout?.();

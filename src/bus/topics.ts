@@ -11,6 +11,7 @@ import type { DecisionRecord } from "../contract/events.js";
 import type { AssistanceOutcome } from "../contract/assistance-outcome.js";
 import type { BeerEvent } from "../contract/beer.js";
 import type { CupEvent } from "../contract/cup.js";
+import { photoKeywordResult } from "./photo-keyword-wire.js";
 import type { TvHabitEvent } from "../contract/tv-habit.js";
 import type { PlanAhead, PlanResult } from "../contract/plan-work.js";
 import type { WorldObject } from "../contract/world.js";
@@ -412,6 +413,7 @@ export const TOPICS = {
   "/manager/state": { qos: { kind: "state" }, body: managerState, key: one, order: "stamp", from: ["manager"] },
   "/manager/changes": { qos: { kind: "reliable" }, body: managerState, key: one, order: null, from: ["manager"] },
   "/perception/frame": { qos: { kind: "sensor", depth: 4 }, body: frame, key: one, order: "observed_ms", from: ["phone"], photo: "jpeg_b64" },
+  "/perception/keywords": { qos: { kind: "reliable" }, body: photoKeywordResult, key: one, order: null, from: ["perception"] },
   "/phone/pose": { qos: { kind: "sensor", depth: 600, record: true }, body: navigationPose, key: one, order: "observed_ms", from: ["phone"] },
   "/perception/detections": { qos: { kind: "sensor", depth: 600, record: true }, body: seen, key: one, order: "observed_ms", from: ["perception"] },
   "/perception/analysis": { qos: { kind: "reliable" }, body: observed, key: by("frame_id"), order: "observed_ms", from: ["perception"] },

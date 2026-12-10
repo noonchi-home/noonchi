@@ -67,6 +67,51 @@ const userText = (m: LlmMessage[]) => {
 };
 
 describe("사용자 FSM 판단 노드", () => {
+  it("judges YOLO keywords without a scene photo and keeps heard speech in the observation", async () => {
+    const bus = new MemoryBus(), epoch = { boot: "test", home: "yolo-test#1" };
+    const clock = new VirtualClock(T(5));
+    const perception = new BusNode({ name: "perception", bus, epoch, clock, log: () => {} });
+    const llm = scripted([say("drinking ongoing", "none")]);
+    const live = await startUserFsmNode({ bus, epoch, clock, llm, lists, fsm: () => FSM, offsetMinutes: OFFSET,
+      log: () => {}, lang: "en", keywordSource: "yolo" });
+    await perception.prepare();
+    for (const n of [perception, live.mirror.node]) n.start();
+    try {
+      live.judge.photo(drinking(2));
+      await live.judge.idle();
+      expect(llm.seen).toHaveLength(0);
+      const text = "10:00:03 사람이 말함: 「테스트」\n10:00:04 start {person}{living}\n[ongoing] {tv_1}{turned_on}{living} since 10:00:04 (0s)";
+      await perception.publish("/perception/keywords", { at_ms: 4000, epoch_ms: T(4), captured_ms: T(4),
+        source: "yolo", session: "08c64af9-e2a4-4b79-a32d-8931d1c66b13", text });
+      await expect.poll(() => llm.seen.length).toBe(1);
+      const input = userText(llm.seen[0]!);
+      expect(input.replace(/^\(new\) /gm, "").endsWith(text)).toBe(true);
+    } finally {
+      live.judge.stop();
+      await Promise.all([perception.stop(), live.mirror.node.stop()]);
+      await bus.close();
+    }
+  });
+
+  it("ignores a late picker response from before a capture session changed", async () => {
+    const out: Body<"/userfsm/happened">[] = [];
+    let finish = (_answer: string) => {};
+    const pending = new Promise<string>(resolve => { finish = resolve; });
+    const judge = new UserFsmJudge({ llm: { complete: () => pending }, lists, fsm: () => FSM, offsetMinutes: OFFSET, lang: "en",
+      keywordSource: "yolo", publish: b => out.push(b) });
+    const old = { at_ms: 4000, epoch_ms: T(4), captured_ms: T(4), source: "yolo" as const,
+      session: "08c64af9-e2a4-4b79-a32d-8931d1c66b13", text: "10:00:04 start {person}{living}" };
+    judge.keywordSessionChanged(old.session);
+    judge.keywords(old);
+    judge.keywordSessionChanged("d6cd7bb9-3c6e-4c8b-a054-ae2096aa51b7");
+    finish(say("drinking ongoing", "none"));
+    await judge.idle();
+    judge.keywords(old);
+    await judge.idle();
+    expect(out).toEqual([]);
+    judge.stop();
+  });
+
   it("VLM 답마다 판단 글로 묻고: 사람 사라짐 → 타이머 → Timeout → 「clear cup」 행동", async () => {
     const llm = scripted([
       say("drinking ongoing", "none"), say("drinking ongoing", "none"),

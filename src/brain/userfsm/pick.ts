@@ -181,6 +181,11 @@ export class TriggerPicker {
     private readonly o: { offsetMinutes?: number; timeoutMs?: number; lang?: Lang } = {},
   ) {}
 
+  reset(): void {
+    this.seen.clear();
+    this.lastAt = Number.NEGATIVE_INFINITY;
+  }
+
   /** 「(새로)」를 가릴 줄: 시각으로 시작하는 start·end 줄과 들은 말 줄(남아 있는 동안 글이 같다). [ongoing] 줄은 (N초)가 2초마다 바뀌어 가리지 않는다. */
   private static watched(line: string): boolean {
     return /^\d{2}:\d{2}:\d{2} /.test(line);
