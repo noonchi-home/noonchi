@@ -1,5 +1,36 @@
 # 키워드(장면그래프) 판단 흐름
 
+## YOLO 사진 키워드로 실행
+
+`KEYWORD_SOURCE=yolo`는 폰 엔진의 JPEG를 0.2초 간격으로 석준의 YOLOE·RTMW·Gaze-LLE 워커에 전달한다. 잡기, 시선, 자세 등 확정된 관계를 사용해 2초마다 최근 10초의 변화와 진행 중인 관계를 텍스트로 만든다. 실시간 판단 노드와 영상 추출기는 같은 결과를 받는다. 설치와 카메라·깊이 파일 형식은 [사진 키워드 워커](../services/photo-keywords/README.md)를 따른다.
+
+모델이 설치된 호스트에서 PowerShell로 영상 하나의 Markdown과 JSONL을 추출하는 예다. 영상은 `PHONE_VIDEO_DIR`(기본 `runtime/videos`)에서 읽는다.
+
+```powershell
+$env:KEYWORD_SOURCE = "yolo"
+$env:PHOTO_KEYWORDS_PYTHON = (Get-Command python).Source
+npx.cmd tsx scripts/keyword-video.ts --clip kw-water2.mp4
+```
+
+실시간 서버에는 같은 설정과 `BRAIN=1`, 폰 서버 포트가 필요하다. GPU 컨테이너를 사용하려면 저장소의 `.env`에 `KEYWORD_SOURCE=yolo`를 지정하고 NVIDIA 컨테이너 런타임이 있는 호스트에서 실행한다.
+
+```sh
+docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.photo-keywords.yaml build noonchi
+docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.photo-keywords.yaml run --rm --no-deps noonchi python services/photo-keywords/worker.py --prepare-models
+docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.photo-keywords.yaml up -d --build
+```
+
+기준 실험 폴더를 받은 뒤 아래 명령으로 네 영상의 저장된 관측을 워커에 넣어 사건 시각·확정 시각·물체 ID와 판단 글을 비교한다. 첫 명령은 양쪽 모두 깊이·자세 없이 실행하여 원본 배치 규칙과 실시간 경로를 대조한다. 두 번째 명령은 영상별 깊이·자세를 적용해 원본 3D 결과와 대조한다. 차이가 있으면 종료 코드는 1이다.
+
+```sh
+python scripts/compare-photo-keywords.py <실험-폴더> --baseline-2d
+python scripts/compare-photo-keywords.py <실험-폴더> --geometry <worlds-폴더>
+```
+
+3D 대조에는 `worlds/{kw-water2,kw-tv,kw-reenter,kw-s3}/` 각각의 `twin_pose.npz`, `camera_path.json`, `depth.npz`가 필요하다. 같은 사건의 발생 시각이 같고 확정 시각만 다른 경우에는 비교기가 그 개수도 출력한다. 높이 변화의 끝은 겹치는 움직임 구간이 이어지는지 확인한 뒤 확정하므로 실시간 결과의 확정 시각이 배치 결과보다 늦을 수 있다.
+
+아래는 기본값 `KEYWORD_SOURCE=world`의 판단 흐름이다.
+
 이 문서가 지금 흐름의 기준이다. 왜 그렇게 정했는지는 `docs/keyword-vocab.md`에 있다.
 이 문서와 코드가 다르면 코드가 맞는지 먼저 확인하고 이 문서를 고친다.
 

@@ -15,7 +15,7 @@ import type { StationMap } from "../../contract/stations.js";
 import type { DeviceHub, DeviceState } from "../../contract/devices.js";
 import type { RelayLink, SignalHub, SignalSource, ThinqLink } from "../../devices/index.js";
 import type { LayoutEditor, TwinData } from "../../layout/index.js";
-import type { PipelineInject } from "../../observe/index.js";
+import { keywordSource, type PipelineInject } from "../../observe/index.js";
 import type { StartStore } from "../../phone/index.js";
 import { CameraTrackRecorder } from "../../phone/index.js";
 import type { Agent, Policy } from "../../agent/index.js";
@@ -129,7 +129,7 @@ export interface HomeRuntime {
 
 /** homeId가 없으면 기본 집. 실패하면 만든 것을 닫고 던진다. 도메인별 잇기는 서로의 결과를 쓰므로 이 차례를 지킨다. */
 export async function startHome(homeId: string | undefined, ctx: HomeContext): Promise<HomeRuntime> {
-  const core = new HomeCore(ctx);
+  const core = new HomeCore(ctx, keywordSource(ctx.env.KEYWORD_SOURCE));
   await startDevices(core, homeId);
   core.epoch = ctx.epochOf(core.twin.home.id);
   core.trace = new HomeTrace(core.epoch.boot + ":" + core.epoch.home, () => core.nowMs(), m => {
@@ -172,6 +172,7 @@ export async function startHome(homeId: string | undefined, ctx: HomeContext): P
     watchFocus(core);
     return runtime(core);
   } catch (e) {
+    await core.photoKeywords?.close().catch(() => {});
     await core.phone?.close().catch(() => {});
     await core.app?.close().catch(() => {});
     core.trace?.close();
@@ -222,7 +223,9 @@ function startApp(core: HomeCore): void {
       ? new CameraTrackRecorder(ctx.env.PHONE_VIDEO_DIR.trim(), home.id, () => core.lastEye, () => core.nowMs(),
         (position, yawDeg) => core.phone?.startAt({ position, yawDeg }) ?? false, (points) => eyeWalkerOf(core).points(points)) : undefined,
     hub: signals, policy, agent, rooms: twin.rooms, twinDir: home.outDir, viewerDir: home.viewerDir, libraryDir: home.libraryDir, hubKind: core.started.kind, log, eye: feed,
-    brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null }) } : undefined, world: worldNow ?? undefined,
+    brain: observe ? { status: () => ({ ...observe.status(), look: core.looker?.status() ?? null, keyword_source: core.keywordSource }) } : undefined,
+    world: worldNow ?? undefined,
+    keywords: core.keywordEvents,
     home: { id: home.id, name: home.name }, homes: listHomes(twin.dir), layout: layout?.editor, phoneUrls: () => core.phoneUrls,
     phonePortal: () => core.phone ?? null, mode: ctx.mode, learning: () => ctx.learning(), webDir: ctx.webDir, allowOrigin: ctx.allowOrigin, planToken: ctx.planToken, ready: ctx.ready,
     start: startStore && { get: () => startStore.get(), save: (raw) => startStore.save(raw), preview: (raw) => startStore.preview(raw), clear: () => startStore.clear() },
@@ -304,7 +307,8 @@ function runtime(core: HomeCore): HomeRuntime {
       // 그다음 외부 연락: 차례를 기다리던 연락은 취소로 기록하고, 보내는 중인 연락은 끝난 뒤 닫는다(기록 DB·말풍선·폰·앱 답 길은 아직 열려 있다)
       const steps: [string, () => unknown][] = [
         ["새 일 막기", () => { policy.close(); core.progress.close(); core.looks?.close(); core.brainPlans?.close(); core.goalPlans?.close(); clearInterval(core.decideTimer); core.userFsmNode?.judge.stop(); core.tracker?.stop(); core.looker?.stop(); planner.abort(); }],
-        ["외부 연락", () => agent.close()], ["초점", core.unsubFocus], ["관찰 흐름", () => { core.thoughts?.close(); core.unsubWorld(); return core.pipeline?.close(); }],
+        ["외부 연락", () => agent.close()], ["초점", core.unsubFocus], ["사진 키워드", () => core.photoKeywords?.close()],
+        ["관찰 흐름", () => { core.thoughts?.close(); core.unsubWorld(); return core.pipeline?.close(); }],
         // 노드: 새 일을 만드는 쪽(인식) → 집 상태 → 거울·폰·가전 차례(그 뒤 변화가 대시보드로 가지 않는다)
         ["노드", () => stopNodes(core)], ["눈 화면", () => feed?.close()],
         ["폰 서버", () => phoneNow?.close()], ["추적", () => core.trace?.close()], ["앱", () => appNow.close()], ["배치", () => layout?.editor.close()], ["ThinQ", () => core.link?.stop()], ["TV 중계", () => core.relay?.stop()],

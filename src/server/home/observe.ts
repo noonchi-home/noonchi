@@ -18,11 +18,13 @@ import { HOUSEHOLD_KINDS } from "../../devices/kinds.js";
 import type { BrainLog, SeenEvent } from "../../contract/events.js";
 import type { WorldChange } from "../../contract/world.js";
 import { floorLookup, roomByName, roomNamedAt, locateZone, zoneAt, type LayoutEditor } from "../../layout/index.js";
-import { createPipeline, loadObserveConfig, LookClient, lookRoutes, startPerceptionNode, vlmStepMs } from "../../observe/index.js";
+import { createPhotoKeywordWorker, createPipeline, loadObserveConfig, LookClient, lookRoutes, PhotoKeywords, startPerceptionNode, vlmStepMs, type KeywordContext } from "../../observe/index.js";
+import { PhotoKeywordEvents } from "../routes/keywords.js";
 import { WorldState, startWorldMirror, startWorldNode, surfacesFromLayout, type PlaneSurface } from "../../world/index.js";
 import { historyRoutesVia } from "../../record/index.js";
 import { routineReader } from "./history-writes.js";
 import { HEARD_MARK } from "../../world/labels.js";
+import { FACT_FRESH_MS } from "../../world/vocab.js";
 import { cameraSource } from "../../shared/manual-learning.js";
 import type { HomeCore } from "./core.js";
 import { hasLearnedTvOff, onUserFsmJudgment } from "./userfsm.js";
@@ -145,6 +147,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
       if (core.manual) node.every(1000, () => { if (!core.closed) core.manual?.tick(core.nowMs(), core.phone?.videoRun()); });
     },
     onChanges: (changes, view, rev) => {
+      core.photoKeywords?.changes(changes);
       core.trace?.changes(changes, rev);
       if (changes.some((c) => c.kind.startsWith("person"))) core.person?.onWorld(view, core.nowMs());
     },
@@ -154,6 +157,7 @@ export async function startNodes(core: HomeCore, emit: (event: BrainLog) => void
   const judgments = ctx.env.NOONCHI_VIDEO_EXECUTION === "1" ? ctx.brain?.recordingJudgments : undefined;
   core.userFsmNode = await startUserFsmNode({
     bus, epoch, clock, log, llm: new FsmLlm(fsmLlmSettings(ctx.env)), lists: PICK_LISTS, fsm: () => core.userFsm,
+    keywordSource: core.keywordSource, judgmentEnabled: ctx.env.KEYWORD_JUDGMENT?.trim().toLowerCase() !== "off",
     offsetMinutes: ctx.history.db.offsetMinutes, lang: "en", judged: (b, timers) => core.trace?.userFsm(b, timers),
     ...(judgments ? { recording: { store: judgments, at: (ms: number) => core.phone?.recordingAt(ms) ?? null } } : {}),
   });
@@ -363,12 +367,48 @@ export function keepGoalWatchers(core: Pick<HomeCore, "goalMirror" | "tvWatch" |
   core.habitWatch = goal.habits;
 }
 
+function keywordContext(core: HomeCore, capturedAt: number): KeywordContext {
+  const world = core.view();
+  const person = world?.person;
+  let room: string | null | undefined;
+  if (person?.visible && person.last_seen_ms !== null && person.last_seen_ms <= capturedAt) {
+    const posAt = person.position_ms;
+    if (posAt === null || posAt < capturedAt - FACT_FRESH_MS) room = null;
+    else if (posAt <= capturedAt) room = person.room;
+  } else if (person && !person.visible && person.since_ms !== null && person.since_ms <= capturedAt) {
+    room = null;
+  }
+  const viewers = core.twin.devices.filter(d => d.kind === HOUSEHOLD_KINDS.viewerPower);
+  const inRoom = room ? viewers.filter(d => d.room === room) : [];
+  const tv = inRoom.length === 1 ? inRoom[0] : viewers.length === 1 ? viewers[0] : undefined;
+  const state = tv && core.signals.get(tv.id);
+  if (!state) return { room };
+  const source = core.signals.powerSource(state);
+  if (source === "twin") return { room };
+  if (source === "unknown" || state.twin.power === null) return { room, tv_on: Date.parse(state.updatedAt) <= capturedAt ? null : undefined };
+  const power = observedPower({ id: state.id, state, note: { kind: HOUSEHOLD_KINDS.viewerPower, source, power: core.signals.powerStamp(state.id) } });
+  if (!power || power.observed > capturedAt) return { room };
+  const transition = world?.devices.find(d => d.id === tv?.id)?.history.findLast(entry => entry.attr === "power");
+  const since = transition?.to === power.power && transition.explicit !== false ? transition.seen_ms ?? transition.at_ms : undefined;
+  return { room, tv_on: power.power === "on", tvSinceEpoch: since !== undefined && since <= capturedAt ? since : undefined };
+}
+
 /** 관찰 흐름(src/observe/pipeline.ts)을 연다: 판단·실행 기록은 emit으로, 물체 모양·World State는 대시보드로, 변화는 실행 추적·판단 호출로. 실행 추적을 만든 뒤 부른다. */
 export async function startPipeline(core: HomeCore, emit: (event: BrainLog) => void): Promise<void> {
   const { ctx } = core;
   const { env, log, runtimeDir, history } = ctx;
   const perception = core.perception!;
   const { engineHeaders } = core;
+  if (core.keywordSource === "yolo") {
+    const events = new PhotoKeywordEvents();
+    core.keywordEvents = events;
+    core.photoKeywords = new PhotoKeywords({
+      worker: createPhotoKeywordWorker(env, log), offsetMinutes: history.db.offsetMinutes, log,
+      contextAt: (at) => keywordContext(core, at), onSession: (session) => core.userFsmNode?.judge.keywordSessionChanged(session),
+      publish: async (result) => { await perception.node.publish("/perception/keywords", result); events.keywords(result); },
+      complete: (result) => events.complete(result),
+    });
+  }
   core.pipeline = await createPipeline({
     needsHouseholdPhoto:()=>{
       const map=core.scene?.stations;

@@ -6,3 +6,6 @@ export { type LatestFrame, createPipeline, type ObservationPipeline, type Pipeli
 export { CLOSER_WAIT_MS, startPerceptionNode, type PerceptionNode } from "./node.js";
 
 export { LookClient, lookRoutes } from "./look-port.js";
+export { PHOTO_KEYWORD_FRAME_MS, PhotoKeywords, keywordSource, type KeywordContext } from "./photo-keywords.js";
+export { photoKeywordCamera } from "./photo-keyword-camera.js";
+export { createPhotoKeywordWorker } from "./photo-keyword-worker.js";

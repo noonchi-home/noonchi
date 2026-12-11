@@ -1,5 +1,4 @@
-// 사용자 FSM 판단 노드(슬라이드 「FSM-Gated Proactive Decision Agent」): 새 집 사진(VLM 답)마다
-// World → 판단 글(keyword/text.ts KeywordGraph, ΔG_t) → Trigger Perception(pick.ts, temperature 0) → 사용자 FSM(run.ts).
+// 사용자 FSM 판단 노드: World State 사진이나 /perception/keywords의 판단 글을 받아 Trigger Perception → 사용자 FSM으로 넘긴다.
 // 가전 바뀜(/device/changes의 TV 전원)은 가전 Trigger(「tv on」·「tv off」)로 runner에 들어간다. 카메라로 본 화면 켜짐은 판단 글에 이미 있어 넣지 않는다.
 // 판단마다 /userfsm/happened 하나를 낸다(기록 노드가 기록 DB userfsm 줄로 남긴다). 실시간 폰과 녹화 재생은 같은 길이고,
 // 녹화 재생만 판단 LLM 답을 녹화 자리마다 저장해 다시 쓴다(recorded.ts).
@@ -9,6 +8,7 @@
 // 끝 전에 찍은 사진의 판단이 돌거나 기다리면 알람은 그 판단 뒤로 미룬다: 그 사진의 Trigger(Stop_Timer 등)가 사진 시각 순서로 먼저다.
 import { Outbox, realClock, type Bus, type Clock } from "../../bus/index.js";
 import type { Body } from "../../bus/index.js";
+import type { KeywordSource } from "../../contract/photo-keywords.js";
 import type { FsmTimerTrace, JudgmentStore, RecordingAt, SofaViewingObservation, TvVacancyObservation, UserFsmJudgment } from "../../contract/userfsm.js";
 import type { HouseholdPhoto, WorldChange, WorldView } from "../../contract/world.js";
 import { observedPower } from "../../devices/index.js";
@@ -30,6 +30,7 @@ export const PICK_LISTS: PickLists = {
 };
 
 type Complete = Pick<FsmLlm, "complete">["complete"];
+type Job = { at: number; captured?: number; text: string; sofa?: SofaViewingObservation; session?: string };
 
 /** 들은 말 줄을 판단 글에 남기는 시간(KeywordGraph 기본 창과 같다). */
 const HEARD_MS = 10_000;
@@ -37,6 +38,8 @@ const HEARD_MS = 10_000;
 export interface JudgeOptions {
   llm: Pick<FsmLlm, "complete">;
   lists: PickLists;
+  keywordSource?: KeywordSource;
+  judgmentEnabled?: boolean;
   /** 지금 쓰는 사용자 FSM(판본이 바뀌면 다른 객체). */
   fsm: () => UserFsm;
   /** 판단 글 시각의 시간대(분). */
@@ -65,7 +68,11 @@ export class UserFsmJudge {
   private fsmNow: UserFsm;
   private runner: UserFsmRunner;
   private lastSerial: number | null = null;
-  private waiting: { at: number; text: string; sofa?: SofaViewingObservation } | null = null;
+  private waiting: Job | null = null;
+  private activeCaptureSession: string | undefined;
+  private keywordSession: string | undefined;
+  private pickedSession: string | undefined;
+  private latestSofa: SofaViewingObservation | undefined;
   private readonly power = new Map<string, ApplianceTrigger>();
   private running: Promise<void> | null = null;
   private heard: WorldChange[] = [];
@@ -114,6 +121,7 @@ export class UserFsmJudge {
 
   /** 받은 집 상태 변화: 들은 말만 판단 글에 쓴다. */
   changes(list: readonly WorldChange[]): void {
+    if (this.o.judgmentEnabled === false || this.o.keywordSource === "yolo") return;
     for (const c of list) if (c.kind === "heard") this.heard.push(c);
   }
 
@@ -129,6 +137,7 @@ export class UserFsmJudge {
   observeSofa(shot: HouseholdPhoto): SofaViewingObservation | undefined {
     if (!shot.sofa_viewing || this.abort.signal.aborted) return;
     const photo = { t: shot.at_ms, frame_id: shot.id, observation: shot.sofa_viewing };
+    if (!this.latestSofa || photo.t >= this.latestSofa.t) this.latestSofa = photo;
     this.runner.observeSofa(photo);
     return photo;
   }
@@ -138,8 +147,26 @@ export class UserFsmJudge {
     const shot = view.household_photo;
     if (this.abort.signal.aborted || !shot || shot.serial === this.lastSerial) return;
     this.lastSerial = shot.serial;
+    const sofa = this.observeSofa(shot);
+    if (this.o.judgmentEnabled === false || this.o.keywordSource === "yolo") return;
     this.heard = this.heard.filter((c) => c.at_ms >= shot.at_ms - HEARD_MS);
-    this.waiting = { at: shot.at_ms, text: this.graph.text(view, this.heard, shot.at_ms), sofa: this.observeSofa(shot) };
+    this.waiting = { at: shot.at_ms, text: this.graph.text(view, this.heard, shot.at_ms), sofa };
+    this.pump();
+  }
+
+  keywordSessionChanged(session: string): void {
+    this.activeCaptureSession = session;
+    this.keywordSession = session;
+    this.waiting = null;
+  }
+
+  keywords(result: Body<"/perception/keywords">): void {
+    if (this.abort.signal.aborted || this.o.judgmentEnabled === false || this.o.keywordSource !== result.source) return;
+    if (this.activeCaptureSession && this.activeCaptureSession !== result.session) return;
+    this.keywordSession = result.session;
+    const at = result.epoch_ms;
+    const sofa = this.latestSofa && this.latestSofa.t <= at ? this.latestSofa : undefined;
+    this.waiting = { at, captured: result.captured_ms, text: result.text, session: result.session, sofa };
     this.pump();
   }
 
@@ -166,7 +193,7 @@ export class UserFsmJudge {
       .finally(() => { this.running = null; this.judging = null; this.arm(); this.pump(); });
   }
 
-  private async judge(job: { at: number; text: string; sofa?: SofaViewingObservation }): Promise<void> {
+  private async judge(job: Job): Promise<void> {
     const fsm = this.o.fsm();
     if (fsm !== this.fsmNow) {
       this.fsmNow = fsm;
@@ -174,14 +201,19 @@ export class UserFsmJudge {
       for (const signal of this.power.values()) this.runner.appliance({ ...signal, initial: true });
       if (job.sofa) this.runner.observeSofa(job.sofa);
     }
-    this.photoMs = job.at;
+    if (job.session && job.session !== this.pickedSession) {
+      this.picker.reset();
+      this.pickedSession = job.session;
+    }
+    this.photoMs = job.captured ?? job.at;
     let picked;
     try { picked = await this.picker.pick(job.text, job.at, this.runner.fromStates(), fsm); } finally { this.photoMs = null; }
+    if (this.abort.signal.aborted || (job.session && job.session !== this.keywordSession)) return;
     const timers = this.o.judged ? [] : undefined;
     const happened = this.runner.camera(picked.result, job.at, timers);
     const evidence = picked.result.trigger !== "none" ? evidenceOf(picked.result) : undefined;
     const judgment: UserFsmJudgment = {
-      observed_ms: job.at, trigger: picked.result.trigger, ...(evidence ? { evidence } : {}), ...(picked.result.state ? { said: picked.result.state } : {}),
+      observed_ms: job.captured ?? job.at, trigger: picked.result.trigger, ...(evidence ? { evidence } : {}), ...(picked.result.state ? { said: picked.result.state } : {}),
       ...(picked.result.states ? { said_states: [...picked.result.states] } : {}),
       ...(job.sofa ? { sofa_viewing: job.sofa } : {}), rejected: picked.rejected, happened, ...this.after(),
     };
@@ -255,6 +287,7 @@ export async function startUserFsmNode(o: Omit<JudgeOptions, "publish"> & { bus:
         if (x) judge.device(x);
       });
       node.on("/world/household_photo", ({ photo }) => { judge.observeSofa(photo); });
+      if (o.keywordSource === "yolo" && o.judgmentEnabled !== false) node.on("/perception/keywords", (result) => judge.keywords(result));
     },
     onChanges: (changes) => judge.changes(changes),
     onView: (view) => judge.photo(view),

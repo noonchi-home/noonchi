@@ -1,0 +1,14 @@
+# Install torch and torchvision for the host's CUDA version first.
+torch
+torchvision
+ultralytics==8.4.227
+clip @ https://github.com/ultralytics/CLIP/archive/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40.zip
+lap>=0.5.12
+rtmlib==0.0.16
+onnxruntime-gpu
+timm
+matplotlib
+scikit-learn
+opencv-python-headless
+pillow
+numpy

@@ -9,10 +9,8 @@
 // 2장 확인: World State가 같은 값이 두 답 이어 나오면 확인됨(confirmed)으로 올린다. 확인된 값만 쓰고, 확정 값은 2번 이어 안 나올 때까지 들고 있는다(Held).
 // 들은 말 줄(「사람이 말함: 「…」」)은 말 트리거 판단에 쓰려고 그대로 둔다.
 import type { WorldChange, WorldFact, WorldView } from "../../contract/world.js";
+import { keywordClock } from "../../shared/keyword-time.js";
 import { FACT_FRESH_MS, GRAPH_ACTOR, NOW_FACETS, POSTURE_RELATIONS, RELATIONS, VISION_FACT, type Facet, type Target } from "../../world/vocab.js";
-
-/** ms → 그 시간대(분)의 시:분:초. */
-const clock = (ms: number, offsetMinutes: number) => new Date(ms + offsetMinutes * 60_000).toISOString().slice(11, 19);
 
 const PERSON = "person";
 /** 사람 장소 값: 안 보임. */
@@ -156,7 +154,7 @@ export class KeywordGraph {
   constructor(private readonly o: { offsetMinutes: number; windowMs?: number }) {}
 
   text(world: WorldView, recent: readonly WorldChange[], nowMs: number): string {
-    const at = (ms: number) => clock(ms, this.o.offsetMinutes);
+    const at = (ms: number) => keywordClock(ms, this.o.offsetMinutes);
     const lines = graphLines(world, { nowMs, held: this.held });
     for (const [text, since] of lines) if (!this.prev.has(text)) this.events.push({ at: since, text: `start ${text}` });
     for (const [text, was] of this.prev) if (!lines.has(text)) this.events.push({ at: was.at, text: `end ${text}` });
