@@ -62,7 +62,7 @@ class FrameDepth:
 class ShiftedWorld:
     def __init__(self, world, offset):
         self.world, self.offset = world, offset
-        self.seats, self.margin = world.seats, world.margin
+        self.seats, self.margin, self.surfaces = world.seats, world.margin, world.surfaces
 
     def at(self, t):
         return self.world.at(t + self.offset)
